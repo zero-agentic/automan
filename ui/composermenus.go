@@ -117,14 +117,10 @@ func thumbnail(c *mg.Context, i int, pic picture) bool {
 	return removed
 }
 
-// overButton places a menu of the box's toolbar over its button, w wide,
-// left-aligned with it, moved left only as far as the box's right edge
-// needs.
-func overButton(c *mg.Context, panel, anchor, box mg.Element, w float32) mg.Element {
-	bb, ab := box.LayoutBounds(), anchor.LayoutBounds()
-	w = min(w, bb.W)
-	left := min(0, bb.X+bb.W-(ab.X+w))
-	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Left(left).Top(-6).Width(w)
+// overButton places a menu of the box's toolbar over its button, w wide
+// and left-aligned with it, moved only as far as the window's edge needs.
+func overButton(c *mg.Context, panel, anchor mg.Element, w float32) mg.Element {
+	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Top(-6).Width(w)
 }
 
 // The widths of the box's menus.
@@ -159,7 +155,7 @@ func menuSearch(c *mg.Context, key string, q *string, label string) {
 
 // attachButton is the box's paper clip and its menu: pictures from the
 // computer, and the current screen; disabled where the box takes neither.
-func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, dr *draft, on bool) {
+func (a *app) attachButton(c *mg.Context, d gateway.DeviceView, dr *draft, on bool) {
 	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, !on, 0).Expanded(a.ask.attach)
 	if b.Clicked() && on {
 		a.ask.attach = a.ask.closeMenus(a.ask.attach)
@@ -169,7 +165,7 @@ func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, 
 		return
 	}
 	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
-		overButton(c, panel, b, box, attachMenuW)
+		overButton(c, panel, b, attachMenuW)
 		full := len(dr.pics) >= operator.MaxImages
 		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), false, full).Clicked() && !full {
 			a.ask.attach = false
@@ -319,7 +315,7 @@ func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 // task's limits and today's use. In a conversation (conv) it is the
 // conversation's model, and a choice is that conversation's from its next
 // request; else it is Ask Automan's, which a choice sets.
-func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
+func (a *app) modelChip(c *mg.Context, conv *operator.Status) {
 	p := pal(c)
 	cfg := a.pilotConfig()
 	if conv != nil {
@@ -338,7 +334,7 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
 		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
 	})
 	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
-		overButton(c, panel, b, box, modelMenuW)
+		overButton(c, panel, b, modelMenuW)
 		menuSearch(c, "models-q", &a.ask.mq, locales.ProvidersSearchModels())
 		mg.Scroll(c).MaxHeight(330).Children(func() {
 			n := 0

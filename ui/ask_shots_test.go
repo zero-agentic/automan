@@ -564,11 +564,15 @@ func threeProviders(t *testing.T, ta *testApp) {
 }
 
 // composerShots draws the box of a new conversation on Pixel 9: empty, its
-// model's menu with three providers' models and searched, its skills' and
-// Attach's menus, and with pictures, the current screen and a skill.
+// model's menu with three providers' models and searched, its skills' menu
+// without and with the person's skills, one of them unchecked, Attach's
+// menu, and with pictures and the current screen.
 func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr *draft, w panelWords) {
 	t.Helper()
 	threeProviders(t, ta)
+	ta.ask.skills = true
+	ps.take(ta, "skills-menu-none", false, false)
+	ta.ask.skills = false
 	for _, sk := range w.skills {
 		writeSkill(t, fp, sk[0], sk[1], "Body.\n")
 	}
@@ -581,7 +585,9 @@ func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr
 	ta.ask.model, ta.ask.mq = false, ""
 	ta.ask.skills = true
 	ps.take(ta, "skills-menu", false, false)
-	ta.ask.skills = false
+	dr.skills = []string{w.skills[0][0]}
+	ps.take(ta, "skills-menu-some", false, false)
+	ta.ask.skills, dr.skills = false, nil
 	ta.ask.attach = true
 	ps.take(ta, "attach-menu", false, false)
 	ta.ask.attach = false

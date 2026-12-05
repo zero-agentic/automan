@@ -217,14 +217,14 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			dr.focus = false
 		}
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
-			a.attachButton(c, box, *d, dr, attach)
+			a.attachButton(c, *d, dr, attach)
 			// The skills a new conversation's draft starts with, or those of
 			// the conversation the box goes on with.
 			var skillsConv *operator.Status
 			if !first {
 				skillsConv = th.conv
 			}
-			a.skillsButton(c, box, dr, skillsConv, attach || skillsConv != nil)
+			a.skillsButton(c, dr, skillsConv, attach || skillsConv != nil)
 			if first && a.schedOn() {
 				on := dr.sched != nil
 				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
@@ -243,8 +243,8 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			if first {
 				conv = nil
 			}
-			a.modelChip(c, box, conv)
-			a.reasonButton(c, box, conv)
+			a.modelChip(c, conv)
+			a.reasonButton(c, conv)
 			mg.Spacer(c)
 			contextMeter(c, conv)
 			can := !blocked && a.canSend(mode, dr, th)

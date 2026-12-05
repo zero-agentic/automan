@@ -15794,6 +15794,34 @@
   "@composerReasonMaxShort": {
     "description": "The badge on the box's reasoning button, a few letters at most: composerReasonMax."
   },
+  "composerReasoningAbout": "Adjust the reasoning strength of models that support extended thinking.",
+  "@composerReasoningAbout": {
+    "description": "The head of the box's reasoning menu, under its title: what the menu sets."
+  },
+  "composerReasonOffAbout": "Answers without extended thinking",
+  "@composerReasonOffAbout": {
+    "description": "The box's reasoning menu, under composerReasonOff: what the level does."
+  },
+  "composerReasonLowAbout": "Quick answers, minimal reasoning",
+  "@composerReasonLowAbout": {
+    "description": "The box's reasoning menu, under composerReasonLow: what the level does."
+  },
+  "composerReasonMediumAbout": "Balances speed and depth of reasoning",
+  "@composerReasonMediumAbout": {
+    "description": "The box's reasoning menu, under composerReasonMedium: what the level does."
+  },
+  "composerReasonHighAbout": "Deep reasoning for complex tasks",
+  "@composerReasonHighAbout": {
+    "description": "The box's reasoning menu, under composerReasonHigh: what the level does."
+  },
+  "composerReasonXHighAbout": "Strongest reasoning for the most complex tasks",
+  "@composerReasonXHighAbout": {
+    "description": "The box's reasoning menu, under composerReasonXHigh: what the level does."
+  },
+  "composerReasonMaxAbout": "All-out reasoning, slowest and costliest",
+  "@composerReasonMaxAbout": {
+    "description": "The box's reasoning menu, under composerReasonMax: what the level does, the model thinking as much as it can."
+  },
   "providersCapReasoning": "Thinks before answering",
   "@providersCapReasoning": {
     "description": "A checkbox in the settings of a model the person typed in, in Settings › Providers: the model reasons before it answers."

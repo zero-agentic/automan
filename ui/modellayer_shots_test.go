@@ -47,11 +47,14 @@ func TestModelScreenshots(t *testing.T) {
 		ta.ask.model = false
 
 		// The reasoning menu: Opus 5.5 has no Off; Sonnet 5.5 has every
-		// level; a model that does not reason has none.
+		// level; DeepSeek Flash has Off, Low, High and Max; a model that
+		// does not reason has none.
 		ta.ask.reason = true
 		ps.take(ta, "reason-menu", false, false)
 		useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
 		ps.take(ta, "reason-menu-sonnet", false, false)
+		useModel(ta, "deepseek", "deepseek-flash")
+		ps.take(ta, "reason-menu-deepseek", false, false)
 		ta.ask.reason = false
 		saveTestKey(t, ta, "openrouter")
 		useModel(ta, "openrouter", "acme/plain")

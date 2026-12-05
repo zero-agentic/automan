@@ -18,7 +18,7 @@ import (
 // which Select all and Clear set together; the guides that come with
 // Automan are always checked. It shows where the runner keeps skills,
 // disabled where the box takes none.
-func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, conv *operator.Status, on bool) {
+func (a *app) skillsButton(c *mg.Context, dr *draft, conv *operator.Status, on bool) {
 	if a.opt.Pilot.Skills() == nil {
 		return
 	}
@@ -32,7 +32,7 @@ func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, conv *opera
 	}
 	mg.PopoverBase(c, b, &a.ask.skills, func(panel mg.Element) {
 		p := pal(c)
-		overButton(c, panel, b, box, skillsMenuW)
+		overButton(c, panel, b, skillsMenuW)
 		a.readSkills()
 		var mine []skills.Skill
 		for _, sk := range a.skills.list {
@@ -166,7 +166,8 @@ func (a *app) setSkills(id string, dr *draft, names []string) {
 }
 
 // menuHead is the head of a menu of the box: its icon and title, a line
-// under them when there is one, and what right puts at its end.
+// under them when there is one, and what right, when not nil, puts at its
+// end.
 func menuHead(c *mg.Context, ic *mg.SVG, title, desc string, right func()) {
 	p := pal(c)
 	mg.Row(c).Gap(menuGap).AlignItems(mg.Start).Padding(sp1, 10, sp2, 10).Children(func() {
@@ -177,7 +178,9 @@ func menuHead(c *mg.Context, ic *mg.SVG, title, desc string, right func()) {
 				mg.Text(c, desc).FontSize(fsMicro).LineHeight(1.4).TextColor(p.ink3)
 			}
 		})
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(right)
+		if right != nil {
+			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(right)
+		}
 	})
 	mg.Box(c).Height(1).Background(p.line).Margin(0, -6, sp1, -6)
 }

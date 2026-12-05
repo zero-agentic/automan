@@ -43005,6 +43005,110 @@ func (msgs Messages) ComposerReasonMaxShort() string {
 	return Catalog.Format(msgs.locale, "composerReasonMaxShort", nil)
 }
 
+// ComposerReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
+// in the language the app shows.
+//
+// The head of the box's reasoning menu, under its title: what the menu
+// sets.
+func ComposerReasoningAbout() string { return In(i18n.Locale()).ComposerReasoningAbout() }
+
+// ComposerReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
+// in the language of msgs.
+//
+// The head of the box's reasoning menu, under its title: what the menu
+// sets.
+func (msgs Messages) ComposerReasoningAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasoningAbout", nil)
+}
+
+// ComposerReasonOffAbout says "Answers without extended thinking"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonOff: what the level does.
+func ComposerReasonOffAbout() string { return In(i18n.Locale()).ComposerReasonOffAbout() }
+
+// ComposerReasonOffAbout says "Answers without extended thinking"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonOff: what the level does.
+func (msgs Messages) ComposerReasonOffAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonOffAbout", nil)
+}
+
+// ComposerReasonLowAbout says "Quick answers, minimal reasoning"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonLow: what the level does.
+func ComposerReasonLowAbout() string { return In(i18n.Locale()).ComposerReasonLowAbout() }
+
+// ComposerReasonLowAbout says "Quick answers, minimal reasoning"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonLow: what the level does.
+func (msgs Messages) ComposerReasonLowAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonLowAbout", nil)
+}
+
+// ComposerReasonMediumAbout says "Balances speed and depth of reasoning"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonMedium: what the level
+// does.
+func ComposerReasonMediumAbout() string { return In(i18n.Locale()).ComposerReasonMediumAbout() }
+
+// ComposerReasonMediumAbout says "Balances speed and depth of reasoning"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonMedium: what the level
+// does.
+func (msgs Messages) ComposerReasonMediumAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonMediumAbout", nil)
+}
+
+// ComposerReasonHighAbout says "Deep reasoning for complex tasks"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonHigh: what the level does.
+func ComposerReasonHighAbout() string { return In(i18n.Locale()).ComposerReasonHighAbout() }
+
+// ComposerReasonHighAbout says "Deep reasoning for complex tasks"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonHigh: what the level does.
+func (msgs Messages) ComposerReasonHighAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonHighAbout", nil)
+}
+
+// ComposerReasonXHighAbout says "Strongest reasoning for the most complex tasks"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonXHigh: what the level does.
+func ComposerReasonXHighAbout() string { return In(i18n.Locale()).ComposerReasonXHighAbout() }
+
+// ComposerReasonXHighAbout says "Strongest reasoning for the most complex tasks"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonXHigh: what the level does.
+func (msgs Messages) ComposerReasonXHighAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonXHighAbout", nil)
+}
+
+// ComposerReasonMaxAbout says "All-out reasoning, slowest and costliest"
+// in the language the app shows.
+//
+// The box's reasoning menu, under composerReasonMax: what the level does,
+// the model thinking as much as it can.
+func ComposerReasonMaxAbout() string { return In(i18n.Locale()).ComposerReasonMaxAbout() }
+
+// ComposerReasonMaxAbout says "All-out reasoning, slowest and costliest"
+// in the language of msgs.
+//
+// The box's reasoning menu, under composerReasonMax: what the level does,
+// the model thinking as much as it can.
+func (msgs Messages) ComposerReasonMaxAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonMaxAbout", nil)
+}
+
 // ProvidersCapReasoning says "Thinks before answering"
 // in the language the app shows.
 //
