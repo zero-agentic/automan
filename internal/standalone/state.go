@@ -183,6 +183,10 @@ type Message struct {
 	ID   string `json:"id"`
 	Text string `json:"text"`
 	MS   int64  `json:"ms"` // when it was sent, Unix milliseconds
+	// Images is how many pictures went with it, and Screen says it asks
+	// about the screen (steer and continue's images and screen).
+	Images int  `json:"images,omitempty"`
+	Screen bool `json:"screen,omitempty"`
 }
 
 // TaskState is the gateway's task: its steps in plain words. ID is the
@@ -207,6 +211,10 @@ type Step struct {
 	// Asked is, for a step that waited for the person ("Waiting for you:
 	// Tapped “Pay”"), what was asked in the screens' language ("点按“Pay”").
 	Asked string `json:"asked,omitempty"`
+	// Images and Screen are, for the person's message (Text "You said: …"),
+	// as Message has them.
+	Images int  `json:"images,omitempty"`
+	Screen bool `json:"screen,omitempty"`
 }
 
 // Need is an approval or a handoff the agent waits for.
@@ -293,7 +301,7 @@ func (c *Core) agentState(s operator.Status) *AgentState {
 		TokenLimit: s.Config.TokenLimit(), Continuable: s.Continuable, Continues: s.Continues,
 		Suggested: suggestionStates(s.Suggested)}
 	for _, m := range s.Pending {
-		a.Pending = append(a.Pending, Message{ID: m.ID, Text: m.Text, MS: m.At.UnixMilli()})
+		a.Pending = append(a.Pending, Message{ID: m.ID, Text: m.Text, MS: m.At.UnixMilli(), Images: len(m.Images), Screen: operator.AsksScreen(m)})
 	}
 	if s.Scheduled != nil {
 		a.Scheduled, a.Unattended = true, s.Scheduled.Unattended

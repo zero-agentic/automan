@@ -312,7 +312,7 @@ func (c *Core) handle(r request) reply {
 			}
 			break
 		}
-		m, err := c.sc.Steer(r.Text)
+		m, err := c.sc.Steer(r.Text, r.FollowUp())
 		if err != nil {
 			return fail(standalone.Code(err), err)
 		}
@@ -323,7 +323,7 @@ func (c *Core) handle(r request) reply {
 			return fail(standalone.Code(err), err)
 		}
 	case "continue":
-		return c.continueTask(ctx, r.Text, r.Key)
+		return c.continueTask(ctx, r.Text, r.Key, r.FollowUp())
 	case "model":
 		if err := c.sc.SetModel(r.StartRequest); err != nil {
 			return fail(standalone.Code(err), err)
@@ -424,9 +424,10 @@ func (c *Core) start(ctx context.Context, r standalone.StartRequest) reply {
 	return reply{OK: true}
 }
 
-// continueTask carries on the task that ended with the person's message.
-// Like start, it checks what can fail first, then leaves Automan's app.
-func (c *Core) continueTask(ctx context.Context, text, key string) reply {
+// continueTask carries on the task that ended with the person's message and
+// what goes with it (x). Like start, it checks what can fail first, then
+// leaves Automan's app.
+func (c *Core) continueTask(ctx context.Context, text, key string, x operator.Extra) reply {
 	d := c.prov.phone()
 	st := c.sc.State()
 	switch {
@@ -438,15 +439,18 @@ func (c *Core) continueTask(ctx context.Context, text, key string) reply {
 		return fail("busy", errBusy)
 	case st.Agent == nil || !st.Agent.Continuable:
 		return fail(standalone.CodeCannotContinue, operator.ErrCannotContinue)
-	case strings.TrimSpace(text) == "" && len(st.Agent.Pending) == 0:
+	case strings.TrimSpace(text) == "" && (len(st.Agent.Pending) == 0 || x.Screen || len(x.Images) > 0):
 		return fail(standalone.CodeEmpty, operator.ErrEmpty)
 	case st.Computer != nil:
 		return fail(standalone.CodeComputer, standalone.ErrComputer)
 	}
+	if _, err := x.Check(); err != nil {
+		return fail(standalone.CodeShared, err)
+	}
 	if err := c.leave(ctx, d); err != nil {
 		return fail("", fmt.Errorf("leave Automan: %w", err))
 	}
-	if err := c.sc.Continue(text, key); err != nil {
+	if err := c.sc.Continue(text, key, x); err != nil {
 		code := standalone.Code(err)
 		if errors.Is(err, standalone.ErrNoDevice) {
 			err = errNoDevice

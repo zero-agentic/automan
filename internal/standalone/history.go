@@ -168,6 +168,14 @@ func stepsOf(t gateway.TaskView) []Step {
 	for _, s := range t.Steps {
 		step := Step{Text: s.Text, Status: s.Status, MS: s.Elapsed.Milliseconds()}
 		step.Shown, step.Asked = stepShown(s.Text)
+		if s.Tool == gateway.PersonStep {
+			var args struct {
+				Pictures int  `json:"pictures"`
+				Screen   bool `json:"screen"`
+			}
+			json.Unmarshal([]byte(s.Args), &args)
+			step.Images, step.Screen = args.Pictures, args.Screen
+		}
 		out = append(out, step)
 	}
 	return out

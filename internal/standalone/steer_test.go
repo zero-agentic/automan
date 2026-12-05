@@ -1,6 +1,8 @@
 package standalone
 
 import (
+	"encoding/base64"
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -42,7 +44,8 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 
 	// The person writes while the model thinks: one message they edit, one
 	// they take back.
-	r := ctl.do(map[string]any{"cmd": "steer", "text": "Use the red one"})
+	png := []map[string]any{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString([]byte("\x89PNG red"))}}
+	r := ctl.do(map[string]any{"cmd": "steer", "text": "Use the red one", "screen": true, "images": png})
 	if !r.OK || r.ID == "" {
 		t.Fatalf("steer: %+v", r)
 	}
@@ -63,7 +66,7 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	st := sub.until("the message waits", func(s State) bool {
 		return s.Agent != nil && len(s.Agent.Pending) == 1 && s.Agent.Pending[0].Text == "Use the blue one"
 	})
-	if m := st.Agent.Pending[0]; m.ID != first || m.MS == 0 {
+	if m := st.Agent.Pending[0]; m.ID != first || m.MS == 0 || m.Images != 1 || !m.Screen {
 		t.Fatalf("pending: %+v", m)
 	}
 	close(goOn)
@@ -75,7 +78,7 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	taskID := st.Task.ID
 	said := false
 	for _, s := range st.Task.Steps {
-		said = said || s.Text == "You said: “Use the blue one”"
+		said = said || s.Text == "You said: “Use the blue one”" && s.Images == 1 && s.Screen
 	}
 	if !said {
 		t.Fatalf("steps: %+v", st.Task.Steps)
@@ -98,7 +101,14 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	if r := ctl.do(map[string]any{"cmd": "continue", "key": "sk-test"}); r.OK || r.Code != CodeEmpty {
 		t.Fatalf("continue with nothing: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "continue", "text": "Now green", "key": "sk-test"}); !r.OK {
+	if r := ctl.do(map[string]any{"cmd": "continue", "key": "sk-test", "images": png}); r.OK || r.Code != CodeEmpty {
+		t.Fatalf("continue with a picture alone: %+v", r)
+	}
+	if r := ctl.do(map[string]any{"cmd": "continue", "text": "Now green", "key": "sk-test",
+		"images": []map[string]any{{"mime": "text/plain", "data": "aGk="}}}); r.OK || r.Code != CodeShared {
+		t.Fatalf("continue with what is not a picture: %+v", r)
+	}
+	if r := ctl.do(map[string]any{"cmd": "continue", "text": "Now green", "key": "sk-test", "images": png}); !r.OK {
 		t.Fatalf("continue: %+v", r)
 	}
 	st = sub.until("the second end", func(s State) bool {
@@ -112,9 +122,9 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	}
 	var texts []string
 	for _, s := range st.Task.Steps {
-		texts = append(texts, s.Text)
+		texts = append(texts, fmt.Sprintf("%s %d %v", s.Text, s.Images, s.Screen))
 	}
-	if got := strings.Join(texts, "\n"); !strings.Contains(got, "You said: “Now green”") {
+	if got := strings.Join(texts, "\n"); !strings.Contains(got, "You said: “Now green” 1 false") {
 		t.Fatalf("steps:\n%s", got)
 	}
 	eventually(t, "the key is gone again", func() bool { return h.key() == "" })

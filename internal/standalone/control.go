@@ -36,10 +36,10 @@ import (
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
 //	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; ai.CheckResult)
 //	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
-//	{"cmd":"steer","text":"..."}                        → {"ok":true,"id":"m1"}  (Steer: to the running task)
+//	{"cmd":"steer","text":"...","screen":true,"images":[...]} → {"ok":true,"id":"m1"}  (Steer: to the running task; screen and images optional)
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
-//	{"cmd":"continue","text":"...","key":"..."}         → {"ok":true}  (Continue the task that ended)
+//	{"cmd":"continue","text":"...","key":"...","screen":true,"images":[...]} → {"ok":true}  (Continue the task that ended; screen and images optional)
 //	{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."} → {"ok":true}  (SetModel)
 //	{"cmd":"thinking","level":"high"}                   → {"ok":true}  (SetThinking)
 //	{"cmd":"memories"}                                  → {"ok":true,"memories":[...]}  (MemoryState, newest first)
@@ -295,7 +295,7 @@ func (c *Core) handle(r request) reply {
 			err = c.EditMessage(r.ID, r.Text)
 			break
 		}
-		m, err := c.Steer(r.Text)
+		m, err := c.Steer(r.Text, r.FollowUp())
 		if err != nil {
 			return reply{Error: err.Error(), Code: codeOf(err)}
 		}
@@ -303,7 +303,7 @@ func (c *Core) handle(r request) reply {
 	case "withdraw":
 		err = c.Withdraw(r.ID)
 	case "continue":
-		err = c.Continue(r.Text, r.Key)
+		err = c.Continue(r.Text, r.Key, r.FollowUp())
 	case "model":
 		err = c.SetModel(r.StartRequest)
 	case "thinking":
