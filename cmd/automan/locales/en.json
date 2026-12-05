@@ -1636,9 +1636,19 @@
   "@askScreen": {
     "description": "Ask Automan: the chip on the person's message that asked about what the phone showed."
   },
+  "askPictures": "{count, plural, one {# picture} other {# pictures}}",
+  "@askPictures": {
+    "description": "Ask Automan: the chip on the person's message that had pictures with it, with how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
   "askScreenDefault": "Explain what the phone shows.",
   "@askScreenDefault": {
-    "description": "Ask Automan: the task sent when the person asks about the screen with an empty field."
+    "description": "Ask Automan: the message sent when the person asks about the screen with an empty field."
   },
   "askSteps": "{count, plural, one {# step} other {# steps}}",
   "@askSteps": {
@@ -15470,11 +15480,11 @@
   },
   "composerPicturesDefault": "Explain what the pictures show.",
   "@composerPicturesDefault": {
-    "description": "The box under the thread: the task sent when the person sends pictures with an empty field."
+    "description": "The box under the thread: the message sent when the person sends pictures with an empty field."
   },
   "composerPicturesMax": "{count, plural, one {Up to # picture} other {Up to # pictures}}",
   "@composerPicturesMax": {
-    "description": "The box under the thread, in red: more pictures were added than a task takes.",
+    "description": "The box under the thread, in red: more pictures were added than a message takes.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -15494,7 +15504,7 @@
   },
   "composerScreen": "Current screen",
   "@composerScreen": {
-    "description": "The box under the thread: the Attach menu's row, and the chip on the message, that makes the task a question about what the phone shows now."
+    "description": "The box under the thread: the Attach menu's row, and the chip on the message, that makes the message a question about what the phone shows as Automan reads it."
   },
   "composerRemove": "Remove {name}",
   "@composerRemove": {

@@ -4789,18 +4789,34 @@ func (msgs Messages) AskScreen() string {
 	return Catalog.Format(msgs.locale, "askScreen", nil)
 }
 
+// AskPictures says "{count, plural, one {# picture} other {# pictures}}"
+// in the language the app shows.
+//
+// Ask Automan: the chip on the person's message that had pictures with it,
+// with how many.
+func AskPictures(count int) string { return In(i18n.Locale()).AskPictures(count) }
+
+// AskPictures says "{count, plural, one {# picture} other {# pictures}}"
+// in the language of msgs.
+//
+// Ask Automan: the chip on the person's message that had pictures with it,
+// with how many.
+func (msgs Messages) AskPictures(count int) string {
+	return Catalog.Format(msgs.locale, "askPictures", map[string]any{"count": count})
+}
+
 // AskScreenDefault says "Explain what the phone shows."
 // in the language the app shows.
 //
-// Ask Automan: the task sent when the person asks about the screen with an
-// empty field.
+// Ask Automan: the message sent when the person asks about the screen with
+// an empty field.
 func AskScreenDefault() string { return In(i18n.Locale()).AskScreenDefault() }
 
 // AskScreenDefault says "Explain what the phone shows."
 // in the language of msgs.
 //
-// Ask Automan: the task sent when the person asks about the screen with an
-// empty field.
+// Ask Automan: the message sent when the person asks about the screen with
+// an empty field.
 func (msgs Messages) AskScreenDefault() string {
 	return Catalog.Format(msgs.locale, "askScreenDefault", nil)
 }
@@ -42126,14 +42142,14 @@ func (msgs Messages) ComposerPicture(number int) string {
 // ComposerPicturesDefault says "Explain what the pictures show."
 // in the language the app shows.
 //
-// The box under the thread: the task sent when the person sends pictures
+// The box under the thread: the message sent when the person sends pictures
 // with an empty field.
 func ComposerPicturesDefault() string { return In(i18n.Locale()).ComposerPicturesDefault() }
 
 // ComposerPicturesDefault says "Explain what the pictures show."
 // in the language of msgs.
 //
-// The box under the thread: the task sent when the person sends pictures
+// The box under the thread: the message sent when the person sends pictures
 // with an empty field.
 func (msgs Messages) ComposerPicturesDefault() string {
 	return Catalog.Format(msgs.locale, "composerPicturesDefault", nil)
@@ -42142,14 +42158,14 @@ func (msgs Messages) ComposerPicturesDefault() string {
 // ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
 // in the language the app shows.
 //
-// The box under the thread, in red: more pictures were added than a task
+// The box under the thread, in red: more pictures were added than a message
 // takes.
 func ComposerPicturesMax(count int) string { return In(i18n.Locale()).ComposerPicturesMax(count) }
 
 // ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
 // in the language of msgs.
 //
-// The box under the thread, in red: more pictures were added than a task
+// The box under the thread, in red: more pictures were added than a message
 // takes.
 func (msgs Messages) ComposerPicturesMax(count int) string {
 	return Catalog.Format(msgs.locale, "composerPicturesMax", map[string]any{"count": count})
@@ -42175,14 +42191,16 @@ func (msgs Messages) ComposerPictureBad(name string) string {
 // in the language the app shows.
 //
 // The box under the thread: the Attach menu's row, and the chip on the
-// message, that makes the task a question about what the phone shows now.
+// message, that makes the message a question about what the phone shows as
+// Automan reads it.
 func ComposerScreen() string { return In(i18n.Locale()).ComposerScreen() }
 
 // ComposerScreen says "Current screen"
 // in the language of msgs.
 //
 // The box under the thread: the Attach menu's row, and the chip on the
-// message, that makes the task a question about what the phone shows now.
+// message, that makes the message a question about what the phone shows as
+// Automan reads it.
 func (msgs Messages) ComposerScreen() string {
 	return Catalog.Format(msgs.locale, "composerScreen", nil)
 }

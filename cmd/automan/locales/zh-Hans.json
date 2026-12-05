@@ -225,6 +225,7 @@
   "askSteerField": "给 Automan 的消息",
   "askSteerPlaceholder": "补充或修改要求…",
   "askScreen": "询问屏幕",
+  "askPictures": "{count, plural, other {# 张图片}}",
   "askScreenDefault": "解释一下手机上显示的内容。",
   "askSteps": "{count, plural, other {# 步}}",
   "askTitle": "交给 Automan",

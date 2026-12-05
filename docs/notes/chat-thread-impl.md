@@ -334,7 +334,7 @@ What the build did differently from this plan, and why.
 The box after [mockups/composer.html](mockups/composer.html), the part that needs no new data: no reasoning or permission menus, no context meter, and nothing of a model's pictures, reasoning or context length in its menu.
 
 - Attach has Pictures and Current screen, not Text or link: on the computer the field takes pasted text and links as words; `Extra.Shared` stays for what phones share into Automan.
-- Continue has Attach and Skills off, where the mockup has them on: the harness reads pictures, the screen and `/skill:name` only as a conversation starts (`Runner.start`); Continue and Steer take words and quotes.
+- Continue has Skills on as the conversation's menu (`Pilot.SetSkills`), not as `/skill:` words. Attach is on for every message since 2026-12-05 (below).
 - The clock opens the schedule dialog, without its task and phone fields and with Done for Save, rather than the mockup's small popover: repeats, a condition and a time zone need its fields. Done gives the draft the schedule; its chip says how it repeats and when it runs next, and the send button, Schedule, saves the task with its skills. A schedule keeps words only, so a schedule turns Attach off and pictures or the screen turn the clock off, and Schedule needs words. The Schedules sheet's New schedule still saves from the dialog itself, which no longer empties the box.
 - Pictures with an empty field go with "Explain what the pictures show.", as the screen does with its question.
 - Skills: at most `harness.MaxAsked` (3), the others then off; a skill is `/skill:a /skill:b ` before the words (`harness.AskSkills`), which the person's message in the thread shows as typed. The built-in guides, which `/skill:` also takes, are not listed.
@@ -379,3 +379,14 @@ Built after the thread, at the owner's request (2026-12-04): the person may chan
 - Stretches do not record their model; the thread shows a line where the model changed (`Status.Switches`).
 - The box's menu in a conversation drops the task-limit row: its Change opens Settings, which sets new conversations' limits, not this one's.
 - The box's other gates are as before: Continue still needs Ask Automan's model and key to be set up, not the conversation's.
+
+### Pictures and the screen on every message
+
+The owner's decision of 2026-12-05: every message of a conversation may carry pictures and ask about the current screen, not the first alone. `Runner.Steer` and `Runner.Continue` take the start request's `operator.Extra`, with its checks (`MaxImages`, the types and size); the phone cores' `steer` and `continue` take its `screen` and `images` ([standalone-phone.md](standalone-phone.md)). Where it differs from the request, or decides what it left open:
+
+- "The current screen" is the screen as the model reads the message, not as the person sent it. A message that waits while the task runs gets the screen read just before the request that carries it (`phone_observe` in `BeforeSend`), on the task's display, which does not move the task off a background display; a message that arrives while that request is being put together is owed the screen and gets it with the next one. The message Continue sends, or one that waited until a stretch starts, gets the screen the stretch connects with (`own_screen`), as the first message does.
+- A message to a conversation needs words or quotes, as a new task needs words: pictures or the screen alone are `ErrEmpty`. The box fills in the words it fills for a new conversation ("Explain what the phone shows." / "Explain what the pictures show.").
+- `Extra.Shared` goes with a new task only: `Steer` and `Continue` refuse it (`ErrExtra`), and the phones' `steer` and `continue` leave `shared` out.
+- An edit changes the words and quotes; the pictures and the screen stay. A withdraw deletes the pictures' files with the message. Pictures that wait are saved in the transcript's files once, as they arrive (`queued`), and the message the model reads reuses them.
+- The thread shows a message's pictures as a chip with their count (`askPictures`), not as thumbnails, for the opening too, which showed none before: the gateway's step and the status keep the count, not the pictures. The screen chip moved from the opening's chips to every message's (`messageChips`).
+- `gateway.PersonSaidQuoting` became `PersonSaidWith(device, gateway.Said)`: the person's step carries `pictures` and `screen` in its args, which the thread, the steps over MCP (`stepLine`) and the phones read.

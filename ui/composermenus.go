@@ -20,30 +20,27 @@ import (
 )
 
 // The box's toolbar and what sits on the box above its words: the menus
-// of what goes with a new conversation's first message (pictures, the
-// current screen) and of the model, and the chips of what was chosen, each
-// with a × that takes it out. The skills menu is composerskills.go.
+// of what goes with a message (pictures, the current screen) and of the
+// model, and the chips of what was chosen, each with a × that takes it
+// out. The skills menu is composerskills.go.
 
 // composerChips are the draft's pictures, as thumbnails, then the chips of
-// the current screen, its schedule and its quotes. Only a new
-// conversation's draft (first) has the first three.
-func (a *app) composerChips(c *mg.Context, dr *draft, first bool) {
-	if !first && len(dr.quotes) == 0 || first && len(dr.pics) == 0 && !dr.screen && dr.sched == nil && len(dr.quotes) == 0 {
+// the current screen, its schedule and its quotes.
+func (a *app) composerChips(c *mg.Context, dr *draft) {
+	if len(dr.pics) == 0 && !dr.screen && dr.sched == nil && len(dr.quotes) == 0 {
 		return
 	}
 	mg.Row(c).Wrap().Gap(6).AlignItems(mg.Center).Margin(sp1, sp1, sp2, sp1).Children(func() {
-		if first {
-			for i, pic := range dr.pics {
-				if thumbnail(c, i, pic) {
-					dr.removePicture(i)
-				}
+		for i, pic := range dr.pics {
+			if thumbnail(c, i, pic) {
+				dr.removePicture(i)
 			}
-			if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
-				dr.screen = false
-			}
-			if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
-				dr.sched = nil
-			}
+		}
+		if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
+			dr.screen = false
+		}
+		if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
+			dr.sched = nil
 		}
 		for _, q := range dr.quotes {
 			if quoteChip(c, q) {

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -46,8 +47,9 @@ type fakePilot struct {
 	// their phone, newest first.
 	unreached []operator.Status
 	seq       int
-	cont      []string   // the texts Continue was given
-	quotes    [][]string // the quotes it was given with each of them
+	cont      []string         // the texts Continue was given
+	quotes    [][]string       // the quotes it was given with each of them
+	extras    []operator.Extra // what Steer and Continue were given with their texts
 	mem       *operator.Memories
 	skills    *skills.Store
 	defs      *operator.Definitions
@@ -435,7 +437,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	}
 	now := time.Now()
 	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3, Skills: req.Skills,
-		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}}}
+		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}}}
 	return id, nil
 }
 
@@ -592,7 +594,7 @@ func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 	return "", false
 }
 
-func (f *fakePilot) Steer(id, text string, _ []string, _ operator.Extra) (runtime.Message, error) {
+func (f *fakePilot) Steer(id, text string, _ []string, x operator.Extra) (runtime.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
@@ -600,7 +602,14 @@ func (f *fakePilot) Steer(id, text string, _ []string, _ operator.Extra) (runtim
 		return runtime.Message{}, operator.ErrNotRunning
 	}
 	f.seq++
+	f.extras = append(f.extras, x)
 	m := runtime.Message{ID: fmt.Sprintf("m%d", f.seq), Text: strings.TrimSpace(text), At: time.Now()}
+	for _, img := range x.Images {
+		m.Images = append(m.Images, ai.ImageContent{Data: img.Data, MimeType: img.MIME})
+	}
+	if x.Screen {
+		m.Details = json.RawMessage(`{"screen":true}`)
+	}
 	s.Pending = append(slices.Clone(s.Pending), m)
 	f.status[d] = s
 	return m, nil
@@ -631,7 +640,7 @@ func (f *fakePilot) Withdraw(id, msgID string) error {
 	return err
 }
 
-func (f *fakePilot) Continue(id, text string, quotes []string, _ operator.Extra) error {
+func (f *fakePilot) Continue(id, text string, quotes []string, x operator.Extra) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.away[id]; ok {
@@ -655,6 +664,7 @@ func (f *fakePilot) Continue(id, text string, quotes []string, _ operator.Extra)
 		return operator.ErrCannotContinue
 	}
 	f.cont = append(f.cont, text)
+	f.extras = append(f.extras, x)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
 	now := time.Now()
 	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now

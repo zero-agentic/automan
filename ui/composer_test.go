@@ -292,8 +292,8 @@ func TestTokenCount(t *testing.T) {
 	}
 }
 
-// A conversation that goes on takes words, quotes and a change of its
-// skills: Attach is off, and there is no Schedule. Its model is its own: a model
+// A conversation that goes on takes words, quotes, pictures, the screen
+// and a change of its skills, but no Schedule. Its model is its own: a model
 // chosen there is the conversation's, shown in its thread, and Ask
 // Automan's stays.
 func TestComposerInAConversation(t *testing.T) {
@@ -306,7 +306,7 @@ func TestComposerInAConversation(t *testing.T) {
 	}
 	for i, field := range []string{"Message for Automan", "Next message for Automan"} {
 		frameUntil(t, ta, tt, field)
-		if b, ok := tt.AccessByRole(mg.RoleButton, "Attach"); !ok || !b.Disabled {
+		if b, ok := tt.AccessByRole(mg.RoleButton, "Attach"); !ok || b.Disabled {
 			t.Errorf("%s: Attach %+v", field, b)
 		}
 		if b, ok := tt.AccessByRole(mg.RoleButton, "Skills"); !ok || b.Disabled {
@@ -330,6 +330,48 @@ func TestComposerInAConversation(t *testing.T) {
 			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
 		}
 		fp.Stop(id)
+	}
+}
+
+// A message to a conversation that runs, and the next after it ended,
+// take a picture and the current screen: Steer and Continue get them, with
+// the default words when the box has none, and the waiting message shows
+// them.
+func TestComposerAttachOnFollowUps(t *testing.T) {
+	ta, fp, tt, id := newSchedApp(t)
+	path := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(path, gradientPNG(t, color.RGBA{R: 40, A: 255}, color.RGBA{B: 200, A: 255}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{path}, nil }
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Message for Automan")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerPictures())
+	frameUntil(t, ta, tt, "Picture 1")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerScreen())
+	press(t, tt, locales.AskSend())
+	frameUntil(t, ta, tt, locales.AskPictures(1))
+	mustHave(t, tt, locales.AskScreen())
+	s, _ := fp.get(id)
+	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Pending) != 1 || s.Pending[0].Text != locales.AskScreenDefault() {
+		t.Fatalf("steered with %+v, pending %+v", fp.extras, s.Pending)
+	}
+	if dr := ta.draftOf(s.ID); len(dr.pics) != 0 || dr.screen {
+		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics), dr.screen)
+	}
+
+	fp.Stop(id)
+	frameUntil(t, ta, tt, "Next message for Automan")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerScreen())
+	typeIn(t, tt, "Next message for Automan", "And now?")
+	press(t, tt, locales.AskContinue())
+	if len(fp.extras) != 2 || !fp.extras[1].Screen || len(fp.extras[1].Images) != 0 || fp.cont[0] != "And now?" {
+		t.Errorf("continued %q with %+v", fp.cont, fp.extras)
 	}
 }
 

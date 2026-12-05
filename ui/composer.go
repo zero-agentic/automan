@@ -173,9 +173,8 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	if mode == modeNewOnly {
 		note(nil, locales.ComposerNewOnly(), p.ink2)
 	}
-	// first: what the box sends starts a conversation, which takes the
-	// screen, pictures, skills and a schedule; a conversation that goes on
-	// takes words and quotes only.
+	// first: what the box sends starts a conversation, which alone takes a
+	// schedule.
 	first := mode != modeSteer && !cont
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
@@ -186,9 +185,12 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	case dr.sched != nil:
 		action = locales.ComposerSchedule()
 	case dr.screen:
-		placeholder, action = locales.ComposerScreenPlaceholder(), locales.ComposerAsk()
+		action = locales.ComposerAsk()
 	}
-	attach := first && !blocked && dr.sched == nil
+	if dr.screen {
+		placeholder = locales.ComposerScreenPlaceholder()
+	}
+	attach := !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
 	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach {
@@ -206,7 +208,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 		box.Background(p.bg2)
 	}
 	box.Children(func() {
-		a.composerChips(c, dr, first)
+		a.composerChips(c, dr)
 		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
 			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
 		if attach {
@@ -344,24 +346,18 @@ func phoneIcon(d gateway.DeviceView) *mg.SVG {
 	return icAndroid
 }
 
-// canSend says whether the box holds something to send: words, or for a
-// new conversation the screen or pictures alone, or for Continue the
-// unread messages and the quotes alone. A schedule needs words.
+// canSend says whether the box holds something to send: words, quotes,
+// the screen or pictures, or for Continue the unread messages alone. A
+// schedule needs words.
 func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 	words := strings.TrimSpace(dr.text) != ""
 	if dr.sched != nil {
 		return words
 	}
-	if words || len(dr.quotes) > 0 {
+	if words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0 {
 		return true
 	}
-	switch mode {
-	case modeNew, modeNewOnly:
-		return dr.screen || len(dr.pics) > 0
-	case modeContinue:
-		return len(th.conv.Pending) > 0
-	}
-	return false
+	return mode == modeContinue && len(th.conv.Pending) > 0
 }
 
 // send does what the box is for: starts a conversation or schedules it,
@@ -369,7 +365,7 @@ func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
 	switch mode {
 	case modeSteer:
-		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.text, dr.quotes, operator.Extra{})
+		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
 		case err == nil:
 			dr.sent()
@@ -381,7 +377,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 			dr.err = locales.AskErrSend(err.Error())
 		}
 	case modeContinue:
-		err := a.opt.Pilot.Continue(th.conv.ID, dr.text, dr.quotes, operator.Extra{})
+		err := a.opt.Pilot.Continue(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
 		case err == nil:
 			dr.sent()
@@ -402,19 +398,10 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 
 // askStart starts the task typed in the phone's new conversation, with
 // what goes with it: the skills it may use, and the screen or pictures it
-// asks about, explained when the box is empty.
+// asks about.
 func (a *app) askStart(device string) {
 	nd := a.draftOf(newDraft(device))
-	task := strings.TrimSpace(nd.text)
-	switch {
-	case task != "":
-	case nd.screen:
-		task = locales.AskScreenDefault()
-	case len(nd.pics) > 0:
-		task = locales.ComposerPicturesDefault()
-	}
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Skills: nd.skills,
-		Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: strings.TrimSpace(nd.words()), Skills: nd.skills, Extra: nd.extra()})
 	var noSkill *operator.NoSkillError
 	switch {
 	case err == nil:

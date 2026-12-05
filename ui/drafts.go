@@ -3,6 +3,7 @@ package ui
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -13,11 +14,11 @@ import (
 
 // A draft is what the person is writing to a conversation, kept per
 // conversation so that words typed for one never go to another: the
-// message, the passages of Automan's replies it quotes, what goes with a
-// new conversation's first message (the current screen, pictures, a
+// message, the passages of Automan's replies it quotes, what goes with the
+// message (the current screen, pictures, and for a new conversation a
 // schedule), the skills the conversation may use, the pending message being
-// edited, and why the last send failed. A conversation that has not started yet has the draft of its
-// phone's new conversation (newDraft).
+// edited, and why the last send failed. A conversation that has not started
+// yet has the draft of its phone's new conversation (newDraft).
 type draft struct {
 	key    string // the conversation's id, or newDraft's
 	text   string
@@ -125,11 +126,25 @@ func (d *draft) removePicture(i int) {
 	}
 }
 
-// images are the draft's pictures as a task takes them.
-func (d *draft) images() []operator.Image {
-	var out []operator.Image
+// extra is the screen and pictures the message goes with.
+func (d *draft) extra() operator.Extra {
+	x := operator.Extra{Screen: d.screen}
 	for _, p := range d.pics {
-		out = append(out, p.img)
+		x.Images = append(x.Images, p.img)
 	}
-	return out
+	return x
+}
+
+// words are the message, or with neither words nor quotes what it asks of
+// the screen or pictures.
+func (d *draft) words() string {
+	switch {
+	case strings.TrimSpace(d.text) != "" || len(d.quotes) > 0:
+		return d.text
+	case d.screen:
+		return locales.AskScreenDefault()
+	case len(d.pics) > 0:
+		return locales.ComposerPicturesDefault()
+	}
+	return d.text
 }

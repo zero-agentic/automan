@@ -225,6 +225,7 @@
   "askSteerField": "Automan へのメッセージ",
   "askSteerPlaceholder": "指示を追加・変更…",
   "askScreen": "画面について質問",
+  "askPictures": "{count, plural, other {画像 # 枚}}",
   "askScreenDefault": "スマホに表示されている内容を説明して。",
   "askSteps": "{count, plural, other {# ステップ}}",
   "askTitle": "Automan に任せる",

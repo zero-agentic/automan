@@ -42,8 +42,12 @@ type item struct {
 	ID   string
 	Kind itemKind
 	At   time.Time
-	// Msg is the words of a person, agent or pending item.
-	Msg *runtime.Message
+	// Msg is the words of a person, agent or pending item, Pictures how
+	// many pictures went with them, and Screen whether they ask about the
+	// screen.
+	Msg      *runtime.Message
+	Pictures int
+	Screen   bool
 	// N is the stretch a run, reply or opening is of, and Stretch the
 	// stretch itself: one the task alone makes up when it has no
 	// conversation.
@@ -126,8 +130,12 @@ func buildThread(in threadInput) []item {
 	for k := range stretches {
 		st := &stretches[k]
 		if k == 0 {
-			add(item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
-				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}, 0, secOpening)
+			open := item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
+				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}
+			if in.Conv != nil {
+				open.Pictures, open.Screen = in.Conv.Pictures, in.Conv.Screen
+			}
+			add(open, 0, secOpening)
 		}
 		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k],
 			Live: live && k == last}, k, secRun)
@@ -141,7 +149,7 @@ func buildThread(in threadInput) []item {
 		for k := range stretches {
 			opening := true
 			for _, s := range steps[k] {
-				m, ok := stepMessage(s)
+				it, ok := stepItem(s)
 				if !ok {
 					// The model read the messages that came before its
 					// first step on the phone, past the phone's connect:
@@ -153,7 +161,7 @@ func buildThread(in threadInput) []item {
 				if opening && k > 0 {
 					sec = secOpening
 				}
-				add(messageItem(m), k, sec)
+				add(it, k, sec)
 			}
 		}
 	} else if in.Conv != nil {
@@ -161,9 +169,10 @@ func buildThread(in threadInput) []item {
 			if s.Tool != gateway.PersonStep {
 				continue
 			}
-			m := runtime.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At}
+			it := messageItem(runtime.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At})
+			it.Pictures, it.Screen = s.Pictures, s.Screen
 			k, sec := placeAt(stretches, s.At, live)
-			add(messageItem(m), k, sec)
+			add(it, k, sec)
 		}
 	}
 	for _, r := range in.Receipts {
@@ -206,7 +215,7 @@ func buildThread(in threadInput) []item {
 	}
 	if in.Conv != nil {
 		for _, m := range in.Conv.Pending {
-			items = append(items, item{ID: "p:" + m.ID, Kind: itemPending, At: m.At, Msg: &m})
+			items = append(items, item{ID: "p:" + m.ID, Kind: itemPending, At: m.At, Msg: &m, Pictures: len(m.Images), Screen: operator.AsksScreen(m)})
 		}
 	}
 	return withDays(items, in.Now)
@@ -275,23 +284,26 @@ func messageItem(m runtime.Message) item {
 	return item{ID: "m:" + m.ID, Kind: kind, At: m.At, Msg: &m}
 }
 
-// stepMessage is the message a step of the gateway's says was read: the
+// stepItem is the message a step of the gateway's says was read: the
 // person's or an agent's (gateway.PersonStep), with its words in full.
-func stepMessage(s gateway.StepView) (runtime.Message, bool) {
+func stepItem(s gateway.StepView) (item, bool) {
 	if s.Tool != gateway.PersonStep {
-		return runtime.Message{}, false
+		return item{}, false
 	}
-	m := runtime.Message{ID: fmt.Sprintf("s%d", s.Index), At: s.At, Quotes: s.Quotes}
+	m := runtime.Message{ID: fmt.Sprintf("s%d", s.Index), At: s.At, Quotes: s.Quotes, Text: s.Text}
 	var args struct {
-		Text string `json:"text"`
-		From string `json:"from"`
+		Text     string `json:"text"`
+		From     string `json:"from"`
+		Pictures int    `json:"pictures"`
+		Screen   bool   `json:"screen"`
 	}
-	if json.Unmarshal([]byte(s.Args), &args) == nil && (args.Text != "" || args.From != "") {
+	json.Unmarshal([]byte(s.Args), &args)
+	if args.Text != "" || args.From != "" {
 		m.Text, m.From = args.Text, args.From
-		return m, true
 	}
-	m.Text = s.Text
-	return m, true
+	it := messageItem(m)
+	it.Pictures, it.Screen = args.Pictures, args.Screen
+	return it, true
 }
 
 // withDays puts a separator before the first item when the thread did not
