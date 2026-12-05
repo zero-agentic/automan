@@ -58,7 +58,7 @@ func TestContinuedConversationShows(t *testing.T) {
 	older, newer := start("Open Clock"), start("Open Maps")
 	ta.pickThread(id, threadRef{Conv: newer})
 	time.Sleep(2 * time.Millisecond)
-	if err := fp.Continue(older, "Again", nil); err != nil {
+	if err := fp.Continue(older, "Again", nil, operator.Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: older}) {

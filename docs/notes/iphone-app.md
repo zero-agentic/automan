@@ -223,6 +223,51 @@ Since the review: `ios/build.sh test` (3 tests passed), `ios/build.sh sim`, and 
 
 Not checked: a real core (the Simulator runs none) and a real phone: the pace of `live` through `wait` and the tunnel's app messages, the Notifier in the extension waking with each `live` change (at most every 200 ms), and whether the list's redraws keep up.
 
+## Pictures on every message
+
+Since 2026-12-05, on the core's contract in [standalone-phone.md](standalone-phone.md#pictures-and-the-screen-on-every-message), as the desktop's box (`ui/composermenus.go`, `attachButton`):
+
+- **Where:** the task box (`start`), the field of a running task (`steer`) and Continue's field (`continue`). Each has a paper clip (`App/Attach.swift`, `AttachButton`) that opens the photo library (`PhotosPicker`) for up to 4 pictures (`operator.MaxImages`). They show above the field (`AttachmentChips`) as thumbnails, each with a button that removes it. A field with pictures and no words sends the desktop's words ("Explain what the pictures show."). The field's attachments, like its words, stay for Continue when the task ends before they are sent, and come back when a send fails.
+- **The pictures** (`App/Pictures.swift`, `Picture`): ImageIO reads the library's bytes (HEIC too), scales them to at most 1568 px on the long side and writes PNG for a picture with transparency, else JPEG at 0.8 on white. A picture stays far under the core's 5 MB (at most 1568 × 1568 pixels), which keeps `steer` and `continue` small for the tunnel extension's 50 MB (a task already takes up to 28 MB there, run 7). Written anew, a picture carries none of its metadata, location included.
+- **What was sent:** a message that waits and the step of one the model read ("You said: …", in the task and in Activity) show "2 pictures" and "About the screen" in the accent color (`MessageTags`), as the desktop's thread does. Editing a message that waits changes its words only and still shows its tags.
+- **Errors:** `empty` ("Type a message first.") and `shared` ("Automan takes up to 4 pictures, …") in the person's language, for `start` too when it had pictures; a picture ImageIO cannot read says so.
+- **Demo:** `pictures` (a message that waits and a step with their tags, pictures in the field), `continuepictures` (Continue with a picture), `startpictures` (the task box with three pictures) and `-automanDemoOpen photos` (the photo library over the first field).
+- **Tests:** `Tests/PicturesTests.swift`: the new fields of `pending` and `steps`, a request with pictures (types, base64, the default words), and a large picture scaled to 1568 px.
+
+Deviations:
+
+1. **Every picture is written anew**, as JPEG or PNG, not passed as the library gave it: HEIC is not among the core's types, a photo of 48 MP is far over 5 MB, and smaller pictures keep the extension within its memory. A GIF keeps its first frame.
+2. **No "current screen" on the iPhone** (owner, 2026-12-05). The core reads the screen as the model reads the message: `start` and `continue` press Home before the task (`Core.leave`), so it would be the Home Screen, and `steer`'s is whatever is in front at the next request, which is Automan's own screen (hidden from the agent) while the person stays in the app. The app offers pictures only; a screenshot taken before opening Automan goes as a picture. Messages from elsewhere that asked about the screen still show their tag.
+
+Checked: `ios/build.sh test` (6 tests passed), `ios/build.sh sim`, and on an iOS 27.2 Simulator in light and dark, English, Chinese and Japanese: the steer field with two pictures and the screen above a message that waits with its tags, the step of a message read with its tag (running, and in Activity), Continue's field with a picture, the task box with three pictures and the screen (the chip moves to its own line), and the photo library from the paper clip.
+
+Not checked: a real core and a phone: the requests through the tunnel's app messages, the extension's memory with four pictures, a real photo library (HEIC, large photos), and what the model answers about the screen.
+
+## The message box
+
+Since 2026-12-05, after [phone-apps-ux.md](phone-apps-ux.md#the-message-box-2026-12-05) and desktop Automan's box (`ui/composer.go`, `ui/composerreason.go`, `ui/contextmeter.go`, `ui/composermenus.go`). It replaces the task box, the field for messages under the running and ended cards, and `TaskModelChip`; what the sections above say of those now holds for the box.
+
+- **Where:** one box pinned to the bottom of the task screen (`.safeAreaInset(edge: .bottom)` on the list, so it rides above the keyboard; dragging the list puts the keyboard away). `App/BoxMode.swift` decides its mode from the state: Send while a task runs (on a phone that can be reached), Continue while an ended task is `continuable`, set up and not held by a computer, Start once set up; else no box. The words, pictures and a shortcut's text are the task screen's (`ContentView`), so they stay when the mode changes: a message the task ended before goes to Continue, Continue's to a new task.
+- **Inside** (`App/Composer.swift`, `MessageBox`): the pictures (`AttachmentChips`, 44 pt thumbnails) and, for a new task, a shortcut's text as a chip, each with its ×; the field (1 to 6 lines); errors of the box (a refused start, message or continue, a picture that can't be read, a model or level the core refused, Edit and Withdraw, dictation) under it; the toolbar: paper clip (`AttachButton`), Reasoning (`ReasoningButton`), a divider, the model (`ModelChip`), the context meter (`ContextMeter`), then the mic while nothing is to be sent, else Send (`SendButton`, labelled Start, Send or Continue). Sizes and colors are desktop's (`ui/style.go`): the box radius 16 with a 1 pt line2 border (accent and a 3 pt ring while focused), tool buttons 28 × 30 with a radius-8 fill only while pressed or open, Send 32 × 32 radius 8, field text 14 pt.
+- **Model and reasoning:** before a task starts they choose for the next task and write what Settings › AI model writes (`service`, `model.<id>`, `thinking`); while a task runs or can continue they change it (`setTaskModel`, `setTaskThinking`). The model sheet (`App/ModelSheet.swift`, was `TaskModelSheet`) ends with the context used of the window (a task only), Cost per task (the task's limit, else Settings') and Today.
+- **Above the box:** the messages that wait (`PendingCard` in `Messages.swift`), at most a third of the screen, then scrolling; in Continue, "Continue: <task>" with New task (`ContinueStrip`), which sends `dismiss` as the ended card's Dismiss does.
+- **Demo:** `steer` has a message being typed, `startpictures` a shortcut's link besides its pictures; `-automanDemoOpen meter` opens the meter's numbers, `-automanDemoOpen keyboard` focuses the field; `model` opens the sheet from the box in every mode.
+- **Tests:** `Tests/BoxTests.swift`: the mode for each state, and when each mode can send.
+
+Deviations:
+
+1. **No mic while a task runs.** Dictation listens only while no task runs, so its audio session never meets `SilentAudio`'s (above, "Quick entries"); in Send the box shows Send. In Continue, messages left unread count as something to send, so Send shows instead of the mic.
+2. **A shortcut's task waits for a new task's box.** While a task runs or an ended one can continue, New Task in Automan's words wait; the box takes them once it is a new task's (after New task, or when the task ends and cannot go on).
+3. **Reasoning left the model sheet**: the bulb is the one place, as on the desktop. Its menu is iOS's (a section titled Reasoning, each level with what it does, the levels in desktop's order); the desktop's line about what reasoning is was left out. Off has no tag, as on the desktop.
+4. **Toolbar symbols are 14 pt**: SF Symbols fill more of their size than desktop's 16 pt icons, and at 16 pt they looked larger than the desktop's. The model chip has no service logo (the app has none); the context meter is a ring, not desktop's gauge icon, and shows the share without "about" (the numbers say "Estimated after summarizing"). Before a task the meter shows 0% of the chosen model's window, as on the desktop.
+5. **The field starts at one line** (desktop: two), and its placeholder is a text of its own so that a long one wraps (Japanese did not fit on one line).
+6. **The sheet's limit** is the cost limit alone, under Settings' name for it (Cost per task); the desktop's model menu also lists steps and minutes for a new conversation.
+7. **Removed:** the footer under the old task box ("Automan leaves this app and works in the other apps…"), the box's model, limit and today lines (now in the sheet), and the strings only they used.
+
+Checked: `ios/build.sh test` (8 tests passed), `ios/build.sh sim`, the string catalog (`xcstringstool sync` against a build with `SWIFT_EMIT_LOC_STRINGS=YES` adds nothing, and every string has its Chinese and Japanese), and on an iPhone 17e Simulator (iOS 27.2) in English, Chinese and Japanese, light and dark: a new task with three pictures and a shortcut's link, running with a message waiting and one being typed, the keyboard up, Continue with a message left unread and the strip, an ended task that can't continue (the mic), the model sheet while running, the meter's numbers, the reasoning menu before a task and while one runs (opened by a throwaway UI test, not committed), and a model picked for the next task (`-automanDemoPick deepseek/deepseek-flash` from the box: the chip shows it and the tag clamps to H). Compared side by side with desktop's box (`TestModelScreenshots`, `thread-context-*`).
+
+Not checked: a real core and a phone (sending, Continue and New task through the tunnel; dictation; the photo library), the pressed fills (a screenshot cannot hold a press), the pending card past a third of the screen (no scenario has that many messages), and VoiceOver.
+
 ## Follow-ups
 
 - **Agents on a computer know Automan's app only by its id**: `app.automan.iphone…` and `automan.<team id>…`. A build under any other `AUTOMAN_BUNDLE_ID` is guarded on the phone, where the guard learns the app's id, but agents on a computer could open it. [ios/README.md](../../ios/README.md) asks builders for `automan.<team id>`; once desktop Automan builds the app, it uses that shape anyway.

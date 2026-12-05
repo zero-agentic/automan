@@ -617,9 +617,44 @@ Added on 2026-12-05 for the apps' task screens ([mobile-sync-plan.md](mobile-syn
 - **Android** (`subscribe`): a state after each change, at most every 100 ms as before, and while an answer streams in at most every 200 ms (`standalone.LiveEvery`). A state without `live` always follows the last one with it.
 - **iPhone** (`wait`): the state's `rev` moves on as `live` changes, at most every 200 ms, as well as after each change and each second while a task runs.
 
+### Pictures and the screen on every message
+
+Added on 2026-12-05: every message of a task may carry pictures and ask about the screen, not only the one that starts it. Both cores take the same fields: Android's control socket and the iPhone's `Call`.
+
+**`steer` and `continue` take `screen` and `images`**, with `start`'s shape:
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `screen` | bool | The message asks about what the phone shows (below). Omitted is false. |
+| `images` | [object] | At most 4 pictures, each `{"mime": string, "data": string}`: `mime` is `image/jpeg`, `image/png`, `image/gif` or `image/webp`, `data` the picture's bytes in base64, at most 5 MB each. Omitted is none. |
+
+```json
+{"cmd":"steer","text":"Which of these is it?","screen":true,"images":[{"mime":"image/png","data":"iVBORw0KGgo..."}]}
+{"cmd":"continue","text":"And this one?","key":"sk-...","images":[{"mime":"image/jpeg","data":"/9j/4AAQ..."}]}
+```
+
+- **Words are needed.** A message with `screen` or `images` needs `text`, as `start` needs `task`: without it, `steer` and `continue` fail with `empty`. Send the words the apps send with `start` for a bare picture or screen question ("Explain what the pictures show.", "Explain what the phone shows."). `continue` with no `text` and nothing in `screen` or `images` still goes on with the messages that wait.
+- **Errors.** More than 4 pictures, a picture over 5 MB, or another type fail with `shared`, as `start` does; nothing is sent. `shared` (the text field) is `start`'s only: `steer` and `continue` ignore it.
+- **An edit** (`steer` with `id`) changes the words only: the message keeps its pictures and its question about the screen. `images` and `screen` on an edit are ignored. `withdraw` takes the message back with its pictures.
+- **What "the screen" is.** The model gets the screen as it reads the message, not as the person sent it:
+  - `steer`: the model reads the message with its next request, after the step in flight; the core reads the screen the task works on just before that request. The task stays where it works: a task on Android's background display gets that display's screen, which the task screen shows meanwhile, and the task is not moved.
+  - `continue`: the task connects to the phone again and takes the phone's own screen, as `start` with `screen` does (also when tasks work on a background display), and the model reads the message with that screen.
+  - A message that waited while the task ended goes with `continue`, and gets the screen as `continue` connects.
+- **A message that waits** (`agent.pending`) says what goes with it:
+
+  | Field | Type | Present | Meaning |
+  | --- | --- | --- | --- |
+  | `images` | int | when it has pictures | How many pictures go with it. |
+  | `screen` | bool | when it asks about the screen | It asks about what the phone shows. |
+
+  ```json
+  "pending": [{"id": "m3", "text": "Which of these is it?", "ms": 1764900000000, "images": 1, "screen": true}]
+  ```
+- **The step of a message the model read** (`task.steps`, also in `history` with an `id`): the step whose `text` is "You said: “…”" carries the same `images` and `screen` fields, with the same meaning. Other steps never have them. The pictures themselves are not in the state, only their number.
+
 ### Tests
 
-`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key and address, the clamped level, `too_long`, the key after the task), and where a summary and a failed one stand among the steps, in the history too. `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files.
+`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key and address, the clamped level, `too_long`, the key after the task), and where a summary and a failed one stand among the steps, in the history too. `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files. Pictures and the screen with `steer` and `continue`: `internal/standalone/steer_test.go` and `ios/onphone/core_test.go` (`TestSteerAndContinue`), through the socket and `Call`: the pending message's and the step's `images` and `screen`, an edit that keeps them, and `empty` and `shared`.
 
 ## The agent loop
 

@@ -97,18 +97,32 @@ enum L {
         }
     }
 
-    /// The share of the model's window the task fills, beside the ring.
-    static func contextShort(_ percent: Int, about: Bool) -> String {
-        about ? String(localized: "about \(percent)%", comment: "Beside the context ring after a summary: an estimate of how much of the model's window the task fills")
-            : "\(percent)%"
+    /// What a reasoning level does, in the reasoning menu (ui.levelAbout).
+    static func levelAbout(_ l: String) -> String {
+        switch l {
+        case "off": String(localized: "Answers without extended thinking", comment: "Reasoning menu: what Off does")
+        case "low": String(localized: "Quick answers, minimal reasoning", comment: "Reasoning menu: what Low does")
+        case "medium": String(localized: "Balances speed and depth of reasoning", comment: "Reasoning menu: what Medium does")
+        case "high": String(localized: "Deep reasoning for complex tasks", comment: "Reasoning menu: what High does")
+        case "xhigh": String(localized: "Strongest reasoning for the most complex tasks", comment: "Reasoning menu: what Extra high does")
+        case "max": String(localized: "All-out reasoning, slowest and costliest", comment: "Reasoning menu: what Max does")
+        default: ""
+        }
     }
 
-    /// The ring's numbers in full.
-    static func context(_ percent: Int, used: Int, window: Int, about: Bool) -> String {
+    /// The context meter's numbers: "182,000 / 1,000,000 tokens", or the
+    /// tokens alone while the window is not known.
+    static func contextNumbers(used: Int, window: Int) -> String {
+        guard window > 0 else { return tokens(used) }
         let u = used.formatted(), w = window.formatted()
-        return about
-            ? String(localized: "Context about \(percent)%: about \(u) of \(w) tokens", comment: "The context ring after a summary, when the numbers are an estimate until the next answer")
-            : String(localized: "Context \(percent)%: \(u) of \(w) tokens", comment: "The context ring: how much of the model's window the task fills")
+        return String(localized: "\(u) / \(w) tokens", comment: "The context meter: tokens used of the model's window")
+    }
+
+    /// What the context meter's numbers come from.
+    static func contextBasis(estimated: Bool) -> String {
+        estimated
+            ? String(localized: "Estimated after summarizing", comment: "The context meter: an estimate since the earlier steps were summarized")
+            : String(localized: "Based on the last request", comment: "The context meter: the numbers are the last request's")
     }
 
     /// The line where the model summarized the earlier steps: from how
@@ -273,8 +287,38 @@ enum L {
     static func continueRefused(_ code: String?, _ error: String?) -> String {
         switch code {
         case "no_device", "no_key", "no_model", "busy", "computer": refused(code, error)
+        default: messageRefused(code, error)
+        }
+    }
+
+    /// A steer or continue the core refused, by its code.
+    static func messageRefused(_ code: String?, _ error: String?) -> String {
+        switch code {
+        case "empty": String(localized: "Type a message first.", comment: "A message to Automan was refused: it has no words")
+        case "shared": badPictures
         default: notSent(error)
         }
+    }
+
+    static var badPictures: String {
+        String(localized: "Automan takes up to 4 pictures, each a PNG, JPEG, GIF or WebP of 5 MB or less.",
+               comment: "A message or task was refused: its pictures are too many, too large or of another type")
+    }
+
+    // MARK: Pictures and the screen
+
+    /// The words of a message with pictures and none of the person's.
+    static var picturesDefault: String {
+        String(localized: "Explain what the pictures show.", comment: "The words sent with pictures when the person typed none")
+    }
+
+    /// "2 pictures", with the plural the language needs.
+    static func pictures(_ n: Int) -> String {
+        String(localized: "\(n) pictures", comment: "How many pictures went with a message")
+    }
+
+    static var pictureUnreadable: String {
+        String(localized: "Couldn't read a picture.", comment: "A picture chosen in the photo library could not be read")
     }
 
     static var voiceNotAllowed: String {

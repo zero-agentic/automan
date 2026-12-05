@@ -3,6 +3,7 @@ package onphone
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"io"
@@ -514,7 +515,8 @@ func TestSteerAndContinue(t *testing.T) {
 		t.Fatalf("start: %+v", o)
 	}
 	<-asked
-	o := h.do(t, map[string]any{"cmd": "steer", "text": "Look at the top"})
+	png := []map[string]any{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString([]byte("\x89PNG top"))}}
+	o := h.do(t, map[string]any{"cmd": "steer", "text": "Look at the top", "screen": true, "images": png})
 	if !o.OK || o.ID == "" {
 		t.Fatalf("steer: %+v", o)
 	}
@@ -526,7 +528,8 @@ func TestSteerAndContinue(t *testing.T) {
 		t.Fatalf("withdraw: %+v", o)
 	}
 	h.until(t, "the message waits", func(s standalone.State) bool {
-		return s.Agent != nil && len(s.Agent.Pending) == 1 && s.Agent.Pending[0].Text == "Look at the bottom"
+		return s.Agent != nil && len(s.Agent.Pending) == 1 && s.Agent.Pending[0].Text == "Look at the bottom" &&
+			s.Agent.Pending[0].Images == 1 && s.Agent.Pending[0].Screen
 	})
 	close(goOn)
 	st := h.until(t, "the end", func(s standalone.State) bool { return s.Agent != nil && !s.Agent.Running })
@@ -538,7 +541,10 @@ func TestSteerAndContinue(t *testing.T) {
 	if o := h.do(t, map[string]any{"cmd": "continue", "text": "Again"}); o.OK || o.Code != "no_key" {
 		t.Fatalf("continue without a key: %+v", o)
 	}
-	if o := h.do(t, map[string]any{"cmd": "continue", "text": "Again", "key": "sk-test"}); !o.OK {
+	if o := h.do(t, map[string]any{"cmd": "continue", "key": "sk-test", "screen": true}); o.OK || o.Code != standalone.CodeEmpty {
+		t.Fatalf("continue with the screen alone: %+v", o)
+	}
+	if o := h.do(t, map[string]any{"cmd": "continue", "text": "Again", "key": "sk-test", "screen": true, "images": png}); !o.OK {
 		t.Fatalf("continue: %+v", o)
 	}
 	st = h.until(t, "the second end", func(s standalone.State) bool {
@@ -546,6 +552,10 @@ func TestSteerAndContinue(t *testing.T) {
 	})
 	if st.Agent.Summary != "Looked again." {
 		t.Fatalf("agent: %+v", st.Agent)
+	}
+	if i := slices.IndexFunc(st.Task.Steps, func(s standalone.Step) bool { return s.Text == "You said: “Again”" }); i < 0 ||
+		st.Task.Steps[i].Images != 1 || !st.Task.Steps[i].Screen {
+		t.Fatalf("steps: %+v", st.Task.Steps)
 	}
 	if uiAtContinue {
 		t.Fatal("the agent went on while Automan's app was in front")

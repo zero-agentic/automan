@@ -25,9 +25,20 @@ type redactor struct {
 	// shown and kept are the phone's screen the stretch's first message
 	// carries, as the model read it and as the file keeps it.
 	shown, kept string
+	// screens are the screens the person's questions about the screen were
+	// given later (screenNote), as the file keeps them, by how the model
+	// read them.
+	screens map[string]string
 }
 
-func newRedactor() *redactor { return &redactor{} }
+func newRedactor() *redactor { return &redactor{screens: map[string]string{}} }
+
+// screen keeps how the file keeps a screen a question was given.
+func (rd *redactor) screen(shown, kept string) {
+	if shown != kept {
+		rd.screens[shown] = kept
+	}
+}
 
 // Entry is the entry of m as the file keeps it.
 func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]agent.Result) session.Entry {
@@ -55,6 +66,14 @@ func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]a
 		}
 	case agent.KindSaid:
 		// The person's words stay as they wrote them.
+	case kindScreen:
+		for shown, kept := range rd.screens {
+			if strings.Contains(e.Text, shown) {
+				e.Text = strings.ReplaceAll(e.Text, shown, kept)
+				delete(rd.screens, shown)
+			}
+		}
+		e.Text = rd.scrub(e.Text)
 	default:
 		e.Text = rd.scrub(e.Text)
 	}

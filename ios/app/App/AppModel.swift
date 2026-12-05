@@ -394,7 +394,7 @@ final class AppModel: ObservableObject {
         guard let t = debugTask, st.device.ready, st.agent?.running != true, st.needs.isEmpty else { return }
         debugTask = nil
         let key = ProcessInfo.processInfo.environment["AUTOMAN_MODEL_KEY"]
-        Task { await startTask(t, key: key) }
+        Task { problem = await startTask(t, key: key) }
     }
     #endif
 
@@ -446,14 +446,16 @@ final class AppModel: ObservableObject {
     // MARK: Tasks
 
     /// Starts a task; `shared` is text or a link to go with it (a
-    /// shortcut's, NewTaskIntent).
-    func startTask(_ text: String, shared: String = "", key: String? = nil) async {
+    /// shortcut's, NewTaskIntent), x its pictures. nil when the core took
+    /// it, else why not.
+    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), key: String? = nil) async -> String? {
         problem = nil
+        let text = x.words(text)
         let key = key ?? TaskSettings.key(TaskSettings.service) ?? ""
         // iOS starts a Live Activity only for the app in front, and the core
         // takes Automan off the screen before the agent's first step.
         startActivity(text)
-        var req = TaskSettings.request
+        var req = TaskSettings.request.merging(x.fields) { $1 }
         req["cmd"] = "start"
         req["task"] = text
         req["key"] = key
@@ -462,10 +464,9 @@ final class AppModel: ObservableObject {
         req["max_cost"] = TaskSettings.maxCost
         if !shared.isEmpty { req["shared"] = shared }
         let r = await call(req)
-        if !r.ok {
-            endActivities(nil)
-            problem = L.refused(r.code, r.error)
-        }
+        if r.ok { return nil }
+        endActivities(nil)
+        return r.code == "shared" && !x.pictures.isEmpty ? L.badPictures : L.refused(r.code, r.error)
     }
 
     /// What became of a message to Automan, for the task screen.
@@ -483,8 +484,11 @@ final class AppModel: ObservableObject {
 
     /// Sends the person's message to the running task: the model reads it
     /// at its next step.
-    func steer(_ text: String) async -> Sent {
-        sent(await call(["cmd": "steer", "text": text]))
+    func steer(_ text: String, _ x: Attachments) async -> Sent {
+        var req = x.fields
+        req["cmd"] = "steer"
+        req["text"] = x.words(text)
+        return sent(await call(req))
     }
 
     /// Changes a message the model has not read yet; empty text withdraws it.
@@ -502,20 +506,25 @@ final class AppModel: ObservableObject {
         case "not_running": return .ended
         case "read": return .read
         case "no_message": return .gone
-        default: return .failed(L.notSent(r.error))
+        default: return .failed(L.messageRefused(r.code, r.error))
         }
     }
 
     /// Continues the task that ended with the person's new message (empty
-    /// sends the messages left unread); its limits count anew. The key goes
-    /// with it as with start. nil when the core took it, else why not.
-    func continueTask(_ text: String) async -> String? {
+    /// sends the messages left unread) and what goes with it; its limits
+    /// count anew. The key goes with it as with start. nil when the core
+    /// took it, else why not.
+    func continueTask(_ text: String, _ x: Attachments) async -> String? {
         problem = nil
         // The key of the service the task runs on, which Settings may have
         // changed since.
         let key = taskKey(state?.agent?.key_name ?? TaskSettings.service.keyName)
         startActivity(state?.agent?.task ?? text)
-        let r = await call(["cmd": "continue", "text": text, "key": key])
+        var req = x.fields
+        req["cmd"] = "continue"
+        req["text"] = x.words(text)
+        req["key"] = key
+        let r = await call(req)
         if r.ok { return nil }
         endActivities(nil)
         return L.continueRefused(r.code, r.error)

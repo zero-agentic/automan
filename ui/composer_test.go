@@ -10,6 +10,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/guides"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -109,9 +110,9 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 }
 
 // A new conversation's first message takes pictures from the picker and
-// dropped on the box, a skill from the Skills menu and the words typed: Start sends the
-// pictures as the task's and the skill as the /skill:name the harness
-// reads; a file that is no picture says so and is left out.
+// dropped on the box, the skills checked in the Skills menu and the words
+// typed: Start sends the pictures as the task's and the skills as the
+// conversation's; a file that is no picture says so and is left out.
 func TestComposerSendsPicturesAndSkills(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	writeSkill(t, fp, "dinely-signin", "Sign in to Dinely", "Body.\n")
@@ -148,11 +149,34 @@ func TestComposerSendsPicturesAndSkills(t *testing.T) {
 
 	press(t, tt, "Skills")
 	frameUntil(t, ta, tt, "Sign in to Dinely")
-	press(t, tt, "dinely-signin")
-	frameUntil(t, ta, tt, "Remove dinely-signin")
-	if hasText(tt, "Sign in to Dinely") {
-		t.Errorf("the menu stayed open: %q", tt.Texts())
+	checked := func(label string) bool {
+		t.Helper()
+		b, ok := tt.AccessByRole(mg.RoleCheckBox, label)
+		if !ok {
+			t.Fatalf("no checkbox %q in %q", label, tt.Texts())
+		}
+		return b.Checked
 	}
+	if !checked("dinely-signin") {
+		t.Error("a new conversation's skill is not checked")
+	}
+	g := guides.All()[0]
+	if b, ok := tt.AccessByRole(mg.RoleCheckBox, g.App); !ok || !b.Checked || !b.Disabled {
+		t.Errorf("built-in %q: %+v", g.App, b)
+	}
+	tick(t, tt, "dinely-signin")
+	if checked("dinely-signin") {
+		t.Error("dinely-signin stayed checked")
+	}
+	press(t, tt, locales.ComposerSkillsAll())
+	if !checked("dinely-signin") {
+		t.Error("Select all left dinely-signin")
+	}
+	press(t, tt, locales.ComposerSkillsClear())
+	if checked("dinely-signin") || !checked(g.App) {
+		t.Error("Clear left dinely-signin or took the built-in")
+	}
+	press(t, tt, "Skills")
 
 	if err := tt.Click("Task for Automan"); err != nil {
 		t.Fatal(err)
@@ -164,8 +188,8 @@ func TestComposerSendsPicturesAndSkills(t *testing.T) {
 		t.Fatalf("started %+v", fp.started)
 	}
 	st := fp.started[0]
-	if st.task != "/skill:dinely-signin Order lunch" || len(st.extra.Images) != 2 || st.extra.Images[0].MIME != "image/png" || st.extra.Screen {
-		t.Errorf("started %q with %d pictures, screen %v", st.task, len(st.extra.Images), st.extra.Screen)
+	if st.task != "Order lunch" || st.skills == nil || len(st.skills) != 0 || len(st.extra.Images) != 2 || st.extra.Images[0].MIME != "image/png" || st.extra.Screen {
+		t.Errorf("started %q with skills %v, %d pictures, screen %v", st.task, st.skills, len(st.extra.Images), st.extra.Screen)
 	}
 	if nd := ta.draftOf(newDraft(ta.devices[0].Info.ID)); len(nd.pics) != 0 || nd.skills != nil {
 		t.Errorf("the box kept %d pictures and %v", len(nd.pics), nd.skills)
@@ -268,8 +292,8 @@ func TestTokenCount(t *testing.T) {
 	}
 }
 
-// A conversation that goes on takes words and quotes only: Attach and
-// Skills are off, and there is no Schedule. Its model is its own: a model
+// A conversation that goes on takes words, quotes, pictures, the screen
+// and a change of its skills, but no Schedule. Its model is its own: a model
 // chosen there is the conversation's, shown in its thread, and Ask
 // Automan's stays.
 func TestComposerInAConversation(t *testing.T) {
@@ -282,10 +306,11 @@ func TestComposerInAConversation(t *testing.T) {
 	}
 	for i, field := range []string{"Message for Automan", "Next message for Automan"} {
 		frameUntil(t, ta, tt, field)
-		for _, name := range []string{"Attach", "Skills"} {
-			if b, ok := tt.AccessByRole(mg.RoleButton, name); !ok || !b.Disabled {
-				t.Errorf("%s: %q %+v", field, name, b)
-			}
+		if b, ok := tt.AccessByRole(mg.RoleButton, "Attach"); !ok || b.Disabled {
+			t.Errorf("%s: Attach %+v", field, b)
+		}
+		if b, ok := tt.AccessByRole(mg.RoleButton, "Skills"); !ok || b.Disabled {
+			t.Errorf("%s: Skills %+v", field, b)
 		}
 		if hasText(tt, locales.SchedButton()) {
 			t.Errorf("%s: Schedule… shows", field)
@@ -305,5 +330,93 @@ func TestComposerInAConversation(t *testing.T) {
 			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
 		}
 		fp.Stop(id)
+	}
+}
+
+// A message to a conversation that runs, and the next after it ended,
+// take a picture and the current screen: Steer and Continue get them, with
+// the default words when the box has none, and the waiting message shows
+// them.
+func TestComposerAttachOnFollowUps(t *testing.T) {
+	ta, fp, tt, id := newSchedApp(t)
+	path := filepath.Join(t.TempDir(), "a.png")
+	if err := os.WriteFile(path, gradientPNG(t, color.RGBA{R: 40, A: 255}, color.RGBA{B: 200, A: 255}), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{path}, nil }
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Message for Automan")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerPictures())
+	frameUntil(t, ta, tt, "Picture 1")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerScreen())
+	press(t, tt, locales.AskSend())
+	frameUntil(t, ta, tt, locales.AskPictures(1))
+	mustHave(t, tt, locales.AskScreen())
+	s, _ := fp.get(id)
+	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Pending) != 1 || s.Pending[0].Text != locales.AskScreenDefault() {
+		t.Fatalf("steered with %+v, pending %+v", fp.extras, s.Pending)
+	}
+	if dr := ta.draftOf(s.ID); len(dr.pics) != 0 || dr.screen {
+		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics), dr.screen)
+	}
+
+	fp.Stop(id)
+	frameUntil(t, ta, tt, "Next message for Automan")
+	press(t, tt, "Attach")
+	press(t, tt, locales.ComposerScreen())
+	typeIn(t, tt, "Next message for Automan", "And now?")
+	press(t, tt, locales.AskContinue())
+	if len(fp.extras) != 2 || !fp.extras[1].Screen || len(fp.extras[1].Images) != 0 || fp.cont[0] != "And now?" {
+		t.Errorf("continued %q with %+v", fp.cont, fp.extras)
+	}
+}
+
+// The Skills menu of a conversation that goes on shows its skills, and a
+// change there becomes the conversation's.
+func TestComposerSkillsOfAConversation(t *testing.T) {
+	ta, fp, tt, id := newSchedApp(t)
+	writeSkill(t, fp.fakePilot, "dinely-signin", "Sign in to Dinely", "Body.\n")
+	writeSkill(t, fp.fakePilot, "weather-tips", "Weather tips", "Body.\n")
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock", Skills: []string{"weather-tips"}}); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Message for Automan")
+	press(t, tt, "Skills")
+	frameUntil(t, ta, tt, "Sign in to Dinely")
+	for name, want := range map[string]bool{"dinely-signin": false, "weather-tips": true} {
+		if b, ok := tt.AccessByRole(mg.RoleCheckBox, name); !ok || b.Checked != want {
+			t.Errorf("%s: %+v", name, b)
+		}
+	}
+	tick(t, tt, "dinely-signin")
+	ta.waitFor(t, "the conversation's skills", func() bool {
+		s, _ := fp.get(id)
+		return len(s.Skills) == 2
+	})
+	if s, _ := fp.get(id); s.Skills[0] != "weather-tips" || s.Skills[1] != "dinely-signin" {
+		t.Errorf("the conversation's skills are %v", s.Skills)
+	}
+}
+
+// The toolbar gives up as little as lets the model's name show whole,
+// whatever level the last frame was laid out at.
+func TestToolbarFit(t *testing.T) {
+	const need, share = 100, 30
+	for _, tc := range []struct {
+		laid int
+		room float32
+		want int
+	}{
+		{0, 100, 0}, {0, 90, 1}, {0, 70, 2}, {0, 40, 2},
+		{1, 100 + chevronW, 0}, {1, 100, 1}, {2, 100 + chevronW + share, 0}, {2, 100, 2},
+		{1, 0, 1},
+	} {
+		if got := toolbarFit(tc.laid, tc.room, need, share); got != tc.want {
+			t.Errorf("laid at %d with %v: %d, want %d", tc.laid, tc.room, got, tc.want)
+		}
 	}
 }

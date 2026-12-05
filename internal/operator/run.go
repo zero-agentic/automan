@@ -47,16 +47,25 @@ type run struct {
 	// attended is what the model is told when the person continues a
 	// scheduled task that nobody watched (attend).
 	attended string
+	// skills are the person's skills the task has (skilltool.go): those of
+	// taskState.Skills that are on, narrowed to the definition's skills,
+	// only (nil is all).
+	skills skills.Set
+	only   []string
+	// setting makes SetSkills one at a time, and a stretch's renewSkills
+	// wait for it.
+	setting sync.Mutex
 
 	// Of the stretches' goroutine alone, which one stretch at a time runs:
 	// the tools and the system prompt, the task's own as it started; the
-	// person's skills the task has, as they were when it began
+	// skills the system prompt lists and those the model was told of since
 	// (skilltool.go); what the file keeps (redact.go); and, for a
 	// conversation read back from its file (Open), what it began with
 	// (resume.go).
 	specs    []ai.Tool
 	system   string
-	skills   skills.Set
+	prompted []string
+	told     []string
 	red      *redactor
 	restored *restored
 	// The app of the last screen, the latest apps it showed with their ids
@@ -79,6 +88,7 @@ type conversation = runtime.AgentSession[taskState]
 type taskState struct {
 	Device    string
 	Screen    bool
+	Pictures  int
 	Waiting   string
 	Log       []Step
 	LogFirst  int
@@ -89,6 +99,7 @@ type taskState struct {
 	Suggested []Suggestion
 	NoMemory  bool
 	Agent     string
+	Skills    []string
 }
 
 // runtimeConfig is c as the runtime takes it.
@@ -115,8 +126,8 @@ func statusOf(st runtime.Status[taskState]) Status {
 		Compacting: st.Compacting, Compactions: st.Compactions, CompactFailed: st.CompactFailed, CompactFailedAt: st.CompactFailedAt, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
-		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen,
-		Waiting: a.Waiting, Waited: st.Waited,
+		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen, Pictures: a.Pictures,
+		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills,
 		// Appends to the run's log never show in a copy.
 		Log: a.Log[:len(a.Log):len(a.Log)], LogFirst: a.LogFirst, Version: st.Version,
 		Scheduled: a.Scheduled, Met: st.Met, Job: a.Job, Row: a.Row, Name: a.Name, Suggested: a.Suggested}

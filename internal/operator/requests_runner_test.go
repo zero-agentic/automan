@@ -19,11 +19,13 @@ import (
 // TestRecordedRunner records what the fake service receives from a whole
 // task, as ai/api's TestRecordedRequests does for the models alone: it guards what
 // the loop adds to each request (the results of the calls, its own text,
-// the guides, the person's messages and pictures) and what it carries
-// from one stretch of a task to the next. The task goes through a first
-// screen with a guide, a message of the person's in the middle of it, a
-// reply with no calls and the request after it failing, Continue with
-// two calls after the call that finishes, and Continue again.
+// the guides, the person's messages and pictures, the screens they ask
+// about) and what it carries from one stretch of a task to the next. The
+// task goes through a first screen with a guide, a message of the person's
+// with a picture and a question about the screen in the middle of it, a
+// reply with no calls and the request after it failing, Continue with a
+// question about the screen and two calls after the call that finishes, and
+// Continue again.
 //
 // The system prompt and the tools, which the code around the loop writes,
 // are left out of the recording, and so is the time the first message
@@ -46,13 +48,14 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	}
 	say := func(a answer) any { return json.RawMessage(k.reply(a)) }
 	observe := map[string]any{"screenshot": true}
+	steered := []byte{0x89, 'P', 'N', 'G', 6, 7}
 	args := func(v any) string { return mustJSON(v) }
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
 			return say(answer{think: "Open it.", calls: []acall{{id: "call_1", name: "phone_launch", args: args(map[string]any{"app": "Calculator"})}}})
 		},
 		func(string, *http.Request) any {
-			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme.", nil); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme.", nil, Extra{Screen: true, Images: []Image{{Data: steered, MIME: "image/png"}}}); err != nil {
 				t.Error(err)
 			}
 			return say(answer{text: "Now look.", calls: []acall{{id: "call_2", name: "phone_observe", args: args(observe)}}})
@@ -85,7 +88,7 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 		t.Fatalf("status: %+v", st)
 	}
 	for i, text := range []string{"Go on <please>.", "One more thing."} {
-		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil); err != nil {
+		if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil, Extra{Screen: i == 0}); err != nil {
 			t.Fatalf("continue %d: %v", i+1, err)
 		}
 		if st := h.wait(t); st.End != runtime.Done {
@@ -171,7 +174,7 @@ func TestRecordedRunnerSwitch(t *testing.T) {
 			if st := h.wait(t); st.End != runtime.Done {
 				t.Fatalf("status: %+v", st)
 			}
-			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil); err != nil {
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Once more.", nil, Extra{}); err != nil {
 				t.Fatal(err)
 			}
 			if st := h.wait(t); st.End != runtime.Done {

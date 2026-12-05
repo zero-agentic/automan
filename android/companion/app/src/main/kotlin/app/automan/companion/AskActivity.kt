@@ -2,8 +2,6 @@ package app.automan.companion
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.ImageDecoder
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -13,7 +11,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextUtils
 import android.text.TextWatcher
-import android.util.Base64
 import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
@@ -27,13 +24,10 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import org.json.JSONArray
 import org.json.JSONObject
-import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
-import kotlin.math.max
 
 /**
  * Automan's ask panel: a card over the app the person is in, to start a task
@@ -81,7 +75,7 @@ class AskActivity : Activity() {
     private lateinit var pictures: LinearLayout
 
     private var shared = "" // text or a link shared with the task
-    private val images = mutableListOf<Pair<String, ByteArray>>() // MIME and bytes, ready for the model
+    private val images = mutableListOf<Steering.Picture>()
     private var reading = false // shared pictures are being read
     private var state: JSONObject? = null
     private var down = false
@@ -306,8 +300,8 @@ class AskActivity : Activity() {
         // Some providers do not say a stream's type: the share's own type
         // tells then. A stream that is no picture fails to decode.
         val wanted = uris.filter { (contentResolver.getType(it) ?: i.type)?.startsWith("image/") == true }
-        if (wanted.size > MAX_IMAGES) {
-            note.say(getString(R.string.phone_ask_first_pictures, MAX_IMAGES))
+        if (wanted.size > Pictures.MAX) {
+            note.say(getString(R.string.phone_ask_first_pictures, Pictures.MAX))
         }
         if (wanted.isEmpty()) {
             if (shared.isEmpty()) {
@@ -318,9 +312,9 @@ class AskActivity : Activity() {
         reading = true
         CoreClient.background {
             var failed = false
-            val read = wanted.take(MAX_IMAGES).mapNotNull { u ->
+            val read = wanted.take(Pictures.MAX).mapNotNull { u ->
                 try {
-                    picture(u)
+                    Pictures.read(this, u, look.dp(72))
                 } catch (e: Exception) {
                     Log.w(TAG, "could not read a shared picture", e)
                     failed = true
@@ -329,10 +323,10 @@ class AskActivity : Activity() {
             }
             main.post {
                 reading = false
-                for ((bmp, bytes) in read) {
-                    images += "image/jpeg" to bytes
+                for (r in read) {
+                    images += r.picture
                     pictures.addView(ImageView(this).apply {
-                        setImageBitmap(bmp)
+                        setImageBitmap(r.thumb)
                         scaleType = ImageView.ScaleType.CENTER_CROP
                         clipToOutline = true
                         background = look.rounded(look.groupBg, 10)
@@ -344,28 +338,6 @@ class AskActivity : Activity() {
                 render()
             }
         }
-    }
-
-    /**
-     * A shared picture as the model takes it: at most MAX_SIDE pixels on its
-     * longer side (more costs tokens and adds nothing), as a JPEG; and a
-     * thumbnail for the card.
-     */
-    private fun picture(u: Uri): Pair<Bitmap, ByteArray> {
-        val src = ImageDecoder.createSource(contentResolver, u)
-        val bmp = ImageDecoder.decodeBitmap(src) { d, info, _ ->
-            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
-            val w = info.size.width
-            val h = info.size.height
-            val long = max(w, h)
-            if (long > MAX_SIDE) d.setTargetSize(w * MAX_SIDE / long, h * MAX_SIDE / long)
-        }
-        val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
-        val thumbSide = look.dp(72)
-        val scale = thumbSide.toFloat() / minOf(bmp.width, bmp.height).coerceAtLeast(1)
-        val thumb = Bitmap.createScaledBitmap(bmp, (bmp.width * scale).toInt().coerceAtLeast(1), (bmp.height * scale).toInt().coerceAtLeast(1), true)
-        return thumb to out.toByteArray()
     }
 
     // Asking.
@@ -411,16 +383,8 @@ class AskActivity : Activity() {
                 }
                 return@background
             }
-            val req = settings.startRequest(task, key.orEmpty(), id)
-            if (mode == Mode.SCREEN) req.put("screen", true)
+            val req = Steering.attach(settings.startRequest(task, key.orEmpty(), id), Steering.Extra(imagesNow, mode == Mode.SCREEN))
             if (sharedNow.isNotEmpty()) req.put("shared", sharedNow)
-            if (imagesNow.isNotEmpty()) {
-                val arr = JSONArray()
-                for ((mime, bytes) in imagesNow) {
-                    arr.put(JSONObject().put("mime", mime).put("data", Base64.encodeToString(bytes, Base64.NO_WRAP)))
-                }
-                req.put("images", arr)
-            }
             // The panel goes first, so that the task's first screen is the
             // app's, not Automan's; the Working pill then shows the task.
             // The theme has no window animations, but Android still
@@ -440,6 +404,7 @@ class AskActivity : Activity() {
                     "busy" -> app.getString(R.string.phone_err_busy)
                     "computer" -> app.getString(R.string.phone_err_computer)
                     "no_device" -> app.getString(R.string.phone_err_no_device)
+                    "shared" -> app.getString(R.string.phone_msg_shared)
                     else -> app.getString(R.string.phone_err_start)
                 }
             } catch (e: Exception) {
@@ -465,8 +430,5 @@ class AskActivity : Activity() {
         private const val GONE_MS = 2_000L // at most this for the panel's close
         private const val LEAVE_MS = 400L // after it, for the accessibility service to see the app's window
         private const val MAX_SHARED = 20_000 // harness.MaxSharedChars
-        private const val MAX_IMAGES = 4 // harness.MaxImages
-        private const val MAX_SIDE = 1568 // Claude's recommended longest side
-        private const val JPEG_QUALITY = 85
     }
 }

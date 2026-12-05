@@ -39,18 +39,34 @@
     <string name="phone_task_steps">操作内容</string>
     <string name="phone_activity">アクティビティ</string>
 
-    <string name="phone_steer_label">Automan へのメッセージ</string>
     <string name="phone_steer_hint">指示を追加・変更…</string>
     <string name="phone_steer_send">送信</string>
     <string name="phone_steer_pending">Automan は次のステップで読みます</string>
     <string name="phone_steer_edit">編集</string>
     <string name="phone_steer_withdraw">取り消す</string>
     <string name="phone_steer_read">Automan はもう読みました。</string>
-    <string name="phone_continue_label">Automan への次のメッセージ</string>
     <string name="phone_continue_hint">次にやることを Automan に伝える…</string>
     <string name="phone_continue">続ける</string>
     <string name="phone_steer_failed">送信できませんでした：%1$s</string>
     <string name="phone_continue_unread">タスクが終わる前に Automan はこれを読みませんでした。続けると送信されます。</string>
+
+    <string name="phone_attach">添付</string>
+    <string name="phone_pictures">画像</string>
+    <string name="phone_pictures_up_to">最大 %1$d 枚</string>
+    <plurals name="phone_pictures_max">
+        <item quantity="other">画像は最大 %1$d 枚です</item>
+    </plurals>
+    <string name="phone_picture">画像 %1$d</string>
+    <string name="phone_screen_current">現在の画面</string>
+    <string name="phone_remove">%1$s を削除</string>
+    <plurals name="phone_pictures_count">
+        <item quantity="other">画像 %1$d 枚</item>
+    </plurals>
+    <string name="phone_about_screen">画面について質問</string>
+    <string name="phone_screen_default">スマホに表示されている内容を説明して。</string>
+    <string name="phone_pictures_default">画像に写っている内容を説明して。</string>
+    <string name="phone_msg_empty">送信するメッセージを入力してください。</string>
+    <string name="phone_msg_shared">送信できませんでした：画像は 5 MB 以下の PNG、JPEG、GIF、WebP にしてください。</string>
 
     <string name="phone_history_all">すべて表示</string>
     <string name="phone_history_more">さらに表示</string>
@@ -474,24 +490,30 @@
     <string name="phone_reason_high">高</string>
     <string name="phone_reason_xhigh">超高</string>
     <string name="phone_reason_max">最大</string>
-    <string name="phone_reason_off_short">オフ</string>
-    <string name="phone_reason_minimal_short">最小</string>
-    <string name="phone_reason_low_short">低</string>
-    <string name="phone_reason_medium_short">中</string>
-    <string name="phone_reason_high_short">高</string>
-    <string name="phone_reason_xhigh_short">超高</string>
-    <string name="phone_reason_max_short">最大</string>
     <string name="phone_switch_failed">%1$s に切り替えられませんでした：%2$s</string>
     <string name="phone_switch_too_long">タスクが長すぎて、要約のためにも読み切れません</string>
     <string name="phone_reason_failed">推論を変更できませんでした：%1$s</string>
-    <string name="phone_context">コンテキスト %1$d%%：%2$s / %3$s トークン</string>
-    <string name="phone_context_about">コンテキスト約 %1$d%%：約 %2$s / %3$s トークン</string>
     <string name="phone_context_percent">%1$d%%</string>
-    <string name="phone_context_percent_about">約 %1$d%%</string>
     <string name="phone_thinking">思考</string>
     <string name="phone_compacting">これまでのステップを要約しています…</string>
     <string name="phone_compacted">これまでのステップを要約しました</string>
     <string name="phone_compacted_from">元は %1$s トークン</string>
     <string name="phone_compact_failed">これまでのステップを要約できませんでした</string>
     <string name="phone_cannot_continue">このタスクは終了したため、続けられません。</string>
+
+    <!-- The task screen's message box (desktop: ui/composer.go,
+         ui/composerreason.go, ui/contextmeter.go). -->
+    <string name="phone_new_task">新しいタスク</string>
+    <string name="phone_continue_task">続ける：%1$s</string>
+    <string name="phone_reasoning_about">拡張思考に対応したモデルの推論の強さを調整します。</string>
+    <string name="phone_reason_off_about">拡張思考を使わない</string>
+    <string name="phone_reason_low_about">すばやく応答、推論は最小限</string>
+    <string name="phone_reason_medium_about">速さと推論の深さのバランス</string>
+    <string name="phone_reason_high_about">深く推論、複雑なタスク向け</string>
+    <string name="phone_reason_xhigh_about">最も強い推論、最も複雑なタスク向け</string>
+    <string name="phone_reason_max_about">全力で推論、時間と費用が最もかかる</string>
+    <string name="phone_context_title">コンテキスト使用量</string>
+    <string name="phone_context_used">%1$s / %2$s トークン</string>
+    <string name="phone_context_last">直前のリクエストに基づく</string>
+    <string name="phone_context_estimated">要約後の推定値</string>
 </resources>

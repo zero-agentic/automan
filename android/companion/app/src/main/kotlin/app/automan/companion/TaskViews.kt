@@ -13,6 +13,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ProgressBar
@@ -51,7 +52,10 @@ class StepList(private val activity: Activity, private val look: Look) {
         val sub: TextView,
         val person: Drawable?,
         val chevron: ImageView?,
-    )
+        val tags: FrameLayout,
+    ) {
+        var tagged = Steering.Tags(0, false) // what tags shows
+    }
 
     /**
      * Shows steps (TaskState.Steps) of a task in taskState (gateway.TaskState),
@@ -89,6 +93,7 @@ class StepList(private val activity: Activity, private val look: Look) {
                 is AgentState.Line.Step -> {
                     val s = steps.optJSONObject(line.index) ?: JSONObject()
                     step(row, Words.step(activity.resources, s, line.index == n - 1, taskState), s.optString("status"))
+                    tags(row, Steering.tags(s))
                 }
                 is AgentState.Line.Summary -> row.text.say(Words.compaction(activity.resources, summaries[line.index], priced))
                 else -> when (kind) {
@@ -113,6 +118,15 @@ class StepList(private val activity: Activity, private val look: Look) {
         row.text.setTextColor(if (step.kind == Words.Kind.WAIT) look.amber else look.ink)
         row.text.typeface = if (step.kind == Words.Kind.WAIT || step.kind == Words.Kind.NOW) semibold else Typeface.DEFAULT
         mark(row, step.kind, status)
+    }
+
+    // What went with the person's message the step is, under its words.
+    private fun tags(row: Row, t: Steering.Tags) {
+        if (t == row.tagged) return
+        row.tagged = t
+        row.tags.removeAllViews()
+        messageTags(activity, look, t)?.let { row.tags.addView(it) }
+        row.tags.shown(!t.none)
     }
 
     // A step's mark: what waits, the step the agent is on, the person's own
@@ -143,7 +157,7 @@ class StepList(private val activity: Activity, private val look: Look) {
         var chevron: ImageView? = null
         var markView: View = mark
         when (kind) {
-            Kind.STEP -> person = look.icon(R.drawable.ic_person, look.ink2, 16)
+            Kind.STEP -> person = look.icon(R.drawable.ic_said, look.accent, 16)
             Kind.SUMMARY -> {
                 mark.setCompoundDrawablesRelative(look.icon(R.drawable.ic_layers, look.ink3, 16), null, null, null)
                 text.setTextSize(TypedValue.COMPLEX_UNIT_SP, Look.SMALL)
@@ -187,9 +201,14 @@ class StepList(private val activity: Activity, private val look: Look) {
                 addView(chevron, LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply { marginStart = look.dp(4) })
             }
         }
+        val tags = FrameLayout(activity).apply {
+            setPadding(0, look.dp(4), 0, look.dp(2))
+            shown(false)
+        }
         val texts = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             addView(line, look.matchWrap())
+            addView(tags, look.matchWrap())
             addView(sub)
         }
         val v = LinearLayout(activity).apply {
@@ -208,7 +227,7 @@ class StepList(private val activity: Activity, private val look: Look) {
             )
             addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
-        val row = Row(kind, v, mark, text, sub, person, chevron)
+        val row = Row(kind, v, mark, text, sub, person, chevron, tags)
         if (kind == Kind.THINKING) {
             look.clickable(v) {
                 thinkingOpen = !thinkingOpen
@@ -267,107 +286,12 @@ class ContextRing(context: Context, private val strokePx: Float) : View(context)
 }
 
 /**
- * Under the box of a running task or of one that may go on: the task's
- * model and how much it thinks, a chip that opens the sheet to change them
- * (onChip), and the context ring with its share.
- */
-class ModelBar(private val activity: Activity, private val look: Look, onChip: () -> Unit) {
-
-    val view: LinearLayout = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(look.dp(2), look.dp(8), look.dp(4), 0)
-    }
-
-    private val chip = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = look.dp(36)
-        setPadding(look.dp(12), 0, look.dp(8), 0)
-    }
-    private val model = look.text("", Look.SMALL, look.ink2, 500).apply {
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        maxWidth = activity.resources.displayMetrics.widthPixels * 11 / 20
-    }
-    private val level = look.text("", Look.SMALL, look.ink2, 500).apply {
-        setCompoundDrawablesRelative(look.icon(R.drawable.ic_bulb, look.ink2, 14), null, null, null)
-        compoundDrawablePadding = look.dp(2)
-        maxLines = 1
-    }
-    private val ring = ContextRing(activity, look.dp(2).toFloat())
-    private val share = look.text("", Look.SMALL, look.ink2).apply {
-        fontFeatureSettings = "tnum"
-        setPadding(look.dp(6), 0, 0, 0)
-    }
-    private val meter = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(ring, LinearLayout.LayoutParams(look.dp(16), look.dp(16)))
-        addView(share)
-    }
-
-    init {
-        chip.addView(model)
-        chip.addView(
-            level,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = look.dp(8)
-            },
-        )
-        chip.addView(
-            ImageView(activity).apply {
-                setImageDrawable(look.icon(R.drawable.ic_expand, look.ink3, 16))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply { marginStart = look.dp(2) },
-        )
-        look.tappable(chip, look.groupBg, 18) { onChip() }
-        view.addView(chip)
-        view.addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
-        view.addView(meter)
-    }
-
-    /** Shows agent's model, its thinking and its context; enabled says the chip may change them. */
-    fun show(agent: JSONObject, enabled: Boolean) {
-        val res = activity.resources
-        val m = AgentState.model(agent)
-        val label = ModelServices.byId(activity, m.service)?.modelLabel(m.model) ?: m.model
-        model.say(label)
-        val reasons = m.levels.isNotEmpty()
-        level.say(if (reasons) Thinking.short(res, m.used) else "")
-        chip.contentDescription = if (reasons) {
-            label + ", " + res.getString(R.string.phone_reasoning_level, Thinking.name(res, m.used))
-        } else {
-            label
-        }
-        look.enable(chip, enabled)
-
-        val r = AgentState.ring(agent)
-        meter.shown(r != null)
-        if (r != null) {
-            val color = if (r.warn) look.amber else look.ink2
-            ring.set(r.percent / 100f, color)
-            share.setTextColor(color)
-            share.say(res.getString(if (r.about) R.string.phone_context_percent_about else R.string.phone_context_percent, r.percent))
-            meter.contentDescription = res.getString(
-                if (r.about) R.string.phone_context_about else R.string.phone_context,
-                r.percent,
-                Words.tokenCount(r.tokens),
-                Words.tokenCount(r.window),
-            )
-        }
-    }
-}
-
-
-/**
  * How a task ended, on a card: its mark and title, why, and what it used.
  * The task screen's has Dismiss (onDismiss); a task of the history's
  * (PastTaskActivity) has none. The caller adds view to its screen and shows
  * or hides it.
  */
-class EndCard(private val activity: Activity, private val look: Look, onDismiss: (() -> Unit)? = null) {
+class EndCard(private val activity: Activity, private val look: Look, private val onDismiss: (() -> Unit)? = null) {
 
     val view: LinearLayout = look.card()
 
@@ -376,6 +300,13 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
     private val reason = look.text("", Look.BODY, look.ink2).apply {
         setPadding(0, look.dp(6), 0, 0)
         setTextIsSelectable(true)
+    }
+    // The task, on the task screen's card (a past task's page has it as its title).
+    private val task = look.text("", 14f, look.ink2).apply {
+        setPadding(0, look.dp(4), 0, 0)
+        maxLines = 3
+        ellipsize = TextUtils.TruncateAt.END
+        say("")
     }
     private val usage = look.text("", Look.SMALL, look.ink3).apply { setPadding(0, look.dp(4), 0, 0) }
 
@@ -389,6 +320,7 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
         if (onDismiss != null) top.addView(look.button(activity.getString(R.string.phone_dismiss), Look.Kind.PLAIN) { onDismiss() })
         view.addView(top, look.matchWrap())
         view.addView(reason, look.matchWrap())
+        view.addView(task, look.matchWrap())
         view.addView(usage, look.matchWrap())
     }
 
@@ -397,6 +329,7 @@ class EndCard(private val activity: Activity, private val look: Look, onDismiss:
         val res = activity.resources
         val (t, why) = Words.end(res, agent)
         show(agent.optString("end"), t, why, Words.usage(res, agent))
+        task.say(if (onDismiss != null) agent.optString("task") else "")
     }
 
     /** Shows an end (a harness.End, or a past task's outcome) with its title, why it ended and what the task used. */

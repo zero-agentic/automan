@@ -35,12 +35,12 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 	h.dev.OnInput(func(in demo.Input) {
 		steered.Do(func() {
 			var err error
-			m1, err = h.r.Steer(convID(t, h.r, "pixel"), "Look at the cart first", nil)
+			m1, err = h.r.Steer(convID(t, h.r, "pixel"), "Look at the cart first", nil, Extra{})
 			if err != nil {
 				t.Error(err)
 			}
-			m2, _ = h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil)
-			m3, _ = h.r.Steer(convID(t, h.r, "pixel"), "Never mind this one", nil)
+			m2, _ = h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil, Extra{})
+			m3, _ = h.r.Steer(convID(t, h.r, "pixel"), "Never mind this one", nil, Extra{})
 			if _, err := h.r.Edit(convID(t, h.r, "pixel"), m2.ID, "  Skip the drinks and the dessert  "); err != nil {
 				t.Error(err)
 			}
@@ -121,7 +121,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 func TestLoopSteerAnswersTextThenNudges(t *testing.T) {
 	h := newHarness(t)
 	h.api.turns = []turn{
-		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "The blue one", nil) }, writes("Which color?")),
+		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "The blue one", nil, Extra{}) }, writes("Which color?")),
 		func(last string, _ *http.Request) any {
 			if !strings.Contains(last, "<message>\nThe blue one\n</message>") {
 				t.Errorf("answer: %s", last)
@@ -342,7 +342,7 @@ func TestLoopStoppedByATool(t *testing.T) {
 	if tv := h.task(t); tv.State != gateway.TaskStopped {
 		t.Fatalf("task: %+v", tv)
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != runtime.Done || st.Continues != 1 {
@@ -376,7 +376,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	if st.End != runtime.Stopped || st.Steps != 2 || !st.Continuable || st.Waiting != "" || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != runtime.Done {
@@ -437,7 +437,7 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 				t.Fatalf("status: %+v", st)
 			}
 			n := len(h.api.requests())
-			if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil); err != nil {
+			if err := h.r.Continue(convID(t, h.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 				t.Fatal(err)
 			}
 			st := h.wait(t)
@@ -596,7 +596,7 @@ func TestLoopContinueReadsTheKeyAgain(t *testing.T) {
 	if st.End != runtime.BadKey || !st.Continuable || st.Steps != 0 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "I fixed the key", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "I fixed the key", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != runtime.Done || st.Continues != 1 {
@@ -630,13 +630,13 @@ func TestLoopContinueAndAnother(t *testing.T) {
 	if st.End != runtime.Failed || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue(first, "Look around", nil); err != nil {
+	if err := h.r.Continue(first, "Look around", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != runtime.Done {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue("t000000000000", "Again", nil); !errors.Is(err, ErrNotFound) {
+	if err := h.r.Continue("t000000000000", "Again", nil, Extra{}); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("continue what does not exist: %v", err)
 	}
 	asked := make(chan struct{})
@@ -650,14 +650,14 @@ func TestLoopContinueAndAnother(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-asked
-	if err := h.r.Continue(first, "Again", nil); !errors.Is(err, ErrBusy) {
+	if err := h.r.Continue(first, "Again", nil, Extra{}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("continue while another runs on the phone: %v", err)
 	}
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	h.wait(t)
 	h.api.turns = []turn{finishes("Again.")}
-	if err := h.r.Continue(first, "Again", nil); err != nil {
+	if err := h.r.Continue(first, "Again", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.ID != first || st.End != runtime.Done || st.Continues != 2 {
@@ -698,7 +698,7 @@ func TestLoopNotify(t *testing.T) {
 	h.api.turns = []turn{
 		then(func() {
 			before := count()
-			m, _ := h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil)
+			m, _ := h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil, Extra{})
 			if count() <= before {
 				t.Error("no notification for a message")
 			}
@@ -867,7 +867,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 	})
 	h.dev.Show("cart")
 	h.api.turns = []turn{
-		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "Be careful with the order", nil) },
+		then(func() { h.r.Steer(convID(t, h.r, "pixel"), "Be careful with the order", nil, Extra{}) },
 			callsFrom(func(last string) []call { return []call{placeOrder(t, "t1", last)} })),
 		func(last string, r *http.Request) any {
 			if !strings.HasPrefix(last, "approval_denied") {
@@ -909,7 +909,7 @@ func TestLoopGuideAndMessageShareARequest(t *testing.T) {
 	h := newHarness(t)
 	h.dev.OnInput(func(in demo.Input) {
 		if in.Kind == "launch" {
-			h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme", nil)
+			h.r.Steer(convID(t, h.r, "pixel"), "Use the dark theme", nil, Extra{})
 		}
 	})
 	h.api.turns = []turn{

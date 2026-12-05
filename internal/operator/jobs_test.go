@@ -103,7 +103,7 @@ func TestJobRunsEveryRow(t *testing.T) {
 		if !ok || st.Job != id || st.Row == 0 || st.Continuable || st.Name == "" {
 			t.Errorf("%s: %+v", d, st)
 		}
-		if err := rig.r.Continue(st.ID, "more", nil); !errors.Is(err, ErrCannotContinue) {
+		if err := rig.r.Continue(st.ID, "more", nil, Extra{}); !errors.Is(err, ErrCannotContinue) {
 			t.Errorf("continue on %s: %v", d, err)
 		}
 	}

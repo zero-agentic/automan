@@ -78,7 +78,7 @@
             android:launchMode="singleTask"
             android:process=":ui"
             android:theme="@style/Theme.Automan.Screen"
-            android:windowSoftInputMode="adjustResize">
+            android:windowSoftInputMode="adjustResize|stateHidden">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />

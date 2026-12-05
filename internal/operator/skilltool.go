@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -8,7 +9,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 )
 
@@ -166,17 +169,25 @@ func skillsSection(set skills.Set) string {
 	var b strings.Builder
 	b.WriteString(skillsIntro)
 	if list := set.List(); len(list) > 0 {
-		b.WriteString("<available_skills>\n")
-		for _, sk := range list {
-			desc := []rune(oneLineAll(sk.Description))
-			if len(desc) > maxSkillLine {
-				desc = append(desc[:maxSkillLine-1], '…')
-			}
-			fmt.Fprintf(&b, "- %s: %s\n", sk.Name, defang(string(desc), skillTags))
-		}
-		b.WriteString("</available_skills>\n")
+		b.WriteString(skillList(list))
 	}
 	b.WriteString("App guides, read the same way (each also follows its app's first screen): " + strings.Join(allGuideIDs(), ", "))
+	return b.String()
+}
+
+// skillList is skills as the model reads their list: each on a line of its
+// own, with its description cut to a line.
+func skillList(list []skills.Skill) string {
+	var b strings.Builder
+	b.WriteString("<available_skills>\n")
+	for _, sk := range list {
+		desc := []rune(oneLineAll(sk.Description))
+		if len(desc) > maxSkillLine {
+			desc = append(desc[:maxSkillLine-1], '…')
+		}
+		fmt.Fprintf(&b, "- %s: %s\n", sk.Name, defang(string(desc), skillTags))
+	}
+	b.WriteString("</available_skills>\n")
 	return b.String()
 }
 
@@ -196,7 +207,7 @@ func skillAbout(app string, sk skills.Skill) string {
 }
 
 // skill answers the model's skill: the text it asks for, or why not.
-func (ru *run) skill(c ai.ToolCall) string { return skillHooks.Answer(ru.skills, c) }
+func (ru *run) skill(c ai.ToolCall) string { return skillHooks.Answer(ru.skillSet(), c) }
 
 // NoSkillError is a /skill:name in the person's words that names no skill
 // of theirs and no guide. It is an ErrNoSkill.
@@ -226,4 +237,161 @@ func askedSkills(set skills.Set, words string) (text string, keys []string, err 
 		}
 	}
 	return "The person asked for these skills with /skill:name in the task:\n" + strings.Join(texts, "\n\n") + "\n\n", keys, nil
+}
+
+// A conversation may use some of the person's skills (taskState.Skills):
+// as it starts, those that are on in Settings (Request.Skills narrows
+// them), and afterwards those the person sets (SetSkills). The guides it
+// always may. The system prompt lists the skills it began with, and never
+// changes: a change reaches the model as a message with its next request
+// (beforeSend), and the file keeps it as an app entry (skillsRecord).
+
+// skillsRecord is a change of the skills a conversation may use, as its
+// file keeps it, and the skills a message told the model of
+// (agent.Message.Details).
+type skillsRecord struct {
+	Skills []string `json:"skills"`
+}
+
+func (r skillsRecord) raw() json.RawMessage {
+	data, _ := json.Marshal(r)
+	return data
+}
+
+// skillNames are the names of the skills of set, by name.
+func skillNames(set skills.Set) []string {
+	var names []string
+	for _, sk := range set.List() {
+		names = append(names, sk.Name)
+	}
+	return names
+}
+
+// lastSkills are the skills a conversation read back from its file may use:
+// those of its last change, else those its header names.
+func lastSkills(began []string, changes []json.RawMessage) []string {
+	for i := len(changes) - 1; i >= 0; i-- {
+		var rec skillsRecord
+		if json.Unmarshal(changes[i], &rec) == nil {
+			return rec.Skills
+		}
+	}
+	return began
+}
+
+// skillsTold are the skills the model was last told of in a conversation
+// read back from its file: nil when that is the system prompt's, as it is
+// after a summary.
+func skillsTold(loaded []agent.Message) *[]string {
+	var told *[]string
+	for _, m := range loaded {
+		switch m.Kind {
+		case agent.KindSummary:
+			told = nil
+		case kindSkills:
+			var rec skillsRecord
+			if json.Unmarshal(m.Details, &rec) == nil {
+				told = &rec.Skills
+			}
+		}
+	}
+	return told
+}
+
+// skillsOf are the skills among names that are on, narrowed to the
+// definition's.
+func (ru *run) skillsOf(names []string) skills.Set {
+	set := ru.r.opt.Skills.Snapshot().Only(names)
+	ru.mu.Lock()
+	only := ru.only
+	ru.mu.Unlock()
+	if only != nil {
+		set = set.Only(only)
+	}
+	return set
+}
+
+// skillSet are the skills the task has now.
+func (ru *run) skillSet() skills.Set {
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
+	return ru.skills
+}
+
+// skillsNote tells the model, with the request about to go, which skills
+// came and went since it was last told.
+func (s *stretch) skillsNote() []agent.Message {
+	ru := s.ru
+	set := ru.skillSet()
+	now := skillNames(set)
+	if slices.Equal(now, ru.told) {
+		return nil
+	}
+	text := skillsChanged(ru.told, set)
+	ru.told = now
+	return []agent.Message{{Kind: kindSkills, Message: ai.UserText(text), Details: skillsRecord{Skills: now}.raw()}}
+}
+
+// skillsChanged is what the model is told of a change of the skills: those
+// added, listed as the system prompt lists them, and those taken away.
+func skillsChanged(told []string, set skills.Set) string {
+	text := "The person changed which of their skills this task may use."
+	var added []skills.Skill
+	for _, sk := range set.List() {
+		if !slices.Contains(told, sk.Name) {
+			added = append(added, sk)
+		}
+	}
+	if len(added) > 0 {
+		text += "\nAdded:\n" + strings.TrimSuffix(skillList(added), "\n")
+	}
+	var gone []string
+	for _, name := range told {
+		if _, ok := set.Get(name); !ok {
+			gone = append(gone, name)
+		}
+	}
+	if len(gone) > 0 {
+		text += "\nTaken away, not to be read or followed any more: " + strings.Join(gone, ", ")
+	}
+	return text
+}
+
+// SetSkills makes the person's skills the conversation id may use those of
+// names that are on: the model is told what changed with its next request,
+// whether the conversation runs or goes on later with Continue. The change
+// is in the file before the status shows it (Status.Skills). The guides it
+// always may use. A conversation on disk that the Runner does not hold is
+// ErrNotLoaded: Open it first.
+func (r *Runner) SetSkills(id string, names []string) error {
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru == nil {
+		if _, ok := r.index.get(id); ok {
+			return ErrNotLoaded
+		}
+		return ErrNotFound
+	}
+	ru.setting.Lock()
+	defer ru.setting.Unlock()
+	allowed := skillNames(r.opt.Skills.Snapshot().Only(names))
+	if slices.Equal(allowed, ru.status().Skills) {
+		return nil
+	}
+	if err := ru.s.Record(skillsRecord{Skills: allowed}.raw()); err != nil {
+		return own(err)
+	}
+	ru.update(func(st *runtime.Status[taskState]) { st.App.Skills = allowed })
+	ru.renewSkills()
+	return nil
+}
+
+// renewSkills gives the task the skills of its status that are on now. The
+// caller holds ru.setting.
+func (ru *run) renewSkills() {
+	set := ru.skillsOf(ru.s.Status().App.Skills)
+	ru.mu.Lock()
+	ru.skills = set
+	ru.mu.Unlock()
 }

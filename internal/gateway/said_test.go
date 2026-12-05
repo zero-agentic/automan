@@ -10,10 +10,10 @@ import (
 // A message from the person that quotes Automan's reply keeps the passages
 // apart from their words: on the step, in its Args and, read back, in the
 // history. Its Text reads right for a client that leaves Quotes out.
-func TestPersonSaidQuoting(t *testing.T) {
+func TestPersonSaidWith(t *testing.T) {
 	ctx := context.Background()
 	g, _ := newTestGateway(t, func(o *Options) { o.DataDir = t.TempDir() })
-	if err := g.PersonSaidQuoting("pixel", "Why?", []string{"Battery at 12%."}); err != ErrNoTask {
+	if err := g.PersonSaidWith("pixel", Said{Text: "Why?", Quotes: []string{"Battery at 12%."}}); err != ErrNoTask {
 		t.Fatalf("with no task: %v", err)
 	}
 	s := g.OpenSession(AgentInfo{Name: "Automan", Client: "automan test", Trusted: true, Pilot: true})
@@ -28,7 +28,7 @@ func TestPersonSaidQuoting(t *testing.T) {
 		{"  ", []string{"Wi-Fi is off.", "Battery at 12%."}},
 		{"Thanks", nil},
 	} {
-		if err := g.PersonSaidQuoting("pixel", m.text, m.quotes); err != nil {
+		if err := g.PersonSaidWith("pixel", Said{Text: m.text, Quotes: m.quotes}); err != nil {
 			t.Fatal(err)
 		}
 	}

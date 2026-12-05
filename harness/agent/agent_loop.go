@@ -214,6 +214,10 @@ func (r *run) addTail(ms []Message, kind Kind) {
 // the conversation (steps 2 to 6 of Run).
 func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	a := r.a
+	var before []Message
+	if a.cfg.BeforeSend != nil {
+		before = a.cfg.BeforeSend(r.ctx)
+	}
 	a.mu.Lock()
 	var parts, added []Message
 	for _, m := range first {
@@ -226,6 +230,13 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	}
 	parts = append(parts, a.tail...)
 	a.tail = nil
+	for _, m := range before {
+		if m.Kind == "" {
+			m.Kind = KindCustom
+		}
+		m = a.record(m)
+		parts, added = append(parts, m), append(added, m)
+	}
 	for _, m := range a.queue {
 		m = a.record(m)
 		parts, added = append(parts, m), append(added, m)

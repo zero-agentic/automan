@@ -109,10 +109,13 @@ var (
 	icCalendar  = mingcute("calendar_line")
 	icClock     = mingcute("time_line")
 	icAttach    = mingcute("attachment_line")
-	icSkill     = mingcute("flash_line")
+	icSkill     = mingcute("magic_2_line")
+	icGuide     = mingcute("book_2_line")
 	icSendUp    = mingcute("arrow_up_line")
 	icPicture   = mingcute("pic_line")
 	icBulb      = mingcute("bulb_line")
+	icForbid    = mingcute("forbid_circle_line")
+	icGauge     = mingcute("dashboard_2_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")

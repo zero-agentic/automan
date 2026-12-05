@@ -41,6 +41,10 @@ type Request struct {
 	// it goes with the first message, and stays in the conversation for
 	// Continue. Agents' tasks have none.
 	Extra Extra
+	// Skills are the person's skills the conversation may use, by name:
+	// those of them that are on in Settings. nil is every one that is on,
+	// as the tasks of agents, schedules and rows have it.
+	Skills []string
 	// Scheduled is set for a task a schedule starts (StartScheduled).
 	// Agents cannot schedule tasks: phone_task_* leave it nil.
 	Scheduled *Scheduled
@@ -159,12 +163,12 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 		!r.opt.Server.AgentApproved(r.ctx, agent) {
 		return s, ErrAgentNotApproved
 	}
-	_, err := ru.s.Steer(agent, text, nil)
+	_, err := ru.s.Steer(runtime.Message{From: agent, Text: text})
 	if errors.Is(err, runtime.ErrNotRunning) {
 		if ru.status().End == runtime.Stopped {
 			return ru.status(), ErrStoppedByPerson
 		}
-		return ru.status(), r.continueRun(ru, text, agent, nil)
+		return ru.status(), r.continueRun(ru, runtime.Message{From: agent, Text: text})
 	}
 	return ru.status(), own(err)
 }
@@ -183,7 +187,7 @@ func (ru *run) logMessages(msgs []runtime.Message) {
 	ru.update(func(st *runtime.Status[taskState]) {
 		for _, m := range msgs {
 			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
-				Quoted: len(m.Quotes)})
+				Quoted: len(m.Quotes), Pictures: len(m.Images), Screen: AsksScreen(m)})
 		}
 		trimLog(&st.App)
 	})
@@ -428,7 +432,7 @@ func taskOf(s Status) mcp.Task {
 	}
 	for _, st := range s.Log {
 		t.Log = append(t.Log, mcp.TaskStep{At: st.At, Tool: st.Tool, Intent: st.Intent, Status: st.Status, Note: st.Note, From: st.From,
-			Quoted: st.Quoted})
+			Quoted: st.Quoted, Pictures: st.Pictures, Screen: st.Screen})
 	}
 	return t
 }

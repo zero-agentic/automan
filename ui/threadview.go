@@ -209,6 +209,7 @@ func (a *app) personBubble(c *mg.Context, th thread, it item) {
 		if it.Opening {
 			a.openingChips(c, th, m.From)
 		}
+		messageChips(c, it)
 		for _, q := range m.Quotes {
 			quoteText(c, q, fsSmall, 3)
 		}
@@ -219,8 +220,8 @@ func (a *app) personBubble(c *mg.Context, th thread, it item) {
 }
 
 // openingChips say where a conversation came from: an outside agent's task
-// for the phone, a task an agent handed Automan, a question about the
-// screen, a scheduled task, a row of a batch task.
+// for the phone, a task an agent handed Automan, a scheduled task, a row of
+// a batch task.
 func (a *app) openingChips(c *mg.Context, th thread, from string) {
 	if th.conv == nil {
 		threadChip(c, icRobot, locales.ThreadHandedToPhone(nonEmpty(from, locales.AgentGeneric())), false)
@@ -229,9 +230,6 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 	s := th.conv
 	if from != "" {
 		threadChip(c, icRobot, locales.AskByAgent(from), false)
-	}
-	if s.Screen {
-		threadChip(c, icEye, locales.AskScreen(), true)
 	}
 	if s.Scheduled != nil {
 		threadChip(c, icCalendar, locales.ThreadScheduled(), true)
@@ -254,6 +252,22 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 		}
 		b.Children(func() { mg.Text(c, text).FontSize(fsCaption).TextColor(p.accentInk).SingleLine().MinWidth(0) })
 	}
+}
+
+// messageChips say what went with a message: how many pictures, and a
+// question about the screen.
+func messageChips(c *mg.Context, it item) {
+	if it.Pictures == 0 && !it.Screen {
+		return
+	}
+	mg.Row(c).Wrap().Gap(sp1).Children(func() {
+		if it.Pictures > 0 {
+			threadChip(c, icPicture, locales.AskPictures(it.Pictures), true)
+		}
+		if it.Screen {
+			threadChip(c, icEye, locales.AskScreen(), true)
+		}
+	})
 }
 
 // agentBubble is a message from the agent that handed Automan the task.
@@ -291,6 +305,7 @@ func (a *app) pendingBubble(c *mg.Context, th thread, it item) {
 		return
 	}
 	bubble(c, true, true).BorderStyle(mg.BorderDashed).BorderColor(p.accent).Children(func() {
+		messageChips(c, it)
 		for _, q := range m.Quotes {
 			quoteText(c, q, fsSmall, 3)
 		}
@@ -556,9 +571,7 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			mg.Text(c, text).FontSize(fsBody).LineHeight(1.55)
 		})
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Children(func() {
-			if iconButton(c, icCopy, locales.ThreadCopy(), locales.ThreadCopy(), false).Clicked() {
-				c.WriteClipboard(text)
-			}
+			a.copyButton(c, th.ref.key()+"/"+it.ID, text)
 			if quotable {
 				q := selectedQuote(box.SelectedTexts())
 				if iconButton(c, icQuote, locales.ThreadQuoteSelection(), locales.ThreadQuoteSelection(), q == "").Clicked() && q != "" {
@@ -576,6 +589,36 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			mg.Text(c, meta).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").Margin(0, 0, 0, sp1)
 		})
 	})
+}
+
+// copiedFor is how long a Copy button says it copied.
+const copiedFor = 1500 * time.Millisecond
+
+// copiedMark is the copy button that copied last, and when.
+type copiedMark struct {
+	key string
+	at  time.Time
+}
+
+// copyButton copies text; for a moment after, it shows a check and says
+// it copied.
+func (a *app) copyButton(c *mg.Context, key, text string) {
+	p := pal(c)
+	left := copiedFor - c.Now().Sub(a.copied.at)
+	done := a.copied.key == key && left > 0
+	ic, label := icCopy, locales.ThreadCopy()
+	if done {
+		ic, label = icCheck, locales.ThreadCopied()
+		c.After(left)
+	}
+	b := iconButton(c.Key("copy-"+key), ic, label, label, false)
+	if done {
+		b.TextColor(p.green)
+	}
+	if b.Clicked() {
+		c.WriteClipboard(text)
+		a.copied = copiedMark{key, c.Now()}
+	}
 }
 
 // receiptItem is the person's answer to a need of the task, as the

@@ -231,7 +231,7 @@ var base64Run = regexp.MustCompile(`[A-Za-z0-9+/]{120,}={0,2}`)
 // A transcript is written beside the task and changes nothing the model
 // reads: the requests of a task that goes through Continue twice are those
 // of the recording that keeps none (the goldens). No picture of the phone is
-// in a transcript, only the one the person shared, as a file.
+// in a transcript, only those the person shared, as files.
 func TestTranscriptsChangeNoRequest(t *testing.T) {
 	for _, k := range runnerKinds {
 		t.Run(k.name, func(t *testing.T) {
@@ -244,18 +244,21 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 				t.Fatalf("transcript: %+v", info)
 			}
 			shared := []byte{0x89, 'P', 'N', 'G', 4, 5}
+			// The one shared with the task, and the one with the message in the
+			// middle of it, kept once from when it waited to when it was read.
+			want := map[string][]byte{"1.png": shared, "2.png": {0x89, 'P', 'N', 'G', 6, 7}}
 			pics := 0
 			for path, b := range files(t, dir) {
 				if strings.HasSuffix(path, ".jsonl") {
 					continue
 				}
 				pics++
-				if !bytes.Equal(b, shared) || !strings.HasSuffix(path, ".png") {
+				if !bytes.Equal(b, want[filepath.Base(path)]) {
 					t.Errorf("%s: %q", path, b)
 				}
 			}
-			if pics != 1 {
-				t.Errorf("%d pictures kept, want the one the person shared", pics)
+			if pics != len(want) {
+				t.Errorf("%d pictures kept, want the %d the person shared", pics, len(want))
 			}
 			// What the model was sent as pictures is in no line.
 			seen := 0

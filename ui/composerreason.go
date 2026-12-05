@@ -48,35 +48,53 @@ func levelName(l ai.ThinkingLevel) string {
 	return string(l)
 }
 
-// levelShort is a thinking level on the badge of the reasoning button.
-func levelShort(l ai.ThinkingLevel) string {
+// levelAbout is what a level of the reasoning menu does.
+func levelAbout(l ai.ThinkingLevel) string {
 	switch l {
 	case ai.ThinkingOff:
-		return locales.ComposerReasonOffShort()
-	case ai.ThinkingMinimal:
-		return locales.ComposerReasonMinimalShort()
+		return locales.ComposerReasonOffAbout()
 	case ai.ThinkingLow:
-		return locales.ComposerReasonLowShort()
+		return locales.ComposerReasonLowAbout()
 	case ai.ThinkingMedium:
-		return locales.ComposerReasonMediumShort()
+		return locales.ComposerReasonMediumAbout()
 	case ai.ThinkingHigh:
-		return locales.ComposerReasonHighShort()
+		return locales.ComposerReasonHighAbout()
 	case ai.ThinkingXHigh:
-		return locales.ComposerReasonXHighShort()
+		return locales.ComposerReasonXHighAbout()
 	case ai.ThinkingMax:
-		return locales.ComposerReasonMaxShort()
+		return locales.ComposerReasonMaxAbout()
 	}
-	return string(l)
+	return ""
+}
+
+// levelTag is a thinking level on the corner of the reasoning button; off
+// has none.
+func levelTag(l ai.ThinkingLevel) string {
+	switch l {
+	case ai.ThinkingMinimal:
+		return "MN"
+	case ai.ThinkingLow:
+		return "L"
+	case ai.ThinkingMedium:
+		return "M"
+	case ai.ThinkingHigh:
+		return "H"
+	case ai.ThinkingXHigh:
+		return "XH"
+	case ai.ThinkingMax:
+		return "MX"
+	}
+	return ""
 }
 
 // reasonMenuW is the width of the reasoning menu.
-const reasonMenuW = 180
+const reasonMenuW = 280
 
 // reasonButton is how much the model thinks: the level its requests go
 // at, which opens the menu of the levels the model has; disabled for a
 // model that does not reason. In a conversation (conv) a choice is that
 // conversation's from its next request; else it is Ask Automan's.
-func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status) {
+func (a *app) reasonButton(c *mg.Context, conv *operator.Status) {
 	p := pal(c)
 	cfg := a.pilotConfig()
 	if conv != nil {
@@ -89,7 +107,7 @@ func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status)
 	if on {
 		tip = locales.ComposerReasoningLevel(levelName(cur))
 	}
-	b := mg.ButtonBase(c.Key("reason")).Height(30).MinWidth(28).Padding(0, 6).Gap(3).Radius(rControl).AlignItems(mg.Center).Justify(mg.Center).Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
+	b := mg.ButtonBase(c.Key("reason")).Size(28, 30).Radius(rControl).Center().Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
 		Expanded(a.ask.reason)
 	ink := p.ink2
 	if on && (a.ask.reason || b.Hovered()) {
@@ -104,9 +122,9 @@ func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status)
 	}
 	fillFade(b).TextColor(ink).Children(func() {
 		mg.Icon(c, icBulb).FontSize(iconBody)
-		if on {
-			mg.Box(c).Padding(0, 4).Radius(5).Background(boxFill(p)).Children(func() {
-				mg.Text(c, levelShort(cur)).FontSize(9).LineHeight(1.45).FontWeight(fwMedium).TextColor(p.ink2).SingleLine().Shrink(0)
+		if tag := levelTag(cur); on && tag != "" {
+			mg.Box(c).Absolute().Top(-1).Right(-5).Padding(0, 3).Radius(6).Background(p.accentBtn).Border(1, p.card).Children(func() {
+				mg.Text(c, tag).FontSize(7.5).LineHeight(1.4).FontWeight(fwSemibold).TextColor(p.white).SingleLine()
 			})
 		}
 	})
@@ -114,7 +132,8 @@ func (a *app) reasonButton(c *mg.Context, box mg.Element, conv *operator.Status)
 		return
 	}
 	mg.PopoverBase(c, b, &a.ask.reason, func(panel mg.Element) {
-		overButton(c, panel, b, box, reasonMenuW)
+		overButton(c, panel, b, reasonMenuW)
+		menuHead(c, icBulb, locales.ComposerReasoning(), locales.ComposerReasoningAbout(), nil)
 		for _, l := range reasonChoices(m) {
 			if levelRow(c, l, l == cur).Clicked() {
 				a.ask.reason = false
@@ -142,12 +161,12 @@ func (a *app) setThinking(id string, l ai.ThinkingLevel) {
 	}()
 }
 
-// levelRow is a level of the reasoning menu, checked when its requests go
-// at it.
+// levelRow is a level of the reasoning menu: its icon, its name in bold
+// and what it does, checked when its requests go at it.
 func levelRow(c *mg.Context, l ai.ThinkingLevel, chosen bool) mg.Element {
 	p := pal(c)
 	name := levelName(l)
-	b := mg.ButtonBase(c.Key("level-"+string(l))).Label(name).MinHeight(30).Padding(5, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).
+	b := mg.ButtonBase(c.Key("level-"+string(l))).Label(name).Padding(6, 10).Radius(rSmall).Gap(10).AlignItems(mg.Center).
 		Justify(mg.Start).Selected(chosen)
 	switch {
 	case b.Pressed():
@@ -155,8 +174,16 @@ func levelRow(c *mg.Context, l ai.ThinkingLevel, chosen bool) mg.Element {
 	case chosen || b.Hovered() || b.Focused():
 		b.Background(p.bg3)
 	}
+	ic := icBulb
+	if l == ai.ThinkingOff {
+		ic = icForbid
+	}
 	fillFade(b).Children(func() {
-		mg.Text(c, name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine().Grow(1).MinWidth(0)
+		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2).Shrink(0)
+		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+			mg.Text(c, levelAbout(l)).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+		})
 		if chosen {
 			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
 		}

@@ -173,15 +173,17 @@ type Pilot interface {
 	// while it runs; Continue goes on with one that ended, with passages of
 	// Automan's reply the person quoted (text may be empty when quotes are
 	// not). Delete deletes one that does not run.
-	Steer(id, text string, quotes []string) (hrt.Message, error)
+	Steer(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
 	Edit(id, msgID, text string) (hrt.Message, error)
 	Withdraw(id, msgID string) error
-	Continue(id, text string, quotes []string) error
+	Continue(id, text string, quotes []string, x operator.Extra) error
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, and
-	// SetThinking l its thinking level, from its next request.
+	// SetThinking l its thinking level, from its next request; SetSkills
+	// makes names the person's skills it may use.
 	SetModel(id string, m ai.Model) error
 	SetThinking(id string, l ai.ThinkingLevel) error
+	SetSkills(id string, names []string) error
 	// Keep and Drop decide a note a conversation suggested, by its index in
 	// Status.Suggested; Memories are the notes kept (nil when the runner
 	// keeps none).
@@ -532,6 +534,7 @@ type app struct {
 	tn        tailnetState      // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState          // Ask Automan: the box under the thread, and its settings (asksettings.go)
+	copied    copiedMark        // the reply copied last, which says so for a moment (threadview.go)
 	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
 	right     panelState        // the right panel: each phone's thread (panelstate.go)
 	prov      provState         // Settings › Providers (providers.go)

@@ -101,6 +101,18 @@ type panelShooter struct {
 // (and reading the fake again when live), and writes the panel, or the
 // window when whole.
 func (ps panelShooter) take(ta *testApp, name string, live, whole bool) {
+	ps.t.Helper()
+	ps.shoot(ta, name, live, whole, "")
+}
+
+// hover is take with the pointer resting on the button named button, its
+// tooltip showing.
+func (ps panelShooter) hover(ta *testApp, name, button string) {
+	ps.t.Helper()
+	ps.shoot(ta, name, false, false, button)
+}
+
+func (ps panelShooter) shoot(ta *testApp, name string, live, whole bool, hover string) {
 	t := ps.t
 	t.Helper()
 	for _, dark := range []bool{false, true} {
@@ -117,6 +129,17 @@ func (ps panelShooter) take(ta *testApp, name string, live, whole bool) {
 			}
 			tt.Frame()
 			time.Sleep(10 * time.Millisecond)
+		}
+		if hover != "" {
+			b, ok := tt.AccessByRole(mg.RoleButton, hover)
+			if !ok {
+				t.Fatalf("no %q in %q", hover, tt.Texts())
+			}
+			tt.Move(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+			tt.Frame()
+			tt.Advance(time.Second)
+			tt.Frame()
+			tt.Frame()
 		}
 		var img image.Image = tt.Image()
 		if !whole {
@@ -261,7 +284,8 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "nokey", false, false)
 
 		// A conversation of Automan's: running, then the person's message
-		// it did not read yet, then one an agent handed over.
+		// it did not read yet, Attach and a message with pictures and the
+		// screen, then one an agent handed over.
 		ta, fp, id = panelApp(t)
 		run := operator.Status{ID: "c-run", Device: id, Task: w.task, Started: now.Add(-40 * time.Second), Steps: 6, Cost: 0.04,
 			Priced: true, TaskID: "t-run", Version: 1}
@@ -283,7 +307,19 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.ask.model = true
 		ps.take(ta, "steer-model", false, false)
 		ta.ask.model = false
-		run.Version, run.Pending, run.By = 3, nil, "Claude Code"
+		ta.ask.attach = true
+		ps.take(ta, "steer-attach", false, false)
+		ta.ask.attach = false
+		cd := ta.draftOf("c-run")
+		cd.text, cd.screen, cd.pics = w.more, true, shotPictures(t)
+		ps.take(ta, "steer-chips", false, false)
+		cd.sent()
+		said := convSteps(w, run.Started, w.steer, "")
+		said[3].Args = `{"text":` + quoteJSON(w.steer) + `,"pictures":2}`
+		run.Version, run.Pending = 3, []runtime.Message{{ID: "m1", Text: w.more, At: now, Details: json.RawMessage(`{"screen":true}`)}}
+		showConv(ta, fp, run, said)
+		ps.take(ta, "steer-pictures", false, false)
+		run.Version, run.Pending, run.By = 4, nil, "Claude Code"
 		showConv(ta, fp, run, convSteps(w, run.Started, w.agentSays, "Claude Code"))
 		ps.take(ta, "byagent", false, false)
 
@@ -564,11 +600,15 @@ func threeProviders(t *testing.T, ta *testApp) {
 }
 
 // composerShots draws the box of a new conversation on Pixel 9: empty, its
-// model's menu with three providers' models and searched, its skills' and
-// Attach's menus, and with pictures, the current screen and a skill.
+// model's menu with three providers' models and searched, its skills' menu
+// without and with the person's skills, one of them unchecked, Attach's
+// menu, and with pictures and the current screen.
 func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr *draft, w panelWords) {
 	t.Helper()
 	threeProviders(t, ta)
+	ta.ask.skills = true
+	ps.take(ta, "skills-menu-none", false, false)
+	ta.ask.skills = false
 	for _, sk := range w.skills {
 		writeSkill(t, fp, sk[0], sk[1], "Body.\n")
 	}
@@ -581,20 +621,29 @@ func composerShots(t *testing.T, ps panelShooter, ta *testApp, fp *fakePilot, dr
 	ta.ask.model, ta.ask.mq = false, ""
 	ta.ask.skills = true
 	ps.take(ta, "skills-menu", false, false)
-	ta.ask.skills = false
+	dr.skills = []string{w.skills[0][0]}
+	ps.take(ta, "skills-menu-some", false, false)
+	ta.ask.skills, dr.skills = false, nil
 	ta.ask.attach = true
 	ps.take(ta, "attach-menu", false, false)
 	ta.ask.attach = false
-	dr.text, dr.screen, dr.skills = w.task, true, []string{w.skills[0][0]}
+	dr.text, dr.screen, dr.pics = w.task, true, shotPictures(t)
+	ps.take(ta, "typing", false, false)
+	dr.sent()
+}
+
+// shotPictures are two pictures of gradients on a draft.
+func shotPictures(t *testing.T) []picture {
+	t.Helper()
+	var out []picture
 	for i, from := range [][2]color.RGBA{{{255, 210, 122, 255}, {255, 122, 154, 255}}, {{122, 215, 255, 255}, {122, 140, 255, 255}}} {
 		pic, why := loadPicture("pic"+itoa(int64(i)), gradientPNG(t, from[0], from[1]))
 		if why != "" {
 			t.Fatal(why)
 		}
-		dr.pics = append(dr.pics, pic)
+		out = append(out, pic)
 	}
-	ps.take(ta, "typing", false, false)
-	dr.sent()
+	return out
 }
 
 // gradientPNG is a picture of a gradient from one color to another, as a

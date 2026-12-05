@@ -214,7 +214,11 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		// with it is, again.
 		queue.done(le.msg.ID)
 	}
-	l.Snapshot, l.Pending = snap, queue.pending()
+	pending, err := queue.pending(files)
+	if err != nil {
+		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
+	}
+	l.Snapshot, l.Pending = snap, pending
 	return l, nil
 }
 
@@ -234,7 +238,7 @@ func messageOf(e Entry) (agent.Message, error) {
 	case agent.KindToolResult:
 		m.Message = ai.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
 	default:
-		m.Message = ai.UserText(e.Text)
+		m.Message, m.Details = ai.UserText(e.Text), e.Details
 	}
 	return m, nil
 }

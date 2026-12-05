@@ -13,12 +13,14 @@ import (
 )
 
 // Steer gives the running conversation a message, from the person or from
-// another (from), with the passages of the model's words it quoted. The
-// model reads it with its next request; until then Edit and Withdraw change
-// it (Status.Pending). It is in the file before the status shows it.
-func (s *AgentSession[A]) Steer(from, text string, quotes []string) (Message, error) {
-	text, quotes = trimmed(text, quotes)
-	if text == "" && len(quotes) == 0 {
+// another (m.From): its words, the passages of the model's words it quoted,
+// and the pictures and details that go with them. It needs words or
+// quotes. The model reads it with its next request; until then Edit and
+// Withdraw change it (Status.Pending). It is in the file before the status
+// shows it.
+func (s *AgentSession[A]) Steer(m Message) (Message, error) {
+	m.Text, m.Quotes = trimmed(m.Text, m.Quotes)
+	if m.Text == "" && len(m.Quotes) == 0 {
 		return Message{}, ErrEmpty
 	}
 	s.mu.Lock()
@@ -26,14 +28,15 @@ func (s *AgentSession[A]) Steer(from, text string, quotes []string) (Message, er
 		s.mu.Unlock()
 		return Message{}, ErrNotRunning
 	}
-	m := s.addLocked(text, from, quotes)
+	m = s.addLocked(m)
 	s.mu.Unlock()
 	s.notify()
 	return m, nil
 }
 
-// Edit changes the text of a message the model has not read yet: ErrRead
-// once it has. Empty text withdraws it.
+// Edit changes the words of a message the model has not read yet, which
+// keeps its quotes, pictures and details: ErrRead once it has. Empty text
+// withdraws it.
 func (s *AgentSession[A]) Edit(id, text string) (Message, error) {
 	text = strings.TrimSpace(text)
 	if err := s.change(id, text); err != nil || text == "" {
@@ -86,8 +89,8 @@ func (s *AgentSession[A]) takesMessagesLocked() bool {
 
 // addLocked adds a message to those the model has not read, in the file
 // first. The caller holds s.mu.
-func (s *AgentSession[A]) addLocked(text, from string, quotes []string) Message {
-	m := agent.Message{From: from, Quotes: quotes, Message: ai.UserText(text)}
+func (s *AgentSession[A]) addLocked(in Message) Message {
+	m := agent.Message{From: in.From, Quotes: in.Quotes, Details: in.Details, Message: ai.UserText(in.Text, in.Images...)}
 	if s.agent != nil {
 		m = s.agent.Steer(m)
 	} else {
@@ -138,7 +141,7 @@ func (s *AgentSession[A]) changePendingLocked(id, text string) error {
 	case i >= 0 && text == "":
 		s.early = slices.Delete(s.early, i, i+1)
 	case i >= 0:
-		s.early[i].Message = ai.UserText(text)
+		s.early[i].Message = ai.UserText(text, m.Images()...)
 	case s.agent == nil:
 		return ErrNoMessage
 	default:
@@ -160,7 +163,8 @@ func (s *AgentSession[A]) changePendingLocked(id, text string) error {
 	if text == "" {
 		s.writeLocked(session.UnqueuedEntry(id))
 	} else {
-		m.Message = ai.UserText(text)
+		// The file keeps the first entry's pictures and details.
+		m.Message, m.Details = ai.UserText(text), nil
 		s.writeLocked(session.QueuedEntry(m))
 	}
 	return nil
@@ -168,5 +172,5 @@ func (s *AgentSession[A]) changePendingLocked(id, text string) error {
 
 // MessageOf is a message of the agent as the status shows it.
 func MessageOf(m agent.Message) Message {
-	return Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes}
+	return Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes, Images: m.Images(), Details: m.Details}
 }

@@ -188,8 +188,9 @@ type Status struct {
 	// it in Automan's window.
 	By string
 	// Screen says the task is a question about the screen the phone showed
-	// (Extra.Screen).
-	Screen bool
+	// (Extra.Screen), and Pictures how many pictures went with it.
+	Screen   bool
+	Pictures int
 	// Waiting is set while the task waits for the person: WaitApproval or
 	// WaitHandoff.
 	Waiting string
@@ -214,6 +215,9 @@ type Status struct {
 	Job  string
 	Row  int
 	Name string
+	// Skills are the person's skills the conversation may use, by name
+	// (Request.Skills, Runner.SetSkills); the app guides it always may.
+	Skills []string
 	// Suggested are the notes the model suggested keeping, which the
 	// person keeps (Runner.Keep) or not (Runner.Drop). They are the whole
 	// task's: a continued task keeps those of its earlier stretches, and
@@ -250,6 +254,10 @@ type Step struct {
 	// Quoted is, for a message, how many passages of Automan's reply it
 	// quoted (Message.Quotes). The passages stay out of the log.
 	Quoted int
+	// Pictures is, for a message, how many pictures went with it, and Screen
+	// says it asked about the screen (Extra).
+	Pictures int
+	Screen   bool
 }
 
 // maxLog is how many steps Status.Log keeps.

@@ -124,7 +124,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 	}
 
 	h2.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-	if err := h2.r.Continue(st.ID, "Go on, please", nil); err != nil {
+	if err := h2.r.Continue(st.ID, "Go on, please", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	st = h2.wait(t)
@@ -251,7 +251,7 @@ func TestInterruptedTaskWithACutFile(t *testing.T) {
 				t.Fatalf("status: %+v, %v", st, ok)
 			}
 			h.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-			if err := h.r.Continue(st.ID, "Go on", nil); err != nil {
+			if err := h.r.Continue(st.ID, "Go on", nil, Extra{}); err != nil {
 				t.Fatal(err)
 			}
 			if st := h.wait(t); st.End != runtime.Done {
@@ -482,7 +482,7 @@ func cutContinue(t *testing.T, h *harness, text string) {
 			return nil
 		},
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), text, nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -503,7 +503,7 @@ func TestRestartTwiceKeepsMessageIDsApart(t *testing.T) {
 
 	h := restartHarness(t, data, dir)
 	h.api.turns = []func(string, *http.Request) any{finishes("Added it.")}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Third words", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Third words", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != runtime.Done {
@@ -562,7 +562,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 				"outcome": "done", "summary": "The price is 12.", conditionMet: false}))
 		},
 	}
-	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil); err != nil {
+	if err := h2.r.Continue(convID(t, h2.r, "pixel"), "Go on", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	st = h2.wait(t)

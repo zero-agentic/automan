@@ -60,6 +60,8 @@ func TestStepLineMessages(t *testing.T) {
 			"the person's message in Automan: a quote of Automan's reply, with no words of their own"},
 		{TaskStep{Tool: gateway.PersonStep, Status: "read", Quoted: 3},
 			"the person's message in Automan: 3 quotes of Automan's reply, with no words of their own"},
+		{TaskStep{Tool: gateway.PersonStep, Status: "read", Note: "What is this?", Pictures: 2, Screen: true},
+			"the person's message in Automan: “What is this?”, with 2 pictures and a question about the phone's screen"},
 		{TaskStep{Tool: "phone_tap", Status: "settled", Intent: "Open Alarms", Note: "Opening the alarm list."},
 			"phone_tap settled — Open Alarms (Opening the alarm list.)"},
 	} {

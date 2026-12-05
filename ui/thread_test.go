@@ -1,11 +1,13 @@
 package ui
 
 import (
+	"encoding/json"
 	"reflect"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -145,6 +147,27 @@ func TestThreadIDsStayAsItGoesOn(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+// Every message says what went with it: the opening, one the model read,
+// one that waits.
+func TestThreadMessagePictures(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	conv := operator.Status{Task: "Look", Started: t0, Pictures: 1,
+		Pending: []runtime.Message{{ID: "m1", Text: "And this?", At: t0.Add(3 * time.Second),
+			Images: []ai.ImageContent{{MimeType: "image/png"}, {MimeType: "image/png"}}, Details: json.RawMessage(`{"screen":true}`)}}}
+	task := gateway.TaskView{Started: t0, Steps: []gateway.StepView{{Index: 0, At: t0.Add(time.Second), Tool: gateway.PersonStep,
+		Args: `{"text":"Now?","pictures":3,"screen":true}`}}}
+	got := map[string][2]any{}
+	for _, it := range buildThread(threadInput{Conv: &conv, Task: &task, Now: t0}) {
+		if it.Msg != nil {
+			got[it.ID] = [2]any{it.Pictures, it.Screen}
+		}
+	}
+	want := map[string][2]any{"open:0": {1, false}, "m:s0": {3, true}, "p:m1": {2, true}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+}
 
 // openRuns opens the runs of the thread a phone shows, as a click on each
 // would.

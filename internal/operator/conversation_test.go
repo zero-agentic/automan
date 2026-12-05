@@ -27,7 +27,7 @@ func TestDeleteAConversation(t *testing.T) {
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
 		t.Errorf("the transcript: %v", err)
 	}
-	if err := h.r.Continue(st.ID, "Again", nil); !errors.Is(err, ErrNotFound) {
+	if err := h.r.Continue(st.ID, "Again", nil, Extra{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("continue: %v", err)
 	}
 
@@ -109,13 +109,13 @@ func TestHeldLimit(t *testing.T) {
 	if p, ok := h.r.Peek(ids[0]); !ok || p.Task != "Look around" || p.End != runtime.Done || p.Ended.IsZero() {
 		t.Errorf("peek: %+v", p)
 	}
-	if err := h.r.Continue(ids[0], "Again", nil); !errors.Is(err, ErrNotLoaded) {
+	if err := h.r.Continue(ids[0], "Again", nil, Extra{}); !errors.Is(err, ErrNotLoaded) {
 		t.Fatalf("continue before it opens: %v", err)
 	}
 	h.r.Open(ids[0])
 	eventually(t, "the conversation opens", func() bool { _, ok := h.r.Conversation(ids[0]); return ok })
 	h.api.turns = []turn{finishes("Again.")}
-	if err := h.r.Continue(ids[0], "Again", nil); err != nil {
+	if err := h.r.Continue(ids[0], "Again", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.ID != ids[0] || st.End != runtime.Done || len(st.Stretches) != 2 {

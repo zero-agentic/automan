@@ -114,8 +114,9 @@ type StretchHooks struct {
 	// Open gives the message the stretch begins with, after the file was
 	// made. An End other than Running ends the stretch.
 	Open func(ctx context.Context) (agent.Message, End, string)
-	// AfterTool and FinishTurn are the agent's (agent.Config).
+	// AfterTool, BeforeSend and FinishTurn are the agent's (agent.Config).
 	AfterTool  func(ctx context.Context, c ai.ToolCall, r *agent.Result) []agent.Message
+	BeforeSend func(ctx context.Context) []agent.Message
 	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) agent.Decision
 	// On is told the agent's events, after the file and the status.
 	On func(e agent.Event)
@@ -167,6 +168,9 @@ type AgentSession[A any] struct {
 	session string
 	path    string
 	tr      *session.Transcript
+	// unfiled are the changes of Record made before the file, which it
+	// gets once it is made.
+	unfiled []session.Entry
 	// streaming is the answer that streams in, if any; streamedAt is when
 	// Streamed was last called, due the call it waits for.
 	streaming  *ai.AssistantMessage
@@ -211,7 +215,7 @@ func (s *AgentSession[A]) Start() error {
 		return s.launch(ctx, cancel)
 	}
 	s.mu.Unlock()
-	return s.carryOn("", "", nil, false)
+	return s.carryOn(Message{}, false)
 }
 
 // launch runs the stretch on a goroutine; when there is none to run it on,
@@ -539,6 +543,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		Stream:     s.o.Stream,
 		Compose:    s.o.Compose,
 		AfterTool:  sh.AfterTool,
+		BeforeSend: sh.BeforeSend,
 		FinishTurn: sh.FinishTurn,
 		Compact:    s.compact,
 	}
@@ -668,21 +673,22 @@ func (s *AgentSession[A]) endStretchLocked(end End, summary string) {
 }
 
 // Continue carries on a conversation that ended (Status.Continuable) with a
-// message, from the person or from another (from), with the passages of
-// the model's words it quoted: the model goes on from its conversation so
-// far, with its model and limits, which count anew. text may be empty when
-// it quotes, or when messages the model did not read wait. The stretch and
-// the message are in the file before the status shows them.
-func (s *AgentSession[A]) Continue(from, text string, quotes []string) error {
-	text, quotes = trimmed(text, quotes)
-	return s.carryOn(from, text, quotes, true)
+// message, from the person or from another (m.From), as Steer takes one:
+// the model goes on from its conversation so far, with its model and
+// limits, which count anew. The message may be empty, without pictures or
+// details, when messages the model did not read wait. The stretch and the
+// message are in the file before the status shows them.
+func (s *AgentSession[A]) Continue(m Message) error {
+	m.Text, m.Quotes = trimmed(m.Text, m.Quotes)
+	return s.carryOn(m, true)
 }
 
 // carryOn takes an ended conversation for its next stretch, writes the
 // stretch and the message to the file, then shows the stretch and runs it.
 // asked is a Continue's, which needs a conversation that can be carried on,
 // and something to say.
-func (s *AgentSession[A]) carryOn(from, text string, quotes []string, asked bool) error {
+func (s *AgentSession[A]) carryOn(m Message, asked bool) error {
+	says := m.Text != "" || len(m.Quotes) > 0
 	s.mu.Lock()
 	switch {
 	case s.ctx.Err() != nil:
@@ -694,17 +700,17 @@ func (s *AgentSession[A]) carryOn(from, text string, quotes []string, asked bool
 	case asked && (!s.st.Continuable || s.req.Once):
 		s.mu.Unlock()
 		return ErrCannotContinue
-	case asked && text == "" && len(quotes) == 0 && len(s.pendingLocked()) == 0:
+	case asked && !says && (len(m.Images) > 0 || len(m.Details) > 0 || len(s.pendingLocked()) == 0):
 		s.mu.Unlock()
 		return ErrEmpty
 	}
 	s.claimed, s.stopped, s.started = true, false, true
 	s.mu.Unlock()
-	s.reopen(from)
+	s.reopen(m.From)
 	s.mu.Lock()
 	s.claimed = false
-	if text != "" || len(quotes) > 0 {
-		s.addLocked(text, from, quotes)
+	if says {
+		s.addLocked(m)
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	if s.stopped {
@@ -717,7 +723,7 @@ func (s *AgentSession[A]) carryOn(from, text string, quotes []string, asked bool
 	s.st.Ended, s.st.End, s.st.Summary, s.st.Continuable = time.Time{}, Running, "", false
 	s.st.Continues++
 	s.st.Resumed = now
-	s.st.Stretches = append(s.st.Stretches[:len(s.st.Stretches):len(s.st.Stretches)], Stretch{Started: now, By: from, Opening: text})
+	s.st.Stretches = append(s.st.Stretches[:len(s.st.Stretches):len(s.st.Stretches)], Stretch{Started: now, By: m.From, Opening: m.Text})
 	s.base = base{steps: s.st.Steps, cost: s.st.Cost, tokens: s.st.Tokens, waited: s.st.Waited}
 	if s.h.Continue != nil {
 		s.h.Continue(&s.st)

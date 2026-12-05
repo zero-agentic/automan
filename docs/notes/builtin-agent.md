@@ -209,15 +209,26 @@ Settings › Agents › Ask Automan › Agent chooses it for the person's tasks 
 - Limits: 30 skills (the rest show as problems); SKILL.md up to 32 KB of text; up to 50 files besides it, 256 KB each and 1 MB together; a skill about an app has a body of up to 4,000 characters.
 - Import (Settings › Agents › Skills › Import…) shows the whole text, the files it keeps and those it leaves out (hidden, links, not files, too large, not text), and keeps it only on Keep (Replace for a name that exists, which keeps its On/Off). It reads the folder again and refuses it if it changed since the preview. A folder of more than 1,000 entries is refused.
 - New and Edit write the front matter again (so a value may be quoted differently); Edit rewrites SKILL.md only, and a rename keeps the files and On/Off. The built-in guides are listed too, read-only.
-- A task works with the skills as they were when it started: an edit or a delete later does not change it.
+
+### Which skills a conversation may use
+
+Each conversation has its own list of the person's skills it may use (`Status.Skills`); the guides it always may. Decided on 2026-12-05.
+
+- **As it starts** it gets the skills that are on in Settings, resolved into a list then (`Request.Skills` nil). The box's Skills menu holds the list of a new conversation's draft, which starts as every skill that is on, and Start sends it. Tasks agents hand Automan, schedules and rows of batch tasks get the default. A skill switched on later joins no existing conversation.
+- **Afterwards** the person changes it in the same menu, while the conversation runs or after it ended (`Runner.SetSkills`, `ui.Pilot.SetSkills`). A skill deleted or switched off in Settings drops out at the next change of the list and as each stretch begins.
+- **Kept**: the header's `skills` has the list as the file is made; each change is an app entry (`session.TypeApp`, `{"skills": [...]}`), so the list survives Continue and a restart.
+- **The model**: the system prompt lists the skills the conversation began with (narrowed to the definition's `skills:`) and never changes. A change reaches the model append-only, as a message of the kind `skills` that joins its next request (`agent.Config.BeforeSend`): the skills added, listed as the system prompt lists them, and the names taken away. The message keeps the list it told in its details; a conversation read back from its file knows from them what the model was last told, and after a summary the model is told again from the system prompt's list.
+- **Refusals**: `skill` answers `not_found` for a skill the conversation may not use, as for one that does not exist, and `/skill:name` of such a skill stops the start as an unknown name does (`ErrNoSkill`).
+- The definition's `skills:` narrows what the model gets, not the conversation's list: a skill the definition leaves out stays checked in the menu.
+- Each stretch reads the skills it may use from the folder as it begins: an edit shows from the next stretch, a delete takes the skill away.
 
 ### How a task gets a skill
 
-- **The list.** Every operator definition gets the skills section in its system prompt: the name and description (at most 300 characters) of each skill the definition has, and the ids of the guides.
+- **The list.** Every operator definition gets the skills section in its system prompt: the name and description (at most 300 characters) of each skill the conversation began with that the definition has, and the ids of the guides.
 - **`skill`.** `skill {name}` returns the instructions in `<skill>` tags, with the skill's files and sizes; `skill {name, file}` a file of it, text only, at most 32 KB (a longer one is cut and says so); a guide's id returns the guide. Errors: `not_found`, `invalid_argument`, `not_text`. It is not a step.
 - **About an app.** A skill whose `metadata` names the app comes after that app's first screen, once a task, after the guide and before the person's notes, up to three for an app. It says it is from Automan's own files and may be out of date.
-- **`/skill:name`** in the person's own words puts that skill in the first message. At most three names count, the fourth stays as typed; a name that is neither a skill nor a guide stops the task from starting and shows a toast. The definition's `skills:` does not narrow it. A skill read this way is not sent again after the app's first screen.
-- **Tasks agents hand Automan** get the person's skills listed and readable, and their notes and skills are marked the person's, kept out of finish's summary. Their words do not ask for skills.
+- **`/skill:name`** in the person's own words puts that skill in the first message. At most three names count, the fourth stays as typed; a name that is neither a skill the conversation may use nor a guide stops the task from starting and shows a toast. The definition's `skills:` does not narrow it. A skill read this way is not sent again after the app's first screen.
+- **Tasks agents hand Automan** get the person's skills that are on listed and readable, and their notes and skills are marked the person's, kept out of finish's summary. Their words do not ask for skills.
 - Skill text has the tags `skill`, `available_skills`, `message`, `quote` and `task` defanged, so it cannot pass for Automan's or the person's words. A skill lifts no rule: the gateway does not read skills, and nothing in one runs.
 
 ## Batch tasks

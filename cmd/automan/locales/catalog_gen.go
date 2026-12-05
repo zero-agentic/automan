@@ -4789,18 +4789,34 @@ func (msgs Messages) AskScreen() string {
 	return Catalog.Format(msgs.locale, "askScreen", nil)
 }
 
+// AskPictures says "{count, plural, one {# picture} other {# pictures}}"
+// in the language the app shows.
+//
+// Ask Automan: the chip on the person's message that had pictures with it,
+// with how many.
+func AskPictures(count int) string { return In(i18n.Locale()).AskPictures(count) }
+
+// AskPictures says "{count, plural, one {# picture} other {# pictures}}"
+// in the language of msgs.
+//
+// Ask Automan: the chip on the person's message that had pictures with it,
+// with how many.
+func (msgs Messages) AskPictures(count int) string {
+	return Catalog.Format(msgs.locale, "askPictures", map[string]any{"count": count})
+}
+
 // AskScreenDefault says "Explain what the phone shows."
 // in the language the app shows.
 //
-// Ask Automan: the task sent when the person asks about the screen with an
-// empty field.
+// Ask Automan: the message sent when the person asks about the screen with
+// an empty field.
 func AskScreenDefault() string { return In(i18n.Locale()).AskScreenDefault() }
 
 // AskScreenDefault says "Explain what the phone shows."
 // in the language of msgs.
 //
-// Ask Automan: the task sent when the person asks about the screen with an
-// empty field.
+// Ask Automan: the message sent when the person asks about the screen with
+// an empty field.
 func (msgs Messages) AskScreenDefault() string {
 	return Catalog.Format(msgs.locale, "askScreenDefault", nil)
 }
@@ -41877,6 +41893,22 @@ func (msgs Messages) ThreadCopy() string {
 	return Catalog.Format(msgs.locale, "threadCopy", nil)
 }
 
+// ThreadCopied says "Copied"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the Copy button for a moment after it
+// copied.
+func ThreadCopied() string { return In(i18n.Locale()).ThreadCopied() }
+
+// ThreadCopied says "Copied"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the Copy button for a moment after it
+// copied.
+func (msgs Messages) ThreadCopied() string {
+	return Catalog.Format(msgs.locale, "threadCopied", nil)
+}
+
 // ThreadQuoteSelection says "Quote the selected text"
 // in the language the app shows.
 //
@@ -42063,14 +42095,16 @@ func (msgs Messages) ComposerAttach() string {
 // in the language the app shows.
 //
 // The box under the thread: the name and tooltip of its button that opens
-// the menu of the person's skills, to add one to the message.
+// the menu of the skills the conversation may use, and the title of that
+// menu.
 func ComposerSkills() string { return In(i18n.Locale()).ComposerSkills() }
 
 // ComposerSkills says "Skills"
 // in the language of msgs.
 //
 // The box under the thread: the name and tooltip of its button that opens
-// the menu of the person's skills, to add one to the message.
+// the menu of the skills the conversation may use, and the title of that
+// menu.
 func (msgs Messages) ComposerSkills() string {
 	return Catalog.Format(msgs.locale, "composerSkills", nil)
 }
@@ -42124,14 +42158,14 @@ func (msgs Messages) ComposerPicture(number int) string {
 // ComposerPicturesDefault says "Explain what the pictures show."
 // in the language the app shows.
 //
-// The box under the thread: the task sent when the person sends pictures
+// The box under the thread: the message sent when the person sends pictures
 // with an empty field.
 func ComposerPicturesDefault() string { return In(i18n.Locale()).ComposerPicturesDefault() }
 
 // ComposerPicturesDefault says "Explain what the pictures show."
 // in the language of msgs.
 //
-// The box under the thread: the task sent when the person sends pictures
+// The box under the thread: the message sent when the person sends pictures
 // with an empty field.
 func (msgs Messages) ComposerPicturesDefault() string {
 	return Catalog.Format(msgs.locale, "composerPicturesDefault", nil)
@@ -42140,14 +42174,14 @@ func (msgs Messages) ComposerPicturesDefault() string {
 // ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
 // in the language the app shows.
 //
-// The box under the thread, in red: more pictures were added than a task
+// The box under the thread, in red: more pictures were added than a message
 // takes.
 func ComposerPicturesMax(count int) string { return In(i18n.Locale()).ComposerPicturesMax(count) }
 
 // ComposerPicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
 // in the language of msgs.
 //
-// The box under the thread, in red: more pictures were added than a task
+// The box under the thread, in red: more pictures were added than a message
 // takes.
 func (msgs Messages) ComposerPicturesMax(count int) string {
 	return Catalog.Format(msgs.locale, "composerPicturesMax", map[string]any{"count": count})
@@ -42173,14 +42207,16 @@ func (msgs Messages) ComposerPictureBad(name string) string {
 // in the language the app shows.
 //
 // The box under the thread: the Attach menu's row, and the chip on the
-// message, that makes the task a question about what the phone shows now.
+// message, that makes the message a question about what the phone shows as
+// Automan reads it.
 func ComposerScreen() string { return In(i18n.Locale()).ComposerScreen() }
 
 // ComposerScreen says "Current screen"
 // in the language of msgs.
 //
 // The box under the thread: the Attach menu's row, and the chip on the
-// message, that makes the task a question about what the phone shows now.
+// message, that makes the message a question about what the phone shows as
+// Automan reads it.
 func (msgs Messages) ComposerScreen() string {
 	return Catalog.Format(msgs.locale, "composerScreen", nil)
 }
@@ -42286,13 +42322,15 @@ func (msgs Messages) ComposerScheduled() string {
 // ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
 // in the language the app shows.
 //
-// The foot of the box's Skills menu: how many skills the person has.
+// The foot of the box's Skills menu: how many skills the conversation may
+// use, the person's that are checked and the built-in ones.
 func ComposerSkillsCount(count int) string { return In(i18n.Locale()).ComposerSkillsCount(count) }
 
 // ComposerSkillsCount says "{count, plural, one {# skill} other {# skills}}"
 // in the language of msgs.
 //
-// The foot of the box's Skills menu: how many skills the person has.
+// The foot of the box's Skills menu: how many skills the conversation may
+// use, the person's that are checked and the built-in ones.
 func (msgs Messages) ComposerSkillsCount(count int) string {
 	return Catalog.Format(msgs.locale, "composerSkillsCount", map[string]any{"count": count})
 }
@@ -42325,6 +42363,88 @@ func ComposerNoMatchSkills() string { return In(i18n.Locale()).ComposerNoMatchSk
 // The box's Skills menu: its search finds nothing.
 func (msgs Messages) ComposerNoMatchSkills() string {
 	return Catalog.Format(msgs.locale, "composerNoMatchSkills", nil)
+}
+
+// ComposerSkillsAll says "Select all"
+// in the language the app shows.
+//
+// The head of the box's Skills menu: the link that checks every one of the
+// person's skills, so the conversation may use them all.
+func ComposerSkillsAll() string { return In(i18n.Locale()).ComposerSkillsAll() }
+
+// ComposerSkillsAll says "Select all"
+// in the language of msgs.
+//
+// The head of the box's Skills menu: the link that checks every one of the
+// person's skills, so the conversation may use them all.
+func (msgs Messages) ComposerSkillsAll() string {
+	return Catalog.Format(msgs.locale, "composerSkillsAll", nil)
+}
+
+// ComposerSkillsClear says "Clear"
+// in the language the app shows.
+//
+// The head of the box's Skills menu: the link that unchecks the person's
+// skills; the built-in ones stay.
+func ComposerSkillsClear() string { return In(i18n.Locale()).ComposerSkillsClear() }
+
+// ComposerSkillsClear says "Clear"
+// in the language of msgs.
+//
+// The head of the box's Skills menu: the link that unchecks the person's
+// skills; the built-in ones stay.
+func (msgs Messages) ComposerSkillsClear() string {
+	return Catalog.Format(msgs.locale, "composerSkillsClear", nil)
+}
+
+// ComposerSkillsPersonal says "Personal skills"
+// in the language the app shows.
+//
+// The box's Skills menu: the label over the person's own skills, each with
+// a check box.
+func ComposerSkillsPersonal() string { return In(i18n.Locale()).ComposerSkillsPersonal() }
+
+// ComposerSkillsPersonal says "Personal skills"
+// in the language of msgs.
+//
+// The box's Skills menu: the label over the person's own skills, each with
+// a check box.
+func (msgs Messages) ComposerSkillsPersonal() string {
+	return Catalog.Format(msgs.locale, "composerSkillsPersonal", nil)
+}
+
+// ComposerSkillsBuiltIn says "Built-in skills"
+// in the language the app shows.
+//
+// The box's Skills menu: the label over the app guides that come with
+// Automan, which every conversation may use; their check boxes cannot be
+// unchecked.
+func ComposerSkillsBuiltIn() string { return In(i18n.Locale()).ComposerSkillsBuiltIn() }
+
+// ComposerSkillsBuiltIn says "Built-in skills"
+// in the language of msgs.
+//
+// The box's Skills menu: the label over the app guides that come with
+// Automan, which every conversation may use; their check boxes cannot be
+// unchecked.
+func (msgs Messages) ComposerSkillsBuiltIn() string {
+	return Catalog.Format(msgs.locale, "composerSkillsBuiltIn", nil)
+}
+
+// ComposerCallSkills says "change the skills"
+// in the language the app shows.
+//
+// A verb phrase in toastCouldNot: the skills checked in the box's Skills
+// menu could not become the conversation's.
+func ComposerCallSkills() string { return In(i18n.Locale()).ComposerCallSkills() }
+
+// ComposerCallSkills says "change the skills"
+// in the language of msgs.
+//
+// A verb phrase in toastCouldNot: the skills checked in the box's Skills
+// menu could not become the conversation's.
+func (msgs Messages) ComposerCallSkills() string {
+	return Catalog.Format(msgs.locale, "composerCallSkills", nil)
 }
 
 // NeedsFold says "Fold"
@@ -42751,42 +42871,90 @@ func (msgs Messages) ComposerErrReason(detail string) string {
 	return Catalog.Format(msgs.locale, "composerErrReason", map[string]any{"detail": detail})
 }
 
-// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// ComposerContext says "Context usage"
 // in the language the app shows.
 //
-// The tooltip and accessible name of the ring in the box under a
-// conversation: how much of its model's context window the last answer's
-// request held, as a share and in tokens.
-func ComposerContext(percent int, used int, window int) string {
-	return In(i18n.Locale()).ComposerContext(percent, used, window)
-}
+// The box's toolbar: the name of the context meter, a gauge and a share,
+// and the bold title of its tooltip, which says how much of the model's
+// context window the conversation fills.
+func ComposerContext() string { return In(i18n.Locale()).ComposerContext() }
 
-// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// ComposerContext says "Context usage"
 // in the language of msgs.
 //
-// The tooltip and accessible name of the ring in the box under a
-// conversation: how much of its model's context window the last answer's
-// request held, as a share and in tokens.
-func (msgs Messages) ComposerContext(percent int, used int, window int) string {
-	return Catalog.Format(msgs.locale, "composerContext", map[string]any{"percent": percent, "used": used, "window": window})
+// The box's toolbar: the name of the context meter, a gauge and a share,
+// and the bold title of its tooltip, which says how much of the model's
+// context window the conversation fills.
+func (msgs Messages) ComposerContext() string {
+	return Catalog.Format(msgs.locale, "composerContext", nil)
 }
 
-// ComposerContextTokens says "Context: {used} tokens"
+// ComposerContextUsed says "{used} / {window} tokens"
 // in the language the app shows.
 //
-// The tooltip and accessible name of the meter in the box under a
-// conversation whose model's context window is not known: how many tokens
-// the last answer's request held.
+// The context meter's tooltip: how many tokens the conversation fills of
+// its model's context window.
+func ComposerContextUsed(used int, window int) string {
+	return In(i18n.Locale()).ComposerContextUsed(used, window)
+}
+
+// ComposerContextUsed says "{used} / {window} tokens"
+// in the language of msgs.
+//
+// The context meter's tooltip: how many tokens the conversation fills of
+// its model's context window.
+func (msgs Messages) ComposerContextUsed(used int, window int) string {
+	return Catalog.Format(msgs.locale, "composerContextUsed", map[string]any{"used": used, "window": window})
+}
+
+// ComposerContextTokens says "{used} tokens"
+// in the language the app shows.
+//
+// The context meter's tooltip when the model's context window is not known:
+// how many tokens the conversation fills.
 func ComposerContextTokens(used int) string { return In(i18n.Locale()).ComposerContextTokens(used) }
 
-// ComposerContextTokens says "Context: {used} tokens"
+// ComposerContextTokens says "{used} tokens"
 // in the language of msgs.
 //
-// The tooltip and accessible name of the meter in the box under a
-// conversation whose model's context window is not known: how many tokens
-// the last answer's request held.
+// The context meter's tooltip when the model's context window is not known:
+// how many tokens the conversation fills.
 func (msgs Messages) ComposerContextTokens(used int) string {
 	return Catalog.Format(msgs.locale, "composerContextTokens", map[string]any{"used": used})
+}
+
+// ComposerContextLast says "Based on the last request"
+// in the language the app shows.
+//
+// The context meter's tooltip, muted, under the tokens: they are what the
+// model's service counted for the last request.
+func ComposerContextLast() string { return In(i18n.Locale()).ComposerContextLast() }
+
+// ComposerContextLast says "Based on the last request"
+// in the language of msgs.
+//
+// The context meter's tooltip, muted, under the tokens: they are what the
+// model's service counted for the last request.
+func (msgs Messages) ComposerContextLast() string {
+	return Catalog.Format(msgs.locale, "composerContextLast", nil)
+}
+
+// ComposerContextEstimated says "Estimated after summarizing"
+// in the language the app shows.
+//
+// The context meter's tooltip, muted, under the tokens: right after the
+// model summarized the conversation's earlier steps, they are Automan's
+// estimate until the next answer.
+func ComposerContextEstimated() string { return In(i18n.Locale()).ComposerContextEstimated() }
+
+// ComposerContextEstimated says "Estimated after summarizing"
+// in the language of msgs.
+//
+// The context meter's tooltip, muted, under the tokens: right after the
+// model summarized the conversation's earlier steps, they are Automan's
+// estimate until the next answer.
+func (msgs Messages) ComposerContextEstimated() string {
+	return Catalog.Format(msgs.locale, "composerContextEstimated", nil)
 }
 
 // ComposerReasoningLevel says "Reasoning: {level}"
@@ -42807,116 +42975,108 @@ func (msgs Messages) ComposerReasoningLevel(level string) string {
 	return Catalog.Format(msgs.locale, "composerReasoningLevel", map[string]any{"level": level})
 }
 
-// ComposerReasonOffShort says "Off"
+// ComposerReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonOff.
-func ComposerReasonOffShort() string { return In(i18n.Locale()).ComposerReasonOffShort() }
+// The head of the box's reasoning menu, under its title: what the menu
+// sets.
+func ComposerReasoningAbout() string { return In(i18n.Locale()).ComposerReasoningAbout() }
 
-// ComposerReasonOffShort says "Off"
+// ComposerReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonOff.
-func (msgs Messages) ComposerReasonOffShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonOffShort", nil)
+// The head of the box's reasoning menu, under its title: what the menu
+// sets.
+func (msgs Messages) ComposerReasoningAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasoningAbout", nil)
 }
 
-// ComposerReasonMinimalShort says "Min"
+// ComposerReasonOffAbout says "Answers without extended thinking"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMinimal.
-func ComposerReasonMinimalShort() string { return In(i18n.Locale()).ComposerReasonMinimalShort() }
+// The box's reasoning menu, under composerReasonOff: what the level does.
+func ComposerReasonOffAbout() string { return In(i18n.Locale()).ComposerReasonOffAbout() }
 
-// ComposerReasonMinimalShort says "Min"
+// ComposerReasonOffAbout says "Answers without extended thinking"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMinimal.
-func (msgs Messages) ComposerReasonMinimalShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonMinimalShort", nil)
+// The box's reasoning menu, under composerReasonOff: what the level does.
+func (msgs Messages) ComposerReasonOffAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonOffAbout", nil)
 }
 
-// ComposerReasonLowShort says "Low"
+// ComposerReasonLowAbout says "Quick answers, minimal reasoning"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonLow.
-func ComposerReasonLowShort() string { return In(i18n.Locale()).ComposerReasonLowShort() }
+// The box's reasoning menu, under composerReasonLow: what the level does.
+func ComposerReasonLowAbout() string { return In(i18n.Locale()).ComposerReasonLowAbout() }
 
-// ComposerReasonLowShort says "Low"
+// ComposerReasonLowAbout says "Quick answers, minimal reasoning"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonLow.
-func (msgs Messages) ComposerReasonLowShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonLowShort", nil)
+// The box's reasoning menu, under composerReasonLow: what the level does.
+func (msgs Messages) ComposerReasonLowAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonLowAbout", nil)
 }
 
-// ComposerReasonMediumShort says "Med"
+// ComposerReasonMediumAbout says "Balances speed and depth of reasoning"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMedium.
-func ComposerReasonMediumShort() string { return In(i18n.Locale()).ComposerReasonMediumShort() }
+// The box's reasoning menu, under composerReasonMedium: what the level
+// does.
+func ComposerReasonMediumAbout() string { return In(i18n.Locale()).ComposerReasonMediumAbout() }
 
-// ComposerReasonMediumShort says "Med"
+// ComposerReasonMediumAbout says "Balances speed and depth of reasoning"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMedium.
-func (msgs Messages) ComposerReasonMediumShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonMediumShort", nil)
+// The box's reasoning menu, under composerReasonMedium: what the level
+// does.
+func (msgs Messages) ComposerReasonMediumAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonMediumAbout", nil)
 }
 
-// ComposerReasonHighShort says "High"
+// ComposerReasonHighAbout says "Deep reasoning for complex tasks"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonHigh.
-func ComposerReasonHighShort() string { return In(i18n.Locale()).ComposerReasonHighShort() }
+// The box's reasoning menu, under composerReasonHigh: what the level does.
+func ComposerReasonHighAbout() string { return In(i18n.Locale()).ComposerReasonHighAbout() }
 
-// ComposerReasonHighShort says "High"
+// ComposerReasonHighAbout says "Deep reasoning for complex tasks"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonHigh.
-func (msgs Messages) ComposerReasonHighShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonHighShort", nil)
+// The box's reasoning menu, under composerReasonHigh: what the level does.
+func (msgs Messages) ComposerReasonHighAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonHighAbout", nil)
 }
 
-// ComposerReasonXHighShort says "XHigh"
+// ComposerReasonXHighAbout says "Strongest reasoning for the most complex tasks"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonXHigh.
-func ComposerReasonXHighShort() string { return In(i18n.Locale()).ComposerReasonXHighShort() }
+// The box's reasoning menu, under composerReasonXHigh: what the level does.
+func ComposerReasonXHighAbout() string { return In(i18n.Locale()).ComposerReasonXHighAbout() }
 
-// ComposerReasonXHighShort says "XHigh"
+// ComposerReasonXHighAbout says "Strongest reasoning for the most complex tasks"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonXHigh.
-func (msgs Messages) ComposerReasonXHighShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonXHighShort", nil)
+// The box's reasoning menu, under composerReasonXHigh: what the level does.
+func (msgs Messages) ComposerReasonXHighAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonXHighAbout", nil)
 }
 
-// ComposerReasonMaxShort says "Max"
+// ComposerReasonMaxAbout says "All-out reasoning, slowest and costliest"
 // in the language the app shows.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMax.
-func ComposerReasonMaxShort() string { return In(i18n.Locale()).ComposerReasonMaxShort() }
+// The box's reasoning menu, under composerReasonMax: what the level does,
+// the model thinking as much as it can.
+func ComposerReasonMaxAbout() string { return In(i18n.Locale()).ComposerReasonMaxAbout() }
 
-// ComposerReasonMaxShort says "Max"
+// ComposerReasonMaxAbout says "All-out reasoning, slowest and costliest"
 // in the language of msgs.
 //
-// The badge on the box's reasoning button, a few letters at most:
-// composerReasonMax.
-func (msgs Messages) ComposerReasonMaxShort() string {
-	return Catalog.Format(msgs.locale, "composerReasonMaxShort", nil)
+// The box's reasoning menu, under composerReasonMax: what the level does,
+// the model thinking as much as it can.
+func (msgs Messages) ComposerReasonMaxAbout() string {
+	return Catalog.Format(msgs.locale, "composerReasonMaxAbout", nil)
 }
 
 // ProvidersCapReasoning says "Thinks before answering"
@@ -43109,42 +43269,4 @@ func ThreadCompactFailed() string { return In(i18n.Locale()).ThreadCompactFailed
 // task's earlier steps and the task went on without the summary.
 func (msgs Messages) ThreadCompactFailed() string {
 	return Catalog.Format(msgs.locale, "threadCompactFailed", nil)
-}
-
-// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
-// in the language the app shows.
-//
-// The tooltip of the ring in the box under a conversation right after the
-// model summarized its earlier steps, when the numbers are Automan's
-// estimate until the next answer.
-func ComposerContextAbout(percent int, used int, window int) string {
-	return In(i18n.Locale()).ComposerContextAbout(percent, used, window)
-}
-
-// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
-// in the language of msgs.
-//
-// The tooltip of the ring in the box under a conversation right after the
-// model summarized its earlier steps, when the numbers are Automan's
-// estimate until the next answer.
-func (msgs Messages) ComposerContextAbout(percent int, used int, window int) string {
-	return Catalog.Format(msgs.locale, "composerContextAbout", map[string]any{"percent": percent, "used": used, "window": window})
-}
-
-// ComposerContextTokensAbout says "Context: about {used} tokens"
-// in the language the app shows.
-//
-// The tooltip of the count in the box under a conversation when the model's
-// window is not known and the count is Automan's estimate.
-func ComposerContextTokensAbout(used int) string {
-	return In(i18n.Locale()).ComposerContextTokensAbout(used)
-}
-
-// ComposerContextTokensAbout says "Context: about {used} tokens"
-// in the language of msgs.
-//
-// The tooltip of the count in the box under a conversation when the model's
-// window is not known and the count is Automan's estimate.
-func (msgs Messages) ComposerContextTokensAbout(used int) string {
-	return Catalog.Format(msgs.locale, "composerContextTokensAbout", map[string]any{"used": used})
 }

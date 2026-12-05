@@ -26,18 +26,19 @@ Android had two launcher entries in debug builds (the debug page and Automan tas
 │ [Automan asks]                  │  iPhone: in the app (and a notification);
 │                               │  Android: the card over other apps
 ├───────────────────────────────┤
-│ ┌───────────────────────────┐ │
-│ │ What should Automan do on   │ │  the task box, while Automan is ready
-│ │ this phone?               │ │
-│ └───────────────────────────┘ │
-│ Claude Opus 5.5        [Start]│  the model, the limit
-│ Up to US$1.00 a task          │
-├───────────────────────────────┤
 │ STEPS                         │  the task shown above
 │ ✓ Open Calculator             │
 ├───────────────────────────────┤
 │ ACTIVITY                      │  five latest tasks that ended,
 │ Work out 12 × 34   Done       │  Show all
+│                               │  (all of the above scrolls)
+├───────────────────────────────┤
+│ [messages waiting]            │  pinned to the bottom, over the
+│ ┌───────────────────────────┐ │  keyboard: the message box
+│ │ ▢▢ pictures, screen        │ │
+│ │ What should Automan do…   │ │
+│ │ 📎 💡ᴹ │ Claude Opus 5.5 ▾ ◔18% 🎤/↑│
+│ └───────────────────────────┘ │
 └───────────────────────────────┘
 ```
 
@@ -50,8 +51,8 @@ One set of states, in this order of precedence; the card shows the first that ho
 | Set up | A setup step is left | Set up Automan | The steps, numbered, done ones ticked, the next one with its button | The next step's button |
 | Not ready | Set up, but the phone cannot be reached | Starting Automan… / Automan can't reach this phone | What to do | (iPhone: Turn on, when the VPN is off) |
 | Computer | Automan on a computer holds the phone | Automan on your computer is using this phone | Its task; "You can start a task here when it's done." (iPhone adds Pause connection) | Stop, when the computer's claim can be stopped |
-| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time; "Waiting for you: …" in amber while an approval waits; the person's messages Automan has not read yet ("Automan reads this at its next step") | Stop; a field "Add or change instructions…" with Send; Edit and Withdraw on each unread message |
-| Ended | The last task ended and was not dismissed | Done / Stopped / Couldn't finish / Couldn't start, with the end's color | The model's summary or why; the task; what it used; messages Automan never read, when there are any | Dismiss (the task box stays below it); when it can go on (`continuable`), a field "Tell Automan what to do next…" with Continue: the same task carries on, its limits counted anew |
+| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time; "Waiting for you: …" in amber while an approval waits | Stop. The message box sends the task a message ("Add or change instructions…", Send); the messages Automan has not read yet wait above it, each with Edit and Withdraw ([The message box](#the-message-box-2026-12-05)) |
+| Ended | The last task ended and was not dismissed | Done / Stopped / Couldn't finish / Couldn't start, with the end's color | The model's summary or why; the task; what it used | Dismiss. When it can go on (`continuable`), the message box continues it ("Tell Automan what to do next…", Continue: the same task carries on, its limits counted anew), with the messages Automan never read above it and New task beside "Continue: <task>"; else the box is a new task's |
 
 ### Setup steps
 
@@ -116,7 +117,7 @@ It tells people that the app can do tasks by itself, where they look, without na
 Both apps, on the core's `steer`, `withdraw` and `continue` commands ([builtin-agent.md](builtin-agent.md#messages-and-continue)):
 
 - **While Automan works**, under the status card: the person's messages Automan has not read yet, oldest first, each with "Automan reads this at its next step", Edit and Withdraw; then a one-line field "Add or change instructions…" with Send (Return sends). Edit is a dialog on Android and inline on the iPhone; saving it empty withdraws. A message Automan read meanwhile says "Automan has already read it."; one the task ended under moves to Continue's field.
-- **Once it ended and can go on** (`agent.continuable`; not while Automan on a computer holds the phone): the unread messages under "Automan didn't read these before the task ended. Continue to send them.", then "Tell Automan what to do next…" with Continue, enabled with text or with messages waiting. Continue reads the key of the service the task runs on (`agent.key_name`), not the one Settings shows now, and leaves Automan's screen as Start does. The task box for a new task stays below.
+- **Once it ended and can go on** (`agent.continuable`; not while Automan on a computer holds the phone): the unread messages under "Automan didn't read these before the task ended. Continue to send them.", then "Tell Automan what to do next…" with Continue, enabled with text or with messages waiting. Continue reads the key of the service the task runs on (`agent.key_name`), not the one Settings shows now, and leaves Automan's screen as Start does. The task box for a new task stays below (since 2026-12-05 one box does both: [The message box](#the-message-box-2026-12-05)).
 - Once read, a message is a step, "You said: “…”" (the iPhone marks it with a speech bubble in the accent color).
 - While Automan's own screen is in front, the gateway refuses the agent's steps on it, as before: a message sent from the task screen is read at the next request, and the agent acts once the person leaves.
 - Checked: Android's unit tests (`SteeringTest`) and debug build; the iPhone's simulator build and its `steer` and `continue` demo scenarios in English, Chinese and Japanese. Not yet tried on a phone or with a real core end to end.
@@ -128,3 +129,19 @@ Reaching Automan's own agent without opening Automan first, after Mika's pill:
 - **Android**: an optional floating button (double tap: ask about this screen; long press: the same by voice; tap: open Automan), Share to Automan for text, links and pictures, two Quick Settings tiles (New task, Floating button), and a mic in the task box. See android-app.md, "Quick entries".
 - **iPhone**: a mic in the task box (Apple's speech recognition, on the phone where it can) and New Task in Automan for Shortcuts and Siri, which can carry the share sheet's text or link. No Share extension and no "this screen"; iphone-app.md, "Quick entries", says why.
 - **Desktop Automan**: About the screen in Ask Automan starts a task about what the phone shows now (with an empty box: "Explain what the phone shows."). No voice button: MyGo has no speech API, and the OS has its own dictation (the Fn key, or Edit › Start Dictation), which types into text fields that take the system's text input; whether Ask Automan's box takes it was not checked.
+
+## The message box (2026-12-05)
+
+The owner chose option A of [mockups/mobile-composer.html](mockups/mobile-composer.html): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`ui/composer.go`).
+
+- **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, Automan asks, Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
+- **One box, three modes**: a new task ("What should Automan do on this phone?", Start), a message while the task runs ("Add or change instructions…", Send), and Continue ("Tell Automan what to do next…", Continue). The old task box under an ended task is gone: there is never more than one box.
+- **Continue or a new task**: while an ended task can go on, a strip above the box says it continues the task ("Continue: <task>") with New task at its end, which dismisses the ended task as the ended card's Dismiss does; the box is then a new task's.
+- **Inside the box**, top to bottom: what goes with the message (pictures as thumbnails, Android's current screen as a chip, the iPhone's shared text from Shortcuts as a chip), each with its remove button; the field, 1 to 6 lines; the toolbar.
+- **The toolbar**, left to right as on the desktop: Attach (a paper clip; the iPhone opens the photo library, Android its sheet with Pictures and Current screen); Reasoning (a bulb with the level's tag on its top right corner, L / M / H / XH / MX, none for Off; a menu of the model's levels with what each does); a thin divider; the model chip (the model's name and a chevron; it opens the model sheet); the context meter (a ring and the share; tapping it shows the tokens used of the window and what the number is based on); then, at the end, the mic while the box is empty and dictation is there, else Send. Send is a rounded square in the accent color with an arrow up, gray when it cannot send; its accessible name says Start, Send or Continue.
+- **Before a task starts** the model chip and Reasoning choose for the next task, as Settings › Model does, and write the same settings; while a task runs or before it continues they change that task, as the model sheet did.
+- **The model sheet** lists the models and, at its end, the numbers the box used to show beside it: the context used of the window, the limit a task has, and today's use. The box shows none of these lines.
+- **Messages waiting** for Automan's next step sit in a card right above the box, each with "Automan reads this at its next step", Edit and Withdraw; with more than fit, the card scrolls (at most about a third of the screen). Messages left unread when a task ended sit there too, under "Automan didn't read these before the task ended. Continue to send them."
+- **Errors** of the box (a refused message, dictation's problems) show right under the field, inside the box.
+- **Stop** stays on the running card, as on the desktop the box has none.
+- **Built** on the iPhone on 2026-12-05, with its deviations: [iphone-app.md](iphone-app.md#the-message-box).

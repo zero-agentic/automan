@@ -146,9 +146,9 @@ func New(c Config) *Agent {
 //     ai.UserMessage, Compose of the parts: first (in the order
 //     given; first turn of the Run only), then the messages AfterTool and
 //     FinishTurn left unsent (in the order added; they may come from an
-//     earlier Run that ended before sending them), then the messages taken
-//     from Steer. A send with no parts still adds a user message (Compose
-//     of none).
+//     earlier Run that ended before sending them), then those of
+//     BeforeSend, then the messages taken from Steer. A send with no parts
+//     still adds a user message (Compose of none).
 //  4. ai.ClearOld runs on a copy of the wire; its marks (Cleared, and the
 //     freed bytes of Images) are written back to the wire, and the ids
 //     newly cleared are announced (Cleared) before TurnStart.

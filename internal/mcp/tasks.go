@@ -76,6 +76,11 @@ type TaskStep struct {
 	// Quoted is, for a message, how many passages of Automan's reply the
 	// person quoted with it. The agent learns that they quoted, not what.
 	Quoted int
+	// Pictures is, for a message, how many pictures went with it, and Screen
+	// says it asked about the phone's screen. The agent learns that, not
+	// what they show.
+	Pictures int
+	Screen   bool
 }
 
 // TaskError is why Tasks cannot do what was asked, for the agent.
@@ -544,20 +549,11 @@ func taskLimits(t Task) string {
 
 // stepLine is a step on a line: tool, status, and why. A message of the
 // person's that quoted Automan's reply says so, without the passages: they
-// are Automan's words, which may hold the phone's screen.
+// are Automan's words, which may hold the phone's screen. One with pictures,
+// or that asked about the screen, says so too.
 func stepLine(st TaskStep) string {
 	if st.Tool == gateway.PersonStep {
-		switch {
-		case st.From != "":
-			return "your message: “" + st.Note + "”"
-		case st.Quoted == 0:
-			return "the person's message in Automan: “" + st.Note + "”"
-		case st.Note != "":
-			return "the person's message in Automan, quoting Automan's reply: “" + st.Note + "”"
-		case st.Quoted == 1:
-			return "the person's message in Automan: a quote of Automan's reply, with no words of their own"
-		}
-		return fmt.Sprintf("the person's message in Automan: %d quotes of Automan's reply, with no words of their own", st.Quoted)
+		return messageLine(st) + messageWith(st)
 	}
 	line := st.Tool + " " + st.Status
 	if st.Intent != "" {
@@ -567,6 +563,40 @@ func stepLine(st TaskStep) string {
 		line += " (" + st.Note + ")"
 	}
 	return line
+}
+
+// messageLine is a message's step on a line, without what went with it.
+func messageLine(st TaskStep) string {
+	switch {
+	case st.From != "":
+		return "your message: “" + st.Note + "”"
+	case st.Quoted == 0:
+		return "the person's message in Automan: “" + st.Note + "”"
+	case st.Note != "":
+		return "the person's message in Automan, quoting Automan's reply: “" + st.Note + "”"
+	case st.Quoted == 1:
+		return "the person's message in Automan: a quote of Automan's reply, with no words of their own"
+	}
+	return fmt.Sprintf("the person's message in Automan: %d quotes of Automan's reply, with no words of their own", st.Quoted)
+}
+
+// messageWith is what went with a message: its pictures, and a question
+// about the screen.
+func messageWith(st TaskStep) string {
+	var with []string
+	switch {
+	case st.Pictures == 1:
+		with = append(with, "a picture")
+	case st.Pictures > 1:
+		with = append(with, fmt.Sprintf("%d pictures", st.Pictures))
+	}
+	if st.Screen {
+		with = append(with, "a question about the phone's screen")
+	}
+	if len(with) == 0 {
+		return ""
+	}
+	return ", with " + strings.Join(with, " and ")
 }
 
 func (s *Server) taskList(ts []Task) *sdk.CallToolResult {

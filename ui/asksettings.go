@@ -42,10 +42,13 @@ type askState struct {
 	usageBusy bool
 
 	// The box's menus: its model, its reasoning, its skills, what can go
-	// with the message, and on All phones its phone; mq and sq are the
-	// searches of the models and the skills.
-	model, reason, skills, attach, phones bool
-	mq, sq                                string
+	// with the message, the context meter's details, and on All phones its
+	// phone; mq and sq are the searches of the models and the skills.
+	model, reason, skills, attach, meter, phones bool
+	mq, sq                                       string
+	// fit is how much the toolbar gives up for the model's name to show
+	// whole (toolbarFit), and laid the level of the last frame.
+	fit, laid int
 	// picking says the system's picker of pictures shows.
 	picking bool
 }

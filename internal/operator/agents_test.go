@@ -365,7 +365,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 				!strings.Contains(text, "reads your message before its next step") {
 				t.Errorf("steer:\n%s", text)
 			}
-			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil); err != nil {
+			if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
 			return message("tool_use", 100, use("t1", "phone_observe", nil))
@@ -416,7 +416,7 @@ func TestAgentTaskSteerAndContinue(t *testing.T) {
 
 	// The person continues it in Automan: it stays the agent's task, under
 	// its name, and the agent sees it run again.
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look again", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Look again", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if text = a.waitEnd(t, id); !strings.HasPrefix(text, "done") || !strings.Contains(text, "Looked again.") {
@@ -487,13 +487,13 @@ func TestAgentSeesQuotedMessages(t *testing.T) {
 	id := taskID(t, text)
 	a.waitEnd(t, id)
 	quotes := []string{"The battery is at 12%.", "Wi-Fi is off."}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "Why so low?", quotes[:1]); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "Why so low?", quotes[:1], Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if text = a.waitEnd(t, id); !strings.Contains(text, "Low Power Mode is on.") {
 		t.Fatalf("after the first Continue:\n%s", text)
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "", quotes[1:]); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "", quotes[1:], Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if text = a.waitEnd(t, id); !strings.Contains(text, "Wi-Fi is on now.") {

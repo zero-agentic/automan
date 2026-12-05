@@ -1,43 +1,34 @@
 import SwiftUI
 
-/// The person's messages to Automan, under the running or the ended card.
-/// While the task runs: the messages the model has not read yet, each with
-/// Edit and Withdraw, and a field that sends a new one, which the model
-/// reads at its next step. Once it ended and can go on: the messages left
-/// unread, and a field that continues the task with a new message.
-struct MessagesSection: View {
+/// The person's messages Automan has not read yet, in a card right above
+/// the message box: while the task runs, each with Edit and Withdraw, which
+/// the model reads at its next step; once it ended and can go on, those
+/// left unread, which Continue sends. It scrolls past `most` points.
+struct PendingCard: View {
     @EnvironmentObject var m: AppModel
     let agent: AgentState
-    /// The field's text, kept by the task screen: when the task ends before
-    /// a message is sent, it stays for Continue.
-    @Binding var text: String
+    let most: CGFloat
+    /// The box's error line.
+    @Binding var problem: String?
     @State private var editing: String?
     @State private var draft = ""
     /// The message being saved or withdrawn: it leaving the pending list
     /// is no sign that the model read it.
     @State private var changing: String?
-    @State private var sending = false
-    @State private var problem: String?
-    @FocusState private var typing: Bool
+    /// The rows' height, which the card takes up to `most`.
+    @State private var height: CGFloat = 0
 
     private var running: Bool { agent.running }
     private var pending: [PendingMessage] { agent.pending ?? [] }
-    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { !sending && (!trimmed.isEmpty || (!running && !pending.isEmpty)) }
 
     var body: some View {
-        Section {
-            if !running && !pending.isEmpty {
-                Text("Automan didn't read these before the task ended. Continue to send them.")
-                    .font(.footnote).foregroundStyle(.secondary)
-            }
-            ForEach(pending) { row($0) }
-            field
-            TaskModelChip(agent: agent)
-            if let p = problem {
-                Label(p, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-            }
+        ScrollView {
+            rows.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(height, most))
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.boxCard))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Color.boxLine2, lineWidth: 1))
         .onChange(of: pending.map(\.id)) { _, ids in
             // The model read the message while the person was editing it.
             if let e = editing, e != changing, !ids.contains(e) {
@@ -45,19 +36,28 @@ struct MessagesSection: View {
                 if running { problem = L.alreadyRead }
             }
         }
-        .onChange(of: running) {
-            editing = nil
-            problem = nil
-        }
+        .onChange(of: running) { editing = nil }
     }
 
-    // MARK: A message waiting to be read
+    private var rows: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if !running {
+                Text("Automan didn't read these before the task ended. Continue to send them.")
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+            ForEach(pending) { row($0) }
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
 
     @ViewBuilder private func row(_ msg: PendingMessage) -> some View {
         if running && editing == msg.id {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Message for Automan", text: $draft, axis: .vertical)
                     .lineLimit(1...6)
+                MessageTags(images: msg.images, screen: msg.screen)
                 HStack {
                     Spacer()
                     Button("Cancel") { editing = nil }
@@ -68,11 +68,11 @@ struct MessagesSection: View {
                 }
                 .controlSize(.small)
             }
-            .padding(.vertical, 2)
         } else {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: msg.text).font(.callout)
+                    MessageTags(images: msg.images, screen: msg.screen)
                     if running {
                         HStack(spacing: 16) {
                             Text("Automan reads this at its next step").font(.footnote).foregroundStyle(.secondary)
@@ -92,60 +92,7 @@ struct MessagesSection: View {
             } icon: {
                 Image(systemName: "ellipsis.bubble").foregroundStyle(.secondary)
             }
-            .padding(.vertical, 2)
         }
-    }
-
-    // MARK: The field
-
-    private var field: some View {
-        HStack(alignment: .center, spacing: 8) {
-            TextField(running ? LocalizedStringKey("Add or change instructions…") : "Tell Automan what to do next…", text: $text)
-                .focused($typing)
-                .submitLabel(running ? .send : .continue)
-                .onSubmit(send)
-                .accessibilityLabel(running ? Text("Message for Automan") : Text("Next message for Automan"))
-            Button(action: send) {
-                Text(running ? LocalizedStringKey("Send") : "Continue")
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canSend)
-        }
-        .padding(.vertical, 2)
-    }
-
-    private func send() {
-        guard canSend else { return }
-        let t = trimmed
-        let toTask = running
-        problem = nil
-        sending = true
-        text = ""
-        Task {
-            defer { sending = false }
-            if toTask {
-                switch await m.steer(t) {
-                case .ok, .read, .gone:
-                    break
-                case .ended:
-                    // The task ended meanwhile: the text waits for Continue.
-                    restore(t)
-                case .failed(let why):
-                    restore(t)
-                    problem = why
-                }
-            } else if let why = await m.continueTask(t) {
-                restore(t)
-                problem = why
-            } else {
-                typing = false
-            }
-        }
-    }
-
-    /// Puts unsent text back into the field, unless the person typed anew.
-    private func restore(_ t: String) {
-        if text.isEmpty { text = t }
     }
 
     private func save(_ id: String) {

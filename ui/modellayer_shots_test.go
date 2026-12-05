@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
@@ -27,7 +28,7 @@ var streamWords = map[string][3]string{
 }
 
 // TestModelScreenshots writes the box's model and reasoning menus, its
-// context meter and a model refused as too small, a run's words, thinking
+// context meter, its tooltip, its details a click keeps open and a new conversation's, a model refused as too small, a run's words, thinking
 // and summaries, and a model's prices and capabilities in Settings ›
 // Providers, in each language and theme, to
 // the folder AUTOMAN_SCREENSHOTS names: thread-<state>-<theme>-<lang>.png.
@@ -47,11 +48,14 @@ func TestModelScreenshots(t *testing.T) {
 		ta.ask.model = false
 
 		// The reasoning menu: Opus 5.5 has no Off; Sonnet 5.5 has every
-		// level; a model that does not reason has none.
+		// level; DeepSeek Flash has Off, Low, High and Max; a model that
+		// does not reason has none.
 		ta.ask.reason = true
 		ps.take(ta, "reason-menu", false, false)
 		useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
 		ps.take(ta, "reason-menu-sonnet", false, false)
+		useModel(ta, "deepseek", "deepseek-flash")
+		ps.take(ta, "reason-menu-deepseek", false, false)
 		ta.ask.reason = false
 		saveTestKey(t, ta, "openrouter")
 		useModel(ta, "openrouter", "acme/plain")
@@ -70,6 +74,10 @@ func TestModelScreenshots(t *testing.T) {
 		done.Context = runtime.Context{Tokens: 862_000, Window: 1_000_000}
 		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "context-full", false, false)
+		ps.hover(ta, "context-tip", locales.ComposerContext())
+		ta.ask.meter = true
+		ps.take(ta, "context-open", false, false)
+		ta.ask.meter = false
 		fp.mu.Lock()
 		fp.modelErr = operator.ErrTooLong
 		fp.mu.Unlock()
@@ -78,6 +86,9 @@ func TestModelScreenshots(t *testing.T) {
 		ta.switchModel(done.ID, oa, sol)
 		ta.waitFor(t, "the refusal", func() bool { ta.drain(); return ta.draftOf(done.ID).err != "" })
 		ps.take(ta, "too-long", false, false)
+		ta.newThread(id)
+		ps.take(ta, "context-new", false, false)
+		ps.hover(ta, "context-new-tip", locales.ComposerContext())
 
 		// A run as the model's answer streams in: folded, open, and with
 		// its thinking open.

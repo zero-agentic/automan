@@ -20,9 +20,10 @@ type Outline struct {
 	Info
 	Stretches []Stretch
 	// Said are the messages of the person and of agents (KindSaid) the model
-	// read, in order.
+	// read, in order, with their pictures' types but not their bytes.
 	Said []agent.Message
-	// Pending are the messages the model has not read, oldest first.
+	// Pending are the messages the model has not read, oldest first, with
+	// their pictures.
 	Pending []agent.Message
 	// Switches are the changes of the model (TypeModel), in order.
 	Switches []Switch
@@ -34,6 +35,8 @@ type Outline struct {
 	// Calls are the model's tool calls that have a result, in the order of
 	// their results.
 	Calls []Call
+	// App are the changes of the app's own state (TypeApp), in order.
+	App []json.RawMessage `json:",omitempty"`
 }
 
 // Call is a tool call of the model's and its result.
@@ -151,6 +154,13 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 				if err != nil {
 					return fmt.Errorf("line %d: %w", n, err)
 				}
+				var images []ai.ImageContent
+				for _, p := range e.Images {
+					images = append(images, ai.ImageContent{MimeType: p.MIME})
+				}
+				if len(images) > 0 {
+					m.Message = ai.UserText(e.Text, images...)
+				}
 				o.Said = append(o.Said, m)
 				said[e.ID] = e.Text
 			case agent.KindToolResult:
@@ -222,6 +232,8 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 			queue.queued(e)
 		case TypeUnqueued:
 			queue.done(e.IDs...)
+		case TypeApp:
+			o.App = append(o.App, e.Details)
 		case TypeEnd:
 			cur.Ended, cur.End, cur.Summary, cur.Met = e.At, e.End, e.Summary, e.Met
 		}
@@ -242,7 +254,11 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 			o.Calls = append(o.Calls, c.Call)
 		}
 	}
-	o.Path, o.Pending = path, queue.pending()
+	pending, err := queue.pending(filesDir(path))
+	if err != nil {
+		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
+	}
+	o.Path, o.Pending = path, pending
 	return o, nil
 }
 

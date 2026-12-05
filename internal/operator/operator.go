@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -28,6 +29,8 @@ const (
 	kindGuide  agent.Kind = "guide"  // what is known of the app on the screen
 	kindNote   agent.Kind = "note"   // the person's saved notes
 	kindNudge  agent.Kind = "nudge"  // go on or finish, after writing to nobody
+	kindSkills agent.Kind = "skills" // the person's skills the task may use changed
+	kindScreen agent.Kind = "screen" // the screen a message of the person's asks about
 )
 
 // stretch is one run of a task's agent: the task's first, or each Continue.
@@ -59,6 +62,15 @@ type stretch struct {
 	idle string
 	// finished is how the model's finish call ended the task, once it did.
 	finished *finished
+	// told is, for a stretch read back from its file, the skills the model
+	// was last told of (skillsTold); nil when that is the system prompt's.
+	told *[]string
+	// sent says a request of the stretch was composed. screened are the
+	// person's messages asking about the screen that a request gave it to,
+	// and owed says one was read without it (screenNote).
+	sent     bool
+	screened map[string]bool
+	owed     bool
 }
 
 // hooks are Automan's part of the conversation.
@@ -79,7 +91,8 @@ func (ru *run) hooks() runtime.Hooks[taskState] {
 func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.StretchHooks, error) {
 	st := ru.s.Status()
 	ru.mu.Lock()
-	s := &stretch{ru: ru, first: start.First, fresh: start.Fresh, by: start.By, sch: st.App.Scheduled, attended: ru.attended}
+	s := &stretch{ru: ru, first: start.First, fresh: start.Fresh, by: start.By, sch: st.App.Scheduled, attended: ru.attended,
+		screened: map[string]bool{}}
 	ru.attended = ""
 	// The words the person wrote, which a said note may quote.
 	for _, m := range start.Loaded {
@@ -88,7 +101,9 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 		}
 	}
 	ru.mu.Unlock()
-	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, FinishTurn: s.finishTurn, On: s.on, End: s.end}
+	s.told = skillsTold(start.Loaded)
+	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, BeforeSend: s.beforeSend, FinishTurn: s.finishTurn,
+		On: s.on, End: s.end}
 	if !s.fresh {
 		return sh, nil
 	}
@@ -188,18 +203,28 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
 		}
-		// The skills the definition has, and those of a task made from its
-		// file that still exist. A new task has the set it started with
-		// (start).
-		set := ru.skills
+		// The system prompt lists the skills the task began with that are
+		// on, narrowed to the definition's; a change since reaches the model
+		// as a message (beforeSend).
+		ru.mu.Lock()
+		ru.only = s.def.Skills
+		ru.mu.Unlock()
+		began := st.App.Skills
 		if rs := ru.restored; rs != nil {
-			set = ru.r.opt.Skills.Snapshot().Only(rs.skills)
+			began = rs.skills
 		}
-		if s.def.Skills != nil {
-			set = set.Only(s.def.Skills)
+		set := ru.skillsOf(began)
+		ru.specs, ru.system = specs, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
+		ru.prompted, ru.told = skillNames(set), skillNames(set)
+		if s.told != nil {
+			ru.told = *s.told
 		}
-		ru.specs, ru.skills, ru.system = specs, set, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
 	}
+	// Each stretch has the skills on now: one deleted or switched off
+	// since is gone.
+	ru.setting.Lock()
+	ru.renewSkills()
+	ru.setting.Unlock()
 
 	title := oneLine(st.Task)
 	if j := ru.req.job; j != nil {
@@ -212,7 +237,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	if ru.req.ReadOnly {
 		connectArgs["read_only"] = true
 	}
-	if ru.req.Extra.Screen {
+	if ru.req.Extra.Screen || s.screenAsked() {
 		// A question about what the person sees: the phone's own screen,
 		// even when tasks run on a background display, whose screen is
 		// not theirs.
@@ -308,7 +333,7 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 	text += ru.req.Extra.prompt()
 	if ru.req.Agent.Name != "" {
 		text += "\n\n" + fromAgent(ru.req.Agent.Name)
-		if kept != "" || waiting || len(ru.skills.List()) > 0 {
+		if kept != "" || waiting || len(ru.skillSet().List()) > 0 {
 			text += "\n\n" + agentNotes
 		}
 	}
@@ -387,10 +412,17 @@ func (s *stretch) on(e agent.Event) {
 	ru := s.ru
 	switch e := e.(type) {
 	case agent.MessageAdded:
-		if e.Message.Kind == agent.KindSaid {
+		if m := e.Message; m.Kind == agent.KindSaid {
 			s.nudged = false
-			ru.hear(e.Message)
+			if m.From == "" && asksScreen(m.Details) && !s.screened[m.ID] {
+				s.owed = true
+			}
+			ru.hear(m)
 		}
+	case agent.Compacted:
+		// The messages that told the model of the skills may be summarized
+		// away: it is told again from the system prompt's.
+		ru.told = ru.prompted
 	case agent.ToolEnd:
 		res, _ := e.Result.Details.(phoneResult)
 		// What the call typed is a secret from now on, as in the file.
@@ -419,22 +451,73 @@ func (ru *run) hear(m agent.Message) {
 	if m.From != "" {
 		_ = ru.r.opt.Server.AgentSaid(ru.req.Device, m.From, m.Text())
 	} else {
-		_ = ru.r.opt.Server.PersonSaidQuoting(ru.req.Device, m.Text(), m.Quotes)
+		_ = ru.r.opt.Server.PersonSaidWith(ru.req.Device, gateway.Said{Text: m.Text(), Quotes: m.Quotes, Pictures: len(m.Images()),
+			Screen: asksScreen(m.Details)})
 	}
 	ru.logMessages([]runtime.Message{runtime.MessageOf(m)})
+}
+
+// beforeSend gives the request about to go what changed in the skills, and
+// the screen the person's messages it reads ask about.
+func (s *stretch) beforeSend(ctx context.Context) []agent.Message {
+	return append(s.skillsNote(), s.screenNote(ctx)...)
+}
+
+// screenAsked reports whether a message of the person's that waits asks
+// about the screen, and marks those that do as given it.
+func (s *stretch) screenAsked() bool {
+	asked := false
+	for _, m := range s.ru.s.Status().Pending {
+		if m.From == "" && AsksScreen(m) {
+			asked = true
+			s.screened[m.ID] = true
+		}
+	}
+	return asked
+}
+
+// screenNote is the phone's screen for the person's messages that ask
+// about it (Extra.Screen), as the model reads them: on the stretch's first
+// request, the screen it connected to, which that request holds; on a later
+// one, the screen the task works on, read now. A message the model read
+// without it, which came while the request was made, has it with the next.
+func (s *stretch) screenNote(ctx context.Context) []agent.Message {
+	first := !s.sent
+	s.sent = true
+	asked := s.screenAsked() || s.owed
+	s.owed = false
+	if !asked {
+		return nil
+	}
+	if first {
+		return []agent.Message{{Kind: kindScreen, Message: ai.UserText(screenQuestion + "the one above.")}}
+	}
+	ru := s.ru
+	res := ru.call(ctx, s.cs, "phone_observe", map[string]any{"device": ru.req.Device})
+	switch {
+	case ctx.Err() != nil:
+		return nil
+	case res.isError:
+		return []agent.Message{{Kind: kindScreen, Message: ai.UserText(screenUnread + res.message())}}
+	}
+	shown, kept := strings.TrimSpace(res.text), strings.TrimSpace(res.text)
+	if res.kept != nil {
+		kept = strings.TrimSpace(res.kept.Kept)
+	}
+	ru.red.screen(shown, kept)
+	text := joinText(screenQuestion+"this one:\n"+shown, ru.guideFor(res.text))
+	return []agent.Message{{Kind: kindScreen, Message: ai.UserText(text)}}
 }
 
 // meta is Automan's part of the file's header.
 func (ru *run) meta() json.RawMessage {
 	st := ru.s.Status()
 	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
-		Screen: ru.req.Extra.Screen}
+		Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images)}
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
 	}
-	for _, sk := range ru.skills.List() {
-		m.Skills = append(m.Skills, sk.Name)
-	}
+	m.Skills = st.App.Skills
 	if sch := st.App.Scheduled; sch != nil {
 		m.Scheduled = scheduledMeta{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
 	}

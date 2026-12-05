@@ -92,7 +92,7 @@ func TestStartWith(t *testing.T) {
 	}
 
 	// What was shared stays in the conversation when the person continues.
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "And now?", nil); err != nil {
+	if err := h.r.Continue(convID(t, h.r, "pixel"), "And now?", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != runtime.Done || st.Summary != "The same list." {

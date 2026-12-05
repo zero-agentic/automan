@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -137,17 +138,17 @@ func TestSteer(t *testing.T) {
 	s = New(t.Context(), o, request(), f.hooks(), app{})
 	s.Start()
 	eventually(t, func() bool { return len(m.sent()) == 1 })
-	if _, err := s.Steer("", "  ", nil); !errors.Is(err, ErrEmpty) {
+	if _, err := s.Steer(Message{Text: "  "}); !errors.Is(err, ErrEmpty) {
 		t.Fatalf("empty steer: %v", err)
 	}
-	a, err := s.Steer("", " first ", []string{" quoted ", " "})
+	a, err := s.Steer(Message{Text: " first ", Quotes: []string{" quoted ", " "}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if a.Text != "first" || !slices.Equal(a.Quotes, []string{"quoted"}) {
 		t.Fatalf("message = %+v", a)
 	}
-	b, _ := s.Steer("agent", "second", nil)
+	b, _ := s.Steer(Message{From: "agent", Text: "second"})
 	if _, err := s.Edit(a.ID, "first, changed"); err != nil {
 		t.Fatal(err)
 	}
@@ -168,7 +169,7 @@ func TestSteer(t *testing.T) {
 	if _, err := s.Edit(a.ID, "late"); !errors.Is(err, ErrRead) {
 		t.Fatalf("edit of a read message: %v", err)
 	}
-	if _, err := s.Steer("", "late", nil); !errors.Is(err, ErrNotRunning) {
+	if _, err := s.Steer(Message{Text: "late"}); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("steer after the end: %v", err)
 	}
 	mu.Lock()
@@ -185,13 +186,13 @@ func TestContinue(t *testing.T) {
 	f := &fake{ref: "r1"}
 	s := start(t, options(t, m), f)
 	ended(t, s)
-	if err := s.Continue("", "  ", nil); !errors.Is(err, ErrEmpty) {
+	if err := s.Continue(Message{Text: "  "}); !errors.Is(err, ErrEmpty) {
 		t.Fatalf("empty continue: %v", err)
 	}
-	if err := s.Continue("agent", "more", nil); err != nil {
+	if err := s.Continue(Message{From: "agent", Text: "more"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.Continue("", "again", nil); !errors.Is(err, ErrBusy) {
+	if err := s.Continue(Message{Text: "again"}); !errors.Is(err, ErrBusy) {
 		t.Fatalf("continue while it runs: %v", err)
 	}
 	st := ended(t, s)
@@ -231,7 +232,7 @@ func TestCannotContinue(t *testing.T) {
 			if st := ended(t, s); st.Continuable {
 				t.Fatal("continuable")
 			}
-			if err := s.Continue("", "more", nil); !errors.Is(err, ErrCannotContinue) {
+			if err := s.Continue(Message{Text: "more"}); !errors.Is(err, ErrCannotContinue) {
 				t.Fatalf("continue: %v", err)
 			}
 		})
@@ -269,7 +270,7 @@ func TestClosing(t *testing.T) {
 	if b, _ := session.Peek(s.Path()); b.Ended {
 		t.Fatalf("file = %+v", b)
 	}
-	if err := s.Continue("", "more", nil); !errors.Is(err, ErrClosed) {
+	if err := s.Continue(Message{Text: "more"}); !errors.Is(err, ErrClosed) {
 		t.Fatalf("continue after closing: %v", err)
 	}
 }
@@ -374,7 +375,7 @@ func TestKeyEndsWithTheStretch(t *testing.T) {
 	if k := held(); k != "" {
 		t.Fatalf("after a switch once ended: %q", k)
 	}
-	if err := s.Continue("", "more", nil); err != nil {
+	if err := s.Continue(Message{Text: "more"}); err != nil {
 		t.Fatal(err)
 	}
 	ended(t, s)
@@ -532,7 +533,7 @@ func TestRestore(t *testing.T) {
 	if outline.Path != s.Path() {
 		t.Fatalf("outline of %s", outline.Path)
 	}
-	if err := r.Continue("", "more", nil); err != nil {
+	if err := r.Continue(Message{Text: "more"}); err != nil {
 		t.Fatal(err)
 	}
 	st = ended(t, r)
@@ -560,7 +561,7 @@ func TestStartGoesOn(t *testing.T) {
 	}
 	// Nothing to continue with an unreached conversation; Start goes on all
 	// the same, with what Open gives.
-	if err := r.Continue("", "more", nil); !errors.Is(err, ErrCannotContinue) {
+	if err := r.Continue(Message{Text: "more"}); !errors.Is(err, ErrCannotContinue) {
 		t.Fatalf("continue: %v", err)
 	}
 	if err := r.Start(); err != nil {
@@ -595,5 +596,39 @@ func TestEndInterrupted(t *testing.T) {
 	}
 	if st := r.Status(); st.End != Interrupted || !st.Continuable {
 		t.Fatalf("status = %+v", st)
+	}
+}
+
+// The app's changes of its state reach the file in order: one made before
+// the file once it is made, one while a stretch runs and one after it ended.
+func TestRecord(t *testing.T) {
+	first := make(chan struct{})
+	m := newModel(after(first, call("c1", "note")), call("c2", "finish"))
+	s := New(t.Context(), options(t, m), request(), (&fake{ref: "r1"}).hooks(), app{})
+	record := func(n string) {
+		t.Helper()
+		if err := s.Record(json.RawMessage(`{"n":` + n + `}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("1")
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return len(m.sent()) == 1 })
+	record("2")
+	close(first)
+	ended(t, s)
+	record("3")
+	o, err := session.ReadOutline(s.Path(), asIs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range o.App {
+		got = append(got, string(d))
+	}
+	if want := []string{`{"n":1}`, `{"n":2}`, `{"n":3}`}; !slices.Equal(got, want) {
+		t.Errorf("app changes %q, want %q", got, want)
 	}
 }

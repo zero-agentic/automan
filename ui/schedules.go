@@ -15,7 +15,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -439,7 +438,7 @@ func (a *app) setDraftSchedule() {
 // the time its draft has.
 func (a *app) saveDraftSchedule(device string, dr *draft) {
 	s := *dr.sched
-	s.Task, s.Device = skills.Ask(dr.skills, strings.TrimSpace(dr.text)), device
+	s.Task, s.Device = strings.TrimSpace(dr.text), device
 	if _, err := a.opt.Schedules.Save(s, time.Now()); err != nil {
 		dr.err = schedErr(err)
 		return

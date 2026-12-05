@@ -136,9 +136,10 @@ Content-Type: application/json
             "url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
           }
         },
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     }
@@ -215,9 +216,10 @@ Content-Type: application/json
             "url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
           }
         },
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -332,9 +334,10 @@ Content-Type: application/json
             "url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
           }
         },
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -454,9 +457,10 @@ Content-Type: application/json
             "url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
           }
         },
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -505,7 +509,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<814 bytes, sha256 334422fb9957>"
+      "content": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
     }
   ],
   "model": "kimi-k2",
@@ -580,9 +584,10 @@ Content-Type: application/json
             "url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
           }
         },
+        {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -631,7 +636,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<814 bytes, sha256 334422fb9957>"
+      "content": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
     },
     {
       "role": "assistant",

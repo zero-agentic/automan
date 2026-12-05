@@ -113,22 +113,8 @@ enum TaskSettings {
         return Reasoning.standard
     }
 
-    /// The levels Settings offers for the task's model; empty offers none.
+    /// The levels the next task's model offers; empty offers none.
     static var levels: [String] { Reasoning.choices(service.levels(model)) }
-
-    // MARK: What the task box says
-
-    /// The model as the person reads it, with its service unless that is
-    /// Anthropic or one the person typed (ui/ask.go, modelLine), and the
-    /// reasoning level when it has levels.
-    static var modelLabel: String {
-        let s = service, m = model
-        var parts = [s.modelName(m)]
-        if !s.isCustom && s.id != anthropic && !m.isEmpty { parts.append(s.label) }
-        let lv = levels
-        if !lv.isEmpty { parts.append(L.level(Reasoning.clamp(thinking, to: lv))) }
-        return parts.joined(separator: " · ")
-    }
 
     /// Whether Automan knows the model's prices, and so counts the cost
     /// limit in dollars.
@@ -139,12 +125,6 @@ enum TaskSettings {
     static var maxCost: Double {
         let v = d.double(forKey: "maxCost")
         return v > 0 ? v : defaultCost
-    }
-
-    /// The limit the task box shows: "Up to US$2.00 a task".
-    static var limitLine: String {
-        let l = L.costLimit(priced: isPriced, maxCost: maxCost)
-        return String(localized: "Up to \(l) a task", comment: "Under the task box: the cost limit of a task")
     }
 
     /// An address as it is kept: trimmed, without a trailing slash.

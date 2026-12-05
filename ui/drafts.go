@@ -3,29 +3,34 @@ package ui
 import (
 	"net/http"
 	"slices"
+	"strings"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
 // A draft is what the person is writing to a conversation, kept per
 // conversation so that words typed for one never go to another: the
-// message, the passages of Automan's replies it quotes, what goes with a
-// new conversation's first message (the current screen, pictures, skills,
-// a schedule), the pending message being edited, and why the last send
-// failed. A conversation that has not started yet has the draft of its
-// phone's new conversation (newDraft).
+// message, the passages of Automan's replies it quotes, what goes with the
+// message (the current screen, pictures, and for a new conversation a
+// schedule), the skills the conversation may use, the pending message being
+// edited, and why the last send failed. A conversation that has not started
+// yet has the draft of its phone's new conversation (newDraft).
 type draft struct {
 	key    string // the conversation's id, or newDraft's
 	text   string
 	quotes []string
 	screen bool
 	pics   []picture
-	skills []string // names, skills.MaxAsked at most
+	// skills are the person's skills the conversation may use as the menu
+	// chose them: for a new conversation nil is every one that is on in
+	// Settings; for one that exists nil is its own (Status.Skills), and a
+	// list is a change on its way to it (skillsSeq counts them).
+	skills    []string
+	skillsSeq int
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule
@@ -85,17 +90,6 @@ func (d *draft) unquote(q string) {
 	}
 }
 
-// toggleSkill adds a skill to the draft, or takes it out when it is there;
-// past skills.MaxAsked it adds nothing.
-func (d *draft) toggleSkill(name string) {
-	if i := slices.Index(d.skills, name); i >= 0 {
-		d.skills = slices.Delete(slices.Clone(d.skills), i, i+1)
-	} else if len(d.skills) < skills.MaxAsked {
-		d.skills = append(slices.Clone(d.skills), name)
-	}
-	d.focus = true
-}
-
 // loadPicture reads a file's bytes as a picture of the draft, off the main
 // thread: one of a kind and size a task takes, decoded for its thumbnail.
 // It returns why not when it is not.
@@ -132,11 +126,25 @@ func (d *draft) removePicture(i int) {
 	}
 }
 
-// images are the draft's pictures as a task takes them.
-func (d *draft) images() []operator.Image {
-	var out []operator.Image
+// extra is the screen and pictures the message goes with.
+func (d *draft) extra() operator.Extra {
+	x := operator.Extra{Screen: d.screen}
 	for _, p := range d.pics {
-		out = append(out, p.img)
+		x.Images = append(x.Images, p.img)
 	}
-	return out
+	return x
+}
+
+// words are the message, or with neither words nor quotes what it asks of
+// the screen or pictures.
+func (d *draft) words() string {
+	switch {
+	case strings.TrimSpace(d.text) != "" || len(d.quotes) > 0:
+		return d.text
+	case d.screen:
+		return locales.AskScreenDefault()
+	case len(d.pics) > 0:
+		return locales.ComposerPicturesDefault()
+	}
+	return d.text
 }

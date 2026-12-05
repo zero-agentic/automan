@@ -323,7 +323,15 @@ type StartImage struct {
 }
 
 func (r StartRequest) extra() operator.Extra {
-	x := operator.Extra{Screen: r.Screen, Shared: r.Shared}
+	x := r.FollowUp()
+	x.Shared = r.Shared
+	return x
+}
+
+// FollowUp is what goes with a later message (steer, continue): the
+// question about the screen and the pictures, not what was shared.
+func (r StartRequest) FollowUp() operator.Extra {
+	x := operator.Extra{Screen: r.Screen}
 	for _, im := range r.Images {
 		x.Images = append(x.Images, operator.Image{Data: im.Data, MIME: im.MIME})
 	}
@@ -410,9 +418,10 @@ func (c *Core) start(r StartRequest, sched *operator.Scheduled) (string, error) 
 	return id, nil
 }
 
-// Steer sends the person's message to the running task; the model reads
-// it at its next step (operator.Runner.Steer).
-func (c *Core) Steer(text string) (runtime.Message, error) {
+// Steer sends the person's message to the running task, with its pictures
+// and whether it asks about the screen (x); the model reads it at its next
+// step (operator.Runner.Steer).
+func (c *Core) Steer(text string, x operator.Extra) (runtime.Message, error) {
 	d, ok := c.device()
 	if !ok {
 		return runtime.Message{}, ErrNoDevice
@@ -421,7 +430,7 @@ func (c *Core) Steer(text string) (runtime.Message, error) {
 	if !ok {
 		return runtime.Message{}, operator.ErrNotRunning
 	}
-	return c.pilot.Steer(s.ID, text, nil)
+	return c.pilot.Steer(s.ID, text, nil, x)
 }
 
 // EditMessage changes a message the model has not read; empty text
@@ -444,10 +453,11 @@ func (c *Core) Withdraw(id string) error {
 	return c.pilot.Withdraw(s.ID, id)
 }
 
-// Continue goes on with the task that ended, with the person's message
-// (operator.Runner.Continue): the same task in the history, its limits
-// counted anew. Like Start, it needs the key again and claims the phone.
-func (c *Core) Continue(text, key string) error {
+// Continue goes on with the task that ended, with the person's message, its
+// pictures and whether it asks about the screen (operator.Runner.Continue):
+// the same task in the history, its limits counted anew. Like Start, it
+// needs the key again and claims the phone.
+func (c *Core) Continue(text, key string, x operator.Extra) error {
 	d, ok := c.device()
 	if !ok || d.Info.State != driver.StateOnline {
 		return ErrNoDevice
@@ -465,8 +475,11 @@ func (c *Core) Continue(text, key string) error {
 		return operator.ErrBusy
 	case !has || !s.Continuable:
 		return operator.ErrCannotContinue
-	case strings.TrimSpace(text) == "" && len(s.Pending) == 0:
+	case strings.TrimSpace(text) == "" && (len(s.Pending) == 0 || x.Screen || len(x.Images) > 0):
 		return operator.ErrEmpty
+	}
+	if _, err := x.Check(); err != nil {
+		return err
 	}
 	if cl := c.opt.Claims; cl != nil {
 		ctx, cancel := context.WithTimeout(c.ctx, claimWait)
@@ -484,7 +497,7 @@ func (c *Core) Continue(text, key string) error {
 	c.run++
 	run := c.run
 	c.mu.Unlock()
-	if err := c.pilot.Continue(s.ID, text, nil); err != nil {
+	if err := c.pilot.Continue(s.ID, text, nil, x); err != nil {
 		c.endedLocked(run)
 		return err
 	}

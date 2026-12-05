@@ -176,15 +176,19 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(AUTOMAN_BUNDLE_ID).lite.activity
 
-  # What needs no core and no phone: the state as the core sends it and the
-  # reasoning levels (build.sh test).
+  # What needs no core and no phone: the state as the core sends it, the
+  # reasoning levels, the pictures of a message and the message box's mode
+  # (build.sh test).
   AutomanTests:
     type: bundle.unit-test
     platform: iOS
     sources:
       - Tests
       - Shared/Model.swift
+      - Shared/Strings.swift
       - App/Reasoning.swift
+      - App/Pictures.swift
+      - App/BoxMode.swift
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

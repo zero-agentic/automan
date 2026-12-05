@@ -15,41 +15,32 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // The box's toolbar and what sits on the box above its words: the menus
-// of what goes with a new conversation's first message (pictures, the
-// current screen), of the person's skills and of the model, and the chips
-// of what was chosen, each with a × that takes it out.
+// of what goes with a message (pictures, the current screen) and of the
+// model, and the chips of what was chosen, each with a × that takes it
+// out. The skills menu is composerskills.go.
 
 // composerChips are the draft's pictures, as thumbnails, then the chips of
-// the current screen, its skills, its schedule and its quotes. Only a new
-// conversation's draft (first) has the first four.
-func (a *app) composerChips(c *mg.Context, dr *draft, first bool) {
-	if !first && len(dr.quotes) == 0 || first && len(dr.pics) == 0 && !dr.screen && len(dr.skills) == 0 && dr.sched == nil && len(dr.quotes) == 0 {
+// the current screen, its schedule and its quotes.
+func (a *app) composerChips(c *mg.Context, dr *draft) {
+	if len(dr.pics) == 0 && !dr.screen && dr.sched == nil && len(dr.quotes) == 0 {
 		return
 	}
 	mg.Row(c).Wrap().Gap(6).AlignItems(mg.Center).Margin(sp1, sp1, sp2, sp1).Children(func() {
-		if first {
-			for i, pic := range dr.pics {
-				if thumbnail(c, i, pic) {
-					dr.removePicture(i)
-				}
+		for i, pic := range dr.pics {
+			if thumbnail(c, i, pic) {
+				dr.removePicture(i)
 			}
-			if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
-				dr.screen = false
-			}
-			for _, s := range dr.skills {
-				if draftChip(c, "skill-"+s, icSkill, s, true) {
-					dr.toggleSkill(s)
-				}
-			}
-			if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
-				dr.sched = nil
-			}
+		}
+		if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
+			dr.screen = false
+		}
+		if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
+			dr.sched = nil
 		}
 		for _, q := range dr.quotes {
 			if quoteChip(c, q) {
@@ -123,20 +114,16 @@ func thumbnail(c *mg.Context, i int, pic picture) bool {
 	return removed
 }
 
-// overButton places a menu of the box's toolbar over its button, w wide,
-// left-aligned with it, moved left only as far as the box's right edge
-// needs.
-func overButton(c *mg.Context, panel, anchor, box mg.Element, w float32) mg.Element {
-	bb, ab := box.LayoutBounds(), anchor.LayoutBounds()
-	w = min(w, bb.W)
-	left := min(0, bb.X+bb.W-(ab.X+w))
-	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Left(left).Top(-6).Width(w)
+// overButton places a menu of the box's toolbar over its button, w wide
+// and left-aligned with it, moved only as far as the window's edge needs.
+func overButton(c *mg.Context, panel, anchor mg.Element, w float32) mg.Element {
+	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Top(-6).Width(w)
 }
 
 // The widths of the box's menus.
 const (
 	attachMenuW = 240
-	skillsMenuW = 280
+	skillsMenuW = 320
 	modelMenuW  = 300
 )
 
@@ -165,7 +152,7 @@ func menuSearch(c *mg.Context, key string, q *string, label string) {
 
 // attachButton is the box's paper clip and its menu: pictures from the
 // computer, and the current screen; disabled where the box takes neither.
-func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, dr *draft, on bool) {
+func (a *app) attachButton(c *mg.Context, d gateway.DeviceView, dr *draft, on bool) {
 	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, !on, 0).Expanded(a.ask.attach)
 	if b.Clicked() && on {
 		a.ask.attach = a.ask.closeMenus(a.ask.attach)
@@ -175,7 +162,7 @@ func (a *app) attachButton(c *mg.Context, box mg.Element, d gateway.DeviceView, 
 		return
 	}
 	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
-		overButton(c, panel, b, box, attachMenuW)
+		overButton(c, panel, b, attachMenuW)
 		full := len(dr.pics) >= operator.MaxImages
 		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), false, full).Clicked() && !full {
 			a.ask.attach = false
@@ -216,7 +203,7 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 // closeMenus closes the box's menus, and returns the state that toggles
 // the one that was open, for its button.
 func (st *askState) closeMenus(open bool) bool {
-	st.model, st.reason, st.skills, st.attach = false, false, false, false
+	st.model, st.reason, st.skills, st.attach, st.meter = false, false, false, false, false
 	return !open
 }
 
@@ -306,96 +293,11 @@ func readPictures(paths []string) ([]picture, string) {
 	return pics, why
 }
 
-// skillsButton is the box's skills and their menu, with how many the
-// draft asks for. It shows where the runner keeps skills, disabled where
-// the box takes none.
-func (a *app) skillsButton(c *mg.Context, box mg.Element, dr *draft, on bool) {
-	if a.opt.Pilot.Skills() == nil {
-		return
-	}
-	n := 0
-	if on {
-		n = len(dr.skills)
-	}
-	b := toolButton(c, "skills", icSkill, locales.ComposerSkills(), a.ask.skills, !on, n).Expanded(a.ask.skills)
-	if b.Clicked() && on {
-		a.ask.skills, a.ask.sq = a.ask.closeMenus(a.ask.skills), ""
-	}
-	if !on {
-		a.ask.skills = false
-		return
-	}
-	mg.PopoverBase(c, b, &a.ask.skills, func(panel mg.Element) {
-		p := pal(c)
-		overButton(c, panel, b, box, skillsMenuW)
-		a.readSkills()
-		var list []skills.Skill
-		for _, sk := range a.skills.list {
-			if sk.On {
-				list = append(list, sk)
-			}
-		}
-		menuSearch(c, "skills-q", &a.ask.sq, locales.SettingsSkillsSearch())
-		q := strings.ToLower(strings.TrimSpace(a.ask.sq))
-		mg.Scroll(c).MaxHeight(280).Children(func() {
-			n := 0
-			for _, sk := range list {
-				if q != "" && !strings.Contains(strings.ToLower(sk.Name+" "+sk.Description), q) {
-					continue
-				}
-				n++
-				chosen := slices.Contains(dr.skills, sk.Name)
-				full := !chosen && len(dr.skills) >= skills.MaxAsked
-				if skillItem(c, sk, chosen, full).Clicked() && !full {
-					dr.toggleSkill(sk.Name)
-					a.ask.skills = false
-				}
-			}
-			if n == 0 && q != "" {
-				mg.Text(c, locales.ComposerNoMatchSkills()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
-			}
-		})
-		menuFoot(c, func() {
-			if menuFootRow(c, locales.ComposerSkillsCount(len(list)), locales.ComposerManage()) {
-				a.ask.skills = false
-				a.page, a.set.sec, a.agents.tab = pageSettings, secAgents, tabSkills
-			}
-		})
-	})
-}
-
-// skillItem is a skill of the menu: its name and what it is for, filled and
-// checked when the draft asks for it.
-func skillItem(c *mg.Context, sk skills.Skill, chosen, disabled bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c.Key("skill-"+sk.Name)).Label(sk.Name).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).
-		Disabled(disabled).Selected(chosen)
-	switch {
-	case disabled:
-	case b.Pressed():
-		b.Background(p.sel)
-	case chosen || b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, sk.Name).Font("monospace").FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
-			if sk.Description != "" {
-				mg.Text(c, sk.Description).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
-			}
-		})
-		if chosen {
-			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
-		}
-	})
-	return b
-}
-
 // chipButton is a button of the box's toolbar with words: the model, and
 // on All phones the phone.
 func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 	p := pal(c)
-	b := mg.ButtonBase(c.Key(key)).Height(30).Padding(0, sp2).Radius(rControl).Gap(6).AlignItems(mg.Center).Label(label).
+	b := mg.ButtonBase(c.Key(key)).Height(30).Padding(0, 6).Radius(rControl).Gap(6).AlignItems(mg.Center).Label(label).
 		MinWidth(0).Shrink(1).Expanded(open)
 	ink := p.ink2
 	if open || b.Hovered() {
@@ -409,8 +311,9 @@ func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 // name, which opens the menu of the models to choose from, with a new
 // task's limits and today's use. In a conversation (conv) it is the
 // conversation's model, and a choice is that conversation's from its next
-// request; else it is Ask Automan's, which a choice sets.
-func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
+// request; else it is Ask Automan's, which a choice sets. bare leaves out
+// its chevron. It returns the name's text and the width it takes whole.
+func (a *app) modelChip(c *mg.Context, conv *operator.Status, bare bool) (mg.Element, float32) {
 	p := pal(c)
 	cfg := a.pilotConfig()
 	if conv != nil {
@@ -421,15 +324,18 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
 	if b.Clicked() {
 		a.ask.model, a.ask.mq = a.ask.closeMenus(a.ask.model), ""
 	}
+	var text mg.Element
 	b.Children(func() {
 		if i := a.prov.find(cfg.Provider); i >= 0 {
 			provIcon(c, a.prov.list[i], iconBody, 4, 9)
 		}
-		mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+		text = mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
+		if !bare {
+			mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+		}
 	})
 	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
-		overButton(c, panel, b, box, modelMenuW)
+		overButton(c, panel, b, modelMenuW)
 		menuSearch(c, "models-q", &a.ask.mq, locales.ProvidersSearchModels())
 		mg.Scroll(c).MaxHeight(330).Children(func() {
 			n := 0
@@ -472,6 +378,8 @@ func (a *app) modelChip(c *mg.Context, box mg.Element, conv *operator.Status) {
 			}
 		})
 	})
+	w, _ := c.MeasureText(0, mg.Span{Text: name, Size: fsSmall})
+	return text, w
 }
 
 // switchModel makes a provider's model the conversation's from its next

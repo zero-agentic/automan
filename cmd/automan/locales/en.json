@@ -1636,9 +1636,19 @@
   "@askScreen": {
     "description": "Ask Automan: the chip on the person's message that asked about what the phone showed."
   },
+  "askPictures": "{count, plural, one {# picture} other {# pictures}}",
+  "@askPictures": {
+    "description": "Ask Automan: the chip on the person's message that had pictures with it, with how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
   "askScreenDefault": "Explain what the phone shows.",
   "@askScreenDefault": {
-    "description": "Ask Automan: the task sent when the person asks about the screen with an empty field."
+    "description": "Ask Automan: the message sent when the person asks about the screen with an empty field."
   },
   "askSteps": "{count, plural, one {# step} other {# steps}}",
   "@askSteps": {
@@ -15368,6 +15378,10 @@
   "@threadCopy": {
     "description": "Right panel, under Automan's reply: the button that copies it."
   },
+  "threadCopied": "Copied",
+  "@threadCopied": {
+    "description": "Right panel, under Automan's reply: the Copy button for a moment after it copied."
+  },
   "threadQuoteSelection": "Quote the selected text",
   "@threadQuoteSelection": {
     "description": "Right panel, under Automan's reply: the button that quotes the selected words in the next message."
@@ -15442,7 +15456,7 @@
   },
   "composerSkills": "Skills",
   "@composerSkills": {
-    "description": "The box under the thread: the name and tooltip of its button that opens the menu of the person's skills, to add one to the message."
+    "description": "The box under the thread: the name and tooltip of its button that opens the menu of the skills the conversation may use, and the title of that menu."
   },
   "composerPictures": "Pictures",
   "@composerPictures": {
@@ -15470,11 +15484,11 @@
   },
   "composerPicturesDefault": "Explain what the pictures show.",
   "@composerPicturesDefault": {
-    "description": "The box under the thread: the task sent when the person sends pictures with an empty field."
+    "description": "The box under the thread: the message sent when the person sends pictures with an empty field."
   },
   "composerPicturesMax": "{count, plural, one {Up to # picture} other {Up to # pictures}}",
   "@composerPicturesMax": {
-    "description": "The box under the thread, in red: more pictures were added than a task takes.",
+    "description": "The box under the thread, in red: more pictures were added than a message takes.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -15494,7 +15508,7 @@
   },
   "composerScreen": "Current screen",
   "@composerScreen": {
-    "description": "The box under the thread: the Attach menu's row, and the chip on the message, that makes the task a question about what the phone shows now."
+    "description": "The box under the thread: the Attach menu's row, and the chip on the message, that makes the message a question about what the phone shows as Automan reads it."
   },
   "composerRemove": "Remove {name}",
   "@composerRemove": {
@@ -15538,7 +15552,7 @@
   },
   "composerSkillsCount": "{count, plural, one {# skill} other {# skills}}",
   "@composerSkillsCount": {
-    "description": "The foot of the box's Skills menu: how many skills the person has.",
+    "description": "The foot of the box's Skills menu: how many skills the conversation may use, the person's that are checked and the built-in ones.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -15553,6 +15567,26 @@
   "composerNoMatchSkills": "No matching skills",
   "@composerNoMatchSkills": {
     "description": "The box's Skills menu: its search finds nothing."
+  },
+  "composerSkillsAll": "Select all",
+  "@composerSkillsAll": {
+    "description": "The head of the box's Skills menu: the link that checks every one of the person's skills, so the conversation may use them all."
+  },
+  "composerSkillsClear": "Clear",
+  "@composerSkillsClear": {
+    "description": "The head of the box's Skills menu: the link that unchecks the person's skills; the built-in ones stay."
+  },
+  "composerSkillsPersonal": "Personal skills",
+  "@composerSkillsPersonal": {
+    "description": "The box's Skills menu: the label over the person's own skills, each with a check box."
+  },
+  "composerSkillsBuiltIn": "Built-in skills",
+  "@composerSkillsBuiltIn": {
+    "description": "The box's Skills menu: the label over the app guides that come with Automan, which every conversation may use; their check boxes cannot be unchecked."
+  },
+  "composerCallSkills": "change the skills",
+  "@composerCallSkills": {
+    "description": "A verb phrase in toastCouldNot: the skills checked in the box's Skills menu could not become the conversation's."
   },
   "needsFold": "Fold",
   "@needsFold": {
@@ -15708,14 +15742,14 @@
       }
     }
   },
-  "composerContext": "Context {percent}%: {used} of {window} tokens",
+  "composerContext": "Context usage",
   "@composerContext": {
-    "description": "The tooltip and accessible name of the ring in the box under a conversation: how much of its model's context window the last answer's request held, as a share and in tokens.",
+    "description": "The box's toolbar: the name of the context meter, a gauge and a share, and the bold title of its tooltip, which says how much of the model's context window the conversation fills."
+  },
+  "composerContextUsed": "{used} / {window} tokens",
+  "@composerContextUsed": {
+    "description": "The context meter's tooltip: how many tokens the conversation fills of its model's context window.",
     "placeholders": {
-      "percent": {
-        "type": "int",
-        "example": "12"
-      },
       "used": {
         "type": "int",
         "example": "123456"
@@ -15726,15 +15760,23 @@
       }
     }
   },
-  "composerContextTokens": "Context: {used} tokens",
+  "composerContextTokens": "{used} tokens",
   "@composerContextTokens": {
-    "description": "The tooltip and accessible name of the meter in the box under a conversation whose model's context window is not known: how many tokens the last answer's request held.",
+    "description": "The context meter's tooltip when the model's context window is not known: how many tokens the conversation fills.",
     "placeholders": {
       "used": {
         "type": "int",
         "example": "123456"
       }
     }
+  },
+  "composerContextLast": "Based on the last request",
+  "@composerContextLast": {
+    "description": "The context meter's tooltip, muted, under the tokens: they are what the model's service counted for the last request."
+  },
+  "composerContextEstimated": "Estimated after summarizing",
+  "@composerContextEstimated": {
+    "description": "The context meter's tooltip, muted, under the tokens: right after the model summarized the conversation's earlier steps, they are Automan's estimate until the next answer."
   },
   "composerReasoningLevel": "Reasoning: {level}",
   "@composerReasoningLevel": {
@@ -15746,33 +15788,33 @@
       }
     }
   },
-  "composerReasonOffShort": "Off",
-  "@composerReasonOffShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonOff."
+  "composerReasoningAbout": "Adjust the reasoning strength of models that support extended thinking.",
+  "@composerReasoningAbout": {
+    "description": "The head of the box's reasoning menu, under its title: what the menu sets."
   },
-  "composerReasonMinimalShort": "Min",
-  "@composerReasonMinimalShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonMinimal."
+  "composerReasonOffAbout": "Answers without extended thinking",
+  "@composerReasonOffAbout": {
+    "description": "The box's reasoning menu, under composerReasonOff: what the level does."
   },
-  "composerReasonLowShort": "Low",
-  "@composerReasonLowShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonLow."
+  "composerReasonLowAbout": "Quick answers, minimal reasoning",
+  "@composerReasonLowAbout": {
+    "description": "The box's reasoning menu, under composerReasonLow: what the level does."
   },
-  "composerReasonMediumShort": "Med",
-  "@composerReasonMediumShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonMedium."
+  "composerReasonMediumAbout": "Balances speed and depth of reasoning",
+  "@composerReasonMediumAbout": {
+    "description": "The box's reasoning menu, under composerReasonMedium: what the level does."
   },
-  "composerReasonHighShort": "High",
-  "@composerReasonHighShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonHigh."
+  "composerReasonHighAbout": "Deep reasoning for complex tasks",
+  "@composerReasonHighAbout": {
+    "description": "The box's reasoning menu, under composerReasonHigh: what the level does."
   },
-  "composerReasonXHighShort": "XHigh",
-  "@composerReasonXHighShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonXHigh."
+  "composerReasonXHighAbout": "Strongest reasoning for the most complex tasks",
+  "@composerReasonXHighAbout": {
+    "description": "The box's reasoning menu, under composerReasonXHigh: what the level does."
   },
-  "composerReasonMaxShort": "Max",
-  "@composerReasonMaxShort": {
-    "description": "The badge on the box's reasoning button, a few letters at most: composerReasonMax."
+  "composerReasonMaxAbout": "All-out reasoning, slowest and costliest",
+  "@composerReasonMaxAbout": {
+    "description": "The box's reasoning menu, under composerReasonMax: what the level does, the model thinking as much as it can."
   },
   "providersCapReasoning": "Thinks before answering",
   "@providersCapReasoning": {
@@ -15827,33 +15869,5 @@
   "threadCompactFailed": "Couldn't summarize the earlier steps",
   "@threadCompactFailed": {
     "description": "Under a task's run in its thread, when the model failed to summarize the task's earlier steps and the task went on without the summary."
-  },
-  "composerContextAbout": "Context about {percent}%: about {used} of {window} tokens",
-  "@composerContextAbout": {
-    "description": "The tooltip of the ring in the box under a conversation right after the model summarized its earlier steps, when the numbers are Automan's estimate until the next answer.",
-    "placeholders": {
-      "percent": {
-        "type": "int",
-        "example": "12"
-      },
-      "used": {
-        "type": "int",
-        "example": "123456"
-      },
-      "window": {
-        "type": "int",
-        "example": "1000000"
-      }
-    }
-  },
-  "composerContextTokensAbout": "Context: about {used} tokens",
-  "@composerContextTokensAbout": {
-    "description": "The tooltip of the count in the box under a conversation when the model's window is not known and the count is Automan's estimate.",
-    "placeholders": {
-      "used": {
-        "type": "int",
-        "example": "123456"
-      }
-    }
   }
 }

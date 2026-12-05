@@ -12,7 +12,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -174,9 +173,8 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	if mode == modeNewOnly {
 		note(nil, locales.ComposerNewOnly(), p.ink2)
 	}
-	// first: what the box sends starts a conversation, which takes the
-	// screen, pictures, skills and a schedule; a conversation that goes on
-	// takes words and quotes only.
+	// first: what the box sends starts a conversation, which alone takes a
+	// schedule.
 	first := mode != modeSteer && !cont
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
@@ -187,12 +185,15 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	case dr.sched != nil:
 		action = locales.ComposerSchedule()
 	case dr.screen:
-		placeholder, action = locales.ComposerScreenPlaceholder(), locales.ComposerAsk()
+		action = locales.ComposerAsk()
 	}
-	attach := first && !blocked && dr.sched == nil
+	if dr.screen {
+		placeholder = locales.ComposerScreenPlaceholder()
+	}
+	attach := !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach || a.ask.meter {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -207,7 +208,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 		box.Background(p.bg2)
 	}
 	box.Children(func() {
-		a.composerChips(c, dr, first)
+		a.composerChips(c, dr)
 		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
 			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
 		if attach {
@@ -217,9 +218,16 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			area.Focus()
 			dr.focus = false
 		}
-		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
-			a.attachButton(c, box, *d, dr, attach)
-			a.skillsButton(c, box, dr, first && !blocked)
+		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+			a.attachButton(c, *d, dr, attach)
+			// conv is the conversation the box goes on with: its skills, model
+			// and reasoning, else a new conversation's.
+			conv := th.conv
+			if first {
+				conv = nil
+			}
+			a.skillsButton(c, dr, conv, attach || conv != nil)
+			a.reasonButton(c, conv)
 			if first && a.schedOn() {
 				on := dr.sched != nil
 				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
@@ -230,18 +238,19 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 					a.scheduleDraft(d.Info.ID, dr)
 				}
 			}
-			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, sp1).Shrink(0)
+			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
 			if picker {
 				a.phonePill(c, *d)
 			}
-			conv := th.conv
-			if first {
-				conv = nil
+			laid := a.ask.laid
+			a.ask.laid = a.ask.fit
+			name, need := a.modelChip(c, conv, a.ask.fit > 0)
+			share := a.contextMeter(c, conv, a.ask.fit > 1)
+			gap := mg.Spacer(c)
+			if fit := toolbarFit(laid, name.Bounds().W+gap.Bounds().W, need, share); fit != a.ask.fit {
+				a.ask.fit = fit
+				c.AnimationFrame()
 			}
-			a.modelChip(c, box, conv)
-			a.reasonButton(c, box, conv)
-			mg.Spacer(c)
-			contextMeter(c, conv)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, *d, th, dr)
@@ -339,24 +348,18 @@ func phoneIcon(d gateway.DeviceView) *mg.SVG {
 	return icAndroid
 }
 
-// canSend says whether the box holds something to send: words, or for a
-// new conversation the screen or pictures alone, or for Continue the
-// unread messages and the quotes alone. A schedule needs words.
+// canSend says whether the box holds something to send: words, quotes,
+// the screen or pictures, or for Continue the unread messages alone. A
+// schedule needs words.
 func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 	words := strings.TrimSpace(dr.text) != ""
 	if dr.sched != nil {
 		return words
 	}
-	if words || len(dr.quotes) > 0 {
+	if words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0 {
 		return true
 	}
-	switch mode {
-	case modeNew, modeNewOnly:
-		return dr.screen || len(dr.pics) > 0
-	case modeContinue:
-		return len(th.conv.Pending) > 0
-	}
-	return false
+	return mode == modeContinue && len(th.conv.Pending) > 0
 }
 
 // send does what the box is for: starts a conversation or schedules it,
@@ -364,7 +367,7 @@ func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
 	switch mode {
 	case modeSteer:
-		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.text, dr.quotes)
+		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
 		case err == nil:
 			dr.sent()
@@ -376,7 +379,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 			dr.err = locales.AskErrSend(err.Error())
 		}
 	case modeContinue:
-		err := a.opt.Pilot.Continue(th.conv.ID, dr.text, dr.quotes)
+		err := a.opt.Pilot.Continue(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
 		case err == nil:
 			dr.sent()
@@ -396,22 +399,11 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 }
 
 // askStart starts the task typed in the phone's new conversation, with
-// what goes with it: the skills it asks for, and the screen or pictures it
-// asks about, explained when the box is empty.
+// what goes with it: the skills it may use, and the screen or pictures it
+// asks about.
 func (a *app) askStart(device string) {
 	nd := a.draftOf(newDraft(device))
-	task := strings.TrimSpace(nd.text)
-	switch {
-	case task != "":
-	case nd.screen:
-		task = locales.AskScreenDefault()
-	case len(nd.pics) > 0:
-		task = locales.ComposerPicturesDefault()
-	}
-	if task != "" {
-		task = skills.Ask(nd.skills, task)
-	}
-	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: task, Extra: operator.Extra{Screen: nd.screen, Images: nd.images()}})
+	id, err := a.opt.Pilot.Start(a.pilotConfig(), operator.Request{Device: device, Task: strings.TrimSpace(nd.words()), Skills: nd.skills, Extra: nd.extra()})
 	var noSkill *operator.NoSkillError
 	switch {
 	case err == nil:
@@ -608,4 +600,26 @@ func DescribePilot(s operator.Status) string {
 		return title
 	}
 	return m.AskEndLine(title, reason)
+}
+
+// chevronW is the width the model chip's chevron takes, with its gap.
+const chevronW = iconMicro + 6
+
+// toolbarFit is how much the toolbar gives up for the model's name to show
+// whole: 0 nothing, 1 the model chip's chevron, 2 the context meter's share
+// too. room is the width the name had in the last frame, laid out at level
+// laid, with the space left over; need is the width it takes whole, and
+// share the meter's share's.
+func toolbarFit(laid int, room, need, share float32) int {
+	if room <= 0 {
+		return laid
+	}
+	saved := []float32{0, chevronW, chevronW + share}
+	base := room - saved[laid]
+	for l, s := range saved {
+		if base+s >= need-0.5 {
+			return l
+		}
+	}
+	return len(saved) - 1
 }

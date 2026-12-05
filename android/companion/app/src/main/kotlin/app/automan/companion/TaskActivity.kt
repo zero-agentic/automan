@@ -7,23 +7,19 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.Editable
-import android.text.InputType
 import android.text.TextUtils
-import android.text.TextWatcher
 import android.util.Log
-import android.util.TypedValue
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.inputmethod.EditorInfo
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.Closeable
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /**
  * Automan's own screen on the phone, in a process of its own (":ui"): the
@@ -53,7 +49,6 @@ class TaskActivity : Activity() {
     private var serviceOn = false
     private var hasKey = false
     private var unrestricted = true // Android lets Automan use the battery without limits (Battery)
-    private var starting = false
     private var checkingUpdate = false
     private var update: UpdateCheck.Update? = null
 
@@ -82,37 +77,17 @@ class TaskActivity : Activity() {
     private lateinit var runHint: TextView
     private lateinit var stopButton: TextView
     private lateinit var endCard: EndCard
-    // The person's messages to the running task (steer), and going on with
-    // the task that ended (continue): Steering.
-    private lateinit var steerBox: View
-    private lateinit var steerPending: LinearLayout
-    private lateinit var steerInput: EditText
-    private lateinit var steerSend: TextView
-    private lateinit var steerError: TextView
-    private lateinit var continueBox: View
-    private lateinit var continueUnread: TextView
-    private lateinit var continuePending: LinearLayout
-    private lateinit var continueInput: EditText
-    private lateinit var continueButton: TextView
-    private lateinit var continueError: TextView
-    // The task's model, its thinking and its context, under each box.
-    private lateinit var steerBar: ModelBar
-    private lateinit var continueBar: ModelBar
+    // The message box pinned to the bottom: a new task, a message to the
+    // running task (steer), or going on with the one that ended (continue).
+    private lateinit var composer: Composer
+    private var mode = Steering.Mode.NONE // what the box is for, as last shown
     private lateinit var modelSheet: ModelSheet
-    private var sending = false // a steer on its way
-    private var continuing = false // a continue on its way
-    private var pendingShown: List<Steering.Message>? = null // what steerPending lists
-    private var unreadShown: List<Steering.Message>? = null // what continuePending lists
+    private var sending = false // a start, steer or continue on its way
+    private var visible = false // between onStart and onStop
+    private var hidden: CountDownLatch? = null // counted down once the screen went to the back (leaveFirst)
     private lateinit var suggestions: Suggestions
-    private lateinit var askBox: View
-    private lateinit var input: EditText
-    private lateinit var modelLine: TextView
-    private lateinit var limitLine: TextView
-    private lateinit var todayLine: TextView
+    private lateinit var readyNote: TextView
     private var usedToday: String? = null // what the model used today (ModelUsage.today), as last read
-    private lateinit var startButton: TextView
-    private lateinit var askFooter: TextView
-    private lateinit var error: TextView
     private lateinit var stepsHeading: TextView
     private lateinit var steps: StepList
     private lateinit var historyHeading: TextView
@@ -151,16 +126,12 @@ class TaskActivity : Activity() {
         col.addView(batteryCard(), look.below(12))
         col.addView(computerCard(), look.below(12))
         col.addView(runCard(), look.below(12))
-        col.addView(steerBox(), look.below(12))
         endCard = EndCard(this, look) { dismiss() }
         suggestions = Suggestions(this, look) { i, keep -> decideNote(i, keep) }
         endCard.view.addView(suggestions.view, look.matchWrap())
         col.addView(endCard.view, look.below(12))
-        col.addView(continueBox(), look.below(12))
-        col.addView(askBox(), look.below(12))
-        error = look.text("", Look.SMALL, look.red).apply { setPadding(look.dp(4), look.dp(8), look.dp(4), 0) }
-        error.say("")
-        col.addView(error, look.matchWrap())
+        readyNote = look.note(getString(R.string.phone_task_footer))
+        col.addView(readyNote, look.matchWrap())
         stepsHeading = look.section(getString(R.string.phone_task_steps))
         col.addView(stepsHeading, look.matchWrap())
         steps = StepList(this, look)
@@ -169,11 +140,31 @@ class TaskActivity : Activity() {
         col.addView(historyHeading, look.matchWrap())
         historyGroup = look.group()
         col.addView(historyGroup, look.matchWrap())
-        look.setScreen(col)
+        composer = Composer(this, look, REQ_PICTURES, object : Composer.Host {
+            override fun send() = this@TaskActivity.send()
+            override fun listen() = this@TaskActivity.listen()
+            override fun openModels(onClose: () -> Unit) = this@TaskActivity.openModels(onClose)
+            override fun setLevel(level: String) = this@TaskActivity.setLevel(level)
+            override fun newTask() = dismiss()
+            override fun editMessage(m: Steering.Message) = this@TaskActivity.editMessage(m)
+            override fun withdrawMessage(m: Steering.Message) = this@TaskActivity.withdrawMessage(m)
+        })
+        composer.restore(savedInstanceState, lastNonConfigurationInstance)
+        look.setScreen(col, composer.view)
     }
+
+    // What the box holds outlives the screen made anew (a turn, a change
+    // of theme or language).
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        composer.save(outState)
+    }
+
+    override fun onRetainNonConfigurationInstance(): Any = composer.retained()
 
     override fun onStart() {
         super.onStart()
+        visible = true
         // Without the core there is nothing to reach, and on-phone mode stays off.
         if (!hasCore) return
         sub = CoreClient.subscribe(this, { st -> main.post { onState(st) } }, { why -> main.post { onDown(why) } })
@@ -194,6 +185,9 @@ class TaskActivity : Activity() {
     override fun onStop() {
         sub?.close()
         sub = null
+        visible = false
+        hidden?.countDown()
+        hidden = null
         super.onStop()
     }
 
@@ -234,9 +228,10 @@ class TaskActivity : Activity() {
             // A phone the core does not run on: Automan works there with a
             // computer, and this screen says only that.
             for (v in listOf(
-                updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, steerBox, endCard.view,
-                continueBox, askBox, error, stepsHeading, steps.group, historyHeading, historyGroup,
+                updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, endCard.view,
+                readyNote, stepsHeading, steps.group, historyHeading, historyGroup,
             )) v.shown(false)
+            composer.show(Composer.State())
             return
         }
         val st = state
@@ -304,53 +299,56 @@ class TaskActivity : Activity() {
             look.enable(stopButton, true)
         }
 
-        // While it runs, the person's messages that wait for the model, and
-        // a field for another.
-        val pending = Steering.pending(agent)
-        steerBox.shown(running)
-        if (agent != null && running) {
-            showPending(steerPending, pending, editable = true)
-            steerBar.show(agent, enabled = true)
-        } else {
-            steerError.say("")
-        }
-        updateSend()
-
         endCard.view.shown(agent != null && !running)
         if (agent != null && !running) {
             endCard.show(agent)
             suggestions.show(agent)
         }
+        readyNote.shown(ready && setUp && agent == null)
 
-        // Once it ended, it may go on: with the messages it did not read,
-        // and a new one.
-        val continuable = ready && setUp && Steering.continuable(agent)
-        continueBox.shown(continuable)
-        if (agent != null && continuable) {
-            continueUnread.shown(pending.isNotEmpty())
-            continuePending.shown(pending.isNotEmpty())
-            showPending(continuePending, pending, editable = false)
-            continueBar.show(agent, enabled = !continuing)
-        } else {
-            continueError.say("")
-        }
-        updateContinue()
+        // The box: while a task runs, its messages; once it ended and can go
+        // on, Continue; else, once Automan is set up, a new task.
+        mode = Steering.mode(running, Steering.continuable(agent), ready, setUp)
+        composer.show(boxState(agent))
 
-        askBox.shown(ready && setUp && !running)
-        askFooter.shown(ready && setUp && !running && agent == null)
-        modelLine.say(settings.modelLabel())
-        todayLine.say(usedToday)
-        todayLine.shown(usedToday != null)
-        limitLine.say(
-            getString(R.string.phone_task_limit, Words.limit(resources, settings.priced(), settings.maxCost, settings.tokenLimit)),
-        )
-        updateStart()
         val task = st?.optJSONObject("task")
         val taskSteps = task?.optJSONArray("steps") ?: JSONArray()
         steps.show(taskSteps, task?.optString("state").orEmpty(), agent)
         stepsHeading.shown(!steps.empty)
         steps.group.shown(!steps.empty)
         renderHistory(st, running)
+    }
+
+    /** What the box shows in its mode: the task's model and context, or those of a new task. */
+    private fun boxState(agent: JSONObject?): Composer.State {
+        val computer = state?.optJSONObject("computer") != null
+        if (mode == Steering.Mode.NONE) return Composer.State()
+        if (mode == Steering.Mode.NEW || agent == null) {
+            val levels = settings.levels()
+            return Composer.State(
+                mode = mode,
+                model = settings.modelLabel(),
+                levels = levels,
+                level = Thinking.clamp(levels, settings.thinking),
+                ring = AgentState.ring(null, settings.svc().window(settings.model())),
+                busy = sending,
+                computer = computer,
+            )
+        }
+        val m = AgentState.model(agent)
+        val svc = ModelServices.byId(this, m.service)
+        return Composer.State(
+            mode = mode,
+            task = agent.optString("task"),
+            pending = Steering.pending(agent),
+            model = svc?.modelLabel(m.model) ?: m.model,
+            levels = m.levels,
+            level = m.used,
+            ring = AgentState.ring(agent, svc?.window(m.model) ?: 0),
+            busy = sending,
+            computer = computer,
+            modelEnabled = mode == Steering.Mode.STEER || !sending,
+        )
     }
 
     private fun whyNotReady(device: JSONObject?): String {
@@ -361,20 +359,32 @@ class TaskActivity : Activity() {
             .filter { it.isNotEmpty() }.distinct().joinToString("\n")
     }
 
-    private fun updateStart() {
-        // Start waits while Automan on a computer uses the phone.
+    // What the box sends.
+
+    private fun send() {
+        val x = composer.attach.extra
+        val pending = Steering.pending(state?.optJSONObject("agent")).size
         val computer = state?.optJSONObject("computer") != null
-        look.enable(startButton, input.text.isNotBlank() && !starting && !computer)
+        if (!Steering.canSend(mode, composer.text, x, pending, sending || composer.attach.reading, computer)) return
+        val d = composer.draft ?: return
+        when (mode) {
+            Steering.Mode.NEW -> startTask(d, x)
+            Steering.Mode.STEER -> sendSteer(d, x)
+            Steering.Mode.CONTINUE -> continueTask(d, x)
+            Steering.Mode.NONE -> {}
+        }
     }
 
-    // A task.
+    /** The words a message goes with: those typed, or what it asks of the screen or the pictures. */
+    private fun words(x: Steering.Extra): String =
+        Steering.words(composer.text, x, getString(R.string.phone_screen_default), getString(R.string.phone_pictures_default))
 
-    private fun startTask() {
-        val task = input.text.toString().trim()
-        if (task.isEmpty() || starting) return
-        starting = true
-        error.say("")
-        updateStart()
+    /** Starts a task with the box's message and what goes with it, on the model Settings has. */
+    private fun startTask(d: Composer.Draft, x: Steering.Extra) {
+        val task = words(x)
+        sending = true
+        composer.error("")
+        render()
         val id = settings.service
         val name = settings.keyName(id)
         val optional = settings.keyOptional(id)
@@ -383,7 +393,8 @@ class TaskActivity : Activity() {
                 val key = secrets.load(name)
                 when {
                     key != null || optional && !secrets.has(name) -> {
-                        CoreClient.call(settings.startRequest(task, key.orEmpty(), id))
+                        if (x.screen) leaveFirst()
+                        CoreClient.call(Steering.attach(settings.startRequest(task, key.orEmpty(), id), x))
                         null
                     }
                     secrets.has(name) -> getString(R.string.phone_err_key_lost)
@@ -395,21 +406,49 @@ class TaskActivity : Activity() {
                 Log.w(TAG, "could not start the task", e)
                 getString(R.string.phone_err_start)
             }
-            main.post { started(why) }
+            main.post { started(d, why) }
         }
     }
 
-    private fun started(why: String?) {
-        starting = false
+    // After a start or a continue: the draft goes, and the agent works in
+    // the app the person was in, where the Working pill follows it; or why
+    // it did not go.
+    private fun started(d: Composer.Draft, why: String?) {
+        sending = false
         if (why == null) {
-            input.setText("")
-            // The agent starts from the app the person was in; the Working
-            // pill follows the task there.
+            composer.clear(d)
             moveTaskToBack(true)
         } else {
-            error.say(why)
+            showError(why)
         }
         render()
+    }
+
+    /**
+     * Before a message about the screen, from a background thread: the
+     * task screen goes to the back, and the message waits until the app
+     * behind it shows (at most GONE_MS, then LEAVE_MS, as the ask panel
+     * waits), so that the core reads that app's screen and not Automan's,
+     * which the gateway refuses to read.
+     */
+    private fun leaveFirst() {
+        val gone = CountDownLatch(1)
+        main.post {
+            if (!visible) {
+                gone.countDown()
+            } else {
+                hidden = gone
+                moveTaskToBack(true)
+            }
+        }
+        gone.await(GONE_MS, TimeUnit.MILLISECONDS)
+        Thread.sleep(LEAVE_MS)
+    }
+
+    /** Says why in the box; when the screen went to the back meanwhile (leaveFirst), in a toast too. */
+    private fun showError(why: String) {
+        composer.error(why)
+        if (!visible && why.isNotEmpty()) Toast.makeText(applicationContext, why, Toast.LENGTH_LONG).show()
     }
 
     private fun listen() {
@@ -418,7 +457,7 @@ class TaskActivity : Activity() {
             startActivityForResult(QuickAccess.voiceIntent(), REQ_VOICE)
         } catch (e: Exception) {
             Log.w(TAG, "no speech recognizer", e)
-            error.say(getString(R.string.phone_voice_none))
+            composer.error(getString(R.string.phone_voice_none))
         }
     }
 
@@ -426,12 +465,11 @@ class TaskActivity : Activity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQ_VOICE || resultCode != RESULT_OK) return
-        val heard = QuickAccess.heard(data)
-        if (heard.isEmpty()) return
-        val before = input.text.toString().trimEnd()
-        input.setText(if (before.isEmpty()) heard else "$before $heard")
-        input.setSelection(input.text.length)
+        if (resultCode != RESULT_OK) return
+        when (requestCode) {
+            REQ_PICTURES -> composer.attach.picked(data)
+            REQ_VOICE -> QuickAccess.heard(data).takeIf { it.isNotEmpty() }?.let { composer.hear(it) }
+        }
     }
 
     private fun startError(e: CoreClient.Refused): String = when (e.code) {
@@ -440,6 +478,7 @@ class TaskActivity : Activity() {
         "no_model" -> getString(R.string.phone_err_no_model)
         "busy" -> getString(R.string.phone_err_busy)
         "computer" -> getString(R.string.phone_err_computer)
+        "shared" -> getString(R.string.phone_msg_shared)
         "no_task" -> "" // Start waits for a task; nothing to say.
         else -> {
             Log.w(TAG, "the core refused the task [${e.code}]: ${e.message}")
@@ -449,51 +488,42 @@ class TaskActivity : Activity() {
 
     // The person's messages to Automan (Steering).
 
-    private fun updateSend() {
-        look.enable(steerSend, Steering.canSend(steerInput.text, sending))
-    }
-
-    private fun updateContinue() {
-        val computer = state?.optJSONObject("computer") != null
-        val pending = Steering.pending(state?.optJSONObject("agent")).size
-        look.enable(continueButton, Steering.canContinue(continueInput.text, pending, continuing, computer))
-    }
-
-    /** Sends the field's message to the running task; the model reads it at its next step. */
-    private fun sendSteer() {
-        val text = steerInput.text.toString().trim()
-        if (!Steering.canSend(text, sending)) return
+    /**
+     * Sends the box's message, with what goes with it, to the running
+     * task; the model reads it at its next step. A question about the
+     * screen leaves the task screen first, unless the task works on the
+     * background screen, whose screen the core reads then.
+     */
+    private fun sendSteer(d: Composer.Draft, x: Steering.Extra) {
+        val text = words(x)
+        val leave = x.screen && state?.optBoolean("background") != true
         sending = true
-        steerError.say("")
-        updateSend()
+        composer.error("")
+        render()
         CoreClient.background {
             val failed = try {
-                CoreClient.call(CoreClient.cmd("steer", "text" to text))
+                if (leave) leaveFirst()
+                CoreClient.call(Steering.attach(CoreClient.cmd("steer", "text" to text), x))
                 null
             } catch (e: Exception) {
                 e
             }
-            main.post { sent(text, failed) }
+            main.post { sent(d, failed) }
         }
     }
 
-    private fun sent(text: String, failed: Exception?) {
+    private fun sent(d: Composer.Draft, failed: Exception?) {
         sending = false
         when {
-            failed == null -> steerInput.setText("")
-            failed is CoreClient.Refused && Steering.refusal(failed.code) == Steering.Refusal.ENDED -> {
-                // The task ended meanwhile: the words go on with it instead.
-                steerInput.setText("")
-                val moved = Steering.joined(continueInput.text.toString(), text)
-                continueInput.setText(moved)
-                continueInput.setSelection(moved.length)
-            }
-            else -> steerError.say(messageError(failed))
+            failed == null -> composer.clear(d)
+            // The task ended meanwhile: the message stays, and the box goes on with the task.
+            failed is CoreClient.Refused && Steering.refusal(failed.code) == Steering.Refusal.ENDED -> {}
+            else -> showError(messageError(failed))
         }
         render()
     }
 
-    /** Changes a message the model has not read; empty text withdraws it. */
+    /** Changes the words of a message the model has not read, which keeps what goes with it; empty text withdraws it. */
     private fun editMessage(m: Steering.Message) {
         look.edit(
             getString(R.string.phone_steer_edit), "", m.text, getString(R.string.phone_steer_hint), Look.Field.TEXT,
@@ -507,9 +537,9 @@ class TaskActivity : Activity() {
     }
 
     private fun messageCommand(req: JSONObject) {
-        steerError.say("")
+        composer.error("")
         CoreClient.send(req) { err ->
-            if (err != null) main.post { steerError.say(messageError(err)) }
+            if (err != null) main.post { composer.error(messageError(err)) }
         }
     }
 
@@ -521,9 +551,11 @@ class TaskActivity : Activity() {
         }
         return when (Steering.refusal(e.code)) {
             Steering.Refusal.READ -> getString(R.string.phone_steer_read)
-            // Withdrawn already, nothing typed, or the task ended: the state
-            // shows what became of it.
-            Steering.Refusal.GONE, Steering.Refusal.EMPTY, Steering.Refusal.ENDED -> ""
+            Steering.Refusal.EMPTY -> getString(R.string.phone_msg_empty)
+            Steering.Refusal.SHARED -> getString(R.string.phone_msg_shared)
+            // Withdrawn already, or the task ended: the state shows what
+            // became of it.
+            Steering.Refusal.GONE, Steering.Refusal.ENDED -> ""
             Steering.Refusal.FAILED -> {
                 Log.w(TAG, "the core refused the message [${e.code}]: ${e.message}")
                 getString(R.string.phone_steer_failed, e.message.orEmpty())
@@ -532,17 +564,16 @@ class TaskActivity : Activity() {
     }
 
     /**
-     * Goes on with the task that ended, with the field's message and those
-     * it did not read. Like Start, it hands the core the key again.
+     * Goes on with the task that ended, with the box's message, what goes
+     * with it, and the messages it did not read. Like Start, it hands the
+     * core the key again. A question about the screen leaves the task
+     * screen first: the task takes the phone's own screen as it connects.
      */
-    private fun continueTask() {
-        val text = continueInput.text.toString().trim()
-        val computer = state?.optJSONObject("computer") != null
-        val pending = Steering.pending(state?.optJSONObject("agent")).size
-        if (!Steering.canContinue(text, pending, continuing, computer)) return
-        continuing = true
-        continueError.say("")
-        updateContinue()
+    private fun continueTask(d: Composer.Draft, x: Steering.Extra) {
+        val text = words(x)
+        sending = true
+        composer.error("")
+        render()
         // The key of the service the task runs on, which Settings may have
         // changed since: the name it is saved under. A local server needs
         // none.
@@ -555,7 +586,8 @@ class TaskActivity : Activity() {
                 val key = secrets.load(keyName)
                 when {
                     key != null || optional && !secrets.has(keyName) -> {
-                        CoreClient.call(CoreClient.cmd("continue", "text" to text, "key" to key.orEmpty()))
+                        if (x.screen) leaveFirst()
+                        CoreClient.call(Steering.attach(CoreClient.cmd("continue", "text" to text, "key" to key.orEmpty()), x))
                         null
                     }
                     secrets.has(keyName) -> getString(R.string.phone_err_key_lost)
@@ -567,27 +599,14 @@ class TaskActivity : Activity() {
                 Log.w(TAG, "could not continue the task", e)
                 getString(R.string.phone_steer_failed, e.message ?: e.toString())
             }
-            main.post { continued(why) }
+            main.post { started(d, why) }
         }
-    }
-
-    private fun continued(why: String?) {
-        continuing = false
-        if (why == null) {
-            continueInput.setText("")
-            // As after Start: the agent goes on in the app the person was
-            // in, and the Working pill follows it there.
-            moveTaskToBack(true)
-        } else {
-            continueError.say(why)
-        }
-        render()
     }
 
     private fun continueRefused(e: CoreClient.Refused): String = when (e.code) {
         // As Start says them.
-        "no_device", "no_key", "no_model", "busy", "computer" -> startError(e)
-        "empty" -> "" // Continue waits for a message; nothing to say.
+        "no_device", "no_key", "no_model", "busy", "computer", "shared" -> startError(e)
+        "empty" -> getString(R.string.phone_msg_empty)
         "cannot_continue" -> getString(R.string.phone_cannot_continue)
         else -> {
             Log.w(TAG, "the core refused to continue [${e.code}]: ${e.message}")
@@ -595,52 +614,56 @@ class TaskActivity : Activity() {
         }
     }
 
+    // The model and how much it thinks: before a task, the next task's, as
+    // Settings › Model chooses them; while it runs from its next request,
+    // and once it ended for Continue, the task's (ModelSheet).
+
+    private fun openModels(onClose: () -> Unit) {
+        val agent = state?.optJSONObject("agent")
+        val lines = sheetLines(agent)
+        if (mode == Steering.Mode.NEW || agent == null) {
+            modelSheet.open(settings.service, settings.model(), lines, onClose, ::chooseModel)
+        } else {
+            val m = AgentState.model(agent)
+            modelSheet.open(m.service, m.model, lines, onClose, ::switchModel)
+        }
+    }
+
     /**
-     * Lists messages in group, one row each with its text, and while the
-     * task runs the note that the model has not read it yet and Edit and
-     * Withdraw. The rows are made again only when the messages changed.
+     * The numbers at the model sheet's end, as desktop's model menu ends:
+     * the context, before a task a task's limits, and today's use.
      */
-    private fun showPending(group: LinearLayout, messages: List<Steering.Message>, editable: Boolean) {
-        val shown = if (editable) pendingShown else unreadShown
-        if (shown == messages) return
-        if (editable) pendingShown = messages else unreadShown = messages
-        group.removeAllViews()
-        group.shown(messages.isNotEmpty())
-        for (m in messages) look.addRow(group, pendingRow(m, editable))
+    private fun sheetLines(agent: JSONObject?): List<ModelSheet.Line> {
+        val limits = if (mode == Steering.Mode.NEW) {
+            listOf(
+                Words.steps(resources, settings.maxSteps),
+                Words.minutes(resources, settings.maxMinutes),
+                Words.limit(resources, settings.priced(), settings.maxCost, settings.tokenLimit),
+            ).joinToString(" · ")
+        } else {
+            ""
+        }
+        return listOfNotNull(
+            boxState(agent).ring?.let { ModelSheet.Line(getString(R.string.phone_context_title), Words.contextUsed(resources, it)) },
+            limits.takeIf { it.isNotEmpty() }?.let { ModelSheet.Line(getString(R.string.phone_task_limit, it)) },
+            usedToday?.let { ModelSheet.Line(it) },
+        )
     }
 
-    private fun pendingRow(m: Steering.Message, editable: Boolean): View {
-        val v = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(look.dp(16), look.dp(12), look.dp(16), if (editable) look.dp(4) else look.dp(12))
-        }
-        v.addView(look.text(m.text, Look.BODY, look.ink), look.matchWrap())
-        if (editable) {
-            v.addView(
-                look.text(getString(R.string.phone_steer_pending), Look.SMALL, look.ink3).apply { setPadding(0, look.dp(2), 0, 0) },
-                look.matchWrap(),
-            )
-            v.addView(
-                look.buttons(
-                    look.button(getString(R.string.phone_steer_edit), Look.Kind.PLAIN) { editMessage(m) },
-                    look.button(getString(R.string.phone_steer_withdraw), Look.Kind.PLAIN) { withdrawMessage(m) },
-                ).apply { setPadding(0, look.dp(2), 0, 0) },
-                look.matchWrap(),
-            )
-        }
-        return v
-    }
-
-    // The task's model and how much it thinks (ModelSheet): while it runs
-    // from its next request, once it ended for Continue.
-
-    private fun openModels() {
-        val agent = state?.optJSONObject("agent") ?: return
-        modelSheet.open(agent, ::setLevel, ::switchModel)
+    /** Makes o the next task's model, as Settings › Model does. */
+    private fun chooseModel(o: ModelSheet.Offer) {
+        settings.service = o.service
+        settings.setModel(o.service, o.model)
+        render()
     }
 
     private fun setLevel(level: String) {
-        modelError("")
+        composer.error("")
+        if (mode == Steering.Mode.NEW) {
+            settings.thinking = level
+            render()
+            return
+        }
         CoreClient.send(CoreClient.cmd("thinking", "level" to level)) { err ->
             if (err == null) return@send
             Log.w(TAG, "could not change the thinking", err)
@@ -649,7 +672,7 @@ class TaskActivity : Activity() {
             } else {
                 getString(R.string.phone_reason_failed, err.message.orEmpty())
             }
-            main.post { modelError(why) }
+            main.post { composer.error(why) }
         }
     }
 
@@ -658,7 +681,7 @@ class TaskActivity : Activity() {
      * than the task's), at the task's address when o is of its service.
      */
     private fun switchModel(o: ModelSheet.Offer) {
-        modelError("")
+        composer.error("")
         val name = settings.keyName(o.service)
         val optional = settings.keyOptional(o.service)
         val task = state?.optJSONObject("agent")?.let { AgentState.model(it) }
@@ -690,14 +713,8 @@ class TaskActivity : Activity() {
                 Log.w(TAG, "could not switch the model", e)
                 getString(R.string.phone_switch_failed, o.label, e.message ?: e.toString())
             }
-            main.post { if (why != null) modelError(why) }
+            main.post { if (why != null) composer.error(why) }
         }
-    }
-
-    /** Says why the model or its thinking did not change, under the box the task shows. */
-    private fun modelError(why: String) {
-        val running = state?.optJSONObject("agent")?.optBoolean("running") == true
-        (if (running) steerError else continueError).say(why)
     }
 
     private fun stop() {
@@ -715,7 +732,7 @@ class TaskActivity : Activity() {
     }
 
     private fun dismiss() {
-        error.say("")
+        composer.error("")
         CoreClient.send(CoreClient.cmd("dismiss"))
     }
 
@@ -973,162 +990,13 @@ class TaskActivity : Activity() {
         return c
     }
 
-    // While a task runs: the messages the model has not read, then a line
-    // for another and Send.
-    private fun steerBox(): View {
-        steerPending = look.group()
-        steerPending.shown(false)
-        steerInput = messageField(
-            R.id.steer_input, R.string.phone_steer_label, R.string.phone_steer_hint, EditorInfo.IME_ACTION_SEND,
-            { sendSteer() },
-        ) {
-            steerError.say("")
-            updateSend()
-        }
-        steerSend = look.button(getString(R.string.phone_steer_send), Look.Kind.PRIMARY) { sendSteer() }
-        steerError = look.text("", Look.SMALL, look.red).apply { setPadding(look.dp(4), look.dp(8), look.dp(4), 0) }
-        steerError.say("")
-        steerBar = ModelBar(this, look) { openModels() }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(steerPending, look.matchWrap())
-        box.addView(fieldRow(steerInput, steerSend), look.below(8))
-        box.addView(steerBar.view, look.matchWrap())
-        box.addView(steerError, look.matchWrap())
-        steerBox = box
-        return box
-    }
-
-    // Once a task ended and may go on: the messages it did not read, then a
-    // line for the next and Continue. The task box below still starts a
-    // new task.
-    private fun continueBox(): View {
-        continueUnread = look.text(getString(R.string.phone_continue_unread), Look.SMALL, look.ink2).apply {
-            setPadding(look.dp(4), 0, look.dp(4), look.dp(8))
-        }
-        continuePending = look.group()
-        continuePending.shown(false)
-        continueInput = messageField(
-            R.id.continue_input, R.string.phone_continue_label, R.string.phone_continue_hint, EditorInfo.IME_ACTION_GO,
-            { continueTask() },
-        ) {
-            continueError.say("")
-            updateContinue()
-        }
-        continueButton = look.button(getString(R.string.phone_continue), Look.Kind.PRIMARY) { continueTask() }
-        continueError = look.text("", Look.SMALL, look.red).apply { setPadding(look.dp(4), look.dp(8), look.dp(4), 0) }
-        continueError.say("")
-        continueBar = ModelBar(this, look) { openModels() }
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(continueUnread, look.matchWrap())
-        box.addView(continuePending, look.matchWrap())
-        box.addView(fieldRow(continueInput, continueButton), look.below(8))
-        box.addView(continueBar.view, look.matchWrap())
-        box.addView(continueError, look.matchWrap())
-        continueBox = box
-        return box
-    }
-
-    /** A one-line field for a message to Automan, which sends with the keyboard's action (and Enter) too. */
-    private fun messageField(id: Int, label: Int, hint: Int, action: Int, onSend: () -> Unit, onChange: () -> Unit): EditText =
-        EditText(this).apply {
-            // Keeps what the person typed when the screen is made again.
-            this.id = id
-            contentDescription = getString(label)
-            this.hint = getString(hint)
-            setTextColor(look.ink)
-            setHintTextColor(look.ink3)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, Look.BODY)
-            isSingleLine = true
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            imeOptions = action
-            background = look.rounded(look.groupBg, 14)
-            setPadding(look.dp(14), look.dp(10), look.dp(14), look.dp(10))
-            minHeight = look.dp(44)
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) = onChange()
-            })
-            setOnEditorActionListener { _, actionId, ev ->
-                val enter = ev != null && ev.keyCode == KeyEvent.KEYCODE_ENTER
-                if (actionId != action && !enter) return@setOnEditorActionListener false
-                if (!enter || ev?.action == KeyEvent.ACTION_DOWN) onSend()
-                true
-            }
-        }
-
-    private fun fieldRow(field: EditText, button: View): View = LinearLayout(this).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(field, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        addView(
-            button,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                .apply { marginStart = look.dp(8) },
-        )
-    }
-
-    private fun askBox(): View {
-        input = EditText(this).apply {
-            // Keeps what the person typed when the screen is made again.
-            id = R.id.task_input
-            hint = getString(R.string.phone_task_hint)
-            setTextColor(look.ink)
-            setHintTextColor(look.ink3)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, Look.BODY)
-            minLines = 3
-            maxLines = 8
-            gravity = Gravity.TOP or Gravity.START
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or
-                InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            background = look.rounded(look.groupBg, 14)
-            setPadding(look.dp(14), look.dp(12), look.dp(14), look.dp(12))
-            addTextChangedListener(object : TextWatcher {
-                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
-                override fun afterTextChanged(s: Editable?) = updateStart()
-            })
-            // Ctrl+Enter on a keyboard starts, as Cmd+Enter does on a computer.
-            setOnKeyListener { _, code, ev ->
-                if (code != KeyEvent.KEYCODE_ENTER || !ev.isCtrlPressed) return@setOnKeyListener false
-                if (ev.action == KeyEvent.ACTION_DOWN) startTask()
-                true
-            }
-        }
-        modelLine = look.text("", Look.SMALL, look.ink2, 500)
-        limitLine = look.text("", Look.SMALL, look.ink3)
-        todayLine = look.text("", Look.SMALL, look.ink3)
-        val texts = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            addView(modelLine)
-            addView(limitLine)
-            addView(todayLine)
-        }
-        startButton = look.button(getString(R.string.phone_start), Look.Kind.PRIMARY) { startTask() }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(look.dp(4), look.dp(10), 0, 0)
-            addView(texts, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-            // Voice input: Android's own speech recognizer.
-            if (QuickAccess.voiceAvailable(this@TaskActivity)) {
-                addView(look.iconButton(R.drawable.ic_mic, getString(R.string.phone_voice)) { listen() })
-            }
-            addView(startButton)
-        }
-        askFooter = look.note(getString(R.string.phone_task_footer))
-        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        box.addView(input, look.matchWrap())
-        box.addView(row, look.matchWrap())
-        box.addView(askFooter, look.matchWrap())
-        askBox = box
-        return box
-    }
-
     companion object {
         private const val TAG = "AutomanScreens"
         private const val CORE_GRACE_MS = 3_000L
         private const val RECENT = 5 // the tasks Activity lists
         private const val REQ_VOICE = 1
+        private const val REQ_PICTURES = 2
+        private const val GONE_MS = 2_000L // at most this for the screen to go to the back
+        private const val LEAVE_MS = 400L // after it, for the accessibility service to see the app's window
     }
 }
