@@ -296,6 +296,73 @@ func TestQueuedMessages(t *testing.T) {
 	}
 }
 
+func TestQueuedPictures(t *testing.T) {
+	tr, _ := create(t, testHeader())
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	gif := ai.ImageContent{Data: []byte("gif"), MimeType: "image/gif"}
+	webp := ai.ImageContent{Data: []byte("webp"), MimeType: "image/webp"}
+	details := json.RawMessage(`{"screen":true}`)
+	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}),
+		QueuedEntry(agent.Message{ID: "m2", Details: details, Message: ai.UserText("look", png0(), gif)}),
+		QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("this", webp)}),
+		QueuedEntry(agent.Message{ID: "m2", Message: ai.UserText("look again")}))
+	names := func() []string {
+		var out []string
+		entries, _ := os.ReadDir(files)
+		for _, e := range entries {
+			out = append(out, e.Name())
+		}
+		return out
+	}
+	if got := names(); !slices.Equal(got, []string{"1.png", "2.gif", "3.webp"}) {
+		t.Fatalf("files %v", got)
+	}
+	tr.Close()
+	tr, err := Open(tr.Path())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tr.Close()
+	for _, read := range []func(string) ([]agent.Message, error){
+		func(path string) ([]agent.Message, error) { l, err := Load(path, nil); return l.Pending, err },
+		func(path string) ([]agent.Message, error) {
+			o, err := ReadOutline(path, providers.Normalize)
+			return o.Pending, err
+		},
+	} {
+		p, err := read(tr.Path())
+		if err != nil || len(p) != 2 {
+			t.Fatalf("pending %v %v", p, err)
+		}
+		if p[0].Text() != "look again" || string(p[0].Details) != string(details) ||
+			!reflect.DeepEqual(p[0].Images(), []ai.ImageContent{png0(), gif}) {
+			t.Errorf("edited %+v", p[0])
+		}
+	}
+
+	// Read after the restart, it names the queued files; taken back, its
+	// files go.
+	appendAll(t, tr, msgs(assistant("m4", "ok"), user("m2", agent.KindSaid, "look again", png0(), gif))...)
+	appendAll(t, tr, UnqueuedEntry("m3"))
+	if got := names(); !slices.Equal(got, []string{"1.png", "2.gif"}) {
+		t.Errorf("files %v", got)
+	}
+	l, err := Load(tr.Path(), nil)
+	if err != nil || len(l.Pending) != 0 {
+		t.Fatalf("pending %v %v", l.Pending, err)
+	}
+	if got := l.Snapshot.Messages[2].Images(); !reflect.DeepEqual(got, []ai.ImageContent{png0(), gif}) {
+		t.Errorf("read %+v", got)
+	}
+	o, err := ReadOutline(tr.Path(), providers.Normalize)
+	if err != nil || len(o.Said) != 1 || len(o.Said[0].Images()) != 2 || o.Said[0].Images()[0].Data != nil {
+		t.Errorf("said %+v %v", o.Said, err)
+	}
+}
+
+func png0() ai.ImageContent { return ai.ImageContent{Data: png, MimeType: "image/png"} }
+
 // A file of another version is refused by every reader.
 func TestOtherVersionRefused(t *testing.T) {
 	tr, _ := create(t, testHeader())

@@ -83,7 +83,7 @@ type Entry struct {
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
 	// assistant message Content, API, Model, Stop, Usage and Effort; a tool
 	// result Text, CallID, Tool, Error and Screens. TypeQueued has From,
-	// Text and Quotes.
+	// Text, Quotes, Images and Details.
 	From   string    `json:"from,omitempty"`
 	Text   string    `json:"text,omitempty"`
 	Quotes []string  `json:"quotes,omitempty"`
@@ -184,12 +184,20 @@ func ClearEntry(ids []string) Entry { return Entry{Type: TypeClear, IDs: ids} }
 func StretchEntry(by string) Entry { return Entry{Type: TypeStretch, By: by} }
 
 // QueuedEntry is a message sent to the conversation that the model has not
-// read yet. The same id again is an edit: the last one counts.
+// read yet, with its pictures (saved as files, as a message's) and details.
+// The same id again is an edit of its words: the last one's words and
+// quotes count, and the first one's pictures and details stay.
 func QueuedEntry(m agent.Message) Entry {
-	return Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text(), Quotes: m.Quotes, From: m.From}
+	e := Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text(), Quotes: m.Quotes, From: m.From, Details: m.Details}
+	for _, im := range m.Images() {
+		if len(im.Data) > 0 {
+			e.Pictures = append(e.Pictures, im)
+		}
+	}
+	return e
 }
 
-// UnqueuedEntry takes queued messages back.
+// UnqueuedEntry takes queued messages back, and deletes their pictures.
 func UnqueuedEntry(ids ...string) Entry { return Entry{Type: TypeUnqueued, IDs: ids} }
 
 // EndEntry says the stretch ended; met is nil unless a scheduled task's

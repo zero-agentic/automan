@@ -214,7 +214,11 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		// with it is, again.
 		queue.done(le.msg.ID)
 	}
-	l.Snapshot, l.Pending = snap, queue.pending()
+	pending, err := queue.pending(files)
+	if err != nil {
+		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
+	}
+	l.Snapshot, l.Pending = snap, pending
 	return l, nil
 }
 

@@ -163,7 +163,7 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 		!r.opt.Server.AgentApproved(r.ctx, agent) {
 		return s, ErrAgentNotApproved
 	}
-	_, err := ru.s.Steer(agent, text, nil)
+	_, err := ru.s.Steer(runtime.Message{From: agent, Text: text})
 	if errors.Is(err, runtime.ErrNotRunning) {
 		if ru.status().End == runtime.Stopped {
 			return ru.status(), ErrStoppedByPerson

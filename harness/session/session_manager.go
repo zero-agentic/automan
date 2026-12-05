@@ -119,8 +119,11 @@ type Transcript struct {
 	f        *os.File
 	size     int64 // the length of the file's good part
 	pictures int   // the number of the last picture saved
-	err      error // a failure that left the file in doubt
-	ended    bool  // the last entry is a TypeEnd
+	// waiting are the pictures of the queued messages that wait, by id: a
+	// message read keeps them, one taken back deletes them.
+	waiting waiting
+	err     error // a failure that left the file in doubt
+	ended   bool  // the last entry is a TypeEnd
 }
 
 // Create makes the transcript of h in dir (the transcripts folder), which
@@ -158,7 +161,7 @@ func Create(dir string, h Header) (*Transcript, error) {
 		os.Remove(path)
 		return nil, err
 	}
-	return &Transcript{path: path, header: h, f: f, size: int64(len(line))}, nil
+	return &Transcript{path: path, header: h, f: f, size: int64(len(line)), waiting: waiting{}}, nil
 }
 
 // Open opens the transcript at path to append to it, as Continue does after
@@ -171,7 +174,13 @@ func Open(path string) (*Transcript, error) {
 		return nil, err
 	}
 	s := &infoScan{}
-	kept, err := scan(f, s.line)
+	w := waiting{}
+	kept, err := scan(f, func(line []byte) error {
+		if err := s.line(line); err != nil {
+			return err
+		}
+		return w.line(line)
+	})
 	var info Info
 	if err == nil {
 		info, err = s.done()
@@ -186,7 +195,7 @@ func Open(path string) (*Transcript, error) {
 		f.Close()
 		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
-	t := &Transcript{path: path, header: info.Header, f: f, size: kept, ended: info.Ended}
+	t := &Transcript{path: path, header: info.Header, f: f, size: kept, ended: info.Ended, waiting: w}
 	if names, err := os.ReadDir(filesDir(path)); err == nil {
 		for _, n := range names {
 			if i, err := strconv.Atoi(strings.TrimSuffix(n.Name(), filepath.Ext(n.Name()))); err == nil {
@@ -205,8 +214,9 @@ func (t *Transcript) Header() Header { return t.header }
 
 // Append adds e as one line (one write, so a crash leaves at most a last
 // line cut short). A zero e.At is now. The pictures of e.Pictures are saved
-// as files first and named in e.Images. The line is in the file's cache,
-// not yet on disk: see Sync.
+// as files first and named in e.Images; a queued message, once read, names
+// the files of its queued entry, and one taken back has them deleted. The
+// line is in the file's cache, not yet on disk: see Sync.
 //
 // A write that failed is taken back, and when that fails too the
 // transcript refuses more entries, so that no line ever follows a cut one.
@@ -224,6 +234,10 @@ func (t *Transcript) Append(e Entry) error {
 	}
 	if e.At.IsZero() {
 		e.At = time.Now()
+	}
+	if have, ok := t.waiting[e.ID]; ok && e.Type == TypeMessage && len(have) == len(e.Pictures) {
+		// A queued message read: its pictures are saved already.
+		e.Images, e.Pictures = have, nil
 	}
 	if len(e.Pictures) > 0 {
 		images := append([]Picture(nil), e.Images...)
@@ -251,6 +265,9 @@ func (t *Transcript) Append(e Entry) error {
 	}
 	t.size += int64(n)
 	t.ended = e.Type == TypeEnd
+	for _, gone := range t.waiting.entry(e) {
+		os.Remove(filepath.Join(filesDir(t.path), gone.File))
+	}
 	return nil
 }
 
@@ -354,4 +371,43 @@ func encode(v any) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// waiting are the pictures of the queued messages that wait, by id.
+type waiting map[string][]Picture
+
+// entry follows e, appended or read, and returns the pictures of the
+// messages it took back.
+func (w waiting) entry(e Entry) []Picture {
+	switch e.Type {
+	case TypeQueued:
+		if _, ok := w[e.ID]; !ok && len(e.Images) > 0 {
+			w[e.ID] = e.Images
+		}
+	case TypeMessage:
+		delete(w, e.ID)
+	case TypeUnqueued:
+		var gone []Picture
+		for _, id := range e.IDs {
+			gone = append(gone, w[id]...)
+			delete(w, id)
+		}
+		return gone
+	}
+	return nil
+}
+
+// line follows a line of the file, as Open reads it.
+func (w waiting) line(b []byte) error {
+	switch typ := entryType(b); {
+	case typ == TypeQueued && bytes.Contains(b, []byte(`"images"`)),
+		typ == TypeUnqueued,
+		typ == TypeMessage && len(w) > 0:
+		var e Entry
+		if err := json.Unmarshal(b, &e); err != nil {
+			return err
+		}
+		w.entry(e)
+	}
+	return nil
 }

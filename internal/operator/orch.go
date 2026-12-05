@@ -330,7 +330,7 @@ func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	if !live {
 		return runtime.Message{}, ErrJobState
 	}
-	m, err := o.s.Steer("", text, nil)
+	m, err := o.s.Steer(runtime.Message{Text: text})
 	if errors.Is(err, runtime.ErrNotRunning) {
 		return runtime.Message{}, ErrJobState
 	}

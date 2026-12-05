@@ -314,7 +314,7 @@ func (r *Runner) Steer(id, text string, quotes []string) (runtime.Message, error
 	r.mu.Unlock()
 	switch {
 	case ru != nil:
-		m, err := ru.s.Steer("", text, quotes)
+		m, err := ru.s.Steer(runtime.Message{Text: text, Quotes: quotes})
 		return m, own(err)
 	case blank(text, quotes):
 		return runtime.Message{}, ErrEmpty
@@ -393,7 +393,7 @@ func (r *Runner) continueRun(ru *run, text, from string, quotes []string) error 
 	ru.used = time.Now()
 	ru.claims++
 	r.mu.Unlock()
-	err := ru.s.Continue(from, text, quotes)
+	err := ru.s.Continue(runtime.Message{From: from, Text: text, Quotes: quotes})
 	r.mu.Lock()
 	ru.claims--
 	if err != nil && r.active[ru.req.Device] == ru.id && !ru.s.Busy() {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
 )
 
 // previousMark in a task's words stands for the summary of the task before it
@@ -351,7 +352,7 @@ func (o *orchRun) steer(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	case sess == nil:
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
-	if _, err := sess.Steer(orchestratorName, defang(text, quoteTags), nil); err != nil {
+	if _, err := sess.Steer(runtime.Message{From: orchestratorName, Text: defang(text, quoteTags)}); err != nil {
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
 	o.note(OrchLine{Kind: OrchSteer, IDs: []string{id}, Text: text})

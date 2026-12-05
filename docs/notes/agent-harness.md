@@ -359,8 +359,8 @@ Built in phase 2. What the model read, kept in a JSONL file, one line for each e
 | `clear` | The wire messages `llm.ClearOld` newly marked as cleared |
 | `state` | The service refused pictures (`no_images`), and the messages marked `dropped` |
 | `stretch` | The conversation goes on (Continue), `by` the agent that continued it, empty for the person. The first stretch has none: the header starts it |
-| `queued` | A message sent to the conversation that the model has not read yet (`id`, `from`, `text`, `quotes`), on disk before the window shows it. The `message` that reads it has the same id |
-| `unqueued` | Queued messages the person withdrew (`ids`); an edit is an `unqueued` and a new `queued` |
+| `queued` | A message sent to the conversation that the model has not read yet (`id`, `from`, `text`, `quotes`, `images` and the app's `details`), on disk before the window shows it. The same `id` again is an edit of its words and quotes; its pictures and details stay. The `message` that reads it has the same id and names the same picture files |
+| `unqueued` | Queued messages the person withdrew (`ids`); their picture files are deleted |
 | `end` | A stretch ended, with the harness's end, its summary, and `met`, whether a scheduled task's condition held |
 | `model` | The person chose another model (`model`: the header's fields), from the next request on; also after an `end`, for the next Continue. It neither ends nor continues anything: `Stat` and `Peek` skip it for `Last` and `Ended`. `Load`, `Stat` (`Info.Model`) and `ReadOutline` (`Model`, `Switches`) go on with the last one; `Peek` reads only the last line and gives the header's. Each `assistant` turn is priced with its own `model` |
 

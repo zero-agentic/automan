@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -163,7 +164,8 @@ type Switch struct {
 }
 
 // Message is what the person, or who started the conversation, told it
-// while it ran (Steer) or to continue it (Continue).
+// while it ran (Steer) or to continue it (Continue), which give it its ID
+// and At.
 type Message struct {
 	ID   string
 	Text string
@@ -173,6 +175,11 @@ type Message struct {
 	// Quotes are the passages of the model's words the message quoted, in
 	// order: what Text is about. Text may be empty when it quotes.
 	Quotes []string
+	// Images are the pictures that go with its words.
+	Images []ai.ImageContent
+	// Details are the app's own data of the message (agent.Message.Details),
+	// kept with it in the file; the model never reads them.
+	Details json.RawMessage
 }
 
 // Errors of a conversation.
