@@ -534,6 +534,7 @@ type app struct {
 	tn        tailnetState      // phones away from this computer's network, through Tailscale
 	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState          // Ask Automan: the box under the thread, and its settings (asksettings.go)
+	copied    copiedMark        // the reply copied last, which says so for a moment (threadview.go)
 	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
 	right     panelState        // the right panel: each phone's thread (panelstate.go)
 	prov      provState         // Settings › Providers (providers.go)

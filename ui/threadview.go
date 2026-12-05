@@ -571,9 +571,7 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			mg.Text(c, text).FontSize(fsBody).LineHeight(1.55)
 		})
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Children(func() {
-			if iconButton(c, icCopy, locales.ThreadCopy(), locales.ThreadCopy(), false).Clicked() {
-				c.WriteClipboard(text)
-			}
+			a.copyButton(c, th.ref.key()+"/"+it.ID, text)
 			if quotable {
 				q := selectedQuote(box.SelectedTexts())
 				if iconButton(c, icQuote, locales.ThreadQuoteSelection(), locales.ThreadQuoteSelection(), q == "").Clicked() && q != "" {
@@ -591,6 +589,36 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			mg.Text(c, meta).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").Margin(0, 0, 0, sp1)
 		})
 	})
+}
+
+// copiedFor is how long a Copy button says it copied.
+const copiedFor = 1500 * time.Millisecond
+
+// copiedMark is the copy button that copied last, and when.
+type copiedMark struct {
+	key string
+	at  time.Time
+}
+
+// copyButton copies text; for a moment after, it shows a check and says
+// it copied.
+func (a *app) copyButton(c *mg.Context, key, text string) {
+	p := pal(c)
+	left := copiedFor - c.Now().Sub(a.copied.at)
+	done := a.copied.key == key && left > 0
+	ic, label := icCopy, locales.ThreadCopy()
+	if done {
+		ic, label = icCheck, locales.ThreadCopied()
+		c.After(left)
+	}
+	b := iconButton(c.Key("copy-"+key), ic, label, label, false)
+	if done {
+		b.TextColor(p.green)
+	}
+	if b.Clicked() {
+		c.WriteClipboard(text)
+		a.copied = copiedMark{key, c.Now()}
+	}
 }
 
 // receiptItem is the person's answer to a need of the task, as the

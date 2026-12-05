@@ -15378,6 +15378,10 @@
   "@threadCopy": {
     "description": "Right panel, under Automan's reply: the button that copies it."
   },
+  "threadCopied": "Copied",
+  "@threadCopied": {
+    "description": "Right panel, under Automan's reply: the Copy button for a moment after it copied."
+  },
   "threadQuoteSelection": "Quote the selected text",
   "@threadQuoteSelection": {
     "description": "Right panel, under Automan's reply: the button that quotes the selected words in the next message."

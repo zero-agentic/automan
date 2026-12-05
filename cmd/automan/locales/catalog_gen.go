@@ -41893,6 +41893,22 @@ func (msgs Messages) ThreadCopy() string {
 	return Catalog.Format(msgs.locale, "threadCopy", nil)
 }
 
+// ThreadCopied says "Copied"
+// in the language the app shows.
+//
+// Right panel, under Automan's reply: the Copy button for a moment after it
+// copied.
+func ThreadCopied() string { return In(i18n.Locale()).ThreadCopied() }
+
+// ThreadCopied says "Copied"
+// in the language of msgs.
+//
+// Right panel, under Automan's reply: the Copy button for a moment after it
+// copied.
+func (msgs Messages) ThreadCopied() string {
+	return Catalog.Format(msgs.locale, "threadCopied", nil)
+}
+
 // ThreadQuoteSelection says "Quote the selected text"
 // in the language the app shows.
 //

@@ -2568,6 +2568,7 @@
   "threadHandedToPhone": "{agent} がスマホに依頼",
   "threadScheduled": "スケジュール",
   "threadCopy": "コピー",
+  "threadCopied": "コピーしました",
   "threadQuoteSelection": "選択したテキストを引用",
   "threadSchedules": "スケジュール",
   "threadNew": "新しい会話",

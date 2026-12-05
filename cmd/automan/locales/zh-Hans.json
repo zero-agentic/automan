@@ -2568,6 +2568,7 @@
   "threadHandedToPhone": "{agent} 交给手机",
   "threadScheduled": "定时任务",
   "threadCopy": "拷贝",
+  "threadCopied": "已拷贝",
   "threadQuoteSelection": "引用所选文字",
   "threadSchedules": "定时任务",
   "threadNew": "新对话",
