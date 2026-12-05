@@ -285,6 +285,13 @@ func (a *Agent) SetModel(m ai.Model, key string) {
 	a.model, a.key, a.keyed = m, key, true
 }
 
+// DropKey forgets the API key; a later Run asks Config.Key again.
+func (a *Agent) DropKey() {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.key, a.keyed = "", false
+}
+
 // SetThinking makes l the thinking level of the requests from the next
 // one on. It may be called from any goroutine, while a Run goes or not.
 func (a *Agent) SetThinking(l ai.ThinkingLevel) {

@@ -21,6 +21,7 @@ type turn func(ctx context.Context) (ai.AssistantMessage, error)
 // sent is a request the model was sent.
 type sent struct {
 	Model    ai.Model
+	Key      string
 	Thinking ai.ThinkingLevel
 	Messages []ai.Message
 }
@@ -37,7 +38,7 @@ func newModel(turns ...turn) *model { return &model{turns: turns} }
 func (m *model) stream(ctx context.Context, md ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	return func(yield func(ai.AssistantMessageEvent) bool) {
 		m.mu.Lock()
-		m.reqs = append(m.reqs, sent{Model: md, Thinking: o.Thinking, Messages: slices.Clone(c.Messages)})
+		m.reqs = append(m.reqs, sent{Model: md, Key: o.APIKey, Thinking: o.Thinking, Messages: slices.Clone(c.Messages)})
 		var next turn
 		if len(m.turns) > 0 {
 			next, m.turns = m.turns[0], m.turns[1:]
