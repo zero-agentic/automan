@@ -127,9 +127,10 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n\u003cmessage\u003e\nUse the dark theme.\n\u003c/message\u003e\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
     }
@@ -202,9 +203,10 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n\u003cmessage\u003e\nUse the dark theme.\n\u003c/message\u003e\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
     },
@@ -311,9 +313,10 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n\u003cmessage\u003e\nUse the dark theme.\n\u003c/message\u003e\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
     },
@@ -430,9 +433,10 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n\u003cmessage\u003e\nUse the dark theme.\n\u003c/message\u003e\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
     },
@@ -482,7 +486,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<849 bytes, sha256 72e05bc70b5c>"
+      "content": "The task had ended. The person has continued it with the me…<1278 bytes, sha256 a1750d6e23fc>"
     }
   ],
   "instructions": "<system prompt>",
@@ -553,9 +557,10 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n\u003cmessage\u003e\nUse the dark theme.\n\u003c/message\u003e\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
     },
@@ -605,7 +610,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<849 bytes, sha256 72e05bc70b5c>"
+      "content": "The task had ended. The person has continued it with the me…<1278 bytes, sha256 a1750d6e23fc>"
     },
     {
       "type": "function_call",

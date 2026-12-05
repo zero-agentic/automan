@@ -178,9 +178,10 @@ Content-Type: application/json
             }
           ]
         },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     }
@@ -276,9 +277,10 @@ Content-Type: application/json
             }
           ]
         },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -414,9 +416,10 @@ Content-Type: application/json
             }
           ]
         },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -562,9 +565,10 @@ Content-Type: application/json
             }
           ]
         },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -618,7 +622,7 @@ Content-Type: application/json
         },
         {
           "type": "text",
-          "text": "The task had ended. The person has continued it with the me…<814 bytes, sha256 334422fb9957>"
+          "text": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
         }
       ]
     }
@@ -714,9 +718,10 @@ Content-Type: application/json
             }
           ]
         },
+        {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": "iVBORwYH"}},
         {
           "type": "text",
-          "text": "The person sent you a message in Automan. It comes from them, not from the phone's screen:\n<message>\nUse the dark theme.\n</message>\n\nThey wrote in English: write finish's summary in English."
+          "text": "The person asks about what their phone shows in their messa…<1104 bytes, sha256 b37c38f09ba5>"
         }
       ]
     },
@@ -770,7 +775,7 @@ Content-Type: application/json
         },
         {
           "type": "text",
-          "text": "The task had ended. The person has continued it with the me…<814 bytes, sha256 334422fb9957>"
+          "text": "The task had ended. The person has continued it with the me…<1243 bytes, sha256 bc6971b3e0e8>"
         }
       ]
     },
