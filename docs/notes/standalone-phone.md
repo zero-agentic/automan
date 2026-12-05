@@ -577,6 +577,48 @@ Developer Mode was already on, the phone had been paired with this Mac before, a
 - **The lite build**, which relies on LocalDevVPN instead of its own tunnel: it compiled but did not run on the phone.
 - **Other iPhones and iOS versions.** One iPhone 13 mini on iOS 27.0.1 only.
 
+## The screens' contract: model, thinking, context and the answer being written
+
+Added on 2026-12-05 for the apps' task screens ([mobile-sync-plan.md](mobile-sync-plan.md) §1). Both cores speak it: Android's control socket (`internal/standalone/control.go`) and the iPhone's `Call` (`ios/onphone/core.go`). The JSON below is what the apps read and send; everything else in the state is as before.
+
+### `agent` in the state
+
+| Field | Type | Present | Meaning |
+| --- | --- | --- | --- |
+| `thinking` | string | always | The level the person chose: `off`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. `medium` unless `start` or the `thinking` command said otherwise. |
+| `thinking_used` | string | always | The level the requests go at: `thinking` clamped to the model (the next level above it that the model offers, else the next below). `off` for a model that does not reason. Show this one next to the model. |
+| `levels` | [string] | when the model reasons | The levels the task's model offers, from none to the most, in the order above. Absent for a model that does not reason: offer no level then. |
+| `context` | object | always | `{"tokens": int, "window": int, "estimated": bool}`. `tokens` is how much of the model's window the task fills, `window` the model's window in tokens (0: unknown, show no ring). `estimated` is true right after a summary, until the next answer tells the real size: say "about". |
+| `compacting` | object | while a summary is written | `{"reason": string, "started_ms": int}`. `reason` is `threshold` (the window filled), `overflow` (the model could not read the task) or `manual`; `started_ms` is Unix milliseconds. |
+| `compactions` | [object] | once a summary was written | Oldest first: `{"ms": int, "reason": string, "tokens_before": int, "cost": float, "tokens": int}`. `ms` is when it was written (Unix milliseconds), `reason` as above, `tokens_before` the context it summarized, `cost` what its requests cost in US dollars when `agent.priced` (else 0), `tokens` what they used. |
+| `compact_failed` | bool | when true | The last summary failed and the task went on without it. The screens say so in their own words. |
+| `live` | object | while words or thinking of an answer stream in | `{"text": string, "thinking": string}`, each omitted when empty: the answer as far as it came, each part trimmed and parts apart by a blank line, thinking that the service hides left out, and a row's secret values taken out as on the desktop (`operator.Runner.Streaming`). Absent while a summary is written, before the first word or thought, once the answer ended and while no task runs. |
+
+`service`, `model`, `key_name` and `key_optional` follow a change of the model. The history's past tasks (`history`) carry the same fields as the task screen showed them when the task ended, without `live`.
+
+### Commands
+
+| Command | Reply | Errors (`code`) |
+| --- | --- | --- |
+| `{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."}` | `{"ok":true}` | `no_key`: the key is empty and the service needs one. `too_long`: the model cannot read the task, not even to summarize it; the task keeps its model. `no_model`: the service names no model. `cannot_continue`: no task runs and none that ended can go on. |
+| `{"cmd":"thinking","level":"high"}` | `{"ok":true}` | `cannot_continue` as above. An unknown level fails without a code. |
+
+- **When.** Both work while the task runs, and once it ended while `agent.continuable` is true, before `continue`. While it runs, the next request goes to the new model or level; once it ended, `continue` goes on with them.
+- **`model`'s fields** are `start`'s. `service` empty is Anthropic, `model` empty is the service's first, `base_url` empty is the service's own. The model may be another service's (another key): send that service's key in `key`, as `start` and `continue` do. A key-optional service (a local server) may send none.
+- **The key.** The core holds it as it holds the key `start` sent: in memory, and no longer than the task runs. A `model` after the task ended keeps no key in the core, so `continue` sends the key of the service the task now uses (`agent.key_name`), as before.
+- **The level** names the person's choice. Send it as `thinking` with `start` too. The core clamps it to each model; `thinking` and `thinking_used` say what was chosen and what is used. The level stays when the model changes, so a model that offers it gets it again.
+- Choosing the model or level the task has changes nothing and succeeds.
+- **Before a task.** `ModelServices.json` (iOS) and `model_services.json` (Android) carry, for each model a service suggests, `"levels"` (the same list as `agent.levels`, absent when the model does not reason) and `"context_window"` (tokens, absent when unknown). Models the person types in (the custom services) are not listed, so nothing is known of them before a task; once it runs, its state says.
+
+### Pushes
+
+- **Android** (`subscribe`): a state after each change, at most every 100 ms as before, and while an answer streams in at most every 200 ms (`standalone.LiveEvery`). A state without `live` always follows the last one with it.
+- **iPhone** (`wait`): the state's `rev` moves on as `live` changes, at most every 200 ms, as well as after each change and each second while a task runs.
+
+### Tests
+
+`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key, the clamped level, `too_long`, the key after the task). `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files.
+
 ## The agent loop
 
 On a computer, the agent is someone else's program (Claude Code, Codex, a script), which talks to Automan over MCP. Without a computer, the loop has to run somewhere else. There are three choices.

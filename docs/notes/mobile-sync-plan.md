@@ -59,3 +59,15 @@ New commands:
 - **Android:** the SDK and emulator are installed but no NDK, so the Android agent installs one with `sdkmanager` (M5).
 - The core's size before and after, per platform.
 - Agents never use real phones; the owner checks on real devices last.
+
+## Deviations (§1, the core)
+
+The contract as built is in [standalone-phone.md](standalone-phone.md#the-screens-contract-model-thinking-context-and-the-answer-being-written).
+
+1. **The iPhone too.** Its core answers `Call` with `wait` and a `rev`, not `subscribe`. `ios/onphone` gained `model` and `thinking`, and its state moves on as the answer streams in, at most every 200 ms, as `subscribe` does.
+2. **`model` and `thinking` need a task the screens can act on:** one that runs, or one that ended while `continuable`. Otherwise they fail with `cannot_continue`, the code `continue` uses, rather than changing a task nobody can continue.
+3. **`live` is absent until a word or a thought of the answer came**, and while a summary is written, as on the desktop (`ui/threadstream.go`). Hidden thinking is left out.
+4. **Empty lists are absent.** `levels`, in the state and in the services files, is left out for a model that does not reason, and `context_window` when the window is unknown.
+5. **An unknown level** fails without a code: the screens send only `levels`.
+6. **The pace.** A change that comes while `subscribe` waits out the 200 ms of the answer goes with the state sent then, up to 100 ms later than before. A state is sent only after the channels that woke it are drained, so none is sent twice for one wake.
+7. **The key.** The core keeps the key of a `model` command only while the task runs. The harness's conversation still holds the key it was last given after the task ends (`runtime.AgentSession`'s key), as it did after `start` and `continue` before; that is the harness's to change.
