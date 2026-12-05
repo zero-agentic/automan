@@ -58,3 +58,5 @@ What changed for people in each release of Automan, newest first. Versions are s
 - On the phone, the task screen shows Automan's answer as it is written, with its thinking folded above it.
 - On an Android phone, every message to a task can carry pictures and ask about the current screen: when you start it, while it runs and when you continue it.
 - On the iPhone, every message to a task can carry pictures, also while it runs and when you continue it.
+- On the phone, the task screen has one message box at the bottom, above the keyboard, for starting a task, adding instructions while it runs and continuing one that ended. Its toolbar holds pictures (and the current screen on Android), the reasoning level, the model and how full the model's context is, as on the computer.
+- On the phone, the model sheet shows the context used, a task's limit and today's use.
