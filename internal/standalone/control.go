@@ -40,6 +40,8 @@ import (
 //	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
 //	{"cmd":"continue","text":"...","key":"..."}         → {"ok":true}  (Continue the task that ended)
+//	{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."} → {"ok":true}  (SetModel)
+//	{"cmd":"thinking","level":"high"}                   → {"ok":true}  (SetThinking)
 //	{"cmd":"memories"}                                  → {"ok":true,"memories":[...]}  (MemoryState, newest first)
 //	{"cmd":"memory_add","text":"..."}                   → {"ok":true,"memories":[...]}
 //	{"cmd":"memory_edit","id":"...","text":"..."}       → {"ok":true,"memories":[...]}
@@ -51,7 +53,13 @@ import (
 // A message waits in the state's agent.pending until the model reads it;
 // steer with its id or withdraw then fail with the code read. Once a task
 // ended, agent.continuable says continue may go on with it; text may be
-// empty when messages wait.
+// empty when messages wait. model and thinking change the task's model and
+// level while it runs, or once it ended and before continue
+// (agent.continuable); else they fail with the code cannot_continue.
+//
+// subscribe sends the state again after each change, and while the model
+// writes its answer (agent.live) at most every LiveEvery; a state without
+// it follows the answer's end.
 //
 // display.go has the commands of background displays (shell, video,
 // takeover, handback, touch).
@@ -93,6 +101,8 @@ type request struct {
 	Y      int    `json:"y"`
 	// usage: the first day, 2006-01-02; empty for all.
 	Since string `json:"since"`
+	// thinking: the level to think at.
+	Level ai.ThinkingLevel `json:"level"`
 	StartRequest
 	// The schedules' commands (schedules.go): a schedule to save or
 	// preview, whether to pause the one named by ID, the phone's time
@@ -148,6 +158,7 @@ const (
 	CodeNoMessage      = "no_message"      // no such message: withdrawn already
 	CodeCannotContinue = "cannot_continue" // no task that ended can go on
 	CodeShared         = "shared"          // operator.ErrExtra: what was shared is too large or not a picture
+	CodeTooLong        = "too_long"        // operator.ErrTooLong: the model cannot read the task
 )
 
 // Code is the code of a control command's error, or "" for one the
@@ -185,6 +196,8 @@ func codeOf(err error) string {
 		return CodeNoMessage
 	case errors.Is(err, operator.ErrCannotContinue):
 		return CodeCannotContinue
+	case errors.Is(err, operator.ErrTooLong):
+		return CodeTooLong
 	case errors.Is(err, ErrNoShell):
 		return CodeNoShell
 	case errors.Is(err, ErrWrongCode):
@@ -291,6 +304,10 @@ func (c *Core) handle(r request) reply {
 		err = c.Withdraw(r.ID)
 	case "continue":
 		err = c.Continue(r.Text, r.Key)
+	case "model":
+		err = c.SetModel(r.StartRequest)
+	case "thinking":
+		err = c.SetThinking(r.Level)
 	case "shell":
 		err = c.shell(r)
 	case "takeover":
@@ -368,25 +385,48 @@ func (c *Core) history(r request) reply {
 }
 
 // stream sends the state now and after each change, at most every 100 ms,
-// until the reader goes away.
+// and as the answer streams in, at most every LiveEvery, until the reader
+// goes away.
 func (c *Core) stream(ctx context.Context, enc *json.Encoder) {
 	ch, done := c.subscribe()
 	defer done()
+	live, liveDone := c.Streamed()
+	defer liveDone()
+	t := time.NewTimer(time.Hour)
+	defer t.Stop()
 	for {
+		// The state read next holds every change woken for so far.
+		drain(ch)
+		drain(live)
 		st := c.State()
 		if err := enc.Encode(reply{OK: true, State: &st}); err != nil {
 			return
 		}
+		sent := time.Now()
+		wait := 100 * time.Millisecond
+		t.Reset(time.Second) // deadlines and elapsed time move on their own
 		select {
 		case <-ctx.Done():
 			return
 		case <-ch:
-		case <-time.After(time.Second): // deadlines and elapsed time move on their own
+		case <-live:
+			if len(ch) == 0 {
+				wait = max(wait, LiveEvery-time.Since(sent))
+			}
+		case <-t.C:
 		}
+		t.Reset(wait)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(100 * time.Millisecond):
+		case <-t.C:
 		}
+	}
+}
+
+func drain(ch <-chan struct{}) {
+	select {
+	case <-ch:
+	default:
 	}
 }

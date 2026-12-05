@@ -60,8 +60,8 @@ type Options struct {
 	// Gateway tunes the gateway; Providers, DataDir, Policy and Logger
 	// are set from the fields above.
 	Gateway gateway.Options
-	// Pilot tunes the agent; Server, Version, Key, Notify, Blocked and,
-	// unless set, Memories are set by the Core.
+	// Pilot tunes the agent; Server, Version, Key, Notify, Streamed,
+	// Blocked and, unless set, Memories are set by the Core.
 	Pilot operator.Options
 	// Claims is who drives the phone: the core claims it while a task
 	// runs, and starts none while Automan on a computer holds it. Nil claims
@@ -99,6 +99,7 @@ type Core struct {
 	// core's own view, the phone's latest conversation stays the runner's.
 	dismissed string
 	subs      map[chan struct{}]struct{}
+	streams   map[chan struct{}]struct{} // Streamed
 
 	runMu sync.Mutex
 	runs  []runRecord // how the agent ended each task, oldest first (history.go)
@@ -155,7 +156,7 @@ func New(o Options) (*Core, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &Core{opt: o, log: o.Log, G: g, MCP: mcp.New(g, o.Version), ctx: ctx, cancel: cancel,
-		subs: map[chan struct{}]struct{}{}}
+		subs: map[chan struct{}]struct{}{}, streams: map[chan struct{}]struct{}{}}
 	c.loadRuns()
 	if err := c.openSchedules(); err != nil {
 		cancel()
@@ -163,7 +164,7 @@ func New(o Options) (*Core, error) {
 		return nil, err
 	}
 	popt := o.Pilot
-	popt.Server, popt.Version, popt.Notify = c.MCP, o.Version, c.changed
+	popt.Server, popt.Version, popt.Notify, popt.Streamed = c.MCP, o.Version, c.changed, c.streamed
 	if popt.Models == nil {
 		popt.Models = providers.NewModels()
 	}
@@ -236,7 +237,18 @@ func (c *Core) follow() {
 func (c *Core) changed() {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	for ch := range c.subs {
+	wake(c.subs)
+}
+
+// streamed wakes those who follow the answer as it streams in (Streamed).
+func (c *Core) streamed() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	wake(c.streams)
+}
+
+func wake(chans map[chan struct{}]struct{}) {
+	for ch := range chans {
 		select {
 		case ch <- struct{}{}:
 		default:
@@ -244,14 +256,25 @@ func (c *Core) changed() {
 	}
 }
 
-func (c *Core) subscribe() (<-chan struct{}, func()) {
+func (c *Core) subscribe() (<-chan struct{}, func()) { return c.join(c.subs) }
+
+// LiveEvery is the least time between two states sent for the answer that
+// streams in (AgentState.Live).
+const LiveEvery = 200 * time.Millisecond
+
+// Streamed returns a channel woken as the model's answer streams in, up to
+// every 50 ms, and once more when it ended, until done: AgentState.Live
+// changed. Readers send the state no more often than LiveEvery for it.
+func (c *Core) Streamed() (ch <-chan struct{}, done func()) { return c.join(c.streams) }
+
+func (c *Core) join(set map[chan struct{}]struct{}) (<-chan struct{}, func()) {
 	ch := make(chan struct{}, 1)
 	c.mu.Lock()
-	c.subs[ch] = struct{}{}
+	set[ch] = struct{}{}
 	c.mu.Unlock()
 	return ch, func() {
 		c.mu.Lock()
-		delete(c.subs, ch)
+		delete(set, ch)
 		c.mu.Unlock()
 	}
 }
@@ -467,6 +490,57 @@ func (c *Core) Continue(text, key string) error {
 	}
 	go c.endTask(s.ID, run)
 	return nil
+}
+
+// SetModel makes the model r names the task's (operator.Runner.SetModel):
+// while it runs, its next request goes to it; once it ended, continue goes
+// on with it. It may be another service's, with that service's key, which
+// r carries as continue's does; the core keeps it no longer than the task.
+// operator.ErrTooLong when the model cannot read the task.
+func (c *Core) SetModel(r StartRequest) error {
+	cfg := r.Config()
+	key := strings.TrimSpace(r.Key)
+	if key == "" && !cfg.KeyOptional() {
+		return ErrNoKey
+	}
+	c.startMu.Lock()
+	defer c.startMu.Unlock()
+	s, err := c.changeable()
+	if err != nil {
+		return err
+	}
+	// The runner asks Options.Key for the model's key now.
+	c.mu.Lock()
+	prev := c.key
+	c.key = key
+	c.mu.Unlock()
+	err = c.pilot.SetModel(s.ID, ai.Model{Provider: cfg.Provider, ID: cfg.Model, BaseURL: cfg.BaseURL})
+	if err != nil || !s.Running() {
+		c.mu.Lock()
+		c.key = prev
+		c.mu.Unlock()
+	}
+	return err
+}
+
+// SetThinking makes l the task's thinking level from its next request on
+// (operator.Runner.SetThinking), while it runs or once it ended.
+func (c *Core) SetThinking(l ai.ThinkingLevel) error {
+	s, err := c.changeable()
+	if err != nil {
+		return err
+	}
+	return c.pilot.SetThinking(s.ID, l)
+}
+
+// changeable is the task whose model and thinking the person may change:
+// the one that runs, or the one that ended and can go on.
+func (c *Core) changeable() (operator.Status, error) {
+	s, ok := c.conv()
+	if !ok || !s.Running() && !s.Continuable {
+		return operator.Status{}, operator.ErrCannotContinue
+	}
+	return s, nil
 }
 
 // conv is the conversation the core shows: the one that runs on its phone,

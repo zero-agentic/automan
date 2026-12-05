@@ -232,7 +232,7 @@ func (c *Core) record(device string, s operator.Status) {
 	if t == nil {
 		return
 	}
-	r := runRecord{Task: t.ID, StartedMS: t.Started.UnixMilli(), EndedMS: s.Ended.UnixMilli(), Agent: *agentState(s)}
+	r := runRecord{Task: t.ID, StartedMS: t.Started.UnixMilli(), EndedMS: s.Ended.UnixMilli(), Agent: *c.agentState(s)}
 	var cutoff int64
 	if d := c.opt.KeepDays; d > 0 {
 		cutoff = time.Now().Add(-time.Duration(d) * 24 * time.Hour).UnixMilli()

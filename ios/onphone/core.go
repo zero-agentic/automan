@@ -22,6 +22,8 @@
 //	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Automan reads it; empty text withdraws)
 //	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
 //	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
+//	{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."} → {"ok":true}  (the task's model: standalone.Core.SetModel)
+//	{"cmd":"thinking","level":"high"}        → {"ok":true}  (the task's thinking level: standalone.Core.SetThinking)
 //	{"cmd":"check","service":"...","key":"...",...} → {"ok":true,"check":{...}}  (ai.CheckResult; a minute at most)
 //	{"cmd":"usage","since":"2006-01-02"}    → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
 //	{"cmd":"memories"}, {"cmd":"memory_add","text":"..."}, {"cmd":"memory_edit","id":"...","text":"..."},
@@ -36,8 +38,12 @@
 // no_key, no_task, no_model, busy, computer (Automan on a computer uses the
 // phone: claims.go) or gone (the need was answered or expired), and for
 // the person's messages empty, not_running, read, no_message and
-// cannot_continue, and for the notes memory_sensitive, memory_long,
-// memory_full, memory_empty or memory_gone (standalone's Code constants).
+// cannot_continue, for model too_long, and for the notes memory_sensitive,
+// memory_long, memory_full, memory_empty or memory_gone (standalone's Code
+// constants).
+//
+// The state changes as the model writes its answer (agent.live) at most
+// every standalone.LiveEvery.
 //
 // The key a task starts with stays in memory until the task ends. Nothing
 // here logs a request.
@@ -224,6 +230,8 @@ type request struct {
 	Text      string `json:"text"`  // steer and continue: the person's message; a note's words
 	Since     string `json:"since"` // usage: the first day, 2006-01-02
 	Index     int    `json:"index"` // keep, drop: which suggestion
+	// thinking: the level to think at.
+	Level ai.ThinkingLevel `json:"level"`
 	standalone.StartRequest
 }
 
@@ -316,6 +324,14 @@ func (c *Core) handle(r request) reply {
 		}
 	case "continue":
 		return c.continueTask(ctx, r.Text, r.Key)
+	case "model":
+		if err := c.sc.SetModel(r.StartRequest); err != nil {
+			return fail(standalone.Code(err), err)
+		}
+	case "thinking":
+		if err := c.sc.SetThinking(r.Level); err != nil {
+			return fail(standalone.Code(err), err)
+		}
 	case "check":
 		res := c.sc.Check(r.StartRequest)
 		return reply{OK: true, Check: &res}
@@ -573,20 +589,30 @@ func (c *Core) info() *Info {
 }
 
 // watch keeps the state Call returns current: after the gateway's events
-// and the core's own commands, and each second while a task runs or waits
-// for the person, for its elapsed time and the agent's progress. An idle
+// and the core's own commands, each second while a task runs or waits for
+// the person, for its elapsed time and the agent's progress, and as the
+// model's answer streams in, at most every standalone.LiveEvery. An idle
 // core does not wake.
 func (c *Core) watch() {
 	ev := c.sc.G.Subscribe(c.ctx)
+	live, done := c.sc.Streamed()
+	defer done()
 	tick := time.NewTimer(time.Hour)
 	defer tick.Stop()
 	for {
+		select {
+		case <-live:
+		default:
+		}
 		active := c.publish()
+		published := time.Now()
 		if active {
 			tick.Reset(time.Second)
 		} else {
 			tick.Stop()
 		}
+		// A burst of events publishes once.
+		wait := 100 * time.Millisecond
 		select {
 		case _, ok := <-ev:
 			if !ok {
@@ -594,12 +620,13 @@ func (c *Core) watch() {
 			}
 		case <-c.kick:
 		case <-tick.C:
+		case <-live:
+			wait = max(wait, standalone.LiveEvery-time.Since(published))
 		case <-c.ctx.Done():
 			return
 		}
-		// A burst of events publishes once.
 		select {
-		case <-time.After(100 * time.Millisecond):
+		case <-time.After(wait):
 		case <-c.ctx.Done():
 			return
 		}
