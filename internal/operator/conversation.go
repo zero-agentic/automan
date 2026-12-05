@@ -53,6 +53,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	// The task's skills are those as it starts, for its words and for its
 	// system prompt.
 	set := r.opt.Skills.Snapshot()
+	if req.Skills != nil {
+		set = set.Only(req.Skills)
+	}
 	var asked string
 	var read []string
 	if req.Agent.Name == "" && req.job == nil {
@@ -76,7 +79,8 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, ErrBusy
 	}
 	id := newID()
-	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent}
+	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
+		Skills: skillNames(set)}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
 		a.Job, a.Row, a.Name = j.id, j.row, j.name

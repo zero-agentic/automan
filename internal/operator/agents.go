@@ -41,6 +41,10 @@ type Request struct {
 	// it goes with the first message, and stays in the conversation for
 	// Continue. Agents' tasks have none.
 	Extra Extra
+	// Skills are the person's skills the conversation may use, by name:
+	// those of them that are on in Settings. nil is every one that is on,
+	// as the tasks of agents, schedules and rows have it.
+	Skills []string
 	// Scheduled is set for a task a schedule starts (StartScheduled).
 	// Agents cannot schedule tasks: phone_task_* leave it nil.
 	Scheduled *Scheduled

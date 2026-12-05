@@ -28,6 +28,7 @@ const (
 	kindGuide  agent.Kind = "guide"  // what is known of the app on the screen
 	kindNote   agent.Kind = "note"   // the person's saved notes
 	kindNudge  agent.Kind = "nudge"  // go on or finish, after writing to nobody
+	kindSkills agent.Kind = "skills" // the person's skills the task may use changed
 )
 
 // stretch is one run of a task's agent: the task's first, or each Continue.
@@ -59,6 +60,9 @@ type stretch struct {
 	idle string
 	// finished is how the model's finish call ended the task, once it did.
 	finished *finished
+	// told is, for a stretch read back from its file, the skills the model
+	// was last told of (skillsTold); nil when that is the system prompt's.
+	told *[]string
 }
 
 // hooks are Automan's part of the conversation.
@@ -88,7 +92,9 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 		}
 	}
 	ru.mu.Unlock()
-	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, FinishTurn: s.finishTurn, On: s.on, End: s.end}
+	s.told = skillsTold(start.Loaded)
+	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, BeforeSend: s.beforeSend, FinishTurn: s.finishTurn,
+		On: s.on, End: s.end}
 	if !s.fresh {
 		return sh, nil
 	}
@@ -188,18 +194,28 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
 		}
-		// The skills the definition has, and those of a task made from its
-		// file that still exist. A new task has the set it started with
-		// (start).
-		set := ru.skills
+		// The system prompt lists the skills the task began with that are
+		// on, narrowed to the definition's; a change since reaches the model
+		// as a message (beforeSend).
+		ru.mu.Lock()
+		ru.only = s.def.Skills
+		ru.mu.Unlock()
+		began := st.App.Skills
 		if rs := ru.restored; rs != nil {
-			set = ru.r.opt.Skills.Snapshot().Only(rs.skills)
+			began = rs.skills
 		}
-		if s.def.Skills != nil {
-			set = set.Only(s.def.Skills)
+		set := ru.skillsOf(began)
+		ru.specs, ru.system = specs, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
+		ru.prompted, ru.told = skillNames(set), skillNames(set)
+		if s.told != nil {
+			ru.told = *s.told
 		}
-		ru.specs, ru.skills, ru.system = specs, set, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
 	}
+	// Each stretch has the skills on now: one deleted or switched off
+	// since is gone.
+	ru.setting.Lock()
+	ru.renewSkills()
+	ru.setting.Unlock()
 
 	title := oneLine(st.Task)
 	if j := ru.req.job; j != nil {
@@ -308,7 +324,7 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 	text += ru.req.Extra.prompt()
 	if ru.req.Agent.Name != "" {
 		text += "\n\n" + fromAgent(ru.req.Agent.Name)
-		if kept != "" || waiting || len(ru.skills.List()) > 0 {
+		if kept != "" || waiting || len(ru.skillSet().List()) > 0 {
 			text += "\n\n" + agentNotes
 		}
 	}
@@ -391,6 +407,10 @@ func (s *stretch) on(e agent.Event) {
 			s.nudged = false
 			ru.hear(e.Message)
 		}
+	case agent.Compacted:
+		// The messages that told the model of the skills may be summarized
+		// away: it is told again from the system prompt's.
+		ru.told = ru.prompted
 	case agent.ToolEnd:
 		res, _ := e.Result.Details.(phoneResult)
 		// What the call typed is a secret from now on, as in the file.
@@ -432,9 +452,7 @@ func (ru *run) meta() json.RawMessage {
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
 	}
-	for _, sk := range ru.skills.List() {
-		m.Skills = append(m.Skills, sk.Name)
-	}
+	m.Skills = st.App.Skills
 	if sch := st.App.Scheduled; sch != nil {
 		m.Scheduled = scheduledMeta{On: true, Unattended: sch.Unattended, Condition: sch.Condition}
 	}

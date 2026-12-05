@@ -57,8 +57,9 @@ type restored struct {
 	// sched is the task's schedule as it started (a Continue then makes it
 	// the person's: attend).
 	sched *Scheduled
-	// skills are the skills the task had, which those it has now are
-	// narrowed to: one deleted since is gone, one edited reads as edited.
+	// skills are the skills the task began with, which its system prompt
+	// lists as far as they are still on: one deleted since is gone, one
+	// edited reads as edited.
 	skills []string
 }
 
@@ -112,7 +113,7 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 		}
 		ru.restored = &restored{sched: sch, skills: m.Skills}
 		st.App = taskState{Device: m.Device, Screen: m.Screen, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
-			NoMemory: m.NoMemory, Agent: h.Agent}
+			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App)}
 		// The definition may have changed or gone since: a conversation whose
 		// agent cannot run it is read only.
 		def, err := r.opt.Definitions.load(h.Agent)

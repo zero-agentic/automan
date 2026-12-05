@@ -19,7 +19,8 @@ type meta struct {
 	// started (the task's own screen, not a background display).
 	Screen    bool          `json:"screen,omitempty"`
 	Scheduled scheduledMeta `json:"scheduled"`
-	// Skills are the names of the person's skills the task had.
+	// Skills are the names of the person's skills the task may use as its
+	// file is made; a change since is an app entry (skillsRecord).
 	Skills []string `json:"skills,omitempty"`
 	// Job and Row are, for a row of a batch job, the job's id and the row's
 	// number from 1: a restart does not offer it as the person's task.

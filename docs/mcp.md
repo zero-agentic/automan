@@ -590,6 +590,8 @@ Shows a Needs you card and waits until the person hands control back; returns `s
 
 Hands the task to Automan's own agent ([Ask Automan](notes/builtin-agent.md)), which does it on the phone by itself with the model, key and limits the person set in Settings › Agents › Ask Automan. Returns at once: `running · task_id: t3f9c… · Pixel 9 · steps: 0`, then the model and the limits. Follow it with `phone_task_wait`.
 
+The task may use the person's skills that are on in Settings as it starts, and the guides that come with Automan; the agent cannot name skills, and `/skill:name` in its words stays as written. The person may change which skills the task may use in its conversation in Automan, while it runs or before it goes on.
+
 The task works as the agent that handed it over, not as Automan: its gateway session carries that agent's name, so the agent's first connection asks the person (rule `New agent`, shown as `waiting_for_person` with `waiting: approval`), the agent's scope and read-only mode apply, and a Stop keeps that agent off the phone as it would after its own task. The calling agent cannot answer the task's approvals or handoffs; the person does, in Automan. Activity shows the task under the agent's name; the box at the top of Tasks shows Automan working, "Asked by" the agent, with Stop.
 
 Errors: `unsupported` while Automan's window is closed (`automan daemon`), while Ask Automan is off, or without a model or API key; `device_busy` while Automan's agent does another task on that phone; `invalid_argument` and `device_offline` as for `phone_connect`. A phone another session holds, yours included, ends the task at once as `error` with `lease_held`'s message: release it first.

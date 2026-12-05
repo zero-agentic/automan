@@ -214,6 +214,9 @@ type Status struct {
 	Job  string
 	Row  int
 	Name string
+	// Skills are the person's skills the conversation may use, by name
+	// (Request.Skills, Runner.SetSkills); the app guides it always may.
+	Skills []string
 	// Suggested are the notes the model suggested keeping, which the
 	// person keeps (Runner.Keep) or not (Runner.Drop). They are the whole
 	// task's: a continued task keeps those of its earlier stretches, and

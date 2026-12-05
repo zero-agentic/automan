@@ -143,7 +143,8 @@ func TestATaskReadsASkill(t *testing.T) {
 	}
 }
 
-// A definition's skills: narrows what the task has to those it names.
+// A definition's skills: narrows what the task has to those it names; the
+// conversation's own list stays the person's.
 func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
 	if err := defs.Write("", Definition{Name: "tipper", Description: "Tips.", Tools: []string{"phone_observe"},
@@ -167,7 +168,7 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	if !strings.Contains(reqs[1].raw, "error: not_found") {
 		t.Errorf("a skill the definition does not have was read:\n%s", reqs[1].raw)
 	}
-	if got := metaOf(onlyTranscript(t, dir).Header).Skills; strings.Join(got, ",") != "tips" {
+	if got := metaOf(onlyTranscript(t, dir).Header).Skills; strings.Join(got, ",") != "sign-in-demo,tips" {
 		t.Errorf("header skills: %v", got)
 	}
 }
