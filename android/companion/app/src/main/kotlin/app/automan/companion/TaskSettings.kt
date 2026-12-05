@@ -77,6 +77,14 @@ class TaskSettings(private val context: Context) {
         get() = prefs.getFloat("max_cost", DEFAULT_COST.toFloat()).toDouble().takeIf { it > 0 } ?: DEFAULT_COST
         set(v) = prefs.edit().putFloat("max_cost", v.toFloat()).apply()
 
+    /** How much the model thinks, as the person chose it (Thinking); each model takes the nearest level it offers. */
+    var thinking: String
+        get() = prefs.getString("thinking", null)?.takeIf { it in Thinking.LEVELS } ?: Thinking.DEFAULT
+        set(v) = prefs.edit().putString("thinking", v).apply()
+
+    /** The thinking levels of the service's model; none when it does not reason, or Automan does not know the model. */
+    fun levels(id: String = service): List<String> = svc(id).levels(model(id))
+
     /** Whether tasks read the person's notes and may suggest new ones (MemoryActivity); off leaves the notes as they are. */
     var useMemory: Boolean
         get() = prefs.getBoolean("use_memory", true)
@@ -118,6 +126,7 @@ class TaskSettings(private val context: Context) {
         "max_minutes" to maxMinutes,
         "max_cost" to maxCost,
         "no_memory" to !useMemory,
+        "thinking" to thinking,
     )
 
     companion object {

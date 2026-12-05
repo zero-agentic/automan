@@ -464,4 +464,33 @@
     <string name="phone_memory_drop">覚えない</string>
     <string name="phone_memory_kept">覚えました</string>
     <string name="phone_memory_dropped">覚えませんでした</string>
+
+    <string name="phone_reasoning">推論</string>
+    <string name="phone_reasoning_level">推論：%1$s</string>
+    <string name="phone_reason_off">オフ</string>
+    <string name="phone_reason_minimal">最小</string>
+    <string name="phone_reason_low">低</string>
+    <string name="phone_reason_medium">中</string>
+    <string name="phone_reason_high">高</string>
+    <string name="phone_reason_xhigh">超高</string>
+    <string name="phone_reason_max">最大</string>
+    <string name="phone_reason_off_short">オフ</string>
+    <string name="phone_reason_minimal_short">最小</string>
+    <string name="phone_reason_low_short">低</string>
+    <string name="phone_reason_medium_short">中</string>
+    <string name="phone_reason_high_short">高</string>
+    <string name="phone_reason_xhigh_short">超高</string>
+    <string name="phone_reason_max_short">最大</string>
+    <string name="phone_switch_failed">%1$s に切り替えられませんでした：%2$s</string>
+    <string name="phone_switch_too_long">タスクが長すぎて、要約のためにも読み切れません</string>
+    <string name="phone_reason_failed">推論を変更できませんでした：%1$s</string>
+    <string name="phone_context">コンテキスト %1$d%%：%2$s / %3$s トークン</string>
+    <string name="phone_context_about">コンテキスト約 %1$d%%：約 %2$s / %3$s トークン</string>
+    <string name="phone_context_percent">%1$d%%</string>
+    <string name="phone_context_percent_about">約 %1$d%%</string>
+    <string name="phone_thinking">思考</string>
+    <string name="phone_compacting">これまでのステップを要約しています…</string>
+    <string name="phone_compacted">これまでのステップを要約しました</string>
+    <string name="phone_compacted_from">元は %1$s トークン</string>
+    <string name="phone_compact_failed">これまでのステップを要約できませんでした</string>
 </resources>

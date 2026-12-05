@@ -3,6 +3,7 @@ package app.automan.companion
 import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.Activity
 import android.app.AlertDialog
+import android.app.Dialog
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.res.ColorStateList
@@ -26,6 +27,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import android.view.Window
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityManager
@@ -72,7 +74,7 @@ class Look(private val activity: Activity) {
     val brand = activity.getColor(R.color.automan_brand)
     private val ripple = (ink and 0x00ffffff) or 0x24000000
 
-    private var dialog: AlertDialog? = null
+    private var dialog: Dialog? = null
     private var dialogInput: EditText? = null // the dialog's box, unless it holds a secret
 
     fun dp(v: Int): Int = (v * density + 0.5f).toInt()
@@ -251,6 +253,13 @@ class Look(private val activity: Activity) {
             )
         }
         group.addView(row, matchWrap())
+    }
+
+    /** Shows or hides a row addRow added, with its hairline. */
+    fun showRow(row: View, on: Boolean) {
+        row.shown(on)
+        val group = row.parent as? ViewGroup ?: return
+        group.getChildAt(group.indexOfChild(row) - 1)?.shown(on)
     }
 
     /** A row: its title, a value on the right, a description below. */
@@ -512,7 +521,46 @@ class Look(private val activity: Activity) {
         input.requestFocus()
     }
 
-    private fun show(d: AlertDialog, input: EditText? = null) {
+    /** A sheet from the bottom of the screen with content, which a tap outside or Back closes. */
+    fun sheet(content: View) {
+        val scroll = ScrollView(activity).apply {
+            addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                val bars = activity.window.decorView.rootWindowInsets?.getInsets(WindowInsets.Type.systemBars())
+                setPadding(0, 0, 0, bars?.bottom ?: 0)
+            }
+        }
+        val d = Dialog(activity)
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        d.setContentView(scroll)
+        d.window?.apply {
+            setBackgroundDrawable(
+                GradientDrawable().apply {
+                    setColor(bg)
+                    val r = 20 * density
+                    cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+                },
+            )
+            setGravity(Gravity.BOTTOM)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setWindowAnimations(android.R.style.Animation_InputMethod)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setDecorFitsSystemWindows(false)
+                attributes = attributes.apply { fitInsetsTypes = 0 }
+            }
+            @Suppress("DEPRECATION")
+            navigationBarColor = Color.TRANSPARENT
+        }
+        show(d)
+    }
+
+    /** A drawable of icon in color, sizeDp square, to set on a TextView. */
+    fun icon(icon: Int, color: Int, sizeDp: Int): Drawable? = activity.getDrawable(icon)?.mutate()?.apply {
+        setTint(color)
+        setBounds(0, 0, dp(sizeDp), dp(sizeDp))
+    }
+
+    private fun show(d: Dialog, input: EditText? = null) {
         dialog?.dismiss()
         dialog = d
         dialogInput = input
@@ -569,8 +617,15 @@ class Look(private val activity: Activity) {
     /** matchWrap with a gap above. */
     fun below(gapDp: Int) = matchWrap().apply { topMargin = dp(gapDp) }
 
-    private fun clickable(v: View, onClick: () -> Unit) {
+    fun clickable(v: View, onClick: () -> Unit) {
         v.background = RippleDrawable(ColorStateList.valueOf(ripple), null, ColorDrawable(Color.WHITE))
+        v.isClickable = true
+        v.setOnClickListener { onClick() }
+    }
+
+    /** Makes v a rounded button filled with fill, as a chip. */
+    fun tappable(v: View, fill: Int, radiusDp: Int, onClick: () -> Unit) {
+        v.background = RippleDrawable(ColorStateList.valueOf(ripple), rounded(fill, radiusDp), rounded(Color.WHITE, radiusDp))
         v.isClickable = true
         v.setOnClickListener { onClick() }
     }

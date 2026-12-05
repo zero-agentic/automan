@@ -27,7 +27,7 @@ class ModelServicesTest {
         assertEquals("deepseek-flash", ds.defaultModel)
         assertTrue(ds.priced("deepseek-flash"))
         assertFalse(ds.priced(""))
-        assertFalse(svc("kimi-cn").priced("kimi-k3"))
+        assertFalse(svc("glm-cn").priced("glm-5.3-flash"))
         assertEquals(ModelServices.REGION_CHINA, svc("kimi-cn").region)
 
         val ollama = svc("ollama")

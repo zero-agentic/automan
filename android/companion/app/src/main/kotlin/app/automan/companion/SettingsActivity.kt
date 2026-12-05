@@ -52,6 +52,7 @@ class SettingsActivity : Activity() {
     private lateinit var serviceRow: Look.Row
     private lateinit var keyRow: Look.Row
     private lateinit var modelRow: Look.Row
+    private lateinit var reasonRow: Look.Row
     private lateinit var urlRow: Look.Row
     private lateinit var checkRow: Look.Row
     private lateinit var usageRows: List<Look.Row>
@@ -80,9 +81,10 @@ class SettingsActivity : Activity() {
         serviceRow = look.row(getString(R.string.phone_service), desc = getString(R.string.phone_service_desc)) { chooseService() }
         keyRow = look.row(getString(R.string.phone_key), desc = getString(R.string.phone_key_desc)) { keyMenu() }
         modelRow = look.row(getString(R.string.phone_model)) { chooseModel() }
+        reasonRow = look.row(getString(R.string.phone_reasoning)) { chooseReasoning() }
         urlRow = look.row(getString(R.string.phone_url)) { editUrl() }
         checkRow = look.row(getString(R.string.phone_check), desc = getString(R.string.phone_check_desc)) { runCheck() }
-        addGroup(col, R.string.phone_section_model, serviceRow.view, keyRow.view, modelRow.view, urlRow.view, checkRow.view)
+        addGroup(col, R.string.phone_section_model, serviceRow.view, keyRow.view, modelRow.view, reasonRow.view, urlRow.view, checkRow.view)
 
         stepsRow = look.row(getString(R.string.phone_steps_limit), desc = getString(R.string.phone_steps_limit_desc)) { chooseSteps() }
         timeRow = look.row(getString(R.string.phone_time_limit), desc = getString(R.string.phone_time_limit_desc)) { chooseTime() }
@@ -170,6 +172,7 @@ class SettingsActivity : Activity() {
             Open.KEY_MENU -> keyMenu()
             Open.KEY -> askKey(settings.keyName())
             Open.MODEL -> chooseModel(typed)
+            Open.REASONING -> chooseReasoning()
             Open.URL -> editUrl(typed)
             Open.STEPS -> chooseSteps()
             Open.TIME -> chooseTime()
@@ -234,6 +237,10 @@ class SettingsActivity : Activity() {
         modelRow.value.say(model.ifEmpty { getString(R.string.phone_model_none) })
         modelRow.value.setTextColor(if (model.isEmpty()) look.accent else look.ink3)
         modelRow.desc.say(modelDesc(svc))
+        // A model that does not reason, or one Automan does not know, has no levels to choose.
+        val levels = settings.levels(id)
+        look.showRow(reasonRow.view, levels.isNotEmpty())
+        reasonRow.value.say(Thinking.name(resources, Thinking.clamp(levels, settings.thinking)))
         urlRow.value.say(settings.address(id).ifEmpty { getString(R.string.phone_url_default) })
         urlRow.desc.say(urlDesc(svc))
         renderCheck()
@@ -366,6 +373,21 @@ class SettingsActivity : Activity() {
         settings.setModel(id, v)
         render()
         runCheck()
+    }
+
+    // How much the model thinks: the person's choice, shown as the model
+    // takes it, the nearest level it offers (ui/composerreason.go).
+    private fun chooseReasoning() {
+        open = Open.REASONING
+        val choices = Thinking.choices(settings.levels())
+        look.choose(
+            getString(R.string.phone_reasoning),
+            choices.map { Thinking.name(resources, it) },
+            choices.indexOf(Thinking.clamp(settings.levels(), settings.thinking)),
+        ) { i ->
+            settings.thinking = choices[i]
+            render()
+        }
     }
 
     private fun editUrl(typed: String? = null) {
@@ -632,7 +654,7 @@ class SettingsActivity : Activity() {
     }
 
     // The dialogs, as the screen keeps the one open when it is made anew.
-    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, URL, STEPS, TIME, COST }
+    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, REASONING, URL, STEPS, TIME, COST }
 
     companion object {
         private const val TAG = "AutomanScreens"
