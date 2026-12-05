@@ -203,7 +203,7 @@ Since 2026-11-13, after Mika's pill (github.com/wangzan101/Mika, its docs only),
 Since 2026-12-05 the phone shows what [compaction-streaming-thinking-plan.md](compaction-streaming-thinking-plan.md) gave the core, after the phone contract in [standalone-phone.md](standalone-phone.md) and desktop Automan's composer and thread (`ui/composerreason.go`, `ui/contextmeter.go`, `ui/threadstream.go`).
 
 - **Reasoning in Settings:** a Reasoning row under Model, for a model with `levels` in `model_services.json` only. It keeps the person's choice (`thinking` in `TaskSettings`, Medium by default) and shows it clamped to the model (`Thinking.clamp`, as `ai.ClampThinkingLevel`). `start`, `check` and schedules send `thinking`.
-- **The task screen:** under the box to steer a running task, and under Continue while an ended task is `continuable`, a chip with the model and its level (`ModelBar`), and the context ring at the right. The chip opens a sheet (`ModelSheet`, `Look.sheet`): the model's levels (`thinking`), then a section per service with a key, its suggested models and the one Settings has for it (`model`, with that service's key and address). The task's own model is always there, its key or not.
+- **The task screen:** the message box's toolbar ([below](#the-message-box)) has Reasoning, a chip with the model, and the context meter. The chip opens a sheet (`ModelSheet`, `Look.sheet`): a section per service with a key, its suggested models and the one Settings has for it (`model`, with that service's key and address), then the context, a task's limits and today's use. The task's own model is always there, its key or not.
 - **Errors** go under the box: `too_long` (desktop's words), `no_key`, `no_model`, a key that cannot be read, and the core's own words for the rest. Continue after a switch sends the key for `agent.key_name`, as before.
 - **The ring:** `context.tokens` of `context.window`, with the percent beside it, amber from 80 %, "about" when `estimated`; nothing before the first answer or for a window nobody knows.
 - **Steps:** "Summarizing earlier steps…" while `compacting`; a line per `compactions` entry and one for `compact_failed`, each before the step its `step` names (`AgentState.lines`), with the tokens before and the cost (tokens for a model without prices); then the answer being written (`live.text`), its thinking folded above it, opened by a tap. The task screen only: the floating window and the overlays are as they were. Activity's tasks show the summary lines too.
@@ -224,9 +224,9 @@ Since the review (2026-12-05), with a scratch Messages API that filled Claude Op
 
 ### Pictures and the screen on every message
 
-Since 2026-12-05 every message to a task can carry pictures and the question about the current screen, after [standalone-phone.md](standalone-phone.md) ("Pictures and the screen on every message") and desktop Automan's composer (`ui/drafts.go`, `messageChips`): the box to steer a running task, Continue, and the new task box on the task screen.
+Since 2026-12-05 every message to a task can carry pictures and the question about the current screen, after [standalone-phone.md](standalone-phone.md) ("Pictures and the screen on every message") and desktop Automan's composer (`ui/drafts.go`, `messageChips`): the task screen's one message box, for a new task, a message to the running task and Continue.
 
-- **Attach** (`Attachments`): a clip before each box opens a sheet with Pictures (up to `operator.MaxImages`, 4) and Current screen, a toggle. Pictures show as thumbnails with a remove button above the box, the screen as a chip with its own. Pictures are read as the ask panel's shared pictures are (`Pictures.read`: at most 1568 px on the longer side, JPEG at quality 85, at most 5 MB). With pictures or the screen and no words, the words are desktop's: "Explain what the phone shows." with the screen, else "Explain what the pictures show." `steer`, `continue` and `start` take `screen` and `images` (`Steering.attach`).
+- **Attach** (`Attachments`): the box's paper clip opens a sheet with Pictures (up to `operator.MaxImages`, 4) and Current screen, a toggle. Pictures show as thumbnails with a remove button above the box, the screen as a chip with its own. Pictures are read as the ask panel's shared pictures are (`Pictures.read`: at most 1568 px on the longer side, JPEG at quality 85, at most 5 MB). With pictures or the screen and no words, the words are desktop's: "Explain what the phone shows." with the screen, else "Explain what the pictures show." `steer`, `continue` and `start` take `screen` and `images` (`Steering.attach`).
 - **What went with a message** (`messageTags`): "N pictures" and "About the screen" tags on a waiting message and on the person's step (`images`, `screen` of `AgentState.pending[]` and `Task.steps[]`). Edit changes the words only, so the tags stay.
 - **Errors:** `empty` ("Write a message to send.") and `shared` (a picture that is no PNG, JPEG, GIF or WebP of 5 MB or less), under the box, in the ask panel's start too.
 - **Tests:** `SteeringTest` (sending with pictures or the screen and no words, the default words, the request's `screen` and `images`, the tags of waiting messages and steps, the new codes).
@@ -237,11 +237,35 @@ Deviations:
 - A message that asks about the screen leaves first, as the ask panel does: the task screen goes to the back (`moveTaskToBack`) and the call waits for it to stop (at most 2 s) and 400 ms more, so the core reads the app and not Automan. Not for a steer while the task runs on the background display, whose screen Automan does not cover. An error after leaving shows as a toast too.
 - Drafts' pictures and screen survive the screen being made anew (a turn, theme, language) but not the screen being closed, like their words.
 - Pictures with transparency are drawn on white before JPEG.
-- A steer refused because the task ended meanwhile moves its pictures and screen to Continue with its words.
+- A steer refused because the task ended meanwhile stays in the box, with its pictures and screen, for Continue.
 
 Checked on the Android 17 emulator (arm64, debug build) with `fakemodel -script loop` behind a scratch proxy that logged each request's image blocks and could hold the model's answers: a new task with two pictures, the screen and no words reaching the model as "Explain what the phone shows." with two `image/jpeg` blocks; a steer with a picture and the screen reaching it with Settings' screen (not Automan's) and the picture, waiting meanwhile with its tags; Edit keeping the tags; the step "You said" with its tags; Continue of an ended task with a picture; the drafts kept across a change of theme and language; the sheet, the thumbnails, the chip and the tags in light and dark and in English, Chinese and Japanese.
 
 Not checked: a real phone, so the photo picker of the makers, Android 11 and 12 with and without the SdkExtension, the fallback picker, the wait before reading the screen on a slow phone, and a steer on the background display; `empty` and `shared` (the app sends neither: it fills the words and sends JPEG). While the picker is open over a running task on the phone's own display, the agent acts on the picker; the core has no rule for that.
+
+### The message box
+
+Since 2026-12-05 the task screen has one box, pinned to its bottom above the keyboard, after [phone-apps-ux.md](phone-apps-ux.md) ("The message box") and desktop Automan's composer (`ui/composer.go`, `ui/composermenus.go`, `ui/composerreason.go`, `ui/contextmeter.go`), in desktop's sizes and colors. It replaces the new task box, the boxes to steer and continue, and the model bar (`Composer`, `Steering.Mode`).
+
+- **Its modes:** a new task (Start), a message to the running task (Send), and Continue while an ended task is `continuable`, with a strip above the box, "Continue: <task>", whose New task dismisses the task as the end card's Dismiss does. Nothing shows until Automan is set up, as before.
+- **In the box:** the thumbnails and the Current screen chip, the field (1–6 lines), its error, and the toolbar: the paper clip, Reasoning (the bulb with the level's tag, L to MX, none for Off; a menu of the model's levels with desktop's descriptions), the model chip, the context meter (a tap shows "Context usage", the tokens of the window and what the count is based on), and the mic while the box is empty and voice input exists, else Send (Start, Send or Continue for TalkBack), gray while it cannot send.
+- **Model and reasoning:** before a task they change what Settings › Model changes; while a task runs, or ended and can go on, the task's (`model`, `thinking`).
+- **Waiting messages** are in a card right above the box, with Edit and Withdraw while the task runs; once it ended, with the line that Continue sends them. The card scrolls beyond a third of the screen.
+- **Drafts:** a new task's and the task's (a message and Continue share one). Both survive the screen being made anew. Once the box is a new task's again, what was left in the task's draft moves into it. After a send the keyboard goes; the screen opens without it (`stateHidden`).
+- **Tests:** `SteeringTest` (the modes, when the box can send, the mic), `AgentStateTest` (the meter before the first answer, with the model's window from the services file), `ModelServicesTest` (the windows).
+
+Deviations:
+
+- Reasoning is a popup menu over the box, as desktop's; the model sheet no longer has a Reasoning section.
+- The buttons' faces are desktop's (28 × 30, the chip and meter 30 tall, Send 32), their touch areas 40 × 48: 48 dp wide would push the paper clip and the bulb 20 dp apart.
+- The chip has no provider logo, and its name shortens with an ellipsis instead of desktop's fitting of the toolbar.
+- The meter shows before a task's first answer at 0 % of the model's window from `model_services.json`, and is hidden when nobody knows the window (desktop shows a token count then). The "about N %" label is gone: the details say "Estimated after summarizing".
+- The model sheet ends with the context, a new task's limits ("Up to 100 steps · 20 minutes · US$10.00 a task", as desktop's menu foot) and today's use.
+- New task on the strip keeps what was typed for the task, in the new task's box.
+- The note under the column's last section ("Automan leaves this screen…") stays in the column, not in the box.
+- A model chosen before a task is not checked; Start's errors say what is wrong, as Settings' Model does.
+
+Checked on the Android 17 emulator (arm64, debug build) with `fakemodel -script loop -think 45s`: a new task with two pictures, the screen and words, Start leaving the app first; the reasoning menu (its open bulb), the meter's details, the model sheet and a pick of Claude Sonnet 5.5 written to Settings; the keyboard up with the box above it and the focus ring; a running task with a waiting message and typed words; Stop, then the strip, the unread line and Send with only the waiting message; New task carrying the typed words; the drafts and pictures across changes of theme and language; each in light and dark and in English, Chinese and Japanese, beside desktop's `TestModelScreenshots`. Not checked: a real phone, TalkBack, a keyboard's Ctrl+Enter, voice input (the emulator has no recognizer), a waiting message that needs the card to scroll, and Edit and Withdraw from the new card.
 
 ## Next
 
