@@ -2629,8 +2629,11 @@
   "composerReasonXHigh": "超高",
   "composerReasonMax": "最高",
   "composerErrReason": "无法更改推理：{detail}",
-  "composerContext": "上下文 {percent}%：{used} / {window} token",
-  "composerContextTokens": "上下文：{used} token",
+  "composerContext": "上下文使用量",
+  "composerContextUsed": "{used} / {window} token",
+  "composerContextTokens": "{used} token",
+  "composerContextLast": "基于上一次请求",
+  "composerContextEstimated": "总结之后的估算值",
   "composerReasoningLevel": "推理：{level}",
   "composerReasonOffShort": "关",
   "composerReasonMinimalShort": "极低",
@@ -2657,7 +2660,5 @@
   "threadCompacting": "正在总结之前的步骤…",
   "threadCompacted": "之前的步骤已总结",
   "threadCompactedFrom": "原 {tokens} token",
-  "threadCompactFailed": "无法总结之前的步骤",
-  "composerContextAbout": "上下文约 {percent}%：约 {used} / {window} token",
-  "composerContextTokensAbout": "上下文：约 {used} token"
+  "threadCompactFailed": "无法总结之前的步骤"
 }

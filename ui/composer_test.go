@@ -401,3 +401,22 @@ func TestComposerSkillsOfAConversation(t *testing.T) {
 		t.Errorf("the conversation's skills are %v", s.Skills)
 	}
 }
+
+// The toolbar gives up as little as lets the model's name show whole,
+// whatever level the last frame was laid out at.
+func TestToolbarFit(t *testing.T) {
+	const need, share = 100, 30
+	for _, tc := range []struct {
+		laid int
+		room float32
+		want int
+	}{
+		{0, 100, 0}, {0, 90, 1}, {0, 70, 2}, {0, 40, 2},
+		{1, 100 + chevronW, 0}, {1, 100, 1}, {2, 100 + chevronW + share, 0}, {2, 100, 2},
+		{1, 0, 1},
+	} {
+		if got := toolbarFit(tc.laid, tc.room, need, share); got != tc.want {
+			t.Errorf("laid at %d with %v: %d, want %d", tc.laid, tc.room, got, tc.want)
+		}
+	}
+}

@@ -101,6 +101,18 @@ type panelShooter struct {
 // (and reading the fake again when live), and writes the panel, or the
 // window when whole.
 func (ps panelShooter) take(ta *testApp, name string, live, whole bool) {
+	ps.t.Helper()
+	ps.shoot(ta, name, live, whole, "")
+}
+
+// hover is take with the pointer resting on the button named button, its
+// tooltip showing.
+func (ps panelShooter) hover(ta *testApp, name, button string) {
+	ps.t.Helper()
+	ps.shoot(ta, name, false, false, button)
+}
+
+func (ps panelShooter) shoot(ta *testApp, name string, live, whole bool, hover string) {
 	t := ps.t
 	t.Helper()
 	for _, dark := range []bool{false, true} {
@@ -117,6 +129,17 @@ func (ps panelShooter) take(ta *testApp, name string, live, whole bool) {
 			}
 			tt.Frame()
 			time.Sleep(10 * time.Millisecond)
+		}
+		if hover != "" {
+			b, ok := tt.AccessByRole(mg.RoleButton, hover)
+			if !ok {
+				t.Fatalf("no %q in %q", hover, tt.Texts())
+			}
+			tt.Move(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+			tt.Frame()
+			tt.Advance(time.Second)
+			tt.Frame()
+			tt.Frame()
 		}
 		var img image.Image = tt.Image()
 		if !whole {

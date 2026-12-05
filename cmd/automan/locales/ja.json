@@ -2629,8 +2629,11 @@
   "composerReasonXHigh": "超高",
   "composerReasonMax": "最大",
   "composerErrReason": "推論を変更できませんでした：{detail}",
-  "composerContext": "コンテキスト {percent}%：{used} / {window} トークン",
-  "composerContextTokens": "コンテキスト：{used} トークン",
+  "composerContext": "コンテキスト使用量",
+  "composerContextUsed": "{used} / {window} トークン",
+  "composerContextTokens": "{used} トークン",
+  "composerContextLast": "直前のリクエストに基づく",
+  "composerContextEstimated": "要約後の推定値",
   "composerReasoningLevel": "推論：{level}",
   "composerReasonOffShort": "オフ",
   "composerReasonMinimalShort": "最小",
@@ -2657,7 +2660,5 @@
   "threadCompacting": "これまでのステップを要約しています…",
   "threadCompacted": "これまでのステップを要約しました",
   "threadCompactedFrom": "元は {tokens} トークン",
-  "threadCompactFailed": "これまでのステップを要約できませんでした",
-  "composerContextAbout": "コンテキスト約 {percent}%：約 {used} / {window} トークン",
-  "composerContextTokensAbout": "コンテキスト：約 {used} トークン"
+  "threadCompactFailed": "これまでのステップを要約できませんでした"
 }

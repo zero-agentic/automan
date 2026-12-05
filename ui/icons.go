@@ -115,6 +115,7 @@ var (
 	icPicture   = mingcute("pic_line")
 	icBulb      = mingcute("bulb_line")
 	icForbid    = mingcute("forbid_circle_line")
+	icGauge     = mingcute("dashboard_2_line")
 
 	// Filled, for a selected row or tab.
 	icGridOn     = mingcute("grid_fill")

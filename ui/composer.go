@@ -218,15 +218,16 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			area.Focus()
 			dr.focus = false
 		}
-		mg.Row(c).Gap(2).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
 			a.attachButton(c, *d, dr, attach)
-			// The skills a new conversation's draft starts with, or those of
-			// the conversation the box goes on with.
-			var skillsConv *operator.Status
-			if !first {
-				skillsConv = th.conv
+			// conv is the conversation the box goes on with: its skills, model
+			// and reasoning, else a new conversation's.
+			conv := th.conv
+			if first {
+				conv = nil
 			}
-			a.skillsButton(c, dr, skillsConv, attach || skillsConv != nil)
+			a.skillsButton(c, dr, conv, attach || conv != nil)
+			a.reasonButton(c, conv)
 			if first && a.schedOn() {
 				on := dr.sched != nil
 				b := toolButton(c, "sched", icClock, locales.SchedButton(), false, blocked || dr.screen || len(dr.pics) > 0, 0)
@@ -237,18 +238,19 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 					a.scheduleDraft(d.Info.ID, dr)
 				}
 			}
-			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, sp1).Shrink(0)
+			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
 			if picker {
 				a.phonePill(c, *d)
 			}
-			conv := th.conv
-			if first {
-				conv = nil
+			laid := a.ask.laid
+			a.ask.laid = a.ask.fit
+			name, need := a.modelChip(c, conv, a.ask.fit > 0)
+			share := a.contextMeter(c, conv, a.ask.fit > 1)
+			gap := mg.Spacer(c)
+			if fit := toolbarFit(laid, name.Bounds().W+gap.Bounds().W, need, share); fit != a.ask.fit {
+				a.ask.fit = fit
+				c.AnimationFrame()
 			}
-			a.modelChip(c, conv)
-			a.reasonButton(c, conv)
-			mg.Spacer(c)
-			contextMeter(c, conv)
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, *d, th, dr)
@@ -598,4 +600,26 @@ func DescribePilot(s operator.Status) string {
 		return title
 	}
 	return m.AskEndLine(title, reason)
+}
+
+// chevronW is the width the model chip's chevron takes, with its gap.
+const chevronW = iconMicro + 6
+
+// toolbarFit is how much the toolbar gives up for the model's name to show
+// whole: 0 nothing, 1 the model chip's chevron, 2 the context meter's share
+// too. room is the width the name had in the last frame, laid out at level
+// laid, with the space left over; need is the width it takes whole, and
+// share the meter's share's.
+func toolbarFit(laid int, room, need, share float32) int {
+	if room <= 0 {
+		return laid
+	}
+	saved := []float32{0, chevronW, chevronW + share}
+	base := room - saved[laid]
+	for l, s := range saved {
+		if base+s >= need-0.5 {
+			return l
+		}
+	}
+	return len(saved) - 1
 }

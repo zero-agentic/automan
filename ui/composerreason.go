@@ -108,7 +108,7 @@ func (a *app) reasonButton(c *mg.Context, conv *operator.Status) {
 	if on {
 		tip = locales.ComposerReasoningLevel(levelName(cur))
 	}
-	b := mg.ButtonBase(c.Key("reason")).Height(30).MinWidth(28).Padding(0, 6).Gap(3).Radius(rControl).AlignItems(mg.Center).Justify(mg.Center).Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
+	b := mg.ButtonBase(c.Key("reason")).Height(30).MinWidth(28).Padding(0, 5).Gap(3).Radius(rControl).AlignItems(mg.Center).Justify(mg.Center).Label(label).Tooltip(tip).Disabled(!on).Shrink(0).
 		Expanded(a.ask.reason)
 	ink := p.ink2
 	if on && (a.ask.reason || b.Hovered()) {

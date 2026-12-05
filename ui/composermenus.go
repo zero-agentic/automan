@@ -297,7 +297,7 @@ func readPictures(paths []string) ([]picture, string) {
 // on All phones the phone.
 func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 	p := pal(c)
-	b := mg.ButtonBase(c.Key(key)).Height(30).Padding(0, sp2).Radius(rControl).Gap(6).AlignItems(mg.Center).Label(label).
+	b := mg.ButtonBase(c.Key(key)).Height(30).Padding(0, 6).Radius(rControl).Gap(6).AlignItems(mg.Center).Label(label).
 		MinWidth(0).Shrink(1).Expanded(open)
 	ink := p.ink2
 	if open || b.Hovered() {
@@ -311,8 +311,9 @@ func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
 // name, which opens the menu of the models to choose from, with a new
 // task's limits and today's use. In a conversation (conv) it is the
 // conversation's model, and a choice is that conversation's from its next
-// request; else it is Ask Automan's, which a choice sets.
-func (a *app) modelChip(c *mg.Context, conv *operator.Status) {
+// request; else it is Ask Automan's, which a choice sets. bare leaves out
+// its chevron. It returns the name's text and the width it takes whole.
+func (a *app) modelChip(c *mg.Context, conv *operator.Status, bare bool) (mg.Element, float32) {
 	p := pal(c)
 	cfg := a.pilotConfig()
 	if conv != nil {
@@ -323,12 +324,15 @@ func (a *app) modelChip(c *mg.Context, conv *operator.Status) {
 	if b.Clicked() {
 		a.ask.model, a.ask.mq = a.ask.closeMenus(a.ask.model), ""
 	}
+	var text mg.Element
 	b.Children(func() {
 		if i := a.prov.find(cfg.Provider); i >= 0 {
 			provIcon(c, a.prov.list[i], iconBody, 4, 9)
 		}
-		mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+		text = mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
+		if !bare {
+			mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+		}
 	})
 	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
 		overButton(c, panel, b, modelMenuW)
@@ -374,6 +378,8 @@ func (a *app) modelChip(c *mg.Context, conv *operator.Status) {
 			}
 		})
 	})
+	w, _ := c.MeasureText(0, mg.Span{Text: name, Size: fsSmall})
+	return text, w
 }
 
 // switchModel makes a provider's model the conversation's from its next

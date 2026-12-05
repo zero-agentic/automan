@@ -42855,42 +42855,90 @@ func (msgs Messages) ComposerErrReason(detail string) string {
 	return Catalog.Format(msgs.locale, "composerErrReason", map[string]any{"detail": detail})
 }
 
-// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// ComposerContext says "Context usage"
 // in the language the app shows.
 //
-// The tooltip and accessible name of the ring in the box under a
-// conversation: how much of its model's context window the last answer's
-// request held, as a share and in tokens.
-func ComposerContext(percent int, used int, window int) string {
-	return In(i18n.Locale()).ComposerContext(percent, used, window)
-}
+// The box's toolbar: the name of the context meter, a gauge and a share,
+// and the bold title of its tooltip, which says how much of the model's
+// context window the conversation fills.
+func ComposerContext() string { return In(i18n.Locale()).ComposerContext() }
 
-// ComposerContext says "Context {percent}%: {used} of {window} tokens"
+// ComposerContext says "Context usage"
 // in the language of msgs.
 //
-// The tooltip and accessible name of the ring in the box under a
-// conversation: how much of its model's context window the last answer's
-// request held, as a share and in tokens.
-func (msgs Messages) ComposerContext(percent int, used int, window int) string {
-	return Catalog.Format(msgs.locale, "composerContext", map[string]any{"percent": percent, "used": used, "window": window})
+// The box's toolbar: the name of the context meter, a gauge and a share,
+// and the bold title of its tooltip, which says how much of the model's
+// context window the conversation fills.
+func (msgs Messages) ComposerContext() string {
+	return Catalog.Format(msgs.locale, "composerContext", nil)
 }
 
-// ComposerContextTokens says "Context: {used} tokens"
+// ComposerContextUsed says "{used} / {window} tokens"
 // in the language the app shows.
 //
-// The tooltip and accessible name of the meter in the box under a
-// conversation whose model's context window is not known: how many tokens
-// the last answer's request held.
+// The context meter's tooltip: how many tokens the conversation fills of
+// its model's context window.
+func ComposerContextUsed(used int, window int) string {
+	return In(i18n.Locale()).ComposerContextUsed(used, window)
+}
+
+// ComposerContextUsed says "{used} / {window} tokens"
+// in the language of msgs.
+//
+// The context meter's tooltip: how many tokens the conversation fills of
+// its model's context window.
+func (msgs Messages) ComposerContextUsed(used int, window int) string {
+	return Catalog.Format(msgs.locale, "composerContextUsed", map[string]any{"used": used, "window": window})
+}
+
+// ComposerContextTokens says "{used} tokens"
+// in the language the app shows.
+//
+// The context meter's tooltip when the model's context window is not known:
+// how many tokens the conversation fills.
 func ComposerContextTokens(used int) string { return In(i18n.Locale()).ComposerContextTokens(used) }
 
-// ComposerContextTokens says "Context: {used} tokens"
+// ComposerContextTokens says "{used} tokens"
 // in the language of msgs.
 //
-// The tooltip and accessible name of the meter in the box under a
-// conversation whose model's context window is not known: how many tokens
-// the last answer's request held.
+// The context meter's tooltip when the model's context window is not known:
+// how many tokens the conversation fills.
 func (msgs Messages) ComposerContextTokens(used int) string {
 	return Catalog.Format(msgs.locale, "composerContextTokens", map[string]any{"used": used})
+}
+
+// ComposerContextLast says "Based on the last request"
+// in the language the app shows.
+//
+// The context meter's tooltip, muted, under the tokens: they are what the
+// model's service counted for the last request.
+func ComposerContextLast() string { return In(i18n.Locale()).ComposerContextLast() }
+
+// ComposerContextLast says "Based on the last request"
+// in the language of msgs.
+//
+// The context meter's tooltip, muted, under the tokens: they are what the
+// model's service counted for the last request.
+func (msgs Messages) ComposerContextLast() string {
+	return Catalog.Format(msgs.locale, "composerContextLast", nil)
+}
+
+// ComposerContextEstimated says "Estimated after summarizing"
+// in the language the app shows.
+//
+// The context meter's tooltip, muted, under the tokens: right after the
+// model summarized the conversation's earlier steps, they are Automan's
+// estimate until the next answer.
+func ComposerContextEstimated() string { return In(i18n.Locale()).ComposerContextEstimated() }
+
+// ComposerContextEstimated says "Estimated after summarizing"
+// in the language of msgs.
+//
+// The context meter's tooltip, muted, under the tokens: right after the
+// model summarized the conversation's earlier steps, they are Automan's
+// estimate until the next answer.
+func (msgs Messages) ComposerContextEstimated() string {
+	return Catalog.Format(msgs.locale, "composerContextEstimated", nil)
 }
 
 // ComposerReasoningLevel says "Reasoning: {level}"
@@ -43317,42 +43365,4 @@ func ThreadCompactFailed() string { return In(i18n.Locale()).ThreadCompactFailed
 // task's earlier steps and the task went on without the summary.
 func (msgs Messages) ThreadCompactFailed() string {
 	return Catalog.Format(msgs.locale, "threadCompactFailed", nil)
-}
-
-// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
-// in the language the app shows.
-//
-// The tooltip of the ring in the box under a conversation right after the
-// model summarized its earlier steps, when the numbers are Automan's
-// estimate until the next answer.
-func ComposerContextAbout(percent int, used int, window int) string {
-	return In(i18n.Locale()).ComposerContextAbout(percent, used, window)
-}
-
-// ComposerContextAbout says "Context about {percent}%: about {used} of {window} tokens"
-// in the language of msgs.
-//
-// The tooltip of the ring in the box under a conversation right after the
-// model summarized its earlier steps, when the numbers are Automan's
-// estimate until the next answer.
-func (msgs Messages) ComposerContextAbout(percent int, used int, window int) string {
-	return Catalog.Format(msgs.locale, "composerContextAbout", map[string]any{"percent": percent, "used": used, "window": window})
-}
-
-// ComposerContextTokensAbout says "Context: about {used} tokens"
-// in the language the app shows.
-//
-// The tooltip of the count in the box under a conversation when the model's
-// window is not known and the count is Automan's estimate.
-func ComposerContextTokensAbout(used int) string {
-	return In(i18n.Locale()).ComposerContextTokensAbout(used)
-}
-
-// ComposerContextTokensAbout says "Context: about {used} tokens"
-// in the language of msgs.
-//
-// The tooltip of the count in the box under a conversation when the model's
-// window is not known and the count is Automan's estimate.
-func (msgs Messages) ComposerContextTokensAbout(used int) string {
-	return Catalog.Format(msgs.locale, "composerContextTokensAbout", map[string]any{"used": used})
 }

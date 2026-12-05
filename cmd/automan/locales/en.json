@@ -15738,14 +15738,14 @@
       }
     }
   },
-  "composerContext": "Context {percent}%: {used} of {window} tokens",
+  "composerContext": "Context usage",
   "@composerContext": {
-    "description": "The tooltip and accessible name of the ring in the box under a conversation: how much of its model's context window the last answer's request held, as a share and in tokens.",
+    "description": "The box's toolbar: the name of the context meter, a gauge and a share, and the bold title of its tooltip, which says how much of the model's context window the conversation fills."
+  },
+  "composerContextUsed": "{used} / {window} tokens",
+  "@composerContextUsed": {
+    "description": "The context meter's tooltip: how many tokens the conversation fills of its model's context window.",
     "placeholders": {
-      "percent": {
-        "type": "int",
-        "example": "12"
-      },
       "used": {
         "type": "int",
         "example": "123456"
@@ -15756,15 +15756,23 @@
       }
     }
   },
-  "composerContextTokens": "Context: {used} tokens",
+  "composerContextTokens": "{used} tokens",
   "@composerContextTokens": {
-    "description": "The tooltip and accessible name of the meter in the box under a conversation whose model's context window is not known: how many tokens the last answer's request held.",
+    "description": "The context meter's tooltip when the model's context window is not known: how many tokens the conversation fills.",
     "placeholders": {
       "used": {
         "type": "int",
         "example": "123456"
       }
     }
+  },
+  "composerContextLast": "Based on the last request",
+  "@composerContextLast": {
+    "description": "The context meter's tooltip, muted, under the tokens: they are what the model's service counted for the last request."
+  },
+  "composerContextEstimated": "Estimated after summarizing",
+  "@composerContextEstimated": {
+    "description": "The context meter's tooltip, muted, under the tokens: right after the model summarized the conversation's earlier steps, they are Automan's estimate until the next answer."
   },
   "composerReasoningLevel": "Reasoning: {level}",
   "@composerReasoningLevel": {
@@ -15885,33 +15893,5 @@
   "threadCompactFailed": "Couldn't summarize the earlier steps",
   "@threadCompactFailed": {
     "description": "Under a task's run in its thread, when the model failed to summarize the task's earlier steps and the task went on without the summary."
-  },
-  "composerContextAbout": "Context about {percent}%: about {used} of {window} tokens",
-  "@composerContextAbout": {
-    "description": "The tooltip of the ring in the box under a conversation right after the model summarized its earlier steps, when the numbers are Automan's estimate until the next answer.",
-    "placeholders": {
-      "percent": {
-        "type": "int",
-        "example": "12"
-      },
-      "used": {
-        "type": "int",
-        "example": "123456"
-      },
-      "window": {
-        "type": "int",
-        "example": "1000000"
-      }
-    }
-  },
-  "composerContextTokensAbout": "Context: about {used} tokens",
-  "@composerContextTokensAbout": {
-    "description": "The tooltip of the count in the box under a conversation when the model's window is not known and the count is Automan's estimate.",
-    "placeholders": {
-      "used": {
-        "type": "int",
-        "example": "123456"
-      }
-    }
   }
 }

@@ -46,6 +46,9 @@ type askState struct {
 	// searches of the models and the skills.
 	model, reason, skills, attach, phones bool
 	mq, sq                                string
+	// fit is how much the toolbar gives up for the model's name to show
+	// whole (toolbarFit), and laid the level of the last frame.
+	fit, laid int
 	// picking says the system's picker of pictures shows.
 	picking bool
 }
