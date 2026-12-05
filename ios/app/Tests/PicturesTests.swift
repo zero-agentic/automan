@@ -21,25 +21,23 @@ final class PicturesTests: XCTestCase {
         XCTAssertEqual(t.steps?.map(\.screen), [true, nil])
     }
 
-    func testRequestCarriesPicturesAndScreen() throws {
+    func testRequestCarriesPictures() throws {
         XCTAssertTrue(Attachments().fields.isEmpty)
 
         let png = try XCTUnwrap(Picture(image(CGSize(width: 40, height: 30), alpha: true).pngData()!))
         let jpeg = try XCTUnwrap(Picture(image(CGSize(width: 40, height: 30), alpha: false).pngData()!))
-        let x = Attachments(pictures: [png, jpeg], screen: true)
+        let x = Attachments(pictures: [png, jpeg])
         var req = x.fields
         req["cmd"] = "steer"
         req["text"] = x.words("  ")
         let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONSerialization.data(withJSONObject: req)) as? [String: Any])
-        XCTAssertEqual(sent["screen"] as? Bool, true)
-        XCTAssertEqual(sent["text"] as? String, "Explain what the phone shows.")
+        XCTAssertNil(sent["screen"])
+        XCTAssertEqual(sent["text"] as? String, "Explain what the pictures show.")
         let images = try XCTUnwrap(sent["images"] as? [[String: String]])
         XCTAssertEqual(images.map { $0["mime"] }, ["image/png", "image/jpeg"])
         XCTAssertEqual(images.map { Data(base64Encoded: $0["data"]!) }, [png.data, jpeg.data])
 
-        XCTAssertEqual(Attachments(pictures: [jpeg]).words(""), "Explain what the pictures show.")
-        XCTAssertEqual(Attachments(pictures: [jpeg], screen: true).words(" Which? "), "Which?")
-        XCTAssertNil(Attachments(pictures: [jpeg]).fields["screen"])
+        XCTAssertEqual(Attachments(pictures: [jpeg]).words(" Which? "), "Which?")
     }
 
     func testPicturesShrinkWithinTheCoresLimits() throws {

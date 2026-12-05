@@ -297,10 +297,6 @@ enum L {
     static var picturesDefault: String {
         String(localized: "Explain what the pictures show.", comment: "The words sent with pictures when the person typed none")
     }
-    /// The words of a message about the screen with none of the person's.
-    static var screenDefault: String {
-        String(localized: "Explain what the phone shows.", comment: "The words sent with a question about the screen when the person typed none")
-    }
 
     /// "2 pictures", with the plural the language needs.
     static func pictures(_ n: Int) -> String {

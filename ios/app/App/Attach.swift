@@ -2,8 +2,7 @@ import PhotosUI
 import SwiftUI
 
 /// The paper clip of a message field: pictures from the photo library, up
-/// to Picture.most, and the current screen (ui/composermenus.go,
-/// attachButton).
+/// to Picture.most (ui/composermenus.go, attachButton).
 struct AttachButton: View {
     @Binding var x: Attachments
     @Binding var problem: String?
@@ -11,19 +10,12 @@ struct AttachButton: View {
     @State private var chosen: [PhotosPickerItem] = []
 
     var body: some View {
-        Menu {
-            Button { picking = true } label: {
-                Label("Pictures", systemImage: "photo.on.rectangle")
-                Text("Up to \(Picture.most)")
-            }
-            .disabled(x.room == 0)
-            Toggle(isOn: $x.screen) { Label("Current screen", systemImage: "iphone") }
-        } label: {
+        Button { picking = true } label: {
             Image(systemName: "paperclip").font(.title3)
         }
-        .menuOrder(.fixed)
         .buttonStyle(.borderless)
-        .accessibilityLabel(Text("Attach"))
+        .disabled(x.room == 0)
+        .accessibilityLabel(Text("Pictures"))
         .photosPicker(isPresented: $picking, selection: $chosen, maxSelectionCount: max(1, x.room), matching: .images)
         .onChange(of: chosen) { _, items in load(items) }
         #if DEBUG
@@ -61,24 +53,15 @@ struct AttachButton: View {
     }
 }
 
-/// What goes with the message in a field, each removable: the pictures as
-/// thumbnails, the screen as a chip.
+/// The pictures that go with the message in a field, as removable
+/// thumbnails.
 struct AttachmentChips: View {
     @Binding var x: Attachments
 
     var body: some View {
         if !x.isEmpty || x.loading > 0 {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) {
-                    thumbs
-                    if x.screen { screenChip }
-                }
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) { thumbs }
-                    if x.screen { screenChip }
-                }
-            }
-            .padding(.vertical, 6)
+            HStack(spacing: 10) { thumbs }
+                .padding(.vertical, 6)
         }
     }
 
@@ -103,20 +86,6 @@ struct AttachmentChips: View {
                     .accessibilityLabel(Text("Remove \(String(localized: "Picture \(n)"))"))
                     .offset(x: 6, y: -6)
             }
-    }
-
-    private var screenChip: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "iphone").foregroundStyle(.secondary)
-            Text("Current screen").lineLimit(1).fixedSize()
-            remove { x.screen = false }
-                .accessibilityLabel(Text("Remove \(String(localized: "Current screen"))"))
-        }
-        .font(.footnote)
-        .padding(.leading, 10)
-        .padding(.trailing, 6)
-        .frame(height: 32)
-        .background(.quaternary.opacity(0.6), in: Capsule())
     }
 
     private func remove(_ action: @escaping () -> Void) -> some View {

@@ -11,10 +11,10 @@ import UIKit
 /// read and one it has not), continue (stopped at a limit with a message
 /// left unread, so it can go on), live (the answer being written, its
 /// thinking folded), summarizing, summarized and summaryfailed (the
-/// summaries of the earlier steps), pictures (running, with pictures and
-/// the screen on a message read, on one waiting and in the field),
-/// continuepictures (continue, with a picture in its field) and
-/// startpictures (ready, with pictures and the screen in the task box).
+/// summaries of the earlier steps), pictures (running, with pictures on a
+/// message read, on one waiting and in the field), continuepictures
+/// (continue, with a picture in its field) and startpictures (ready, with
+/// pictures in the task box).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
     /// For screenshots without taps: -automanDemoOpen settings, model,
@@ -69,7 +69,7 @@ enum Demo {
         var saidWith = said
         saidWith.images = 2
         let asked = PendingMessage(id: "m3", text: w("Which of these is the history?", "哪一个是历史记录？"), ms: now - 3000,
-                                   images: 1, screen: true)
+                                   images: 1)
         switch s {
         case "running":
             st.agent = agent
@@ -157,11 +157,11 @@ enum Demo {
     @MainActor static var draft: (text: String, x: Attachments)? {
         switch scenario {
         case "pictures":
-            return ("", Attachments(pictures: pictures(2), screen: true))
+            return ("", Attachments(pictures: pictures(2)))
         case "continuepictures":
             return (w("Is the result in this one too?", "这张图里也是这个结果吗？"), Attachments(pictures: pictures(1)))
         case "startpictures":
-            return (w("Find this receipt in Photos", "在照片里找到这张收据"), Attachments(pictures: pictures(3), screen: true))
+            return (w("Find this receipt in Photos", "在照片里找到这张收据"), Attachments(pictures: pictures(3)))
         default:
             return nil
         }
@@ -191,7 +191,7 @@ enum Demo {
                 ]
                 if scenario?.hasSuffix("pictures") == true {
                     t.steps?.append(Step(text: w("You said: “Is this the same sum?”", "You said: “这是同一个算式吗？”"),
-                                         status: "settled", ms: 0, images: 1, screen: true))
+                                         status: "settled", ms: 0, images: 1))
                 }
                 t.agent?.compactions = [CompactionState(ms: t.started_ms + 30_000, step: 1, reason: "threshold",
                                                         tokens_before: 182_000, cost: 0.02, tokens: 21_000)]

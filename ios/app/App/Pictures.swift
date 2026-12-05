@@ -82,19 +82,17 @@ struct Picture: Identifiable, Equatable {
 /// asks about the screen.
 struct Attachments: Equatable {
     var pictures: [Picture] = []
-    var screen = false
     /// Pictures still being read from the library.
     var loading = 0
 
-    var isEmpty: Bool { pictures.isEmpty && !screen }
+    var isEmpty: Bool { pictures.isEmpty }
     var room: Int { max(0, Picture.most - pictures.count - loading) }
 
-    /// The words to send: the person's, or with none what the screen or
-    /// the pictures ask (ui/drafts.go, words).
+    /// The words to send: the person's, or with none what the pictures ask
+    /// (ui/drafts.go, words).
     func words(_ text: String) -> String {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if !t.isEmpty { return t }
-        if screen { return L.screenDefault }
         if !pictures.isEmpty { return L.picturesDefault }
         return t
     }
@@ -102,7 +100,6 @@ struct Attachments: Equatable {
     /// The request's fields: start's, steer's and continue's.
     var fields: [String: Any] {
         var f: [String: Any] = [:]
-        if screen { f["screen"] = true }
         if !pictures.isEmpty {
             f["images"] = pictures.map { ["mime": $0.mime, "data": $0.data.base64EncodedString()] }
         }
