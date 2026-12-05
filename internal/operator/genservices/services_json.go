@@ -30,9 +30,15 @@ type phoneService struct {
 	PricedModels []string     `json:"priced_models,omitempty"`
 }
 
+// phoneModel is a model a service suggests: Levels are the thinking levels
+// it offers, from none to the most, none when it does not reason
+// (standalone.AgentState.Levels); ContextWindow is in tokens, 0 when
+// unknown.
 type phoneModel struct {
-	ID   string `json:"id"`
-	Name string `json:"name,omitempty"`
+	ID            string             `json:"id"`
+	Name          string             `json:"name,omitempty"`
+	Levels        []ai.ThinkingLevel `json:"levels,omitempty"`
+	ContextWindow int                `json:"context_window,omitempty"`
 }
 
 type servicesFile struct {
@@ -51,7 +57,13 @@ func ServicesJSON() []byte {
 			p.API = providers.Anthropic
 		}
 		for _, m := range s.Models {
-			p.Models = append(p.Models, phoneModel{ID: m.ID, Name: m.Name})
+			pm := phoneModel{ID: m.ID, Name: m.Name}
+			r := providers.Normalize(ai.Model{Provider: s.ID, ID: m.ID, BaseURL: s.BaseURL})
+			if r.Reasoning {
+				pm.Levels = ai.SupportedThinkingLevels(r)
+			}
+			pm.ContextWindow = r.ContextWindow
+			p.Models = append(p.Models, pm)
 		}
 		f.Services = append(f.Services, p)
 	}

@@ -9,15 +9,41 @@
       "models": [
         {
           "id": "claude-opus-5-5",
-          "name": "Claude Opus 5.5"
+          "name": "Claude Opus 5.5",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
         },
         {
           "id": "claude-sonnet-5-5",
-          "name": "Claude Sonnet 5.5"
+          "name": "Claude Sonnet 5.5",
+          "levels": [
+            "off",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
         },
         {
           "id": "claude-haiku-5-5",
-          "name": "Claude Haiku 5.5"
+          "name": "Claude Haiku 5.5",
+          "levels": [
+            "off",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
@@ -37,15 +63,41 @@
       "models": [
         {
           "id": "gpt-5.6-terra",
-          "name": "GPT-5.6 Terra"
+          "name": "GPT-5.6 Terra",
+          "levels": [
+            "off",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 272000
         },
         {
           "id": "gpt-6.1-terra",
-          "name": "GPT-6.1 Terra"
+          "name": "GPT-6.1 Terra",
+          "levels": [
+            "off",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 272000
         },
         {
           "id": "gpt-6.1-sol",
-          "name": "GPT-6.1 Sol"
+          "name": "GPT-6.1 Sol",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 272000
         }
       ],
       "priced_models": [
@@ -64,7 +116,14 @@
       "base_url": "https://api.deepseek.com",
       "models": [
         {
-          "id": "deepseek-flash"
+          "id": "deepseek-flash",
+          "levels": [
+            "off",
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
@@ -80,11 +139,24 @@
       "models": [
         {
           "id": "gemini-4-hydrogen",
-          "name": "Gemini 4 Hydrogen"
+          "name": "Gemini 4 Hydrogen",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1048576
         },
         {
           "id": "gemini-4-carbon",
-          "name": "Gemini 4 Carbon"
+          "name": "Gemini 4 Carbon",
+          "levels": [
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 1048576
         }
       ],
       "priced_models": [
@@ -102,13 +174,31 @@
       "base_url": "https://api.moonshot.cn/v1",
       "models": [
         {
-          "id": "kimi-k3.1-pro"
+          "id": "kimi-k3.1-pro",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         },
         {
-          "id": "kimi-k3.1-pro-highspeed"
+          "id": "kimi-k3.1-pro-highspeed",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         },
         {
-          "id": "kimi-k3"
+          "id": "kimi-k3",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         }
       ],
       "priced_models": [
@@ -125,13 +215,31 @@
       "base_url": "https://api.moonshot.ai/v1",
       "models": [
         {
-          "id": "kimi-k3.1-pro"
+          "id": "kimi-k3.1-pro",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         },
         {
-          "id": "kimi-k3.1-pro-highspeed"
+          "id": "kimi-k3.1-pro-highspeed",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         },
         {
-          "id": "kimi-k3"
+          "id": "kimi-k3",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1048576
         }
       ],
       "priced_models": [
@@ -147,10 +255,25 @@
       "base_url": "https://openrouter.ai/api/v1",
       "models": [
         {
-          "id": "anthropic/claude-sonnet-5.5"
+          "id": "anthropic/claude-sonnet-5.5",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
         },
         {
-          "id": "google/gemini-4-hydrogen"
+          "id": "google/gemini-4-hydrogen",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1048576
         }
       ]
     },
@@ -162,7 +285,15 @@
       "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
       "models": [
         {
-          "id": "qwen3.7-plus"
+          "id": "qwen3.7-plus",
+          "levels": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
@@ -179,7 +310,15 @@
       "base_url": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
       "models": [
         {
-          "id": "qwen3.7-plus"
+          "id": "qwen3.7-plus",
+          "levels": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
@@ -227,7 +366,13 @@
       "base_url": "https://open.bigmodel.cn/api/paas/v4",
       "models": [
         {
-          "id": "glm-5.3-flash"
+          "id": "glm-5.3-flash",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1000000
         }
       ]
     },
@@ -239,7 +384,13 @@
       "base_url": "https://api.z.ai/api/paas/v4",
       "models": [
         {
-          "id": "glm-5.3-flash"
+          "id": "glm-5.3-flash",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
