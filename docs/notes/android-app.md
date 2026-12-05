@@ -222,6 +222,27 @@ Checked on the Android 17 emulator (arm64, debug build) with a scratch Messages 
 
 Since the review (2026-12-05), with a scratch Messages API that filled Claude Opus 5.5's window after Opened Settings and Opened Clock, then summarized (or failed to) before a third step: the summarized line and the failed line between Opened Clock and the next Opened Settings, on the task screen and in Activity; and, on the ended task, a switch to Claude Sonnet 5.5 with Settings' Anthropic address changed to a port nobody served, then Continue, whose request reached the fake at the task's address as `claude-sonnet-5-5`. Not checked: a real model and a real phone, `no_key`, `no_model` and `cannot_continue` on a switch (the sheet offers no service without a key, and a task that cannot go on shows no chip).
 
+### Pictures and the screen on every message
+
+Since 2026-12-05 every message to a task can carry pictures and the question about the current screen, after [standalone-phone.md](standalone-phone.md) ("Pictures and the screen on every message") and desktop Automan's composer (`ui/drafts.go`, `messageChips`): the box to steer a running task, Continue, and the new task box on the task screen.
+
+- **Attach** (`Attachments`): a clip before each box opens a sheet with Pictures (up to `operator.MaxImages`, 4) and Current screen, a toggle. Pictures show as thumbnails with a remove button above the box, the screen as a chip with its own. Pictures are read as the ask panel's shared pictures are (`Pictures.read`: at most 1568 px on the longer side, JPEG at quality 85, at most 5 MB). With pictures or the screen and no words, the words are desktop's: "Explain what the phone shows." with the screen, else "Explain what the pictures show." `steer`, `continue` and `start` take `screen` and `images` (`Steering.attach`).
+- **What went with a message** (`messageTags`): "N pictures" and "About the screen" tags on a waiting message and on the person's step (`images`, `screen` of `AgentState.pending[]` and `Task.steps[]`). Edit changes the words only, so the tags stay.
+- **Errors:** `empty` ("Write a message to send.") and `shared` (a picture that is no PNG, JPEG, GIF or WebP of 5 MB or less), under the box, in the ask panel's start too.
+- **Tests:** `SteeringTest` (sending with pictures or the screen and no words, the default words, the request's `screen` and `images`, the tags of waiting messages and steps, the new codes).
+
+Deviations:
+
+- The picker is the platform's `MediaStore.ACTION_PICK_IMAGES` (Android 13, or 11 and 12 with SdkExtensions R 2), else `ACTION_OPEN_DOCUMENT` for `image/*`: the app has no AndroidX, so no `PickMultipleVisualMedia`.
+- A message that asks about the screen leaves first, as the ask panel does: the task screen goes to the back (`moveTaskToBack`) and the call waits for it to stop (at most 2 s) and 400 ms more, so the core reads the app and not Automan. Not for a steer while the task runs on the background display, whose screen Automan does not cover. An error after leaving shows as a toast too.
+- Drafts' pictures and screen survive the screen being made anew (a turn, theme, language) but not the screen being closed, like their words.
+- Pictures with transparency are drawn on white before JPEG.
+- A steer refused because the task ended meanwhile moves its pictures and screen to Continue with its words.
+
+Checked on the Android 17 emulator (arm64, debug build) with `fakemodel -script loop` behind a scratch proxy that logged each request's image blocks and could hold the model's answers: a new task with two pictures, the screen and no words reaching the model as "Explain what the phone shows." with two `image/jpeg` blocks; a steer with a picture and the screen reaching it with Settings' screen (not Automan's) and the picture, waiting meanwhile with its tags; Edit keeping the tags; the step "You said" with its tags; Continue of an ended task with a picture; the drafts kept across a change of theme and language; the sheet, the thumbnails, the chip and the tags in light and dark and in English, Chinese and Japanese.
+
+Not checked: a real phone, so the photo picker of the makers, Android 11 and 12 with and without the SdkExtension, the fallback picker, the wait before reading the screen on a slow phone, and a steer on the background display; `empty` and `shared` (the app sends neither: it fills the words and sends JPEG). While the picker is open over a running task on the phone's own display, the agent acts on the picker; the core has no rule for that.
+
 ## Next
 
 ### Milestone 2: tasks on the phone, complete
