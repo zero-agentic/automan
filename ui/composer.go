@@ -193,7 +193,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 	attach := !blocked && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.skills || a.ask.attach || a.ask.meter {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {

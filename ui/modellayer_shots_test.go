@@ -28,7 +28,7 @@ var streamWords = map[string][3]string{
 }
 
 // TestModelScreenshots writes the box's model and reasoning menus, its
-// context meter, its tooltip and a new conversation's, a model refused as too small, a run's words, thinking
+// context meter, its tooltip, its details a click keeps open and a new conversation's, a model refused as too small, a run's words, thinking
 // and summaries, and a model's prices and capabilities in Settings ›
 // Providers, in each language and theme, to
 // the folder AUTOMAN_SCREENSHOTS names: thread-<state>-<theme>-<lang>.png.
@@ -75,6 +75,9 @@ func TestModelScreenshots(t *testing.T) {
 		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "context-full", false, false)
 		ps.hover(ta, "context-tip", locales.ComposerContext())
+		ta.ask.meter = true
+		ps.take(ta, "context-open", false, false)
+		ta.ask.meter = false
 		fp.mu.Lock()
 		fp.modelErr = operator.ErrTooLong
 		fp.mu.Unlock()

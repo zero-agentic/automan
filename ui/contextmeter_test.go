@@ -11,13 +11,22 @@ import (
 
 // The box shows how much of its model's window the conversation fills:
 // 0% before an answer, the share after one or about after a summary, the
-// tokens alone when the window is not known, and nothing when neither is.
+// tokens alone when the window is not known, and nothing when neither is;
+// a click keeps its details open.
 func TestContextMeter(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Ask Automan")
 	if b, ok := tt.AccessByRole(mg.RoleButton, "Context usage"); !ok || b.Description != "0 / 1,000,000 tokens" || !hasText(tt, "0%") {
 		t.Errorf("a new conversation's meter: %+v", b)
+	}
+	press(t, tt, "Context usage")
+	if !ta.ask.meter || !hasText(tt, "0 / 1,000,000 tokens") {
+		t.Errorf("a click shows no details: %q", tt.Texts())
+	}
+	press(t, tt, "Context usage")
+	if ta.ask.meter || hasText(tt, "0 / 1,000,000 tokens") {
+		t.Errorf("a second click leaves the details: %q", tt.Texts())
 	}
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)

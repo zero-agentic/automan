@@ -43,7 +43,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Switch the model in the middle of a conversation, also to another provider's, from the model menu under it: Automan uses it from its next step, and the thread shows where you switched. A model that cannot read the conversation is refused at once.
 - Choose how much the model thinks (Off, Low, Medium, High, and Extra high or Max where the model has them) beside the model in the box, each level with what it does; new conversations use the level you chose last, Medium at first.
 - The model menu shows whether each model reads pictures and reasons, how much it can read at once, and its prices.
-- A conversation shows how much of its model's context it fills, with the details when you point at it.
+- A conversation shows how much of its model's context it fills, with the details when you point at it or click it.
 - While a task runs you see Automan's words and thinking as the model writes them, and each step keeps the model's thinking folded under it, also after Automan restarts.
 - Long tasks no longer stop when they fill the model's context: Automan summarizes the earlier steps, keeping what was done on the phone and your own words, and carries on. The thread shows while it summarizes, and keeps a line with the tokens summarized and what the summary cost.
 - An answer that breaks off midway is asked for again.
