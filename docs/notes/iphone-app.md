@@ -198,6 +198,29 @@ Since 2026-11-13, after the Android app's (android-app.md, "Quick entries"):
 - **No "ask about this screen":** a task starts from Automan's own app, which is in front then, and opening the app from Shortcuts puts it in front too; there is no floating button over other apps on iOS.
 - **Checked:** the Simulator build (`ios/build.sh sim`), the App Intents metadata and both usage strings in the bundle, and the mic in the task box in the demo (`-automanDemo ready`, iOS 26.5 Simulator). Not checked: listening (the Simulator would use the Mac's microphone), the intent from Shortcuts, and both on a phone.
 
+## Model, reasoning, context and the answer being written
+
+Since 2026-12-05, on the core's contract in [standalone-phone.md](standalone-phone.md#the-screens-contract-model-thinking-context-and-the-answer-being-written) ([mobile-sync-plan.md](mobile-sync-plan.md) §2, M1–M4):
+
+- **Settings › AI model › Reasoning**: the default level, offering the levels `ModelServices.json` lists for the chosen model (`TaskSettings.levels`), Medium by default, none for a model without levels (a typed one). UserDefaults keeps the person's choice (`thinking`), which goes with `start` as `thinking`; each model shows it clamped to its levels (`Reasoning.clamp`, as `ai.ClampThinkingLevel`), so a change of model shows the clamped level and the choice comes back on a model that offers it, as on the desktop. The task box's model line adds the level.
+- **The task screen**, under the field for messages (`MessagesSection`, so while a task runs and once it ended while `continuable`): a chip with the task's model and `thinking_used` (`TaskModelChip`), and the context ring at its end (`ContextRing`). The chip opens `TaskModelSheet`: the task's `levels` from the state, then the models of every service with a key saved, of the task's own service, and of Settings' service when it needs no key; a choice sends `model` with that service's key from the Keychain and its saved address, or `thinking`. `too_long`, `no_key`, `no_model` and `cannot_continue` read in the person's language. `continue` already sent the key for `agent.key_name`, which follows the change.
+- **The ring**: the share of the window, amber from 80%, "about" when `estimated`, its numbers in a popover on a tap; nothing while `window` is 0 or `tokens` is 0.
+- **Under the steps** (`StreamRows`): a line per `compactions` entry (from how many tokens, then the cost when priced, else the tokens), a line when `compact_failed`, "Summarizing earlier steps…" while `compacting`, else `live`: the thinking folded in a Thinking line that opens on a tap, then the words with a green dot. Not in the Live Activity. A past task in Activity shows its summaries and a failed one the same way.
+- **Demo** (`-automanDemo`): `live`, `summarizing`, `summarized` and `summaryfailed`, with every running scenario carrying a context and levels. `-automanDemoOpen settings|model|thinking` opens Settings, the model sheet or the folded thinking at launch, and `-automanDemoPick <service>/<model>` picks a model in the sheet; the demo refuses a model whose window is smaller than the task's context with `too_long`, as the core does.
+
+Deviations:
+
+1. **No minimal.** Both menus leave out `minimal`, as the desktop's reasoning menu does (`ui/composerreason.go`).
+2. **Where the summary lines go.** The steps carry no time (`ms` is how long a step took) and a compaction names no step, so the lines follow the last step instead of standing where the summary was written.
+3. **Which services the sheet offers.** Those with a key saved, plus the task's own and Settings' service when it needs no key: offering every key-optional service (each local server) would fill the sheet with servers the person never set up.
+4. **The ring shows its share** beside it, since a phone has no tooltip; the full numbers are in the popover.
+5. **No XCTest target.** The app has none, and a test target in `project.yml` would need `ios/build.sh kit` to copy its sources, outside this change. The decoding of a state with every new field (and one with none of them) and the clamping (up, down, no levels, an unknown level, the menu without minimal) were checked once with `swiftc` against `Shared/Model.swift` and the `Reasoning` of `App/TaskSettings.swift`, not committed.
+6. **ios/README.md** still lists the older demo scenarios: this change kept to `ios/app` and these notes.
+
+Checked: `ios/build.sh sim` and the string catalog (every new string in English, Chinese and Japanese, `xcstringstool sync` adding nothing more), and the demo on an iOS 27.2 Simulator in light and dark, English, Chinese and Japanese: Settings with Opus (Medium) and DeepSeek (Medium clamped to High), the sheet while running, the sheet refusing a model with `too_long`, the sheet after switching an ended task to DeepSeek (its four levels, High), the folded and the open thinking with the words, Summarizing with the ring amber at 86%, the summarized line with "about 21%", the failed summary at 92%, and the chip on the ended task. The open menu of Settings' Reasoning was not shot: the Simulator here has no window to tap. The core's c-archive for phones is 37,949,184 bytes, 35,248 more than at `ee52b0c9` (37,913,936).
+
+Not checked: a real core (the Simulator runs none) and a real phone: the pace of `live` through `wait` and the tunnel's app messages, the Notifier in the extension waking with each `live` change (at most every 200 ms), and whether the list's redraws keep up.
+
 ## Follow-ups
 
 - **Agents on a computer know Automan's app only by its id**: `app.automan.iphone…` and `automan.<team id>…`. A build under any other `AUTOMAN_BUNDLE_ID` is guarded on the phone, where the guard learns the app's id, but agents on a computer could open it. [ios/README.md](../../ios/README.md) asks builders for `automan.<team id>`; once desktop Automan builds the app, it uses that shape anyway.
