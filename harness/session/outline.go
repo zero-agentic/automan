@@ -34,6 +34,8 @@ type Outline struct {
 	// Calls are the model's tool calls that have a result, in the order of
 	// their results.
 	Calls []Call
+	// App are the changes of the app's own state (TypeApp), in order.
+	App []json.RawMessage `json:",omitempty"`
 }
 
 // Call is a tool call of the model's and its result.
@@ -222,6 +224,8 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 			queue.queued(e)
 		case TypeUnqueued:
 			queue.done(e.IDs...)
+		case TypeApp:
+			o.App = append(o.App, e.Details)
 		case TypeEnd:
 			cur.Ended, cur.End, cur.Summary, cur.Met = e.At, e.End, e.Summary, e.Met
 		}

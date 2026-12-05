@@ -66,6 +66,11 @@ type Config struct {
 	// the next send; if the Run ends first they wait for the next Run. Nil
 	// is none.
 	AfterTool func(ctx context.Context, c ai.ToolCall, r *Result) []Message
+	// BeforeSend runs as each send is composed, and returns messages
+	// (KindCustom when they name no kind) that join it: they are added to
+	// the log after the unsent tail, and are the send's parts after it and
+	// before the messages of Steer. Nil is none.
+	BeforeSend func(ctx context.Context) []Message
 	// FinishTurn runs when the model's turn has no calls and nothing waits
 	// in Steer. See Run, step 8. Nil is Decision{}.
 	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) Decision

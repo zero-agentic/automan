@@ -31,6 +31,9 @@ const (
 	// TypeUsage is what requests used that no other entry keeps: a summary
 	// that was not applied.
 	TypeUsage = "usage"
+	// TypeApp is a change of the app's own state of the conversation, its
+	// Details; the model never reads it.
+	TypeApp = "app"
 )
 
 // Picture is a picture the person shared, kept as a file next to the
@@ -126,7 +129,8 @@ type Entry struct {
 	// Model and Usage those of its requests; the wire keeps the messages
 	// from FirstKept on (agent.ApplyCompaction). TokensBefore is the
 	// context it summarized, Reason why (agent.CompactReason), Details the
-	// app's own data.
+	// app's own data. Details are also those of a message of the app's own
+	// kind (agent.Message.Details), and TypeApp's change.
 	FirstKept    string          `json:"first_kept,omitempty"`
 	TokensBefore int64           `json:"tokens_before,omitempty"`
 	Reason       string          `json:"reason,omitempty"`
@@ -154,7 +158,7 @@ func MessageEntry(m agent.Message) Entry {
 		tr, _ := m.Message.(ai.ToolResultMessage)
 		e.Text, e.CallID, e.Tool, e.Error, e.Screens = tr.Text(), tr.ToolCallID, tr.ToolName, tr.IsError, len(tr.Images())
 	default:
-		e.Text, e.From, e.Quotes = m.Text(), m.From, m.Quotes
+		e.Text, e.From, e.Quotes, e.Details = m.Text(), m.From, m.Quotes, m.Details
 		for _, im := range m.Images() {
 			if len(im.Data) > 0 {
 				e.Pictures = append(e.Pictures, im)
@@ -163,6 +167,9 @@ func MessageEntry(m agent.Message) Entry {
 	}
 	return e
 }
+
+// AppEntry is a change of the app's own state of the conversation.
+func AppEntry(details json.RawMessage) Entry { return Entry{Type: TypeApp, Details: details} }
 
 // SendEntry is the entry of agent.TurnStart.
 func SendEntry(id string, parts []string) Entry {
@@ -270,6 +277,10 @@ func (e Entry) check() error {
 	case TypeUsage:
 		if e.Usage == nil {
 			return errors.New("transcript: a usage entry needs its usage")
+		}
+	case TypeApp:
+		if len(e.Details) == 0 {
+			return errors.New("transcript: an app entry needs its details")
 		}
 	default:
 		return fmt.Errorf("transcript: unknown type %q", e.Type)

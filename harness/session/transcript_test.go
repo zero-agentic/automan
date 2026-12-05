@@ -834,14 +834,26 @@ const (
 
 // A kind of the app's own reads back as the app wrote it, as text the model
 // reads.
+// A message of the app's kind keeps its details, and the app's changes of
+// its state come back in order.
 func TestAppKind(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	appendAll(t, tr, Entry{Type: TypeMessage, Kind: "app_note", ID: "m1", Text: "a note"}, Entry{Type: TypeSend, ID: "m1", Parts: []string{"m1"}})
+	note := user("m1", "app_note", "a note")
+	note.Details = json.RawMessage(`{"n":1}`)
+	appendAll(t, tr, AppEntry(json.RawMessage(`{"n":0}`)), MessageEntry(note), Entry{Type: TypeSend, ID: "m1", Parts: []string{"m1"}},
+		AppEntry(json.RawMessage(`{"n":2}`)))
 	l, err := Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := l.Snapshot.Messages; len(m) != 1 || m[0].Kind != "app_note" || m[0].Text() != "a note" {
+	if m := l.Snapshot.Messages; len(m) != 1 || m[0].Kind != "app_note" || m[0].Text() != "a note" || string(m[0].Details) != `{"n":1}` {
 		t.Fatalf("messages: %+v", m)
+	}
+	o, err := ReadOutline(tr.Path(), func(m ai.Model) ai.Model { return m })
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(o.App) != 2 || string(o.App[0]) != `{"n":0}` || string(o.App[1]) != `{"n":2}` {
+		t.Errorf("app changes: %s", o.App)
 	}
 }

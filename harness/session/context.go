@@ -234,7 +234,7 @@ func messageOf(e Entry) (agent.Message, error) {
 	case agent.KindToolResult:
 		m.Message = ai.ToolResult(e.CallID, e.Tool, e.Text, e.Error)
 	default:
-		m.Message = ai.UserText(e.Text)
+		m.Message, m.Details = ai.UserText(e.Text), e.Details
 	}
 	return m, nil
 }

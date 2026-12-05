@@ -114,8 +114,9 @@ type StretchHooks struct {
 	// Open gives the message the stretch begins with, after the file was
 	// made. An End other than Running ends the stretch.
 	Open func(ctx context.Context) (agent.Message, End, string)
-	// AfterTool and FinishTurn are the agent's (agent.Config).
+	// AfterTool, BeforeSend and FinishTurn are the agent's (agent.Config).
 	AfterTool  func(ctx context.Context, c ai.ToolCall, r *agent.Result) []agent.Message
+	BeforeSend func(ctx context.Context) []agent.Message
 	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) agent.Decision
 	// On is told the agent's events, after the file and the status.
 	On func(e agent.Event)
@@ -167,6 +168,9 @@ type AgentSession[A any] struct {
 	session string
 	path    string
 	tr      *session.Transcript
+	// unfiled are the changes of Record made before the file, which it
+	// gets once it is made.
+	unfiled []session.Entry
 	// streaming is the answer that streams in, if any; streamedAt is when
 	// Streamed was last called, due the call it waits for.
 	streaming  *ai.AssistantMessage
@@ -539,6 +543,7 @@ func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh S
 		Stream:     s.o.Stream,
 		Compose:    s.o.Compose,
 		AfterTool:  sh.AfterTool,
+		BeforeSend: sh.BeforeSend,
 		FinishTurn: sh.FinishTurn,
 		Compact:    s.compact,
 	}

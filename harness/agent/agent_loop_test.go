@@ -476,12 +476,21 @@ func TestGuidesAfterAnEndedRunGoWithTheNextRun(t *testing.T) {
 func TestComposeOrder(t *testing.T) {
 	var parts [][]string
 	var ids []string
+	var before string
 	s := newScript(call(cl("1", "a")), say("done"), say("ok"))
 	a := newAgent(s, Config{
 		Tools:  []Tool{tool("a", nil)},
 		Limits: Limits{Steps: 1},
 		AfterTool: func(context.Context, ai.ToolCall, *Result) []Message {
 			return []Message{{Kind: kindGuide, Message: ai.UserText("guide")}, {Kind: kindNote, Message: ai.UserText("note")}}
+		},
+		BeforeSend: func(context.Context) []Message {
+			if before == "" {
+				return nil
+			}
+			m := Message{Message: ai.UserText(before)}
+			before = ""
+			return []Message{m}
 		},
 		Compose: func(ps []Message) ai.UserMessage {
 			var ks []string
@@ -502,10 +511,10 @@ func TestComposeOrder(t *testing.T) {
 	if said.ID != "m6" || said.Kind != KindSaid || said.At.IsZero() {
 		t.Errorf("Steer = %+v", said)
 	}
-	a.cfg.Limits = Limits{}
+	a.cfg.Limits, before = Limits{}, "changed"
 	a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("resume")})
 	equal(t, "first send", parts[0], []string{"task:go"})
-	equal(t, "second send", parts[1], []string{"resume:resume", "guide:guide", "note:note", "said:hello"})
+	equal(t, "second send", parts[1], []string{"resume:resume", "guide:guide", "note:note", "custom:changed", "said:hello"})
 	for _, e := range ev.events() {
 		if ts, ok := e.(TurnStart); ok {
 			ids = append(ids, ts.ID)

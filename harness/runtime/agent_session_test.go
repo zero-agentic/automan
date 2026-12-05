@@ -2,6 +2,7 @@ package runtime
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -595,5 +596,39 @@ func TestEndInterrupted(t *testing.T) {
 	}
 	if st := r.Status(); st.End != Interrupted || !st.Continuable {
 		t.Fatalf("status = %+v", st)
+	}
+}
+
+// The app's changes of its state reach the file in order: one made before
+// the file once it is made, one while a stretch runs and one after it ended.
+func TestRecord(t *testing.T) {
+	first := make(chan struct{})
+	m := newModel(after(first, call("c1", "note")), call("c2", "finish"))
+	s := New(t.Context(), options(t, m), request(), (&fake{ref: "r1"}).hooks(), app{})
+	record := func(n string) {
+		t.Helper()
+		if err := s.Record(json.RawMessage(`{"n":` + n + `}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record("1")
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, func() bool { return len(m.sent()) == 1 })
+	record("2")
+	close(first)
+	ended(t, s)
+	record("3")
+	o, err := session.ReadOutline(s.Path(), asIs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, d := range o.App {
+		got = append(got, string(d))
+	}
+	if want := []string{`{"n":1}`, `{"n":2}`, `{"n":3}`}; !slices.Equal(got, want) {
+		t.Errorf("app changes %q, want %q", got, want)
 	}
 }

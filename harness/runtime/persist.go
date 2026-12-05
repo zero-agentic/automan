@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"encoding/json"
 	"log"
 	"path/filepath"
 	"reflect"
@@ -77,6 +78,29 @@ func (s *AgentSession[A]) create(ref string) {
 	for _, m := range s.early {
 		s.writeLocked(session.QueuedEntry(m))
 	}
+	for _, e := range s.unfiled {
+		s.writeLocked(e)
+	}
+	s.unfiled = nil
+}
+
+// Record writes a change of the app's own state of the conversation to its
+// file (session.AppEntry), as SetThinking writes the level: Restore gives
+// the changes back (session.Outline.App). A conversation whose file is not
+// made yet writes it once it is.
+func (s *AgentSession[A]) Record(details json.RawMessage) error {
+	return s.whenFree(func() error {
+		if s.fileBusyLocked() {
+			return ErrBusy
+		}
+		e := session.AppEntry(details)
+		e.At = time.Now()
+		if s.path == "" && s.o.Dir != "" {
+			s.unfiled = append(s.unfiled, e)
+			return nil
+		}
+		return s.writeChangeLocked(e)
+	})
 }
 
 // reopen opens the file of a conversation that goes on to append to it, and
