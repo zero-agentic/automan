@@ -118,7 +118,7 @@ func TestFailedCompactionCounts(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := ended(t, s)
-	if st.End != Done || len(st.Compactions) != 0 || st.CompactFailed == "" {
+	if st.End != Done || len(st.Compactions) != 0 || st.CompactFailed == "" || st.CompactFailedAt.IsZero() {
 		t.Fatalf("status %+v", st)
 	}
 	if want := int64(1_300 + 70_000 + 7*10); st.Tokens != want {

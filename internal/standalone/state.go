@@ -1,6 +1,7 @@
 package standalone
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -59,7 +60,10 @@ type AgentState struct {
 	// Service is the task's model service (providers.Services), and KeyName
 	// the name its key is saved under (providers.KeyName): the key continue
 	// needs. KeyOptional says the service needs none (a local server).
+	// BaseURL is the address the task's requests go to; empty is the
+	// service's own.
 	Service     string  `json:"service,omitempty"`
+	BaseURL     string  `json:"base_url,omitempty"`
 	KeyName     string  `json:"key_name,omitempty"`
 	KeyOptional bool    `json:"key_optional,omitempty"`
 	Running     bool    `json:"running"`
@@ -104,10 +108,10 @@ type AgentState struct {
 	Context ContextState `json:"context"`
 	// Compacting is the summary of the earlier steps being written;
 	// Compactions are the summaries written, oldest first. CompactFailed
-	// says the last one failed and the task went on without it.
-	Compacting    *CompactingState  `json:"compacting,omitempty"`
-	Compactions   []CompactionState `json:"compactions,omitempty"`
-	CompactFailed bool              `json:"compact_failed,omitempty"`
+	// is the last one when it failed and the task went on without it.
+	Compacting    *CompactingState    `json:"compacting,omitempty"`
+	Compactions   []CompactionState   `json:"compactions,omitempty"`
+	CompactFailed *CompactFailedState `json:"compact_failed,omitempty"`
 	// Live is the answer the model is writing, while it writes one.
 	Live *LiveState `json:"live,omitempty"`
 }
@@ -127,15 +131,43 @@ type CompactingState struct {
 	StartedMS int64  `json:"started_ms"`
 }
 
-// CompactionState is a summary written: when, why (as CompactingState),
-// the context it summarized, and what its requests cost (US dollars when
-// AgentState.Priced) and used.
+// CompactionState is a summary written: when, where among the task's
+// steps (Step), why (as CompactingState), the context it summarized, and
+// what its requests cost (US dollars when AgentState.Priced) and used.
 type CompactionState struct {
 	MS           int64   `json:"ms"`
+	Step         int     `json:"step"`
 	Reason       string  `json:"reason"`
 	TokensBefore int64   `json:"tokens_before"`
 	Cost         float64 `json:"cost"`
 	Tokens       int64   `json:"tokens"`
+}
+
+// CompactFailedState is a summary that failed: when, and where among the
+// task's steps (Step).
+type CompactFailedState struct {
+	MS   int64 `json:"ms"`
+	Step int   `json:"step"`
+}
+
+// placeSummaries sets each summary's Step: the index in steps of the first
+// step that started once it was written, len(steps) when none did.
+func placeSummaries(a *AgentState, steps []gateway.StepView) {
+	at := func(ms int64) int {
+		for i, s := range steps {
+			if s.At.UnixMilli() >= ms {
+				return i
+			}
+		}
+		return len(steps)
+	}
+	a.Compactions = slices.Clone(a.Compactions)
+	for i := range a.Compactions {
+		a.Compactions[i].Step = at(a.Compactions[i].MS)
+	}
+	if f := a.CompactFailed; f != nil {
+		a.CompactFailed = &CompactFailedState{MS: f.MS, Step: at(f.MS)}
+	}
 }
 
 // LiveState is the answer being written, as far as it came: its words and
@@ -231,6 +263,7 @@ func (c *Core) State() State {
 		}
 	}
 	if task != nil {
+		placeSummaries(st.Agent, task.Steps)
 		st.Task = &TaskState{ID: task.ID, Title: task.Title, State: string(task.State), Steps: stepsOf(*task)}
 	}
 	st.Needs = []Need{}
@@ -252,7 +285,7 @@ func (c *Core) State() State {
 
 func (c *Core) agentState(s operator.Status) *AgentState {
 	cfg := s.Config.Normalize()
-	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, KeyName: cfg.KeyName(),
+	a := &AgentState{Task: s.Task, Model: s.Config.Model, Service: cfg.Provider, BaseURL: s.Config.BaseURL, KeyName: cfg.KeyName(),
 		KeyOptional: cfg.KeyOptional(), Running: s.Running(), End: string(s.End),
 		Summary: s.Summary, Steps: s.Steps, Cost: s.Cost, Tokens: s.Tokens,
 		Seconds: int64(s.Elapsed(time.Now()).Seconds()), Priced: s.Priced,
@@ -280,7 +313,9 @@ func (c *Core) agentState(s operator.Status) *AgentState {
 		a.Compactions = append(a.Compactions, CompactionState{MS: x.At.UnixMilli(), Reason: string(x.Reason),
 			TokensBefore: x.TokensBefore, Cost: x.Cost, Tokens: x.Tokens})
 	}
-	a.CompactFailed = s.CompactFailed != ""
+	if s.CompactFailed != "" {
+		a.CompactFailed = &CompactFailedState{MS: s.CompactFailedAt.UnixMilli()}
+	}
 	if s.Running() && s.Compacting == nil {
 		a.Live = c.live(s.ID)
 	}

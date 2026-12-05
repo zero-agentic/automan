@@ -142,6 +142,9 @@ func pastTask(v gateway.TaskView, runs map[string]runRecord, steps bool) PastTas
 	}
 	if steps {
 		p.Steps = stepsOf(v)
+		if p.Agent != nil {
+			placeSummaries(p.Agent, v.Steps)
+		}
 	}
 	return p
 }

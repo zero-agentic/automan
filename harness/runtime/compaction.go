@@ -66,7 +66,7 @@ func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (
 		return nil, nil
 	}
 	s.Update(func(st *Status[A]) {
-		st.Compacting, st.CompactFailed = &Compacting{Reason: r.Reason, Started: time.Now()}, ""
+		st.Compacting, st.CompactFailed, st.CompactFailedAt = &Compacting{Reason: r.Reason, Started: time.Now()}, "", time.Time{}
 	})
 	c, err := compaction.Compact(ctx, p, r.Model, s.o.Stream, r.Options, hooks)
 	if err == nil {
@@ -90,7 +90,7 @@ func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (
 			st.Cost += cost
 		}
 		if err != nil && ctx.Err() == nil {
-			st.CompactFailed = err.Error()
+			st.CompactFailed, st.CompactFailedAt = err.Error(), now
 		}
 	})
 	return &c, err

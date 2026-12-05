@@ -213,7 +213,7 @@ func TestLiveAnswerAndCompaction(t *testing.T) {
 	close(summarize)
 	<-finishing
 	st = sub.until("summarized", func(s State) bool { return s.Agent != nil && len(s.Agent.Compactions) == 1 })
-	if a := st.Agent; a.Compacting != nil || !a.Context.Estimated || a.Context.Tokens >= 985_010 || a.CompactFailed {
+	if a := st.Agent; a.Compacting != nil || !a.Context.Estimated || a.Context.Tokens >= 985_010 || a.CompactFailed != nil {
 		t.Fatalf("after the summary: %+v", a)
 	}
 	close(finishIt)
@@ -222,13 +222,14 @@ func TestLiveAnswerAndCompaction(t *testing.T) {
 	if a.End != "done" || a.Context != (ContextState{Tokens: 110, Window: 1_000_000}) || a.Live != nil {
 		t.Fatalf("the end: %+v", a)
 	}
-	if x := a.Compactions[0]; x.Reason != "threshold" || x.TokensBefore < 985_000 || x.Tokens != 1_244 || x.Cost != 0 ||
+	if x := a.Compactions[0]; len(st.Task.Steps) != 2 || x.Step != 1 || x.Reason != "threshold" || x.TokensBefore < 985_000 || x.Tokens != 1_244 || x.Cost != 0 ||
 		x.MS < time.Now().Add(-time.Minute).UnixMilli() {
 		t.Fatalf("summary: %+v", x)
 	}
 }
 
-// A summary that fails leaves the task going without it, and says so.
+// A summary that fails leaves the task going without it, and says so where
+// it failed among the steps, in the history too.
 func TestCompactFailed(t *testing.T) {
 	h := newHarness(t, withModels)
 	steps := append([]func(http.ResponseWriter, *http.Request){observe("t1")}, fillsTheWindow()...)
@@ -243,9 +244,15 @@ func TestCompactFailed(t *testing.T) {
 		t.Fatalf("start: %+v", r)
 	}
 	st := sub.until("the end", func(s State) bool { return s.Agent != nil && !s.Agent.Running })
-	if a := st.Agent; a.End != "done" || !a.CompactFailed || len(a.Compactions) != 0 {
-		t.Fatalf("agent: %+v", a)
+	if a := st.Agent; a.End != "done" || a.CompactFailed == nil || a.CompactFailed.Step != 1 || len(st.Task.Steps) != 2 ||
+		len(a.Compactions) != 0 {
+		t.Fatalf("agent: %+v, steps: %+v", a, st.Task.Steps)
 	}
+	eventually(t, "the history in the same place", func() bool {
+		r := ctl.do(map[string]any{"cmd": "history", "id": st.Task.ID})
+		return r.OK && len(r.History) == 1 && r.History[0].Agent != nil && r.History[0].Agent.CompactFailed != nil &&
+			r.History[0].Agent.CompactFailed.Step == 1 && len(r.History[0].Steps) == 2
+	})
 }
 
 // The person changes the task's model, to another service's with its key,
@@ -308,7 +315,7 @@ func TestModelAndThinkingCommands(t *testing.T) {
 		t.Fatalf("model: %+v", r)
 	}
 	st = sub.until("the model", func(s State) bool { return s.Agent != nil && s.Agent.Service == "deepseek" })
-	if a := st.Agent; a.Model != "ds-test" || a.KeyName != "deepseek" || len(a.Levels) != 0 ||
+	if a := st.Agent; a.Model != "ds-test" || a.BaseURL != h.url || a.KeyName != "deepseek" || len(a.Levels) != 0 ||
 		a.Thinking != ai.ThinkingMax || a.ThinkingUsed != ai.ThinkingOff {
 		t.Fatalf("after the switch: %+v", a)
 	}

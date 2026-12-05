@@ -72,10 +72,11 @@ type Status[A any] struct {
 	// Compacting is the summary being written, nil when none is;
 	// Compactions are the summaries of the conversation, oldest first.
 	// CompactFailed says why the last summary failed, empty when it did
-	// not.
-	Compacting    *Compacting
-	Compactions   []Compaction
-	CompactFailed string
+	// not, and CompactFailedAt when.
+	Compacting      *Compacting
+	Compactions     []Compaction
+	CompactFailed   string
+	CompactFailedAt time.Time
 	// Priced says the model's prices are known.
 	Priced  bool
 	Started time.Time

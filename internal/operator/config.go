@@ -133,15 +133,16 @@ type Status struct {
 	// Compacting is the summary of the start of the conversation being
 	// written, nil when none is; Compactions are the summaries, oldest
 	// first; CompactFailed says why the last one failed, empty when it did
-	// not.
-	Compacting    *runtime.Compacting
-	Compactions   []runtime.Compaction
-	CompactFailed string
-	Started       time.Time
-	Ended         time.Time // zero while it runs
-	End           runtime.End
-	Summary       string
-	Steps         int
+	// not, and CompactFailedAt when.
+	Compacting      *runtime.Compacting
+	Compactions     []runtime.Compaction
+	CompactFailed   string
+	CompactFailedAt time.Time
+	Started         time.Time
+	Ended           time.Time // zero while it runs
+	End             runtime.End
+	Summary         string
+	Steps           int
 	// Cost is in US dollars, each request priced with the model it went
 	// to; one whose prices are unknown adds nothing. Tokens counts every
 	// token sent and received.

@@ -590,11 +590,13 @@ Added on 2026-12-05 for the apps' task screens ([mobile-sync-plan.md](mobile-syn
 | `levels` | [string] | when the model reasons | The levels the task's model offers, from none to the most, in the order above. Absent for a model that does not reason: offer no level then. |
 | `context` | object | always | `{"tokens": int, "window": int, "estimated": bool}`. `tokens` is how much of the model's window the task fills, `window` the model's window in tokens (0: unknown, show no ring). `estimated` is true right after a summary, until the next answer tells the real size: say "about". |
 | `compacting` | object | while a summary is written | `{"reason": string, "started_ms": int}`. `reason` is `threshold` (the window filled), `overflow` (the model could not read the task) or `manual`; `started_ms` is Unix milliseconds. |
-| `compactions` | [object] | once a summary was written | Oldest first: `{"ms": int, "reason": string, "tokens_before": int, "cost": float, "tokens": int}`. `ms` is when it was written (Unix milliseconds), `reason` as above, `tokens_before` the context it summarized, `cost` what its requests cost in US dollars when `agent.priced` (else 0), `tokens` what they used. |
-| `compact_failed` | bool | when true | The last summary failed and the task went on without it. The screens say so in their own words. |
+| `compactions` | [object] | once a summary was written | Oldest first: `{"ms": int, "step": int, "reason": string, "tokens_before": int, "cost": float, "tokens": int}`. `ms` is when it was written (Unix milliseconds), `step` where it goes among `task.steps` (below), `reason` as above, `tokens_before` the context it summarized, `cost` what its requests cost in US dollars when `agent.priced` (else 0), `tokens` what they used. |
+| `compact_failed` | object | when the last summary failed | `{"ms": int, "step": int}`: when it failed and where among `task.steps`. The task went on without it; the screens say so in their own words. |
 | `live` | object | while words or thinking of an answer stream in | `{"text": string, "thinking": string}`, each omitted when empty: the answer as far as it came, each part trimmed and parts apart by a blank line, thinking that the service hides left out, and a row's secret values taken out as on the desktop (`operator.Runner.Streaming`). Absent while a summary is written, before the first word or thought, once the answer ended and while no task runs. |
 
-`service`, `model`, `key_name` and `key_optional` follow a change of the model. The history's past tasks (`history`) carry the same fields as the task screen showed them when the task ended, without `live`.
+`step` is the index in `task.steps` of the first step that started once the summary was written (or failed), the number of steps when none did: the line goes before that step. Lines with the same `step` go oldest first. The history's past tasks (`history` with an `id`) place them among their own steps the same way.
+
+`service`, `base_url`, `model`, `key_name` and `key_optional` follow a change of the model. `base_url` is the address the task's requests go to, absent for the service's own: a switch to another model of the task's service sends it back. The history's past tasks (`history`) carry the same fields as the task screen showed them when the task ended, without `live`.
 
 ### Commands
 
@@ -605,7 +607,7 @@ Added on 2026-12-05 for the apps' task screens ([mobile-sync-plan.md](mobile-syn
 
 - **When.** Both work while the task runs, and once it ended while `agent.continuable` is true, before `continue`. While it runs, the next request goes to the new model or level; once it ended, `continue` goes on with them.
 - **`model`'s fields** are `start`'s. `service` empty is Anthropic, `model` empty is the service's first, `base_url` empty is the service's own. The model may be another service's (another key): send that service's key in `key`, as `start` and `continue` do. A key-optional service (a local server) may send none.
-- **The key.** The core holds it as it holds the key `start` sent: in memory, and no longer than the task runs. A `model` after the task ended keeps no key in the core, so `continue` sends the key of the service the task now uses (`agent.key_name`), as before.
+- **The key.** The core holds it as it holds the key `start` sent: in memory, and no longer than the task runs. A `model` after the task ended keeps no key, so `continue` sends the key of the service the task now uses (`agent.key_name`), as before. The harness drops the key as each stretch ends (`runtime.AgentSession`), so no key outlives the task anywhere in the core.
 - **The level** names the person's choice. Send it as `thinking` with `start` too. The core clamps it to each model; `thinking` and `thinking_used` say what was chosen and what is used. The level stays when the model changes, so a model that offers it gets it again.
 - Choosing the model or level the task has changes nothing and succeeds.
 - **Before a task.** `ModelServices.json` (iOS) and `model_services.json` (Android) carry, for each model a service suggests, `"levels"` (the same list as `agent.levels`, absent when the model does not reason) and `"context_window"` (tokens, absent when unknown). Models the person types in (the custom services) are not listed, so nothing is known of them before a task; once it runs, its state says.
@@ -617,7 +619,7 @@ Added on 2026-12-05 for the apps' task screens ([mobile-sync-plan.md](mobile-syn
 
 ### Tests
 
-`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key, the clamped level, `too_long`, the key after the task). `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files.
+`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key and address, the clamped level, `too_long`, the key after the task), and where a summary and a failed one stand among the steps, in the history too. `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files.
 
 ## The agent loop
 
