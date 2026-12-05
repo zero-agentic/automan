@@ -27,19 +27,28 @@ object AgentState {
         strings(agent.optJSONArray("levels")),
     )
 
-    /** The context ring: how full the window is, in percent; about says it is an estimate. */
+    /**
+     * The context meter: how full the window is, in percent, of how many
+     * tokens; about says the count is an estimate (after a summary), and
+     * neither is said before the first answer (no tokens).
+     */
     data class Ring(val percent: Int, val tokens: Long, val window: Long, val about: Boolean) {
         /** From this share the ring is amber (ui/contextmeter.go, meterWarn). */
         val warn: Boolean get() = percent >= WARN
     }
 
-    /** The ring, or null before an answer told the size, or when the window is unknown. */
-    fun ring(agent: JSONObject?): Ring? {
-        val c = agent?.optJSONObject("context") ?: return null
-        val tokens = c.optLong("tokens")
-        val window = c.optLong("window")
-        if (tokens <= 0 || window <= 0) return null
-        return Ring((minOf(100L, tokens * 100 / window)).toInt(), tokens, window, c.optBoolean("estimated"))
+    /**
+     * The meter of agent's task, or of a new task (agent null), as desktop
+     * Automan's (contextMeter): the window is the state's, else the
+     * model's (window); 0% before the first answer; null while nobody knows
+     * the window.
+     */
+    fun ring(agent: JSONObject?, window: Long = 0): Ring? {
+        val c = agent?.optJSONObject("context")
+        val tokens = maxOf(0L, c?.optLong("tokens") ?: 0)
+        val w = c?.optLong("window")?.takeIf { it > 0 } ?: window
+        if (w <= 0) return null
+        return Ring((minOf(100L, tokens * 100 / w)).toInt(), tokens, w, tokens > 0 && c?.optBoolean("estimated") == true)
     }
 
     /** A summary of the task's earlier steps (CompactionState): it goes before the step at index step. */

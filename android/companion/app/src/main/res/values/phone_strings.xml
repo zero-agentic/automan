@@ -51,14 +51,12 @@
 
     <!-- The task screen: the person's messages to Automan while a task runs
          (steer), and going on with a task that ended (continue). -->
-    <string name="phone_steer_label">Message for Automan</string>
     <string name="phone_steer_hint">Add or change instructions…</string>
     <string name="phone_steer_send">Send</string>
     <string name="phone_steer_pending">Automan reads this at its next step</string>
     <string name="phone_steer_edit">Edit</string>
     <string name="phone_steer_withdraw">Withdraw</string>
     <string name="phone_steer_read">Automan has already read it.</string>
-    <string name="phone_continue_label">Next message for Automan</string>
     <string name="phone_continue_hint">Tell Automan what to do next…</string>
     <string name="phone_continue">Continue</string>
     <string name="phone_steer_failed">Couldn\'t send: %1$s</string>
@@ -546,25 +544,30 @@
     <string name="phone_reason_high">High</string>
     <string name="phone_reason_xhigh">Extra high</string>
     <string name="phone_reason_max">Max</string>
-    <!-- Short, on the task's model chip. -->
-    <string name="phone_reason_off_short">Off</string>
-    <string name="phone_reason_minimal_short">Min</string>
-    <string name="phone_reason_low_short">Low</string>
-    <string name="phone_reason_medium_short">Med</string>
-    <string name="phone_reason_high_short">High</string>
-    <string name="phone_reason_xhigh_short">XHigh</string>
-    <string name="phone_reason_max_short">Max</string>
     <string name="phone_switch_failed">Couldn\'t switch to %1$s: %2$s</string>
     <string name="phone_switch_too_long">the task is too long for it to read, even to summarize</string>
     <string name="phone_reason_failed">Couldn\'t change the reasoning: %1$s</string>
-    <string name="phone_context">Context %1$d%%: %2$s of %3$s tokens</string>
-    <string name="phone_context_about">Context about %1$d%%: about %2$s of %3$s tokens</string>
     <string name="phone_context_percent">%1$d%%</string>
-    <string name="phone_context_percent_about">about %1$d%%</string>
     <string name="phone_thinking">Thinking</string>
     <string name="phone_compacting">Summarizing earlier steps…</string>
     <string name="phone_compacted">Earlier steps summarized</string>
     <string name="phone_compacted_from">from %1$s tokens</string>
     <string name="phone_compact_failed">Couldn\'t summarize the earlier steps</string>
     <string name="phone_cannot_continue">This task has ended and can\'t go on.</string>
+
+    <!-- The task screen's message box (desktop: ui/composer.go,
+         ui/composerreason.go, ui/contextmeter.go). -->
+    <string name="phone_new_task">New task</string>
+    <string name="phone_continue_task">Continue: %1$s</string>
+    <string name="phone_reasoning_about">Adjust the reasoning strength of models that support extended thinking.</string>
+    <string name="phone_reason_off_about">Answers without extended thinking</string>
+    <string name="phone_reason_low_about">Quick answers, minimal reasoning</string>
+    <string name="phone_reason_medium_about">Balances speed and depth of reasoning</string>
+    <string name="phone_reason_high_about">Deep reasoning for complex tasks</string>
+    <string name="phone_reason_xhigh_about">Strongest reasoning for the most complex tasks</string>
+    <string name="phone_reason_max_about">All-out reasoning, slowest and costliest</string>
+    <string name="phone_context_title">Context usage</string>
+    <string name="phone_context_used">%1$s / %2$s tokens</string>
+    <string name="phone_context_last">Based on the last request</string>
+    <string name="phone_context_estimated">Estimated after summarizing</string>
 </resources>

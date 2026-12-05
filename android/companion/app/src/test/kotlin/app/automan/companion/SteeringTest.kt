@@ -12,27 +12,49 @@ class SteeringTest {
     private val none = Steering.Extra()
 
     @Test
-    fun sendsWordsOrWhatGoesWithThemOneAtATime() {
-        assertTrue(Steering.canSend("tap OK instead", none, sending = false))
-        assertFalse(Steering.canSend("", none, sending = false))
-        assertFalse(Steering.canSend("  \n", none, sending = false))
-        assertFalse(Steering.canSend("tap OK instead", none, sending = true))
-        // Pictures or the screen without words: the default words go.
-        assertTrue(Steering.canSend("", Steering.Extra(screen = true), sending = false))
-        assertTrue(Steering.canSend(" ", Steering.Extra(listOf(picture)), sending = false))
-        assertFalse(Steering.canSend("", Steering.Extra(screen = true), sending = true))
+    fun oneBoxForANewTaskAMessageOrContinue() {
+        val m = Steering::mode
+        // A running task takes messages, even while Automan is not ready.
+        assertEquals(Steering.Mode.STEER, m(true, false, false, false))
+        assertEquals(Steering.Mode.CONTINUE, m(false, true, true, true))
+        assertEquals(Steering.Mode.NEW, m(false, false, true, true))
+        // Going on or starting needs Automan ready and set up.
+        assertEquals(Steering.Mode.NONE, m(false, true, false, true))
+        assertEquals(Steering.Mode.NONE, m(false, false, true, false))
     }
 
     @Test
-    fun continuesWithTextOrWaitingMessages() {
-        assertTrue(Steering.canContinue("now set an alarm", none, pending = 0, sending = false, computer = false))
-        // Empty text sends the messages the task did not read.
-        assertTrue(Steering.canContinue("", none, pending = 2, sending = false, computer = false))
-        assertTrue(Steering.canContinue("", Steering.Extra(listOf(picture)), pending = 0, sending = false, computer = false))
-        assertFalse(Steering.canContinue(" ", none, pending = 0, sending = false, computer = false))
-        assertFalse(Steering.canContinue("go on", none, pending = 1, sending = true, computer = false))
-        // Automan on a computer holds the phone.
-        assertFalse(Steering.canContinue("go on", none, pending = 1, sending = false, computer = true))
+    fun sendsWordsOrWhatGoesWithThemOneAtATime() {
+        for (mode in listOf(Steering.Mode.NEW, Steering.Mode.STEER, Steering.Mode.CONTINUE)) {
+            assertTrue(Steering.canSend(mode, "tap OK instead", none, 0, busy = false, computer = false))
+            assertFalse(Steering.canSend(mode, "  \n", none, 0, busy = false, computer = false))
+            assertFalse(Steering.canSend(mode, "tap OK instead", none, 0, busy = true, computer = false))
+            // Pictures or the screen without words: the default words go.
+            assertTrue(Steering.canSend(mode, "", Steering.Extra(screen = true), 0, busy = false, computer = false))
+            assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), 0, busy = false, computer = false))
+        }
+        assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, 0, busy = false, computer = false))
+    }
+
+    @Test
+    fun continuesWithWaitingMessagesAloneAndWaitsForTheComputer() {
+        assertTrue(Steering.canSend(Steering.Mode.CONTINUE, "", none, 2, busy = false, computer = false))
+        assertFalse(Steering.canSend(Steering.Mode.STEER, "", none, 2, busy = false, computer = false))
+        // Automan on a computer holds the phone: no start, no Continue; a running task still takes messages.
+        assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, 1, busy = false, computer = true))
+        assertFalse(Steering.canSend(Steering.Mode.NEW, "open Clock", none, 0, busy = false, computer = true))
+        assertTrue(Steering.canSend(Steering.Mode.STEER, "go back", none, 0, busy = false, computer = true))
+    }
+
+    @Test
+    fun endsWithTheMicOnlyWhenThereIsNothingToSend() {
+        assertTrue(Steering.showsMic(Steering.Mode.NEW, " ", none, 0, voice = true))
+        assertFalse(Steering.showsMic(Steering.Mode.NEW, " ", none, 0, voice = false))
+        assertFalse(Steering.showsMic(Steering.Mode.STEER, "go", none, 0, voice = true))
+        assertFalse(Steering.showsMic(Steering.Mode.STEER, "", Steering.Extra(screen = true), 0, voice = true))
+        // Continue with messages waiting can send as it is.
+        assertFalse(Steering.showsMic(Steering.Mode.CONTINUE, "", none, 1, voice = true))
+        assertTrue(Steering.showsMic(Steering.Mode.STEER, "", none, 1, voice = true))
     }
 
     @Test
@@ -101,10 +123,10 @@ class SteeringTest {
     }
 
     @Test
-    fun movesTextAfterWhatTheFieldHolds() {
+    fun movesTextAfterWhatTheDraftHolds() {
         assertEquals("tap OK", Steering.joined("", " tap OK "))
         assertEquals("go back", Steering.joined("go back ", ""))
-        assertEquals("go back tap OK", Steering.joined("go back", "tap OK"))
+        assertEquals("go back\ntap OK", Steering.joined("go back", "tap OK"))
         assertEquals("", Steering.joined(" ", " "))
     }
 }

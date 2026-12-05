@@ -38,14 +38,12 @@
     <string name="phone_task_steps">步骤</string>
     <string name="phone_activity">活动</string>
 
-    <string name="phone_steer_label">给 Automan 的消息</string>
     <string name="phone_steer_hint">补充或修改要求…</string>
     <string name="phone_steer_send">发送</string>
     <string name="phone_steer_pending">Automan 会在下一步读到</string>
     <string name="phone_steer_edit">编辑</string>
     <string name="phone_steer_withdraw">撤回</string>
     <string name="phone_steer_read">Automan 已经读到了这条消息。</string>
-    <string name="phone_continue_label">给 Automan 的下一条消息</string>
     <string name="phone_continue_hint">告诉 Automan 接下来做什么…</string>
     <string name="phone_continue">继续</string>
     <string name="phone_steer_failed">发送失败：%1$s</string>
@@ -491,24 +489,30 @@
     <string name="phone_reason_high">高</string>
     <string name="phone_reason_xhigh">超高</string>
     <string name="phone_reason_max">最高</string>
-    <string name="phone_reason_off_short">关</string>
-    <string name="phone_reason_minimal_short">极低</string>
-    <string name="phone_reason_low_short">低</string>
-    <string name="phone_reason_medium_short">中</string>
-    <string name="phone_reason_high_short">高</string>
-    <string name="phone_reason_xhigh_short">超高</string>
-    <string name="phone_reason_max_short">最高</string>
     <string name="phone_switch_failed">无法切换为 %1$s：%2$s</string>
     <string name="phone_switch_too_long">任务太长，它读不下，也无法总结</string>
     <string name="phone_reason_failed">无法更改推理：%1$s</string>
-    <string name="phone_context">上下文 %1$d%%：%2$s / %3$s token</string>
-    <string name="phone_context_about">上下文约 %1$d%%：约 %2$s / %3$s token</string>
     <string name="phone_context_percent">%1$d%%</string>
-    <string name="phone_context_percent_about">约 %1$d%%</string>
     <string name="phone_thinking">思考</string>
     <string name="phone_compacting">正在总结之前的步骤…</string>
     <string name="phone_compacted">之前的步骤已总结</string>
     <string name="phone_compacted_from">原 %1$s token</string>
     <string name="phone_compact_failed">无法总结之前的步骤</string>
     <string name="phone_cannot_continue">这个任务已结束，无法继续。</string>
+
+    <!-- The task screen's message box (desktop: ui/composer.go,
+         ui/composerreason.go, ui/contextmeter.go). -->
+    <string name="phone_new_task">新任务</string>
+    <string name="phone_continue_task">继续：%1$s</string>
+    <string name="phone_reasoning_about">调整支持扩展思考的模型的推理强度。</string>
+    <string name="phone_reason_off_about">禁用扩展思考</string>
+    <string name="phone_reason_low_about">快速响应，最少推理</string>
+    <string name="phone_reason_medium_about">平衡速度与推理深度</string>
+    <string name="phone_reason_high_about">深度推理，适合复杂任务</string>
+    <string name="phone_reason_xhigh_about">最强推理强度，适合最复杂任务</string>
+    <string name="phone_reason_max_about">全力推理，耗时与费用最高</string>
+    <string name="phone_context_title">上下文使用量</string>
+    <string name="phone_context_used">%1$s / %2$s token</string>
+    <string name="phone_context_last">基于上一次请求</string>
+    <string name="phone_context_estimated">总结之后的估算值</string>
 </resources>

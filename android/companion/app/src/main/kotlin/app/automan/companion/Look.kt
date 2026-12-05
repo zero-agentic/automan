@@ -34,6 +34,7 @@ import android.view.accessibility.AccessibilityManager
 import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.ScrollView
 import android.widget.TextView
@@ -72,10 +73,16 @@ class Look(private val activity: Activity) {
     val green = activity.getColor(R.color.automan_green)
     val amber = activity.getColor(R.color.automan_amber)
     val brand = activity.getColor(R.color.automan_brand)
+    val card = activity.getColor(R.color.automan_card)
+    val line2 = activity.getColor(R.color.automan_line2)
+    val boxFill = activity.getColor(R.color.automan_box_fill)
+    val panel = activity.getColor(R.color.automan_panel)
+    val hint = activity.getColor(R.color.automan_hint)
     private val ripple = (ink and 0x00ffffff) or 0x24000000
 
     private var dialog: Dialog? = null
     private var dialogInput: EditText? = null // the dialog's box, unless it holds a secret
+    private var popup: PopupWindow? = null
 
     fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
@@ -89,20 +96,33 @@ class Look(private val activity: Activity) {
 
     /**
      * Shows the column as the activity's content: scrolling, sensitive,
-     * and clear of the bars and the keyboard. From Android 11 the window
-     * is edge to edge and the column keeps clear of them itself; before,
-     * the window does it (adjustResize).
+     * and clear of the bars and the keyboard, with dock, when there is
+     * one, pinned under it (the task screen's message box), so that it
+     * sits right above the keyboard. From Android 11 the window is edge to
+     * edge and the screen keeps clear of them itself; before, the window
+     * does it (adjustResize).
      */
-    fun setScreen(column: LinearLayout) {
+    fun setScreen(column: LinearLayout, dock: View? = null) {
         sensitive(column)
         val scroll = ScrollView(activity).apply {
             setBackgroundColor(bg)
             isFillViewport = true
             addView(column, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         }
+        val root: View = if (dock == null) {
+            scroll
+        } else {
+            sensitive(dock)
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundColor(bg)
+                addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+                addView(dock, matchWrap())
+            }
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             activity.window.setDecorFitsSystemWindows(false)
-            scroll.setOnApplyWindowInsetsListener { v, insets ->
+            root.setOnApplyWindowInsetsListener { v, insets ->
                 val i = insets.getInsets(
                     WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout() or WindowInsets.Type.ime(),
                 )
@@ -110,7 +130,7 @@ class Look(private val activity: Activity) {
                 WindowInsets.CONSUMED
             }
         }
-        activity.setContentView(scroll)
+        activity.setContentView(root)
     }
 
     /**
@@ -521,8 +541,8 @@ class Look(private val activity: Activity) {
         input.requestFocus()
     }
 
-    /** A sheet from the bottom of the screen with content, which a tap outside or Back closes. */
-    fun sheet(content: View) {
+    /** A sheet from the bottom of the screen with content, which a tap outside or Back closes; onClose runs once it closed. */
+    fun sheet(content: View, onClose: () -> Unit = {}) {
         val scroll = ScrollView(activity).apply {
             addView(content, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -551,7 +571,54 @@ class Look(private val activity: Activity) {
             @Suppress("DEPRECATION")
             navigationBarColor = Color.TRANSPARENT
         }
+        d.setOnDismissListener { onClose() }
         show(d)
+    }
+
+    /**
+     * A small panel with content right above anchor (below it when there
+     * is no room), as desktop Automan's menus over its box (menuPanel:
+     * widthDp wide, left-aligned with anchor, on the panel color with a
+     * border) and its tooltips (widthDp 0: as wide as content needs,
+     * centered on anchor, on fill). A tap outside or Back closes it;
+     * onClose runs once it closed.
+     */
+    fun popup(anchor: View, content: View, widthDp: Int = 0, fill: Int = panel, onClose: () -> Unit = {}) {
+        val root = anchor.rootView
+        val margin = dp(8)
+        val most = root.width - 2 * margin
+        val menu = widthDp > 0
+        content.measure(
+            View.MeasureSpec.makeMeasureSpec(if (menu) minOf(dp(widthDp), most) else most, if (menu) View.MeasureSpec.EXACTLY else View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        val w = content.measuredWidth
+        val h = content.measuredHeight
+        val pw = PopupWindow(content, w, h, true).apply {
+            setBackgroundDrawable(
+                GradientDrawable().apply {
+                    setColor(if (menu) panel else fill)
+                    cornerRadius = dp(if (menu) 12 else 10).toFloat()
+                    if (menu) setStroke(dp(1), line2)
+                },
+            )
+            elevation = dp(8).toFloat()
+            inputMethodMode = PopupWindow.INPUT_METHOD_NOT_NEEDED
+            setOnDismissListener { onClose() }
+        }
+        val at = IntArray(2)
+        anchor.getLocationInWindow(at)
+        val left = if (menu) at[0] else at[0] + anchor.width / 2 - w / 2
+        val x = left.coerceIn(margin, maxOf(margin, root.width - margin - w))
+        var y = at[1] - h - dp(6)
+        if (y < root.paddingTop + margin) y = at[1] + anchor.height + dp(6)
+        dialog?.dismiss()
+        dialog = null
+        dialogInput = null
+        popup?.dismiss()
+        popup = pw
+        sensitive(content)
+        pw.showAtLocation(anchor, Gravity.NO_GRAVITY, x, y)
     }
 
     /** A drawable of icon in color, sizeDp square, to set on a TextView. */
@@ -561,6 +628,8 @@ class Look(private val activity: Activity) {
     }
 
     private fun show(d: Dialog, input: EditText? = null) {
+        popup?.dismiss()
+        popup = null
         dialog?.dismiss()
         dialog = d
         dialogInput = input
@@ -569,6 +638,8 @@ class Look(private val activity: Activity) {
     }
 
     fun dismissDialog() {
+        popup?.dismiss()
+        popup = null
         dialog?.dismiss()
         dialog = null
         dialogInput = null

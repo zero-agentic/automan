@@ -35,15 +35,22 @@ class AgentStateTest {
     }
 
     @Test
-    fun ringsFromTheFirstAnswerWhenTheWindowIsKnown() {
+    fun ringsWhenTheWindowIsKnown() {
         val r = AgentState.ring(running)!!
         assertEquals(85, r.percent)
         assertTrue(r.warn && r.about)
         assertFalse(AgentState.Ring(79, 0, 0, false).warn)
         assertTrue(AgentState.Ring(80, 0, 0, false).warn)
         assertEquals(100, AgentState.ring(JSONObject("""{"context":{"tokens":300,"window":200}}"""))!!.percent)
-        // Before the first answer, and with a window nobody knows.
-        assertNull(AgentState.ring(JSONObject("""{"context":{"tokens":0,"window":1000000}}""")))
+        // Before the first answer: 0%, and not an estimate.
+        assertEquals(
+            AgentState.Ring(0, 0, 1000000, false),
+            AgentState.ring(JSONObject("""{"context":{"tokens":0,"window":1000000,"estimated":true}}""")),
+        )
+        // The model's window until the state has one, and a new task's.
+        assertEquals(50, AgentState.ring(JSONObject("""{"context":{"tokens":5000,"window":0}}"""), 10000)!!.percent)
+        assertEquals(AgentState.Ring(0, 0, 200000, false), AgentState.ring(null, 200000))
+        // A window nobody knows.
         assertNull(AgentState.ring(JSONObject("""{"context":{"tokens":5000,"window":0}}""")))
         assertNull(AgentState.ring(null))
     }

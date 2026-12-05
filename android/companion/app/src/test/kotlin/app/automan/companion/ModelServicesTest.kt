@@ -37,6 +37,9 @@ class ModelServicesTest {
         assertEquals(TaskSettings.DEFAULT_MODEL, svc(TaskSettings.ANTHROPIC).defaultModel)
         assertEquals("Claude Opus 5.5", svc(TaskSettings.ANTHROPIC).modelLabel("claude-opus-5-5"))
         assertEquals("my-model", svc(TaskSettings.ANTHROPIC).modelLabel("my-model"))
+        // The context window, for a new task's meter.
+        assertEquals(1_000_000L, svc(TaskSettings.ANTHROPIC).window("claude-opus-5-5"))
+        assertEquals(0L, svc(TaskSettings.ANTHROPIC).window("my-model"))
         // A Claude model at an address of the person's has Anthropic's prices.
         val ca = svc(ModelServices.CUSTOM_ANTHROPIC)
         assertEquals(TaskSettings.DEFAULT_MODEL, ca.defaultModel)

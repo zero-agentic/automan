@@ -4,14 +4,14 @@ import android.app.Activity
 import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
-import org.json.JSONObject
 
 /**
- * The sheet the task's model chip opens (ModelBar): how much the model
- * thinks, among the levels the task's model offers, and the model, from
+ * The sheet the message box's model chip opens (Composer): the models of
  * any service whose key is saved (or that needs none), as desktop
- * Automan's reasoning and model menus offer them (ui/composerreason.go,
- * ui/composermenus.go). A pick closes it; the screen sends it.
+ * Automan's model menu offers them (ui/composermenus.go), and at its end
+ * what the box used to say beside the model: the context the task fills,
+ * a task's limit and today's use. A pick closes it; the screen makes it
+ * the next task's or the task's.
  */
 class ModelSheet(
     private val activity: Activity,
@@ -23,9 +23,12 @@ class ModelSheet(
     /** A model the sheet offers: its service's ID, its ID, and how the person reads it. */
     data class Offer(val service: String, val model: String, val label: String)
 
-    fun open(agent: JSONObject, onLevel: (String) -> Unit, onModel: (Offer) -> Unit) {
+    /** A line at the sheet's end: what it says and, when it has one, its number. */
+    data class Line(val title: String, val value: String = "")
+
+    /** Opens the sheet with service's model chosen, and lines at its end; onClose runs once it closed. */
+    fun open(service: String, model: String, lines: List<Line>, onClose: () -> Unit, onModel: (Offer) -> Unit) {
         val res = activity.resources
-        val m = AgentState.model(agent)
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(look.dp(16), look.dp(10), look.dp(16), look.dp(20))
@@ -34,22 +37,33 @@ class ModelSheet(
             View(activity).apply { background = look.rounded(look.line, 2) },
             LinearLayout.LayoutParams(look.dp(36), look.dp(4)).apply { gravity = Gravity.CENTER_HORIZONTAL },
         )
-        val choices = Thinking.choices(m.levels)
-        if (choices.isNotEmpty()) {
-            col.addView(look.section(res.getString(R.string.phone_reasoning)), look.matchWrap())
-            val g = look.group()
-            for (l in choices) {
-                look.addRow(g, pick(Thinking.name(res, l), l == m.used) { onLevel(l) })
-            }
-            col.addView(g, look.matchWrap())
-        }
-        for ((svc, offers) in offers(ModelServices.all(activity), ::usable, settings::model, m.service, m.model)) {
+        for ((svc, offers) in offers(ModelServices.all(activity), ::usable, settings::model, service, model)) {
             col.addView(look.section(settings.serviceLabel(res, svc)), look.matchWrap())
             val g = look.group()
-            for (o in offers) look.addRow(g, pick(o.label, o.service == m.service && o.model == m.model) { onModel(o) })
+            for (o in offers) look.addRow(g, pick(o.label, o.service == service && o.model == model) { onModel(o) })
             col.addView(g, look.matchWrap())
         }
-        look.sheet(col)
+        if (lines.isNotEmpty()) {
+            val g = look.group()
+            for (l in lines) look.addRow(g, line(l))
+            col.addView(g, look.below(20))
+        }
+        look.sheet(col, onClose)
+    }
+
+    // A line of the numbers: small, its number at its end.
+    private fun line(l: Line): View = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        setPadding(look.dp(16), look.dp(10), look.dp(16), look.dp(10))
+        addView(look.text(l.title, Look.SMALL, look.ink2), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        if (l.value.isNotEmpty()) {
+            addView(
+                look.text(l.value, Look.SMALL, look.ink2).apply { fontFeatureSettings = "tnum" },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { marginStart = look.dp(12) },
+            )
+        }
     }
 
     // A row of the sheet, ticked when chosen; a pick closes the sheet.

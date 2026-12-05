@@ -8,7 +8,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -284,101 +283,6 @@ class ContextRing(context: Context, private val strokePx: Float) : View(context)
         canvas.drawArc(oval, -90f, 360f * frac, false, paint)
     }
 }
-
-/**
- * Under the box of a running task or of one that may go on: the task's
- * model and how much it thinks, a chip that opens the sheet to change them
- * (onChip), and the context ring with its share.
- */
-class ModelBar(private val activity: Activity, private val look: Look, onChip: () -> Unit) {
-
-    val view: LinearLayout = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        setPadding(look.dp(2), look.dp(8), look.dp(4), 0)
-    }
-
-    private val chip = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        minimumHeight = look.dp(36)
-        setPadding(look.dp(12), 0, look.dp(8), 0)
-    }
-    private val model = look.text("", Look.SMALL, look.ink2, 500).apply {
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-        maxWidth = activity.resources.displayMetrics.widthPixels * 11 / 20
-    }
-    private val level = look.text("", Look.SMALL, look.ink2, 500).apply {
-        setCompoundDrawablesRelative(look.icon(R.drawable.ic_bulb, look.ink2, 14), null, null, null)
-        compoundDrawablePadding = look.dp(2)
-        maxLines = 1
-    }
-    private val ring = ContextRing(activity, look.dp(2).toFloat())
-    private val share = look.text("", Look.SMALL, look.ink2).apply {
-        fontFeatureSettings = "tnum"
-        setPadding(look.dp(6), 0, 0, 0)
-    }
-    private val meter = LinearLayout(activity).apply {
-        orientation = LinearLayout.HORIZONTAL
-        gravity = Gravity.CENTER_VERTICAL
-        addView(ring, LinearLayout.LayoutParams(look.dp(16), look.dp(16)))
-        addView(share)
-    }
-
-    init {
-        chip.addView(model)
-        chip.addView(
-            level,
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
-                marginStart = look.dp(8)
-            },
-        )
-        chip.addView(
-            ImageView(activity).apply {
-                setImageDrawable(look.icon(R.drawable.ic_expand, look.ink3, 16))
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
-            },
-            LinearLayout.LayoutParams(look.dp(16), look.dp(16)).apply { marginStart = look.dp(2) },
-        )
-        look.tappable(chip, look.groupBg, 18) { onChip() }
-        view.addView(chip)
-        view.addView(View(activity), LinearLayout.LayoutParams(0, 0, 1f))
-        view.addView(meter)
-    }
-
-    /** Shows agent's model, its thinking and its context; enabled says the chip may change them. */
-    fun show(agent: JSONObject, enabled: Boolean) {
-        val res = activity.resources
-        val m = AgentState.model(agent)
-        val label = ModelServices.byId(activity, m.service)?.modelLabel(m.model) ?: m.model
-        model.say(label)
-        val reasons = m.levels.isNotEmpty()
-        level.say(if (reasons) Thinking.short(res, m.used) else "")
-        chip.contentDescription = if (reasons) {
-            label + ", " + res.getString(R.string.phone_reasoning_level, Thinking.name(res, m.used))
-        } else {
-            label
-        }
-        look.enable(chip, enabled)
-
-        val r = AgentState.ring(agent)
-        meter.shown(r != null)
-        if (r != null) {
-            val color = if (r.warn) look.amber else look.ink2
-            ring.set(r.percent / 100f, color)
-            share.setTextColor(color)
-            share.say(res.getString(if (r.about) R.string.phone_context_percent_about else R.string.phone_context_percent, r.percent))
-            meter.contentDescription = res.getString(
-                if (r.about) R.string.phone_context_about else R.string.phone_context,
-                r.percent,
-                Words.tokenCount(r.tokens),
-                Words.tokenCount(r.window),
-            )
-        }
-    }
-}
-
 
 /**
  * How a task ended, on a card: its mark and title, why, and what it used.

@@ -77,16 +77,51 @@ object Steering {
     fun continuable(agent: JSONObject?): Boolean =
         agent != null && !agent.optBoolean("running") && agent.optBoolean("continuable")
 
-    /** Whether Send may send: there are words or something goes with them, and nothing is on its way. */
-    fun canSend(text: CharSequence, x: Extra, sending: Boolean): Boolean = (text.isNotBlank() || !x.empty) && !sending
+    /** What the task screen's message box is for (Composer). */
+    enum class Mode {
+        /** No box: Automan is not ready or not set up, and no task runs. */
+        NONE,
+
+        /** Starts a task. */
+        NEW,
+
+        /** A message the running task reads at its next step (steer). */
+        STEER,
+
+        /** Goes on with the task that ended (continue). */
+        CONTINUE,
+    }
 
     /**
-     * Whether Continue may go on: with a message, or without one when
-     * messages wait to be sent; not while a continue is on its way or
-     * Automan on a computer uses the phone.
+     * The box's mode: a running task takes messages whatever else holds;
+     * else Automan must be ready and set up, to go on with a task that
+     * ended and can (continuable) or to start one.
      */
-    fun canContinue(text: CharSequence, x: Extra, pending: Int, sending: Boolean, computer: Boolean): Boolean =
-        (text.isNotBlank() || !x.empty || pending > 0) && !sending && !computer
+    fun mode(running: Boolean, continuable: Boolean, ready: Boolean, setUp: Boolean): Mode = when {
+        running -> Mode.STEER
+        !ready || !setUp -> Mode.NONE
+        continuable -> Mode.CONTINUE
+        else -> Mode.NEW
+    }
+
+    /**
+     * Whether the box may send: words or something with them, or for
+     * Continue the messages waiting alone; not while a send is on its way
+     * (busy), nor, to start or go on, while Automan on a computer uses the
+     * phone.
+     */
+    fun canSend(mode: Mode, text: CharSequence, x: Extra, pending: Int, busy: Boolean, computer: Boolean): Boolean {
+        val something = text.isNotBlank() || !x.empty || mode == Mode.CONTINUE && pending > 0
+        return when (mode) {
+            Mode.NONE -> false
+            Mode.STEER -> something && !busy
+            Mode.NEW, Mode.CONTINUE -> something && !busy && !computer
+        }
+    }
+
+    /** Whether the box ends with the mic rather than Send: voice input is there and the box has nothing to send. */
+    fun showsMic(mode: Mode, text: CharSequence, x: Extra, pending: Int, voice: Boolean): Boolean =
+        voice && text.isBlank() && x.empty && !(mode == Mode.CONTINUE && pending > 0)
 
     /** What the screen does with the core's refusal of steer or withdraw. */
     enum class Refusal {
@@ -96,7 +131,7 @@ object Steering {
         /** The message was withdrawn already: nothing to say. */
         GONE,
 
-        /** The task ended meanwhile: the message moves to Continue's box. */
+        /** The task ended meanwhile: the message stays in the box, which now continues the task. */
         ENDED,
 
         /** No words: say so. */
@@ -120,9 +155,9 @@ object Steering {
     }
 
     /**
-     * Text moved into a field that may already hold some: the person's
-     * own words come first, then the moved ones (the fields are single
-     * lines).
+     * Text moved into a draft that may already hold some (a message for
+     * the task that ended, to a new task's box): the draft's own words
+     * come first, then the moved ones, a line apart.
      */
     fun joined(field: String, moved: String): String {
         val a = field.trim()
@@ -130,7 +165,7 @@ object Steering {
         return when {
             a.isEmpty() -> b
             b.isEmpty() -> a
-            else -> "$a $b"
+            else -> "$a\n$b"
         }
     }
 }

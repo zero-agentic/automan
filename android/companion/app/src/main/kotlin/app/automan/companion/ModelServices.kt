@@ -14,10 +14,11 @@ import org.json.JSONObject
 object ModelServices {
 
     /**
-     * A model a service runs: its ID, its name when it has one, and the
-     * thinking levels it offers, none when it does not reason.
+     * A model a service runs: its ID, its name when it has one, the
+     * thinking levels it offers, none when it does not reason, and its
+     * context window in tokens, 0 when unknown.
      */
-    data class Model(val id: String, val name: String, val levels: List<String>) {
+    data class Model(val id: String, val name: String, val levels: List<String>, val window: Long = 0) {
         val label: String get() = name.ifEmpty { id }
     }
 
@@ -49,6 +50,9 @@ object ModelServices {
 
         /** The thinking levels of model here; none when it does not reason or the service does not list it. */
         fun levels(model: String): List<String> = models.firstOrNull { it.id == model }?.levels.orEmpty()
+
+        /** The context window of model here in tokens; 0 when the service does not list it. */
+        fun window(model: String): Long = models.firstOrNull { it.id == model }?.window ?: 0
     }
 
     const val REGION_CHINA = "china"
@@ -84,7 +88,12 @@ object ModelServices {
                 models = (0 until models.length()).map { j ->
                     models.getJSONObject(j).let { m ->
                         val levels = m.optJSONArray("levels") ?: JSONArray()
-                        Model(m.getString("id"), m.optString("name"), (0 until levels.length()).map { levels.getString(it) })
+                        Model(
+                            m.getString("id"),
+                            m.optString("name"),
+                            (0 until levels.length()).map { levels.getString(it) },
+                            m.optLong("context_window"),
+                        )
                     }
                 },
                 keyOptional = o.optBoolean("key_optional"),

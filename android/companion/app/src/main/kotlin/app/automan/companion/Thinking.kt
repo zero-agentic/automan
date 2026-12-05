@@ -46,15 +46,25 @@ object Thinking {
         else -> level
     }
 
-    /** A level on the task's model chip. */
-    fun short(res: Resources, level: String): String = when (level) {
-        "off" -> res.getString(R.string.phone_reason_off_short)
-        "minimal" -> res.getString(R.string.phone_reason_minimal_short)
-        "low" -> res.getString(R.string.phone_reason_low_short)
-        "medium" -> res.getString(R.string.phone_reason_medium_short)
-        "high" -> res.getString(R.string.phone_reason_high_short)
-        "xhigh" -> res.getString(R.string.phone_reason_xhigh_short)
-        "max" -> res.getString(R.string.phone_reason_max_short)
-        else -> level
+    /** What a level of the menu does (desktop: levelAbout); "" for one the menu does not offer. */
+    fun about(res: Resources, level: String): String = when (level) {
+        "off" -> res.getString(R.string.phone_reason_off_about)
+        "low" -> res.getString(R.string.phone_reason_low_about)
+        "medium" -> res.getString(R.string.phone_reason_medium_about)
+        "high" -> res.getString(R.string.phone_reason_high_about)
+        "xhigh" -> res.getString(R.string.phone_reason_xhigh_about)
+        "max" -> res.getString(R.string.phone_reason_max_about)
+        else -> ""
+    }
+
+    /** A level on the corner of the Reasoning button, the same in every language (desktop: levelTag); "" for off. */
+    fun tag(level: String): String = when (level) {
+        "minimal" -> "MN"
+        "low" -> "L"
+        "medium" -> "M"
+        "high" -> "H"
+        "xhigh" -> "XH"
+        "max" -> "MX"
+        else -> ""
     }
 }

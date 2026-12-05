@@ -16,6 +16,11 @@
     <color name="automan_green">#4CC38A</color>
     <color name="automan_amber">#F7A74E</color>
     <color name="automan_brand">#FF8A9B</color>
+    <color name="automan_card">#29292E</color>
+    <color name="automan_line2">#404047</color>
+    <color name="automan_box_fill">#323238</color>
+    <color name="automan_panel">#202024</color>
+    <color name="automan_hint">#6E6E77</color>
 
     <bool name="automan_light_bars">false</bool>
 </resources>

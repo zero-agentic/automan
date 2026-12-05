@@ -46,6 +46,10 @@ object Words {
         else -> n.toString()
     }
 
+    /** How much of the window a task fills, in tokens (desktop: composerContextUsed): "182,000 / 1,000,000 tokens". */
+    fun contextUsed(res: Resources, r: AgentState.Ring): String =
+        res.getString(R.string.phone_context_used, number(r.tokens), number(r.window))
+
     /** A summary of the task's earlier steps: from how many tokens, and what it cost (or used, without prices). */
     fun compaction(res: Resources, c: AgentState.Compaction, priced: Boolean): String {
         val parts = mutableListOf(res.getString(R.string.phone_compacted))
