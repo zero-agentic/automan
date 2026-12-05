@@ -11,6 +11,8 @@ struct MessagesSection: View {
     /// The field's text, kept by the task screen: when the task ends before
     /// a message is sent, it stays for Continue.
     @Binding var text: String
+    /// The pictures and the screen that go with it, kept the same way.
+    @Binding var attachments: Attachments
     @State private var editing: String?
     @State private var draft = ""
     /// The message being saved or withdrawn: it leaving the pending list
@@ -23,7 +25,9 @@ struct MessagesSection: View {
     private var running: Bool { agent.running }
     private var pending: [PendingMessage] { agent.pending ?? [] }
     private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var canSend: Bool { !sending && (!trimmed.isEmpty || (!running && !pending.isEmpty)) }
+    private var canSend: Bool {
+        !sending && attachments.loading == 0 && (!trimmed.isEmpty || !attachments.isEmpty || (!running && !pending.isEmpty))
+    }
 
     var body: some View {
         Section {
@@ -58,6 +62,7 @@ struct MessagesSection: View {
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Message for Automan", text: $draft, axis: .vertical)
                     .lineLimit(1...6)
+                MessageTags(images: msg.images, screen: msg.screen)
                 HStack {
                     Spacer()
                     Button("Cancel") { editing = nil }
@@ -73,6 +78,7 @@ struct MessagesSection: View {
             Label {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(verbatim: msg.text).font(.callout)
+                    MessageTags(images: msg.images, screen: msg.screen)
                     if running {
                         HStack(spacing: 16) {
                             Text("Automan reads this at its next step").font(.footnote).foregroundStyle(.secondary)
@@ -99,17 +105,21 @@ struct MessagesSection: View {
     // MARK: The field
 
     private var field: some View {
-        HStack(alignment: .center, spacing: 8) {
-            TextField(running ? LocalizedStringKey("Add or change instructions…") : "Tell Automan what to do next…", text: $text)
-                .focused($typing)
-                .submitLabel(running ? .send : .continue)
-                .onSubmit(send)
-                .accessibilityLabel(running ? Text("Message for Automan") : Text("Next message for Automan"))
-            Button(action: send) {
-                Text(running ? LocalizedStringKey("Send") : "Continue")
+        VStack(alignment: .leading, spacing: 4) {
+            AttachmentChips(x: $attachments)
+            HStack(alignment: .center, spacing: 8) {
+                AttachButton(x: $attachments, problem: $problem)
+                TextField(running ? LocalizedStringKey("Add or change instructions…") : "Tell Automan what to do next…", text: $text)
+                    .focused($typing)
+                    .submitLabel(running ? .send : .continue)
+                    .onSubmit(send)
+                    .accessibilityLabel(running ? Text("Message for Automan") : Text("Next message for Automan"))
+                Button(action: send) {
+                    Text(running ? LocalizedStringKey("Send") : "Continue")
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(!canSend)
             }
-            .buttonStyle(.borderedProminent)
-            .disabled(!canSend)
         }
         .padding(.vertical, 2)
     }
@@ -117,25 +127,27 @@ struct MessagesSection: View {
     private func send() {
         guard canSend else { return }
         let t = trimmed
+        let x = attachments
         let toTask = running
         problem = nil
         sending = true
         text = ""
+        attachments = Attachments()
         Task {
             defer { sending = false }
             if toTask {
-                switch await m.steer(t) {
+                switch await m.steer(t, x) {
                 case .ok, .read, .gone:
                     break
                 case .ended:
                     // The task ended meanwhile: the text waits for Continue.
-                    restore(t)
+                    restore(t, x)
                 case .failed(let why):
-                    restore(t)
+                    restore(t, x)
                     problem = why
                 }
-            } else if let why = await m.continueTask(t) {
-                restore(t)
+            } else if let why = await m.continueTask(t, x) {
+                restore(t, x)
                 problem = why
             } else {
                 typing = false
@@ -143,9 +155,11 @@ struct MessagesSection: View {
         }
     }
 
-    /// Puts unsent text back into the field, unless the person typed anew.
-    private func restore(_ t: String) {
+    /// Puts an unsent message back into the field, unless the person
+    /// typed or attached anew.
+    private func restore(_ t: String, _ x: Attachments) {
         if text.isEmpty { text = t }
+        if attachments.isEmpty && attachments.loading == 0 { attachments = x }
     }
 
     private func save(_ id: String) {

@@ -13,8 +13,11 @@ struct ContentView: View {
     @AppStorage("maxCost") private var maxCost = 0.0
     @State private var settingsRev = 0
     @State private var text = ""
-    /// The message for Automan while a task runs, or to continue it.
+    /// The message for Automan while a task runs, or to continue it, and
+    /// what goes with each.
     @State private var message = ""
+    @State private var messageAttachments = Attachments()
+    @State private var taskAttachments = Attachments()
     @State private var showSettings = false
     @State private var showActivity = false
     /// Keychain is no observable store: the screen reads it again when
@@ -42,7 +45,7 @@ struct ContentView: View {
                     }
                 }
                 statusCard
-                if let a = messagesFor { MessagesSection(agent: a, text: $message) }
+                if let a = messagesFor { MessagesSection(agent: a, text: $message, attachments: $messageAttachments) }
                 ForEach(m.state?.needs ?? []) { NeedCard(need: $0) }
                 if ready && setUp && !running { taskBox }
                 if let p = m.problem {
@@ -75,6 +78,9 @@ struct ContentView: View {
                 #endif
             }
             .onAppear(perform: takeDraft)
+            #if DEBUG
+            .onAppear(perform: demoDraft)
+            #endif
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
             .animation(.default, value: m.state)
             #if DEBUG
@@ -213,6 +219,9 @@ struct ContentView: View {
                 .lineLimit(3...8)
                 .focused($typing)
                 .padding(.vertical, 4)
+            if !taskAttachments.isEmpty || taskAttachments.loading > 0 {
+                AttachmentChips(x: $taskAttachments)
+            }
             if !shared.isEmpty {
                 HStack(alignment: .top, spacing: 8) {
                     Image(systemName: "paperclip").foregroundStyle(.secondary)
@@ -235,6 +244,7 @@ struct ContentView: View {
                     }
                 }
                 Spacer()
+                AttachButton(x: $taskAttachments, problem: $m.problem)
                 if Dictation.available || dictation.listening {
                     Button {
                         if dictation.listening {
@@ -260,19 +270,22 @@ struct ContentView: View {
                     dictation.stop()
                     let t = text
                     let with = shared
+                    let x = taskAttachments
                     typing = false
                     Task {
-                        await m.startTask(t, shared: with)
+                        await m.startTask(t, shared: with, x)
                         if m.problem == nil {
                             text = ""
                             shared = ""
+                            taskAttachments = Attachments()
                         }
                     }
                 } label: {
                     Text("Start").frame(minWidth: 56)
                 }
                 .buttonStyle(.borderedProminent)
-                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || m.state?.computer != nil)
+                .disabled((text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && taskAttachments.isEmpty)
+                    || taskAttachments.loading > 0 || m.state?.computer != nil)
             }
         } footer: {
             if m.state?.agent == nil {
@@ -290,6 +303,20 @@ struct ContentView: View {
         shared = d.shared
         if !d.task.isEmpty || !d.shared.isEmpty { typing = d.task.isEmpty }
     }
+
+    #if DEBUG
+    /// The scenario's words and attachments in their field.
+    private func demoDraft() {
+        guard let d = Demo.draft else { return }
+        if messagesFor != nil {
+            message = d.text
+            messageAttachments = d.x
+        } else {
+            text = d.text
+            taskAttachments = d.x
+        }
+    }
+    #endif
 
     // Read with the stored settings, so that SwiftUI redraws when they change.
     private var modelLabel: String {
@@ -549,7 +576,10 @@ struct StepRow: View {
 
     var body: some View {
         Label {
-            Text(step.text).font(.callout)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(step.text).font(.callout)
+                MessageTags(images: step.images, screen: step.screen)
+            }
         } icon: {
             Image(systemName: icon).foregroundStyle(color)
         }

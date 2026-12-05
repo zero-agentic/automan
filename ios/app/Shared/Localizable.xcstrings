@@ -157,6 +157,53 @@
         }
       }
     },
+    "%lld pictures" : {
+      "comment" : "How many pictures went with a message",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld picture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld pictures"
+                }
+              }
+            }
+          }
+        },
+        "ja" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "画像 %lld 枚"
+                }
+              }
+            }
+          }
+        },
+        "zh-Hans" : {
+          "variations" : {
+            "plural" : {
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld 张图片"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld requests" : {
       "comment" : "How many requests a model got on a day, in Settings › Usage",
       "localizations" : {
@@ -4394,6 +4441,125 @@
         }
       }
     },
+    "About the screen" : {
+      "comment" : "A tag on a message that asks about what the phone shows",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画面について質問"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "询问屏幕"
+          }
+        }
+      }
+    },
+    "Attach" : {
+      "comment" : "The paper clip beside a message field: pictures and the current screen",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添付"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "附件"
+          }
+        }
+      }
+    },
+    "Automan takes up to 4 pictures, each a PNG, JPEG, GIF or WebP of 5 MB or less." : {
+      "comment" : "A message or task was refused: its pictures are too many, too large or of another type",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan に送れる画像は最大 4 枚で、それぞれ 5 MB 以下の PNG、JPEG、GIF、WebP です。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan 最多接收 4 张图片，每张须为 5 MB 以内的 PNG、JPEG、GIF 或 WebP。"
+          }
+        }
+      }
+    },
+    "Couldn't read a picture." : {
+      "comment" : "A picture chosen in the photo library could not be read",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像を読み込めませんでした。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取图片。"
+          }
+        }
+      }
+    },
+    "Current screen" : {
+      "comment" : "Attach menu and the chip above a message field: the message asks about what the phone shows",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "現在の画面"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前屏幕"
+          }
+        }
+      }
+    },
+    "Explain what the phone shows." : {
+      "comment" : "The words sent with a question about the screen when the person typed none",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スマホに表示されている内容を説明して。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解释一下手机上显示的内容。"
+          }
+        }
+      }
+    },
+    "Explain what the pictures show." : {
+      "comment" : "The words sent with pictures when the person typed none",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像に写っている内容を説明して。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "解释一下图片里的内容。"
+          }
+        }
+      }
+    },
     "from %@ tokens" : {
       "comment" : "After 'Earlier steps summarized': how long the task was before, such as 182K",
       "localizations" : {
@@ -4407,6 +4573,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "原 %@ token"
+          }
+        }
+      }
+    },
+    "Picture %lld" : {
+      "comment" : "A picture attached to a message, by its place",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像 %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片 %lld"
+          }
+        }
+      }
+    },
+    "Pictures" : {
+      "comment" : "Attach menu: pictures from the photo library",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "画像"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片"
           }
         }
       }
@@ -4575,6 +4775,57 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最高"
+          }
+        }
+      }
+    },
+    "Remove %@" : {
+      "comment" : "Removes a picture or the current screen from a message; its name",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ を削除"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "移除 %@"
+          }
+        }
+      }
+    },
+    "Type a message first." : {
+      "comment" : "A message to Automan was refused: it has no words",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "先にメッセージを入力してください。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请先输入消息。"
+          }
+        }
+      }
+    },
+    "Up to %lld" : {
+      "comment" : "Attach menu: under Pictures, how many pictures a message takes",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最大 %lld 枚"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最多 %lld 张"
           }
         }
       }

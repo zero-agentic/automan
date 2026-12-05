@@ -273,8 +273,42 @@ enum L {
     static func continueRefused(_ code: String?, _ error: String?) -> String {
         switch code {
         case "no_device", "no_key", "no_model", "busy", "computer": refused(code, error)
+        default: messageRefused(code, error)
+        }
+    }
+
+    /// A steer or continue the core refused, by its code.
+    static func messageRefused(_ code: String?, _ error: String?) -> String {
+        switch code {
+        case "empty": String(localized: "Type a message first.", comment: "A message to Automan was refused: it has no words")
+        case "shared": badPictures
         default: notSent(error)
         }
+    }
+
+    static var badPictures: String {
+        String(localized: "Automan takes up to 4 pictures, each a PNG, JPEG, GIF or WebP of 5 MB or less.",
+               comment: "A message or task was refused: its pictures are too many, too large or of another type")
+    }
+
+    // MARK: Pictures and the screen
+
+    /// The words of a message with pictures and none of the person's.
+    static var picturesDefault: String {
+        String(localized: "Explain what the pictures show.", comment: "The words sent with pictures when the person typed none")
+    }
+    /// The words of a message about the screen with none of the person's.
+    static var screenDefault: String {
+        String(localized: "Explain what the phone shows.", comment: "The words sent with a question about the screen when the person typed none")
+    }
+
+    /// "2 pictures", with the plural the language needs.
+    static func pictures(_ n: Int) -> String {
+        String(localized: "\(n) pictures", comment: "How many pictures went with a message")
+    }
+
+    static var pictureUnreadable: String {
+        String(localized: "Couldn't read a picture.", comment: "A picture chosen in the photo library could not be read")
     }
 
     static var voiceNotAllowed: String {

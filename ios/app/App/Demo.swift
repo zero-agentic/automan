@@ -1,5 +1,5 @@
 #if DEBUG
-import Foundation
+import UIKit
 
 /// Canned states for looking at the screens in the Simulator, which runs
 /// no packet tunnel and so never gets a core of its own: a debug build
@@ -11,15 +11,20 @@ import Foundation
 /// read and one it has not), continue (stopped at a limit with a message
 /// left unread, so it can go on), live (the answer being written, its
 /// thinking folded), summarizing, summarized and summaryfailed (the
-/// summaries of the earlier steps).
+/// summaries of the earlier steps), pictures (running, with pictures and
+/// the screen on a message read, on one waiting and in the field),
+/// continuepictures (continue, with a picture in its field) and
+/// startpictures (ready, with pictures and the screen in the task box).
 enum Demo {
     static let scenario = UserDefaults.standard.string(forKey: "automanDemo")
     /// For screenshots without taps: -automanDemoOpen settings, model,
-    /// thinking or past opens Settings, the model sheet, the answer's
-    /// thinking or the latest past task at launch; -automanDemoPick
+    /// thinking, past or photos opens Settings, the model sheet, the
+    /// answer's thinking, the latest past task or the photo library of the
+    /// first field at launch; -automanDemoPick
     /// <service>/<model> picks a model in the model sheet.
     static let open = UserDefaults.standard.string(forKey: "automanDemoOpen")
     static let pick = UserDefaults.standard.string(forKey: "automanDemoPick")
+    @MainActor static var photosShown = false
 
     /// Whether the scenario has the model's key: all but the setup ones.
     static var hasKey: Bool { !["setup", "vpn", "model"].contains(scenario ?? "") }
@@ -61,6 +66,10 @@ enum Demo {
         let said = Step(text: w("You said: “Use the calculator's history too”", "You said: “也看看计算器的历史记录”"),
                         status: "settled", ms: 0)
         let unread = PendingMessage(id: "m2", text: w("Then copy the result", "然后把结果复制下来"), ms: now - 5000)
+        var saidWith = said
+        saidWith.images = 2
+        let asked = PendingMessage(id: "m3", text: w("Which of these is the history?", "哪一个是历史记录？"), ms: now - 3000,
+                                   images: 1, screen: true)
         switch s {
         case "running":
             st.agent = agent
@@ -91,6 +100,17 @@ enum Demo {
             agent.pending = [unread]
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(2)) + [said] + steps.dropFirst(2))
+        case "pictures":
+            agent.pending = [asked]
+            st.agent = agent
+            st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(2)) + [saidWith] + steps.dropFirst(2))
+        case "continuepictures":
+            agent.running = false
+            agent.end = "steps"
+            agent.max_steps = 5
+            agent.continuable = true
+            st.agent = agent
+            st.task = TaskState(title: task, state: "stopped", steps: Array(steps.prefix(2)) + [saidWith] + steps.dropFirst(2))
         case "continue":
             agent.running = false
             agent.end = "steps"
@@ -133,6 +153,32 @@ enum Demo {
         return st
     }
 
+    /// The words and attachments a scenario puts in its field.
+    @MainActor static var draft: (text: String, x: Attachments)? {
+        switch scenario {
+        case "pictures":
+            return ("", Attachments(pictures: pictures(2), screen: true))
+        case "continuepictures":
+            return (w("Is the result in this one too?", "这张图里也是这个结果吗？"), Attachments(pictures: pictures(1)))
+        case "startpictures":
+            return (w("Find this receipt in Photos", "在照片里找到这张收据"), Attachments(pictures: pictures(3), screen: true))
+        default:
+            return nil
+        }
+    }
+
+    /// n pictures of soft gradients, as a photo library would give them.
+    private static func pictures(_ n: Int) -> [Picture] {
+        let colors: [(UIColor, UIColor)] = [(.systemOrange, .systemPink), (.systemTeal, .systemBlue), (.systemMint, .systemGreen), (.systemPurple, .systemIndigo)]
+        return colors.prefix(n).compactMap { a, b in
+            let img = UIGraphicsImageRenderer(size: CGSize(width: 600, height: 800)).image { ctx in
+                let g = CGGradient(colorsSpace: nil, colors: [a.cgColor, b.cgColor] as CFArray, locations: nil)!
+                ctx.cgContext.drawLinearGradient(g, start: .zero, end: CGPoint(x: 600, y: 800), options: [])
+            }
+            return img.jpegData(compressionQuality: 0.9).flatMap(Picture.init)
+        }
+    }
+
     /// The core's answer to a request, from the canned Activity.
     static func reply(_ req: [String: Any]) -> CoreReply {
         switch req["cmd"] as? String {
@@ -143,6 +189,10 @@ enum Demo {
                     Step(text: w("Open Calculator", "打开计算器"), status: "settled", ms: 900),
                     Step(text: w("Tap “=”", "点按“=”"), status: "settled", ms: 500),
                 ]
+                if scenario?.hasSuffix("pictures") == true {
+                    t.steps?.append(Step(text: w("You said: “Is this the same sum?”", "You said: “这是同一个算式吗？”"),
+                                         status: "settled", ms: 0, images: 1, screen: true))
+                }
                 t.agent?.compactions = [CompactionState(ms: t.started_ms + 30_000, step: 1, reason: "threshold",
                                                         tokens_before: 182_000, cost: 0.02, tokens: 21_000)]
                 return CoreReply(ok: true, history: [t])

@@ -223,6 +223,27 @@ Since the review: `ios/build.sh test` (3 tests passed), `ios/build.sh sim`, and 
 
 Not checked: a real core (the Simulator runs none) and a real phone: the pace of `live` through `wait` and the tunnel's app messages, the Notifier in the extension waking with each `live` change (at most every 200 ms), and whether the list's redraws keep up.
 
+## Pictures and the screen on every message
+
+Since 2026-12-05, on the core's contract in [standalone-phone.md](standalone-phone.md#pictures-and-the-screen-on-every-message), as the desktop's box (`ui/composermenus.go`, `attachButton`):
+
+- **Where:** the task box (`start`), the field of a running task (`steer`) and Continue's field (`continue`). Each has a paper clip (`App/Attach.swift`, `AttachButton`) with a menu: Pictures, up to 4 (`operator.MaxImages`), from the photo library (`PhotosPicker`), and Current screen, a toggle. What goes with the message shows above the field (`AttachmentChips`): the pictures as thumbnails and the screen as a chip, each with a button that removes it. A field with pictures or the screen and no words sends the desktop's words ("Explain what the phone shows." before "Explain what the pictures show."). The field's attachments, like its words, stay for Continue when the task ends before they are sent, and come back when a send fails.
+- **The pictures** (`App/Pictures.swift`, `Picture`): ImageIO reads the library's bytes (HEIC too), scales them to at most 1568 px on the long side and writes PNG for a picture with transparency, else JPEG at 0.8 on white. A picture stays far under the core's 5 MB (at most 1568 × 1568 pixels), which keeps `steer` and `continue` small for the tunnel extension's 50 MB (a task already takes up to 28 MB there, run 7). Written anew, a picture carries none of its metadata, location included.
+- **What was sent:** a message that waits and the step of one the model read ("You said: …", in the task and in Activity) show "2 pictures" and "About the screen" in the accent color (`MessageTags`), as the desktop's thread does. Editing a message that waits changes its words only and still shows its tags.
+- **Errors:** `empty` ("Type a message first.") and `shared` ("Automan takes up to 4 pictures, …") in the person's language, for `start` too when it had pictures; a picture ImageIO cannot read says so.
+- **Demo:** `pictures` (a message that waits and a step with their tags, pictures and the screen in the field), `continuepictures` (Continue with a picture), `startpictures` (the task box with three pictures and the screen) and `-automanDemoOpen photos` (the photo library over the first field).
+- **Tests:** `Tests/PicturesTests.swift`: the new fields of `pending` and `steps`, a request with pictures and the screen (types, base64, the default words), and a large picture scaled to 1568 px.
+
+Deviations:
+
+1. **Every picture is written anew**, as JPEG or PNG, not passed as the library gave it: HEIC is not among the core's types, a photo of 48 MP is far over 5 MB, and smaller pictures keep the extension within its memory. A GIF keeps its first frame.
+2. **What "the screen" is on the iPhone.** The core reads it as the model reads the message: `start` and `continue` press Home before the task (`Core.leave`), so it is the Home Screen, and `steer`'s is whatever is in front at the next request, which is Automan's own screen (hidden from the agent) while the person stays in the app. The app offers the toggle on every field as the plan asked; whether `continue` should go back to the task's app (`Core.back`) first is the core's to decide.
+3. **The open menu was not shot**: the Simulator has no window to tap. The photo library opened at launch stands for it.
+
+Checked: `ios/build.sh test` (6 tests passed), `ios/build.sh sim`, and on an iOS 27.2 Simulator in light and dark, English, Chinese and Japanese: the steer field with two pictures and the screen above a message that waits with its tags, the step of a message read with its tag (running, and in Activity), Continue's field with a picture, the task box with three pictures and the screen (the chip moves to its own line), and the photo library from the paper clip.
+
+Not checked: a real core and a phone: the requests through the tunnel's app messages, the extension's memory with four pictures, a real photo library (HEIC, large photos), and what the model answers about the screen.
+
 ## Follow-ups
 
 - **Agents on a computer know Automan's app only by its id**: `app.automan.iphone…` and `automan.<team id>…`. A build under any other `AUTOMAN_BUNDLE_ID` is guarded on the phone, where the guard learns the app's id, but agents on a computer could open it. [ios/README.md](../../ios/README.md) asks builders for `automan.<team id>`; once desktop Automan builds the app, it uses that shape anyway.

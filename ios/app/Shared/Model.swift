@@ -162,6 +162,9 @@ struct PendingMessage: Decodable, Equatable, Identifiable {
     var id: String
     var text: String
     var ms: Int64
+    /// How many pictures go with it, and whether it asks about the screen.
+    var images: Int?
+    var screen: Bool?
 }
 
 /// A note Automan keeps on this iPhone, never shared with a computer or
@@ -197,6 +200,10 @@ struct Step: Decodable, Equatable, Hashable {
     var text: String
     var status: String
     var ms: Int
+    /// A message of the person's the model read: how many pictures went
+    /// with it, and whether it asked about the screen.
+    var images: Int?
+    var screen: Bool?
 }
 
 /// An approval or a handoff the agent waits for.
