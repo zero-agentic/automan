@@ -11,7 +11,7 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// A blocked app can be allowed for one task (field test #18). When an
+// A blocked app can be allowed for one task. When an
 // agent opens a finance app, or one the person blocked, the launch asks the
 // person instead of being refused: "Allow for this task" lets the agent
 // open that app and read its screen until the task ends, and Settings stay

@@ -154,7 +154,8 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 // (ErrStoppedByPerson) or another task runs there now (ErrBusy). A stretch
 // the person continued takes the agent's messages only while the person
 // approves the agent (ErrAgentNotApproved), as that stretch never asked,
-// and while its mode is not looser than the agent's own (ErrLooserMode).
+// and while its mode is not looser than the agent's own (ErrLooserMode);
+// the rest of that stretch then runs in the agent's mode or a stricter one.
 // Like the person's, the message approves nothing.
 func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 	text = strings.TrimSpace(text)
@@ -185,6 +186,7 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 			ru.setting.Unlock()
 			return s, ErrLooserMode
 		}
+		ru.agentSpoke()
 	}
 	_, err := ru.s.Steer(m)
 	ru.setting.Unlock()

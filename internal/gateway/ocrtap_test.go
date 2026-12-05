@@ -71,7 +71,7 @@ func newDevGateway(t *testing.T, base *demo.Device, dev driver.Device, opts ...f
 }
 
 // A tap on text that only OCR reads is checked like a button with that
-// label (field test #4): 掌上生活's bill pages are web views whose 还款
+// label: 掌上生活's bill pages are web views whose 还款
 // exists only as OCR lines. The tap lands next to the letters, inside the
 // button around them, and still asks.
 func TestTapOnOCRTextAsks(t *testing.T) {

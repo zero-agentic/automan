@@ -87,7 +87,7 @@ func onMenu(s *screen.Screen, p screen.Point) bool {
 
 // A tap by ref on a full-screen backdrop lands where nothing else lies on
 // it, so it closes the menu instead of opening the menu item at the middle
-// of the screen (field test #29), whichever place the tree gives it.
+// of the screen, whichever place the tree gives it.
 func TestTapOnABackdropMissesWhatLiesOnIt(t *testing.T) {
 	for _, first := range []bool{true, false} {
 		base := demo.NewDevice("iphone", "iPhone 13 mini", driver.IOS)

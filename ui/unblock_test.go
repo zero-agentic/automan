@@ -13,7 +13,7 @@ import (
 
 // TestUnblockCard: the card that asks whether an agent may open a blocked
 // app says what allowing does and answers with Allow for this task or
-// Deny, nothing else (field test #18).
+// Deny, nothing else.
 func TestUnblockCard(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) > 0 })
@@ -48,7 +48,7 @@ func TestUnblockCard(t *testing.T) {
 
 // TestNewAgentCardScopes: the first-connection card offers Read only first
 // to an agent that asked for it, and says under the menu what the chosen
-// scope lets the agent do (field test #19, #28).
+// scope lets the agent do.
 func TestNewAgentCardScopes(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	asked := gateway.NeedView{ID: "ap-agent-1", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Bookkeeper",

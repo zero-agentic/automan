@@ -101,7 +101,7 @@ func TestPasswordManagersStayBlocked(t *testing.T) {
 	}
 }
 
-// An agent can ask for a read-only task (field test #19): whatever its
+// An agent can ask for a read-only task: whatever its
 // scope, the task refuses what would ask, and says so; the person can still
 // allow a blocked app for it.
 func TestReadOnlyTask(t *testing.T) {

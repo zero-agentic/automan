@@ -84,7 +84,7 @@ func TestWaitForReadsOCRText(t *testing.T) {
 	}
 }
 
-// phone_wait_for matches whole words in Latin text (field test #24):
+// phone_wait_for matches whole words in Latin text:
 // waiting for the Stop button is not answered at once by the Stopwatch tab.
 func TestWaitForMatchesWholeWords(t *testing.T) {
 	ctx := context.Background()

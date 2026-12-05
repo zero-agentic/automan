@@ -12,7 +12,7 @@ import (
 // TestLockedHandoffSaysWhatUnlockingDoes: on a locked phone this computer
 // can unlock, a handoff card says that unlocking hands the phone back only
 // when unlocking is all the agent asked for; otherwise the person unlocks,
-// does the rest and clicks Done (field test #26).
+// does the rest and clicks Done.
 func TestLockedHandoffSaysWhatUnlockingDoes(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the phones and the keychain probe", func() bool { return ta.pin.ready && len(ta.devices) > 0 })

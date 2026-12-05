@@ -57,10 +57,12 @@ type run struct {
 	// renewSkills wait for it.
 	setting sync.Mutex
 	// mode is the mode the person chose for the conversation, "" when it
-	// follows (mode.go); modeMu guards it alone, as the gateway reads it
-	// before each action.
+	// follows (mode.go); heard says the agent that handed it the task spoke
+	// in the person's stretch now running. modeMu guards them alone, as the
+	// gateway reads them before each action.
 	modeMu sync.Mutex
 	mode   policy.Mode
+	heard  bool
 
 	// Of the stretches' goroutine alone, which one stretch at a time runs:
 	// the tools and the system prompt, the task's own as it started; the

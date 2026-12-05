@@ -266,7 +266,8 @@ func TestAgentsStretchOnlyNarrows(t *testing.T) {
 }
 
 // The agent that handed a task cannot steer the person's stretch of it
-// while that runs in a mode looser than the agent's own.
+// while that runs in a mode looser than the agent's own, and once it did,
+// the rest of that stretch never runs looser.
 func TestAgentCannotSteerALooserStretch(t *testing.T) {
 	h := newHarnessWith(t, nil, func(o *gateway.Options) { o.TrustNewAgents = true })
 	if err := h.g.SetAgentMode("Claude Code", policy.ModeReadOnly); err != nil {
@@ -303,6 +304,23 @@ func TestAgentCannotSteerALooserStretch(t *testing.T) {
 	if _, err := h.r.SteerFor("Claude Code", st.ID, "Look again"); err != nil {
 		t.Errorf("steering in the agent's mode: %v", err)
 	}
+	if err := h.r.SetMode(st.ID, policy.ModeFull); err != nil {
+		t.Fatal(err)
+	}
+	if tv := h.g.Tasks(); len(tv) == 0 || tv[0].Mode != policy.ModeReadOnly || tv[0].ModeFrom != policy.ModeFromAgent {
+		t.Errorf("loosened after the agent spoke: %+v", tv)
+	}
+	if s, _ := h.r.Conversation(st.ID); s.Mode != policy.ModeReadOnly || s.ModeSet {
+		t.Errorf("loosened after the agent spoke: %s set %v", s.Mode, s.ModeSet)
+	}
 	close(release)
 	h.wait(t)
+
+	if err := h.r.Continue(st.ID, "Go on", nil, Extra{}); err != nil {
+		t.Fatal(err)
+	}
+	h.wait(t)
+	if tv := h.task(t); tv.Mode != policy.ModeFull || tv.ModeFrom != policy.ModeFromSession {
+		t.Errorf("the person's next stretch: task %s from %v", tv.Mode, tv.ModeFrom)
+	}
 }

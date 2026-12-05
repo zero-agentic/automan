@@ -59,7 +59,7 @@ func (d *lagDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*scree
 
 // Home from a blocked app returns the home screen even when the phone
 // names the blocked app a little longer, and the next action is not
-// refused as if the blocked app were in front (field test #25).
+// refused as if the blocked app were in front.
 func TestHomeFromABlockedAppWaitsForTheLauncher(t *testing.T) {
 	ctx := context.Background()
 	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)

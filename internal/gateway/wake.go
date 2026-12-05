@@ -149,7 +149,7 @@ func (g *Gateway) Unlock(deviceID string) error {
 // but unlocking the phone, so that unlocking it from the computer answers
 // it. Every clause that asks the person for something has to be about the
 // lock: "The phone is locked. Please unlock it." is; "Unlock it, then
-// unblock three apps in Settings" is not (field test #26), and stays open
+// unblock three apps in Settings" is not, and stays open
 // until the person clicks Done. Courtesies ("thanks"), the agent's own plans
 // ("then I'll continue") and purposes ("以便我继续") ask for nothing.
 func unlockOnly(reason string) bool {

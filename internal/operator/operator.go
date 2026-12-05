@@ -98,6 +98,9 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 	s := &stretch{ru: ru, first: start.First, fresh: start.Fresh, by: start.By, sch: st.App.Scheduled, attended: ru.attended,
 		screened: map[string]bool{}}
 	ru.attended = ""
+	ru.modeMu.Lock()
+	ru.heard = false
+	ru.modeMu.Unlock()
 	// The words the person wrote, which a said note may quote.
 	for _, m := range start.Loaded {
 		if m.Kind == agent.KindSaid && m.From == "" && m.Text() != "" {
@@ -166,7 +169,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		// gives.
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
-			from.Unattended, from.ModeOf = unattended, ru.chosen
+			from.Unattended, from.ModeOf = unattended, ru.sessionMode
 			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, s.by == "")
 		}
 	}

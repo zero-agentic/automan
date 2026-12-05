@@ -38,7 +38,9 @@ func TestConversationSkillsAsItStarts(t *testing.T) {
 		{"named", func() (string, error) {
 			return h.r.Start(cfg, Request{Device: "pixel", Task: "Look", Skills: []string{"tips", "gone", "later"}})
 		}, "tips"},
-		{"none", func() (string, error) { return h.r.Start(cfg, Request{Device: "pixel", Task: "Look", Skills: []string{}}) }, ""},
+		{"none", func() (string, error) {
+			return h.r.Start(cfg, Request{Device: "pixel", Task: "Look", Skills: []string{}})
+		}, ""},
 		{"agent", func() (string, error) {
 			st, err := h.r.StartFor(cfg, Request{Device: "pixel", Task: "Look", Agent: gateway.AgentInfo{Name: "Claude Code"}})
 			return st.ID, err
@@ -102,7 +104,9 @@ func TestRecordedSkillsChange(t *testing.T) {
 	k := runnerKindNamed("anthropic")
 	answers := func(c acall) any { return json.RawMessage(k.reply(answer{calls: []acall{c}})) }
 	h.api.turns = []func(string, *http.Request) any{
-		func(string, *http.Request) any { return answers(acall{id: "call_1", name: "phone_observe", args: "{}"}) },
+		func(string, *http.Request) any {
+			return answers(acall{id: "call_1", name: "phone_observe", args: "{}"})
+		},
 		func(string, *http.Request) any {
 			if err := h.r.SetSkills(convID(t, h.r, "pixel"), []string{"sign-in-demo"}); err != nil {
 				t.Error(err)

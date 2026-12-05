@@ -15,7 +15,8 @@ import (
 // person chose for it (Request.Mode, SetMode), else the one it follows,
 // its agent's in Settings › Agents (Automan's, or that of the agent that
 // handed it the task), else the default. In the stretches of an agent that
-// handed it the task, the person's choice only narrows the agent's mode.
+// handed it the task, and in the rest of a person's stretch once that agent
+// spoke in it, the person's choice only narrows the agent's mode.
 // The gateway asks the run for the chosen one before each action
 // (gateway.AgentInfo.ModeOf). The file keeps the mode it began with in its
 // header and each change as an app entry (modeRecord); the model hears the
@@ -68,6 +69,29 @@ func (ru *run) chosen() policy.Mode {
 	return ru.mode
 }
 
+// sessionMode is the person's choice as the gateway reads it for a task an
+// agent handed: none once that agent spoke in the person's stretch, unless
+// it narrows the agent's mode.
+func (ru *run) sessionMode() policy.Mode {
+	ru.modeMu.Lock()
+	m, heard := ru.mode, ru.heard
+	ru.modeMu.Unlock()
+	if heard && m != "" {
+		if own, _ := ru.followed(); own.StricterThan(m) {
+			return ""
+		}
+	}
+	return m
+}
+
+// agentSpoke marks the person's stretch now running as one the agent that handed
+// the task spoke in.
+func (ru *run) agentSpoke() {
+	ru.modeMu.Lock()
+	ru.heard = true
+	ru.modeMu.Unlock()
+}
+
 // followed is the mode the conversation follows while the person chose
 // none, and where it comes from.
 func (ru *run) followed() (policy.Mode, policy.ModeFrom) {
@@ -79,10 +103,14 @@ func (ru *run) followed() (policy.Mode, policy.ModeFrom) {
 
 // modeNow is the mode the conversation's actions run in, and where it
 // comes from: a read-only task's, the person's choice, or the one it
-// follows. byAgent says the agent that handed it the task drives it: the
-// person's choice then only narrows (gateway's modeOf).
+// follows. byAgent says the agent that handed it the task drives it, or
+// spoke in the person's stretch: the person's choice then only narrows
+// (gateway's modeOf).
 func (ru *run) modeNow(byAgent bool) (policy.Mode, policy.ModeFrom) {
-	return ru.modeWith(ru.chosen(), byAgent)
+	ru.modeMu.Lock()
+	chosen, heard := ru.mode, ru.heard
+	ru.modeMu.Unlock()
+	return ru.modeWith(chosen, byAgent || heard)
 }
 
 // modeWith is modeNow with chosen as the person's choice.
@@ -98,9 +126,15 @@ func (ru *run) modeWith(chosen policy.Mode, byAgent bool) (policy.Mode, policy.M
 }
 
 // byAgent reports whether the agent that handed the conversation the task
-// drives the stretch that runs in s.
+// drives the stretch that runs in s, or spoke in it.
 func (ru *run) byAgent(s Status) bool {
-	return ru.req.Agent.Name != "" && s.Running() && s.Stretches[len(s.Stretches)-1].By != ""
+	if ru.req.Agent.Name == "" || !s.Running() {
+		return false
+	}
+	ru.modeMu.Lock()
+	heard := ru.heard
+	ru.modeMu.Unlock()
+	return heard || s.Stretches[len(s.Stretches)-1].By != ""
 }
 
 // withMode fills in the mode a status of the conversation runs in now.

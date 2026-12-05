@@ -7,7 +7,7 @@ import (
 )
 
 // Unlocking from the computer ends a handoff opened on a locked phone only
-// when unlocking is all it asks for (field test #26): "unlock, then
+// when unlocking is all it asks for: "unlock, then
 // unblock three apps in Settings" stays open until the person hands back.
 func TestUnlockKeepsAHandoffThatAsksForMore(t *testing.T) {
 	ctx := context.Background()

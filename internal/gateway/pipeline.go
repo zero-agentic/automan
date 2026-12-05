@@ -1267,7 +1267,7 @@ func swipeLine(area screen.Rect, dir string) (from, to screen.Point) {
 // tap instead: another control, or anything at all when t covers half the
 // screen or more. iOS puts a full-screen "Dismiss context menu" button
 // behind a context menu, and a tap at its centre hit the menu item lying
-// there (field test #29). Then the tap lands on the point of t farthest
+// there. Then the tap lands on the point of t farthest
 // from the elements on it, and from its edges and the status bar, when one
 // is clear of them.
 //
@@ -2266,7 +2266,7 @@ func (g *Gateway) leaves(a Action, p *prep, cur *screen.Screen) bool {
 // awaitLeave waits, up to SettleMax, for a read that shows another app in
 // front than from, then settles, up to the action's limit, and reads again.
 // An iPhone names the app in front with a delay, and the read right after
-// home can still show the app the agent left (field test #25): a blocked
+// home can still show the app the agent left: a blocked
 // app that seemed to stay in front gave the agent "no change" and refused
 // its next action. It keeps next when the app does not change. The wait
 // for the app is never cut short by settle_ms: the app in front decides
