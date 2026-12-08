@@ -765,13 +765,22 @@ func (r *Runner) phoneViews(devices []string, who string) map[string]phoneView {
 // with, which the job lets go of.
 func (jr *jobRun) step() (done bool, ended *grantRun) {
 	r := jr.r
+	var devices []string
+	var views map[string]phoneView
 	jr.mu.Lock()
-	devices := slices.Clone(jr.job.Spec.Target.Phones)
-	jr.mu.Unlock()
-	views := r.phoneViews(devices, jr.key())
+	// A phone added while the phones are looked at is looked at too: its
+	// row would be skipped as one for a phone that left.
+	for {
+		devices = slices.Clone(jr.job.Spec.Target.Phones)
+		jr.mu.Unlock()
+		views = r.phoneViews(devices, jr.key())
+		jr.mu.Lock()
+		if slices.Equal(devices, jr.job.Spec.Target.Phones) {
+			break
+		}
+	}
 	now := time.Now()
 
-	jr.mu.Lock()
 	if !jr.job.State.Live() {
 		jr.looping = false
 		ended, jr.grant = jr.grant, nil
