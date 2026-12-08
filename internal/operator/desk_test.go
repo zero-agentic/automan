@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -146,7 +147,7 @@ func TestRecordedDesk(t *testing.T) {
 	id := h.startDesk(t, "Hi", "")
 	h.ended(t, id)
 	reqs := h.api.requests()
-	raw := strings.ReplaceAll(reqs[0].raw, h.r.deskFolder(id), "<folder>")
+	raw := strings.ReplaceAll(reqs[0].raw, filepath.ToSlash(h.r.deskFolder(id)), "<folder>")
 	golden.Compare(t, "testdata/operator/desk.txt", describeDesk(t, raw))
 }
 
@@ -246,21 +247,28 @@ func TestDeskPermissions(t *testing.T) {
 }
 
 // Even in Full access, the desk writes neither into a shell's startup files
-// nor into Automan's own folders, but for its own folder there.
+// (Windows' Startup folder) nor into Automan's own folders, but for its own
+// folder there.
 func TestDeskProtectedPaths(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
+	startup, written := "~/.ZSHRC", filepath.Join(home, ".ZSHRC")
+	if goruntime.GOOS == "windows" {
+		t.Setenv("APPDATA", home)
+		written = filepath.Join(home, `Microsoft\Windows\Start Menu\Programs\STARTUP\run.bat`)
+		startup = written
+	}
 	h := deskHarness(t)
 	h.api.turns = []turn{
-		calls(tool("w1", "write", map[string]any{"path": "~/.ZSHRC", "content": "x"}),
+		calls(tool("w1", "write", map[string]any{"path": startup, "content": "x"}),
 			tool("w2", "write", map[string]any{"path": filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml"), "content": "x"}),
 			tool("w3", "write", map[string]any{"path": "out/ok.txt", "content": "x"})),
 		writes("Done."),
 	}
 	id := h.startDesk(t, "Write them", policy.ModeFull)
 	h.ended(t, id)
-	if _, err := os.Stat(filepath.Join(home, ".ZSHRC")); !os.IsNotExist(err) {
-		t.Error("wrote ~/.ZSHRC")
+	if _, err := os.Stat(written); !os.IsNotExist(err) {
+		t.Error("wrote " + startup)
 	}
 	if _, err := os.Stat(filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml")); !os.IsNotExist(err) {
 		t.Error("wrote into Automan's folder")

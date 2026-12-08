@@ -31,6 +31,7 @@ func TestProtectedPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	p := protectedPaths{Home: home, Automan: []string{data}, Own: own, GOOS: "darwin"}
 	for path, want := range map[string]bool{
 		"~/.zshrc":                         true,
