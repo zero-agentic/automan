@@ -17,10 +17,19 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Model settings from earlier builds are not carried over: choose models again in Settings › Agents. Saved API keys are kept.
 - Skills: import, write, edit and switch skills on or off; use one in a task with /skill:name.
 - Agent definitions: custom agents for Ask Automan with their own instructions, tools, model, limits and skills.
-- Tasks and Datasets in the sidebar: run the same steps on several phones for each row of a table, with Queue or Round robin, retries, Pause, Resume, Stop and exports.
-- Datasets: import, paste with Smart parse, or edit in the app. Secret columns stay sealed on this computer and never reach the AI, history, transcripts or exports.
-- New task: describe a goal and Automan splits it across your phones and reports back; proposed batches wait for your approval.
-- Batch authorization: tasks that type secrets, install apps or clear app data ask once with Authorize and start; manage authorizations in Settings › Safety.
+- Send task, in Tasks: one instruction on every phone, on the rows of a dataset, or split by a planner; output fields come back as text, numbers, yes or no and pictures, and Write back puts them in the dataset, with Undo. Retries, Pause, Resume, Stop and exports.
+- Datasets: import CSV, TSV, JSON or Excel, paste with Smart parse, or edit in the app. A column's header opens its menu (kind, sort, insert, delete); rows have a menu on their number and on right-click, for several rows at once, with Undo; an edit bar shows a cell's whole text; double-click edits a cell. Every cell is plain text.
+- All phones: a wall of tiles in three sizes, groups and tags, and a toolbar for the phones you select (Add to group, Add tag, Install app). Each tile shows the row it runs and how many wait. Automan sits beside the wall: ask it without picking a phone; it reads files and datasets, runs tasks on phones and proposes batch tasks that start from their card.
+- Batch authorization: tasks that install apps or clear app data ask once with Authorize and start; manage authorizations in Settings › Safety.
+- Templates and schedules: save a task as a template and run it on a schedule on chosen phones or a group.
+- Needs you, in the sidebar, gathers what every task and phone waits for, with similar approvals answered together. A row that needs you while nobody watches is held for 30 minutes and you are notified.
+- Automan asks before it overwrites a file or deletes data, and shows the change line by line.
+- Take over, Done and Hand back read the same everywhere; hand back from the message box with an optional note.
+- While Automan works, Stop takes Send's place, and Send appears once you type: Send now (↩) is read after the current step, Send when done (⌥⌘↩, or right-click Send) when Automan would stop. Waiting messages show above the box; ⌥↑ edits them and Stop puts yours back in the box. Esc stops.
+- Enter sends; Shift+Enter and Option+Enter break the line. Drag the message box's top edge to make it taller or shorter; double-click it to go back.
+- Automan's replies show their formatting: headings, bold, lists, code, quotes, tables and links.
+- Hide and show the right panel with the button in the header.
+- Agents can leave a message for when the task would stop (`deliver_as: follow_up`, `automanctl task steer -follow-up`).
 - phone_app can clear an app's data, with your approval each time.
 - Settings › Advanced › Network proxy: system proxy, no proxy, or your own HTTP or SOCKS5 proxy with optional sign-in.
 - iPhone behind a VPN with Include All Networks on: screenshots replace the live video and input keeps working; Try the live video again rechecks at once. On a Mac with the iPhone on a cable, Show over USB shows it live through USB screen capture.
@@ -40,6 +49,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 - The task screen and Activity show context usage and where earlier steps were summarized.
 - Replies stream as they are written, with thinking folded above them.
 - Settings adds Reasoning level next to the model; the model sheet shows context used, the task's limit and today's use.
+- While a task runs, Stop takes Send's place; long-press Send for Send when done. Unread messages show above the box with Edit queued, and Stop puts them back in the box.
+- Automan's replies show their formatting; their links open web pages and mail only.
 
 #### Improved
 
@@ -67,6 +78,11 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Saved PNG screenshots carry an sRGB tag.
 - A conversation that fails to open offers Try again; Copy shows a check mark after copying.
 - `automan decide` validates the decision; `automan decide` and `automan helper` exit with status 2 on usage errors.
+- When the model finishes in the same step as other actions, those actions run and the task goes on; a message sent while a task is finishing is read before it ends.
+- A task no longer shows as waiting while you hold the phone, and a hand-back the agent has not heard yet reaches it with your note.
+- Automan starts a task on a locked phone with nothing on it, and unlocks it or asks you to.
+- Answer approvals in the browser shows held rows and the file changes Automan asks about.
+- The downloads include NOTICE.txt with the licenses of the open-source code Automan uses.
 
 #### Fixed
 
