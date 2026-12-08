@@ -127,7 +127,7 @@ func (a *app) sidebar(c *mg.Context) {
 		a.updateCards(c)
 		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
 			if a.batch() {
-				footRow(c, icInbox, icInbox, locales.NeedsSection(), a.needsCount(), a.page == pageNeeds, func() { a.page = pageNeeds })
+				footRow(c, icInbox, icInboxOn, locales.NeedsSection(), a.needsCount(), a.page == pageNeeds, func() { a.page = pageNeeds })
 				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), len(a.runningJobs()), a.page == pageTasks, func() {
 					// The row of the page that shows leads back to the list.
 					if a.page == pageTasks {

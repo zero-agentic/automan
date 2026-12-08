@@ -132,6 +132,7 @@ var (
 	icSlidersOn  = mingcute("settings_6_fill")
 	icTasksOn    = mingcute("task_fill")
 	icDatasetsOn = mingcute("table_2_fill")
+	icInboxOn    = mingcute("inbox_fill")
 
 	logo = mg.MustParseSVG(assets.Logo)
 )

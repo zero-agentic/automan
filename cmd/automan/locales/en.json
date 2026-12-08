@@ -16464,15 +16464,15 @@
       }
     }
   },
-  "wallAddToGroup": "Add to group…",
+  "wallAddToGroup": "Add to group",
   "@wallAddToGroup": {
     "description": "All phones, the selection at the head of Send task: opens the sheet that adds the selected phones to groups."
   },
-  "wallAddTag": "Add tag…",
+  "wallAddTag": "Add tag",
   "@wallAddTag": {
     "description": "All phones, the selection at the head of Send task: opens the sheet that tags the selected phones."
   },
-  "wallInstallApp": "Install app…",
+  "wallInstallApp": "Install app",
   "@wallInstallApp": {
     "description": "All phones, the selection at the head of Send task: chooses an .apk to install on the selected phones."
   },

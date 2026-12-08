@@ -44635,14 +44635,14 @@ func (msgs Messages) WallSelected(count int) string {
 	return Catalog.Format(msgs.locale, "wallSelected", map[string]any{"count": count})
 }
 
-// WallAddToGroup says "Add to group…"
+// WallAddToGroup says "Add to group"
 // in the language the app shows.
 //
 // All phones, the selection at the head of Send task: opens the sheet that
 // adds the selected phones to groups.
 func WallAddToGroup() string { return In(i18n.Locale()).WallAddToGroup() }
 
-// WallAddToGroup says "Add to group…"
+// WallAddToGroup says "Add to group"
 // in the language of msgs.
 //
 // All phones, the selection at the head of Send task: opens the sheet that
@@ -44651,14 +44651,14 @@ func (msgs Messages) WallAddToGroup() string {
 	return Catalog.Format(msgs.locale, "wallAddToGroup", nil)
 }
 
-// WallAddTag says "Add tag…"
+// WallAddTag says "Add tag"
 // in the language the app shows.
 //
 // All phones, the selection at the head of Send task: opens the sheet that
 // tags the selected phones.
 func WallAddTag() string { return In(i18n.Locale()).WallAddTag() }
 
-// WallAddTag says "Add tag…"
+// WallAddTag says "Add tag"
 // in the language of msgs.
 //
 // All phones, the selection at the head of Send task: opens the sheet that
@@ -44667,14 +44667,14 @@ func (msgs Messages) WallAddTag() string {
 	return Catalog.Format(msgs.locale, "wallAddTag", nil)
 }
 
-// WallInstallApp says "Install app…"
+// WallInstallApp says "Install app"
 // in the language the app shows.
 //
 // All phones, the selection at the head of Send task: chooses an .apk to
 // install on the selected phones.
 func WallInstallApp() string { return In(i18n.Locale()).WallInstallApp() }
 
-// WallInstallApp says "Install app…"
+// WallInstallApp says "Install app"
 // in the language of msgs.
 //
 // All phones, the selection at the head of Send task: chooses an .apk to

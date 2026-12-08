@@ -884,8 +884,8 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 │         │  │ ✓  │ │ ✓  │ │    │                │  plan cards, questions   │
 │         │  └────┘ └────┘ └────┘                │                          │
 │         │                                      │  dock: needs (cards)     │
-│         │  ╭ 2 selected | Add to group… |   ╮  │ ┌──────────────────────┐ │
-│         │  ╰ Add tag… | Install app… | ✕   ╯  │ │ [2 phones ×] [a.xlsx]│ │
+│         │  ╭ 2 selected | Add to group |   ╮  │ ┌──────────────────────┐ │
+│         │  ╰ Add tag | Install app | ✕   ╯  │ │ [2 phones ×] [a.xlsx]│ │
 │         │                                      │ │ Ask Automan…         │ │
 │         │                                      │ └──────────────────────┘ │
 └─────────┴──────────────────────────────────────┴──────────────────────────┘
@@ -897,7 +897,7 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
   - the dock's `needsStack` shows every request again;
   - the composer has context chips (the selection with ×, the attached files, the dataset) and the queues of section 5.
 - **The wall** loses `sendComposer` and `wallNeeds`.
-- **The floating toolbar** (`wallToolbar`) is a dark capsule centred at the bottom of the wall, over the tiles, while phones are selected. It holds the count, Add to group…, Add tag…, Install app…, Select all and ✕. Esc clears the selection, as now.
+- **The floating toolbar** (`wallToolbar`) is a dark capsule centred at the bottom of the wall, over the tiles, while phones are selected. It holds the count, Add to group, Add tag, Install app, Select all and ✕. Esc clears the selection, as now.
 - **The Send task form** (`sendPage`) stays for Edit on a plan card, and as Tasks › New task.
 - **Without a model**, the panel shows the setup card that a phone's panel shows today.
 

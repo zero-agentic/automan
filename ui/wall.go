@@ -92,7 +92,7 @@ type wallState struct {
 	rects  map[string]mg.Rect   // the tiles in the wall's room, last frame
 	looked map[string]time.Time // when the pointer was last on an idle iPhone's tile (tileLooked)
 
-	join     memberDialog // Add to group…
+	join     memberDialog // Add to group
 	tags     memberDialog // Add tag
 	newGroup nameForm
 	rename   nameForm
@@ -645,8 +645,8 @@ func (a *app) queued(device string) int {
 }
 
 // wallToolbar is what the phones selected can do besides a task, in a dark
-// capsule over the bottom of the wall: how many, Add to group…, Add tag…,
-// Install app…, Select all and what clears the selection.
+// capsule over the bottom of the wall: how many, Add to group, Add tag,
+// Install app, Select all and what clears the selection.
 func (a *app) wallToolbar(c *mg.Context, shown []gateway.DeviceView) {
 	st := &a.grid
 	n := len(st.sel)
@@ -716,7 +716,7 @@ type memberDialog struct {
 	gen   int
 }
 
-// openJoin opens Add to group… for the selection.
+// openJoin opens Add to group for the selection.
 func (a *app) openJoin() {
 	j := &a.grid.join
 	*j = memberDialog{open: true, phones: slices.Clone(a.grid.sel), on: map[string]bool{}, gen: j.gen + 1}
@@ -789,7 +789,7 @@ func memberRow(c *mg.Context, key, name, detail string, now tickState, set *map[
 	})
 }
 
-// joinSheet is Add to group….
+// joinSheet is Add to group.
 func (a *app) joinSheet(c *mg.Context) {
 	j := &a.grid.join
 	g, ok := a.api.(grouper)

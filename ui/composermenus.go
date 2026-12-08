@@ -402,13 +402,13 @@ func (a *app) switchModel(id string, g models.Provider, m models.Model) {
 
 // modelRow is a model of the box's menu: its name; whether it reads
 // pictures and reasons, its context window and its price a million tokens
-// in and out, the cache's in its tooltip; its ID, and a check and a fill on
-// the current one.
+// in and out, the cache's in its tooltip; its ID, and a fill and a check
+// at the end on the current one.
 func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.Element {
 	p := pal(c)
 	info := modelInfo(g, m)
 	r, priced := ratesOf(info)
-	b := mg.ButtonBase(c.Key("model-"+g.ID+"/"+m.ID)).Label(m.Label()).Padding(6, 10, 6, sp1).Radius(rSmall).Gap(sp1).AlignItems(mg.Start).
+	b := mg.ButtonBase(c.Key("model-"+g.ID+"/"+m.ID)).Label(m.Label()).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).
 		Justify(mg.Start).Selected(chosen)
 	if tip := cacheTip(r); priced && tip != "" {
 		b.Tooltip(tip)
@@ -423,11 +423,6 @@ func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.
 		b.Background(p.bg3)
 	}
 	fillFade(b).Children(func() {
-		mg.Box(c).Size(iconBody, 18).Center().Shrink(0).Children(func() {
-			if chosen {
-				mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.accent)
-			}
-		})
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
 			mg.Row(c).Gap(sp2).AlignItems(mg.Center).MinWidth(0).Children(func() {
 				mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine().MinWidth(0)
@@ -443,6 +438,9 @@ func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.
 				}
 			})
 		})
+		if chosen {
+			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
+		}
 	})
 	return b
 }
