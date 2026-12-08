@@ -64,6 +64,7 @@ jobs:
         if: github.event_name == 'push' || inputs.publish
         run: go run ./scripts/release notes "${TAG#v}" > /dev/null
       - name: Download Gradle
+        timeout-minutes: 10
         # services.gradle.org sends the wrapper on to GitHub's release
         # downloads, which stalled or answered 504 in Release v2026.1109.11
         # and v2026.1109.13. When the wrapper cannot fetch its Gradle, fetch
@@ -142,10 +143,35 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version-file: go.mod
-      - name: Install NSIS, for the Windows installer, and ffmpeg, which makes the test streams
+      # Ubuntu's ffmpeg brought some 200 packages, and twice on 8 December
+      # 2026 the step hung without a word until the job timed out; NSIS
+      # alone, with apt's output shown and a time limit on each try.
+      - name: Install NSIS, for the Windows installer
+        timeout-minutes: 10
+        env:
+          DEBIAN_FRONTEND: noninteractive
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends nsis ffmpeg >/dev/null
+          for try in 1 2 3; do
+            timeout 180 sudo -E apt-get update -q && timeout 300 sudo -E apt-get install -y -q --no-install-recommends nsis && exit 0
+            sleep 15
+          done
+          exit 1
+      - name: Download an ffmpeg command for the test streams
+        timeout-minutes: 15
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A static build, as the Windows package job's (which says why
+          # through gh and why by pattern).
+          for try in {1..20}; do
+            gh release download latest --repo FFmpeg-Builds/FFmpeg-Builds --pattern 'ffmpeg-n9.*-latest-linux64-gpl-9.*.tar.xz' --dir "$RUNNER_TEMP/ffmpeg-tar" --clobber && break
+            [ "$try" = 20 ] && exit 1
+            sleep 30
+          done
+          mkdir -p "$RUNNER_TEMP/ffmpeg"
+          tar -xJf "$(ls "$RUNNER_TEMP"/ffmpeg-tar/*.tar.xz | sort | tail -1)" -C "$RUNNER_TEMP/ffmpeg" --strip-components=1
+          grep -q libx265 <<<"$("$RUNNER_TEMP/ffmpeg/bin/ffmpeg" -hide_banner -encoders)"
+          echo "$RUNNER_TEMP/ffmpeg/bin" >> "$GITHUB_PATH"
       - name: Cache FFmpeg
         uses: actions/cache@v6
         with:
@@ -203,6 +229,7 @@ jobs:
           name: linux-windows
           path: ${{ runner.temp }}/dist
       - name: Download an ffmpeg command for the test streams
+        timeout-minutes: 15
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
