@@ -74,6 +74,16 @@ build_release() {
 	"$work/src/scripts/dist.sh" companion "$work/companion"
 	# Published on its own too, as the feed's android-arm64.
 	cp "$COMPANION_APK" "$out/automan-android.apk"
+	# The iPhone app kit, packed before the apps, which carry its SHA-256
+	# (as the release workflow's macOS job does).
+	kit=$out/automan-iphone-$version.tar.gz
+	if "$work/src/ios/build.sh" kit "$kit" "$version"; then
+		export IPHONE_KIT="$kit"
+	else
+		[ "${STRICT:-0}" = 0 ] || die "could not pack the iPhone app kit (needs Xcode and xcodegen)"
+		rm -f "$kit"
+		say "warning: no iPhone app kit (needs Xcode and xcodegen)"
+	fi
 	"$work/src/scripts/dist.sh" darwin "$out"
 	"$work/src/scripts/dist.sh" windows "$out"
 	"$work/src/scripts/dist.sh" linux "$out"
