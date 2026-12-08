@@ -212,6 +212,10 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 				detail = networkOfflineText(d)
 			case detail == "" && d.Info.Virtual:
 				detail = locales.PhoneVirtualNotRunning()
+			case detail == "" && !d.LastSeen.IsZero():
+				// Also a phone not back since Automan started
+				// (internal/gateway/seen.go).
+				detail = locales.PhoneLastConnected(d.LastSeen)
 			case detail == "":
 				detail = locales.PhoneNotConnected()
 			default:
@@ -221,15 +225,19 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 			if a.canStartVirtual(d) {
 				a.startVirtualButton(c, d)
 			}
-			// Reconnect and Checkup side by side, then Remove, quieter.
+			// Reconnect and Checkup side by side, then Remove, quieter;
+			// Restart adb server… instead of Reconnect for a phone the adb
+			// server cannot reach (adbserver.go).
 			mg.Row(c).Gap(sp2).Margin(sp1, 0, 0, 0).Children(func() {
-				if !a.canStartVirtual(d) && button(c, locales.PhoneReconnect(), btnOpt{kind: btnPrimary}).Label(locales.PhoneReconnect()).Clicked() {
+				restart := serverCutOff(d) && a.serverRestartButton(c, d, false)
+				if !restart && !a.canStartVirtual(d) && button(c, locales.PhoneReconnect(), btnOpt{kind: btnPrimary}).Label(locales.PhoneReconnect()).Clicked() {
 					a.reconnect(d)
 				}
 				if button(c, locales.PhoneCheckup(), btnOpt{}).Label(locales.PhoneCheckup()).Clicked() {
 					a.openCheckup(d)
 				}
 			})
+			a.serverRestartDialog(c, d)
 			a.removeLink(c, d)
 		})
 		return

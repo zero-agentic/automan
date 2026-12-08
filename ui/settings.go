@@ -19,7 +19,6 @@ import (
 	"github.com/zero-agentic/automan/internal/agents"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -545,6 +544,7 @@ type agentsState struct {
 	done    map[string]bool     // the first-connection needs the person answered
 	left    map[string]leftCard // by agent, its card that went unanswered, for its next one
 	sorted  appsSorted          // the phones' apps in the order the list shows them
+	rm      agentRemoval        // Remove (removeagent.go)
 }
 
 func (s *agentsState) load(a *app) {
@@ -818,13 +818,16 @@ func (a *app) settingsAgents(c *mg.Context) {
 							}
 						}
 					}
+					if r.known && r.state != "waiting" {
+						a.removeAgentButton(c, r.name)
+					}
 				})
 				if st.editing == r.name && canScope {
 					mg.Column(c).Gap(8).Padding(0, 0, 0, 44).Children(func() {
 						mg.Text(c, locales.SettingsAgentsApps()).FontSize(fsSmall).FontWeight(fwSemibold)
 						scope := a.scopePicker(c, r.name, locales.SettingsAgentsScopeLabel(r.name), r.scope)
 						mg.Text(c, locales.SettingsAgentsMode()).FontSize(fsSmall).FontWeight(fwSemibold).Margin(4, 0, 0, 0)
-						mode := a.modePicker(c, r.name, locales.SettingsAgentsMode(), r.mode, a.settings.Mode, r.name != mcp.BuiltinName)
+						mode := a.modePicker(c, r.name, locales.SettingsAgentsMode(), r.mode, a.settings.Mode, r.name != gateway.BuiltinAgent)
 						// As on the first-connection card: a list of apps
 						// with no app in it is not saved.
 						noApps := scope.Mode == gateway.ScopeApps && len(scope.Apps) == 0
@@ -845,6 +848,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 			})
 		}
 	})
+	a.removeAgentDialog(c)
 	if !canList {
 		mg.Text(c, locales.SettingsAgentsUnlisted()).FontSize(fsCaption).TextColor(p.ink3)
 	}

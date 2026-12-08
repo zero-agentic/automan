@@ -74,3 +74,61 @@ func TestAgentReadOnlySearchBox(t *testing.T) {
 		t.Fatalf("tasks after the change %+v", ts)
 	}
 }
+
+// A read-only task, which the agent of GitHub issue #281 asked for in
+// phone_connect, types into Proton Mail's search box, which names nothing:
+// "Close search" on its row and "Recent mail searches" below say what it
+// is. Submitting the search, as the issue's call did, is a detected
+// send_message in a box known only by its place, which read-only refuses
+// with the bundled rules and the rule templates alike, and nothing is typed.
+func TestReadOnlyTaskProtonMailSearch(t *testing.T) {
+	ctx := context.Background()
+	for _, tc := range []struct {
+		name    string
+		bundled bool
+		submit  Status
+	}{
+		{"the rule templates", false, StatusBlocked},
+		{"the bundled rules", true, StatusBlocked},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var opts []func(*Options)
+			if tc.bundled {
+				opts = append(opts, bundledRules(t))
+			}
+			g, dev := newTestGateway(t, opts...)
+			dev.AddApp("ch.protonmail.android", "Proton Mail")
+			s := g.OpenSession(agent)
+			t.Cleanup(s.Close)
+			mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Find the Dinely invoice", ReadOnly: true}), StatusSettled)
+			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Proton Mail"}), StatusSettled)
+			dev.SetOverlay([]screen.Element{
+				{Role: screen.RoleButton, Label: "Close search", Source: screen.SourceTree, Bounds: screen.Rect{X: 12, Y: 22, W: 126, H: 126}},
+				{Role: screen.RoleInput, Source: screen.SourceTree, Bounds: screen.Rect{X: 150, Y: 20, W: 906, H: 126}, States: []string{screen.StateFocused}},
+				{Role: screen.RoleText, Label: "Recent mail searches", Source: screen.SourceTree, Bounds: screen.Rect{X: 42, Y: 226, W: 858, H: 54}},
+			})
+			obs := s.Observe(ctx, ObserveRequest{})
+			box := 0
+			for _, e := range obs.Screen.Elements {
+				if e.Role == screen.RoleInput {
+					box = e.Ref
+				}
+			}
+			if box == 0 {
+				t.Fatalf("no search box on screen:\n%s", obs.Screen.Render())
+			}
+
+			before := len(dev.Inputs())
+			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Ref: box, Text: "invoice"}), StatusSettled)
+			if ins := dev.Inputs()[before:]; len(ins) == 0 || ins[len(ins)-1].Kind != "type" || ins[len(ins)-1].Text != "invoice" {
+				t.Fatalf("typing: inputs %+v", ins)
+			}
+			before = len(dev.Inputs())
+			res := s.Act(ctx, Call{}, Action{Tool: "type", Ref: box, Text: "invoice", Submit: true})
+			mustStatus(t, res, tc.submit)
+			if ins := dev.Inputs()[before:]; tc.submit == StatusBlocked && (res.Rule != policy.RuleReadOnly || len(ins) != 0) {
+				t.Fatalf("submitting: %+v, inputs %+v", res, ins)
+			}
+		})
+	}
+}

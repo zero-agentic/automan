@@ -62,7 +62,7 @@ func (d *Device) tunnelOnly() bool {
 }
 
 // raxLimits bound one walk over remoteAXService.
-var raxLimits = walkLimits{MaxElements: 400, Budget: 4 * time.Second}
+var raxLimits = walkLimits{MaxElements: 400, Budget: 6 * time.Second}
 
 // raxLimitsWiFi bound one walk over Wi-Fi, where each of its requests (one
 // per node, one after the other) takes tens of milliseconds instead of a
@@ -88,9 +88,9 @@ func (d *Device) walkLimits() walkLimits {
 // itself (tunnelOnly), where nothing else can read the screen: there every
 // call asks again, and waits longer for the first answer.
 //
-// The dial holds raxDialMu, not svcMu: on the phone it may wait 15 s, and
-// the other services (screenshots, app lists, the lock) should not wait
-// behind it.
+// The dial holds raxDialMu, not axMu: on the phone it may wait 15 s, and
+// what looks at the sessions (settling, typing, the inspector's reads)
+// should not wait behind it.
 func (d *Device) raxReady(ctx context.Context) (*raxSession, error) {
 	onPhone := d.tunnelOnly()
 	if s, err, ok := d.raxHeld(onPhone); ok {
@@ -114,8 +114,7 @@ func (d *Device) raxReady(ctx context.Context) (*raxSession, error) {
 	}
 	start := time.Now()
 	s, err := dialRAX(ctx, d.link().entry, wait)
-	d.svcMu.Lock()
-	defer d.svcMu.Unlock()
+	d.axMu.Lock()
 	if err != nil {
 		if ctx.Err() == nil {
 			d.raxErr, d.raxFailedAt = err, time.Now()
@@ -124,13 +123,16 @@ func (d *Device) raxReady(ctx context.Context) (*raxSession, error) {
 			d.log.Warn("iphone: remoteAXService did not connect", "device", d.info.ID,
 				"after", time.Since(start).Round(time.Millisecond), "err", err)
 		}
+		d.axMu.Unlock()
 		return nil, err
 	}
 	d.mu.Lock()
 	closed = d.closed
 	d.mu.Unlock()
 	if closed {
-		// Closed during the dial: Close did not see this session.
+		d.axMu.Unlock()
+		// Closed during the dial: Close did not see this session. Its
+		// goodbye waits for the phone, so not under axMu, as in Close.
 		s.Close()
 		return nil, fmt.Errorf("device closed: %w", driver.ErrOffline)
 	}
@@ -138,25 +140,30 @@ func (d *Device) raxReady(ctx context.Context) (*raxSession, error) {
 		d.log.Info("iphone: remoteAXService connected", "device", d.info.ID, "in", time.Since(start).Round(time.Millisecond))
 	}
 	d.rax, d.raxErr = s, nil
+	d.axMu.Unlock()
 	return s, nil
 }
 
 // raxHeld is the session raxReady has, or the recent failure it repeats
-// without dialing; ok is false when it should dial.
+// without dialing; ok is false when it should dial. A session that ended
+// is dropped, and closed after axMu.
 func (d *Device) raxHeld(onPhone bool) (s *raxSession, err error, ok bool) {
-	d.svcMu.Lock()
-	defer d.svcMu.Unlock()
-	if d.rax != nil {
-		if d.rax.alive() {
-			return d.rax, nil, true
-		}
-		d.rax.Close()
-		d.rax = nil
+	d.axMu.Lock()
+	var dead *raxSession
+	if s = d.rax; s != nil && !s.alive() {
+		dead, s, d.rax = s, nil, nil
 	}
-	if d.raxErr != nil && !onPhone && time.Since(d.raxFailedAt) < raxRecheckFailures {
-		return nil, d.raxErr, true
+	switch {
+	case s != nil:
+		ok = true
+	case d.raxErr != nil && !onPhone && time.Since(d.raxFailedAt) < raxRecheckFailures:
+		err, ok = d.raxErr, true
 	}
-	return nil, nil, false
+	d.axMu.Unlock()
+	if dead != nil {
+		dead.Close()
+	}
+	return s, err, ok
 }
 
 // readParts holds how long after a read began each of its parts was done,
@@ -197,9 +204,23 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	// done (the channels below, pictured.Wait).
 	var parts readParts
 	parts.ready = time.Since(start)
-	// What SpringBoard shows over the app, looked at in the background
-	// while the app's tree comes (see springboard.go).
+	// AssistiveTouch's process and element, asked for before the read's
+	// other requests (assistivetouch.go).
+	askNote, redial := d.prepareAssistiveTouch(ctx, rax)
+	if askNote != "" {
+		st.Trace = append(st.Trace, askNote)
+	}
+	if redial {
+		if rax, err = d.raxReady(ctx); err != nil {
+			return nil, err
+		}
+		parts.ready = time.Since(start)
+	}
+	// What SpringBoard shows over the app, and what AssistiveTouch shows
+	// over everything, looked at in the background while the app's tree
+	// comes (see springboard.go).
 	sbDone := d.kickSpringBoard(rax)
+	atDone := d.kickAssistiveTouch(rax)
 	// The display's orientation, read while the tree comes: the person
 	// may have turned the device since the last read.
 	shown := make(chan struct{})
@@ -350,8 +371,13 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	if web := hasWeb(els); web || st.Complete {
 		// A read that ended early (the app's own two or three elements
 		// before the phone stopped answering) does not tell that a page
-		// is gone.
-		d.noteReadWeb(web)
+		// is gone. The page's app is kept only where the read could
+		// tell it, as for knewFront below.
+		var id string
+		if named {
+			id = s.App.ID
+		}
+		d.noteReadWeb(web, id, start)
 	}
 	parts.app = time.Since(start)
 	if gate != nil {
@@ -393,6 +419,19 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 			d.overlayEvents(ctx, nil, scale, si.Width, si.Height) // forget the ones gone
 		}
 	}
+	// What AssistiveTouch shows lies over everything, the home screen and
+	// the lock screen too (assistivetouch.go). The text OCR read under it
+	// is not the app's. Its process is listed again, when that is due, now
+	// that the read is done with the process list.
+	d.relistAssistiveTouch()
+	assist, atEvents, atNote := d.assistiveTouchShown(d.assistiveTouchLook(atDone, atWait), si, scale)
+	if atNote != "" {
+		st.Trace = append(st.Trace, atNote)
+	}
+	if assist.covers() {
+		covered = append(covered, assist.r)
+		lines = assist.outside(lines, si.Width, si.Height)
+	}
 	if shown, n := shownInPicture(els, scale, si.Width, si.Height, lines); n > 0 {
 		els = shown
 		st.Trace = append(st.Trace, fmt.Sprintf("%d elements the phone calls not visible are in the picture", n))
@@ -403,8 +442,16 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	if asleepRead(ctx, s, d.ScreenOn) {
 		s.Locked = true
 		lines, shot = nil, nil // a dark screen
+		assist, atEvents = atShown{}, nil
 		st.Trace = append(st.Trace, "the screen is off: read as locked")
 	}
+	// AssistiveTouch lies over everything: last. The gateway keeps gestures
+	// by ref off where it takes the touches.
+	if e, ok := assist.element(); ok {
+		s.Elements = append(s.Elements, e)
+		s.Covered = append(s.Covered, assist.r)
+	}
+	s.Events = append(s.Events, atEvents...)
 	// What a read that cannot tell the app may name (knownfront.go).
 	switch {
 	case s.Locked:

@@ -50,7 +50,7 @@ func newHarness(t *testing.T, opts ...func(*gateway.Options)) *harness {
 
 // noPictureText stands for the system's OCR, which is slow and differs between
 // machines: the gateways of these tests read no text from pictures.
-func noPictureText(image.Image) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }
+func noPictureText(image.Image, []string) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }
 
 type client struct {
 	cs       *sdk.ClientSession

@@ -6,7 +6,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/approval"
-	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/gateway"
 )
 
 // convUI is a conversation's UI for its extensions, as pi's RPC mode serves
@@ -41,7 +41,7 @@ func (u convUI) Confirm(title, message string, o extensions.DialogOptions) (bool
 	}
 	agent := ru.req.Agent.Name
 	if agent == "" {
-		agent = mcp.BuiltinName
+		agent = gateway.BuiltinAgent
 	}
 	ru.waiting(WaitApproval)
 	defer ru.waitedSince(time.Now())

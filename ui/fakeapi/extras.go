@@ -20,8 +20,8 @@ import (
 )
 
 // The gateway's methods beyond gateway.API, which the client looks for:
-// step screenshots, agents and their scopes and modes, and deleting
-// history. The signatures are internal/gateway's.
+// step screenshots, agents and their scopes and modes (and removing them),
+// and deleting history. The signatures are internal/gateway's.
 
 // agent is one agent the fake knows.
 type agent struct {
@@ -150,6 +150,33 @@ func (a *API) SetAgentScope(name string, scope gateway.Scope) {
 	}
 	ag.approved, ag.scope = true, cloneScope(scope)
 	a.mu.Unlock()
+}
+
+// RemoveAgent forgets an agent, as the gateway's does: its running task
+// stops as with Stop, and it leaves the list. An agent the fake does not
+// list is gateway.ErrUnknownAgent, and Automan's own gateway.ErrBuiltinAgent.
+func (a *API) RemoveAgent(ctx context.Context, name string) error {
+	if name == gateway.BuiltinAgent {
+		return gateway.ErrBuiltinAgent
+	}
+	a.mu.Lock()
+	if _, ok := a.agents[name]; !ok {
+		a.mu.Unlock()
+		return gateway.ErrUnknownAgent
+	}
+	delete(a.agents, name)
+	var stopped []string
+	for _, d := range a.devices {
+		if t := d.task; t != nil && !isFinished(t.view.State) && t.view.Agent == name {
+			a.stopLocked(d)
+			stopped = append(stopped, d.info.ID)
+		}
+	}
+	a.mu.Unlock()
+	for _, id := range stopped {
+		a.emitAll(id)
+	}
+	return nil
 }
 
 func cloneScope(s gateway.Scope) gateway.Scope {

@@ -81,6 +81,10 @@ type device struct {
 	// agent works on the phone. workSent: dev was told at all.
 	working, workSent bool
 	locked            bool
+	// firstUnlock is set while the phone, as an unlock window last found,
+	// has not been unlocked since it started: that unlock is the person's,
+	// so the unlock card shows although a window is open (unlockwindow.go).
+	firstUnlock bool
 	// screenOff is set while an idle phone that someone watches has its
 	// own screen off without a lock screen (wake.go).
 	screenOff bool
@@ -157,6 +161,10 @@ type device struct {
 	// unlistedAt is when its provider stopped listing the phone; zero
 	// while it is listed.
 	unlistedAt time.Time
+	// lastSeen is when Automan last had the phone connected, once it is
+	// not: when it went offline, or its record's for a phone not back
+	// since Automan started (seen.go).
+	lastSeen time.Time
 	// hide is what reads need to hide blocked apps' notifications and
 	// cards (hidden.go); nil until a read needs it.
 	hide *hideState
@@ -230,6 +238,10 @@ type agentState struct {
 	// mode is the person's choice in Settings › Agents, "" to follow the
 	// default.
 	mode policy.Mode
+	// removed is set when the person removed the agent (RemoveAgent).
+	// Until they allow it again, it is a new agent whose sessions are
+	// stopped (removeagent.go).
+	removed bool
 }
 
 // lease ties a device to a session for one task. Guarded by Gateway.mu,
@@ -246,6 +258,10 @@ type lease struct {
 	endedBy  string // an Outcome
 	// baseline is the last screen the agent received, for diffs.
 	baseline *screen.Screen
+	// unplaced is set when the last screen the agent received listed
+	// elements without a position, which it was told of
+	// (unplacedNoteLocked): it hears why again only after a screen without.
+	unplaced bool
 	// mark is what the gateway knew of input when baseline was set, and
 	// calls counts the agent's calls that may change the screen (all but
 	// reads) from their start: together they tell an app that came to the
@@ -267,11 +283,12 @@ type lease struct {
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
 	tookOverSeen bool
-	// handedBack holds the person's note when they hand back with no
-	// handoff open: phone_handoff returns it, or else the next result
-	// carries it (finish).
-	handedBack   bool
-	handBackNote string
+	// answer is the person's answer to the task's handoff that no call
+	// picked up yet, or their hand-back while none was open: the agent's
+	// next phone_handoff returns it, also after the approval center forgot
+	// the decision (approval.Options.Keep), as an agent that ended its turn
+	// may come back much later (takeAnswer).
+	answer *handoffAnswer
 	// unlockHandoffs are handoffs opened while the phone was locked that ask
 	// only for unlocking (unlockOnly); Unlock from the computer ends them.
 	unlockHandoffs []string
@@ -299,6 +316,11 @@ type lease struct {
 	// during the task (driver.Ender): the first is replaced, after another
 	// the task moves to the phone's own screen.
 	bgLost int
+	// movedFor is the handoff whose opening moved the apps on the
+	// background display to the phone's own screen, or tried to, and
+	// movedNote what the agent hears of it, again in the handoff's last
+	// result (moveForHandoff).
+	movedFor, movedNote string
 	// filesGranted is set when the person allowed copying files to the
 	// phone for the rest of the task.
 	filesGranted bool
@@ -362,6 +384,15 @@ type task struct {
 // keeps them all.
 const maxTaskSteps = 500
 
+// handoffAnswer is how the person answered a handoff (lease.answer).
+type handoffAnswer struct {
+	// id is the handoff's approval id; "" for a hand-back while no handoff
+	// was open.
+	id       string
+	declined bool
+	note     string
+}
+
 // stepRef points at a step held by an approval, so the repeated call can
 // finish the same step.
 type stepRef struct {
@@ -373,6 +404,10 @@ type stepRef struct {
 	// ask is the action an approval asks about, which ModeChanged settles
 	// again; nil for an approval no mode decides.
 	ask *openAsk
+	// answered is set once the person answered the handoff that holds the
+	// step, which shows their answer from then on, whether or not a call
+	// picks it up (handoffAnswered).
+	answered bool
 }
 
 // Outcomes record how a task ended.

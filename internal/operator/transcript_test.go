@@ -410,7 +410,7 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 // A call whose result never got a kept form (it failed, or a Stop cut it off
 // while it typed) is written as if it was secret: the typed text is the
 // mask, for phone_type and for the type steps of a phone_batch (and the taps
-// after one, which may press a passcode keypad).
+// after one, which may press a passcode keypad, by place or by its text).
 func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 	const code = "482913"
 	tr, err := session.Create(t.TempDir(), session.Header{Agent: operatorName, Ref: "t_1", Words: "sign in", Meta: meta{Device: "pixel"}.raw()})
@@ -433,6 +433,7 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 		map[string]any{"tool": "tap", "ref": 3.0},
 		map[string]any{"tool": "type", "text": code + "9"},
 		map[string]any{"tool": "tap", "ref": 4.0},
+		map[string]any{"tool": "tap", "find": "7", "role": "button"},
 	}}})
 
 	b, err := os.ReadFile(tr.Path())
@@ -462,8 +463,8 @@ func TestTranscriptMasksACallWithoutAKeptForm(t *testing.T) {
 		t.Errorf("phone_type args %v", typed.Arguments)
 	}
 	steps, _ := batch.Arguments["steps"].([]any)
-	if len(steps) != 3 || steps[1].(map[string]any)["text"] != gateway.SecretMask || steps[0].(map[string]any)["ref"] == nil ||
-		steps[2].(map[string]any)["ref"] != nil {
+	if len(steps) != 4 || steps[1].(map[string]any)["text"] != gateway.SecretMask || steps[0].(map[string]any)["ref"] == nil ||
+		steps[2].(map[string]any)["ref"] != nil || steps[3].(map[string]any)["find"] != nil || steps[3].(map[string]any)["role"] != nil {
 		t.Errorf("phone_batch steps %v", steps)
 	}
 	if got := rec.secrets; len(got) != 2 {

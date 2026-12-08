@@ -40,7 +40,7 @@ Automan lets Claude Code, Claude Desktop, Codex, Cursor or any MCP agent operate
 | **Mac** | macOS 13 or later |
 | **Windows** | Windows 10 or 11, x64 |
 | **Linux** | x86-64 with glibc 2.29 or later (Ubuntu 20.04, Debian 11 or newer) and GTK 3 |
-| **Android phone** | Android 10 to 17 and a USB cable. Automan brings its own adb |
+| **Android phone** | Android 10 to 17 and a USB cable. Automan brings its own adb. Not Huawei phones on HarmonyOS 5 or later, which run no Android |
 | **iPhone or iPad** | iOS 16 or later and a USB cable ([iPhone](#iphone)) |
 | **Or a virtual phone** | An iOS Simulator (Mac with Xcode) or an Android emulator (Android Studio) |
 | **Agent** | Any MCP agent, or none: [Ask Automan](#ask-automan) uses your own model |

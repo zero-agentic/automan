@@ -40,11 +40,14 @@ type ErrorKind string
 func (k ErrorKind) Error() string { return string(k) }
 
 const (
-	ErrAuth     ErrorKind = "auth"      // the key was not accepted (401, 403)
-	ErrCredit   ErrorKind = "credit"    // the account has no money left (402)
-	ErrNotFound ErrorKind = "not_found" // no such address or model (404)
-	ErrRate     ErrorKind = "rate"      // a rate limit (429)
-	ErrServer   ErrorKind = "server"    // the service's own error (5xx)
+	ErrAuth ErrorKind = "auth" // the key was not accepted (401)
+	// ErrForbidden: the service refused the request (403), which the same
+	// key may get through from another region or for another model.
+	ErrForbidden ErrorKind = "forbidden"
+	ErrCredit    ErrorKind = "credit"    // the account has no money left (402)
+	ErrNotFound  ErrorKind = "not_found" // no such address or model (404)
+	ErrRate      ErrorKind = "rate"      // a rate limit (429)
+	ErrServer    ErrorKind = "server"    // the service's own error (5xx)
 	// ErrToolsAPI: the model calls tools only through OpenAI's Responses
 	// API, or only with its reasoning off.
 	ErrToolsAPI ErrorKind = "tools_api"

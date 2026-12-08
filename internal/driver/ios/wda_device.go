@@ -21,6 +21,7 @@ import (
 	goios "github.com/danielpaulus/go-ios/ios"
 	"github.com/danielpaulus/go-ios/ios/instruments"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -69,6 +70,9 @@ type WDADevice struct {
 	trees wdaTrees // tree requests, and the apps whose trees are slow (wda_tree.go)
 	// recognize reads a picture's text; nil: recognizeText (tests set it).
 	recognize func([]byte) ([]ocrLine, error)
+	// lang keeps the languages OCR reads the screen in (ocr.go); nil reads
+	// in ocr.Languages.
+	lang *ocr.Phone
 
 	closeOnce sync.Once
 	idle      wdaIdle // rest_wda.go
@@ -91,8 +95,9 @@ type WDADevice struct {
 
 // openWDA connects to a WDA server that is running and reads the screen's
 // size. run, when not nil, is the test run that hosts it and is stopped on
-// Close.
-func openWDA(ctx context.Context, info driver.Info, c *wdaClient, entry goios.DeviceEntry, run *wdaRun) (*WDADevice, error) {
+// Close. lang reads the language the phone is set to, for OCR; nil when
+// there is no way to know it.
+func openWDA(ctx context.Context, info driver.Info, c *wdaClient, entry goios.DeviceEntry, run *wdaRun, lang func(context.Context) (string, error)) (*WDADevice, error) {
 	st, err := c.waitReady(ctx)
 	if err != nil {
 		return nil, err
@@ -121,8 +126,18 @@ func openWDA(ctx context.Context, info driver.Info, c *wdaClient, entry goios.De
 	c.gone = d.gone
 	c.enter = d.idle.enter
 	d.idle.init()
-	ocrWarm() // as Device.run does
+	d.lang = phoneLanguages(lang)
+	d.lang.Refresh() // as Device.run does
 	return d, nil
+}
+
+// lockdownLanguageOf reads the language of the phone at e from lockdown
+// (lockdownLanguage); nil for a simulator, which has no lockdown.
+func lockdownLanguageOf(e goios.DeviceEntry) func(context.Context) (string, error) {
+	if e.DeviceID == 0 {
+		return nil
+	}
+	return func(ctx context.Context) (string, error) { return lockdownLanguage(ctx, e) }
 }
 
 // gone wraps err, a request that failed to reach WDA, as driver.ErrOffline
@@ -266,7 +281,7 @@ func (s *wdaStart) running() bool {
 // passcode, leaving the start to the caller, to stop or keep.
 func (s *wdaStart) open(ctx context.Context, info driver.Info) (*WDADevice, error) {
 	if s.run == nil {
-		return openWDA(ctx, info, s.c, s.base, nil)
+		return openWDA(ctx, info, s.c, s.base, nil, lockdownLanguageOf(s.base))
 	}
 	wctx, cancel := context.WithTimeout(ctx, wdaStartTimeout)
 	defer cancel()
@@ -288,7 +303,7 @@ func (s *wdaStart) open(ctx context.Context, info driver.Info) (*WDADevice, erro
 			}
 		}
 	}()
-	d, err := openWDA(wctx, info, s.c, s.base, s.run)
+	d, err := openWDA(wctx, info, s.c, s.base, s.run, lockdownLanguageOf(s.base))
 	if err != nil {
 		if alive, rerr := s.run.alive(); !alive && rerr != nil {
 			err = fmt.Errorf("start WebDriverAgent: %w", rerr)
@@ -312,7 +327,7 @@ func (s *wdaStart) stop() {
 }
 
 func OpenWDAURL(ctx context.Context, base, mjpeg string) (*WDADevice, error) {
-	return openWDA(ctx, driver.Info{ID: base, Platform: driver.IOS, Name: "WebDriverAgent", Connection: "usb", State: driver.StateOnline}, newWDAURL(base, mjpeg), goios.DeviceEntry{}, nil)
+	return openWDA(ctx, driver.Info{ID: base, Platform: driver.IOS, Name: "WebDriverAgent", Connection: "usb", State: driver.StateOnline}, newWDAURL(base, mjpeg), goios.DeviceEntry{}, nil, nil)
 }
 
 // Info implements driver.Device.
@@ -754,13 +769,18 @@ func addOCR(s *screen.Screen, lines []ocrLine) {
 	s.Elements = append(s.Elements, ocrExtras(s.Elements, lines, s.Width, s.Height)...)
 }
 
-// readText reads a picture's text.
+// readText reads a picture's text, in the phone's languages.
 func (d *WDADevice) readText(pic []byte) ([]ocrLine, error) {
 	if d.recognize != nil {
 		return d.recognize(pic)
 	}
-	return recognizeText(pic, ocrOptions{Languages: ocrLanguages})
+	return recognizeText(pic, ocrOptions{Languages: d.lang.Languages()})
 }
+
+// Language implements driver.LanguageReporter.
+func (d *WDADevice) Language() string { return d.lang.Language() }
+
+var _ driver.LanguageReporter = (*WDADevice)(nil)
 
 // appOr is a's bundle id, or the last read's app when WDA did not say
 // (its answer waited behind the tree).
@@ -1123,32 +1143,28 @@ func (d *WDADevice) Launch(ctx context.Context, app string) error {
 	return nil
 }
 
-// resolveApp turns a display name into a bundle id through the app list.
-// Without one (WDA at a URL), the name is taken as a bundle id.
+// resolveApp turns a display name into a bundle id through the app list,
+// as on the CoreDevice path (appCatalog.resolve). Without one (WDA at a
+// URL), the name is taken as a bundle id.
 func (d *WDADevice) resolveApp(ctx context.Context, app string) (string, error) {
 	app = strings.TrimSpace(app)
 	if app == "" {
 		return "", fmt.Errorf("no app given: %w", driver.ErrNotFound)
 	}
-	if d.entry.DeviceID == 0 && d.appsFn == nil {
+	if d.appsFn != nil {
+		apps, err := d.appsFn(ctx)
+		if err != nil {
+			return "", err
+		}
+		if id, ok := findAppID(apps, app); ok {
+			return id, nil
+		}
+		return "", fmt.Errorf("app %q: %w", app, driver.ErrNotFound)
+	}
+	if d.entry.DeviceID == 0 {
 		return app, nil
 	}
-	apps, err := d.Apps(ctx)
-	if err != nil {
-		return "", err
-	}
-	for _, a := range apps {
-		if a.ID == app {
-			return a.ID, nil
-		}
-	}
-	for _, a := range apps {
-		if strings.EqualFold(a.Name, app) || strings.EqualFold(a.ID, app) ||
-			slices.ContainsFunc(a.Aliases, func(n string) bool { return strings.EqualFold(n, app) }) {
-			return a.ID, nil
-		}
-	}
-	return "", fmt.Errorf("app %q: %w", app, driver.ErrNotFound)
+	return d.appCache().resolve(ctx, app, d.readAppList)
 }
 
 // Apps implements driver.Device, through the installation proxy, or simctl
@@ -1160,38 +1176,47 @@ func (d *WDADevice) Apps(ctx context.Context) ([]driver.App, error) {
 	if d.entry.DeviceID == 0 {
 		return nil, fmt.Errorf("app list: %w", driver.ErrUnsupported)
 	}
+	c := d.appCache()
+	// One read at a time, and none kept that began before an install
+	// (appsChanged).
+	if _, err := c.await(ctx, appCacheTTL, d.readAppList); err != nil {
+		return nil, err
+	}
+	return c.list(), nil
+}
+
+// AppsNow implements driver.AppsNower: the list as it is, one older than
+// appCacheTTL read again in the background, as on the CoreDevice path
+// (appCatalog.ready). A Simulator's comes from simctl, as for Apps.
+func (d *WDADevice) AppsNow(ctx context.Context) ([]driver.App, error) {
+	if d.appsFn != nil {
+		return d.appsFn(ctx)
+	}
+	if d.entry.DeviceID == 0 {
+		return nil, fmt.Errorf("app list: %w", driver.ErrUnsupported)
+	}
+	c := d.appCache()
+	if err := c.ready(ctx, d.readAppList); err != nil {
+		return nil, err
+	}
+	return c.list(), nil
+}
+
+var _ driver.AppsNower = (*WDADevice)(nil)
+
+// appCache returns the app catalog, empty until read.
+func (d *WDADevice) appCache() *appCatalog {
 	d.appMu.Lock()
+	defer d.appMu.Unlock()
 	if d.apps == nil {
 		d.apps = &appCatalog{}
 	}
-	c := d.apps
-	d.appMu.Unlock()
-	c.mu.Lock()
-	fresh := c.apps != nil && time.Since(c.at) < appCacheTTL
-	apps := append([]driver.App(nil), c.apps...)
-	c.mu.Unlock()
-	if fresh {
-		return apps, nil
-	}
-	type result struct {
-		list appList
-		err  error
-	}
-	ch := make(chan result, 1)
-	go func() {
-		list, err := browseApps(&link{base: d.entry})
-		ch <- result{list, err}
-	}()
-	select {
-	case r := <-ch:
-		if r.err != nil {
-			return nil, r.err
-		}
-		c.set(r.list)
-		return append([]driver.App(nil), r.list.apps...), nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+	return d.apps
+}
+
+// readAppList reads the app list from the phone, through usbmuxd.
+func (d *WDADevice) readAppList() (appList, error) {
+	return browseApps(&link{base: d.entry})
 }
 
 // Locked implements driver.LockReporter: whether the phone needs its

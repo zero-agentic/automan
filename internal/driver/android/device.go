@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver/android/adb"
 	"github.com/zero-agentic/automan/internal/driver/android/companion"
 	"github.com/zero-agentic/automan/internal/driver/android/scrcpy"
+	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -87,6 +88,9 @@ type Device struct {
 	comp    companionLink
 	person  personWatch
 	textLog textLog // OCR failures, logged once until they change
+	// lang keeps the languages OCR reads the screen in (text.go); nil reads
+	// in ocr.Languages. The provider's Open sets it.
+	lang *ocr.Phone
 	// compRun, set by tests, stands in for adb in the companion's clients.
 	compRun companion.Runner
 

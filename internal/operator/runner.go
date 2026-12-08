@@ -11,7 +11,7 @@
 // behind every call. Rules, approvals, read-only, blocked apps, Take over
 // and Hand back, Stop all, recordings and pausing a phone apply as they
 // are; nothing here calls a driver. The session's agent is named Automan
-// (mcp.BuiltinName) and needs no New agent approval: the person started
+// (gateway.BuiltinAgent) and needs no New agent approval: the person started
 // it from Automan's window.
 //
 // The loop that asks the model and calls its tools is package agent, and one

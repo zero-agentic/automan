@@ -699,31 +699,335 @@ func TestCompanionRefusedOncePerBuild(t *testing.T) {
 	}
 }
 
-func TestCompanionSignedWithAnotherKeyIsReplaced(t *testing.T) {
+// TestCompanionSignedElsewhereIsLeftToThePerson: automatic updates never
+// reinstall an app signed with another key, which would delete its data on
+// the phone: not one whose state says so, nor one whose key Android did not
+// show, which the update finds out and leaves as it is. The phone's card
+// asks the person instead.
+func TestCompanionSignedElsewhereIsLeftToThePerson(t *testing.T) {
+	for _, cs := range []driver.CompanionState{driver.CompanionSignedElsewhere} {
+		t.Run(string(cs), func(t *testing.T) {
+			ut := newUpdateTest(t, fakeapi.Companion)
+			ut.api.SetCompanionSignedElsewhere("pixel-9", cs)
+			ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
+			ut.updateTick(time.Now()) // looks the companion up
+			ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == cs })
+			for range 3 {
+				ut.updateTick(time.Now())
+				ut.sync()
+			}
+			ut.updateTick(time.Now().Add(7 * time.Hour))
+			ut.sync()
+			if ut.companionUpdating("pixel-9") || len(ut.api.CompanionUpdates()) != 0 || len(ut.api.Replaces()) != 0 || len(ut.api.Installs()) != 0 {
+				t.Fatalf("Automan changed the app by itself: updates %v, reinstalls %v, installs %v", ut.api.CompanionUpdates(), ut.api.Replaces(), ut.api.Installs())
+			}
+			if ut.comp.confirm != "" || len(ut.u.State().Changes) != 0 {
+				t.Errorf("asked about %q with nobody there; update.json lists %+v", ut.comp.confirm, ut.u.State().Changes)
+			}
+		})
+	}
+
+	// A key Android did not show: the update finds it out, and changes
+	// nothing.
 	ut := newUpdateTest(t, fakeapi.Companion)
-	ut.api.SetCompanionSignedElsewhere("pixel-9")
+	ut.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionOutdated)
 	ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
 	ut.updateTick(time.Now()) // looks the companion up
 	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == driver.CompanionOutdated })
 	ut.updateTick(time.Now())
-	ut.waitFor(t, "the replacement", func() bool { return len(ut.api.CompanionUpdates()) == 1 && !ut.companionUpdating("pixel-9") })
+	if !ut.companionUpdating("pixel-9") {
+		t.Fatal("no automatic update")
+	}
+	ut.waitFor(t, "the update", func() bool { return !ut.companionUpdating("pixel-9") })
+	if got := ut.comp.state["pixel-9"]; got != driver.CompanionSignedElsewhere {
+		t.Errorf("state after the update: %q", got)
+	}
+	if len(ut.api.CompanionUpdates()) != 0 || len(ut.api.Replaces()) != 0 {
+		t.Fatalf("updates %v, reinstalls %v", ut.api.CompanionUpdates(), ut.api.Replaces())
+	}
+	if ut.comp.confirm != "" || slices.Contains(ut.toasts, locales.UpdateCompanionToast("Pixel 9")) || len(ut.u.State().Changes) != 0 {
+		t.Errorf("asked about %q with nobody there; toasts %q; update.json lists %+v", ut.comp.confirm, ut.toasts, ut.u.State().Changes)
+	}
+	ut.updateTick(time.Now().Add(7 * time.Hour))
+	if ut.companionUpdating("pixel-9") {
+		t.Error("Automan tries again by itself")
+	}
 	tt := mg.NewTester(ut.view, 1280, 820)
 	tt.Frame()
-	if !hasText(tt, "Reinstalled Automan on Pixel 9: the app there was signed with another key") {
-		t.Errorf("no notice of the replacement: %q", tt.Texts())
+	mustHave(t, tt, locales.CompanionReinstallTitle(), locales.CompanionSignedElsewhereBody(), locales.CompanionReinstallDeletes(),
+		locales.CompanionReinstallLabel("Pixel 9"))
+	if hasText(tt, locales.UpdateCompanionAuto()) {
+		t.Errorf("the card says Automan updates it by itself: %q", tt.Texts())
 	}
-	if st := ut.u.State(); len(st.Changes) != 1 || st.Changes[0].Kind != "companion-replaced" {
-		t.Fatalf("changes %+v", st.Changes)
+}
+
+// TestCompanionReinstallAsksFirst: the card of an app signed with another
+// key asks for a reinstall, says why and which data it deletes, and its
+// Reinstall asks first. Once the person confirms, a card says that the data
+// was deleted until they close it, in place of a toast they might miss.
+func TestCompanionReinstallAsksFirst(t *testing.T) {
+	ut := newUpdateTest(t, fakeapi.Companion)
+	ut.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionSignedElsewhere)
+	tt := mg.NewTester(ut.view, 1280, 820)
+	ut.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionReinstallTitle()) })
+	mustHave(t, tt, locales.CompanionSignedElsewhereBody(), locales.CompanionReinstallDeletes())
+	if hasText(tt, locales.UpdateCompanionAuto()) || hasText(tt, locales.CompanionUpdateBody()) {
+		t.Errorf("the card says what an update's says: %q", tt.Texts())
 	}
-	if err := tt.Click("See what's new"); err != nil {
+	label, title := locales.CompanionReinstallLabel("Pixel 9"), locales.CompanionReinstallConfirmTitle("Pixel 9")
+	ask := func() {
+		t.Helper()
+		if err := tt.Click(label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		mustHave(t, tt, title, locales.CompanionReinstallConfirmMessage())
+	}
+	// Cancel, and Escape, change nothing.
+	ask()
+	if err := tt.Click(locales.CompanionReinstallCancel()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if !hasText(tt, "Reinstalled on Pixel 9 as 0.1.0 (130). The earlier build was signed with another key, so it could not be updated in place.") {
-		t.Errorf("the dialog: %q", tt.Texts())
+	ask()
+	tt.Key(0, mg.KeyEscape)
+	tt.Frame()
+	if hasText(tt, title) || ut.comp.confirm != "" || !ut.comp.installing["pixel-9"].IsZero() || len(ut.api.Replaces()) != 0 {
+		t.Fatalf("after Cancel and Escape: asking about %q, reinstalls %v: %q", ut.comp.confirm, ut.api.Replaces(), tt.Texts())
 	}
-	if ut.comp.state["pixel-9"] != driver.CompanionReady {
-		t.Errorf("state after the replacement: %q", ut.comp.state["pixel-9"])
+
+	ask()
+	tt.Key(0, mg.KeyEnter) // the dialog's Reinstall
+	tt.Frame()
+	ut.frameUntil(t, tt, "the reinstall", func() bool {
+		return ut.comp.installing["pixel-9"].IsZero() && ut.comp.state["pixel-9"] == driver.CompanionReady
+	})
+	if got := ut.api.Replaces(); len(got) != 1 || got[0] != "pixel-9" {
+		t.Fatalf("reinstalls %v", got)
+	}
+	if len(ut.api.Installs()) != 0 || len(ut.api.CompanionUpdates()) != 0 {
+		t.Errorf("installs %v, updates %v", ut.api.Installs(), ut.api.CompanionUpdates())
+	}
+	mustHave(t, tt, locales.CompanionReplacedTitle(), locales.CompanionReplacedBody())
+	if hasText(tt, locales.CompanionOnToast("Pixel 9")) || hasText(tt, locales.CompanionReinstallTitle()) {
+		t.Errorf("after the reinstall: %q", tt.Texts())
+	}
+	if st := ut.u.State(); len(st.Changes) != 0 {
+		t.Errorf("update.json lists %+v", st.Changes)
+	}
+	// It stays past a toast's seconds, and where the person put the card
+	// off, until they close it.
+	ut.comp.later["pixel-9"] = true
+	tt.Advance(10 * time.Second)
+	tt.Frame()
+	mustHave(t, tt, locales.CompanionReplacedTitle(), locales.CompanionReplacedBody())
+	if err := tt.Click(locales.CompanionReplacedDismiss()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if hasText(tt, locales.CompanionReplacedTitle()) || ut.comp.reinstalled["pixel-9"] {
+		t.Errorf("the notice stays after %s: %q", locales.CompanionReplacedDismiss(), tt.Texts())
+	}
+}
+
+// TestCompanionUpdateFindsAnotherKey: the person's Update of an older app
+// whose key Android did not show stops at Android's refusal, with nothing
+// removed, and asks them to reinstall it.
+func TestCompanionUpdateFindsAnotherKey(t *testing.T) {
+	ta := newTestApp(t, fakeapi.Companion)
+	ta.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionOutdated)
+	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionUpdateTitle()) })
+	if err := tt.Click(locales.CompanionUpdateLabel("Pixel 9")); err != nil {
+		t.Fatal(err)
+	}
+	title := locales.CompanionReinstallConfirmTitle("Pixel 9")
+	ta.frameUntil(t, tt, "the question", func() bool { return hasText(tt, title) })
+	if got := ta.comp.state["pixel-9"]; got != driver.CompanionSignedElsewhere {
+		t.Errorf("state after the update: %q", got)
+	}
+	if len(ta.api.Installs()) != 0 || len(ta.api.Replaces()) != 0 || ta.comp.err["pixel-9"] != "" {
+		t.Fatalf("installs %v, reinstalls %v, error %q", ta.api.Installs(), ta.api.Replaces(), ta.comp.err["pixel-9"])
+	}
+	if hasText(tt, locales.CompanionOnToast("Pixel 9")) {
+		t.Errorf("a ready toast: %q", tt.Texts())
+	}
+	tt.Key(0, mg.KeyEnter) // the dialog's Reinstall
+	tt.Frame()
+	ta.frameUntil(t, tt, "the reinstall", func() bool {
+		return ta.comp.installing["pixel-9"].IsZero() && ta.comp.state["pixel-9"] == driver.CompanionReady
+	})
+	if got := ta.api.Replaces(); len(got) != 1 || got[0] != "pixel-9" {
+		t.Fatalf("reinstalls %v", got)
+	}
+	mustHave(t, tt, locales.CompanionReplacedTitle())
+}
+
+// TestCompanionRemovedWhenTheReinstallFails: when the new app does not
+// install once the old one is gone, the card says that the app was removed
+// and its data deleted, why the install failed, and how to install it: here,
+// or by hand. Installing it then says the data was deleted, not that the app
+// is ready.
+func TestCompanionRemovedWhenTheReinstallFails(t *testing.T) {
+	ta := newTestApp(t, fakeapi.Companion)
+	const apk = "/Applications/Automan.app/Contents/Resources/automan-android.apk"
+	ta.opt.CompanionAPK = func() (string, int, error) { return apk, 130, nil }
+	ta.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionSignedElsewhere)
+	ta.api.SetReplaceError("pixel-9", errors.New("android: install automan-android.apk: Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"))
+	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionReinstallTitle()) })
+	mustHave(t, tt, locales.CompanionSignedElsewhereBody(), locales.CompanionReinstallDeletes())
+	if hasText(tt, locales.CompanionShowAPK()) {
+		t.Errorf("the APK shows before anything failed: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.CompanionReinstallLabel("Pixel 9")); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	tt.Key(0, mg.KeyEnter) // the dialog's Reinstall
+	tt.Frame()
+	ta.frameUntil(t, tt, "the reinstall to fail", func() bool {
+		return ta.comp.installing["pixel-9"].IsZero() && ta.comp.state["pixel-9"] == driver.CompanionMissing
+	})
+	ta.frameUntil(t, tt, "the APK", func() bool { return hasText(tt, locales.CompanionShowAPK()) }) // read in the background
+	mustHave(t, tt, locales.CompanionRemovedTitle(), locales.CompanionRemovedBody(), locales.CompanionErrStorage(),
+		locales.CompanionInstallLabel("Pixel 9"), locales.CompanionByHandHow())
+	if hasText(tt, locales.CompanionInstallTitle()) || hasText(tt, locales.CompanionReplacedTitle()) {
+		t.Errorf("the card after the removal: %q", tt.Texts())
+	}
+
+	if err := tt.Click(locales.CompanionInstallLabel("Pixel 9")); err != nil {
+		t.Fatal(err)
+	}
+	ta.frameUntil(t, tt, "the install", func() bool {
+		return ta.comp.installing["pixel-9"].IsZero() && ta.comp.state["pixel-9"] == driver.CompanionReady
+	})
+	if got := ta.api.Installs(); len(got) != 1 || got[0] != "pixel-9" {
+		t.Fatalf("installs %v", got)
+	}
+	mustHave(t, tt, locales.CompanionReplacedTitle(), locales.CompanionReplacedBody())
+	for _, gone := range []string{locales.CompanionOnToast("Pixel 9"), locales.CompanionRemovedTitle(), locales.CompanionShowAPK()} {
+		if hasText(tt, gone) {
+			t.Errorf("%q after the install: %q", gone, tt.Texts())
+		}
+	}
+}
+
+// TestCompanionReinstallRefusedBeforeRemoving: a phone that refuses the new
+// app, as Google Play Protect may, or refuses installs over USB, keeps the
+// old one and its data. After Play Protect the card says what to do and
+// offers Reinstall again; a phone that refused an install over USB gets no
+// Reinstall, as the new app might not install once the old one is gone, but
+// the steps to reinstall it by hand.
+func TestCompanionReinstallRefusedBeforeRemoving(t *testing.T) {
+	const apk = "/Applications/Automan.app/Contents/Resources/automan-android.apk"
+	reinstall := func(t *testing.T, cs driver.CompanionState, refusal string) (*testApp, *mg.Tester) {
+		t.Helper()
+		ta := newTestApp(t, fakeapi.Companion)
+		ta.opt.CompanionAPK = func() (string, int, error) { return apk, 130, nil }
+		ta.api.SetCompanionSignedElsewhere("pixel-9", cs)
+		ta.api.SetInstallError("pixel-9", errors.New("android: install automan-android.apk: Failure ["+refusal+"]"))
+		tt := mg.NewTester(ta.view, 1280, 820)
+		ta.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionReinstallTitle()) })
+		if err := tt.Click(locales.CompanionReinstallLabel("Pixel 9")); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
+		tt.Key(0, mg.KeyEnter) // the dialog's Reinstall
+		tt.Frame()
+		ta.frameUntil(t, tt, "the refusal", func() bool { return ta.comp.installing["pixel-9"].IsZero() && ta.comp.failure["pixel-9"] != "" })
+		if len(ta.api.Replaces()) != 0 || ta.comp.state["pixel-9"] != cs || ta.comp.removed["pixel-9"] {
+			t.Fatalf("reinstalls %v, state %q, removed %v", ta.api.Replaces(), ta.comp.state["pixel-9"], ta.comp.removed["pixel-9"])
+		}
+		if hasText(tt, locales.CompanionRemovedTitle()) || hasText(tt, locales.CompanionReplacedTitle()) {
+			t.Errorf("the card after the refusal: %q", tt.Texts())
+		}
+		return ta, tt
+	}
+
+	t.Run("Play Protect", func(t *testing.T) {
+		_, tt := reinstall(t, driver.CompanionSignedElsewhere, "INSTALL_FAILED_VERIFICATION_FAILURE")
+		mustHave(t, tt, locales.CompanionReinstallTitle(), locales.CompanionSignedElsewhereBody(), locales.CompanionErrPlayProtect(),
+			locales.CompanionReinstallLabel("Pixel 9"))
+	})
+	t.Run("over USB", func(t *testing.T) {
+		ta, tt := reinstall(t, driver.CompanionSignedElsewhere, "INSTALL_FAILED_USER_RESTRICTED: Install canceled by user")
+		mustHave(t, tt, locales.CompanionReinstallTitle(), locales.CompanionReinstallRefusedUSB(), locales.CompanionShowAPK(), locales.CompanionByHandHow())
+		if hasText(tt, locales.CompanionErrRestricted()) {
+			t.Errorf("the card says to try again: %q", tt.Texts())
+		}
+		if _, ok := tt.Find(locales.CompanionReinstallLabel("Pixel 9")); ok {
+			t.Errorf("Reinstall on a phone that refused an install over USB: %q", tt.Texts())
+		}
+		ta.askReinstall("pixel-9")
+		if ta.comp.confirm != "" {
+			t.Error("a phone that refused an install over USB is asked to reinstall")
+		}
+	})
+}
+
+// TestCompanionLineAndCheckupForAnotherKey: Settings › Phones and the
+// checkup say that an app signed with another key needs a reinstall, and
+// the checkup's Reinstall asks first, as the card's does.
+func TestCompanionLineAndCheckupForAnotherKey(t *testing.T) {
+	for _, tc := range []struct {
+		cs         driver.CompanionState
+		line, text string
+	}{
+		{driver.CompanionSignedElsewhere, "Automan on the phone needs a reinstall to update", locales.CheckCompanionSignedElsewhere()},
+	} {
+		t.Run(string(tc.cs), func(t *testing.T) {
+			if got := companionLine(tc.cs); got != tc.line {
+				t.Errorf("companionLine = %q", got)
+			}
+			ta := newTestApp(t, fakeapi.Companion)
+			ta.api.SetCompanionSignedElsewhere("pixel-9", tc.cs)
+			ta.sync()
+			tt := mg.NewTester(ta.view, 1280, 820)
+			ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == tc.cs })
+			ta.openCheckup(*ta.device("pixel-9"))
+			ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
+			mustHave(t, tt, tc.text, locales.CompanionReinstallDeletes())
+			if err := tt.Click(locales.CompanionReinstall()); err != nil {
+				t.Fatal(err)
+			}
+			tt.Frame()
+			if ta.comp.confirm != "pixel-9" || !hasText(tt, locales.CompanionReinstallConfirmTitle("Pixel 9")) {
+				t.Fatalf("the checkup's Reinstall asks nothing: %q", tt.Texts())
+			}
+			tt.Key(0, mg.KeyEscape)
+			tt.Frame()
+			if ta.comp.confirm != "" || !ta.comp.installing["pixel-9"].IsZero() || len(ta.api.Replaces()) != 0 {
+				t.Errorf("after Escape: asking about %q, reinstalls %v", ta.comp.confirm, ta.api.Replaces())
+			}
+			ta.page, ta.set.sec = pageSettings, secPhones
+			tt.Frame()
+			mustHave(t, tt, tc.line)
+		})
+	}
+}
+
+// TestCompanionStateItDoesNotKnow: a state this client does not know, as a
+// newer driver may give, shows no card and no line in Settings › Phones,
+// and automatic updates leave the app alone.
+func TestCompanionStateItDoesNotKnow(t *testing.T) {
+	const later driver.CompanionState = "signed_on_the_moon"
+	if got := companionLine(later); got != "" {
+		t.Errorf("companionLine = %q", got)
+	}
+	ut := newUpdateTest(t, fakeapi.Companion)
+	ut.api.SetCompanion("pixel-9", later)
+	ut.waitFor(t, "Pixel 9", func() bool { return ut.device("pixel-9") != nil })
+	ut.updateTick(time.Now()) // looks the companion up
+	ut.waitFor(t, "the companion's state", func() bool { return ut.comp.state["pixel-9"] == later })
+	ut.updateTick(time.Now())
+	if ut.companionUpdating("pixel-9") || len(ut.api.CompanionUpdates()) != 0 {
+		t.Errorf("updated an app in a state it does not know")
+	}
+	tt := mg.NewTester(ut.view, 1280, 820)
+	tt.Frame()
+	if _, ok := tt.Find(locales.CompanionCardLabel("Pixel 9")); ok {
+		t.Errorf("a card for a state it does not know: %q", tt.Texts())
 	}
 }
 

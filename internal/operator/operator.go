@@ -16,7 +16,6 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -227,7 +226,7 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 	if err := connect(sctx, srv); err != nil {
 		return ru.refused(err.Error())
 	}
-	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
+	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: gateway.BuiltinAgent, Version: ru.r.opt.Version}, nil)
 	cs, err := cl.Connect(sctx, cli, nil)
 	if err != nil {
 		return ru.refused(err.Error())

@@ -51,8 +51,46 @@ func (g *Gateway) shotOf(ctx context.Context, d *device, dev driver.Device, back
 	return nil, err
 }
 
+// shotBefore is shotOf for a caller that goes on by end, within its call's
+// budget: the driver's call gets end as its deadline, and a picture that
+// comes later is dropped, for drivers that do not heed it everywhere (an
+// iPhone's screenshot waits its turn behind another one, and wakes a
+// resting phone and dials a service with bounds of their own). It takes
+// none when less than minShotTime is left before end. Either way it
+// returns errShotTooSlow.
+func (g *Gateway) shotBefore(ctx context.Context, d *device, dev driver.Device, background bool, end time.Time) (image.Image, error) {
+	if time.Until(end) < minShotTime {
+		return nil, errShotTooSlow
+	}
+	sctx, cancel := context.WithDeadline(ctx, end)
+	defer cancel()
+	done := make(chan shotResult, 1)
+	go func() {
+		img, err := g.shotOf(sctx, d, dev, background)
+		done <- shotResult{img, err}
+	}()
+	var r shotResult
+	select {
+	case r = <-done:
+	case <-sctx.Done():
+		select {
+		case r = <-done: // it came as the time ran out
+		default:
+			if err := ctx.Err(); err != nil {
+				return nil, err
+			}
+			return nil, errShotTooSlow
+		}
+	}
+	if r.err != nil && ctx.Err() == nil && sctx.Err() != nil {
+		// Cut off at end; the driver says so in its own words.
+		return nil, fmt.Errorf("%w (%v)", errShotTooSlow, r.err)
+	}
+	return r.img, r.err
+}
+
 // frameShot decodes a picture of the screen as it is from its video: it
-// joins the screen's shared stream, or opens it, and returns newestFrame's
+// joins the screen's shared stream, or opens it, and returns shotFrom's
 // picture.
 func (g *Gateway) frameShot(ctx context.Context, key string, dev driver.Device) (image.Image, error) {
 	if err := video.Load(); err != nil {
@@ -84,15 +122,28 @@ func (g *Gateway) frameShotOpen(ctx context.Context, key string) (image.Image, e
 	return g.shotFrom(ctx, key, v, start)
 }
 
-// shotFrom returns newestFrame's picture from v, and logs how it went when
-// it took frameShotSlow or more, at most once every frameShotLogEvery for
-// a stream.
+// shotFrom returns a picture of the screen as it is from v's stream: the
+// keeper's, when someone else watches the stream (keeper.go), with v
+// holding the stream open until it answers, or else newestFrame's from v.
+// It logs how it went when it took frameShotSlow or more, at most once
+// every frameShotLogEvery for a stream.
 func (g *Gateway) shotFrom(ctx context.Context, key string, v *viewer, start time.Time) (image.Image, error) {
 	joined := time.Since(start)
-	img, note, err := newestFrame(ctx, v)
+	var img image.Image
+	var note frameNote
+	var err error
+	if k, a := v.h.askKeeper(); k != nil {
+		img, note, err = k.picture(ctx, a)
+		v.Close()
+	} else {
+		img, note, err = newestFrame(ctx, v)
+	}
 	if took := time.Since(start); took >= frameShotSlow && g.slowShotDue(key) {
 		args := []any{"stream", key, "took", took.Round(time.Millisecond), "join", joined.Round(time.Millisecond),
-			"ended", note.ended, "burst", note.burst, "skipped", note.skipped, "decoded", note.decoded, "asked", note.asked}
+			"ended", note.ended, "burst", note.burst, "skipped", note.skipped, "decoded", note.decoded, "asks", note.asks}
+		if note.keeper != "" {
+			args = append(args, "keeper", note.keeper)
+		}
 		if err != nil {
 			args = append(args, "err", err)
 		}
@@ -119,13 +170,15 @@ func (g *Gateway) slowShotDue(key string) bool {
 	return true
 }
 
-// frameNote says how newestFrame got its picture, for the log.
+// frameNote says how newestFrame or the keeper got its picture, for the
+// log.
 type frameNote struct {
-	ended   string // live, quiet, end or deadline
-	burst   int    // pictures from before the viewer joined
+	ended   string // live, quiet, end or deadline; the keeper's error too
+	burst   int    // pictures from before the viewer joined; the keeper's yet to decode when asked
 	skipped int    // pictures passed over for a newer key frame
 	decoded int    // pictures decoded
-	asked   bool   // it asked the phone for a key frame
+	asks    int    // key frames it asked the phone for
+	keeper  string // "new" when the request started the keeper, "warm" when it ran already, "" for newestFrame
 }
 
 // shotPacket is a packet newestFrame has yet to decode, and whether it
@@ -166,7 +219,7 @@ func newestFrame(ctx context.Context, v *viewer) (image.Image, frameNote, error)
 		// An iPhone answers within a fraction of a second, sooner than a
 		// long burst decodes. (The hub asked already when it had no key
 		// frame to start the viewer from.)
-		note.asked = true
+		note.asks++
 		v.h.requestKeyFrame()
 	}
 	// arrive queues a live packet. A key frame makes what is still to be

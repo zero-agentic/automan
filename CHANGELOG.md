@@ -40,6 +40,12 @@ What changed for people in each release of Automan, newest first. Versions are s
 - A task an agent hands to Automan never runs looser than that agent's mode.
 - New task and batch tasks have a Mode.
 - Watch-only access is gone: you set an agent's apps and its mode.
+- phone_batch steps can decide by the screen: find an element by its text, run a step only when a text shows or a switch is on, swipe until a text shows, and wait inside the batch.
+- Add phone › Android › Connect by IP address connects a phone whose adb already listens on the network, such as from a virtual machine without USB.
+- Restart adb server… on a phone's page and in Add phone, for when another program's adb server can't reach phones on the network.
+- Use away from home can be set up through Tailscale at the port Wireless debugging shows, from a computer that is never on the phone's network.
+- Settings › Agents: Remove an agent, and New token makes a new agent token for remote agents. A Tailscale Funnel address is marked as public.
+- Phones Automan has seen stay on the list after a restart, offline, with when they were last connected.
 
 #### Automan on the phone
 
@@ -83,6 +89,12 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Automan starts a task on a locked phone with nothing on it, and unlocks it or asks you to.
 - Answer approvals in the browser shows held rows and the file changes Automan asks about.
 - The downloads include NOTICE.txt with the licenses of the open-source code Automan uses.
+- Automan on the phone signed with another key is no longer reinstalled by itself: the phone's page asks first, as a reinstall deletes the app's data, and a newer build from elsewhere is left as it is.
+- Android: when an agent hands the phone to you, its apps move from the background display to the phone's own screen.
+- Text read from the screen's pixels (OCR) is read in the phone's own language first.
+- iPhone: reads, app launches and steps no longer wait for the app list, screenshots or the inspector.
+- An agent you allowed once is remembered, and its first connection and handoffs wait 5 minutes for you.
+- Checking a model no longer calls a refused request (403) a wrong key, and a firewall's page shows its title instead of its markup.
 
 #### Fixed
 
@@ -97,3 +109,12 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Continuing a task that reached its time limit just before an action.
 - Windows: deleting a goal batch task as it ended left its conversation behind.
 - Import… and New skill in Settings › Agents › Skills overflowing a narrow window.
+- Android: on-phone mode stays on when Automan updates the phone's app.
+- Android: the first unlock after the phone restarts is left to you; Unlock without asking no longer fails there.
+- iPhone: reads after leaving a heavy web page, complete reads of heavy web pages, and the phone staying slow after Automan let it rest.
+- iPhone: taps by ref next to AssistiveTouch's button.
+- Screenshots and phone_connect answer within the call's time.
+- Read only can type into Proton Mail's search box.
+- An iPad locked on Wi-Fi asks you to unlock the iPad, not the iPhone.
+- Installing Automan on the iPhone finds phones Xcode lists without details.
+- automan.log records the app's update and failure lines, and why a phone connected over the network does not show up.

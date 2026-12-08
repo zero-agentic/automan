@@ -293,8 +293,9 @@ func (rd *redactor) hidden(call ai.ToolCall, results map[string]agent.AgentToolR
 }
 
 // hide masks what a secret step, of the tool (phone_tap or tap, ...), types,
-// and drops which key of a passcode keypad it taps, as the gateway does for
-// the history (gateway.hideSecret). It reports whether it changed anything.
+// and drops which key of a passcode keypad it taps, by place or by its text,
+// as the gateway does for the history (gateway.hideSecret). It reports
+// whether it changed anything.
 func (rd *redactor) hide(args map[string]any, tool string) bool {
 	changed := false
 	if text, _ := args["text"].(string); text != "" {
@@ -303,7 +304,7 @@ func (rd *redactor) hide(args map[string]any, tool string) bool {
 		changed = true
 	}
 	if strings.TrimPrefix(tool, "phone_") == "tap" {
-		for _, k := range []string{"ref", "x", "y"} {
+		for _, k := range []string{"ref", "x", "y", "find", "role"} {
 			if _, ok := args[k]; ok {
 				delete(args, k)
 				changed = true

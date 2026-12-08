@@ -177,6 +177,8 @@ func checkText(r ai.CheckResult) string {
 		return locales.CheckNoKey()
 	case ai.CheckBadKey:
 		return locales.CheckBadKey()
+	case ai.CheckForbidden:
+		return locales.CheckForbidden()
 	case ai.CheckNoCredit:
 		return locales.CheckNoCredit()
 	case ai.CheckNotFound:

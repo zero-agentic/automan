@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"slices"
@@ -173,7 +172,7 @@ func (a *app) checked(r *update.Release, err error) {
 			s.checkErr = locales.UpdateDevBuild()
 		}
 	case err != nil:
-		log.Printf("automan: update check: %v", err)
+		a.logWarn("automan: update check failed", "err", err)
 		if asked {
 			s.checkErr = locales.UpdateCheckFailed(updateError(err))
 		}
@@ -300,7 +299,7 @@ func (a *app) installUpdate(auto bool) {
 	r := *s.rel
 	ctx, cancel := context.WithCancel(a.ctx)
 	s.phase, s.auto, s.done, s.total, s.err, s.cancel, s.file = updDownloading, auto, 0, r.Asset.Size, "", cancel, ""
-	log.Printf("automan: updating to %s (automatic: %v)", r.Version, auto)
+	a.logInfo("automan: updating", "version", r.Version, "automatic", auto)
 	go func() {
 		p, err := u.Prepare(ctx, r, func(done, total int64) {
 			a.post(func() { s.done, s.total = done, total })
@@ -317,7 +316,7 @@ func (a *app) prepared(p *update.Prepared, err error) {
 			s.phase = updIdle
 			return
 		}
-		log.Printf("automan: update: %v", err)
+		a.logWarn("automan: update failed", "automatic", s.auto, "err", err)
 		if s.auto {
 			// Quietly, and again later: an hour, four, then once a day.
 			s.failures++
@@ -344,11 +343,13 @@ func (a *app) prepared(p *update.Prepared, err error) {
 	case update.MethodInstaller:
 		// The installer replaces Automan; it must not be running then.
 		if err := mygo.Shell.OpenPath(p.File); err != nil {
+			a.logWarn("automan: could not open the update's installer", "version", p.Release.Version, "err", err)
 			s.phase, s.err = updFailed, locales.UpdateOpenInstallerFailed(err.Error())
 			return
 		}
 		a.opt.Updates.MarkRestart()
 		s.phase = updRestarting
+		a.logInfo("automan: quitting for the update's installer", "version", p.Release.Version)
 		s.quit()
 	default:
 		s.phase, s.file = updIdle, p.File
@@ -371,7 +372,7 @@ func (a *app) restartForUpdate() {
 		Env:        relaunchEnv(os.Environ()),
 	}
 	if err := s.prepared.Staged.Swap(opt); err != nil {
-		log.Printf("automan: update: %v", err)
+		a.logWarn("automan: could not restart for the update", "version", s.prepared.Release.Version, "err", err)
 		s.prepared.Staged.Discard()
 		s.prepared, s.phase, s.err = nil, updFailed, updateError(err)
 		return
@@ -379,7 +380,7 @@ func (a *app) restartForUpdate() {
 	// Agents connected through `automan mcp` wait for the new version.
 	a.opt.Updates.MarkRestart()
 	s.phase = updRestarting
-	log.Printf("automan: restarting for version %s", s.prepared.Release.Version)
+	a.logInfo("automan: restarting for the update", "version", s.prepared.Release.Version, "automatic", s.auto)
 	s.quit()
 }
 
@@ -674,11 +675,7 @@ func (a *app) news(all bool) (title, line, md string, show bool) {
 		var b strings.Builder
 		b.WriteString("### " + locales.UpdateNewsCompanionHeading() + "\n")
 		for _, ch := range st.Changes {
-			line := locales.UpdateNewsCompanionLine(ch.Device, ch.To)
-			if ch.Kind == "companion-replaced" {
-				line = locales.UpdateNewsCompanionReplaced(ch.Device, ch.To)
-			}
-			b.WriteString("\n- " + line)
+			b.WriteString("\n- " + locales.UpdateNewsCompanionLine(ch.Device, ch.To))
 			if !ch.At.IsZero() {
 				b.WriteString(locales.UpdateNewsAt(ch.At.Local()))
 			}
@@ -964,6 +961,9 @@ func (a *app) companionTick(now time.Time) {
 		if a.refusedUSB(id) {
 			continue
 		}
+		// Only an older build: one signed with another key only a
+		// reinstall replaces, which deletes the app's data, so the person
+		// decides on the phone's card (companionCard).
 		if a.comp.state[id] != driver.CompanionOutdated || !a.phoneFree(d, now) {
 			continue
 		}
@@ -1009,30 +1009,28 @@ func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *com
 			if serr == nil {
 				a.setCompanionState(id, cs)
 			}
+			// automan.log already says what each update did, also when it did
+			// nothing or failed: the driver logs each one it runs, and the
+			// gateway each one that never reached it.
 			switch {
 			case errors.Is(err, driver.ErrNeedsPerson):
-				log.Printf("automan: companion on %s: %v", name, err)
 				ca.needsYou = true
 			case refusedOverUSB(err):
 				// Trying this build again would not help: the sidebar tells
 				// the person once how to install it by hand, and the phone's
 				// card offers their Update too.
-				log.Printf("automan: update the companion on %s to %s: %v; leaving it to the person", name, res.To, err)
 				a.noteRefused(id, name, false, apk, build)
+			case errors.Is(err, driver.ErrNeedsReplace):
+				// Signed with another key, though Android did not show it
+				// before: the phone's card now asks the person to reinstall
+				// it (signed_elsewhere), which Automan never does by itself.
+				ca.failedAt = time.Now()
 			case err != nil:
-				log.Printf("automan: update the companion on %s: %v", name, err)
 				ca.failedAt = time.Now()
 			case res.Updated:
-				log.Printf("automan: updated the companion on %s: %s -> %s (replaced: %v)", name, res.From, res.To, res.Replaced)
-				kind, toast := "companion", locales.UpdateCompanionToast(name)
-				if res.Replaced {
-					// It was signed with another key: the person should know
-					// why their phone's app was reinstalled.
-					kind, toast = "companion-replaced", locales.UpdateCompanionReplacedToast(name)
-				}
-				a.toasts = append(a.toasts, toast)
+				a.toasts = append(a.toasts, locales.UpdateCompanionToast(name))
 				a.opt.Updates.Change(func(st *update.State) {
-					st.Changes = append(st.Changes, update.Change{Kind: kind, Device: name, From: res.From, To: res.To, At: time.Now()})
+					st.Changes = append(st.Changes, update.Change{Kind: "companion", Device: name, From: res.From, To: res.To, At: time.Now()})
 				})
 			}
 		})

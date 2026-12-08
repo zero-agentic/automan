@@ -4,7 +4,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -38,7 +38,7 @@ func modeInk(p *palette, m policy.Mode, ink mg.Color) mg.Color {
 // Settings › Agents (fromAgent), else the default.
 func (a *app) followedMode(agent string) (m policy.Mode, fromAgent bool) {
 	if agent == "" {
-		agent = mcp.BuiltinName
+		agent = gateway.BuiltinAgent
 	}
 	if !a.agents.loaded && a.agents.lastLoad.IsZero() {
 		a.agents.load(a)
@@ -105,7 +105,7 @@ func (a *app) modeButton(c *mg.Context, dr *draft, conv *operator.Status) {
 		menuFoot(c, func() {
 			who := agent
 			if who == "" {
-				who = mcp.BuiltinName
+				who = gateway.BuiltinAgent
 			}
 			if set {
 				follow := locales.ComposerModeFollow()

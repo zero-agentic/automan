@@ -214,3 +214,43 @@ func TestDeleteDeviceHistory(t *testing.T) {
 		t.Fatalf("sessions %v, %v", sessions, err)
 	}
 }
+
+// TestSeenDevicesConnectionVirtual: a record keeps the way Automan last
+// reached the phone and whether it is virtual, and SeenDevicesAt moves
+// its last sighting without making records.
+func TestSeenDevicesConnectionVirtual(t *testing.T) {
+	ctx := context.Background()
+	s, err := Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	then := time.Now().Add(-48 * time.Hour).Truncate(time.Millisecond)
+	if err := s.SaveDevice(ctx, Device{ID: "iphone", Platform: "ios", Name: "iPhone", Connection: "wifi", LastSeen: then}); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SaveDevice(ctx, Device{ID: "sim", Platform: "ios", Name: "iPhone 17", Connection: "usb", Virtual: true, LastSeen: then}); err != nil {
+		t.Fatal(err)
+	}
+	later := then.Add(time.Hour)
+	if err := s.SeenDevicesAt(ctx, []string{"iphone", "never"}, later); err != nil {
+		t.Fatal(err)
+	}
+	recs, err := s.SeenDevices(ctx)
+	if err != nil || len(recs) != 2 {
+		t.Fatalf("SeenDevices = %+v, %v", recs, err)
+	}
+	if r := recs[0]; r.ID != "iphone" || r.Connection != "wifi" || r.Virtual || !r.LastSeen.Equal(later) {
+		t.Errorf("the iPhone's record: %+v", r)
+	}
+	if r := recs[1]; r.ID != "sim" || r.Connection != "usb" || !r.Virtual || !r.LastSeen.Equal(then) {
+		t.Errorf("the Simulator's record: %+v", r)
+	}
+	// Saved again, as a phone that was virtual is not (nor is there one).
+	if err := s.SaveDevice(ctx, Device{ID: "sim", Platform: "ios", Connection: "usb", LastSeen: then}); err != nil {
+		t.Fatal(err)
+	}
+	if recs, _ := s.SeenDevices(ctx); len(recs) != 2 || recs[1].Virtual {
+		t.Errorf("saved again: %+v", recs)
+	}
+}

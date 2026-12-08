@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"log"
 	"runtime"
 	"strings"
 
@@ -24,7 +23,7 @@ func (a *app) newTray() {
 	}
 	t, err := mygo.NewTray(mygo.TrayOptions{ID: "automan", Icon: img, IconIsTemplate: template, ToolTip: "Automan"})
 	if err != nil {
-		log.Printf("automan: tray: %v", err)
+		a.logWarn("automan: could not show the tray icon", "err", err)
 		return
 	}
 	a.tray = t

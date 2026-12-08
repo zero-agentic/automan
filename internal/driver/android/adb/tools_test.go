@@ -19,7 +19,8 @@ import (
 // The test binary is also a fake adb, for StartServer: with
 // AUTOMAN_FAKE_ADB=1 it answers `adb version` with AUTOMAN_FAKE_ADB_VERSION,
 // and `adb -L tcp:<port> fork-server server --reply-fd N` listens on that
-// port, replies OK on N and answers host:version and host:kill.
+// port, replies OK on N and answers host:version, host:kill and
+// host:devices-l.
 func TestMain(m *testing.M) {
 	if os.Getenv("AUTOMAN_FAKE_ADB") == "1" {
 		fakeADBMain(os.Args[1:])
@@ -84,6 +85,13 @@ func fakeADBMain(args []string) {
 				case "host:kill":
 					io.WriteString(c, "OKAY")
 					os.Exit(0)
+				case "host:devices-l":
+					// The phones in the file AUTOMAN_FAKE_ADB_DEVICES
+					// names, as the test wrote it last
+					// (TestStopIdleServer); none without.
+					b, _ := os.ReadFile(os.Getenv("AUTOMAN_FAKE_ADB_DEVICES"))
+					io.WriteString(c, "OKAY")
+					writeStr(c, string(b))
 				case "host:automan-autoconnect":
 					// The server's ADB_MDNS_AUTO_CONNECT, for
 					// TestStartServerNoAutoConnect.

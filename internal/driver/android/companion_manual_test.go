@@ -252,7 +252,7 @@ func TestCompanionManualStaysOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !res.Updated || res.Replaced || !res.ServiceOn {
+	if !res.Updated || !res.ServiceOn {
 		t.Errorf("update = %+v", res)
 	}
 	if !p.listed() || r.tries.Load() != tries {

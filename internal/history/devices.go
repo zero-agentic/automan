@@ -110,8 +110,8 @@ func (s *Store) DeviceIDs(ctx context.Context) ([]string, error) {
 func (s *Store) SeenDevices(ctx context.Context) ([]Device, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	rows, err := s.db.QueryContext(ctx, `SELECT id, platform, name, model, os_version, backend, pairing_ref, last_seen FROM devices
-		WHERE id NOT IN (SELECT device_id FROM removed_devices) ORDER BY id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, platform, name, model, os_version, backend, pairing_ref, last_seen, connection, virtual
+		FROM devices WHERE id NOT IN (SELECT device_id FROM removed_devices) ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -120,13 +120,28 @@ func (s *Store) SeenDevices(ctx context.Context) ([]Device, error) {
 	for rows.Next() {
 		var d Device
 		var seen int64
-		if err := rows.Scan(&d.ID, &d.Platform, &d.Name, &d.Model, &d.OSVersion, &d.Backend, &d.PairingRef, &seen); err != nil {
+		if err := rows.Scan(&d.ID, &d.Platform, &d.Name, &d.Model, &d.OSVersion, &d.Backend, &d.PairingRef, &seen,
+			&d.Connection, &d.Virtual); err != nil {
 			return nil, err
 		}
 		d.LastSeen = fromMS(seen)
 		out = append(out, d)
 	}
 	return out, rows.Err()
+}
+
+// SeenDevicesAt records that Automan had the phones at at: one disconnected
+// then, or Automan quit while they were connected. A phone without a record
+// gets none.
+func (s *Store) SeenDevicesAt(ctx context.Context, ids []string, at time.Time) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	for _, id := range ids {
+		if _, err := s.db.ExecContext(ctx, `UPDATE devices SET last_seen = ? WHERE id = ?`, ms(at), id); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // DeleteDeviceHistory deletes the phone's tasks that started before

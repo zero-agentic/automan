@@ -76,7 +76,11 @@ func runDevices(args []string) error {
 		if *fake {
 			providers, _ = demo.World()
 		} else {
-			providers = realProviders(slog.New(slog.NewTextHandler(os.Stderr, nil)))
+			// What the providers log is for the app's log; this command
+			// says what a missing tool means itself, below, on the same
+			// stream. The iOS provider's hint at start-up would otherwise
+			// come twice, once timestamped and once as "ios: …".
+			providers = realProviders(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -148,11 +152,16 @@ func devicesJSON(w io.Writer, devs []gateway.DeviceView) error {
 
 // statusColumn is a phone's STATUS: its status line, then the driver's
 // detail when the phone is not online, unless the line already ends with
-// it (the gateway's "Offline · <detail>").
+// it (the gateway's "Offline · <detail>"), or, for an offline phone with
+// nothing more to say, when Automan last had it connected, as its page in
+// the app says (gateway.DeviceView.LastSeen).
 func statusColumn(d gateway.DeviceView) string {
 	line := d.StatusLine
 	if d.Info.Detail != "" && d.Info.State != driver.StateOnline && !strings.HasSuffix(line, d.Info.Detail) {
 		line += " · " + d.Info.Detail
+	}
+	if line == "Offline" && !d.LastSeen.IsZero() {
+		line += " · last connected " + d.LastSeen.Local().Format("Jan 2 15:04")
 	}
 	return line
 }

@@ -111,6 +111,11 @@ type DeviceView struct {
 	// (Gateway.Groups, Gateway.Tags).
 	Groups []string
 	Tags   []string
+	// LastSeen is when Automan last had the phone connected, for a phone
+	// that is offline now: when it disconnected in this run, or, for one
+	// not back since Automan started, what Automan recorded before (seen.go).
+	// Zero while it is connected, and when Automan does not know.
+	LastSeen time.Time
 }
 
 // Features are the optional driver capabilities the client has controls for.

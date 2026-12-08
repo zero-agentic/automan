@@ -105,6 +105,16 @@ func (d *Device) checkCompanion(ctx context.Context) driver.Check {
 		c.Status, c.Fix = driver.CheckFail, driver.FixInstallCompanion
 	case driver.CompanionOutdated:
 		c.Status, c.Fix = driver.CheckWarn, driver.FixUpdateCompanion
+	case driver.CompanionSignedElsewhere:
+		// The same fix, which the client offers as a reinstall once the
+		// person confirms: an Update alone refuses (ErrNeedsReplace).
+		c.Status, c.Fix = driver.CheckWarn, driver.FixUpdateCompanion
+		c.Detail += ": signed with another key, so only a reinstall, which deletes the app's data, replaces it"
+	case driver.CompanionNewerElsewhere:
+		// No fix Automan can make: the person uninstalls it on the phone.
+		c.Status, c.Fix = driver.CheckWarn, driver.FixReinstallCompanionByHand
+		c.Detail += ": a newer build signed with another key, which Android does not replace with an older one, so Automan removes nothing; " +
+			"uninstalling it on the phone, which deletes the app's data, lets Automan install its own"
 	default: // this build of Automan carries no companion app
 		c.Status, c.Detail = driver.CheckSkip, "this build of Automan has no companion app to install"
 	}

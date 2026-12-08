@@ -64,7 +64,9 @@ func TestCheck(t *testing.T) {
 		{200, checkToolCall, ""},
 		{200, checkSaid, ai.CheckNoTools},
 		{401, `{"error":{"message":"bad key ` + key + `"}}`, ai.CheckBadKey},
-		{403, `{"error":{"message":"forbidden"}}`, ai.CheckBadKey},
+		{403, `{"error":{"message":"forbidden"}}`, ai.CheckForbidden},
+		{403, `{"error":{"message":"Country, region, or territory not supported"}}`, ai.CheckForbidden},
+		{403, blockedPage, ai.CheckForbidden},
 		{402, `{"error":{"message":"Insufficient Balance"}}`, ai.CheckNoCredit},
 		{404, `{"error":{"message":"no such model"}}`, ai.CheckNotFound},
 		{400, `{"error":{"message":"this model does not support tools"}}`, ai.CheckNoTools},
@@ -114,5 +116,32 @@ func TestCheck(t *testing.T) {
 		if r := ai.ProblemOf(&ai.APIError{Kind: kindOf(s, "later"), Status: s, Message: "later"}); r.Problem != ai.CheckBusy {
 			t.Errorf("%d: %+v", s, r)
 		}
+	}
+}
+
+// blockedPage is a firewall's answer in place of the API's, as
+// Cloudflare's "Access denied" page: markup long before the title.
+var blockedPage = "<!DOCTYPE html>\n<!--[if lt IE 7]> <html class=\"no-js ie6 oldie\" lang=\"en-US\"> <![endif]-->\n<head>\n" +
+	strings.Repeat("<meta name=\"filler\" content=\"filler\" />\n", 12) +
+	"<title>Access denied | api.example.com used Cloudflare to restrict access</title>\n</head>\n<body><h1>Error 1020</h1></body></html>"
+
+func TestErrorMessagePage(t *testing.T) {
+	const blocked = "Access denied | api.example.com used Cloudflare to restrict access"
+	for _, c := range []struct{ body, want string }{
+		{blockedPage, blocked},
+		{"<html><head><TITLE lang=\"en\">\n  403 &amp; more\n</TITLE ></head></html>", "403 & more"},
+		{"<html><body>no title</body></html>", "<html><body>no title</body></html>"},
+		{"<html><title> </title></html>", "<html><title> </title></html>"},
+		{"<html><titles>not a title</titles></html>", "<html><titles>not a title</titles></html>"},
+		{"Forbidden <title>not a page</title>", "Forbidden <title>not a page</title>"},
+		{`{"error":{"message":"<title>x</title>"}}`, "<title>x</title>"},
+	} {
+		if got := errorMessage([]byte(c.body)); got != c.want {
+			t.Errorf("%q: %q, want %q", c.body, got, c.want)
+		}
+	}
+	msg := errorMessage([]byte(blockedPage))
+	if r := ai.ProblemOf(&ai.APIError{Kind: kindOf(403, msg), Status: 403, Message: msg}); r.Problem != ai.CheckForbidden || r.Detail != blocked {
+		t.Errorf("blocked: %+v", r)
 	}
 }

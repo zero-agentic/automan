@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log"
 	"os"
 	"slices"
 	"strings"
@@ -406,7 +405,7 @@ func (a *app) desktopNotify(id, head, subtitle, toast, body string, click func()
 	})
 	go func() {
 		if err := nt.Show(); err != nil && !errors.Is(err, mygo.ErrNotificationsDenied) {
-			log.Printf("automan: notification: %v", err)
+			a.logWarn("automan: scheduled task: could not show a notification", "err", err)
 		}
 	}()
 }

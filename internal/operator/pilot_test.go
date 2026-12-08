@@ -45,7 +45,7 @@ func rigGatewayOptions(devs ...*demo.Device) gateway.Options {
 	return gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, devs...)}, Policy: pol,
 		NoScreenshots: true, SettleMax: 200 * time.Millisecond, PollInterval: 5 * time.Millisecond,
 		MaxBlock: 2 * time.Second, DiscoverEvery: 20 * time.Millisecond,
-		ReadPicture: func(image.Image) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }}
+		ReadPicture: func(image.Image, []string) ([]ocr.Line, error) { return nil, driver.ErrUnsupported }}
 }
 
 // fakeAPI is a model API whose turns a test scripts. Each turn gets the
@@ -335,7 +335,7 @@ func TestDoneTask(t *testing.T) {
 		t.Fatalf("cost %v, tokens %d", st.Cost, st.Tokens)
 	}
 	tv := h.task(t)
-	if tv.Agent != mcp.BuiltinName || tv.State != gateway.TaskDone || tv.Title != "Add my usual lunch to the cart" {
+	if tv.Agent != gateway.BuiltinAgent || tv.State != gateway.TaskDone || tv.Title != "Add my usual lunch to the cart" {
 		t.Fatalf("task: %+v", tv)
 	}
 	if o, s := released(t, tv); o != "done" || s != st.Summary {

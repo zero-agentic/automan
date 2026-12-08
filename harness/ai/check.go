@@ -26,13 +26,18 @@ type CheckResult struct {
 
 // The problems of CheckResult.
 const (
-	CheckNoModel  = "no_model"  // no model is chosen
-	CheckNoKey    = "no_key"    // no key is saved, and the service needs one
-	CheckBadKey   = "bad_key"   // the service did not accept the key (401, 403)
-	CheckNoCredit = "no_credit" // the account has no money left (402)
-	CheckNotFound = "not_found" // no such address or model (404)
-	CheckBusy     = "busy"      // a rate limit or the service's own error (429, 5xx): try later
-	CheckRejected = "rejected"  // the service refused the request; Detail says why
+	CheckNoModel = "no_model" // no model is chosen
+	CheckNoKey   = "no_key"   // no key is saved, and the service needs one
+	CheckBadKey  = "bad_key"  // the service did not accept the key (401)
+	// CheckForbidden: the service refused the request (403). The key may
+	// not be allowed to use the model, or the service may not take
+	// requests from the person's country, region or network (Groq, for
+	// one, does not serve every country). Detail says why.
+	CheckForbidden = "forbidden"
+	CheckNoCredit  = "no_credit" // the account has no money left (402)
+	CheckNotFound  = "not_found" // no such address or model (404)
+	CheckBusy      = "busy"      // a rate limit or the service's own error (429, 5xx): try later
+	CheckRejected  = "rejected"  // the service refused the request otherwise; Detail says why
 	// CheckNoTools: the model answered without calling the tool (Status
 	// 0), or the service said the model takes no tools.
 	CheckNoTools = "no_tools"
@@ -97,6 +102,7 @@ func Check(ctx context.Context, ms *Models, m Model, key string, o Options) (Che
 // checkProblems are the problems of the kinds of APIError.
 var checkProblems = map[ErrorKind]string{
 	ErrAuth:        CheckBadKey,
+	ErrForbidden:   CheckForbidden,
 	ErrCredit:      CheckNoCredit,
 	ErrToolsAPI:    CheckToolsAPI, // the address had no Responses API to ask instead (sendChatFirst)
 	ErrNotFound:    CheckNotFound,

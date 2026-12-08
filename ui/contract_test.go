@@ -21,6 +21,8 @@ var (
 	_ fileProblemLister      = (*gateway.Gateway)(nil)
 	_ pairer                 = (*gateway.Gateway)(nil)
 	_ companionInstaller     = (*gateway.Gateway)(nil)
+	_ companionReplacer      = (*gateway.Gateway)(nil)
+	_ agentRemover           = (*gateway.Gateway)(nil)
 	_ backgroundSetter       = (*gateway.Gateway)(nil)
 	_ unlockWindower         = (*gateway.Gateway)(nil)
 	_ connectionChooser      = (*gateway.Gateway)(nil)
@@ -37,6 +39,7 @@ var (
 	_ foundChooser           = (*gateway.Gateway)(nil)
 	_ deviceServiceRestarter = (*gateway.Gateway)(nil)
 	_ phoneFiler             = (*gateway.Gateway)(nil)
+	_ serverRestarter        = (*gateway.Gateway)(nil)
 
 	_ mediaPather            = (*fakeapi.API)(nil)
 	_ agentLister            = (*fakeapi.API)(nil)
@@ -53,6 +56,8 @@ var (
 	_ diskImageDownloader    = (*fakeapi.API)(nil)
 	_ diskImageDownloader    = (*gateway.Gateway)(nil)
 	_ companionInstaller     = (*fakeapi.API)(nil)
+	_ companionReplacer      = (*fakeapi.API)(nil)
+	_ agentRemover           = (*fakeapi.API)(nil)
 	_ backgroundSetter       = (*fakeapi.API)(nil)
 	_ unlockWindower         = (*fakeapi.API)(nil)
 	_ connectionChooser      = (*fakeapi.API)(nil)
@@ -68,4 +73,9 @@ var (
 	_ wifiSetter             = (*fakeapi.API)(nil)
 	_ foundChooser           = (*fakeapi.API)(nil)
 	_ deviceServiceRestarter = (*fakeapi.API)(nil)
+	_ serverRestarter        = (*fakeapi.API)(nil)
+
+	// Add phone › Android's restart of the adb server, with no phone yet.
+	_ platformServerRestarter = (*gateway.Gateway)(nil)
+	_ platformServerRestarter = (*fakeapi.API)(nil)
 )

@@ -48,7 +48,7 @@ type CompanionByHand struct {
 
 // Change is an update the person did not start, to mention in What's new.
 type Change struct {
-	Kind   string    `json:"kind"` // "companion", or "companion-replaced" when one signed with another key was replaced
+	Kind   string    `json:"kind"` // "companion"
 	Device string    `json:"device,omitempty"`
 	From   string    `json:"from,omitempty"`
 	To     string    `json:"to"`
