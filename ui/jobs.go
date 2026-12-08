@@ -16,6 +16,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -83,6 +84,9 @@ type jobsState struct {
 	steerErr string
 	log      mg.ListState
 	plans    map[string]jobPlan
+	// returned are the person's messages the orchestrator gave back as it
+	// stopped, by job; a job is in it once they were taken.
+	returned map[string][]hrt.Message
 }
 
 // instrEdit is the sheet that gives a task a new version of its instruction

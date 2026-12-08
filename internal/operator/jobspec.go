@@ -602,6 +602,34 @@ func (r *Runner) targetPhones(t Target) ([]string, error) {
 	return phones, nil
 }
 
+// TargetOf is the phones a task goes to, as Send task and the desk's tools
+// pick them: those selected (device ids), else the group the wall shows,
+// else the idle phones.
+func (r *Runner) TargetOf(sel []string, group string) Target {
+	switch {
+	case len(sel) > 0:
+		return Target{Phones: slices.Clone(sel)}
+	case group != "":
+		return Target{Group: group}
+	}
+	var all []string
+	if r.opt.Phones != nil {
+		for _, d := range r.opt.Phones.Devices() {
+			if !d.Paused {
+				all = append(all, d.Info.ID)
+			}
+		}
+	}
+	views := r.phoneViews(all, "")
+	var idle []string
+	for _, id := range all {
+		if views[id].ready {
+			idle = append(idle, id)
+		}
+	}
+	return Target{Phones: idle}
+}
+
 // resolveDataset reads the rows of a dataset into out, and returns its
 // columns by name.
 func (r *Runner) resolveDataset(id string, out *Resolved) (map[string]dataset.Column, error) {

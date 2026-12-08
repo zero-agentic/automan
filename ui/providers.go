@@ -300,7 +300,7 @@ func (a *app) pickable() []models.Provider {
 // ratesOf is what m costs a million tokens of each kind now, at the rates
 // of a short request; ok is false when its prices are unknown.
 func ratesOf(m ai.Model) (r ai.ModelCostRates, ok bool) {
-	at := time.Now()
+	at := timeNow()
 	if _, ok = ai.CalculateCost(m, at, ai.Usage{}); !ok {
 		return r, false
 	}

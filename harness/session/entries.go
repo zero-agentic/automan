@@ -175,6 +175,31 @@ func MessageEntry(m agent.Message) Entry {
 // AppEntry is a change of the app's own state of the conversation.
 func AppEntry(details json.RawMessage) Entry { return Entry{Type: TypeApp, Details: details} }
 
+// custom is the Details of an app entry an extension appended (pi's
+// CustomEntry).
+type custom struct {
+	Type string          `json:"kind"`
+	Data json.RawMessage `json:"data,omitempty"`
+}
+
+// CustomDetails are the Details of an extension's data.
+func CustomDetails(customType string, data any) (json.RawMessage, error) {
+	d, err := json.Marshal(data)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(custom{Type: customType, Data: d})
+}
+
+// Custom is the data of an app entry an extension appended as customType.
+func (e Entry) Custom(customType string) (json.RawMessage, bool) {
+	var c custom
+	if e.Type != TypeApp || json.Unmarshal(e.Details, &c) != nil || c.Type != customType {
+		return nil, false
+	}
+	return c.Data, true
+}
+
 // SendEntry is the entry of agent.TurnStart.
 func SendEntry(id string, parts []string) Entry {
 	return Entry{Type: TypeSend, ID: id, Parts: parts}

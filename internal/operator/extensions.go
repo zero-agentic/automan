@@ -16,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // The extensions an agent's definition may name (extensions:).
@@ -28,14 +29,17 @@ const (
 	extSkills       = "skills"
 	extFinish       = "finish"
 	extOrchestrator = "orchestrator"
+	extProtected    = "protectedPaths"
+	extGate         = "permissionGate"
 )
 
 // extensionNames are the extensions of each kind of agent, in the order
 // their handlers run and their tools register; a definition names those of
 // its kind.
 var extensionNames = map[Kind][]string{
-	KindOperator:     {extPhone, extLimits, extGuides, extNotes, extMemory, extSkills, extFinish},
+	KindOperator:     {extPhone, extProtected, extGate, extLimits, extGuides, extNotes, extMemory, extSkills, extFinish},
 	KindOrchestrator: {extOrchestrator, extLimits, extSkills, extFinish},
+	KindDesk:         {extProtected, extGate, extLimits, extFiles, extDatasets, extTasks, extSkills, extMemory, extNotes},
 }
 
 // checkExtensions refuses a definition that names no extension, or one its
@@ -260,12 +264,14 @@ func annotationsOf(a *sdk.ToolAnnotations) extensions.ToolAnnotations {
 func (s *stretch) registry() map[string]extensions.Extension {
 	ru := s.ru
 	return map[string]extensions.Extension{
-		extPhone:  s.phoneExtension,
-		extLimits: s.limitsExtension,
-		extGuides: s.guidesExtension,
-		extNotes:  s.notesExtension,
-		extMemory: func(api *extensions.API) { ru.register(api, rememberName, s.remember) },
-		extSkills: func(api *extensions.API) { ru.register(api, skillName, s.skill) },
+		extPhone:     s.phoneExtension,
+		extProtected: protectedPathsExtension(ru.r.systemProtected(ru.folder).protects),
+		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder}),
+		extLimits:    s.limitsExtension,
+		extGuides:    s.guidesExtension,
+		extNotes:     s.notesExtension,
+		extMemory:    func(api *extensions.API) { ru.register(api, rememberName, s.remember) },
+		extSkills:    func(api *extensions.API) { ru.register(api, skillName, s.skill) },
 		extFinish: func(api *extensions.API) {
 			ru.register(api, finishName, s.finish)
 			finishing(api, &s.nudged, &s.idle, nil, func() string { return nudge }, func(ctx context.Context, d any) {
@@ -277,11 +283,21 @@ func (s *stretch) registry() map[string]extensions.Extension {
 	}
 }
 
-// register registers the task's tool name, if it has it.
+// register registers the task's tool name, if it has it. Automan's own
+// tools change nothing outside the conversation: remember only suggests a
+// note, skill reads one, and finish says how the task ends.
 func (ru *run) register(api *extensions.API, name string, run func(context.Context, map[string]any) (agent.AgentToolResult, error)) {
 	if i := slices.IndexFunc(ru.free, func(t ai.Tool) bool { return t.Name == name }); i >= 0 {
-		api.RegisterTool(definition(ru.free[i], run))
+		d := definition(ru.free[i], run)
+		d.Annotations = extensions.ToolAnnotations{ReadOnlyHint: new(true)}
+		api.RegisterTool(d)
 	}
+}
+
+// mode is the permission mode the stretch's actions run in now.
+func (s *stretch) mode() policy.Mode {
+	m, _ := s.ru.modeNow(s.ru.req.Agent.Name != "" && s.by != "")
+	return m
 }
 
 // phoneExtension connects the stretch to the phone as the session starts,
@@ -385,15 +401,18 @@ func (s *stretch) guidesExtension(api *extensions.API) {
 	})
 }
 
-// notesExtension tells the model of a change of mode or skills, and gives
-// the screen a message of the person's asks about: with the first request,
-// and at the end of each turn another request follows.
+// notesExtension tells the model of a change of mode or skills, and on a
+// phone gives the screen a message of the person's asks about: with the
+// first request, and at the end of each turn another request follows.
 func (s *stretch) notesExtension(api *extensions.API) {
-	for _, note := range []func(context.Context) []agent.Message{
+	notes := []func(context.Context) []agent.Message{
 		func(context.Context) []agent.Message { return s.modeNote() },
 		func(context.Context) []agent.Message { return s.skillsNote() },
-		s.screenNote,
-	} {
+	}
+	if !s.ru.desk() {
+		notes = append(notes, s.screenNote)
+	}
+	for _, note := range notes {
 		api.OnBeforeAgentStart(func(ctx extensions.Context, _ extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
 			ms := note(ctx)
 			if len(ms) == 0 {
@@ -407,11 +426,14 @@ func (s *stretch) notesExtension(api *extensions.API) {
 		if ctx.Err() != nil || s.finished != nil {
 			return nil, nil
 		}
-		if len(e.Message.ToolCalls()) == 0 && !ctx.HasPendingMessages() && s.nudged {
+		if len(e.Message.ToolCalls()) == 0 && !ctx.HasPendingMessages() && (s.nudged || s.ru.desk()) {
 			// The Run ends: the notes wait for the next request.
 			return nil, nil
 		}
-		ms := append(append(s.modeNote(), s.skillsNote()...), s.screenNote(ctx)...)
+		var ms []agent.Message
+		for _, note := range notes {
+			ms = append(ms, note(ctx)...)
+		}
 		if len(ms) == 0 {
 			return nil, nil
 		}

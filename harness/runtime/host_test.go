@@ -1,6 +1,7 @@
 package runtime
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -122,5 +123,78 @@ func TestSendMessage(t *testing.T) {
 	}
 	if strings.Contains(lastText(reqs[1]), "next stretch") {
 		t.Error("a next turn's message went with this stretch")
+	}
+}
+
+// confirmUI answers every Confirm with yes.
+type confirmUI struct {
+	extensions.UIContext
+	asked int
+}
+
+func (u *confirmUI) Confirm(string, string, extensions.DialogOptions) (bool, error) {
+	u.asked++
+	return true, nil
+}
+
+// A Local conversation reaches nothing outside its file and is continuable
+// all the same; its stretch's UI reaches the extensions, whose questions
+// fire ui_prompt_start and ui_prompt_end.
+func TestLocalConversationWithUI(t *testing.T) {
+	m := newModel(call("c1", "ask"), say("done"), say("again"))
+	ui := &confirmUI{}
+	var prompts []string
+	ask := Extension{Path: "ask", Extension: func(api *extensions.API) {
+		api.RegisterTool(extensions.ToolDefinition{Name: "ask", Parameters: map[string]any{"type": "object"},
+			Execute: func(_ context.Context, _ string, _ map[string]any, _ func(agent.AgentToolResult), ec extensions.Context) (agent.AgentToolResult, error) {
+				ok, err := ec.UI().Confirm("Go on?", "", extensions.DialogOptions{})
+				if !ec.HasUI() || !ok {
+					return agent.TextResult("no"), err
+				}
+				return agent.TextResult("yes"), err
+			}})
+		api.OnUIPromptStart(func(extensions.Context, extensions.UIPromptStartEvent) error {
+			prompts = append(prompts, "start")
+			return nil
+		})
+		api.OnUIPromptEnd(func(extensions.Context, extensions.UIPromptEndEvent) error {
+			prompts = append(prompts, "end")
+			return nil
+		})
+	}}
+	f := &fake{noPrompt: true}
+	h := f.hooks()
+	h.Local = true
+	stretch := h.Stretch
+	h.Stretch = func(ctx context.Context, st StretchStart) (StretchHooks, error) {
+		sh, err := stretch(ctx, st)
+		sh.UI, sh.Extensions = ui, append(sh.Extensions, ask)
+		sh.Prompt = extensions.BuildSystemPromptOptions{Preamble: "You are Desk.", Sections: []extensions.Section{{Name: "rules_of_the_house", Content: "Be kind."}}}
+		return sh, err
+	}
+	o := options(t, m)
+	o.Cwd = "/desk"
+	s := f.conversation(t.Context(), o, request(), h)
+	if err := s.Start(); err != nil {
+		t.Fatal(err)
+	}
+	if st := ended(t, s); st.Ref != "" || !st.Continuable || ui.asked != 1 || strings.Join(prompts, " ") != "start end" {
+		t.Fatalf("status = %+v, asked %d, prompts %v", st, ui.asked, prompts)
+	}
+	if i := slices.IndexFunc(m.sent()[1].Messages, func(m ai.Message) bool {
+		r, ok := m.(ai.ToolResultMessage)
+		return ok && r.Text() == "yes"
+	}); i < 0 {
+		t.Fatalf("no yes in %+v", m.sent()[1].Messages)
+	}
+	if p := m.sent()[0].SystemPrompt; !strings.HasPrefix(p, "You are Desk.\n\n<tools>\n(none)") || !strings.Contains(p, "<cwd>\n/desk\n</cwd>") ||
+		!strings.HasSuffix(p, "<rules_of_the_house>\nBe kind.\n</rules_of_the_house>") {
+		t.Fatalf("system prompt:\n%s", p)
+	}
+	if err := s.Continue(Message{Text: "more"}); err != nil {
+		t.Fatal(err)
+	}
+	if st := ended(t, s); !st.Continuable || st.Continues != 1 {
+		t.Fatalf("continued = %+v", st)
 	}
 }

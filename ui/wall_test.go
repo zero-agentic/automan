@@ -76,57 +76,55 @@ func TestWallMarqueeBelowTiles(t *testing.T) {
 	}
 }
 
-// All phones has no right panel: what waits for the person is a line over
-// Send task, whose Allow and Deny answer the first request, and whose View
-// opens Needs you.
-func TestWallNeedsLine(t *testing.T) {
+// All phones' right panel is the desk's: what waits for the person is its
+// dock, whose card answers the first request.
+func TestDeskPanelNeeds(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
-	if _, ok := tt.Find(locales.NeedsAndTasksLabel()); ok {
-		t.Error("All phones shows the right panel")
+	if _, ok := tt.Find(locales.DeskLabel()); !ok {
+		t.Error("All phones has no panel")
 	}
 	ta.waitFor(t, "the scenario's two requests", func() bool { ta.sync(); return len(ta.needs) == 2 })
 	tt.Frame()
-	first := ta.needs[0]
-	mustHave(t, tt, needLine(first), locales.WallNeedsMore(1))
+	first, second := ta.needs[0], ta.needs[1]
+	mustHave(t, tt, needTitle(first), needLine(second))
 	press(t, tt, locales.NeedsAllow())
 	ta.waitFor(t, "the answer", func() bool { ta.sync(); return len(ta.needs) == 1 })
 	tt.Frame()
-	if hasText(tt, needLine(first)) || hasText(tt, locales.WallNeedsMore(1)) || !hasText(tt, needLine(ta.needs[0])) {
+	if hasText(tt, needTitle(first)) || !hasText(tt, needTitle(second)) {
 		t.Errorf("after Allow: %q", tt.Texts())
-	}
-
-	// A request Allow does not answer has View only.
-	ta.setNeeds([]gateway.NeedView{{ID: "unlock:pixel-9", Kind: gateway.NeedUnlock, DeviceID: "pixel-9", DeviceName: "Pixel 9", Title: "Unlock Pixel 9"}})
-	tt.Frame()
-	if _, ok := tt.Find(locales.NeedsAllow()); ok {
-		t.Errorf("an unlock has Allow: %q", tt.Texts())
-	}
-	press(t, tt, locales.NeedsView())
-	if ta.page != pageNeeds {
-		t.Errorf("View shows page %v", ta.page)
 	}
 }
 
-// The selection heads Send task's box: how many and which, what they can
-// do, and its end.
-func TestWallSelectionInSend(t *testing.T) {
+// The selection's toolbar floats over the wall while phones are selected:
+// how many, what they can do, Select all, and its end; Esc ends it too.
+func TestWallToolbar(t *testing.T) {
 	ta, _, tt := sendApp(t)
 	ta.grid.sel = selectAll(ta.devices)
 	tt.Frame()
 	n := len(ta.grid.sel)
-	box, _ := tt.Find(locales.SendTitle())
-	head, ok := tt.Find(locales.WallSelected(n))
-	if n == 0 || !ok || head.Y < box.Y || head.Y+head.H > box.Y+box.H {
-		t.Fatalf("the selection's head %v, Send task %v: %q", head, box, tt.Texts())
+	bar, ok := tt.AccessByRole(mg.RoleToolbar, locales.WallSelected(n))
+	wall, _ := tt.Find(locales.PhoneAllPhones())
+	if n == 0 || !ok || bar.Bounds.X < sidebarWidth || bar.Bounds.X+bar.Bounds.W > 1280-rightPanelWidth {
+		t.Fatalf("the toolbar %v, the wall %v: %q", bar.Bounds, wall, tt.Texts())
 	}
-	mustHave(t, tt, ta.devices[0].Info.Name, locales.WallInstallApp())
+	mustHave(t, tt, locales.WallInstallApp())
 	press(t, tt, locales.WallClearSelection())
-	if len(ta.grid.sel) != 0 || hasText(tt, locales.WallSelected(n)) {
-		t.Errorf("after Deselect: %v, %q", ta.grid.sel, tt.Texts())
+	if len(ta.grid.sel) != 0 {
+		t.Errorf("after Deselect: %v", ta.grid.sel)
+	}
+	if _, ok := tt.AccessByRole(mg.RoleToolbar, locales.WallSelected(n)); ok {
+		t.Error("the toolbar stays")
+	}
+	ta.grid.sel = selectAll(ta.devices)
+	tt.Frame()
+	tt.Key(0, mg.KeyEscape)
+	tt.Frame()
+	if len(ta.grid.sel) != 0 {
+		t.Errorf("after Esc: %v", ta.grid.sel)
 	}
 }
 
@@ -153,9 +151,6 @@ func TestWallGroups(t *testing.T) {
 	}
 	if !hasText(tt, locales.PhoneConnected(6)) {
 		t.Errorf("the header does not count the group's phones: %q", tt.Texts())
-	}
-	if got := ta.target(); got.Group != "g-east" || len(got.Phones) != 0 {
-		t.Errorf("target: %+v", got)
 	}
 }
 

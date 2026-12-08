@@ -13,7 +13,8 @@ import (
 // has it: Continue or Start carries it on from the file's conversation, with
 // its model and the limits it began with. A last stretch with no end was cut
 // off (Interrupted). open is given the outline and the status made of it,
-// whose App it fills in and which it may change, and returns the hooks. The
+// whose App it fills in and which it may change (a Local conversation is
+// Continuable without a Ref), and returns the hooks. The
 // messages a stretch cut off left queued go back to the person (Returned),
 // and the file says so.
 func Restore[A any](ctx context.Context, o Options, path string, open func(ol session.Outline, st *Status[A]) (Hooks[A], error)) (*AgentSession[A], error) {

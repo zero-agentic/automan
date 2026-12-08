@@ -128,7 +128,7 @@ func TestOrchestratorLogWaitDuration(t *testing.T) {
 }
 
 // Tell the orchestrator sends the words, empties the field, and the log
-// shows them; a job that ended has no field.
+// shows them; a job that ended has no field, and shows what it had not read.
 func TestGoalSteer(t *testing.T) {
 	ta, fp, tt := newGoalApp(t)
 	send := func() { t.Helper(); press(t, tt, locales.AskSend()) }
@@ -148,10 +148,16 @@ func TestGoalSteer(t *testing.T) {
 		t.Errorf("the log lacks the person's words: %q", tt.Texts())
 	}
 
-	fp.setJob("goal1", func(j *operator.Job) { j.State = operator.JobDone })
+	// Stopped with a message it had not read: the message comes back.
+	fp.jobReturned = map[string][]runtime.Message{"goal1": {{ID: "m2", Text: "And Tally too"}}}
+	fp.setJob("goal1", func(j *operator.Job) { j.State = operator.JobStopped })
 	refreshJobs(ta, tt)
+	settle(ta, tt)
 	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.JobsTell()); ok {
 		t.Error("a job that ended has the field")
+	}
+	if !hasText(tt, locales.JobsNotRead()) || !hasText(tt, "And Tally too") || len(fp.jobReturned) != 0 {
+		t.Errorf("the message given back: %q", tt.Texts())
 	}
 }
 

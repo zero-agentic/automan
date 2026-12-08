@@ -34,28 +34,6 @@ func phone(id string, status gateway.DeviceStatus) gateway.DeviceView {
 	return d
 }
 
-// A task goes to the selection, else the group the wall shows, else the
-// idle phones that run nothing.
-func TestSendTarget(t *testing.T) {
-	devices := []gateway.DeviceView{phone("a", gateway.DeviceIdle), phone("b", gateway.DeviceWorking), phone("c", gateway.DeviceIdle),
-		phone("d", gateway.DeviceOffline), phone("e", gateway.DeviceIdle)}
-	busy := func(id string) bool { return id == "e" }
-	for _, tc := range []struct {
-		sel   []string
-		group string
-		want  operator.Target
-	}{
-		{[]string{"c", "b"}, "g1", operator.Target{Phones: []string{"c", "b"}}},
-		{nil, "g1", operator.Target{Group: "g1"}},
-		{nil, "", operator.Target{Phones: []string{"a", "c"}}},
-	} {
-		got := sendTarget(tc.sel, tc.group, devices, busy)
-		if got.Group != tc.want.Group || !slices.Equal(got.Phones, tc.want.Phones) {
-			t.Errorf("sel %v, group %q: %+v, want %+v", tc.sel, tc.group, got, tc.want)
-		}
-	}
-}
-
 // The form becomes the spec: the split, its data as the source, how rows
 // go to phones, the total, the apps; a task for one phone that splits
 // nothing is a chat.
@@ -131,19 +109,23 @@ func TestSendSpec(t *testing.T) {
 func sendApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()
 	ta, fp, _ := newAskApp(t, true, true)
+	fp.idle = []string{ta.devices[0].Info.ID}
 	ta.selectPhone(allPhones)
 	tt := mg.NewTester(ta.view, 1280, 900)
 	tt.Frame()
 	return ta, fp, tt
 }
 
-// A task for the one idle phone, split Every phone, is a chat on it, as the
-// phone's own box starts.
+// A task for the one idle phone, split Every phone, with no total, is a
+// chat on it, as the phone's own box starts.
 func TestSendTaskChat(t *testing.T) {
 	ta, fp, tt := sendApp(t)
 	id := ta.devices[0].Info.ID
+	ta.openSend()
+	tt.Frame()
 	typeIn(t, tt, locales.SendInstruction(), "Open Clock")
-	press(t, tt, locales.SendSend())
+	ta.compose.total, ta.compose.totalSet = "", true
+	press(t, tt, locales.AskStart())
 	if len(fp.started) != 1 || fp.started[0].device != id || fp.started[0].task != "Open Clock" || len(fp.jobs) != 0 {
 		t.Fatalf("started %+v, jobs %d", fp.started, len(fp.jobs))
 	}
@@ -152,20 +134,14 @@ func TestSendTaskChat(t *testing.T) {
 	}
 }
 
-// With an output the task is a job, which opens its page; the page keeps
-// what the composer had.
+// With an output the task is a job, which opens its page.
 func TestSendTaskJob(t *testing.T) {
 	ta, fp, tt := sendApp(t)
+	ta.openSend()
+	tt.Frame()
 	typeIn(t, tt, locales.SendInstruction(), "Read the battery")
-	press(t, tt, locales.SendOutputs())
 	typeIn(t, tt, locales.SendOutputName(), "level")
 	press(t, tt, locales.SendAddOutput())
-	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
-	press(t, tt, locales.SendExpand())
-	if !ta.compose.page || !hasText(tt, "level") {
-		t.Fatalf("the page lost the form: %q", tt.Texts())
-	}
 	pickRole(t, tt, mg.RoleSwitch, locales.SendTrial())
 	press(t, tt, locales.SendStartTrial())
 	settle(ta, tt)

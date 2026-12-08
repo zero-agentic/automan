@@ -68,6 +68,37 @@ func Stat(path string) (Info, error) {
 	return info, nil
 }
 
+// LoadEntries reads the entries of the transcript at path, after its
+// header, as they are (pi's loadEntriesFromFile).
+func LoadEntries(path string) ([]Entry, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var out []Entry
+	n := 0
+	_, err = scan(f, func(line []byte) error {
+		n++
+		if n == 1 {
+			if entryType(line) != TypeHeader {
+				return ErrNoHeader
+			}
+			return nil
+		}
+		var e Entry
+		if err := json.Unmarshal(line, &e); err != nil {
+			return fmt.Errorf("line %d: %w", n, err)
+		}
+		out = append(out, e)
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
+	}
+	return out, nil
+}
+
 // scan calls fn with each line of r that is whole: it ends with a newline
 // (which fn does not get). A last line that does not, or that is not valid
 // JSON, was cut by a crash and is dropped. It returns the length of what it

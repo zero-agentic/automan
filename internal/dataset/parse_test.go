@@ -199,3 +199,46 @@ func TestCSVGuardsFormulas(t *testing.T) {
 		t.Errorf("tsv: %q", got.Cells)
 	}
 }
+
+// A sheet other than the first, under rows above its header; the sheets'
+// names; and a table written as a workbook reads back as it was, its
+// formula-like cells as text.
+func TestParseSheetAndXLSX(t *testing.T) {
+	f := excelize.NewFile()
+	defer f.Close()
+	f.NewSheet("Leads")
+	for i, row := range [][]any{{"Leads of December"}, {"Email", "City"}, {"li@x.test", "Oslo"}} {
+		f.SetSheetRow("Leads", fmt.Sprintf("A%d", i+1), &row)
+	}
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if names, err := Sheets(buf.Bytes()); err != nil || !reflect.DeepEqual(names, []string{"Sheet1", "Leads"}) {
+		t.Errorf("sheets %q %v", names, err)
+	}
+	got, err := ParseWith("book.xlsx", buf.Bytes(), ParseOptions{Sheet: "Leads", SkipRows: 1})
+	if err != nil || !reflect.DeepEqual(grid(got), rows("Email|City", "li@x.test|Oslo")) {
+		t.Errorf("got %q %v", grid(got), err)
+	}
+	if _, err := ParseWith("book.xlsx", buf.Bytes(), ParseOptions{Sheet: "None"}); !errors.Is(err, ErrFormat) {
+		t.Errorf("no such sheet: %v", err)
+	}
+	text, err := ParseWith("a.csv", []byte("Title\n\nA,B\n1,2\n"), ParseOptions{SkipRows: 2})
+	if err != nil || !reflect.DeepEqual(grid(text), rows("A|B", "1|2")) {
+		t.Errorf("text %q %v", grid(text), err)
+	}
+
+	tb := Table{Info: Info{Name: "Leads: 2026/12", Columns: []Column{{Name: "A"}, {Name: "=B"}}}, Cells: rows("=SUM(A1)|日本語", "-5|")}
+	data, err := tb.XLSX()
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, err := ParseText("x.xlsx", data)
+	if err != nil || !reflect.DeepEqual(grid(back), grid(tb)) {
+		t.Errorf("back %q %v", grid(back), err)
+	}
+	if names, _ := Sheets(data); !reflect.DeepEqual(names, []string{"Leads  2026 12"}) {
+		t.Errorf("sheet %q", names)
+	}
+}

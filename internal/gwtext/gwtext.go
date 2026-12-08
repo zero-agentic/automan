@@ -7,6 +7,7 @@ import (
 	"github.com/egoist/mygo/i18n"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
@@ -973,8 +974,45 @@ func needTitle(n gateway.NeedView) string {
 		return n.Title
 	case n.Kind == gateway.NeedHandoff, n.Rule == "Agent request":
 		return n.Title // the agent's own words
+	case n.Approval == approval.KindDesk:
+		return deskTitle(n.Title)
 	}
 	return approvalText(n.Title)
+}
+
+// The desk's questions, as its permissionGate words them
+// (internal/operator/gate.go).
+var (
+	reDeskOverwrite = re(`^Overwrite (.+)\?$`)
+	reDeskCreate    = re(`^Create (.+)\?$`)
+	reDeskEdit      = re(`^Edit (.+)\?$`)
+	reDeskDelete    = re(`^Delete the dataset (.+)\?$`)
+	reDeskExport    = re(`^Export (.+) to (.+)\?$`)
+	reDeskStopJob   = re(`^Stop the batch task (.+)\?$`)
+	reDeskRunRest   = re(`^Run the rest of the batch task (.+)\?$`)
+	reDeskAllow     = re(`^Allow (.+)\?$`)
+)
+
+// deskTitle is the title of a question of the desk's.
+func deskTitle(t string) string {
+	for _, c := range []struct {
+		re  *regexp.Regexp
+		say func(m []string) string
+	}{
+		{reDeskOverwrite, func(m []string) string { return locales.GwDeskOverwrite(m[1]) }},
+		{reDeskCreate, func(m []string) string { return locales.GwDeskCreate(m[1]) }},
+		{reDeskEdit, func(m []string) string { return locales.GwDeskEdit(m[1]) }},
+		{reDeskDelete, func(m []string) string { return locales.GwDeskDeleteDataset(m[1]) }},
+		{reDeskExport, func(m []string) string { return locales.GwDeskExport(m[1], m[2]) }},
+		{reDeskStopJob, func(m []string) string { return locales.GwDeskStopJob(m[1]) }},
+		{reDeskRunRest, func(m []string) string { return locales.GwDeskRunRest(m[1]) }},
+		{reDeskAllow, func(m []string) string { return locales.GwDeskAllow(m[1]) }},
+	} {
+		if m := c.re.FindStringSubmatch(t); m != nil {
+			return c.say(m)
+		}
+	}
+	return t
 }
 
 var (

@@ -77,7 +77,7 @@ func (r *Runner) restore() {
 	var ids []string
 	for _, sb := range briefs {
 		b := briefOf(sb)
-		if !b.Ended && b.Device != "" {
+		if !b.Ended && (b.Device != "" || b.Desk) {
 			if err := runtime.EndInterrupted(b.Path, b.Last); err != nil {
 				log.Printf("harness: transcript %s: %v", filepath.Base(b.Path), err)
 			} else {
@@ -101,7 +101,12 @@ func (r *Runner) restore() {
 // conversation from the file.
 func (r *Runner) openedRun(b brief) (*run, error) {
 	ru := &run{r: r, red: newRedactor()}
-	s, err := runtime.Restore(r.ctx, r.runtimeOptions(), b.Path, func(o session.Outline, st *runtime.Status[taskState]) (runtime.Hooks[taskState], error) {
+	o := r.runtimeOptions()
+	if b.Desk && r.opt.DeskDir != "" {
+		ru.folder = r.deskFolder(b.ID)
+		o = r.deskOptions(ru.folder)
+	}
+	s, err := runtime.Restore(r.ctx, o, b.Path, func(o session.Outline, st *runtime.Status[taskState]) (runtime.Hooks[taskState], error) {
 		h, m := o.Header, metaOf(o.Header)
 		ru.id, ru.file = h.ID, h.ID
 		ru.req = Request{Device: m.Device, Task: h.Words, Agent: gateway.AgentInfo{Name: h.By}, Apps: m.Apps, ReadOnly: m.ReadOnly,
@@ -113,15 +118,18 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 		}
 		ru.restored = &restored{sched: sch, skills: m.Skills}
 		ru.req.Mode, ru.mode = m.Mode, lastMode(m.Mode, o.App)
-		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
-			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App), Mode: ru.mode}
+		st.App = taskState{Desk: m.Desk, Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
+			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App), Mode: ru.mode, TaskLimits: m.TaskLimits}
 		// The definition may have changed or gone since: a conversation whose
 		// agent cannot run it is read only.
 		def, err := r.opt.Definitions.load(h.Agent)
-		st.Continuable = st.Continuable && m.Device != "" && m.Job == "" && err == nil && def.Kind == KindOperator
+		if ru.desk() {
+			st.Continuable = err == nil && def.Kind == KindDesk
+		} else {
+			st.Continuable = st.Continuable && m.Device != "" && m.Job == "" && err == nil && def.Kind == KindOperator
+		}
 		for _, m := range o.Said {
-			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text()), From: m.From,
-				Quoted: len(m.Quotes), Pictures: len(m.Images()), Screen: asksScreen(m.Details)})
+			st.App.Log = append(st.App.Log, ru.messageStep(m.At, m.Text(), m.From, len(m.Quotes), len(m.Images()), asksScreen(m.Details), m.Details))
 		}
 		// As live: the calls of remember, skill and finish are no steps, nor
 		// those the loop answered itself (bad arguments, an unknown tool),
@@ -136,9 +144,15 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 				c.Call.ArgumentsError != "", resultStatus(c.Head) == "unknown_tool":
 				continue
 			}
-			intent, _ := c.Call.Arguments["intent"].(string)
-			st.App.Log = append(st.App.Log, Step{At: c.At, Answered: c.Asked, Tool: c.Call.Name, Intent: oneLine(intent),
-				Status: resultStatus(c.Head), Note: noteOf(answer.Text()), Thinking: thinkingCut(thinkingOf(answer.Content))})
+			step := Step{At: c.At, Answered: c.Asked, Tool: c.Call.Name, Note: ru.noteOf(answer.Text()), Thinking: thinkingCut(thinkingOf(answer.Content))}
+			if ru.desk() {
+				card := deskCardOf(c.Call.Name, c.Head)
+				step.Intent, step.Status, step.Task, step.Job = deskStepIntent(c.Call), deskStepStatus(c.Error, c.Head), card.task, card.job
+			} else {
+				intent, _ := c.Call.Arguments["intent"].(string)
+				step.Intent, step.Status = oneLine(intent), resultStatus(c.Head)
+			}
+			st.App.Log = append(st.App.Log, step)
 			answer = ai.AssistantMessage{}
 		}
 		slices.SortStableFunc(st.App.Log, func(a, b Step) int { return a.At.Compare(b.At) })
@@ -182,7 +196,8 @@ func (r *Runner) sweep(ctx context.Context) {
 // the gateway let go (Tasks.HasTask), and lets go of a conversation it holds
 // that ended. It keeps one that runs, one written in the last minute and one
 // whose task it cannot ask about. A transcript with no task goes a day
-// after its last entry; an orchestrator's goes with its job (removeJob).
+// after its last entry; an orchestrator's goes with its job (removeJob),
+// and a desk's when the person deletes it.
 func (r *Runner) sweepTranscripts(ctx context.Context) {
 	if r.opt.TranscriptDir == "" || r.opt.Tasks == nil {
 		return
@@ -201,7 +216,8 @@ func (r *Runner) sweepTranscripts(ctx context.Context) {
 			continue
 		}
 		// An orchestrator has no gateway task: its transcript goes with its job.
-		if b.Agent == orchestratorName && b.Job != "" && r.findJob(b.Job) != nil {
+		// A desk's has none either, and stays until the person deletes it.
+		if b.Agent == orchestratorName && b.Job != "" && r.findJob(b.Job) != nil || b.Desk {
 			continue
 		}
 		if b.Ref == "" && time.Since(b.Last) < noTaskAfter {

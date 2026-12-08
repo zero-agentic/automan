@@ -21,10 +21,11 @@ type turn func(ctx context.Context) (ai.AssistantMessage, error)
 
 // sent is a request the model was sent.
 type sent struct {
-	Model    ai.Model
-	Key      string
-	Thinking ai.ThinkingLevel
-	Messages []ai.Message
+	Model        ai.Model
+	Key          string
+	Thinking     ai.ThinkingLevel
+	SystemPrompt string
+	Messages     []ai.Message
 }
 
 // model is a fake model: each request gets the next turn.
@@ -39,7 +40,7 @@ func newModel(turns ...turn) *model { return &model{turns: turns} }
 func (m *model) stream(ctx context.Context, md ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	return func(yield func(ai.AssistantMessageEvent) bool) {
 		m.mu.Lock()
-		m.reqs = append(m.reqs, sent{Model: md, Key: o.APIKey, Thinking: o.Thinking, Messages: slices.Clone(c.Messages)})
+		m.reqs = append(m.reqs, sent{Model: md, Key: o.APIKey, Thinking: o.Thinking, SystemPrompt: c.SystemPrompt, Messages: slices.Clone(c.Messages)})
 		var next turn
 		if len(m.turns) > 0 {
 			next, m.turns = m.turns[0], m.turns[1:]
@@ -131,8 +132,10 @@ type fake struct {
 	// extensions a test adds.
 	s     *AgentSession[app]
 	extra []Extension
-	// open replaces the opening's words.
-	open string
+	// open replaces the opening's words; noPrompt leaves the system prompt
+	// built.
+	open     string
+	noPrompt bool
 }
 
 // opening reaches f.ref, and opens each stretch with a message of its own
@@ -156,9 +159,12 @@ func (f *fake) opening(st StretchStart) Extension {
 			if f.open != "" {
 				text = f.open
 			}
-			system := "You help."
-			return &extensions.BeforeAgentStartResult{SystemPrompt: &system,
-				Message: &extensions.CustomMessage{CustomType: kind, Content: []ai.Content{ai.TextContent{Text: text}}}}, nil
+			res := &extensions.BeforeAgentStartResult{Message: &extensions.CustomMessage{CustomType: kind, Content: []ai.Content{ai.TextContent{Text: text}}}}
+			if !f.noPrompt {
+				system := "You help."
+				res.SystemPrompt = &system
+			}
+			return res, nil
 		})
 	}}
 }

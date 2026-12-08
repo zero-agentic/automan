@@ -576,13 +576,16 @@ func TestCardsAndComputerOnly(t *testing.T) {
 	newAgent.Approval, newAgent.Rule, newAgent.Title = approval.KindAgent, "New agent", "Let Codex use your phones?"
 	unblock := payment("ap_2")
 	unblock.Rule, unblock.Unblock, unblock.Title = "Finance apps", true, "Open Bank?"
+	desk := gateway.NeedView{ID: "ap_4", Kind: gateway.NeedApproval, Approval: approval.KindDesk, Title: "Overwrite notes.txt?",
+		Deadline: time.Now().Add(time.Minute), Diff: "@@ -1 +1 @@\n-old\n+new\n"}
 	src := &fakeSource{noAnswer: true, needs: []gateway.NeedView{newAgent, unblock, payment("ap_3"),
-		{ID: "unlock:pixel", Kind: gateway.NeedUnlock, DeviceID: "pixel"}}}
+		{ID: "unlock:pixel", Kind: gateway.NeedUnlock, DeviceID: "pixel"}, desk}}
 	h := newHarness(t, src)
 	h.pair()
 	var needs needsResp
 	h.post("needs", nil, &needs)
-	if len(needs.Needs) != 3 || needs.Needs[0].Answerable || needs.Needs[1].Answerable || !needs.Needs[2].Answerable {
+	if len(needs.Needs) != 4 || needs.Needs[0].Answerable || needs.Needs[1].Answerable || !needs.Needs[2].Answerable ||
+		needs.Needs[3].Answerable || needs.Needs[3].Diff != desk.Diff {
 		t.Fatalf("needs %+v", needs.Needs)
 	}
 	if needs.Needs[0].Shot != nil || needs.Needs[1].Shot != nil || needs.Needs[1].Target != nil {
@@ -592,7 +595,7 @@ func TestCardsAndComputerOnly(t *testing.T) {
 	if n.Shot == nil || n.Shot.W != 90 || n.Target == nil || n.Target.W != 30 || len(n.Points) != 1 {
 		t.Fatalf("card %+v", n)
 	}
-	for _, id := range []string{"ap_1", "ap_2"} {
+	for _, id := range []string{"ap_1", "ap_2", "ap_4"} {
 		var e apiErr
 		if c := h.post("challenge", challengeReq{ID: id, Decision: "allow"}, &e); c != http.StatusForbidden || e.Error != "computer" {
 			t.Fatalf("%s: %d %+v", id, c, e)

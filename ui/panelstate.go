@@ -230,9 +230,12 @@ func (a *app) pilotOn() bool { return a.opt.Pilot != nil && a.settings.AskAutoma
 // threadOf is the thread a phone shows, read for the panel: a conversation
 // the runner does not hold is opened, a task the gateway does not show is
 // read.
-func (a *app) threadOf(device string) thread {
-	th := thread{ref: a.threadRefOf(device)}
-	switch ref := th.ref; {
+func (a *app) threadOf(device string) thread { return a.readThread(a.threadRefOf(device)) }
+
+// readThread is the thread ref names, read for the panel.
+func (a *app) readThread(ref threadRef) thread {
+	th := thread{ref: ref}
+	switch {
 	case ref.Conv != "":
 		s, ok, err := a.conversation(ref.Conv)
 		switch {

@@ -203,7 +203,11 @@ func (s *stretch) modeNote() []agent.Message {
 		return nil
 	}
 	s.modeTold = m
-	return []agent.Message{{Kind: kindMode, Message: ai.UserText(modeText(m, from)), Details: modeRecord{Mode: m}.raw()}}
+	text := modeText(m, from)
+	if s.ru.desk() {
+		text = deskModeText(m, from)
+	}
+	return []agent.Message{{Kind: kindMode, Message: ai.UserText(text), Details: modeRecord{Mode: m}.raw()}}
 }
 
 // modeText is a mode note: the mode, where it comes from, and what asks.

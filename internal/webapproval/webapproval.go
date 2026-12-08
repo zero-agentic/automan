@@ -830,6 +830,8 @@ type needView struct {
 	Target     *screen.Rect   `json:"target,omitempty"`
 	Points     []screen.Point `json:"points,omitempty"` // the finger's: Point, the path, To
 	Points2    []screen.Point `json:"points2,omitempty"`
+	// Diff is a desk question's change, as a unified diff.
+	Diff string `json:"diff,omitempty"`
 	// A held row's (held.go): its task's title and its name.
 	Held bool   `json:"held,omitempty"`
 	Task string `json:"task,omitempty"`
@@ -859,7 +861,7 @@ func (s *Server) needs(w http.ResponseWriter, r *http.Request, _ [32]byte, p *ph
 			continue
 		}
 		v := needView{ID: n.ID, Phone: n.DeviceName, Agent: n.Agent, Title: n.Title, Detail: n.Detail, Rule: n.Rule, App: n.App,
-			Created: n.Created.UnixMilli(), Deadline: n.Deadline.UnixMilli(), Answerable: Answerable(n)}
+			Created: n.Created.UnixMilli(), Deadline: n.Deadline.UnixMilli(), Answerable: Answerable(n), Diff: n.Diff}
 		// The screenshot only of what the page may answer.
 		if n.Screenshot != nil && Answerable(n) {
 			b := n.Screenshot.Bounds()

@@ -1,0 +1,321 @@
+package operator
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/golden"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
+)
+
+// deskHarness is a harness whose Runner keeps desk conversations, and asks
+// the person through the gateway.
+func deskHarness(t *testing.T, more ...func(*Options)) *harness {
+	t.Helper()
+	data := t.TempDir()
+	return newHarnessWith(t, func(o *Options) {
+		o.DeskDir = filepath.Join(data, "desk")
+		o.TranscriptDir = filepath.Join(data, "transcripts")
+		o.OwnDirs = []string{data}
+		for _, f := range more {
+			f(o)
+		}
+	}, func(*gateway.Options) {})
+}
+
+// startDesk starts a desk conversation and returns its id.
+func (h *harness) startDesk(t *testing.T, task string, mode policy.Mode) string {
+	t.Helper()
+	if h.r.opt.Ask == nil {
+		h.r.opt.Ask = h.g.AskDesk
+	}
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: deskName}, Request{Task: task, Mode: mode})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+// ended waits for the conversation id to end.
+func (h *harness) ended(t *testing.T, id string) Status {
+	t.Helper()
+	var st Status
+	eventually(t, "the conversation ends", func() bool {
+		var ok bool
+		st, ok = h.r.Conversation(id)
+		return ok && !st.Running()
+	})
+	return st
+}
+
+// offered are the names of the tools a request offers.
+func offered(r request) []string {
+	list, _ := r.body["tools"].([]any)
+	var out []string
+	for _, x := range list {
+		m, _ := x.(map[string]any)
+		name, _ := m["name"].(string)
+		out = append(out, name)
+	}
+	return out
+}
+
+// A desk conversation has no phone: a turn of text is its reply and ends
+// the stretch Done, with no nudge; it is continued without a gateway task,
+// also after a restart, and Delete takes its folder.
+func TestDeskConversation(t *testing.T) {
+	h := deskHarness(t)
+	h.api.turns = []turn{writes("Hello. What shall we do?"), writes("Done that.")}
+	id := h.startDesk(t, "Hi there", "")
+	st := h.ended(t, id)
+	if st.End != runtime.Done || st.Summary != "Hello. What shall we do?" || !st.Desk || st.Device != "" || st.TaskID != "" || !st.Continuable {
+		t.Fatalf("status: %+v", st)
+	}
+	reqs := h.api.requests()
+	if len(reqs) != 1 {
+		t.Fatalf("%d requests: a nudge?", len(reqs))
+	}
+	first := userBlocks(t, reqs[0], 0)
+	text, _ := first[len(first)-1]["text"].(string)
+	if !strings.Contains(text, "Permission mode: Auto") || !strings.HasSuffix(text, "The person wrote to you in Automan:\n<message>\nHi there\n</message>") {
+		t.Errorf("the first message: %q", text)
+	}
+	if list := h.r.Desks(); len(list) != 1 || list[0].ID != id {
+		t.Errorf("desks: %+v", list)
+	}
+	folder := h.r.deskFolder(id)
+	if fi, err := os.Stat(folder); err != nil || !fi.IsDir() {
+		t.Fatalf("its folder: %v", err)
+	}
+	if err := h.r.Continue(id, "And now?", nil, Extra{}); err != nil {
+		t.Fatal(err)
+	}
+	if st := h.ended(t, id); st.End != runtime.Done || st.Summary != "Done that." || st.Continues != 1 {
+		t.Fatalf("continued: %+v", st)
+	}
+
+	// A restart: the transcript is the desk's, and it goes on.
+	h.r.Close()
+	r := New(h.r.opt)
+	t.Cleanup(r.Close)
+	if list := r.Desks(); len(list) != 1 || list[0].ID != id || !list[0].Desk {
+		t.Fatalf("desks after a restart: %+v", list)
+	}
+	r.Open(id)
+	eventually(t, "it opens", func() bool { _, ok := r.Conversation(id); return ok })
+	if st, _ := r.Conversation(id); !st.Continuable {
+		t.Fatalf("opened: %+v", st)
+	}
+	h.api.turns = []turn{writes("Back again.")}
+	if err := r.Continue(id, "Still there?", nil, Extra{}); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "it ends", func() bool { st, _ := r.Conversation(id); return st.End == runtime.Done && st.Summary == "Back again." })
+	reqs = h.api.requests()
+	if last := reqs[len(reqs)-1]; !strings.Contains(last.raw, "Hi there") || !strings.Contains(last.raw, "Done that.") {
+		t.Errorf("the conversation so far is not in the request: %s", last.raw)
+	}
+	// The sweep keeps a desk's transcript.
+	r.sweep(context.Background())
+	if _, ok := r.index.get(id); !ok {
+		t.Error("swept")
+	}
+	if err := r.Delete(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(folder); !os.IsNotExist(err) {
+		t.Errorf("the folder stays: %v", err)
+	}
+}
+
+// TestRecordedDesk records the desk's system prompt and every tool it is
+// offered.
+func TestRecordedDesk(t *testing.T) {
+	h := deskHarness(t)
+	h.r.opt.Memories, _ = OpenMemories("")
+	h.api.turns = []turn{writes("Hello.")}
+	id := h.startDesk(t, "Hi", "")
+	h.ended(t, id)
+	reqs := h.api.requests()
+	raw := strings.ReplaceAll(reqs[0].raw, h.r.deskFolder(id), "<folder>")
+	golden.Compare(t, "testdata/operator/desk.txt", describeDesk(t, raw))
+}
+
+// describeDesk is a request's system prompt and every tool in full.
+func describeDesk(t *testing.T, raw string) string {
+	t.Helper()
+	var body struct {
+		System []struct{ Text string }
+		Tools  []map[string]json.RawMessage
+	}
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
+		t.Fatal(err)
+	}
+	var system []string
+	for _, b := range body.System {
+		system = append(system, b.Text)
+	}
+	return describeTools(t, strings.Join(system, "\n"), body.Tools, func(string) bool { return true })
+}
+
+// The permission mode decides what the desk's file tools may do: a write
+// outside its folder asks the person in Auto, with its diff, and runs on
+// their yes; in Full access it does not ask; Read only does not offer it,
+// and a change to Read only blocks it at once and takes it away from the
+// next request. A write into the desk's own folder never asks.
+func TestDeskPermissions(t *testing.T) {
+	outside := t.TempDir()
+	target := filepath.Join(outside, "notes.txt")
+	write := func(id, path string) call {
+		return tool(id, "write", map[string]any{"path": path, "content": "hello\n"})
+	}
+
+	t.Run("auto asks", func(t *testing.T) {
+		h := deskHarness(t)
+		h.api.turns = []turn{calls(write("w1", target), write("w2", "out/a.txt")), writes("Written.")}
+		id := h.startDesk(t, "Write it", policy.ModeAuto)
+		n, ok := needsApproval(t, h)
+		if !ok || n.Approval != "desk" || n.TaskID != id || n.Detail != target || !strings.Contains(n.Diff, "+hello") {
+			t.Fatalf("the question: %+v", n)
+		}
+		if st, _ := h.r.Conversation(id); st.Waiting != WaitApproval {
+			t.Errorf("waiting: %q", st.Waiting)
+		}
+		if err := h.g.Decide(n.ID, gateway.AllowOnce, ""); err != nil {
+			t.Fatal(err)
+		}
+		st := h.ended(t, id)
+		if b, err := os.ReadFile(target); err != nil || string(b) != "hello\n" {
+			t.Errorf("the file: %q %v", b, err)
+		}
+		if !slices.ContainsFunc(st.Log, func(s Step) bool { return s.Tool == "write" && s.Intent == target && s.Status == "done" }) {
+			t.Errorf("the log: %+v", st.Log)
+		}
+		if b, err := os.ReadFile(filepath.Join(h.r.deskFolder(id), "out", "a.txt")); err != nil || string(b) != "hello\n" {
+			t.Errorf("the file in its folder: %q %v", b, err)
+		}
+		if len(h.g.Needs()) != 0 {
+			t.Errorf("asked twice: %+v", h.g.Needs())
+		}
+	})
+
+	t.Run("full access does not ask", func(t *testing.T) {
+		h := deskHarness(t)
+		h.api.turns = []turn{calls(write("w1", target)), writes("Written.")}
+		id := h.startDesk(t, "Write it", policy.ModeFull)
+		h.ended(t, id)
+		if b, _ := os.ReadFile(target); string(b) != "hello\n" {
+			t.Errorf("the file: %q", b)
+		}
+	})
+
+	t.Run("read only", func(t *testing.T) {
+		h := deskHarness(t)
+		var id string
+		h.api.turns = []turn{
+			calls(tool("l1", "ls", map[string]any{})),
+			then(func() {
+				if err := h.r.SetMode(id, policy.ModeReadOnly); err != nil {
+					t.Error(err)
+				}
+			}, calls(write("w1", filepath.Join(outside, "late.txt")))),
+			writes("I may not."),
+		}
+		id = h.startDesk(t, "Write it", policy.ModeAuto)
+		h.ended(t, id)
+		reqs := h.api.requests()
+		if !slices.Contains(offered(reqs[0]), "write") || slices.Contains(offered(reqs[2]), "write") || !slices.Contains(offered(reqs[2]), "read") {
+			t.Errorf("tools: %v, then %v", offered(reqs[0]), offered(reqs[2]))
+		}
+		if _, err := os.Stat(filepath.Join(outside, "late.txt")); !os.IsNotExist(err) {
+			t.Error("written in Read only")
+		}
+		if !strings.Contains(reqs[2].raw, "is not allowed in the permission mode Read only") {
+			t.Errorf("no refusal: %s", reqs[2].raw)
+		}
+	})
+}
+
+// Even in Full access, the desk writes neither into a shell's startup files
+// nor into Automan's own folders, but for its own folder there.
+func TestDeskProtectedPaths(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	h := deskHarness(t)
+	h.api.turns = []turn{
+		calls(tool("w1", "write", map[string]any{"path": "~/.ZSHRC", "content": "x"}),
+			tool("w2", "write", map[string]any{"path": filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml"), "content": "x"}),
+			tool("w3", "write", map[string]any{"path": "out/ok.txt", "content": "x"})),
+		writes("Done."),
+	}
+	id := h.startDesk(t, "Write them", policy.ModeFull)
+	h.ended(t, id)
+	if _, err := os.Stat(filepath.Join(home, ".ZSHRC")); !os.IsNotExist(err) {
+		t.Error("wrote ~/.ZSHRC")
+	}
+	if _, err := os.Stat(filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml")); !os.IsNotExist(err) {
+		t.Error("wrote into Automan's folder")
+	}
+	if _, err := os.Stat(filepath.Join(h.r.deskFolder(id), "out", "ok.txt")); err != nil {
+		t.Error(err)
+	}
+	reqs := h.api.requests()
+	if n := strings.Count(reqs[1].raw, "is protected"); n != 2 {
+		t.Errorf("%d refusals: %s", n, reqs[1].raw)
+	}
+}
+
+// The files the person attaches and the text they paste go into the desk's
+// folder, and its message says what they are and what was selected; a
+// phone's conversation takes none of it.
+func TestDeskContext(t *testing.T) {
+	h := deskHarness(t)
+	h.r.opt.Phones = h.g
+	src := filepath.Join(t.TempDir(), "leads.csv")
+	os.WriteFile(src, []byte("Shop,City\nOslo,Rome\n"), 0o644)
+	h.api.turns = []turn{writes("Got them.")}
+	if h.r.opt.Ask == nil {
+		h.r.opt.Ask = h.g.AskDesk
+	}
+	x := Extra{Files: []string{src, src}, Pasted: []string{"long text"}, Phones: []string{"pixel"}}
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: deskName}, Request{Task: "Look at these", Extra: x})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := h.ended(t, id)
+	if len(st.Log) == 0 || !slices.Equal(st.Log[0].Files, []string{"leads.csv", "leads (2).csv", "pasted-1.txt"}) || st.Log[0].Phones != 1 {
+		t.Errorf("the message's step: %+v", st.Log)
+	}
+	folder := h.r.deskFolder(id)
+	for _, f := range []string{"leads.csv", "leads (2).csv", "pasted-1.txt"} {
+		if _, err := os.Stat(filepath.Join(folder, "files", f)); err != nil {
+			t.Error(err)
+		}
+	}
+	first := userBlocks(t, h.api.requests()[0], 0)
+	text, _ := first[len(first)-1]["text"].(string)
+	want := "<message>\n<context>\nPhones selected: Pixel 9 (pixel)\n" +
+		"Files attached: files/leads.csv (20B, table), files/leads (2).csv (20B, table), files/pasted-1.txt (9B, text)\n</context>\nLook at these\n</message>"
+	if !strings.Contains(text, want) {
+		t.Errorf("the message: %q", text)
+	}
+
+	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}}); !errors.Is(err, ErrExtra) {
+		t.Errorf("a phone's conversation with a file: %v", err)
+	}
+	if err := h.r.Continue(id, "", nil, Extra{Files: []string{src}}); !errors.Is(err, ErrEmpty) {
+		t.Errorf("no words: %v", err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(folder, "files")); len(entries) != 3 {
+		t.Errorf("%d files", len(entries))
+	}
+}

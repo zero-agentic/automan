@@ -37,6 +37,9 @@ type Written struct {
 type undo struct {
 	Updated time.Time    `json:"updated"`
 	Columns []undoColumn `json:"columns"`
+	// Whole is the dataset as it was before a SaveUndoable, which Undo puts
+	// back whole.
+	Whole *Table `json:"whole,omitempty"`
 }
 
 // undoColumn is a column as it was before the write: none (Created), or its
@@ -162,8 +165,9 @@ func (s *Store) saveWithUndo(t Table, u undo) (Info, error) {
 }
 
 // Undo puts back what the last WriteColumns replaced: it removes the columns
-// it added, and gives the others their kind, source and cells again. It is
-// one save, and ErrNoUndo once the dataset was saved since the write.
+// it added, and gives the others their kind, source and cells again; after
+// a SaveUndoable, the dataset as it was. It is one save, and ErrNoUndo once
+// the dataset was saved since the write.
 func (s *Store) Undo(id string) error {
 	if s.dir == "" {
 		return ErrNoFolder
@@ -186,13 +190,32 @@ func (s *Store) undo(id string) error {
 		os.Remove(s.undoPath(id))
 		return ErrNoUndo
 	}
+	if w := u.Whole; w != nil {
+		w.ID, w.Updated = id, t.Updated
+		t = *w
+	} else if t, err = undoColumns(t, u); err != nil {
+		return err
+	}
+	if err := s.saveable(t); err != nil {
+		return err
+	}
+	if _, err := s.save(t, time.Now()); err != nil {
+		return err
+	}
+	os.Remove(s.undoPath(id))
+	return nil
+}
+
+// undoColumns is t with the columns of a write-back put back as u keeps
+// them.
+func undoColumns(t Table, u undo) (Table, error) {
 	at := rowsByID(t)
 	t = t.clone()
 	for _, was := range slices.Backward(u.Columns) {
 		c := indexFold(t.Columns, was.Name)
 		switch {
 		case c < 0:
-			return fmt.Errorf("%w: no column %q", ErrNoUndo, was.Name)
+			return t, fmt.Errorf("%w: no column %q", ErrNoUndo, was.Name)
 		case was.Created:
 			t.Columns = slices.Delete(t.Columns, c, c+1)
 			for r := range t.Cells {
@@ -207,14 +230,26 @@ func (s *Store) undo(id string) error {
 			}
 		}
 	}
+	return t, nil
+}
+
+// SaveUndoable saves t, a dataset that exists, as Save does, and keeps the
+// dataset as it was for Undo, which puts it back whole: the Datasets page
+// undoes an agent's edit as it undoes a write-back.
+func (s *Store) SaveUndoable(t Table) (Info, error) {
 	if err := s.saveable(t); err != nil {
-		return err
+		return Info{}, err
 	}
-	if _, err := s.save(t, time.Now()); err != nil {
-		return err
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	was, err := s.read(t.ID)
+	if err != nil {
+		return Info{}, err
 	}
-	os.Remove(s.undoPath(id))
-	return nil
+	if !t.Updated.IsZero() && !t.Updated.Equal(was.Updated) {
+		return Info{}, ErrStale
+	}
+	return s.saveWithUndo(t, undo{Updated: time.Now(), Whole: &was})
 }
 
 // CanUndo reports whether Undo has a write to undo.

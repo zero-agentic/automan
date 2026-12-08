@@ -31,7 +31,7 @@ func writeDef(t *testing.T, fp *fakePilot, name, desc string) {
 }
 
 // The list has the built-in operator, read-only with Duplicate, the built-in
-// orchestrator, read-only and without it (a person's copy would be refused),
+// orchestrator and desk, read-only and without it (a person's copy would be refused),
 // the person's definitions with Edit and Delete, and a file that was refused
 // with why.
 func TestDefinitionsList(t *testing.T) {
@@ -43,7 +43,7 @@ func TestDefinitionsList(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
-	for _, want := range []string{"operator", "orchestrator", locales.SettingsDefsKindOrchestrator() + " · " + locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
+	for _, want := range []string{"operator", "orchestrator", locales.SettingsDefsKindOrchestrator() + " · " + locales.SettingsDefsInherit(), locales.SettingsDefsKindDesk() + " · " + locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}

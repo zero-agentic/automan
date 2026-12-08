@@ -641,12 +641,12 @@ func TestBatchRowsInAWaitAreBounded(t *testing.T) {
 		c.mu.Unlock()
 	}
 	set("ok")
-	if body := o.lookBatch(c, maxAnswerBytes).body; strings.Count(body, "\nrow ")+1 != maxRowsAtOnce || !strings.HasSuffix(body, "… and 1 more rows") {
+	if body := c.lookAt(maxAnswerBytes, false).body; strings.Count(body, "\nrow ")+1 != maxRowsAtOnce || !strings.HasSuffix(body, "… and 1 more rows") {
 		t.Errorf("rows at the row cap: %.100q … %q", body, body[max(0, len(body)-40):])
 	}
 	set(strings.Repeat("<summary>é", batchRowSummary))
 	for _, share := range []int{300, 2 << 10, 8 << 10} {
-		body := o.lookBatch(c, share).body
+		body := c.lookAt(share, false).body
 		if len(body) > share+len("… and 50 more rows") || !utf8.ValidString(body) || strings.Count(body, "<summary task=") != strings.Count(body, "</summary>") {
 			t.Errorf("share %d: %d bytes", share, len(body))
 		}

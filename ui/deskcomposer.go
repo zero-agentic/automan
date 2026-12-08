@@ -1,0 +1,349 @@
+package ui
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/egoist/mygo"
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/operator"
+)
+
+// The desk's box: a message to Automan, with what it is about (the phones
+// selected, the group the wall shows) as chips, and the files, pictures
+// and long pasted text that go with it. While the conversation runs it is
+// pi's editor, as a phone's box is.
+
+// deskMode is the desk box's mode and its draft.
+func (a *app) deskMode(th thread) (composerMode, *draft) {
+	ready, known := a.askReady()
+	in := composerIn{Pilot: a.pilotOn(), Model: !a.pilotConfig().NoModel(), KeyKnown: known, Key: ready, Thread: th.conv != nil}
+	if th.conv != nil {
+		in.Running, in.Continuable = th.conv.Running(), th.conv.Continuable
+	}
+	mode := chooseMode(in)
+	if mode == modeRunning || mode == modeContinue {
+		return mode, a.draftOf(th.conv.ID)
+	}
+	return mode, a.draftOf(newDraft(allPhones))
+}
+
+// deskComposer is the desk's box under its thread.
+func (a *app) deskComposer(c *mg.Context, th thread) {
+	a.recheckKey(th)
+	mode, dr := a.deskMode(th)
+	if th.conv != nil {
+		if cd := a.drafts[th.conv.ID]; cd != nil && cd.again {
+			cd.again = false
+			if mode == modeContinue {
+				a.deskSend(mode, th, cd)
+			}
+		}
+		if len(th.conv.Returned) > 0 {
+			a.takeReturned(th.conv.ID)
+		}
+	}
+	p := pal(c)
+	switch mode {
+	case modeNone:
+		mg.Box(c).Height(sp3).Shrink(0)
+		return
+	case modeSetupModel, modeSetupKey:
+		a.setupCard(c, mode)
+		return
+	}
+	note := func(text string, col mg.Color) {
+		mg.Text(c, text).FontSize(fsCaption).LineHeight(1.4).TextColor(col).Margin(sp2, 14, 0, 14).Role(mg.RoleStatus)
+	}
+	if dr.err != "" {
+		note(dr.err, p.red)
+	}
+	if mode == modeNewOnly {
+		note(locales.ComposerNewOnly(), p.ink2)
+	}
+	placeholder, action := locales.DeskPlaceholder(), locales.SendSend()
+	switch mode {
+	case modeRunning:
+		placeholder, action = locales.AskSteerPlaceholder(), locales.AskSend()
+	case modeContinue:
+		placeholder = locales.AskContinuePlaceholder()
+	}
+	if strings.TrimSpace(dr.text) == "" || dr.text != dr.typed {
+		dr.typedIn, dr.typed = mode, dr.text
+	}
+	if dr.typedIn != mode {
+		note(locales.ComposerKeysNow(sendKeys(), action), p.accentInk)
+	}
+	var area mg.Element
+	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter || a.ask.whenDone {
+		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
+	}
+	if files := box.DroppedFiles(); files != nil {
+		a.addDeskFiles(dr, files)
+	}
+	if box.FileDragOver() {
+		box.Border(2, p.accent)
+	}
+	box.Children(func() {
+		if mode == modeRunning {
+			a.queuedRows(c, th, dr)
+		}
+		a.contextChips(c, dr)
+		a.composerChips(c, dr)
+		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(locales.AskSteerField()).Placeholder(placeholder).PlaceholderColor(p.hint).
+			Lines(2, 6).MinHeight(0).Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5)
+		area.OnPaste(func(text string) bool {
+			if text == "" {
+				return a.pastePicture(dr)
+			}
+			if utf8.RuneCountInString(text) > operator.MaxPastedChars {
+				dr.pasted = append(slices.Clone(dr.pasted), text)
+				return true
+			}
+			return false
+		})
+		if dr.focus {
+			area.Focus()
+			dr.focus = false
+		}
+		if mode == modeRunning && area.Shortcut(mg.Alt, mg.KeyUp) {
+			a.editQueued(th.conv.ID, dr)
+		}
+		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+			a.deskAttachButton(c, dr)
+			conv := th.conv
+			if mode != modeRunning && mode != modeContinue {
+				conv = nil
+			}
+			a.skillsButton(c, dr, conv, true)
+			a.reasonButton(c, conv)
+			a.modeButton(c, dr, conv)
+			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
+			laid := a.ask.laid
+			a.ask.laid = a.ask.fit
+			name, need := a.modelChip(c, conv, a.ask.fit > 0)
+			share := a.contextMeter(c, conv, a.ask.fit > 1)
+			gap := mg.Spacer(c)
+			if fit := toolbarFit(laid, name.Bounds().W+gap.Bounds().W, need, share); fit != a.ask.fit {
+				a.ask.fit = fit
+				c.AnimationFrame()
+			}
+			can := a.canSend(dr)
+			if sendButton(c, action, false, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
+				a.deskSend(mode, th, dr)
+			}
+			if !can {
+				a.ask.whenDone = false
+			}
+			if mode == modeRunning && can && (a.whenDoneButton(c) || area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter)) {
+				a.queue(th, dr, a.deskExtra(dr), a.opt.Pilot.FollowUp)
+			}
+		})
+	})
+}
+
+// setupCard is what the box shows while Ask Automan has no model or no key.
+func (a *app) setupCard(c *mg.Context, mode composerMode) {
+	p := pal(c)
+	card(c, mg.Column(c.Key("composer")).Padding(sp3)).Margin(sp2, sp3, sp3, sp3).Gap(sp1).Label(locales.AskTitle()).Children(func() {
+		mg.Text(c, locales.AskTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
+		mg.Text(c, locales.AskSetup()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+		if mode == modeSetupModel {
+			if linkButton(c, locales.AskSetupModel()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
+				a.openAskSettings()
+			}
+		} else if linkButton(c, locales.AskSetupKey()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
+			a.openProvider(a.pilotConfig().Provider)
+		}
+	})
+}
+
+// contextChips are what the message is about: the phones selected, else
+// the group the wall shows, each with a × that clears it; then the files
+// and the pasted text that go with it.
+func (a *app) contextChips(c *mg.Context, dr *draft) {
+	sel := a.wallSelection()
+	g, group := a.groupNamed(a.grid.group)
+	if len(sel) == 0 && !group && len(dr.files) == 0 && len(dr.pasted) == 0 {
+		return
+	}
+	mg.Row(c).Wrap().Gap(6).AlignItems(mg.Center).Margin(sp1, sp1, sp2, sp1).Children(func() {
+		switch {
+		case len(sel) > 0:
+			if draftChip(c, "sel", icGrid, locales.WallSelected(len(sel)), false) {
+				a.grid.sel, a.grid.anchor = nil, ""
+			}
+		case group:
+			if draftChip(c, "group", icGrid, g.Name, false) {
+				a.showGroup("")
+			}
+		}
+		for i, f := range dr.files {
+			if draftChip(c, "file-"+strconv.Itoa(i), icAttach, filepath.Base(f), false) {
+				dr.files = slices.Delete(slices.Clone(dr.files), i, i+1)
+			}
+		}
+		for i, t := range dr.pasted {
+			if draftChip(c, "pasted-"+strconv.Itoa(i), icAttach, locales.DeskPasted(utf8.RuneCountInString(t)), false) {
+				dr.pasted = slices.Delete(slices.Clone(dr.pasted), i, i+1)
+			}
+		}
+	})
+}
+
+// deskAttachButton is the desk box's paper clip: pictures, and files of
+// any kind.
+func (a *app) deskAttachButton(c *mg.Context, dr *draft) {
+	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, false, 0).Expanded(a.ask.attach)
+	if b.Clicked() {
+		a.ask.attach = a.ask.closeMenus(a.ask.attach)
+	}
+	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
+		overButton(c, panel, b, attachMenuW)
+		full := len(dr.pics) >= operator.MaxImages
+		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), false, full).Clicked() && !full {
+			a.ask.attach = false
+			a.pickPictures(dr)
+		}
+		if menuRow(c, "files", icAttach, locales.DeskFiles(), locales.DeskFilesUpTo(operator.MaxFileBytes>>20), false, false).Clicked() {
+			a.ask.attach = false
+			a.pickFiles(dr)
+		}
+	})
+}
+
+// pickFiles asks for files with the system's picker and adds them to the
+// draft, off the main thread.
+func (a *app) pickFiles(dr *draft) {
+	if a.ask.picking {
+		return
+	}
+	a.ask.picking = true
+	open := a.openDialog
+	if open == nil {
+		open = mygo.Dialog.Open
+	}
+	go func() {
+		paths, err := open(mygo.OpenDialogOptions{Title: locales.DeskFiles(), Multiple: true})
+		files, why := checkFiles(paths)
+		a.post(func() {
+			a.ask.picking = false
+			if err != nil {
+				dr.err = locales.SettingsErrChange(err.Error())
+				return
+			}
+			dr.addFiles(files, why)
+		})
+	}()
+}
+
+// addDeskFiles adds files dropped on the desk's box: pictures as pictures,
+// the others as files.
+func (a *app) addDeskFiles(dr *draft, paths []string) {
+	var pics, files []string
+	for _, p := range paths {
+		if slices.Contains(pictureTypes, strings.TrimPrefix(strings.ToLower(filepath.Ext(p)), ".")) {
+			pics = append(pics, p)
+		} else {
+			files = append(files, p)
+		}
+	}
+	go func() {
+		pp, pwhy := readPictures(pics)
+		ff, fwhy := checkFiles(files)
+		a.post(func() {
+			dr.addPictures(pp, pwhy)
+			dr.addFiles(ff, nonEmpty(fwhy, pwhy))
+		})
+	}()
+}
+
+// checkFiles keeps the paths of files a desk takes, and says why the
+// first it does not take is not.
+func checkFiles(paths []string) ([]string, string) {
+	var out []string
+	why := ""
+	for _, p := range paths {
+		fi, err := os.Stat(p)
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > operator.MaxFileBytes {
+			if why == "" {
+				why = locales.DeskFileBad(filepath.Base(p), operator.MaxFileBytes>>20)
+			}
+			continue
+		}
+		out = append(out, p)
+	}
+	return out, why
+}
+
+// addFiles adds files to the draft, operator.MaxFiles at most with the
+// pasted text, and says why one was not.
+func (d *draft) addFiles(paths []string, why string) {
+	d.err = why
+	for _, p := range paths {
+		if len(d.files)+len(d.pasted) >= operator.MaxFiles {
+			d.err = locales.DeskFilesMax(operator.MaxFiles)
+			break
+		}
+		if !slices.Contains(d.files, p) {
+			d.files = append(slices.Clone(d.files), p)
+		}
+	}
+	d.focus = true
+}
+
+// deskExtra is what goes with the desk's message: its pictures, files and
+// pasted text, and what it is about.
+func (a *app) deskExtra(dr *draft) operator.Extra {
+	x := dr.extra()
+	x.Screen = false
+	x.Files, x.Pasted = slices.Clone(dr.files), slices.Clone(dr.pasted)
+	x.Phones, x.Group = a.wallSelection(), a.grid.group
+	return x
+}
+
+// deskSend does what the desk's box is for: starts a conversation, sends
+// the one that runs a message, or continues the one that ended.
+func (a *app) deskSend(mode composerMode, th thread, dr *draft) {
+	if utf8.RuneCountInString(dr.text) > operator.MaxPastedChars {
+		dr.pasted, dr.text = append(slices.Clone(dr.pasted), dr.text), ""
+		dr.gen++
+	}
+	x := a.deskExtra(dr)
+	switch mode {
+	case modeRunning:
+		a.queue(th, dr, x, a.opt.Pilot.Steer)
+	case modeContinue:
+		err := a.opt.Pilot.Continue(th.conv.ID, dr.words(), dr.quotes, x)
+		switch {
+		case err == nil:
+			dr.sent()
+		case errors.Is(err, operator.ErrNotLoaded):
+			dr.again = true
+			a.openConv(th.conv.ID)
+		default:
+			dr.err = locales.AskErrSend(a.errorText(err))
+		}
+	default:
+		cfg := a.pilotConfig()
+		cfg.Agent = deskAgent
+		id, err := a.opt.Pilot.Start(cfg, operator.Request{Task: strings.TrimSpace(dr.words()), Skills: dr.skills, Mode: dr.mode, Extra: x})
+		switch {
+		case err == nil:
+			dr.sent()
+			a.pickThread(allPhones, threadRef{Conv: id})
+		case errors.Is(err, operator.ErrNoModel):
+			a.openAskSettings()
+		default:
+			dr.err = locales.AskErrStart(a.errorText(err))
+		}
+	}
+}

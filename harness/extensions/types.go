@@ -222,6 +222,9 @@ type Section struct{ Name, Content string }
 type BuildSystemPromptOptions struct {
 	// CustomPrompt replaces the default preamble, tools and rules.
 	CustomPrompt string
+	// Preamble replaces the default preamble alone; the tools and rules
+	// stay.
+	Preamble string
 	// ForceSystemPrompt, when set, is the whole prompt.
 	ForceSystemPrompt *string
 	// SelectedTools are the active tools; nil is read, bash, edit, write.

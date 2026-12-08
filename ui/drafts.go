@@ -26,6 +26,10 @@ type draft struct {
 	quotes []string
 	screen bool
 	pics   []picture
+	// files and pasted are a desk's message's: files by path, and pasted
+	// text too long for its words.
+	files  []string
+	pasted []string
 	// skills are the person's skills the conversation may use as the menu
 	// chose them: for a new conversation nil is every one that is on in
 	// Settings; for one that exists nil is its own (Status.Skills), and a
@@ -75,7 +79,7 @@ func (a *app) draftOf(key string) *draft {
 // sent empties a draft whose message went: its words, what went with them
 // and its error.
 func (d *draft) sent() {
-	d.text, d.quotes, d.screen, d.pics, d.skills, d.mode, d.sched, d.err = "", nil, false, nil, nil, "", nil, ""
+	d.text, d.quotes, d.screen, d.pics, d.files, d.pasted, d.skills, d.mode, d.sched, d.err = "", nil, false, nil, nil, nil, nil, "", nil, ""
 	d.gen++
 }
 
@@ -150,6 +154,8 @@ func (d *draft) words() string {
 		return locales.AskScreenDefault()
 	case len(d.pics) > 0:
 		return locales.ComposerPicturesDefault()
+	case len(d.files)+len(d.pasted) > 0:
+		return locales.DeskFilesDefault()
 	}
 	return d.text
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -218,11 +220,23 @@ var ErrLooserMode = errors.New("harness: the person's stretch runs in a mode loo
 func (ru *run) logMessages(msgs []runtime.Message) {
 	ru.update(func(st *runtime.Status[taskState]) {
 		for _, m := range msgs {
-			st.App.Log = append(st.App.Log, Step{At: m.At, Tool: gateway.PersonStep, Status: "read", Note: noteOf(m.Text), From: m.From,
-				Quoted: len(m.Quotes), Pictures: len(m.Images), Screen: AsksScreen(m)})
+			st.App.Log = append(st.App.Log, ru.messageStep(m.At, m.Text, m.From, len(m.Quotes), len(m.Images), AsksScreen(m), m.Details))
 		}
 		trimLog(&st.App)
 	})
+}
+
+// messageStep is the step of a message the model read: a desk's with its
+// words whole and what its context attached and selected.
+func (ru *run) messageStep(at time.Time, text, from string, quoted, pictures int, screen bool, details json.RawMessage) Step {
+	s := Step{At: at, Tool: gateway.PersonStep, Status: "read", Note: ru.noteOf(text), From: from, Quoted: quoted, Pictures: pictures, Screen: screen}
+	if c := contextOf(details); c != nil && ru.desk() {
+		for _, f := range c.Files {
+			s.Files = append(s.Files, path.Base(f.Path))
+		}
+		s.Phones = len(c.Phones)
+	}
+	return s
 }
 
 // stoppedEnd is how a task ends that was stopped: by the person, or by
@@ -244,6 +258,13 @@ func (ru *run) waiting(what string) {
 	}
 }
 
+// waitedSince ends a wait for the person that began at start: its time
+// counts as waited, not worked.
+func (ru *run) waitedSince(start time.Time) {
+	d := time.Since(start)
+	ru.update(func(st *runtime.Status[taskState]) { st.Waited += d; st.App.Waiting = "" })
+}
+
 // waitOf is what a tool that waits for the person waits for.
 func waitOf(tool string) string {
 	if tool == "phone_handoff" {
@@ -255,14 +276,13 @@ func waitOf(tool string) string {
 // logStep adds a phone tool the model called to the task's log. The
 // answer's words and thinking go with its first call, and lose what each
 // of its calls typed in a secret field.
-func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
-	intent, _ := c.Arguments["intent"].(string)
+func (ru *run) logStep(c ai.ToolCall, status, intent string, card deskCard) {
 	ru.mu.Lock()
 	note, thinking, answered, first := ru.note, ru.thinking, ru.answered, ru.first
 	ru.mu.Unlock()
-	note, thinking = noteOf(ru.red.scrub(note)), thinkingCut(ru.red.scrub(thinking))
+	note, thinking = ru.noteOf(ru.red.scrub(note)), thinkingCut(ru.red.scrub(thinking))
 	ru.update(func(st *runtime.Status[taskState]) {
-		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: res.status}
+		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: status, Task: card.task, Job: card.job}
 		if first == 0 {
 			s.Note, s.Thinking = note, thinking
 		} else if i := first - st.App.LogFirst; i >= 0 && i < len(st.App.Log) && (st.App.Log[i].Note != note || st.App.Log[i].Thinking != thinking) {
@@ -279,6 +299,15 @@ func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	ru.mu.Lock()
 	ru.first = first
 	ru.mu.Unlock()
+}
+
+// noteOf is the words of an answer as its first step keeps them: a desk's
+// whole, the others' cut.
+func (ru *run) noteOf(text string) string {
+	if ru.desk() {
+		return strings.TrimSpace(text)
+	}
+	return noteOf(text)
 }
 
 // thinkingMax is how much of the model's thinking a step keeps.

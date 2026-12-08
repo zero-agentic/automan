@@ -119,6 +119,9 @@ func (c Config) Limits() runtime.Limits {
 // Status is a conversation of Automan's own agent with the model about a
 // task: its first stretch and each continue, running or ended.
 type Status struct {
+	// Desk says the conversation is the desk's (Ask Automan without a
+	// phone): it has no Device and no TaskID.
+	Desk   bool
 	Device string // the phone's device id
 	Task   string // the person's words
 	// Config is the conversation's model and thinking level, which the
@@ -250,8 +253,8 @@ type Step struct {
 	Intent string // why, in the model's words, when it gave one
 	Status string // settled, approval_denied, …, or the error's code
 	// Note is what the model wrote before it called the tool, if
-	// anything, cut to a line or two; for a message (gateway.PersonStep),
-	// its words.
+	// anything, cut to a line or two (a desk's whole); for a message
+	// (gateway.PersonStep), its words.
 	Note string
 	// Thinking is what the model thought before it called the tool, on the
 	// first call of its answer, cut to thinkingMax characters; empty when
@@ -270,6 +273,14 @@ type Step struct {
 	// says it asked about the screen (Extra).
 	Pictures int
 	Screen   bool
+	// Files and Phones are, for a message to the desk, the files it
+	// attached, by name, and how many phones were selected as it was sent.
+	Files  []string `json:",omitempty"`
+	Phones int      `json:",omitempty"`
+	// Task and Job are, for a desk's task_run and job_propose, the
+	// conversation it started and the batch task it proposed.
+	Task string `json:",omitempty"`
+	Job  string `json:",omitempty"`
 }
 
 // maxLog is how many steps Status.Log keeps.

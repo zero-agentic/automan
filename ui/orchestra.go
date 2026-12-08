@@ -93,7 +93,47 @@ func (a *app) orchPane(c *mg.Context, j operator.Job, rows []jobRow) {
 			mg.List(c, &st.log, len(o.Log), func(i int) { logLine(c, o.Log[i]) }).Grow(1).MinHeight(0).Label(locales.JobsLog())
 		})
 		if j.State.Live() {
+			delete(st.returned, j.ID)
 			a.steerField(c, j)
+		} else {
+			a.notRead(c, j)
+		}
+	})
+}
+
+// notRead are the person's messages the orchestrator had not read when it
+// stopped, which it gives back: taken once, off the main thread.
+func (a *app) notRead(c *mg.Context, j operator.Job) {
+	st := &a.jobs
+	ms, taken := st.returned[j.ID]
+	if !taken {
+		if st.returned == nil {
+			st.returned = map[string][]runtime.Message{}
+		}
+		st.returned[j.ID] = nil
+		pilot := a.opt.Pilot
+		go func() {
+			ms, err := pilot.TakeReturnedJob(j.ID)
+			a.post(func() {
+				if err != nil {
+					st.steerErr = a.errorText(err)
+				}
+				st.returned[j.ID] = ms
+			})
+		}()
+	}
+	if len(ms) == 0 {
+		return
+	}
+	p := pal(c)
+	mg.Column(c.Key("not-read")).Shrink(0).Gap(6).Padding(sp3, sp4, sp4, sp4).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Label(locales.JobsNotRead()).Children(func() {
+		paneLabel(c, locales.JobsNotRead(), "")
+		for i, m := range ms {
+			mg.Row(c.Key(i)).Gap(sp1).AlignItems(mg.Start).Children(func() {
+				mg.Icon(c, icPerson).FontSize(iconSmall).TextColor(p.ink2).Margin(1, 0, 0, 0)
+				mg.Text(c, m.Text).FontSize(fsCaption).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
+				a.copyButton(c, "not-read-"+m.ID, m.Text)
+			})
 		}
 	})
 }

@@ -16,10 +16,9 @@ var shotWords = map[string]struct{ task, paste string }{
 }
 
 // TestWallScreenshots writes the phone wall of twelve phones in groups, a
-// selection with its bar, the small tiles of a group, the Add to group
-// sheet, the composer with data and outputs, and Send task's page with a
-// pasted column that looks secret, and a phone's card of the task it
-// runs, in each language and theme.
+// selection with its toolbar, the small tiles of a group, the Add to group
+// sheet, Send task's page with pasted data, and a phone's card of the task
+// it runs, in each language and theme.
 func TestWallScreenshots(t *testing.T) {
 	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
@@ -53,15 +52,6 @@ func TestWallScreenshots(t *testing.T) {
 			ta.grid.join.open = false
 
 			w := shotWords[langShort(lang)]
-			ta.compose.text = w.task
-			ta.compose.paste.text = w.paste
-			ta.readPaste()
-			ta.compose.outputs = []operator.OutputField{{Name: "price", Type: operator.FieldNumber}, {Name: "rating", Type: operator.FieldNumber}}
-			ta.compose.gen++
-			tt.Frame()
-			tt.Frame()
-			shot(tt, name("composer"))
-
 			ta.showGroup("g-east")
 			ta.grid.size = sizeSmall
 			tt.Frame()

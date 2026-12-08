@@ -24,6 +24,18 @@ func (f *fakePilot) RemovePhone(id, device string) error {
 }
 
 // Queued counts the rows of live jobs bound to the phone that wait.
+func (f *fakePilot) TargetOf(sel []string, group string) operator.Target {
+	switch {
+	case len(sel) > 0:
+		return operator.Target{Phones: slices.Clone(sel)}
+	case group != "":
+		return operator.Target{Group: group}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return operator.Target{Phones: slices.Clone(f.idle)}
+}
+
 func (f *fakePilot) Queued(device string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()

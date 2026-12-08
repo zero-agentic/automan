@@ -145,17 +145,7 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
 		return
 	case modeSetupModel, modeSetupKey:
-		card(c, mg.Column(c.Key("composer")).Padding(sp3)).Margin(sp2, sp3, sp3, sp3).Gap(sp1).Label(locales.AskTitle()).Children(func() {
-			mg.Text(c, locales.AskTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
-			mg.Text(c, locales.AskSetup()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-			if mode == modeSetupModel {
-				if linkButton(c, locales.AskSetupModel()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
-					a.openAskSettings()
-				}
-			} else if linkButton(c, locales.AskSetupKey()).AlignSelf(mg.Start).Margin(sp1, 0, 0, 0).Clicked() {
-				a.openProvider(a.pilotConfig().Provider)
-			}
-		})
+		a.setupCard(c, mode)
 		return
 	}
 	blocked := mode == modeBlocked
@@ -293,7 +283,7 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 				a.ask.whenDone = false
 			}
 			if mode == modeRunning && can && (a.whenDoneButton(c) || area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter)) {
-				a.queue(th, dr, a.opt.Pilot.FollowUp)
+				a.queue(th, dr, dr.extra(), a.opt.Pilot.FollowUp)
 			}
 		})
 	})
@@ -409,7 +399,7 @@ func (a *app) canSend(dr *draft) bool {
 	if dr.sched != nil {
 		return words
 	}
-	return words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0
+	return words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0 || len(dr.files)+len(dr.pasted) > 0
 }
 
 // send does what the box is for: starts a conversation or schedules it,
@@ -419,7 +409,7 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 	case modeHandBack, modeDone:
 		a.giveBack(d.Info.ID, a.controlAt(d))
 	case modeRunning:
-		a.queue(th, dr, a.opt.Pilot.Steer)
+		a.queue(th, dr, dr.extra(), a.opt.Pilot.Steer)
 	case modeContinue:
 		err := a.opt.Pilot.Continue(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
@@ -461,10 +451,10 @@ func (a *app) askStart(device string) {
 	}
 }
 
-// queue sends the box's message to the running conversation, now (Steer)
-// or for when it would stop (FollowUp).
-func (a *app) queue(th thread, dr *draft, add func(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)) {
-	_, err := add(th.conv.ID, dr.words(), dr.quotes, dr.extra())
+// queue sends the box's message with x to the running conversation, now
+// (Steer) or for when it would stop (FollowUp).
+func (a *app) queue(th thread, dr *draft, x operator.Extra, add func(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)) {
+	_, err := add(th.conv.ID, dr.words(), dr.quotes, x)
 	switch {
 	case err == nil:
 		dr.sent()

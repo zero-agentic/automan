@@ -9,8 +9,8 @@ import (
 	"github.com/zero-agentic/automan/harness/extensions"
 )
 
-// Preamble is the built prompt's first section when no CustomPrompt
-// replaces it.
+// Preamble is the built prompt's first section when neither CustomPrompt
+// nor the options' own Preamble replaces it.
 const Preamble = "You are a coding assistant running inside Automan, an agent harness. Help people inspect files and get their work done."
 
 var sectionName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
@@ -53,7 +53,11 @@ func BuildSystemPromptSections(input extensions.BuildSystemPromptOptions) ([]ext
 	if o.CustomPrompt != "" {
 		add("preamble", o.CustomPrompt)
 	} else {
-		add("preamble", Preamble)
+		preamble := Preamble
+		if o.Preamble != "" {
+			preamble = o.Preamble
+		}
+		add("preamble", preamble)
 		var lines []string
 		for _, name := range declared {
 			if s := o.ToolSnippets[name]; s != "" {

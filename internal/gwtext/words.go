@@ -17,6 +17,7 @@ import (
 // own, as approvals and steps name them.
 var ruleNames = map[string]func() string{
 	"Payments":           locales.RulePayments,
+	"Permission mode":    locales.ComposerMode,
 	"Messages":           locales.RuleMessages,
 	"Commits":            locales.RuleCommits,
 	"Installs and links": locales.RuleInstallsLinks,

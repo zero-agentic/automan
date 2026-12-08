@@ -72,7 +72,9 @@ func (a *app) phonesPage(c *mg.Context) {
 	// them the window's whole height.
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Children(func() { a.phoneStage(c, name, line, after, held) })
-		if a.sel != allPhones {
+		if a.sel == allPhones {
+			a.deskPanel(c)
+		} else {
 			a.rightPanel(c)
 		}
 	})

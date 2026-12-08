@@ -217,6 +217,8 @@ func (t *Transcript) Header() Header { return t.header }
 type ReadonlySessionManager interface {
 	Header() Header
 	Path() string
+	// Entries are the entries after the header (pi's getEntries).
+	Entries() ([]Entry, error)
 }
 
 // Append adds e as one line (one write, so a crash leaves at most a last

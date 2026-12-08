@@ -23,6 +23,7 @@ func (f fakePhones) Devices() []gateway.DeviceView { return nil }
 func (f fakePhones) Stop(string) error             { return nil }
 func (f fakePhones) FilesDir(device string) string { return filepath.Join(f.root, device) }
 func (f fakePhones) SetJobs(gateway.Jobs)          {}
+func (f fakePhones) Groups() []gateway.GroupView   { return nil }
 
 func sampleJob(id string, state JobState, created time.Time, taskIDs ...string) Job {
 	j := Job{ID: id, Spec: validSpec(), Config: Config{Model: "m"}.Normalize(), Columns: []string{"Query"}, Rows: [][]string{{"pizza"}, {"sushi"}},

@@ -82,6 +82,10 @@ type fakePilot struct {
 	rule    dataset.Rule
 	ruleRes ai.CheckResult
 	samples []string
+	// idle are the phones TargetOf gives with nothing selected.
+	idle []string
+	// jobReturned are the messages each job's orchestrator gave back.
+	jobReturned map[string][]runtime.Message
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -284,6 +288,14 @@ func (f *fakePilot) SteerJob(id, text string) (runtime.Message, error) {
 }
 
 // ConfirmJob starts the batch an orchestrator proposed.
+func (f *fakePilot) TakeReturnedJob(id string) ([]runtime.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	ms := f.jobReturned[id]
+	delete(f.jobReturned, id)
+	return ms, nil
+}
+
 func (f *fakePilot) ConfirmJob(id string) error {
 	f.mu.Lock()
 	f.jobCalls = append(f.jobCalls, "confirm "+id)
@@ -396,8 +408,37 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	now := time.Now()
 	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3, Skills: req.Skills,
 		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}},
-		Mode: cmp.Or(req.Mode, policy.ModeAuto), ModeSet: req.Mode != "", ReadOnly: req.ReadOnly}
+		Mode: cmp.Or(req.Mode, policy.ModeAuto), ModeSet: req.Mode != "", ReadOnly: req.ReadOnly, Desk: req.Device == ""}
 	return id, nil
+}
+
+// Desks are the desk's conversations, the latest under the empty device.
+func (f *fakePilot) Desks() []operator.Status {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []operator.Status
+	if s, ok := f.status[""]; ok {
+		s.ID = idOf(s)
+		out = append(out, s)
+	}
+	for i := len(f.older) - 1; i >= 0; i-- {
+		if f.older[i].Desk {
+			out = append(out, f.older[i])
+		}
+	}
+	return out
+}
+
+func (f *fakePilot) StopDesk(id string) {
+	if d, _, ok := f.byIDLocked(id); ok && d == "" {
+		f.Stop("")
+	}
+}
+
+func (f *fakePilot) byIDLocked(id string) (string, operator.Status, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.byID(id)
 }
 
 func (f *fakePilot) Stop(device string) {

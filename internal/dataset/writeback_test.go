@@ -139,3 +139,35 @@ func TestWriteColumnsThatFailsKeepsTheUndo(t *testing.T) {
 		t.Errorf("%q", grid(got))
 	}
 }
+
+// SaveUndoable keeps the dataset as it was, which Undo puts back whole,
+// added rows and columns gone; a table read before the last save is stale.
+func TestSaveUndoable(t *testing.T) {
+	s := Open(t.TempDir())
+	info := saved(t, s, "Leads")
+	before, _ := s.Get(info.ID)
+	changed, err := before.InsertColumn(2, "Score")
+	if err == nil {
+		changed, err = changed.InsertRow(2)
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveUndoable(changed); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SaveUndoable(changed); !errors.Is(err, ErrStale) {
+		t.Errorf("a stale table: %v", err)
+	}
+	if !s.CanUndo(info.ID) {
+		t.Fatal("no undo")
+	}
+	if err := s.Undo(info.ID); err != nil {
+		t.Fatal(err)
+	}
+	after, _ := s.Get(info.ID)
+	after.Updated = before.Updated
+	if !reflect.DeepEqual(after, before) {
+		t.Errorf("after the undo %+v, want %+v", after, before)
+	}
+}

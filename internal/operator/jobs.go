@@ -178,13 +178,13 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	if spec.Dist == DistPlan {
 		return r.startPlan(cfg, spec)
 	}
-	return r.startJob(cfg, spec, "")
+	return r.startJob(cfg, spec, "", false)
 }
 
-// startJob is StartJob of a job with rows. A parent, the planned job whose
-// orchestrator proposes the batch, makes the job wait for the person
-// (JobProposed) rather than start.
-func (r *Runner) startJob(cfg Config, spec JobSpec, parent string) (string, error) {
+// startJob is StartJob of a job with rows. A proposed job, a batch of
+// parent's orchestrator or a desk's, waits for the person (JobProposed)
+// rather than start.
+func (r *Runner) startJob(cfg Config, spec JobSpec, parent string, proposed bool) (string, error) {
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return "", ErrNoModel
@@ -222,7 +222,6 @@ func (r *Runner) startJob(cfg Config, spec JobSpec, parent string) (string, erro
 	}
 	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: res.Columns, Rows: res.Rows, RowIDs: res.RowIDs, DatasetAt: res.Updated,
 		State: JobRunning, Created: now, Started: now, Parent: parent}
-	proposed := parent != ""
 	if proposed {
 		job.State, job.Started = JobProposed, time.Time{}
 	}
@@ -725,6 +724,9 @@ type phoneView struct {
 	// it first.
 	blocked bool
 	away    bool
+	// locked: it is free for who looks, but locked; a task on it unlocks
+	// it or asks the person to. Jobs' rows wait for it to be idle.
+	locked bool
 }
 
 // phoneViews looks at the phones, for who.
@@ -749,6 +751,8 @@ func (r *Runner) phoneViews(devices []string, who string) map[string]phoneView {
 			v.blocked = true
 		case d.Status == gateway.DeviceIdle:
 			v.ready = true
+		case d.Status == gateway.DeviceLocked:
+			v.locked = true
 		}
 		out[id] = v
 	}

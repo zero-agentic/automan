@@ -27,8 +27,10 @@ type stretchHost[A any] struct {
 	a     *agent.Agent
 	ctx   context.Context
 	abort context.CancelCauseFunc
-	// system is the stretch's prompt; tools the active tools as the agent
-	// has them, changed says SetActiveTools changed them since.
+	// prompt is the app's part of the system prompt, system the stretch's
+	// prompt; active the active tools as the agent has them, changed says
+	// SetActiveTools changed them since.
+	prompt extensions.BuildSystemPromptOptions
 	system string
 	active []string
 	known  map[string]bool
@@ -46,11 +48,14 @@ func (s *AgentSession[A]) newHost(ctx context.Context, abort context.CancelCause
 	s.mu.Lock()
 	a := s.agent
 	s.mu.Unlock()
-	h := &stretchHost[A]{s: s, a: a, ctx: ctx, abort: abort, known: map[string]bool{}}
+	h := &stretchHost[A]{s: s, a: a, ctx: ctx, abort: abort, known: map[string]bool{}, prompt: sh.Prompt}
 	h.r = extensions.NewRunner(s.o.Cwd, sessionView[A]{s}, s.o.Models)
 	h.r.BindCore(h.actions(), h.contextActions())
 	if sh.OnError != nil {
 		h.r.OnError(sh.OnError)
+	}
+	if sh.UI != nil {
+		h.r.SetUIContext(sh.UI)
 	}
 	for _, e := range sh.Extensions {
 		h.r.Load(e.Path, e.Extension)
@@ -60,7 +65,7 @@ func (s *AgentSession[A]) newHost(ctx context.Context, abort context.CancelCause
 }
 
 // sessionView is the conversation's file as the extensions read it: its
-// header once it is made.
+// header once it is made, and its entries.
 type sessionView[A any] struct{ s *AgentSession[A] }
 
 func (v sessionView[A]) Header() session.Header {
@@ -75,13 +80,23 @@ func (v sessionView[A]) Header() session.Header {
 
 func (v sessionView[A]) Path() string { return v.s.Path() }
 
+func (v sessionView[A]) Entries() ([]session.Entry, error) {
+	v.s.mu.Lock()
+	path, unfiled := v.s.path, slices.Clone(v.s.unfiled)
+	v.s.mu.Unlock()
+	if path == "" {
+		return unfiled, nil
+	}
+	return session.LoadEntries(path)
+}
+
 func (h *stretchHost[A]) actions() extensions.Actions {
 	s := h.s
 	return extensions.Actions{
 		SendMessage:     func(m extensions.CustomMessage, o extensions.SendOptions) { s.SendMessage(m, o) },
 		SendUserMessage: func(content []ai.Content, o extensions.SendUserOptions) { h.sendUser(content, o) },
 		AppendEntry: func(customType string, data any) {
-			raw, err := json.Marshal(map[string]any{"kind": customType, "data": data})
+			raw, err := session.CustomDetails(customType, data)
 			if err == nil {
 				s.Record(raw)
 			}
@@ -128,8 +143,11 @@ func (h *stretchHost[A]) contextActions() extensions.ContextActions {
 func (h *stretchHost[A]) start(prompt string) ([]agent.Message, error) {
 	h.refreshTools()
 	h.changed = false
-	opts := extensions.BuildSystemPromptOptions{SelectedTools: slices.Clone(h.active)}
-	opts.ToolSnippets, opts.ToolGuidelines = map[string]string{}, map[string][]string{}
+	opts := extensions.NormalizeBuildSystemPromptOptions(h.prompt)
+	opts.SelectedTools = slices.Clone(h.active)
+	if opts.Cwd == "" {
+		opts.Cwd = h.s.o.Cwd
+	}
 	for _, name := range h.active {
 		if d, ok := h.r.ToolDefinition(name); ok {
 			if d.PromptSnippet != "" {

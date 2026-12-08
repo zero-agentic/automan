@@ -135,6 +135,8 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 			a.agentRequestControls(c, n)
 		case n.Unblock:
 			a.unblockControls(c, n)
+		case deskNeed(n):
+			a.deskControls(c, n, 240)
 		default:
 			if a.cardShot(n) {
 				b := n.Screenshot.Bounds()
@@ -170,6 +172,9 @@ func needEyebrow(c *mg.Context, n gateway.NeedView) mg.Element {
 	text := n.DeviceName
 	if n.App != "" {
 		text += " · " + n.App
+	}
+	if deskNeed(n) {
+		text = "Automan"
 	}
 	if text == "" {
 		text = locales.NeedsFirstConnection() // a New agent request is about no phone

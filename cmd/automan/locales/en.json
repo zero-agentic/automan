@@ -16480,10 +16480,6 @@
   "@wallClearSelection": {
     "description": "All phones, the selection at the head of Send task: clears the selection."
   },
-  "wallNeedsMore": "{count, plural, one {and # more} other {and # more}}",
-  "@wallNeedsMore": {
-    "description": "All phones, the line over Send task with the first request that waits for the person: how many more wait."
-  },
   "wallJoinTitle": "{count, plural, one {Groups of # phone} other {Groups of # phones}}",
   "@wallJoinTitle": {
     "description": "The Add to group sheet: its title.",
@@ -16724,10 +16720,6 @@
   "@sendStartTrial": {
     "description": "Send task page: the start button when Trial is on."
   },
-  "sendExpand": "More settings",
-  "@sendExpand": {
-    "description": "Send task: the button that opens the full page."
-  },
   "sendSend": "Send",
   "@sendSend": {
     "description": "Send task: the send button of the composer."
@@ -16887,5 +16879,205 @@
         "example": "28"
       }
     }
+  },
+  "gwDeskOverwrite": "Overwrite {file}?",
+  "@gwDeskOverwrite": {
+    "description": "The title of Automan's question before it overwrites a file on the computer, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "leads.csv"
+      }
+    }
+  },
+  "gwDeskCreate": "Create {file}?",
+  "@gwDeskCreate": {
+    "description": "The title of Automan's question before it creates a file on the computer, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "report.md"
+      }
+    }
+  },
+  "gwDeskEdit": "Edit {file}?",
+  "@gwDeskEdit": {
+    "description": "The title of Automan's question before it edits a file on the computer, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "file": {
+        "type": "String",
+        "example": "notes.txt"
+      }
+    }
+  },
+  "gwDeskDeleteDataset": "Delete the dataset {dataset}?",
+  "@gwDeskDeleteDataset": {
+    "description": "The title of Automan's question before it deletes one of the person's datasets, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "dataset": {
+        "type": "String",
+        "example": "Stores"
+      }
+    }
+  },
+  "gwDeskExport": "Export {dataset} to {file}?",
+  "@gwDeskExport": {
+    "description": "The title of Automan's question before it writes a dataset to a file on the computer, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "dataset": {
+        "type": "String",
+        "example": "Stores"
+      },
+      "file": {
+        "type": "String",
+        "example": "stores.xlsx"
+      }
+    }
+  },
+  "gwDeskStopJob": "Stop the batch task {job}?",
+  "@gwDeskStopJob": {
+    "description": "The title of Automan's question before it stops a task that runs on several phones (its id), in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "job": {
+        "type": "String",
+        "example": "j3f9a"
+      }
+    }
+  },
+  "gwDeskRunRest": "Run the rest of the batch task {job}?",
+  "@gwDeskRunRest": {
+    "description": "The title of Automan's question before it runs the rows a task's trial left (its id), in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "job": {
+        "type": "String",
+        "example": "j3f9a"
+      }
+    }
+  },
+  "gwDeskAllow": "Allow {tool}?",
+  "@gwDeskAllow": {
+    "description": "The title of Automan's question before it uses one of its tools (its name), in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "tool": {
+        "type": "String",
+        "example": "dataset_columns"
+      }
+    }
+  },
+  "needsChange": "The change",
+  "@needsChange": {
+    "description": "The accessibility label of the box that shows, on Automan's question before it changes a file, the lines it adds and removes: in the window and on the page that answers approvals in a browser."
+  },
+  "settingsDefsKindDesk": "Desk",
+  "@settingsDefsKindDesk": {
+    "description": "Settings › Agents › Definitions: the kind of Automan's own definition that works with the person's files, datasets and tasks in the panel of All phones, without a phone of its own."
+  },
+  "jobsNotRead": "Not read",
+  "@jobsNotRead": {
+    "description": "A task's page, the pane of the AI that plans a goal over the phones: the label over the person's messages it had not read when it stopped, which come back here."
+  },
+  "deskLabel": "Automan",
+  "@deskLabel": {
+    "description": "The accessibility label of the right panel of All phones: the conversation with Automan about the person's files, datasets and phones."
+  },
+  "deskHistory": "Automan's conversations",
+  "@deskHistory": {
+    "description": "All phones' right panel: the tooltip of the head's button that lists the conversations with Automan, and the title of that list."
+  },
+  "deskNoHistory": "No conversations yet",
+  "@deskNoHistory": {
+    "description": "All phones' right panel: the list of conversations with Automan when there is none."
+  },
+  "deskEmpty": "Ask Automan about your files, datasets and phones",
+  "@deskEmpty": {
+    "description": "All phones' right panel before a conversation with Automan starts."
+  },
+  "deskPlaceholder": "Ask Automan…",
+  "@deskPlaceholder": {
+    "description": "All phones' right panel: the placeholder of the box that starts a conversation with Automan."
+  },
+  "deskStep": "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote {what}} edit {Edited {what}} dataset_list {Listed the datasets} dataset_read {Read the dataset {what}} dataset_preview {Looked at {what}} dataset_import {Imported {what}} dataset_create {Made a dataset} dataset_update {Changed the dataset {what}} dataset_columns {Changed the columns of {what}} dataset_delete {Deleted the dataset {what}} dataset_export {Exported {what}} phones_list {Listed the phones} task_run {Started a task on {what}} task_status {Checked a task} task_wait {Waited for a task} job_propose {Proposed a batch task} job_status {Checked a batch task} job_wait {Waited for a batch task} job_control {Paused or resumed a batch task} job_stop {Stopped a batch task} job_continue {Ran the rest of a batch task} job_write_back {Wrote results back} skill {Read a skill} remember {Suggested a note} other {{tool} {what}}}",
+  "@deskStep": {
+    "description": "All phones' right panel, an opened run of Automan's: one of its steps. tool is the tool it used (its name, which selects the words), what is the file, dataset, phone, task or words it was about, which may be empty for the steps that do not show it.",
+    "placeholders": {
+      "tool": {
+        "type": "String",
+        "example": "read"
+      },
+      "what": {
+        "type": "String",
+        "example": "leads.csv"
+      }
+    }
+  },
+  "deskTaskOn": "Task on {phone}",
+  "@deskTaskOn": {
+    "description": "All phones' right panel: the accessibility label of the card of a task Automan started on a phone, which opens it.",
+    "placeholders": {
+      "phone": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "deskJobGone": "This batch task is gone",
+  "@deskJobGone": {
+    "description": "All phones' right panel: where the card of a task on several phones that Automan proposed was, once that task was deleted."
+  },
+  "deskPasted": "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}",
+  "@deskPasted": {
+    "description": "All phones' right panel: the chip on the box of text pasted into it that is too long to send as words, which goes as a file.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "24310"
+      }
+    }
+  },
+  "deskFiles": "Files",
+  "@deskFiles": {
+    "description": "All phones' right panel: the row of the box's paper clip menu that attaches files of any kind, and the title of the window that picks them."
+  },
+  "deskFilesUpTo": "Up to {mb} MB each",
+  "@deskFilesUpTo": {
+    "description": "All phones' right panel: the line under Files in the box's paper clip menu.",
+    "placeholders": {
+      "mb": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "deskFileBad": "“{name}” is not a file of {mb} MB or less",
+  "@deskFileBad": {
+    "description": "All phones' right panel: why a file dropped on the box or picked was not attached.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "video.mov"
+      },
+      "mb": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "deskFilesMax": "{count, plural, one {Up to # file a message} other {Up to # files a message}}",
+  "@deskFilesMax": {
+    "description": "All phones' right panel: why no more files were attached to the message.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "deskFilesDefault": "Look at the attached files.",
+  "@deskFilesDefault": {
+    "description": "All phones' right panel: the words a message to Automan goes with when the person attached files and wrote nothing."
+  },
+  "wallSelectAll": "Select all",
+  "@wallSelectAll": {
+    "description": "All phones: the button of the toolbar over the wall, while phones are selected, that selects every phone the wall shows."
   }
 }

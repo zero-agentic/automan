@@ -221,6 +221,13 @@ func runApp(args []string) error {
 			u, ok := rg.G.Unanswered(taskID)
 			return operator.Unanswered(u), ok
 		},
+		// What the person is asked of a conversation, as a question with no
+		// phone; and Automan's own folders, which its file tools never
+		// write into.
+		Ask:     rg.G.AskDesk,
+		OwnDirs: []string{dirs.Data, dirs.Config},
+		// The desk's conversations work in folders of their own here.
+		DeskDir: filepath.Join(dirs.Data, "desk"),
 	})
 	defer ask.Close()
 	// Held rows of the person's tasks show on the approvals page too.

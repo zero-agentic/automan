@@ -19,9 +19,9 @@ import (
 // The phone wall is All phones: a live tile per phone in three sizes, with
 // its status, its tags, the row it runs and how many wait for it; filters by
 // status, tag and group; a selection made by click, Shift-click, a marquee
-// over the empty room, ⌘A or a whole group; the selection's actions; and
-// Send task's composer under it (sendtask.go). A double click opens the
-// phone's page (docs/notes/fleet-tasks.md, D6 and D8).
+// over the empty room, ⌘A or a whole group; and the selection's toolbar.
+// The desk's panel beside it takes tasks (desk.go). A double click opens
+// the phone's page (docs/notes/fleet-tasks.md, D6 and D8).
 
 // grouper is the gateway's groups and tags of phones (gateway.Gateway).
 type grouper interface {
@@ -254,8 +254,7 @@ func (a *app) fleetGroups() bool { return len(a.devices) > fleetPhones }
 // fleetPhones is how many phones the sidebar lists one by one.
 const fleetPhones = 8
 
-// wall is All phones: its filters, its tiles, the selection's bar and the
-// composer.
+// wall is All phones: its filters, its tiles and the selection's toolbar.
 func (a *app) wall(c *mg.Context) {
 	st := &a.grid
 	if st.group != "" {
@@ -274,12 +273,7 @@ func (a *app) wall(c *mg.Context) {
 	mg.Column(c).Grow(1).MinWidth(0).Children(func() {
 		a.wallFilters(c)
 		a.wallGrid(c, shown)
-		a.wallNeeds(c)
-		if a.sendOn() {
-			a.sendComposer(c)
-		} else {
-			a.selectionBox(c)
-		}
+		a.wallToolbar(c, shown)
 	})
 	a.wallDialogs(c)
 }
@@ -419,7 +413,7 @@ func (a *app) wallGrid(c *mg.Context, shown []gateway.DeviceView) {
 	st := &a.grid
 	spec := tileSpecs[st.size]
 	w, _ := c.Size()
-	room := w - sidebarWidth - 2*gridPad
+	room := w - sidebarWidth - rightPanelWidth - 2*gridPad
 	cols, width := tileColumnsFor(spec, room, len(shown))
 	tracks := make([]mg.Track, cols)
 	for i := range tracks {
@@ -650,95 +644,60 @@ func (a *app) queued(device string) int {
 	return a.opt.Pilot.Queued(device)
 }
 
-// wallNeeds is what waits for the person, on a line over Send task: the
-// first request, its Deny and Allow where those answer it, how many more
-// wait, and Needs you, which shows them all.
-func (a *app) wallNeeds(c *mg.Context) {
-	if len(a.needs) == 0 {
-		return
-	}
-	p := pal(c)
-	n := a.needs[0]
-	plain := n.Kind != gateway.NeedUnlock && n.Kind != gateway.NeedHandoff && n.Kind != gateway.NeedSetup && !newAgentNeed(n) && !n.Unblock
-	mg.Row(c.Key("wall-needs")).Shrink(0).Padding(sp2, gridPad, 0, gridPad).Children(func() {
-		mg.Row(c).Grow(1).MinWidth(0).Gap(sp2).AlignItems(mg.Center).Padding(5, 6, 5, 12).Radius(rCard).
-			Background(p.amberTint).Border(1, p.amberLine).Role(mg.RoleStatus).Label(locales.NeedsSection()).Transition(cardIn()).Children(func() {
-			dot(c, p.amberDot, false)
-			mg.Text(c, needLine(n)).FontSize(fsSmall).SingleLine().MinWidth(0).Shrink(1)
-			if more := len(a.needs) - 1; more > 0 {
-				mg.Text(c, locales.WallNeedsMore(more)).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().Shrink(0)
-			}
-			mg.Spacer(c)
-			if plain {
-				if button(c, locales.NeedsDeny(), btnOpt{small: true}).Clicked() {
-					a.decide(n, gateway.Deny, "")
-				}
-				if button(c, locales.NeedsAllow(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-					a.decide(n, gateway.AllowOnce, "")
-				}
-			}
-			if button(c, locales.NeedsView(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
-				a.page = pageNeeds
-			}
-		})
-	})
-}
-
-// selectionHead is the selection at the head of Send task's box: how many
-// phones and which, what they can do besides a task (be added to a group,
-// get a tag, install an app), and what clears it. Where Send task does not
-// show, it stands in a box of its own in the same place.
-func (a *app) selectionHead(c *mg.Context) {
+// wallToolbar is what the phones selected can do besides a task, in a dark
+// capsule over the bottom of the wall: how many, Add to group…, Add tag…,
+// Install app…, Select all and what clears the selection.
+func (a *app) wallToolbar(c *mg.Context, shown []gateway.DeviceView) {
 	st := &a.grid
 	n := len(st.sel)
 	if n == 0 {
 		return
 	}
-	p := pal(c)
 	_, groups := a.api.(grouper)
-	var names []string
-	for _, id := range st.sel {
-		if d := a.device(id); d != nil {
-			names = append(names, d.Info.Name)
-		}
-	}
-	mg.Row(c.Key("selhead")).Gap(sp2).AlignItems(mg.Center).Padding(0, sp1, sp2, sp1).Margin(0, 0, sp1, 0).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.line).Role(mg.RoleToolbar).Label(locales.WallSelected(n)).Children(func() {
-		mg.Row(c).Gap(2).AlignItems(mg.Center).Padding(0, 2, 0, 10).Height(24).Radius(12).Background(p.accentTint).Shrink(0).Children(func() {
-			mg.Text(c, locales.WallSelected(n)).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.accentInk).FontFeatures("tnum").SingleLine()
-			if iconButton(c, icX, locales.WallClearSelection(), "Esc", false).Size(20, 20).Radius(10).Clicked() {
+	ink := mg.RGB(255, 255, 255)
+	mg.Row(c.Key("wall-toolbar")).Absolute().Left(0).Right(0).Bottom(sp5).Justify(mg.Center).PassThrough().Children(func() {
+		mg.Row(c).Gap(2).AlignItems(mg.Center).Padding(4, 4, 4, 14).Radius(20).Background(mg.RGBA(24, 24, 30, 0.94)).
+			Shadow(0, 6, 20, 0, mg.RGBA(0, 0, 0, 0.22)).Role(mg.RoleToolbar).Label(locales.WallSelected(n)).Transition(cardIn()).Children(func() {
+			mg.Text(c, locales.WallSelected(n)).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(ink).FontFeatures("tnum").SingleLine().Margin(0, sp2, 0, 0)
+			sep := func() { mg.Box(c).Size(1, 16).Background(ink.Alpha(0.2)).Margin(0, sp1).Shrink(0) }
+			sep()
+			if groups {
+				if capsuleButton(c, "join", locales.WallAddToGroup()).Clicked() {
+					a.openJoin()
+				}
+				if capsuleButton(c, "tags", locales.WallAddTag()).Clicked() {
+					a.openTags()
+				}
+			}
+			if a.opt.Pilot != nil && a.batch() {
+				if capsuleButton(c, "install", locales.WallInstallApp()).Clicked() {
+					a.installOnSelection()
+				}
+			}
+			if len(selectAll(shown)) > n && capsuleButton(c, "all", locales.WallSelectAll()).Clicked() {
+				st.sel = selectAll(shown)
+			}
+			sep()
+			x := mg.ButtonBase(c.Key("clear")).Size(28, 28).Radius(14).Center().Label(locales.WallClearSelection()).Tooltip(locales.WallClearSelection() + "  Esc")
+			if x.Hovered() {
+				x.Background(ink.Alpha(0.14))
+			}
+			if x.Clicked() {
 				st.sel, st.anchor = nil, ""
 			}
+			x.Children(func() { mg.Icon(c, icX).FontSize(iconSmall).TextColor(ink) })
 		})
-		mg.Text(c, strings.Join(names, locales.ListSeparator())).FontSize(fsSmall).TextColor(p.ink2).SingleLine().MinWidth(0).Shrink(1).Grow(1)
-		if groups {
-			if button(c, locales.WallAddToGroup(), btnOpt{small: true}).Clicked() {
-				a.openJoin()
-			}
-			if button(c, locales.WallAddTag(), btnOpt{small: true}).Clicked() {
-				a.openTags()
-			}
-		}
-		if a.opt.Pilot != nil && a.batch() {
-			if button(c, locales.WallInstallApp(), btnOpt{small: true}).Clicked() {
-				a.installOnSelection()
-			}
-		}
 	})
 }
 
-// selectionBox is the selection's head in a box of its own, where Send
-// task does not show.
-func (a *app) selectionBox(c *mg.Context) {
-	if len(a.grid.sel) == 0 {
-		return
+// capsuleButton is a button of words in the wall's toolbar.
+func capsuleButton(c *mg.Context, key, text string) mg.Element {
+	ink := mg.RGB(255, 255, 255)
+	b := mg.ButtonBase(c.Key("cap-"+key)).Height(28).Padding(0, 10).Radius(14).Center().Label(text).Shrink(0)
+	if b.Hovered() || b.Focused() {
+		b.Background(ink.Alpha(0.14))
 	}
-	p := pal(c)
-	mg.Column(c.Key("sel-box")).Shrink(0).Padding(sp2, gridPad, sp3, gridPad).Children(func() {
-		mg.Column(c).Padding(sp2, sp2, 0, sp2).Radius(rSheet).Border(1, p.line2).Background(p.card).Children(func() {
-			a.selectionHead(c)
-		})
-	})
+	return fillFade(b).Children(func() { mg.Text(c, text).FontSize(fsSmall).FontWeight(fwMedium).TextColor(ink).NoWrap() })
 }
 
 // --- groups and tags ---

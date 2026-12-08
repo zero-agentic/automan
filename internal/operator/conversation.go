@@ -2,6 +2,7 @@ package operator
 
 import (
 	"log"
+	"os"
 	"slices"
 	"strings"
 	"time"
@@ -39,10 +40,20 @@ func (r *Runner) StartScheduled(cfg Config, req Request, s Scheduled) (string, e
 	return ru.id, nil
 }
 
-// start starts a conversation, the person's, an agent's or a row's.
+// start starts a conversation, the person's, an agent's or a row's: on a
+// phone, or the desk's, whose definition has no phone.
 func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	task := strings.TrimSpace(req.Task)
-	if task == "" || req.Device == "" {
+	if task == "" {
+		return nil, ErrNoTask
+	}
+	if def, err := r.opt.Definitions.load(cfg.Agent); err == nil && def.Kind == KindDesk {
+		if req.Agent.Name != "" || req.Scheduled != nil || req.job != nil {
+			return nil, ErrNoTask
+		}
+		return r.startDesk(cfg, req, task)
+	}
+	if req.Device == "" {
 		return nil, ErrNoTask
 	}
 	if req.Mode != "" && !req.Mode.Valid() {
@@ -51,6 +62,9 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	x, err := req.Extra.Check()
 	if err != nil {
 		return nil, err
+	}
+	if x.forDesk() {
+		return nil, ErrExtra
 	}
 	req.Extra = x
 	// The task's skills are those as it starts, for its words and for its
@@ -228,7 +242,7 @@ func (r *Runner) Peek(id string) (Status, bool) {
 
 // briefStatus is what Peek returns of a conversation's Brief.
 func briefStatus(b brief) Status {
-	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
+	s := Status{ID: b.ID, Desk: b.Desk, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
 		s.Ended, s.End, s.Summary, s.Met = b.Last, runtime.End(b.End), b.Summary, b.Met
@@ -331,13 +345,13 @@ func (r *Runner) FollowUp(id, text string, quotes []string, x Extra) (runtime.Me
 }
 
 func (r *Runner) queue(id, text string, quotes []string, x Extra, add func(*conversation, runtime.Message) (runtime.Message, error)) (runtime.Message, error) {
-	m, err := x.message(text, quotes)
-	if err != nil {
-		return runtime.Message{}, err
-	}
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
+	m, err := r.messageFor(ru, text, quotes, x)
+	if err != nil {
+		return runtime.Message{}, err
+	}
 	switch {
 	case ru != nil:
 		m, err := add(ru.s, m)
@@ -346,6 +360,20 @@ func (r *Runner) queue(id, text string, quotes []string, x Extra, add func(*conv
 		return runtime.Message{}, ErrEmpty
 	}
 	return runtime.Message{}, ErrNotRunning
+}
+
+// messageFor is a message of the person's to ru (nil when the Runner does
+// not hold it), with what goes with it: a desk's keeps its files in its
+// folder and says what it is about.
+func (r *Runner) messageFor(ru *run, text string, quotes []string, x Extra) (runtime.Message, error) {
+	switch {
+	case ru == nil:
+		_, err := x.Check()
+		return runtime.Message{}, err
+	case ru.desk():
+		return r.deskMessage(ru.folder, text, quotes, x)
+	}
+	return x.message(text, quotes)
 }
 
 // ClearQueue takes the person's own queued messages back, for the message
@@ -389,13 +417,13 @@ func (r *Runner) TakeReturned(id string) ([]runtime.Message, error) {
 // as at Start. A conversation on disk that the Runner does not hold is
 // ErrNotLoaded: Open it first.
 func (r *Runner) Continue(id, text string, quotes []string, x Extra) error {
-	m, err := x.message(text, quotes)
-	if err != nil {
-		return err
-	}
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
+	m, err := r.messageFor(ru, text, quotes, x)
+	if err != nil {
+		return err
+	}
 	if ru == nil {
 		if _, ok := r.index.get(id); ok {
 			return ErrNotLoaded
@@ -410,6 +438,9 @@ func (r *Runner) Continue(id, text string, quotes []string, x Extra) error {
 // under r.mu, so that nothing else starts on it, and nothing lets go of ru
 // or deletes it, until the stretch started or could not.
 func (r *Runner) continueRun(ru *run, m runtime.Message) error {
+	if ru.desk() {
+		return r.continueDesk(ru, m)
+	}
 	r.mu.Lock()
 	other, busy := r.active[ru.req.Device]
 	switch {
@@ -446,12 +477,13 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	return own(err)
 }
 
-// Delete deletes a conversation that does not run, with its transcript:
-// ErrBusy while it runs. A conversation that is not there is not an error.
+// Delete deletes a conversation that does not run, with its transcript,
+// and a desk's folder: ErrBusy while it runs. A conversation that is not there is not an error.
 func (r *Runner) Delete(id string) error {
 	r.mu.Lock()
-	path := ""
+	path, desk := "", false
 	if ru := r.runs[id]; ru != nil {
+		desk = ru.desk()
 		if ru.busy() {
 			r.mu.Unlock()
 			return ErrBusy
@@ -464,12 +496,17 @@ func (r *Runner) Delete(id string) error {
 		}
 	}
 	if b, ok := r.index.get(id); ok {
-		path = b.Path
+		path, desk = b.Path, desk || b.Desk
 		r.index.remove(id)
 	}
 	r.mu.Unlock()
 	if path != "" {
 		if err := session.Remove(path); err != nil {
+			return err
+		}
+	}
+	if desk && r.opt.DeskDir != "" {
+		if err := os.RemoveAll(r.deskFolder(id)); err != nil {
 			return err
 		}
 	}

@@ -9,6 +9,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/ui/fakeapi"
 )
@@ -322,6 +323,20 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		in.Kind = gateway.NeedApproval
 		if got := needDetail(in); got != out {
 			t.Errorf("needDetail(%q) = %q, want %q", in.Detail, got, out)
+		}
+	}
+	for in, out := range map[string]string{
+		"Overwrite leads.csv?":                  zh.GwDeskOverwrite("leads.csv"),
+		"Create report.md?":                     zh.GwDeskCreate("report.md"),
+		"Edit notes.txt?":                       zh.GwDeskEdit("notes.txt"),
+		"Delete the dataset Stores?":            zh.GwDeskDeleteDataset("Stores"),
+		"Export Stores to stores 2.xlsx?":       zh.GwDeskExport("Stores", "stores 2.xlsx"),
+		"Stop the batch task j3f9a?":            zh.GwDeskStopJob("j3f9a"),
+		"Run the rest of the batch task j3f9a?": zh.GwDeskRunRest("j3f9a"),
+		"Allow dataset_columns?":                zh.GwDeskAllow("dataset_columns"),
+	} {
+		if got := needTitle(gateway.NeedView{Kind: gateway.NeedApproval, Approval: approval.KindDesk, Title: in}); got != out {
+			t.Errorf("desk question %q: %q, want %q", in, got, out)
 		}
 	}
 	handoff := gateway.NeedView{Kind: gateway.NeedHandoff, Title: "Sign in to Dinely?"}

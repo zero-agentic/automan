@@ -31,27 +31,57 @@ var (
 // after the file, and its rows get ids. Every column is text. It writes
 // nothing. A file of more than MaxFileBytes is refused.
 func ParseText(name string, data []byte) (Table, error) {
-	title, header, rows, err := read(name, data)
+	return ParseWith(name, data, ParseOptions{})
+}
+
+// ParseOptions say where the table of a file is: the sheet of a workbook
+// (the first when empty), and the rows above its header to skip, such as a
+// title (lines of delimited text, rows of a sheet).
+type ParseOptions struct {
+	Sheet    string
+	SkipRows int
+}
+
+// ParseWith reads a table as ParseText does, where o says.
+func ParseWith(name string, data []byte, o ParseOptions) (Table, error) {
+	title, header, rows, err := read(name, data, o)
 	if err != nil {
 		return Table{}, err
 	}
 	return assemble(title, header, rows)
 }
 
-// read reads the header and rows of a file, as ParseText says, and the
+// Sheets are the names of a workbook's sheets, in order.
+func Sheets(data []byte) ([]string, error) {
+	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: 10 * MaxFileBytes})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrFormat, err)
+	}
+	defer f.Close()
+	return f.GetSheetList(), nil
+}
+
+// read reads the header and rows of a file, as ParseWith says, and the
 // table's name.
-func read(name string, data []byte) (title string, header []string, rows [][]string, err error) {
+func read(name string, data []byte, o ParseOptions) (title string, header []string, rows [][]string, err error) {
 	if len(data) > MaxFileBytes {
 		return "", nil, nil, ErrTooBig
 	}
 	title, ext := splitName(name)
 	if ext == ".xlsx" {
-		header, rows, err = readXLSX(data)
+		header, rows, err = readXLSX(data, o)
 		return title, header, rows, err
 	}
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
 		return "", nil, nil, ErrBinary
+	}
+	for range o.SkipRows {
+		if _, rest, ok := bytes.Cut(data, []byte("\n")); ok {
+			data = rest
+		} else {
+			data = nil
+		}
 	}
 	if ext == ".json" || ext == "" && bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
 		header, rows, err = readJSON(data)
@@ -138,10 +168,11 @@ func readDelimited(text string) (header []string, rows [][]string, err error) {
 	return header, rows, nil
 }
 
-// readXLSX reads the first sheet of a workbook, its cells as they are shown,
-// under the first row that has a cell filled. Like delimited text, a row may
-// be shorter than the header but not longer, and an empty row is skipped.
-func readXLSX(data []byte) (header []string, rows [][]string, err error) {
+// readXLSX reads a sheet of a workbook (o.Sheet, the first when empty), its
+// cells as they are shown, under the first row that has a cell filled after
+// o.SkipRows rows. Like delimited text, a row may be shorter than the header
+// but not longer, and an empty row is skipped.
+func readXLSX(data []byte, o ParseOptions) (header []string, rows [][]string, err error) {
 	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: 10 * MaxFileBytes})
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
@@ -151,15 +182,26 @@ func readXLSX(data []byte) (header []string, rows [][]string, err error) {
 	if len(sheets) == 0 {
 		return nil, nil, ErrEmpty
 	}
-	it, err := f.Rows(sheets[0])
+	sheet := sheets[0]
+	if o.Sheet != "" {
+		if !slices.Contains(sheets, o.Sheet) {
+			return nil, nil, fmt.Errorf("%w: no sheet %q", ErrFormat, o.Sheet)
+		}
+		sheet = o.Sheet
+	}
+	it, err := f.Rows(sheet)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
 	}
 	defer it.Close()
-	for it.Next() {
+	for skip := o.SkipRows; it.Next(); {
 		rec, err := it.Columns()
 		if err != nil {
 			return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
+		}
+		if skip > 0 {
+			skip--
+			continue
 		}
 		for len(rec) > 0 && rec[len(rec)-1] == "" {
 			rec = rec[:len(rec)-1]
@@ -378,6 +420,66 @@ func (t Table) CSV() []byte {
 	}
 	w.Flush()
 	return b.Bytes()
+}
+
+// XLSX is the table as a workbook of one sheet, named after the table, with
+// its header in the first row; every cell is text, never a formula.
+func (t Table) XLSX() ([]byte, error) {
+	f := excelize.NewFile()
+	defer f.Close()
+	sheet := sheetName(t.Name)
+	if err := f.SetSheetName("Sheet1", sheet); err != nil {
+		return nil, err
+	}
+	write := func(row int, cells []string) error {
+		for col, v := range cells {
+			ref, err := excelize.CoordinatesToCellName(col+1, row)
+			if err != nil {
+				return err
+			}
+			if err := f.SetCellStr(sheet, ref, v); err != nil {
+				return err
+			}
+		}
+		return nil
+	}
+	header := make([]string, len(t.Columns))
+	for i, c := range t.Columns {
+		header[i] = c.Name
+	}
+	if err := write(1, header); err != nil {
+		return nil, err
+	}
+	for r, row := range t.Cells {
+		if err := write(r+2, row); err != nil {
+			return nil, err
+		}
+	}
+	var b bytes.Buffer
+	if err := f.Write(&b); err != nil {
+		return nil, err
+	}
+	return b.Bytes(), nil
+}
+
+// sheetName is a name a sheet may have: at most 31 characters, none of
+// []:*?/\, and never empty.
+func sheetName(name string) string {
+	name = strings.Map(func(r rune) rune {
+		if strings.ContainsRune(`[]:*?/\`, r) {
+			return ' '
+		}
+		return r
+	}, name)
+	if r := []rune(strings.Trim(strings.TrimSpace(name), "'")); len(r) > 31 {
+		name = string(r[:31])
+	} else {
+		name = string(r)
+	}
+	if name == "" {
+		return "Sheet1"
+	}
+	return name
 }
 
 // needsGuard reports whether a spreadsheet would run s as a formula: it

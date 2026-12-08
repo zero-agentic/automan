@@ -56,6 +56,7 @@ Only an action's approval (an Ask action) and an agent's own question (`phone_re
 - an agent's first connection (it needs a scope the person picks),
 - opening a blocked app (`Unblock`, which lets the agent use that app for the rest of the task),
 - handoffs, unlocking, phone setup,
+- a question of the desk's (`approval.KindDesk`, about no phone), which the page lists with its change as the window's card shows it (`Diff`: added lines green, removed ones red, at most 400 lines, in a box that scrolls),
 - Allow for this task, Always allow, Take over, Deny with a note.
 
 It also lists the held rows of tasks on many phones ([fleet-tasks.md](fleet-tasks.md#unattended-rows-d5)) with Allow and Deny: task, row, phone, rule, app, title, the held screenshot and the time left until the row's own end (not an approval's deadline). Each answer needs a fresh passkey assertion, the first answer wins, and a row past its time is neither listed nor answered (`held.go`).

@@ -386,7 +386,7 @@ func (o *orchRun) look(ids []string) []waitItem {
 			if c == nil {
 				continue
 			}
-			it = o.lookBatch(c, share)
+			it = c.lookAt(share, false)
 		}
 		out = append(out, it)
 	}

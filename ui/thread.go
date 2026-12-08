@@ -33,6 +33,7 @@ const (
 	itemReceipt                    // the person's answer to a need of the task
 	itemModel                      // the model the person switched to
 	itemCompaction                 // where the earlier steps were summarized
+	itemCard                       // a task or batch task the desk started or proposed
 )
 
 // item is one thing in the thread. ID stays the same while the item does,
@@ -47,14 +48,21 @@ type item struct {
 	Msg      *runtime.Message
 	Pictures int
 	Screen   bool
+	// Files and Phones are, for a message to the desk, the files it
+	// attached and how many phones were selected.
+	Files  []string
+	Phones int
 	// N is the stretch a run, reply or opening is of, and Stretch the
 	// stretch itself: one the task alone makes up when it has no
 	// conversation.
 	N       int
 	Stretch *runtime.Stretch
-	// Steps are a run's, and Live says the run goes on.
+	// Steps are a run's, and Live says the run goes on. Desk are a desk's
+	// run's calls, and Card the call of a card.
 	Steps []gateway.StepView
 	Live  bool
+	Desk  []operator.Step
+	Card  *operator.Step
 	// Opening marks the words the conversation started with.
 	Opening    bool
 	Receipt    *receipt
@@ -114,6 +122,15 @@ func buildThread(in threadInput) []item {
 			steps[k] = append(steps[k], s)
 		}
 	}
+	desk := make([][]operator.Step, len(stretches))
+	if in.Conv != nil && in.Conv.Desk {
+		for _, s := range in.Conv.Log {
+			if s.Tool != gateway.PersonStep {
+				k := stretchAt(stretches, s.At)
+				desk[k] = append(desk[k], s)
+			}
+		}
+	}
 	var out []placed
 	add := func(it item, k, sec int) {
 		out = append(out, placed{it: it, stretch: k, sec: sec, seq: len(out)})
@@ -128,7 +145,7 @@ func buildThread(in threadInput) []item {
 	}
 	for k := range stretches {
 		st := &stretches[k]
-		if k == 0 {
+		if k == 0 && !deskLogged(in.Conv) {
 			open := item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
 				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}
 			if in.Conv != nil {
@@ -136,8 +153,13 @@ func buildThread(in threadInput) []item {
 			}
 			add(open, 0, secOpening)
 		}
-		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k],
+		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k], Desk: desk[k],
 			Live: live && k == last}, k, secRun)
+		for _, s := range desk[k] {
+			if s.Task != "" || s.Job != "" {
+				add(item{ID: "card:" + s.Task + s.Job, Kind: itemCard, At: s.At, Card: &s}, k, secDuring)
+			}
+		}
 		if in.Conv != nil && replyOf(*st) {
 			add(item{ID: fmt.Sprintf("reply:%d", k), Kind: itemReply, At: st.Ended, N: k, Stretch: st}, k, secReply)
 		}
@@ -169,8 +191,12 @@ func buildThread(in threadInput) []item {
 				continue
 			}
 			it := messageItem(runtime.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At})
-			it.Pictures, it.Screen = s.Pictures, s.Screen
+			it.Pictures, it.Screen, it.Files, it.Phones = s.Pictures, s.Screen, s.Files, s.Phones
 			k, sec := placeAt(stretches, s.At, live)
+			// A desk's message read before its stretch's first call opens it.
+			if in.Conv.Desk && sec == secDuring && !slices.ContainsFunc(desk[k], func(d operator.Step) bool { return d.At.Before(s.At) }) {
+				sec = secOpening
+			}
 			add(it, k, sec)
 		}
 	}
@@ -213,6 +239,12 @@ func buildThread(in threadInput) []item {
 		items = append(items, p.it)
 	}
 	return withDays(items, in.Now)
+}
+
+// deskLogged reports a desk conversation whose log has the person's first
+// message, which it queues as any other.
+func deskLogged(s *operator.Status) bool {
+	return s != nil && s.Desk && slices.ContainsFunc(s.Log, func(st operator.Step) bool { return st.Tool == gateway.PersonStep })
 }
 
 // replyOf reports whether a stretch that ended has a reply: the model's

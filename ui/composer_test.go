@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
@@ -226,6 +227,7 @@ func TestComposerModelMenu(t *testing.T) {
 // and its window; its price is a short request's, not the tier of a long
 // one (Haiku 5.5 costs five times as much over 100K tokens in).
 func TestComposerModelRow(t *testing.T) {
+	clockAt(t, time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)) // a Saturday: DeepSeek's off-peak rates
 	ta, _, tt := newAskApp(t, true, true)
 	useModel(ta, "deepseek", "deepseek-v4-pro")
 	useModel(ta, providers.Anthropic, "claude-haiku-5-5")

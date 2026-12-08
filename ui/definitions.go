@@ -87,8 +87,11 @@ func (st *defsState) rows() []defRow {
 
 // defKind is what a definition does, in words.
 func defKind(d operator.Definition) string {
-	if d.Kind == operator.KindOrchestrator {
+	switch d.Kind {
+	case operator.KindOrchestrator:
 		return locales.SettingsDefsKindOrchestrator()
+	case operator.KindDesk:
+		return locales.SettingsDefsKindDesk()
 	}
 	return locales.SettingsDefsKindOperator()
 }

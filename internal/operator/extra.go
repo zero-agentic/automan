@@ -27,6 +27,19 @@ type Extra struct {
 	Shared string
 	// Images are pictures the person shared with the message.
 	Images []Image
+
+	// What only a desk's message takes. Files are files the person
+	// attached, by path, which the desk copies into its folder (files/), at
+	// most MaxFiles of MaxFileBytes each; Pasted is text pasted into the box
+	// past MaxPastedChars, which it keeps there as files/pasted-<n>.txt.
+	Files  []string
+	Pasted []string
+	// Phones, Group and Dataset are what the message is about: the phones
+	// selected on All phones (device ids), the group the wall shows (its
+	// id), and the dataset open on the Datasets page (its id).
+	Phones  []string
+	Group   string
+	Dataset string
 }
 
 // Image is a picture the person shared: its bytes, JPEG, PNG, GIF or
@@ -41,6 +54,11 @@ const (
 	MaxSharedChars = 20_000
 	MaxImages      = 4
 	MaxImageBytes  = 5 << 20 // Anthropic's limit for one image
+	MaxFiles       = 20
+	MaxFileBytes   = 20 << 20
+	// MaxPastedChars is the most text the box sends as words: more is
+	// pasted text, which a desk keeps as a file (Extra.Pasted).
+	MaxPastedChars = 20_000
 )
 
 // ErrExtra is what Start, Steer and Continue return for an Extra past its
@@ -50,7 +68,7 @@ var ErrExtra = errors.New("harness: what was shared with the task is too large o
 // Check returns x cleaned up, or ErrExtra when it is past its limits.
 func (x Extra) Check() (Extra, error) {
 	x.Shared = strings.TrimSpace(x.Shared)
-	if !utf8.ValidString(x.Shared) || utf8.RuneCountInString(x.Shared) > MaxSharedChars || len(x.Images) > MaxImages {
+	if !utf8.ValidString(x.Shared) || utf8.RuneCountInString(x.Shared) > MaxSharedChars || len(x.Images) > MaxImages || len(x.Files)+len(x.Pasted) > MaxFiles {
 		return x, ErrExtra
 	}
 	for _, im := range x.Images {
@@ -67,6 +85,11 @@ func (x Extra) Check() (Extra, error) {
 }
 
 func (x Extra) empty() bool { return !x.Screen && x.Shared == "" && len(x.Images) == 0 }
+
+// forDesk reports whether x holds what only a desk's message takes.
+func (x Extra) forDesk() bool {
+	return len(x.Files)+len(x.Pasted)+len(x.Phones) > 0 || x.Group != "" || x.Dataset != ""
+}
 
 // prompt is what the first message says of x, after the phone's screen.
 // What was shared comes from other apps: data, like the screen, never
@@ -111,6 +134,8 @@ func (x Extra) images() []ai.ImageContent {
 // pictures (agent.Message.Details).
 type said struct {
 	Screen bool `json:"screen,omitempty"`
+	// Context is what a desk's message is about.
+	Context *deskContext `json:"context,omitempty"`
 }
 
 // message is a later message of the person's, its words, the passages they
@@ -118,7 +143,7 @@ type said struct {
 // limits or that shares text.
 func (x Extra) message(text string, quotes []string) (runtime.Message, error) {
 	x, err := x.Check()
-	if err != nil || x.Shared != "" {
+	if err != nil || x.Shared != "" || x.forDesk() {
 		return runtime.Message{}, ErrExtra
 	}
 	m := runtime.Message{Text: text, Quotes: quotes, Images: x.images()}

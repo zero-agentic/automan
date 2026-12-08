@@ -20,6 +20,8 @@ const (
 	// panel: the countdown, the phone, a title and a detail of two lines
 	// each, and the buttons or the answer under them.
 	panelChrome = 254
+	// panelDiff is the room a desk question's change takes.
+	panelDiff = 220
 	// panelFigure is the screenshot's height for a portrait screen; a
 	// landscape one takes the width, at most panelWide high, with its
 	// zoom, panelLens high, under it.
@@ -38,6 +40,9 @@ const (
 // confirms: room for words of as many lines as they may take, and the
 // screenshot, which grows into what shorter words leave.
 func panelHeight(n gateway.NeedView) int {
+	if deskNeed(n) && n.Diff != "" {
+		return panelChrome + panelDiff
+	}
 	if n.Screenshot == nil || n.Kind != gateway.NeedApproval || newAgentNeed(n) {
 		return panelH
 	}
@@ -314,6 +319,12 @@ func (a *app) panelView(c *mg.Context) {
 				// Return and Esc still allow (for the task) and deny.
 				mg.Spacer(c)
 				a.unblockControls(c, n)
+				return
+			case deskNeed(n):
+				if n.Diff == "" {
+					mg.Spacer(c)
+				}
+				a.deskControls(c, n, 0)
 				return
 			}
 			switch {

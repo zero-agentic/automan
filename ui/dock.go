@@ -70,6 +70,9 @@ func frontNeed(needs []gateway.NeedView, id string) int {
 // what it asks.
 func needLine(n gateway.NeedView) string {
 	text := strings.TrimRight(needTitle(n), "?？")
+	if deskNeed(n) {
+		return "Automan · " + text
+	}
 	if newAgentNeed(n) || n.DeviceName == "" {
 		return locales.NeedsFirstConnection() + " · " + text
 	}

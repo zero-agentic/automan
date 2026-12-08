@@ -53,7 +53,9 @@ type Kind string
 
 // The kinds of definition. An operator does one task on one phone. The
 // orchestrator splits a goal and hands tasks to operators (orchestrator.go);
-// it is Automan's own, and a person's file of that kind is refused.
+// the desk (KindDesk, desk.go) works with files, datasets and tasks without
+// a phone. Both are Automan's own, and a person's file of either kind is
+// refused.
 const (
 	KindOperator     Kind = "operator"
 	KindOrchestrator Kind = "orchestrator"
@@ -128,6 +130,9 @@ var builtins = sync.OnceValue(func() []Definition {
 			panic(fmt.Sprintf("harness: built-in agent %s: %v", e.Name(), err))
 		}
 	}
+	// The operator first, the agent people's own definitions are made like.
+	kinds := []Kind{KindOperator, KindOrchestrator, KindDesk}
+	slices.SortStableFunc(out, func(a, b Definition) int { return slices.Index(kinds, a.Kind) - slices.Index(kinds, b.Kind) })
 	return out
 })
 
@@ -417,9 +422,9 @@ func check(d Definition) (Definition, error) {
 	case "":
 		d.Kind = KindOperator
 	case KindOperator:
-	case KindOrchestrator:
+	case KindOrchestrator, KindDesk:
 		if !d.Builtin {
-			return d, errors.New("kind orchestrator is Automan's own")
+			return d, fmt.Errorf("kind %s is Automan's own", d.Kind)
 		}
 	default:
 		return d, fmt.Errorf("kind %q: only operator", d.Kind)
@@ -480,6 +485,8 @@ func checkTool(kind Kind, p string) error {
 		return fmt.Errorf("tools: %q is not a pattern", p)
 	}
 	switch {
+	case kind == KindDesk:
+		return errors.New("tools: a desk's tools are its extensions'")
 	case strings.ContainsAny(name, `*?[\`):
 		return nil
 	case kind == KindOrchestrator:

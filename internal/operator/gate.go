@@ -1,0 +1,299 @@
+package operator
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"runtime"
+	"slices"
+	"strings"
+
+	"golang.org/x/text/cases"
+	"golang.org/x/text/unicode/norm"
+
+	"github.com/zero-agentic/automan/harness/extensions"
+	"github.com/zero-agentic/automan/harness/tools"
+	"github.com/zero-agentic/automan/internal/policy"
+)
+
+// The file tools reach every file the person's account can, as pi's do. Two
+// extensions stand between a call and its tool, as pi's examples
+// protected-paths.ts and permission-gate.ts do: protectedPaths blocks writes
+// that would run code later, open the computer to others or change
+// Automan's own permissions, in every mode; permissionGate asks the person,
+// or refuses, as the conversation's permission mode says of the tool's
+// annotations (policy.ToolVerdict).
+
+// writers are the tools that write the file at their path.
+var writers = []string{"write", "edit", datasetExportName}
+
+// protectedPathsExtension blocks a writer's call into a path protects
+// reports, as pi's protected-paths.ts does.
+func protectedPathsExtension(protects func(path, cwd string) bool) extensions.Extension {
+	return func(api *extensions.API) {
+		api.OnToolCall(func(ctx extensions.Context, e *extensions.ToolCallEvent) (*extensions.ToolCallEventResult, error) {
+			if !slices.Contains(writers, e.ToolName) {
+				return nil, nil
+			}
+			path, _ := e.Input["path"].(string)
+			if path == "" || !protects(path, ctx.Cwd()) {
+				return nil, nil
+			}
+			if ctx.HasUI() {
+				ctx.UI().Notify("Blocked write to protected path: "+path, extensions.NotifyWarning)
+			}
+			return &extensions.ToolCallEventResult{Block: true, Reason: `Path "` + path + `" is protected`}, nil
+		})
+	}
+}
+
+// protectedPaths are the places the file tools never write: Automan's own
+// folders, but for the conversation's own (Own), and those the system or a
+// shell runs code from, or that let others in.
+type protectedPaths struct {
+	// Home is the person's home folder; Automan's own folders are its data
+	// and config folders.
+	Home    string
+	Automan []string
+	Own     string
+	// ZDotDir is $ZDOTDIR, AppData %APPDATA%; GOOS the system's.
+	ZDotDir, AppData, GOOS string
+}
+
+// systemProtected are the protected paths of this computer, with own as
+// the conversation's folder.
+func (r *Runner) systemProtected(own string) protectedPaths {
+	home, _ := os.UserHomeDir()
+	return protectedPaths{Home: home, Automan: r.opt.OwnDirs, Own: own, ZDotDir: os.Getenv("ZDOTDIR"), AppData: os.Getenv("APPDATA"), GOOS: runtime.GOOS}
+}
+
+// roots are the protected folders and files.
+func (p protectedPaths) roots() []string {
+	out := slices.Clone(p.Automan)
+	if p.GOOS == "windows" {
+		if p.AppData != "" {
+			out = append(out, filepath.Join(p.AppData, `Microsoft\Windows\Start Menu\Programs\Startup`))
+		}
+		return out
+	}
+	if p.Home == "" {
+		return out
+	}
+	shells := []string{".zshrc", ".zprofile", ".zshenv", ".zlogin", ".zlogout"}
+	for _, name := range shells {
+		out = append(out, filepath.Join(p.Home, name))
+		if p.ZDotDir != "" {
+			out = append(out, filepath.Join(p.ZDotDir, name))
+		}
+	}
+	for _, name := range []string{".bashrc", ".bash_profile", ".profile", ".config/fish", ".ssh", "Library/LaunchAgents"} {
+		out = append(out, filepath.Join(p.Home, filepath.FromSlash(name)))
+	}
+	return out
+}
+
+// protects reports whether a tool's path, resolved against cwd as the tool
+// resolves it, is protected. Paths are compared by their real paths,
+// through the deepest folder that exists (a file not there yet under a
+// linked folder is caught), case-folded and in NFC, as APFS and NTFS
+// compare names.
+func (p protectedPaths) protects(path, cwd string) bool {
+	abs, err := tools.ResolveToCwd(path, cwd)
+	if err != nil {
+		return false
+	}
+	key := pathKey(realPath(abs))
+	if p.Own != "" && within(key, pathKey(realPath(p.Own))) {
+		return false
+	}
+	for _, root := range p.roots() {
+		if within(key, pathKey(realPath(root))) {
+			return true
+		}
+	}
+	return false
+}
+
+// inside reports whether path, resolved against cwd, is dir or in it, by
+// real paths.
+func inside(path, cwd, dir string) bool {
+	if dir == "" {
+		return false
+	}
+	abs, err := tools.ResolveToCwd(path, cwd)
+	return err == nil && within(pathKey(realPath(abs)), pathKey(realPath(dir)))
+}
+
+// within reports whether path is root or below it.
+func within(path, root string) bool {
+	if path == root {
+		return true
+	}
+	if !strings.HasSuffix(root, string(filepath.Separator)) {
+		root += string(filepath.Separator)
+	}
+	return strings.HasPrefix(path, root)
+}
+
+var fold = cases.Fold()
+
+// pathKey is a path as names compare on APFS and NTFS.
+func pathKey(path string) string { return fold.String(norm.NFC.String(path)) }
+
+// realPath is path with every link resolved, through its deepest part that
+// exists, and a link to what is not there yet followed.
+func realPath(path string) string {
+	path = filepath.Clean(path)
+	var rest []string
+	for range 64 {
+		if r, err := filepath.EvalSymlinks(path); err == nil {
+			return filepath.Join(append([]string{r}, rest...)...)
+		}
+		if fi, err := os.Lstat(path); err == nil && fi.Mode()&fs.ModeSymlink != 0 {
+			if to, err := os.Readlink(path); err == nil {
+				if !filepath.IsAbs(to) {
+					to = filepath.Join(filepath.Dir(path), to)
+				}
+				path = filepath.Clean(to)
+				continue
+			}
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			break
+		}
+		rest = append([]string{filepath.Base(path)}, rest...)
+		path = parent
+	}
+	return filepath.Join(append([]string{path}, rest...)...)
+}
+
+// gate is what permissionGate reads of the conversation: its mode now, and
+// its own folder, where writes need no question.
+type gate struct {
+	mode func() policy.Mode
+	own  string
+}
+
+// maxDiff is the most bytes of a diff a question shows.
+const maxDiff = 64 << 10
+
+// permissionGateExtension asks the person, or refuses, as the mode says of
+// each call's tool (policy.ToolVerdict), as pi's permission-gate.ts asks
+// before a dangerous command: through ctx.UI().Confirm, with the diff a
+// write or an edit would make, and blocking when nobody can answer. The
+// phone's tools pass: the gateway's policy gates them.
+func permissionGateExtension(g gate) extensions.Extension {
+	return func(api *extensions.API) {
+		api.OnToolCall(func(ctx extensions.Context, e *extensions.ToolCallEvent) (*extensions.ToolCallEventResult, error) {
+			all := api.GetAllTools()
+			i := slices.IndexFunc(all, func(t extensions.ToolInfo) bool { return t.Name == e.ToolName })
+			if i < 0 || all[i].SourceInfo.Path == extPhone {
+				return nil, nil
+			}
+			a := all[i].Annotations
+			act := policy.ToolAct{ReadOnly: a.ReadOnlyHint != nil && *a.ReadOnlyHint, Destructive: a.DestructiveHint}
+			if slices.Contains(writers[:2], e.ToolName) {
+				path, _ := e.Input["path"].(string)
+				act.Scratch = inside(path, ctx.Cwd(), g.own)
+			}
+			mode := g.mode()
+			switch policy.ToolVerdict(mode, act) {
+			case policy.Allow:
+				return nil, nil
+			case policy.Deny:
+				return &extensions.ToolCallEventResult{Block: true,
+					Reason: fmt.Sprintf("%s is not allowed in the permission mode %s. Only the person changes the mode.", e.ToolName, mode.Name())}, nil
+			}
+			q, ok := question(e.ToolName, e.Input, ctx.Cwd())
+			if !ok {
+				// The call fails without changing anything: no need to ask.
+				return nil, nil
+			}
+			if !ctx.HasUI() {
+				return &extensions.ToolCallEventResult{Block: true, Reason: e.ToolName + " blocked (no UI for confirmation)"}, nil
+			}
+			yes, err := ctx.UI().Confirm(q.title, q.message(), extensions.DialogOptions{Context: ctx})
+			if err != nil || !yes {
+				return &extensions.ToolCallEventResult{Block: true, Reason: "Blocked by the person"}, nil
+			}
+			return nil, nil
+		})
+	}
+}
+
+// ask is a question permissionGate asks: its title, the thing it is about
+// and the change it would make.
+type ask struct{ title, detail, diff string }
+
+// message is the question as Confirm takes it: the detail, then the diff
+// after a blank line (convUI).
+func (q ask) message() string {
+	if q.diff == "" {
+		return q.detail
+	}
+	return q.detail + "\n\n" + q.diff
+}
+
+// question is what permissionGate asks of a call; false when the call would
+// fail without changing anything.
+func question(tool string, input map[string]any, cwd string) (ask, bool) {
+	path, _ := input["path"].(string)
+	switch tool {
+	case "write":
+		abs, err := tools.ResolveToCwd(path, cwd)
+		if err != nil {
+			return ask{}, false
+		}
+		content, _ := input["content"].(string)
+		old, err := os.ReadFile(abs)
+		title := "Overwrite " + filepath.Base(abs) + "?"
+		if errors.Is(err, fs.ErrNotExist) {
+			title, old = "Create "+filepath.Base(abs)+"?", nil
+		}
+		return ask{title: title, detail: abs, diff: cutDiff(tools.GenerateUnifiedPatch(path, string(old), content, 4))}, true
+	case "edit":
+		abs, err := tools.ResolveToCwd(path, cwd)
+		if err != nil {
+			return ask{}, false
+		}
+		var edits []tools.Edit
+		list, _ := input["edits"].([]any)
+		for _, x := range list {
+			m, _ := x.(map[string]any)
+			o, _ := m["oldText"].(string)
+			n, _ := m["newText"].(string)
+			edits = append(edits, tools.Edit{OldText: o, NewText: n})
+		}
+		d, err := tools.ComputeEditsDiff(path, edits, cwd)
+		if err != nil {
+			return ask{}, false
+		}
+		return ask{title: "Edit " + filepath.Base(abs) + "?", detail: abs, diff: cutDiff(d.Patch)}, true
+	case datasetDeleteName:
+		return ask{title: "Delete the dataset " + argString(input, "dataset") + "?", detail: argString(input, "dataset")}, true
+	case datasetExportName:
+		abs, err := tools.ResolveToCwd(path, cwd)
+		if err != nil {
+			return ask{}, false
+		}
+		return ask{title: "Export " + argString(input, "dataset") + " to " + filepath.Base(abs) + "?", detail: abs}, true
+	case jobStopName:
+		return ask{title: "Stop the batch task " + argString(input, "job") + "?", detail: argString(input, "job")}, true
+	case jobContinueName:
+		return ask{title: "Run the rest of the batch task " + argString(input, "job") + "?", detail: argString(input, "job")}, true
+	}
+	args, _ := json.Marshal(input)
+	return ask{title: "Allow " + tool + "?", detail: cut(string(args), 300)}, true
+}
+
+// cutDiff is a diff a question can show.
+func cutDiff(d string) string {
+	if len(d) <= maxDiff {
+		return d
+	}
+	return cutBytes(d, maxDiff) + "\n[The diff is longer; this is its start.]"
+}

@@ -321,8 +321,9 @@ func needsHelper(d gateway.DeviceView) bool {
 	return d.Info.Platform == driver.IOS && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupInstallHelper
 }
 
-// timeNow is the clock the helper's words are told by: whether an iPhone's
-// helper stops working soon, or has stopped. Tests put their own in its
+// timeNow is the clock the helper's words are told by (whether an iPhone's
+// helper stops working soon, or has stopped), and the prices of models
+// whose rates change with the hour (ratesOf). Tests put their own in its
 // place (testNow in main_test.go), so that these words do not change with
 // the time the tests run at. Other views tell dates by the frame's clock,
 // Context.Now.

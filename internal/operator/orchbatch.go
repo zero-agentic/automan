@@ -67,7 +67,7 @@ func (o *orchRun) batch(_ context.Context, args map[string]any) (agent.AgentTool
 	if total > 0 {
 		spec.Total = total - jr.spent()
 	}
-	job, err := r.startJob(cfg, spec, parent)
+	job, err := r.startJob(cfg, spec, parent, true)
 	if err != nil {
 		return fail("invalid_argument", strings.TrimPrefix(err.Error(), "harness: ")), nil
 	}
@@ -170,9 +170,10 @@ func (jr *jobRun) childOf(id string) *jobRun {
 	return c
 }
 
-// lookBatch is one look at a batch the orchestrator proposed: where it
-// stands, and, once it ended, each row's summary, within share bytes.
-func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
+// lookAt is one look at a batch task: where it stands, and, once it ended,
+// each row's summary, and with values what its fields brought back, within
+// share bytes.
+func (c *jobRun) lookAt(share int, values bool) waitItem {
 	snap := c.snapshot()
 	it := waitItem{id: snap.ID}
 	latest := snap.latestSubs()
@@ -213,6 +214,9 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 	var b strings.Builder
 	for n, s := range latest {
 		row := fmt.Sprintf("row %d %q: %s\n", s.Row, cut(oneLine(s.Name), 60), s.State)
+		if values {
+			row += valuesLine(snap.Spec.Outputs, s.Values)
+		}
 		if s.Summary != "" {
 			row += summaryBlock(fmt.Sprintf("%s/%d", snap.ID, s.Row), s.Summary, batchRowSummary) + "\n"
 		}
@@ -224,6 +228,26 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 	}
 	it.body = strings.TrimRight(b.String(), "\n")
 	return it
+}
+
+// valuesLine is a row's values of the fields, in their order, as a line.
+func valuesLine(fields []OutputField, values map[string]Value) string {
+	var parts []string
+	for _, f := range fields {
+		v, ok := values[f.Name]
+		if !ok {
+			continue
+		}
+		text := fmt.Sprintf("%s=%q", f.Name, cut(oneLineAll(v.Cell()), 200))
+		if v.Unsure {
+			text += " (unsure)"
+		}
+		parts = append(parts, text)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "values: " + strings.Join(parts, " | ") + "\n"
 }
 
 // waitingRows reports whether a row of the job waits for the person.

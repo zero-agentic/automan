@@ -141,8 +141,8 @@ type Options struct {
 	Schedules *schedule.Store
 }
 
-// Pilot runs Automan's own agent, one task a phone at a time, as
-// operator.Runner does. A conversation is one task, by its id
+// Pilot runs Automan's own agent, one task a phone at a time and the
+// desk's conversations, as operator.Runner does. A conversation is one task, by its id
 // (operator.Status.ID), with every time it was continued. The client calls it
 // on the main thread: each call returns at once.
 type Pilot interface {
@@ -151,6 +151,10 @@ type Pilot interface {
 	Start(cfg operator.Config, req operator.Request) (string, error)
 	Stop(device string)
 	StopAll()
+	// Desks are the desk's conversations, which have no phone, newest
+	// first; StopDesk stops one that runs.
+	Desks() []operator.Status
+	StopDesk(id string)
 	// Active is the conversation that runs on a phone; Latest is the id of
 	// the phone's newest one. Conversation is one the runner holds; Open
 	// reads one that it does not from its transcript, off the main thread,
@@ -223,6 +227,9 @@ type Pilot interface {
 	ResumeJob(id string) error
 	StopJob(id string)
 	SteerJob(id, text string) (hrt.Message, error)
+	// TakeReturnedJob takes the person's messages the orchestrator gave
+	// back as it stopped.
+	TakeReturnedJob(id string) ([]hrt.Message, error)
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
@@ -252,6 +259,9 @@ type Pilot interface {
 	UndoWriteBack(ds string) error
 	EditProposal(id string, p operator.Proposal) error
 	Queued(device string) int
+	// TargetOf is the phones a task goes to: those selected, else the
+	// group the wall shows, else the idle phones.
+	TargetOf(sel []string, group string) operator.Target
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
@@ -888,7 +898,7 @@ func (a *app) afterRefresh(first bool) {
 	if first && len(a.devices) == 0 && a.page == pagePhones {
 		a.page = pageAddPhone
 	}
-	if a.sel == allPhones && len(a.devices) < 2 {
+	if a.sel == allPhones && len(a.devices) == 0 {
 		a.sel = ""
 	}
 	if a.sel != allPhones && a.device(a.sel) == nil {
@@ -1173,6 +1183,17 @@ func (a *app) selectPhone(id string) {
 	}
 }
 
+// showNeed shows the page a need is about: its phone's, or for a desk's
+// question All phones with its conversation.
+func (a *app) showNeed(n gateway.NeedView) {
+	if deskNeed(n) {
+		a.selectPhone(allPhones)
+		a.pickThread(allPhones, threadRef{Conv: n.TaskID})
+		return
+	}
+	a.selectPhone(n.DeviceID)
+}
+
 func (a *app) decide(n gateway.NeedView, d gateway.Decision, note string) {
 	a.agents.answered(n)
 	a.remember(n, d, note)
@@ -1236,7 +1257,7 @@ func (a *app) openForNeed(n gateway.NeedView) {
 	if !a.opt.Hidden || a.main == nil || a.main.IsVisible() || a.shownOnce {
 		return
 	}
-	a.selectPhone(n.DeviceID)
+	a.showNeed(n)
 	a.shownOnce = true
 	a.main.ShowInactive()
 }
@@ -1264,7 +1285,7 @@ func inPanel(n gateway.NeedView) bool {
 func (a *app) openNeed(id string) {
 	for _, n := range a.needs {
 		if n.ID == id {
-			a.selectPhone(n.DeviceID)
+			a.showNeed(n)
 		}
 	}
 	a.showMain()

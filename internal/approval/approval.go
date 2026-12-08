@@ -55,6 +55,7 @@ const (
 	KindAgent   Kind = "agent"   // an agent's first connection
 	KindRequest Kind = "request" // phone_request_approval
 	KindHandoff Kind = "handoff" // phone_handoff: the agent waits for the person
+	KindDesk    Kind = "desk"    // a question of a conversation without a phone (Gateway.AskDesk)
 )
 
 // Binding ties an approval to the call that opened it.
@@ -95,6 +96,9 @@ type Request struct {
 	Point, To   screen.Point
 	Point2, To2 screen.Point
 	Path        []screen.Point
+	// Diff is the change a file tool would make, as a unified diff; "" for
+	// other approvals.
+	Diff string
 	// Timeout overrides the center's timeout; handoffs wait longer.
 	Timeout time.Duration
 	// Data is the gateway's own state, such as what to re-check on approval.

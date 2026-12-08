@@ -166,8 +166,8 @@ func (a *app) sidebar(c *mg.Context) {
 	})
 }
 
-// sidebarPhones are the sidebar's rows of phones, after All phones when
-// there are two or more; with more than fleetPhones, All phones and the
+// sidebarPhones are the sidebar's rows of phones, after All phones once
+// there is one; with more than fleetPhones, All phones and the
 // groups (sidebarGroups). They scroll when there are more than the window
 // shows, between the brand and Add phone, which stay in view with
 // Activity, Settings and Stop all. The selected phone's row comes into
@@ -190,7 +190,7 @@ func (a *app) sidebarPhones(c *mg.Context) {
 			a.sidebarGroups(c)
 			return
 		}
-		if len(a.devices) >= 2 {
+		if len(a.devices) > 0 {
 			on := phones && a.sel == allPhones
 			row := phoneRow(c, on)
 			if row.Clicked() {

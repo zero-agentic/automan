@@ -94,6 +94,9 @@ type Hooks[A any] struct {
 	Ended func(show func())
 	// Redact is what the file keeps; nil keeps everything as it is.
 	Redact Redactor
+	// Local says the conversation works on nothing outside its file: it
+	// never has a Ref, and Continue carries it on all the same.
+	Local bool
 }
 
 // StretchStart is what Hooks.Stretch is told of the stretch.
@@ -119,6 +122,13 @@ type StretchHooks struct {
 	// first request ends the stretch.
 	Extensions []Extension
 
+	// Prompt is the app's part of the built system prompt: its preamble,
+	// sections and guidelines. The runtime adds the active tools with their
+	// snippets and guidelines, and Options.Cwd.
+	Prompt extensions.BuildSystemPromptOptions
+	// UI is the extensions' UI for the stretch; nil is none, as for a
+	// stretch nobody watches (extensions.Context.HasUI false).
+	UI extensions.UIContext
 	// OnError is told the errors of the extensions' handlers.
 	OnError func(e extensions.ExtensionError)
 	// On is told the agent's events, after the file and the status.
@@ -766,7 +776,7 @@ func (s *AgentSession[A]) endOf(ctx context.Context, ran agent.End) (End, string
 func (s *AgentSession[A]) endStretchLocked(end End, summary string) {
 	now := time.Now()
 	s.st.End, s.st.Summary, s.st.Ended = end, summary, now
-	s.st.Continuable = s.st.Ref != "" && !s.req.Once
+	s.st.Continuable = (s.st.Ref != "" || s.h.Local) && !s.req.Once
 	// Status hands out copies: change a copy of the list.
 	ss := slices.Clone(s.st.Stretches)
 	if n := len(ss); n > 0 {

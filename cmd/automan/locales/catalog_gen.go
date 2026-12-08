@@ -44697,22 +44697,6 @@ func (msgs Messages) WallClearSelection() string {
 	return Catalog.Format(msgs.locale, "wallClearSelection", nil)
 }
 
-// WallNeedsMore says "{count, plural, one {and # more} other {and # more}}"
-// in the language the app shows.
-//
-// All phones, the line over Send task with the first request that waits for
-// the person: how many more wait.
-func WallNeedsMore(count int) string { return In(i18n.Locale()).WallNeedsMore(count) }
-
-// WallNeedsMore says "{count, plural, one {and # more} other {and # more}}"
-// in the language of msgs.
-//
-// All phones, the line over Send task with the first request that waits for
-// the person: how many more wait.
-func (msgs Messages) WallNeedsMore(count int) string {
-	return Catalog.Format(msgs.locale, "wallNeedsMore", map[string]any{"count": count})
-}
-
 // WallJoinTitle says "{count, plural, one {Groups of # phone} other {Groups of # phones}}"
 // in the language the app shows.
 //
@@ -45323,20 +45307,6 @@ func (msgs Messages) SendStartTrial() string {
 	return Catalog.Format(msgs.locale, "sendStartTrial", nil)
 }
 
-// SendExpand says "More settings"
-// in the language the app shows.
-//
-// Send task: the button that opens the full page.
-func SendExpand() string { return In(i18n.Locale()).SendExpand() }
-
-// SendExpand says "More settings"
-// in the language of msgs.
-//
-// Send task: the button that opens the full page.
-func (msgs Messages) SendExpand() string {
-	return Catalog.Format(msgs.locale, "sendExpand", nil)
-}
-
 // SendSend says "Send"
 // in the language the app shows.
 //
@@ -45693,4 +45663,446 @@ func WebApprovalsPageLeftMinutes(minutes string) string {
 // minutes.
 func (msgs Messages) WebApprovalsPageLeftMinutes(minutes string) string {
 	return Catalog.Format(msgs.locale, "webApprovalsPageLeftMinutes", map[string]any{"minutes": minutes})
+}
+
+// GwDeskOverwrite says "Overwrite {file}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it overwrites a file on the
+// computer, in a conversation on All phones. Shown only in other languages;
+// in English the gateway's own words show.
+func GwDeskOverwrite(file string) string { return In(i18n.Locale()).GwDeskOverwrite(file) }
+
+// GwDeskOverwrite says "Overwrite {file}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it overwrites a file on the
+// computer, in a conversation on All phones. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwDeskOverwrite(file string) string {
+	return Catalog.Format(msgs.locale, "gwDeskOverwrite", map[string]any{"file": file})
+}
+
+// GwDeskCreate says "Create {file}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it creates a file on the computer,
+// in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func GwDeskCreate(file string) string { return In(i18n.Locale()).GwDeskCreate(file) }
+
+// GwDeskCreate says "Create {file}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it creates a file on the computer,
+// in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwDeskCreate(file string) string {
+	return Catalog.Format(msgs.locale, "gwDeskCreate", map[string]any{"file": file})
+}
+
+// GwDeskEdit says "Edit {file}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it edits a file on the computer,
+// in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func GwDeskEdit(file string) string { return In(i18n.Locale()).GwDeskEdit(file) }
+
+// GwDeskEdit says "Edit {file}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it edits a file on the computer,
+// in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwDeskEdit(file string) string {
+	return Catalog.Format(msgs.locale, "gwDeskEdit", map[string]any{"file": file})
+}
+
+// GwDeskDeleteDataset says "Delete the dataset {dataset}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it deletes one of the person's
+// datasets, in a conversation on All phones. Shown only in other languages;
+// in English the gateway's own words show.
+func GwDeskDeleteDataset(dataset string) string {
+	return In(i18n.Locale()).GwDeskDeleteDataset(dataset)
+}
+
+// GwDeskDeleteDataset says "Delete the dataset {dataset}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it deletes one of the person's
+// datasets, in a conversation on All phones. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwDeskDeleteDataset(dataset string) string {
+	return Catalog.Format(msgs.locale, "gwDeskDeleteDataset", map[string]any{"dataset": dataset})
+}
+
+// GwDeskExport says "Export {dataset} to {file}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it writes a dataset to a file on
+// the computer, in a conversation on All phones. Shown only in other
+// languages; in English the gateway's own words show.
+func GwDeskExport(dataset string, file string) string {
+	return In(i18n.Locale()).GwDeskExport(dataset, file)
+}
+
+// GwDeskExport says "Export {dataset} to {file}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it writes a dataset to a file on
+// the computer, in a conversation on All phones. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwDeskExport(dataset string, file string) string {
+	return Catalog.Format(msgs.locale, "gwDeskExport", map[string]any{"dataset": dataset, "file": file})
+}
+
+// GwDeskStopJob says "Stop the batch task {job}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it stops a task that runs on
+// several phones (its id), in a conversation on All phones. Shown only in
+// other languages; in English the gateway's own words show.
+func GwDeskStopJob(job string) string { return In(i18n.Locale()).GwDeskStopJob(job) }
+
+// GwDeskStopJob says "Stop the batch task {job}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it stops a task that runs on
+// several phones (its id), in a conversation on All phones. Shown only in
+// other languages; in English the gateway's own words show.
+func (msgs Messages) GwDeskStopJob(job string) string {
+	return Catalog.Format(msgs.locale, "gwDeskStopJob", map[string]any{"job": job})
+}
+
+// GwDeskRunRest says "Run the rest of the batch task {job}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it runs the rows a task's trial
+// left (its id), in a conversation on All phones. Shown only in other
+// languages; in English the gateway's own words show.
+func GwDeskRunRest(job string) string { return In(i18n.Locale()).GwDeskRunRest(job) }
+
+// GwDeskRunRest says "Run the rest of the batch task {job}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it runs the rows a task's trial
+// left (its id), in a conversation on All phones. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwDeskRunRest(job string) string {
+	return Catalog.Format(msgs.locale, "gwDeskRunRest", map[string]any{"job": job})
+}
+
+// GwDeskAllow says "Allow {tool}?"
+// in the language the app shows.
+//
+// The title of Automan's question before it uses one of its tools (its
+// name), in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func GwDeskAllow(tool string) string { return In(i18n.Locale()).GwDeskAllow(tool) }
+
+// GwDeskAllow says "Allow {tool}?"
+// in the language of msgs.
+//
+// The title of Automan's question before it uses one of its tools (its
+// name), in a conversation on All phones. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwDeskAllow(tool string) string {
+	return Catalog.Format(msgs.locale, "gwDeskAllow", map[string]any{"tool": tool})
+}
+
+// NeedsChange says "The change"
+// in the language the app shows.
+//
+// The accessibility label of the box that shows, on Automan's question
+// before it changes a file, the lines it adds and removes: in the window
+// and on the page that answers approvals in a browser.
+func NeedsChange() string { return In(i18n.Locale()).NeedsChange() }
+
+// NeedsChange says "The change"
+// in the language of msgs.
+//
+// The accessibility label of the box that shows, on Automan's question
+// before it changes a file, the lines it adds and removes: in the window
+// and on the page that answers approvals in a browser.
+func (msgs Messages) NeedsChange() string {
+	return Catalog.Format(msgs.locale, "needsChange", nil)
+}
+
+// SettingsDefsKindDesk says "Desk"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the kind of Automan's own definition
+// that works with the person's files, datasets and tasks in the panel of
+// All phones, without a phone of its own.
+func SettingsDefsKindDesk() string { return In(i18n.Locale()).SettingsDefsKindDesk() }
+
+// SettingsDefsKindDesk says "Desk"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the kind of Automan's own definition
+// that works with the person's files, datasets and tasks in the panel of
+// All phones, without a phone of its own.
+func (msgs Messages) SettingsDefsKindDesk() string {
+	return Catalog.Format(msgs.locale, "settingsDefsKindDesk", nil)
+}
+
+// JobsNotRead says "Not read"
+// in the language the app shows.
+//
+// A task's page, the pane of the AI that plans a goal over the phones: the
+// label over the person's messages it had not read when it stopped, which
+// come back here.
+func JobsNotRead() string { return In(i18n.Locale()).JobsNotRead() }
+
+// JobsNotRead says "Not read"
+// in the language of msgs.
+//
+// A task's page, the pane of the AI that plans a goal over the phones: the
+// label over the person's messages it had not read when it stopped, which
+// come back here.
+func (msgs Messages) JobsNotRead() string {
+	return Catalog.Format(msgs.locale, "jobsNotRead", nil)
+}
+
+// DeskLabel says "Automan"
+// in the language the app shows.
+//
+// The accessibility label of the right panel of All phones: the
+// conversation with Automan about the person's files, datasets and phones.
+func DeskLabel() string { return In(i18n.Locale()).DeskLabel() }
+
+// DeskLabel says "Automan"
+// in the language of msgs.
+//
+// The accessibility label of the right panel of All phones: the
+// conversation with Automan about the person's files, datasets and phones.
+func (msgs Messages) DeskLabel() string {
+	return Catalog.Format(msgs.locale, "deskLabel", nil)
+}
+
+// DeskHistory says "Automan's conversations"
+// in the language the app shows.
+//
+// All phones' right panel: the tooltip of the head's button that lists the
+// conversations with Automan, and the title of that list.
+func DeskHistory() string { return In(i18n.Locale()).DeskHistory() }
+
+// DeskHistory says "Automan's conversations"
+// in the language of msgs.
+//
+// All phones' right panel: the tooltip of the head's button that lists the
+// conversations with Automan, and the title of that list.
+func (msgs Messages) DeskHistory() string {
+	return Catalog.Format(msgs.locale, "deskHistory", nil)
+}
+
+// DeskNoHistory says "No conversations yet"
+// in the language the app shows.
+//
+// All phones' right panel: the list of conversations with Automan when
+// there is none.
+func DeskNoHistory() string { return In(i18n.Locale()).DeskNoHistory() }
+
+// DeskNoHistory says "No conversations yet"
+// in the language of msgs.
+//
+// All phones' right panel: the list of conversations with Automan when
+// there is none.
+func (msgs Messages) DeskNoHistory() string {
+	return Catalog.Format(msgs.locale, "deskNoHistory", nil)
+}
+
+// DeskEmpty says "Ask Automan about your files, datasets and phones"
+// in the language the app shows.
+//
+// All phones' right panel before a conversation with Automan starts.
+func DeskEmpty() string { return In(i18n.Locale()).DeskEmpty() }
+
+// DeskEmpty says "Ask Automan about your files, datasets and phones"
+// in the language of msgs.
+//
+// All phones' right panel before a conversation with Automan starts.
+func (msgs Messages) DeskEmpty() string {
+	return Catalog.Format(msgs.locale, "deskEmpty", nil)
+}
+
+// DeskPlaceholder says "Ask Automan…"
+// in the language the app shows.
+//
+// All phones' right panel: the placeholder of the box that starts a
+// conversation with Automan.
+func DeskPlaceholder() string { return In(i18n.Locale()).DeskPlaceholder() }
+
+// DeskPlaceholder says "Ask Automan…"
+// in the language of msgs.
+//
+// All phones' right panel: the placeholder of the box that starts a
+// conversation with Automan.
+func (msgs Messages) DeskPlaceholder() string {
+	return Catalog.Format(msgs.locale, "deskPlaceholder", nil)
+}
+
+// DeskStep says "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote…"
+// in the language the app shows.
+//
+// All phones' right panel, an opened run of Automan's: one of its steps.
+// tool is the tool it used (its name, which selects the words), what is the
+// file, dataset, phone, task or words it was about, which may be empty for
+// the steps that do not show it.
+func DeskStep(tool string, what string) string { return In(i18n.Locale()).DeskStep(tool, what) }
+
+// DeskStep says "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote…"
+// in the language of msgs.
+//
+// All phones' right panel, an opened run of Automan's: one of its steps.
+// tool is the tool it used (its name, which selects the words), what is the
+// file, dataset, phone, task or words it was about, which may be empty for
+// the steps that do not show it.
+func (msgs Messages) DeskStep(tool string, what string) string {
+	return Catalog.Format(msgs.locale, "deskStep", map[string]any{"tool": tool, "what": what})
+}
+
+// DeskTaskOn says "Task on {phone}"
+// in the language the app shows.
+//
+// All phones' right panel: the accessibility label of the card of a task
+// Automan started on a phone, which opens it.
+func DeskTaskOn(phone string) string { return In(i18n.Locale()).DeskTaskOn(phone) }
+
+// DeskTaskOn says "Task on {phone}"
+// in the language of msgs.
+//
+// All phones' right panel: the accessibility label of the card of a task
+// Automan started on a phone, which opens it.
+func (msgs Messages) DeskTaskOn(phone string) string {
+	return Catalog.Format(msgs.locale, "deskTaskOn", map[string]any{"phone": phone})
+}
+
+// DeskJobGone says "This batch task is gone"
+// in the language the app shows.
+//
+// All phones' right panel: where the card of a task on several phones that
+// Automan proposed was, once that task was deleted.
+func DeskJobGone() string { return In(i18n.Locale()).DeskJobGone() }
+
+// DeskJobGone says "This batch task is gone"
+// in the language of msgs.
+//
+// All phones' right panel: where the card of a task on several phones that
+// Automan proposed was, once that task was deleted.
+func (msgs Messages) DeskJobGone() string {
+	return Catalog.Format(msgs.locale, "deskJobGone", nil)
+}
+
+// DeskPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// in the language the app shows.
+//
+// All phones' right panel: the chip on the box of text pasted into it that
+// is too long to send as words, which goes as a file.
+func DeskPasted(count int) string { return In(i18n.Locale()).DeskPasted(count) }
+
+// DeskPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// in the language of msgs.
+//
+// All phones' right panel: the chip on the box of text pasted into it that
+// is too long to send as words, which goes as a file.
+func (msgs Messages) DeskPasted(count int) string {
+	return Catalog.Format(msgs.locale, "deskPasted", map[string]any{"count": count})
+}
+
+// DeskFiles says "Files"
+// in the language the app shows.
+//
+// All phones' right panel: the row of the box's paper clip menu that
+// attaches files of any kind, and the title of the window that picks them.
+func DeskFiles() string { return In(i18n.Locale()).DeskFiles() }
+
+// DeskFiles says "Files"
+// in the language of msgs.
+//
+// All phones' right panel: the row of the box's paper clip menu that
+// attaches files of any kind, and the title of the window that picks them.
+func (msgs Messages) DeskFiles() string {
+	return Catalog.Format(msgs.locale, "deskFiles", nil)
+}
+
+// DeskFilesUpTo says "Up to {mb} MB each"
+// in the language the app shows.
+//
+// All phones' right panel: the line under Files in the box's paper clip
+// menu.
+func DeskFilesUpTo(mb int) string { return In(i18n.Locale()).DeskFilesUpTo(mb) }
+
+// DeskFilesUpTo says "Up to {mb} MB each"
+// in the language of msgs.
+//
+// All phones' right panel: the line under Files in the box's paper clip
+// menu.
+func (msgs Messages) DeskFilesUpTo(mb int) string {
+	return Catalog.Format(msgs.locale, "deskFilesUpTo", map[string]any{"mb": mb})
+}
+
+// DeskFileBad says "“{name}” is not a file of {mb} MB or less"
+// in the language the app shows.
+//
+// All phones' right panel: why a file dropped on the box or picked was not
+// attached.
+func DeskFileBad(name string, mb int) string { return In(i18n.Locale()).DeskFileBad(name, mb) }
+
+// DeskFileBad says "“{name}” is not a file of {mb} MB or less"
+// in the language of msgs.
+//
+// All phones' right panel: why a file dropped on the box or picked was not
+// attached.
+func (msgs Messages) DeskFileBad(name string, mb int) string {
+	return Catalog.Format(msgs.locale, "deskFileBad", map[string]any{"name": name, "mb": mb})
+}
+
+// DeskFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// in the language the app shows.
+//
+// All phones' right panel: why no more files were attached to the message.
+func DeskFilesMax(count int) string { return In(i18n.Locale()).DeskFilesMax(count) }
+
+// DeskFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// in the language of msgs.
+//
+// All phones' right panel: why no more files were attached to the message.
+func (msgs Messages) DeskFilesMax(count int) string {
+	return Catalog.Format(msgs.locale, "deskFilesMax", map[string]any{"count": count})
+}
+
+// DeskFilesDefault says "Look at the attached files."
+// in the language the app shows.
+//
+// All phones' right panel: the words a message to Automan goes with when
+// the person attached files and wrote nothing.
+func DeskFilesDefault() string { return In(i18n.Locale()).DeskFilesDefault() }
+
+// DeskFilesDefault says "Look at the attached files."
+// in the language of msgs.
+//
+// All phones' right panel: the words a message to Automan goes with when
+// the person attached files and wrote nothing.
+func (msgs Messages) DeskFilesDefault() string {
+	return Catalog.Format(msgs.locale, "deskFilesDefault", nil)
+}
+
+// WallSelectAll says "Select all"
+// in the language the app shows.
+//
+// All phones: the button of the toolbar over the wall, while phones are
+// selected, that selects every phone the wall shows.
+func WallSelectAll() string { return In(i18n.Locale()).WallSelectAll() }
+
+// WallSelectAll says "Select all"
+// in the language of msgs.
+//
+// All phones: the button of the toolbar over the wall, while phones are
+// selected, that selects every phone the wall shows.
+func (msgs Messages) WallSelectAll() string {
+	return Catalog.Format(msgs.locale, "wallSelectAll", nil)
 }

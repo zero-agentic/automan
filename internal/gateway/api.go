@@ -277,6 +277,11 @@ type NeedView struct {
 	// approvals of actions: the same job, rule, tool and title. Empty for
 	// every other approval, which is answered on its own.
 	Merge string `json:",omitempty"`
+	// Diff is, on a desk question (Approval is approval.KindDesk), the
+	// change a file tool would make, as a unified diff; Detail names the
+	// file. A desk question has no phone (DeviceID is empty), its TaskID is
+	// the conversation's id, and it takes AllowOnce or Deny.
+	Diff string `json:",omitempty"`
 }
 
 // Decision answers an approval.

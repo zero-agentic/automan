@@ -39,7 +39,7 @@ func near(a, b float32) bool { return math.Abs(float64(a-b)) < 0.5 }
 
 // TestAllPhonesGrid: the tiles of All phones sit in columns, the last
 // row's from the first column on, and the columns are centered in the
-// room right of the sidebar, at any window width. The
+// room between the sidebar and the right panel, at any window width. The
 // window is tall enough to show them all: Find gives what shows.
 func TestAllPhonesGrid(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
@@ -55,7 +55,7 @@ func TestAllPhonesGrid(t *testing.T) {
 				cols++
 			}
 		}
-		want := map[int]int{1040: 3, 1280: 4, 1500: 5, 1920: 7}[w]
+		want := map[int]int{1040: 1, 1280: 2, 1500: 4, 1920: 5}[w]
 		if cols != want {
 			t.Errorf("width %d: %d columns, want %d", w, cols, want)
 		}
@@ -93,11 +93,11 @@ func TestAllPhonesGrid(t *testing.T) {
 }
 
 // centered checks that the tiles from first to last, a row, are centered
-// right of the sidebar of a window w wide.
+// between the sidebar and the right panel of a window w wide.
 func centered(t *testing.T, w int, first, last mg.Rect) {
 	t.Helper()
 	left := first.X - sidebarWidth
-	right := float32(w) - (last.X + last.W)
+	right := float32(w) - rightPanelWidth - (last.X + last.W)
 	if math.Abs(float64(left-right)) > 1 {
 		t.Errorf("width %d: %v to the left of the tiles, %v to the right", w, left, right)
 	}
@@ -110,7 +110,7 @@ func TestAllPhonesScrolls(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 820) // three columns, the third row out of view
+	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
 	line := locales.PhoneConnected(6) + " · " + locales.PhoneOfflineCount(2)
 	head, ok := tt.Find(line)
@@ -145,7 +145,7 @@ func TestAllPhonesScrolls(t *testing.T) {
 
 	// Tab reaches the last tile, and brings it into view.
 	ta.selectPhone(allPhones)
-	tt = mg.NewTester(ta.view, 1040, 820)
+	tt = mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
 	for i := 0; i < 80 && !tt.Focused(last); i++ {
 		tt.Key(0, mg.KeyTab)
@@ -225,7 +225,7 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	ta.app.videoErr = nil
 	t.Cleanup(ta.closeMirrors)
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 820) // three columns, the third row out of view
+	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
 
 	// The first row plays; iPhone 15 Pro's tile, in the third, does not

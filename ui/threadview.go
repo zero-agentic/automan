@@ -49,7 +49,7 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 			a.threadEmpty(c, d)
 		}
 		for _, it := range items {
-			a.threadItem(c.Key(key+"/"+it.ID), d, th, it)
+			a.threadItem(c.Key(key+"/"+it.ID), pp, &d, th, it)
 		}
 	})
 }
@@ -80,7 +80,9 @@ func (a *app) receiptsOf(th thread) []receipt {
 	return out
 }
 
-func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
+// threadItem is an item of a thread in panel pp, on phone d (nil for the
+// desk's).
+func (a *app) threadItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th thread, it item) {
 	switch it.Kind {
 	case itemDay:
 		daySeparator(c, it.At)
@@ -89,13 +91,15 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 	case itemAgent:
 		agentBubble(c, it)
 	case itemRun:
-		a.runItem(c, d, th, it)
+		a.runItem(c, pp, d, th, it)
 	case itemReply:
 		a.replyItem(c, th, it)
 	case itemMemory:
 		a.memoryCard(c, *th.conv)
 	case itemReceipt:
 		a.receiptItem(c, d, *it.Receipt)
+	case itemCard:
+		a.cardItem(c, pp, th, *it.Card)
 	case itemModel:
 		a.modelSwitched(c, *it.Switch)
 	case itemCompaction:
@@ -254,13 +258,20 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 	}
 }
 
-// messageChips say what went with a message: how many pictures, and a
-// question about the screen.
+// messageChips say what went with a message: the phones selected and the
+// files attached to the desk's, how many pictures, and a question about
+// the screen.
 func messageChips(c *mg.Context, it item) {
-	if it.Pictures == 0 && !it.Screen {
+	if it.Pictures == 0 && !it.Screen && it.Phones == 0 && len(it.Files) == 0 {
 		return
 	}
 	mg.Row(c).Wrap().Gap(sp1).Children(func() {
+		if it.Phones > 0 {
+			threadChip(c, icGrid, locales.WallSelected(it.Phones), true)
+		}
+		for _, f := range it.Files {
+			threadChip(c, icAttach, f, true)
+		}
 		if it.Pictures > 0 {
 			threadChip(c, icPicture, locales.AskPictures(it.Pictures), true)
 		}
@@ -309,7 +320,10 @@ type runState struct {
 func (a *app) runStateOf(c *mg.Context, th thread, it item) runState {
 	p := pal(c)
 	if it.Live {
-		if th.task == nil {
+		switch {
+		case th.task == nil && th.conv != nil && th.conv.Waiting != "":
+			return runState{word: locales.TasksStatusWaiting(), col: p.amberDot, live: true}
+		case th.task == nil:
 			return runState{word: locales.TasksStatusWorking(), col: p.green, spin: true, live: true}
 		}
 		word, col, working := a.taskStatus(c, *th.task)
@@ -369,9 +383,8 @@ func runMeta(th thread, it item, now time.Time) string {
 
 // runItem is a run of the model: a line with its state, which opens on its
 // steps. While it runs, the folded line shows the step it is on.
-func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
+func (a *app) runItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th thread, it item) {
 	p := pal(c)
-	pp := a.right.phone(d.Info.ID)
 	key := th.ref.key() + "/" + it.ID
 	open := pp.open[key]
 	rs := a.runStateOf(c, th, it)
@@ -418,6 +431,8 @@ func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
 		if !open && rs.live {
 			if line, ok := a.liveLine(th.conv); ok {
 				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+			} else if n := len(it.Desk); n > 0 {
+				mg.Text(c, a.deskStepText(it.Desk[n-1])).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
 			} else if len(run.Steps) > 0 {
 				text, _, kind := stepDisplay(run, len(run.Steps)-1)
 				tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
@@ -430,7 +445,11 @@ func (a *app) runItem(c *mg.Context, d gateway.DeviceView, th thread, it item) {
 			compactFailed(c)
 		}
 		if open {
-			a.runBody(c, d, th, it, run, agent, key)
+			if d == nil {
+				a.deskRunBody(c, pp, th, it, key)
+			} else {
+				a.runBody(c, pp, *d, th, it, run, agent, key)
+			}
 		}
 	})
 }
@@ -451,9 +470,8 @@ func runTask(th thread, it item) gateway.TaskView {
 
 // runBody is an opened run: who ran it where and for how long, why it is
 // read only, its steps, and in Developer mode the switch to its tool calls.
-func (a *app) runBody(c *mg.Context, d gateway.DeviceView, th thread, it item, run gateway.TaskView, agent, key string) {
+func (a *app) runBody(c *mg.Context, pp *phonePanel, d gateway.DeviceView, th thread, it item, run gateway.TaskView, agent, key string) {
 	p := pal(c)
-	pp := a.right.phone(d.Info.ID)
 	mg.Column(c).Gap(sp1).Margin(sp1, 0, 0, 6).Padding(0, 0, 0, 13).BorderWidth(0, 0, 0, 1.5).BorderColor(p.line2).Children(func() {
 		meta := []string{agent}
 		if run.Mode == policy.ModeReadOnly {
@@ -575,10 +593,10 @@ func (a *app) copyButton(c *mg.Context, key, text string) {
 
 // receiptItem is the person's answer to a need of the task, as the
 // floating panel confirms it for a moment; another phone's says which.
-func (a *app) receiptItem(c *mg.Context, d gateway.DeviceView, r receipt) {
+func (a *app) receiptItem(c *mg.Context, d *gateway.DeviceView, r receipt) {
 	p := pal(c)
 	title, detail, yes := answerWords(r.Need, r.D, r.Note)
-	if r.Need.DeviceID != "" && r.Need.DeviceID != d.Info.ID {
+	if r.Need.DeviceID != "" && (d == nil || r.Need.DeviceID != d.Info.ID) {
 		detail = nonEmpty(r.Need.DeviceName, r.Need.DeviceID) + " · " + detail
 	}
 	ic, col := icCheck, p.green

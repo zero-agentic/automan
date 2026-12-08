@@ -37,6 +37,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
@@ -120,6 +121,16 @@ type Options struct {
 	// answer, by the task's id (gateway.Gateway.Unanswered): an unattended
 	// row that ends on one is held for the person. Nil reports none.
 	Unanswered func(taskID string) (Unanswered, bool)
+	// Ask asks the person a question of a conversation, with no phone
+	// (gateway.Gateway.AskDesk): its extensions' Confirm. Nil asks nobody,
+	// and the extensions have no UI.
+	Ask func(ctx context.Context, r approval.Request) (approval.Outcome, error)
+	// OwnDirs are Automan's own folders (its data and config), which the
+	// file tools never write into, but for a desk conversation's own folder.
+	OwnDirs []string
+	// DeskDir is the folder of the desk conversations' folders, where their
+	// file tools work (<data>/desk); empty keeps no desk.
+	DeskDir string
 }
 
 // Unanswered is an approval nobody answered in time, as the gateway
@@ -141,6 +152,8 @@ type Phones interface {
 	// SetJobs sets who answers for the rows of jobs: their grants and the
 	// values to cover. Nil sets none.
 	SetJobs(gateway.Jobs)
+	// Groups are the person's groups of phones.
+	Groups() []gateway.GroupView
 }
 
 var _ Phones = (*gateway.Gateway)(nil)

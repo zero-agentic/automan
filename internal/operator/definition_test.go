@@ -120,7 +120,9 @@ skills: []
 // alone.
 func TestDefinitionsList(t *testing.T) {
 	dir := t.TempDir()
-	good := func(name string) string { return defText("name: "+name+"\ndescription: d\nextensions: [phone]\n", "Be brief.") }
+	good := func(name string) string {
+		return defText("name: "+name+"\ndescription: d\nextensions: [phone]\n", "Be brief.")
+	}
 	writeFile(t, dir, "zebra.md", good("zebra"))
 	writeFile(t, dir, "apple.md", good("apple"))
 	writeFile(t, dir, "bad.md", defText("name: bad\ndescription: d\nrules: off\n", "Be brief."))
@@ -136,7 +138,7 @@ func TestDefinitionsList(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name)
 	}
-	if strings.Join(names, " ") != "operator orchestrator apple zebra" || !defs[0].Builtin || !defs[1].Builtin || defs[2].Builtin || defs[2].Path != filepath.Join(dir, "apple.md") {
+	if strings.Join(names, " ") != "operator orchestrator desk apple zebra" || !defs[0].Builtin || !defs[2].Builtin || defs[3].Builtin || defs[3].Path != filepath.Join(dir, "apple.md") {
 		t.Errorf("definitions %v: %+v", names, defs)
 	}
 	got := map[string]string{}
@@ -150,7 +152,7 @@ func TestDefinitionsList(t *testing.T) {
 	// No folder, or none yet: the built-ins, and nothing to report.
 	for _, d := range []string{"", filepath.Join(dir, "none")} {
 		defs, problems := OpenDefinitions(d).List()
-		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != orchestratorName || len(problems) != 0 {
+		if len(defs) != 3 || defs[0].Name != operatorName || defs[1].Name != orchestratorName || defs[2].Name != deskName || len(problems) != 0 {
 			t.Errorf("%q: %v, %v", d, defs, problems)
 		}
 	}
@@ -702,7 +704,7 @@ func TestOrchestratorToolNames(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "mine.md", defText("name: mine\nkind: orchestrator\ndescription: d\n", "Be brief."))
 	defs, problems := OpenDefinitions(dir).List()
-	if len(problems) != 1 || len(defs) != 2 {
+	if len(problems) != 1 || len(defs) != 3 {
 		t.Errorf("%d definitions, problems %v", len(defs), problems)
 	}
 }

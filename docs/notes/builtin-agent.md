@@ -202,7 +202,7 @@ Before notes about an app waited for it, the six notes were 478 characters in ev
 
 ### Where the files live
 
-- `<data>/agents/<name>.md`: an agent definition. The built-ins `operator` and `orchestrator` are embedded (`internal/operator/agents/`) and read-only; the person's file cannot take their names.
+- `<data>/agents/<name>.md`: an agent definition. The built-ins `operator`, `orchestrator` and `desk` are embedded (`internal/operator/agents/`) and read-only; the person's file cannot take their names.
 - `<data>/skills/<name>/SKILL.md`: a skill, a folder in the [Agent Skills](https://agentskills.io) format with the files it names.
 - `<data>/skills/off.json`: a JSON list of the skills switched off. A skill that is off stays in its folder and is not given to a task. A file that cannot be read turns every skill off.
 - Settings › Agents has the tabs Connected, Definitions and Skills. Settings reads both folders again every 2 s, so a file edited by hand shows within 2 s.
@@ -214,13 +214,13 @@ A Markdown file: YAML front matter, then the system prompt. Unknown fields are r
 | Field | Meaning |
 | --- | --- |
 | `name` | 1 to 64 lowercase letters, digits and hyphens, none doubled |
-| `kind` | `operator`, also when left out; `orchestrator` is refused: it is Automan's own |
+| `kind` | `operator`, also when left out; `orchestrator` and `desk` are refused: they are Automan's own |
 | `description` | 1 to 300 characters |
 | `tools` | Patterns with `*` and `?`, and `-name` to take one out, over the MCP server's tools and `remember` |
 | `model` | `provider/model`, a model of Settings › Providers (the definition's form picks one among those that are on); a task whose model is not on ends as Error and says so; empty or `inherit` is the Ask Automan model |
 | `limits` | `inherit`, or `steps` (up to 500), `minutes` (240) and `cost` (US$50); what is left out is the person's own |
 | `skills` | The person's skills it has; left out is all, `[]` is none (the guides stay) |
-| `extensions` | The extensions it runs, in order, of its kind: `phone`, `limits`, `guides`, `notes`, `memory`, `skills`, `finish` for an operator; `orchestrator`, `limits`, `skills`, `finish` for the orchestrator. Required: none is implied, and a definition that names none or an unknown one is refused. Settings' form keeps a definition's own and gives a new one the built-in operator's |
+| `extensions` | The extensions it runs, in order, of its kind: `phone`, `protectedPaths`, `permissionGate`, `limits`, `guides`, `notes`, `memory`, `skills`, `finish` for an operator; `orchestrator`, `limits`, `skills`, `finish` for the orchestrator; `protectedPaths`, `permissionGate`, `limits`, `files`, `datasets`, `tasks`, `skills`, `memory`, `notes` for the desk. Required: none is implied, and a definition that names none or an unknown one is refused. Settings' form keeps a definition's own and gives a new one the built-in operator's |
 
 The body has 1 to 8,000 characters. `{{rules}}` marks where Automan's rules go (once at most; without it they come before the body) and `{{steps}}` is the step limit.
 
@@ -295,6 +295,29 @@ One task over many phones: Every phone, By data (rows of a table) or Planner (Au
 ### Clearing an app's data
 
 `phone_app { action: "clear" }` is public: every agent may call it ([mcp.md](../mcp.md#phone_app)). Android clears the app in place (`pm clear`), the demo phone too; an iPhone uninstalls the app and installs the `.ipa` or `.app` in `paths` again. It asks the person every time, with no Allow for this task and no Always allow, and never for Automan's own apps, system apps, finance apps, password managers or blocked apps. A job's grant answers it in the job's own session, for the app the job installed.
+
+## The desk
+
+Ask Automan without a phone ([agent-tools.md](agent-tools.md) §7–§13): a conversation about the person's files, datasets and tasks on their phones. `internal/operator/desk.go`, `deskcontext.go`, `files.go`, `datasets.go`, `desktasks.go`, `gate.go`, `convui.go`; the definition is `agents/desk.md`, kind `desk`, built-in and read-only, with limits of 60 steps, 30 minutes and US$1.
+
+- **The same conversation.** It runs on the same `AgentSession` and stretch as a phone's, with no device, no gateway task and no `finish`: a turn of text is its reply, which ends the stretch Done with the reply, whole, as its summary. It keeps a transcript (header `meta.desk`) and goes on with `Continue` after a restart, as a phone's that is not continuable never does. The sweep keeps it until the person deletes it.
+- **Its folder** is `<data>/desk/<id>/` (0700), the file tools' `cwd`. Files the person attaches are copied into `files/` (`name (2).ext` when taken), pasted text past `MaxPastedChars` is kept as `files/pasted-<n>.txt`, and what it makes goes in `out/`. Delete takes the folder.
+- **The context of a message** is what the person had selected or open as they wrote it: the phones selected (`Extra.Phones`), the group the wall shows (`Extra.Group`), the files (`Extra.Files`, `Extra.Pasted`) and the dataset open on the Datasets page (`Extra.Dataset`). It is kept in the message's details and composed into the message as a `<context>` block, names made harmless; `selection` in a task tool means its phones. A phone's conversation refuses these fields (`ErrExtra`).
+- **Tools.** pi's `read`, `ls`, `find`, `grep`, `write` and `edit` (`harness/tools`); the dataset tools (`dataset_list`, `_read`, `_preview`, `_import`, `_create`, `_update`, `_columns`, `_delete`, `_export`), which read a file by reference and show the model a sample of 10 rows, never its rows in bulk; the task tools (`phones_list`, `task_run`, `task_status`, `task_wait`, `job_propose`, `job_status`, `job_wait`, `job_control`, `job_stop`, `job_continue`, `job_write_back`); `skill` and `remember`.
+- **Permissions.** `protectedPaths` refuses writes into shell startup files, `~/.ssh`, `~/Library/LaunchAgents`, the Windows Startup folder and Automan's own folders (but the desk's), in every mode. `permissionGate` asks the person through `Confirm` by `policy.ToolVerdict`: in Read only only the tools that read are offered; in Rules and Auto a call that may overwrite or delete (a file outside its folder, with the diff; a dataset; a batch task's rows) asks; Full access asks nothing. A task or batch task it starts runs in its mode or a stricter one (`refused` otherwise), its mode when none is named.
+- **Work on phones.** `task_run` starts one conversation on one idle phone, or a locked one with nothing on it (`phoneView.locked`), with `Runner.Start`, as the person would, with the desk's model and the limits the person gave the desk (`taskState.TaskLimits`). `job_propose` saves a batch task as `JobProposed`; only the person starts it (`ConfirmJob`). The `tasks` extension appends a custom entry to the desk's transcript for each task it starts (`task_started`) and batch task it proposes (`job_proposed`), which the model never reads; `task_status` and `job_status` without an id list the newest 20 of them that still exist, read from the transcript, so they survive a restart. Waits (`task_wait`, `job_wait`, at most 600 s) end when the task ends or comes to need the person, or when a message of the person's waits to be read, and count as `Status.Waited`.
+- **Asking the person.** The operator's `UIContext` (`convUI`) asks `Confirm`'s question through `Options.Ask`, the gateway's `AskDesk`: an approval of kind `desk` bound to the conversation (`TaskID` is its id, no device), with `Diff`, decided Allow once or Deny, 5 minutes before it denies. Its time counts as waited. Select, Input and Editor come back dismissed. A watched phone conversation asks the same way; a row of a batch task and an unattended schedule have no UI, and the gate refuses what would ask.
+
+### The API the panel uses
+
+- **Start**: `Runner.Start(Config{…, Agent: "desk"}, Request{Task, Mode, Skills, Extra})`, with no `Device`. It returns the id at once; `ErrNoTask` without a desk folder (`Options.DeskDir`) or with a device, `ErrExtra` for a screen, shared text or attachments past their limits (`MaxFiles` files of `MaxFileBytes`).
+- **Go on**: `Continue`, `Steer`, `FollowUp`, `ClearQueue` and `TakeReturned`, with the same `Extra`; `Open` first after a restart (`ErrNotLoaded`). A message needs words or quotes (`ErrEmpty`), checked before a file is copied.
+- **Stop and delete**: `StopDesk(id)`, `Delete(id)`.
+- **List and follow**: `Desks()`, newest first; `Conversation(id)` and `Peek(id)`, where `Status.Desk` is set, `Status.Log` has the person's messages (their words whole, with `Files` and `Phones` from their context) and each call (`Tool`, `Intent` the file, dataset, phone, task or batch task it names, `Status` `done` or the error's code, `Note` the words before it, whole; `Task` and `Job` what `task_run` started and `job_propose` proposed), also when read back from the transcript, and each stretch's `Summary` is the reply.
+- **Mode**: `SetMode(id, mode)`; the next request gets the new mode's note and tools.
+- **Questions**: `Gateway.Needs()` lists them with `Approval: "desk"`, `TaskID` the conversation's id, `Detail` the file or the dataset and `Diff` the change; `Decide(id, AllowOnce|Deny, "")`.
+- **Batch tasks it proposed**: the result of `job_propose` carries `JobCard{Job}` as its details; Start is `ConfirmJob`, Discard `StopJob`.
+- **Targets**: `Runner.TargetOf(selected, group)`, the phones Send task and `selection` go to: the selection, else the group, else the idle phones.
 
 ## Limits
 

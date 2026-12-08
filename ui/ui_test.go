@@ -238,12 +238,19 @@ func TestThreePhonesAndAllPhones(t *testing.T) {
 	if !hasText(tt, "Galaxy S25 is offline") || !hasText(tt, "Last seen 2 days ago.") {
 		t.Errorf("offline phone: %q", tt.Texts())
 	}
-	// Back to one phone: All phones goes away.
+	// Back to one phone: All phones stays, with the desk.
 	ta.api.Play(fakeapi.OnePhone)
 	ta.sync()
 	tt.Frame()
-	if hasText(tt, "All phones") || ta.sel != "pixel-9" {
+	if !hasText(tt, "All phones") || ta.sel != "pixel-9" {
 		t.Errorf("one phone: selection %q, texts %q", ta.sel, tt.Texts())
+	}
+	if err := tt.Click("All phones"); err != nil {
+		t.Fatal(err)
+	}
+	ta.sync()
+	if ta.sel != allPhones {
+		t.Errorf("one phone: All phones not kept, selection %q", ta.sel)
 	}
 }
 

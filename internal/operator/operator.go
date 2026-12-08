@@ -92,6 +92,7 @@ func (ru *run) hooks() runtime.Hooks[taskState] {
 		Filed:    ru.filed,
 		Ended:    ru.ended,
 		Redact:   ru.red,
+		Local:    ru.desk(),
 	}
 }
 
@@ -112,15 +113,20 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		if m.Kind == agent.KindSaid && m.From == "" && m.Text() != "" {
 			ru.said = append(ru.said, m.Text())
 		}
+		if c := contextOf(m.Details); m.Kind == agent.KindSaid && c != nil {
+			ru.context = c
+		}
 	}
 	ru.mu.Unlock()
 	s.told = skillsTold(start.Loaded)
 	s.started, s.waited0 = st.Resumed, st.Waited
 	cfg := configOf(st.Config, st.App)
 	s.memory = !cfg.NoMemory && ru.r.opt.Memories != nil
-	sh = runtime.StretchHooks{On: s.on, End: s.end, OnError: ru.extensionError}
+	sh = runtime.StretchHooks{On: s.on, End: s.end, OnError: ru.extensionError, UI: s.uiOf()}
 	defer func() {
-		if err == nil {
+		if err == nil && ru.desk() {
+			sh.Extensions, sh.Prompt = stretchExtensions(ru.exts, s.deskRegistry()), ru.prompt
+		} else if err == nil {
 			sh.Extensions = stretchExtensions(ru.exts, s.registry())
 		}
 	}()
@@ -131,8 +137,30 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 	if err != nil {
 		return sh, err
 	}
-	if def.Kind != KindOperator {
+	switch {
+	case ru.desk() && def.Kind != KindDesk:
+		return sh, fmt.Errorf("agent %s is no desk", def.Name)
+	case !ru.desk() && def.Kind != KindOperator:
 		return sh, fmt.Errorf("agent %s does no task on a phone", def.Name)
+	}
+	if ru.desk() {
+		began := st.App.Skills
+		if rs := ru.restored; rs != nil {
+			began = rs.skills
+		}
+		if s.first {
+			if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
+				return sh, err
+			}
+			c := cfg.runtimeConfig()
+			sh.Config = &c
+		}
+		s.def = def
+		s.deskStretch(def, cfg, began)
+		ru.setting.Lock()
+		ru.renewSkills()
+		ru.setting.Unlock()
+		return sh, nil
 	}
 	s.def = def
 	ru.exts = def.Extensions
@@ -440,6 +468,11 @@ func (s *stretch) on(e agent.Event) {
 		// away: it is told again from the system prompt's.
 		ru.told = ru.prompted
 	case agent.ToolExecutionEnd:
+		if ru.desk() {
+			text := ai.ToolResultMessage{Content: e.Result.Content}.Text()
+			ru.logStep(e.Call, deskStepStatus(e.Result.IsError, text), deskStepIntent(e.Call), deskCardOf(e.Call.Name, text))
+			return
+		}
 		// A phone's call that ran is a step of the task.
 		res, ok := e.Result.Details.(phoneResult)
 		if !ok {
@@ -447,12 +480,16 @@ func (s *stretch) on(e agent.Event) {
 		}
 		// What the call typed is a secret from now on, as in the file.
 		ru.red.hidden(e.Call, map[string]agent.AgentToolResult{e.Call.ID: e.Result})
-		ru.logStep(e.Call, res)
+		intent, _ := e.Call.Arguments["intent"].(string)
+		ru.logStep(e.Call, res.status, intent, deskCard{})
 	case agent.TurnEnd:
 		if e.Err == nil {
 			ru.mu.Lock()
 			ru.note, ru.thinking, ru.answered, ru.first = e.Message.Text(), thinkingOf(e.Message.Content), time.Now(), 0
 			ru.mu.Unlock()
+			if ru.desk() {
+				s.idle = strings.TrimSpace(e.Message.Text())
+			}
 		}
 	}
 }
@@ -468,9 +505,17 @@ func (ru *run) hear(m agent.Message) {
 		ru.said = append(ru.said, m.Text())
 		ru.mu.Unlock()
 	}
-	if m.From != "" {
+	if c := contextOf(m.Details); c != nil {
+		ru.mu.Lock()
+		ru.context = c
+		ru.mu.Unlock()
+	}
+	switch {
+	case ru.desk():
+		// No gateway task keeps the desk's steps.
+	case m.From != "":
 		_ = ru.r.opt.Server.AgentSaid(ru.req.Device, m.From, m.Text())
-	} else {
+	default:
 		_ = ru.r.opt.Server.PersonSaidWith(ru.req.Device, gateway.Said{Text: m.Text(), Quotes: m.Quotes, Pictures: len(m.Images()),
 			Screen: asksScreen(m.Details)})
 	}
@@ -527,8 +572,8 @@ func (s *stretch) screenNote(ctx context.Context) []agent.Message {
 // meta is Automan's part of the file's header.
 func (ru *run) meta() json.RawMessage {
 	st := ru.s.Status()
-	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
-		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images)}
+	m := meta{Desk: st.App.Desk, Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
+		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images), TaskLimits: st.App.TaskLimits}
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
 	}
@@ -559,6 +604,10 @@ func (ru *run) filed(b session.Brief) {
 // ended shows the end of a stretch, and lets go of the phone and of what no
 // longer needs holding.
 func (ru *run) ended(show func()) {
+	if ru.desk() {
+		ru.deskEnded(show)
+		return
+	}
 	r := ru.r
 	r.mu.Lock()
 	show()

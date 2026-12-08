@@ -33,6 +33,13 @@ func TestBuildSystemPrompt(t *testing.T) {
 			t.Errorf("default:\n%s\ncustom:\n%s", def, custom)
 		}
 	})
+	t.Run("own preamble", func(t *testing.T) {
+		p := build(t, extensions.BuildSystemPromptOptions{Preamble: "You are Desk.", SelectedTools: []string{"read"},
+			ToolSnippets: map[string]string{"read": "Read file contents"}, Cwd: "/tmp"})
+		if !strings.HasPrefix(p, "You are Desk.\n\n<tools>\n- read: Read file contents") || !strings.Contains(p, "<rules>") {
+			t.Errorf("prompt:\n%s", p)
+		}
+	})
 	t.Run("forced", func(t *testing.T) {
 		exact := "exact"
 		if p := build(t, extensions.BuildSystemPromptOptions{ForceSystemPrompt: &exact, Cwd: "/tmp"}); p != "exact" {

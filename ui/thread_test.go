@@ -90,6 +90,24 @@ func TestBuildThread(t *testing.T) {
 			},
 		},
 		{
+			name: "the desk's: its messages from its log, the first opening it, its calls in its run and their cards after it",
+			in: threadInput{
+				Conv: &operator.Status{Desk: true, Task: "Check stores", Started: at(0), Stretches: []runtime.Stretch{
+					{Started: at(0), Ended: at(50), Opening: "Check stores", End: runtime.Done, Summary: "Proposed."},
+				}, Log: []operator.Step{
+					{At: at(0), Tool: gateway.PersonStep, Note: "Check stores"},
+					{At: at(10), Tool: "read", Status: "done"},
+					{At: at(20), Tool: "job_propose", Status: "done", Job: "j1"},
+					{At: at(30), Tool: "task_run", Status: "done", Task: "c2"},
+				}},
+				Now: at(60),
+			},
+			want: want{
+				ids:   []string{"m:l" + itoa(at(0).UnixNano()), "run:0", "card:j1", "card:c2", "reply:0"},
+				steps: map[string]int{"run:0": 0},
+			},
+		},
+		{
 			name: "a conversation of an earlier day starts with its day, and a new day gets one",
 			in: threadInput{
 				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: []runtime.Stretch{

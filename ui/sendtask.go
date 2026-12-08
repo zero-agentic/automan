@@ -15,7 +15,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -102,6 +101,10 @@ type sendForm struct {
 	plan     jobPlan
 	err      string
 
+	// replaces is the proposed batch task the form was opened to edit,
+	// which a task started from it discards.
+	replaces string
+
 	pop    string // the composer's open popover
 	save   nameForm
 	tpls   bool // the list of templates shows
@@ -119,7 +122,7 @@ type pasteForm struct {
 
 // openSend shows Send task's page, as it is.
 func (a *app) openSend() {
-	if len(a.devices) >= 2 {
+	if len(a.devices) > 0 {
 		a.selectPhone(allPhones)
 	}
 	a.page, a.compose.page = pagePhones, true
@@ -135,33 +138,12 @@ func (a *app) resetSend() {
 	a.agents.forget(sendKey)
 }
 
-// sendTarget is the phones a task goes to: the wall's selection, else the
-// group it shows, else the idle phones.
-func sendTarget(sel []string, group string, devices []gateway.DeviceView, busy func(id string) bool) operator.Target {
-	switch {
-	case len(sel) > 0:
-		return operator.Target{Phones: slices.Clone(sel)}
-	case group != "":
-		return operator.Target{Group: group}
-	}
-	var idle []string
-	for _, d := range devices {
-		if wallStatus(d) == wallIdle && !busy(d.Info.ID) {
-			idle = append(idle, d.Info.ID)
-		}
-	}
-	return operator.Target{Phones: idle}
-}
-
 // target is the phones the form's task goes to now.
 func (a *app) target() operator.Target {
 	if f := &a.compose; f.tpl != nil && slices.Equal(a.grid.sel, f.tplSel) && a.grid.group == f.tplGroup {
 		return operator.Target{Phones: slices.Clone(f.tpl.Phones), Group: f.tpl.Group}
 	}
-	return sendTarget(a.wallSelection(), a.grid.group, a.devices, func(id string) bool {
-		_, ok := a.activeConv(id)
-		return ok
-	})
+	return a.opt.Pilot.TargetOf(a.wallSelection(), a.grid.group)
 }
 
 // targetLabel says where the task goes: the selection, a group, the idle
@@ -315,6 +297,7 @@ func (a *app) startChat(spec operator.JobSpec) {
 		a.sendFailed(err)
 		return
 	}
+	a.dropReplaced()
 	a.resetSend()
 	a.compose.page = false
 	a.pickThread(device, threadRef{Conv: id})
@@ -327,12 +310,21 @@ func (a *app) sendStarted(id string, err error) {
 		a.sendFailed(err)
 		return
 	}
+	a.dropReplaced()
 	a.resetSend()
 	a.compose.page = false
 	a.grid.sel = nil
 	a.page = pageTasks
 	a.openJob(id)
 	a.jobs.read = time.Time{}
+}
+
+// dropReplaced discards the proposed batch task the form edited.
+func (a *app) dropReplaced() {
+	if id := a.compose.replaces; id != "" {
+		a.compose.replaces = ""
+		a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(id); return nil })
+	}
 }
 
 // sendFailed says why the task did not start.
@@ -620,99 +612,6 @@ func (a *app) outputsEditor(c *mg.Context) {
 	})
 }
 
-// --- the composer ---
-
-// sendOn reports whether Send task shows under the wall.
-func (a *app) sendOn() bool { return a.opt.Pilot != nil && a.settings.AskAutoman && a.batch() }
-
-// sendComposer is Send task under the wall: the selection's head
-// (wall.go), the instruction, where it goes, how it splits, its data and
-// outputs, Trial, Expand and Send.
-func (a *app) sendComposer(c *mg.Context) {
-	if !a.sendOn() {
-		return
-	}
-	f := &a.compose
-	p := pal(c)
-	t := a.target()
-	can := strings.TrimSpace(f.text) != "" && f.starting == nil
-	mg.Column(c.Key("send-composer")).Shrink(0).Padding(sp2, gridPad, sp3, gridPad).Gap(6).Children(func() {
-		if f.err != "" {
-			mg.Text(c, f.err).FontSize(fsCaption).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp1)
-		}
-		box := mg.Column(c.Key("send-box")).Label(locales.SendTitle()).Role(mg.RoleGroup).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-		if box.FocusWithin() || f.pop != "" {
-			box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
-		}
-		box.Children(func() {
-			a.selectionHead(c)
-			if f.data != dataNone || len(f.outputs) > 0 {
-				mg.Row(c).Gap(6).Wrap().Padding(sp1, sp1, 0, sp1).Children(func() {
-					if f.data != dataNone {
-						a.dataChip(c)
-					}
-					if len(f.outputs) > 0 {
-						names := make([]string, len(f.outputs))
-						for i, o := range f.outputs {
-							names[i] = o.Name
-						}
-						tagChip(c, icExport, locales.SendOutputsChip(strings.Join(names, locales.ListSeparator())), true)
-					}
-				})
-			}
-			area := mg.TextArea(c.Key("send-text-"+strconv.Itoa(f.gen)), &f.text).Label(locales.SendInstruction()).Placeholder(locales.SendPlaceholder()).
-				PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).
-				FontSize(fsBody).LineHeight(1.5)
-			mg.Row(c).AlignItems(mg.Center).Gap(2).Margin(6, 0, 0, 0).Children(func() {
-				a.targetChip(c, t)
-				a.splitChip(c)
-				data := toolButton(c, "send-data", icAttach, locales.SendData(), false, false, 0)
-				data.PopoverMenuButton(a.dataMenu)
-				a.variablesButton(c, true)
-				a.outputsButton(c)
-				mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Shrink(0).Children(func() {
-					toggle(c, &f.trial, locales.SendTrial())
-					mg.Text(c, locales.SendTrial()).FontSize(fsSmall).TextColor(p.ink2)
-				})
-				mg.Spacer(c)
-				if toolButton(c, "send-expand", icExpand, locales.SendExpand(), false, false, 0).Clicked() {
-					a.openSend()
-				}
-				if sendButton(c, locales.SendSend(), false, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
-					a.sendTask()
-				}
-			})
-		})
-	})
-	a.pasteSheet(c)
-}
-
-// tagChip is a chip of the box: the data, the outputs.
-func tagChip(c *mg.Context, ic *mg.SVG, text string, accent bool) {
-	p := pal(c)
-	bg, ink := p.bg3, p.ink2
-	if accent {
-		bg, ink = p.accentTint, p.accentInk
-	}
-	mg.Row(c).Gap(5).AlignItems(mg.Center).Padding(3, 8).Radius(rSmall).Background(bg).MinWidth(0).Children(func() {
-		mg.Icon(c, ic).FontSize(iconSmall).TextColor(ink)
-		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwMedium).TextColor(ink).SingleLine().MinWidth(0)
-	})
-}
-
-// dataChip is the data, with what drops it.
-func (a *app) dataChip(c *mg.Context) {
-	p := pal(c)
-	mg.Row(c).Gap(4).AlignItems(mg.Center).Padding(1, 2, 1, 8).Radius(rSmall).Background(p.bg3).MinWidth(0).Children(func() {
-		mg.Icon(c, icDatasets).FontSize(iconSmall).TextColor(p.ink2)
-		mg.Text(c, a.compose.dataName()).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine().MinWidth(0)
-		if iconButton(c, icX, locales.SendNoData(), "", false).Size(20, 20).Clicked() {
-			a.dropData()
-		}
-	})
-}
-
 // targetChip chooses where the task goes: the idle phones, the selection,
 // or a group.
 func (a *app) targetChip(c *mg.Context, t operator.Target) {
@@ -732,7 +631,7 @@ func (a *app) targetChip(c *mg.Context, t operator.Target) {
 	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
 		menuPanel(c, panel).Width(260).Margin(sp2, 0, 0, 0)
 		sel := a.wallSelection()
-		idle := sendTarget(nil, "", a.devices, func(id string) bool { _, ok := a.activeConv(id); return ok })
+		idle := a.opt.Pilot.TargetOf(nil, "")
 		if a.targetOption(c, "idle", locales.SendIdle(len(idle.Phones)), len(sel) == 0 && a.grid.group == "") {
 			a.grid.sel, a.grid.group = nil, ""
 		}
@@ -783,25 +682,6 @@ func distLabel(d operator.Dist) string {
 	return locales.SendEveryPhone()
 }
 
-// splitChip chooses how the task splits over its phones.
-func (a *app) splitChip(c *mg.Context) {
-	f := &a.compose
-	p := pal(c)
-	b := chipButton(c, "send-split", locales.SendSplit(), false).Shrink(0)
-	b.Children(func() {
-		mg.Icon(c, icSliders).FontSize(iconSmall).Shrink(0)
-		mg.Text(c, distLabel(nonDist(f.dist))).FontSize(fsSmall).SingleLine()
-		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-	})
-	b.PopoverMenuButton(func(m *mg.Menu) {
-		for _, d := range sendDists {
-			if m.Item(distLabel(d)).Checked(nonDist(f.dist) == d).Chosen() {
-				a.setDist(d)
-			}
-		}
-	})
-}
-
 // setDist splits the task so; data goes only with By data, so the other
 // splits leave it.
 func (a *app) setDist(d operator.Dist) {
@@ -816,24 +696,6 @@ func nonDist(d operator.Dist) operator.Dist {
 		return operator.DistEach
 	}
 	return d
-}
-
-// outputsButton opens the outputs' editor.
-func (a *app) outputsButton(c *mg.Context) {
-	f := &a.compose
-	b := toolButton(c, "send-outputs", icExport, locales.SendOutputs(), f.pop == "outputs", false, len(f.outputs))
-	if b.Clicked() {
-		f.pop = popToggle(f.pop, "outputs")
-	}
-	open := f.pop == "outputs"
-	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
-		menuPanel(c, panel).Width(440).Padding(sp3).Margin(sp2, 0, 0, 0).Gap(sp2)
-		mg.Text(c, locales.SendOutputs()).FontSize(fsSmall).FontWeight(fwSemibold)
-		a.outputsEditor(c)
-	})
-	if !open && f.pop == "outputs" {
-		f.pop = ""
-	}
 }
 
 // --- the page ---
