@@ -2727,6 +2727,8 @@
   "datasetsImportNoKey": "不匹配",
   "datasetsAppendRows": "追加 {count} 行",
   "wallGroupMenu": "“{group}”选项",
+  "panelShow": "显示右侧面板",
+  "panelHide": "隐藏右侧面板",
   "wallSize": "画面大小",
   "wallSizeSmall": "小",
   "wallSizeMedium": "中",

@@ -72,12 +72,35 @@ func (a *app) phonesPage(c *mg.Context) {
 	// them the window's whole height.
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Children(func() { a.phoneStage(c, name, line, after, held) })
-		if a.sel == allPhones {
+		switch {
+		case a.settings.HidePanel:
+		case a.sel == allPhones:
 			a.deskPanel(c)
-		} else {
+		default:
 			a.rightPanel(c)
 		}
 	})
+}
+
+// panelWidth is the width the panel right of the stage takes.
+func (a *app) panelWidth() float32 {
+	if a.settings.HidePanel {
+		return 0
+	}
+	return rightPanelWidth
+}
+
+// panelToggle is the header's button that hides and shows the panel.
+func (a *app) panelToggle(c *mg.Context) {
+	label := locales.PanelHide()
+	if a.settings.HidePanel {
+		label = locales.PanelShow()
+	}
+	b := button(c.Key("panel-toggle"), "", btnOpt{icon: icPanel, small: true, label: label}).Width(28).Padding(0).Tooltip(label)
+	if b.Clicked() {
+		a.settings.HidePanel = !a.settings.HidePanel
+		a.changed()
+	}
 }
 
 // phoneStage is the phone shown, or all of them, under their header.
@@ -108,7 +131,10 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 		} else if d := a.device(a.sel); d != nil {
 			mg.Spacer(c)
 			a.phoneAbout(c, *d)
+		} else {
+			mg.Spacer(c)
 		}
+		a.panelToggle(c)
 	})
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		if a.sel == allPhones {
@@ -315,7 +341,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// Size the phone to the room the window gives it.
 	w, h := c.Size()
 	availH := h - headerHeight - 2*stagePad - stageGap - dockHeight
-	availW := w - sidebarWidth - rightPanelWidth - 2*stagePad
+	availW := w - sidebarWidth - a.panelWidth() - 2*stagePad
 	if banner.banner() {
 		availH -= a.controlBanner(c, d.Info.ID, banner, min(460, availW)) + stageGap
 	} else if rh := a.helperReminder(c, d, min(reminderWidth, availW), availH-phoneFloor-stageGap); rh > 0 {

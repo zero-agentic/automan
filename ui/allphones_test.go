@@ -379,3 +379,47 @@ func TestAllPhonesScreenshots(t *testing.T) {
 	tt.Frame()
 	shoot("sidebar-many-phones-en", tt)
 }
+
+// TestPanelToggle: the header's button hides the panel right of All phones
+// and of a phone's page, the tiles take its room, and the choice is kept
+// in the settings; the button shows it again.
+func TestPanelToggle(t *testing.T) {
+	ta := newTestApp(t, fakeapi.ManyPhones)
+	ta.sync()
+	ta.selectPhone(allPhones)
+	tt := mg.NewTester(ta.view, 1280, 820)
+	tt.Frame()
+	columns := func() int {
+		rs := tileRects(t, tt)
+		n := 0
+		for _, r := range rs {
+			if near(r.Y, rs[0].Y) {
+				n++
+			}
+		}
+		return n
+	}
+	with := columns()
+	if err := tt.Click(locales.PanelHide()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if _, ok := tt.Find(locales.PanelShow()); !ok || !ta.settings.HidePanel {
+		t.Fatalf("no Show after Hide (setting %v)", ta.settings.HidePanel)
+	}
+	if without := columns(); without <= with {
+		t.Errorf("%d columns without the panel, %d with it", without, with)
+	}
+	ta.selectPhone(ta.devices[0].Info.ID)
+	tt.Frame()
+	if _, ok := tt.Find(locales.PanelShow()); !ok {
+		t.Fatal("a phone's page has no Show")
+	}
+	if err := tt.Click(locales.PanelShow()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if ta.settings.HidePanel {
+		t.Error("Show left the panel hidden")
+	}
+}

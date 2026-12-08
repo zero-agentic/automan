@@ -2727,6 +2727,8 @@
   "datasetsImportNoKey": "なし",
   "datasetsAppendRows": "{count} 行を追加",
   "wallGroupMenu": "「{group}」のオプション",
+  "panelShow": "右側のパネルを表示",
+  "panelHide": "右側のパネルを隠す",
   "wallSize": "画面サイズ",
   "wallSizeSmall": "小",
   "wallSizeMedium": "中",

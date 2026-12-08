@@ -44389,6 +44389,42 @@ func (msgs Messages) WallGroupMenu(group string) string {
 	return Catalog.Format(msgs.locale, "wallGroupMenu", map[string]any{"group": group})
 }
 
+// PanelShow says "Show the right panel"
+// in the language the app shows.
+//
+// The header button of a phone's page and of All phones that shows the
+// panel on the right (the phone's thread, or Automan's desk) again; its
+// label and tooltip.
+func PanelShow() string { return In(i18n.Locale()).PanelShow() }
+
+// PanelShow says "Show the right panel"
+// in the language of msgs.
+//
+// The header button of a phone's page and of All phones that shows the
+// panel on the right (the phone's thread, or Automan's desk) again; its
+// label and tooltip.
+func (msgs Messages) PanelShow() string {
+	return Catalog.Format(msgs.locale, "panelShow", nil)
+}
+
+// PanelHide says "Hide the right panel"
+// in the language the app shows.
+//
+// The header button of a phone's page and of All phones that hides the
+// panel on the right (the phone's thread, or Automan's desk); its label and
+// tooltip.
+func PanelHide() string { return In(i18n.Locale()).PanelHide() }
+
+// PanelHide says "Hide the right panel"
+// in the language of msgs.
+//
+// The header button of a phone's page and of All phones that hides the
+// panel on the right (the phone's thread, or Automan's desk); its label and
+// tooltip.
+func (msgs Messages) PanelHide() string {
+	return Catalog.Format(msgs.locale, "panelHide", nil)
+}
+
 // WallSize says "Tile size"
 // in the language the app shows.
 //

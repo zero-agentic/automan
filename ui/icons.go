@@ -84,6 +84,7 @@ var (
 	icCamera   = mingcute("camera_line")
 	icMonitor  = mingcute("computer_line")
 	icStop     = mingcute("stop_circle_line")
+	icPanel    = mingcute("layout_right_line")
 	icShield   = mingcute("shield_line")
 	icSliders  = mingcute("settings_6_line")
 	icInbox    = mingcute("inbox_line")

@@ -345,6 +345,8 @@ type Settings struct {
 	// and password.
 	ProxyMode string
 	ProxyURL  string `json:",omitempty"`
+	// HidePanel hides the panel right of a phone and of All phones.
+	HidePanel bool
 	// StopADBOnQuit stops, when Automan quits, the adb server that runs the
 	// adb that comes with Automan, unless another program uses it
 	// (adb.Client.StopAutomanADB); not when Automan quits for an update.

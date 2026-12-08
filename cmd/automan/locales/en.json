@@ -16368,6 +16368,14 @@
       }
     }
   },
+  "panelShow": "Show the right panel",
+  "@panelShow": {
+    "description": "The header button of a phone's page and of All phones that shows the panel on the right (the phone's thread, or Automan's desk) again; its label and tooltip."
+  },
+  "panelHide": "Hide the right panel",
+  "@panelHide": {
+    "description": "The header button of a phone's page and of All phones that hides the panel on the right (the phone's thread, or Automan's desk); its label and tooltip."
+  },
   "wallSize": "Tile size",
   "@wallSize": {
     "description": "All phones header: the label of the segmented choice of tile sizes."
