@@ -34,9 +34,10 @@ func stillMirror(ta *testApp, id string, img image.Image) *mirror {
 // phoneBoxes are where the Phone screen draws the phone and its banner.
 type phoneBoxes struct {
 	fig, screen mg.Rect // the phone with its bezel, and its screen
-	text, hand  mg.Rect // the banner's words and Hand back
+	text, hand  mg.Rect // the banner's words and its last button
 	keys        mg.Rect // the Home key under the phone
 	banner      bool
+	words       string // the banner's words
 }
 
 // findPhone finds the Phone screen's parts for the phone named name.
@@ -53,22 +54,27 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 	if b.keys, ok = tt.Find(locales.PhoneKeyHome()); !ok {
 		t.Fatalf("no Home key: %q", tt.Texts())
 	}
-	// The banner's last button, Hand back or Done, not the right panel's.
+	// The banner's last button, not the right panel's.
 	panel, _ := tt.Find(locales.NeedsAndTasksLabel())
 	for _, x := range tt.AccessAll() {
-		if (x.Name == locales.PhoneHandBack() || x.Name == locales.NeedsDone()) && x.Bounds.X+x.Bounds.W <= panel.X {
+		if (x.Name == locales.PhoneTakeOver() || x.Name == locales.PhoneHandBack() || x.Name == locales.NeedsDone()) && x.Bounds.X+x.Bounds.W <= panel.X {
 			b.hand, b.banner = x.Bounds, true
 		}
 	}
+	words := []string{locales.ControlInControl(), locales.ControlNeedsYou(""), locales.DockWorking(""), locales.ControlAnswer("")}
 	for _, x := range tt.AccessAll() {
 		s, r := x.Name, x.Bounds
-		if (strings.HasPrefix(s, locales.ControlInControl()) || strings.Contains(s, strings.TrimSpace(locales.ControlNeedsYou("")))) &&
-			r.X > sidebarWidth && r.X+r.W <= panel.X {
-			b.text = r
+		if r.X <= sidebarWidth || r.X+r.W > panel.X {
+			continue
+		}
+		for _, w := range words {
+			if strings.Contains(s, strings.TrimSpace(w)) {
+				b.text, b.words = r, s
+			}
 		}
 	}
 	if b.banner && b.text.H == 0 {
-		t.Fatalf("Hand back without the banner's words: %q", tt.Texts())
+		t.Fatalf("a button without the banner's words: %q", tt.Texts())
 	}
 	return b
 }
@@ -235,9 +241,9 @@ func TestControlBannerHeight(t *testing.T) {
 }
 
 // TestControlBannerWaitsForTheFinger: a touch on the mirror takes the
-// phone over, and the banner that says so waits for the finger to lift:
-// the mirror stays where it is under the finger, and the touch ends where
-// it started.
+// phone over, and the banner that says so replaces the agent's once the
+// finger lifts: the mirror stays where it is under the finger, and the
+// touch ends where it started.
 func TestControlBannerWaitsForTheFinger(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
@@ -246,16 +252,16 @@ func TestControlBannerWaitsForTheFinger(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
 	before := findPhone(t, tt, "Pixel 9")
-	if before.banner {
-		t.Fatalf("a banner while the agent works: %q", tt.Texts())
+	if !before.banner || strings.HasPrefix(before.words, locales.ControlInControl()) {
+		t.Fatalf("no banner with Take over while the agent works: %q", tt.Texts())
 	}
 	x, y := before.screen.X+before.screen.W/2, before.screen.Y+before.screen.H*0.3
 	tt.Press(x, y)
 	ta.waitFor(t, "the takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
 	tt.Frame()
 	held := findPhone(t, tt, "Pixel 9")
-	if held.banner || held.screen != before.screen {
-		t.Errorf("the finger is down, yet the banner shows (%v) or the mirror moved from %v to %v", held.banner, before.screen, held.screen)
+	if held.words != before.words || held.screen != before.screen {
+		t.Errorf("the finger is down, yet the banner says %q or the mirror moved from %v to %v", held.words, before.screen, held.screen)
 	}
 	tt.Release(x, y)
 	var got []fakeapi.Input
@@ -265,8 +271,8 @@ func TestControlBannerWaitsForTheFinger(t *testing.T) {
 	}
 	tt.Frame()
 	after := findPhone(t, tt, "Pixel 9")
-	if !after.banner || after.screen.H >= before.screen.H {
-		t.Errorf("after the finger lifted: banner %v, the screen %v (was %v)", after.banner, after.screen, before.screen)
+	if !strings.HasPrefix(after.words, locales.ControlInControl()) {
+		t.Errorf("after the finger lifted the banner says %q", after.words)
 	}
 	checkBanner(t, after, 1280, 820)
 	// The mirror the click focused keeps the keyboard as the banner
@@ -291,13 +297,13 @@ func TestControlBannerWaitsForTheFinger(t *testing.T) {
 	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	m.scrolling = true
 	tt.Frame()
-	if b := findPhone(t, tt, "Pixel 9"); !b.banner {
-		t.Error("the banner left during a scroll")
+	if b := findPhone(t, tt, "Pixel 9"); !strings.HasPrefix(b.words, locales.ControlInControl()) {
+		t.Errorf("the banner changed during a scroll: %q", b.words)
 	}
 	m.scrolling = false
 	tt.Frame()
-	if b := findPhone(t, tt, "Pixel 9"); b.banner || b.screen != before.screen {
-		t.Errorf("after the scroll: banner %v, the screen %v (was %v)", b.banner, b.screen, before.screen)
+	if b := findPhone(t, tt, "Pixel 9"); strings.HasPrefix(b.words, locales.ControlInControl()) || b.screen != before.screen {
+		t.Errorf("after the scroll: the banner says %q, the screen %v (was %v)", b.words, b.screen, before.screen)
 	}
 }
 
@@ -466,18 +472,21 @@ func TestControlBannerScreenshots(t *testing.T) {
 				}
 			}
 		}
+		working := newTestApp(t, fakeapi.OnePhone)
+		working.waitFor(t, "the payment approval", func() bool { _, ok := working.approval(); return ok })
 		locked := newTestApp(t, fakeapi.Locked)
 		locked.waitFor(t, "the lock", func() bool { return len(locked.devices) > 0 && locked.isLocked(locked.devices[0]) })
 
 		for _, dark := range []bool{false, true} {
 			shots := []*image.RGBA{
+				render(working, checkout, dark, false),
 				render(takeover, checkout, dark, false),
 				render(handoff, checkout, dark, false),
 				render(locked, pinPad, dark, false),
 				render(locked, pinPad, dark, true),
 			}
 			if lang == "en" {
-				write("takeover-"+theme(dark)+".png", shots[0])
+				write("takeover-"+theme(dark)+".png", shots[1])
 			}
 			// The middle of the Phone screen, around the phone and its
 			// banner, below the header.

@@ -128,11 +128,11 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 		})
 		if a.sel == allPhones {
 			a.wallTools(c)
-		} else if d := a.device(a.sel); d != nil {
-			mg.Spacer(c)
-			a.phoneAbout(c, *d)
 		} else {
 			mg.Spacer(c)
+			if d := a.device(a.sel); d != nil {
+				a.phoneAbout(c, *d)
+			}
 		}
 		a.panelToggle(c)
 	})

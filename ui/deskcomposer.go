@@ -81,9 +81,10 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 	if dr.typedIn != mode {
 		note(locales.ComposerKeysNow(sendKeys(), action), p.accentInk)
 	}
+	menus := a.ask.menuOpen()
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter || a.ask.whenDone {
+	if box.FocusWithin() || menus {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if files := box.DroppedFiles(); files != nil {
@@ -99,7 +100,8 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 		a.contextChips(c, dr)
 		a.composerChips(c, dr)
 		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(locales.AskSteerField()).Placeholder(placeholder).PlaceholderColor(p.hint).
-			Lines(2, 6).MinHeight(0).Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5)
+			MinHeight(0).Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5)
+		a.composerSize(c, area)
 		area.OnPaste(func(text string) bool {
 			if text == "" {
 				return a.pastePicture(dr)
@@ -110,6 +112,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			}
 			return false
 		})
+		enterSends(area, dr)
 		if dr.focus {
 			area.Focus()
 			dr.focus = false
@@ -126,7 +129,6 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			a.skillsButton(c, dr, conv, true)
 			a.reasonButton(c, conv)
 			a.modeButton(c, dr, conv)
-			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
 			laid := a.ask.laid
 			a.ask.laid = a.ask.fit
 			name, need := a.modelChip(c, conv, a.ask.fit > 0)
@@ -136,17 +138,18 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 				a.ask.fit = fit
 				c.AnimationFrame()
 			}
-			can := a.canSend(dr)
-			if sendButton(c, action, false, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
+			running := mode == modeRunning
+			if running && stopControl(c, area, menus) {
+				a.opt.Pilot.StopDesk(th.conv.ID)
+			}
+			switch a.sendControl(c, area, dr.takeEnter(), action, false, a.canSend(dr), running) {
+			case sendNow:
 				a.deskSend(mode, th, dr)
-			}
-			if !can {
-				a.ask.whenDone = false
-			}
-			if mode == modeRunning && can && (a.whenDoneButton(c) || area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter)) {
+			case sendWhenDone:
 				a.queue(th, dr, a.deskExtra(dr), a.opt.Pilot.FollowUp)
 			}
 		})
+		a.composerGrip(c, area)
 	})
 }
 

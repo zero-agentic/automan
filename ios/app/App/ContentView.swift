@@ -296,26 +296,19 @@ struct ContentView: View {
     }
 }
 
-/// A task while it runs: what it does, what it used, what waits for the
-/// person, and Stop.
+/// A task while it runs: what it does, what it used and what waits for
+/// the person. Stop is in the message box.
 struct RunningCard: View {
-    @EnvironmentObject var m: AppModel
     let agent: AgentState
     let waiting: Need?
 
     var body: some View {
         Section {
-            HStack {
-                Label {
-                    Text("Automan is working on it").font(.headline)
-                } icon: {
-                    Image(systemName: "circle.fill").font(.system(size: 10)).foregroundStyle(Color.automanGreen)
-                        .symbolEffect(.pulse, options: .repeating)
-                }
-                Spacer()
-                Button(role: .destructive) { Task { await m.stop() } } label: { Text("Stop") }
-                    .buttonStyle(.bordered)
-                    .tint(.red)
+            Label {
+                Text("Automan is working on it").font(.headline)
+            } icon: {
+                Image(systemName: "circle.fill").font(.system(size: 10)).foregroundStyle(Color.automanGreen)
+                    .symbolEffect(.pulse, options: .repeating)
             }
             VStack(alignment: .leading, spacing: 6) {
                 Text(agent.task).font(.body)

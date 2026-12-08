@@ -1582,15 +1582,29 @@
   },
   "askSend": "Send now",
   "@askSend": {
-    "description": "Ask Automan while its task runs: the name and tooltip of the box's send button, which Automan reads with its next request (after the step in flight); also the label of such a message as it waits above the box. In a job's page, the button that tells the orchestrator."
+    "description": "Ask Automan while its task runs: the name of the box's send button, which Automan reads with its next request (after the step in flight), and the first item of its menu; also the label of such a message as it waits above the box. In a job's page, the button that tells the orchestrator."
   },
   "askSendWhenDone": "Send when done",
   "@askSendWhenDone": {
-    "description": "Ask Automan while its task runs: the item of the send button's menu that queues the message until Automan would stop (no steps left and nothing sent now); also the label of such a message as it waits above the box."
+    "description": "Ask Automan while its task runs: the second item of the send button's menu (opened by a right-click on it), which queues the message until Automan would stop (no steps left and nothing sent now); also the label of such a message as it waits above the box."
   },
   "askSendMore": "More ways to send",
   "@askSendMore": {
-    "description": "Ask Automan while its task runs: the tooltip of the small button beside Send now, which opens a menu with Send when done."
+    "description": "Ask Automan while its task runs: the name of the send button's menu, which a right-click on it opens, with Send now and Send when done."
+  },
+  "askSendMoreTip": "{action}  {keys} (right-click for more)",
+  "@askSendMoreTip": {
+    "description": "Ask Automan while its task runs: the tooltip of the box's send button, whose right-click opens a menu with Send now and Send when done. action is the button's name (askSend), keys its keys.",
+    "placeholders": {
+      "action": {
+        "type": "String",
+        "example": "Send now"
+      },
+      "keys": {
+        "type": "String",
+        "example": "↩"
+      }
+    }
   },
   "askQueued": "Messages waiting for Automan",
   "@askQueued": {
@@ -15070,7 +15084,7 @@
   },
   "dockWorking": "{agent} is working",
   "@dockWorking": {
-    "description": "Right panel, the bar above the box while a task runs on the phone.",
+    "description": "A phone's state while a task runs on it, in the banner above the mirror, the phone's window and, for an outside agent's task, the right panel's bar.",
     "placeholders": {
       "agent": {
         "type": "String",
@@ -15104,7 +15118,7 @@
   },
   "controlAnswer": "{agent} waits for your answer",
   "@controlAnswer": {
-    "description": "A phone's state, in the right panel's bar, while the agent's task waits for an approval.",
+    "description": "A phone's state while the agent's task waits for an approval, in the banner above the mirror, the phone's window and, for an outside agent's task, the right panel's bar.",
     "placeholders": {
       "agent": {
         "type": "String",
@@ -15128,7 +15142,7 @@
     "placeholders": {
       "keys": {
         "type": "String",
-        "example": "⌘↩"
+        "example": "↩"
       },
       "action": {
         "type": "String",
@@ -15138,7 +15152,7 @@
   },
   "dockStop": "Stop {agent}'s task",
   "@dockStop": {
-    "description": "Right panel, the bar's Stop button: its tooltip.",
+    "description": "The tooltip of Stop: on the right panel's bar of an outside agent's task, on All phones tiles, and the round Stop of the box under the thread while Automan's conversation runs.",
     "placeholders": {
       "agent": {
         "type": "String",
@@ -15161,6 +15175,10 @@
   "composerAttach": "Attach",
   "@composerAttach": {
     "description": "The box under the thread: the name and tooltip of its button that opens the menu of what can go with the message (pictures, the current screen)."
+  },
+  "composerResize": "Drag to resize, double-click to reset",
+  "@composerResize": {
+    "description": "The tooltip of the message box's top edge, which the pointer drags to make the box taller or shorter; a double click gives it back the height that follows its text."
   },
   "composerSkills": "Skills",
   "@composerSkills": {

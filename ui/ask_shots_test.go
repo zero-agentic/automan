@@ -16,6 +16,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -315,6 +316,11 @@ func TestThreadScreenshots(t *testing.T) {
 		ps.take(ta, "steer", false, false)
 		ta.draftOf("c-run").text = w.more
 		ps.take(ta, "steer-typing", false, false)
+		ps.hover(ta, "steer-send-tip", locales.AskSend())
+		ps.hover(ta, "steer-stop-tip", locales.TasksStop())
+		ta.ask.sendMenu = true
+		ps.take(ta, "steer-menu", false, false)
+		ta.ask.sendMenu = false
 		ta.draftOf("c-run").text = ""
 		threeProviders(t, ta)
 		ta.ask.model = true

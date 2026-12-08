@@ -138,6 +138,11 @@ func TestDeskScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("question"))
 			ta.setNeeds(nil)
+			ta.draftOf("d1").text = w.instruction
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("steer"))
+			ta.draftOf("d1").text = ""
 
 			pp.sheet = sheetHistory
 			tt.Frame()

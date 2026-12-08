@@ -165,6 +165,14 @@ object Steering {
     /** Whether the box ends with the mic rather than Send: voice input is there and the box has nothing to send. */
     fun showsMic(text: CharSequence, x: Extra, voice: Boolean): Boolean = voice && text.isBlank() && x.empty
 
+    /**
+     * Whether the box shows Send. While the task runs Stop holds Send's
+     * place, and Send comes beside it once the box holds something (pi's
+     * composer); else Send shows where the mic does not.
+     */
+    fun showsSend(mode: Mode, text: CharSequence, x: Extra, voice: Boolean): Boolean =
+        if (mode == Mode.STEER) text.isNotBlank() || !x.empty else !showsMic(text, x, voice)
+
     /** What the screen does with the core's refusal of steer. */
     enum class Refusal {
         /** The task ended meanwhile: the message stays in the box, which now continues the task. */

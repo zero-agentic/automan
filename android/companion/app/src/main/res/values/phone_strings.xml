@@ -51,12 +51,11 @@
 
     <!-- The task screen: the person's messages to Automan while a task runs
          (steer, now or when done; desktop: askSend, askSendWhenDone,
-         askSendMore, askQueued, askEditQueued), and going on with a task
+         askQueued, askEditQueued), and going on with a task
          that ended (continue). -->
     <string name="phone_steer_hint">Add or change instructions…</string>
     <string name="phone_send_now">Send now</string>
     <string name="phone_send_when_done">Send when done</string>
-    <string name="phone_send_more">More ways to send</string>
     <string name="phone_queued">Messages waiting for Automan</string>
     <string name="phone_edit_queued">Edit queued</string>
     <string name="phone_continue_hint">Tell Automan what to do next…</string>

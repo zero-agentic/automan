@@ -38,6 +38,16 @@ class SteeringTest {
     }
 
     @Test
+    fun stopsInSendsPlaceWhileTheTaskRuns() {
+        // Stop alone while the box is empty, Send beside it once it holds something.
+        assertFalse(Steering.showsSend(Steering.Mode.STEER, " ", none, voice = false))
+        assertTrue(Steering.showsSend(Steering.Mode.STEER, "", Steering.Extra(screen = true), voice = true))
+        // Else Send shows unless the mic takes its place.
+        assertTrue(Steering.showsSend(Steering.Mode.NEW, "", none, voice = false))
+        assertFalse(Steering.showsSend(Steering.Mode.CONTINUE, "", none, voice = true))
+    }
+
+    @Test
     fun waitsForTheComputerToStartOrGoOn() {
         // Automan on a computer holds the phone: no start, no Continue; a running task still takes messages.
         assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, busy = false, computer = true))

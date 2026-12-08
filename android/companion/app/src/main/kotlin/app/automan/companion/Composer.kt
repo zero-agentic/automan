@@ -40,8 +40,10 @@ import android.widget.TextView
  * with Edit queued, and, while an ended task can go on, a strip that says
  * so, with New task; in it what goes with the message (Attachments), the
  * field, its error, and the toolbar: Attach, Reasoning, the permission
- * mode, the model chip, the context meter, and the mic or Send (Send now
- * while the task runs, with Send when done in the menu beside it).
+ * mode, the model chip, the context meter, and the mic or Send. While the
+ * task runs, as in pi's composer, Stop holds Send's place, with Send (Send
+ * now) beside it once the box holds something; a long press on Send offers
+ * Send now and Send when done.
  *
  * It keeps two drafts, a new task's and the task's (its messages and
  * Continue share one, so that a message the task ended under stays for
@@ -60,6 +62,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         fun setMode(mode: String) // the task's permission mode; "" follows the default
         fun newTask()
         fun sendWhenDone()
+        fun stop()
         fun editQueued()
     }
 
@@ -76,6 +79,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val askRules: Int = 0, // the person's ask rules, which Rules asks about
         val ring: AgentState.Ring? = null,
         val busy: Boolean = false, // a send on its way
+        val stopping: Boolean = false, // a stop on its way
         val computer: Boolean = false, // Automan on a computer uses the phone
         val modelEnabled: Boolean = true,
     )
@@ -272,10 +276,30 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     private val send = FrameLayout(activity).apply {
         addView(sendFace, FrameLayout.LayoutParams(look.dp(32), look.dp(32), Gravity.CENTER))
         setOnClickListener { host.send() }
+        // Pressed only while enabled, that is while it can send (update).
+        setOnLongClickListener {
+            val ways = state.mode == Steering.Mode.STEER
+            if (ways) waysMenu()
+            ways
+        }
     }
-    // Beside Send while the task runs: its menu has Send when done
-    // (desktop: whenDoneButton).
-    private val more = toolButton(R.drawable.ic_expand, res.getString(R.string.phone_send_more), faceW = 18) { moreMenu() }
+    // Stop while the task runs, in Send's place: a round face in the
+    // box's ink with a square.
+    private val stop = FrameLayout(activity).apply {
+        addView(
+            FrameLayout(activity).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(look.ink)
+                }
+                addView(View(activity).apply { background = look.rounded(look.card, 2) }, FrameLayout.LayoutParams(look.dp(11), look.dp(11), Gravity.CENTER))
+            },
+            FrameLayout.LayoutParams(look.dp(32), look.dp(32), Gravity.CENTER),
+        )
+        contentDescription = res.getString(R.string.phone_stop)
+        tooltipText = contentDescription
+        setOnClickListener { host.stop() }
+    }
 
     private val box = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -314,7 +338,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(mic, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)).apply { marginEnd = -look.dp((TOOL_W - 28) / 2) })
-            addView(more, LinearLayout.LayoutParams(look.dp(22), look.dp(TOUCH)))
+            addView(stop, LinearLayout.LayoutParams(look.dp(40), look.dp(TOUCH)))
             addView(send, LinearLayout.LayoutParams(look.dp(40), look.dp(TOUCH)).apply { marginEnd = -look.dp(4) })
         }
         // Desktop's 6 above the toolbar and the box's 8 below it, less the
@@ -495,16 +519,21 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         d.extra = attach.saved()
     }
 
-    // The mic while the box has nothing to send and voice input is there,
-    // else Send, gray while it cannot send (desktop: sendButton).
+    // The mic while the box has nothing to send and voice input is there;
+    // while the task runs Stop, and Send beside it once the box holds
+    // something; else Send, gray while it cannot send (desktop: sendButton).
     private fun update() {
         val s = state
         val x = attach.extra
-        val withMic = Steering.showsMic(input.text, x, voice)
-        mic.shown(withMic)
-        send.shown(!withMic)
+        mic.shown(Steering.showsMic(input.text, x, voice))
+        stop.shown(s.mode == Steering.Mode.STEER)
+        look.enable(stop, !s.stopping)
+        val sends = Steering.showsSend(s.mode, input.text, x, voice)
+        send.shown(sends)
+        // Alone, Stop takes Send's very place.
+        (stop.layoutParams as LinearLayout.LayoutParams).marginEnd = if (sends) 0 else -look.dp(4)
+        stop.requestLayout()
         val can = Steering.canSend(s.mode, input.text, x, s.busy || attach.reading, s.computer)
-        more.shown(s.mode == Steering.Mode.STEER && can)
         send.isEnabled = can
         sendFace.background = look.rounded(if (can) look.accentButton else look.boxFill, 8)
         sendIcon.setImageDrawable(look.icon(R.drawable.ic_arrow_up, if (can) Color.WHITE else look.ink3, 16))
@@ -560,18 +589,22 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         }
     }
 
-    // Send when done, the one item of the menu beside Send.
-    private fun moreMenu() {
+    // The ways to send while the task runs, from a long press on Send (pi's
+    // composer): Send now and Send when done.
+    private fun waysMenu() {
         val col = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(look.dp(6), look.dp(6), look.dp(6), look.dp(6))
         }
+        col.addView(menuRow(R.drawable.ic_arrow_up, look.ink2, res.getString(R.string.phone_send_now), "", false) {
+            look.dismissDialog()
+            host.send()
+        }, look.matchWrap())
         col.addView(menuRow(R.drawable.ic_alarm, look.ink2, res.getString(R.string.phone_send_when_done), "", false) {
             look.dismissDialog()
             host.sendWhenDone()
         }, look.matchWrap())
-        more.isActivated = true
-        look.popup(face(more), col, widthDp = WHEN_DONE_W) { more.isActivated = false }
+        look.popup(sendFace, col, widthDp = WAYS_W)
     }
 
     private fun openModels() {
@@ -833,6 +866,6 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         private const val TOOL_W = 30 // and a tool button's width, its face 28, so faces sit side by side as on desktop
         private const val RING = 3 // the focus ring around the box
         private const val MENU_W = 300 // the width of the toolbar's menus
-        private const val WHEN_DONE_W = 220 // and of Send's
+        private const val WAYS_W = 220 // and of Send's
     }
 }

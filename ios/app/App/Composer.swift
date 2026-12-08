@@ -3,8 +3,8 @@ import SwiftUI
 /// The message box at the bottom of the task screen, as desktop Automan's
 /// (ui/composer.go): what goes with the message, the field, and the
 /// toolbar with Attach, Reasoning, the permission mode, the model, the
-/// context meter and Send (or the mic). One box for a new task, a message
-/// while the task runs, and Continue (BoxMode).
+/// context meter and Send (or the mic; while the task runs, Stop). One box
+/// for a new task, a message while the task runs, and Continue (BoxMode).
 struct MessageBox: View {
     @EnvironmentObject var m: AppModel
     let mode: BoxMode
@@ -132,11 +132,20 @@ struct MessageBox: View {
             ModelChip(name: modelName, forTask: agent != nil) { picked += 1 }
             ContextMeter(used: context.used, window: context.window, estimated: context.estimated).fixedSize()
             Spacer(minLength: 4)
-            if dictation.listening || (mode != .send && empty && !sending && Dictation.available) {
+            if mode == .send {
+                // As pi's composer: Stop in Send's place while the box is
+                // empty, Send beside it once it holds something.
+                HStack(spacing: 6) {
+                    StopButton { Task { await m.stop() } }
+                    if !empty {
+                        SendButton(mode: mode, can: can, action: { send() }, whenDone: { send(whenDone: true) })
+                    }
+                }
+                .fixedSize()
+            } else if dictation.listening || (empty && !sending && Dictation.available) {
                 micButton.fixedSize()
             } else {
                 SendButton(mode: mode, can: can) { send() }.fixedSize()
-                if mode == .send && can { whenDoneButton.fixedSize() }
             }
         }
     }
@@ -225,19 +234,6 @@ struct MessageBox: View {
         }
         .buttonStyle(ToolStyle())
         .accessibilityLabel(dictation.listening ? Text("Stop listening") : Text("Speak"))
-    }
-
-    /// Send's menu while the task runs (ui/composer.go, whenDoneButton):
-    /// Send when done queues the message until the agent would stop.
-    private var whenDoneButton: some View {
-        Menu {
-            Button { send(whenDone: true) } label: { Label("Send when done", systemImage: "clock") }
-        } label: {
-            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
-        }
-        .menuStyle(.button)
-        .buttonStyle(ToolStyle(width: 18))
-        .accessibilityLabel(Text("More ways to send"))
     }
 
     // MARK: Sending
@@ -356,25 +352,44 @@ struct ChipStyle: ButtonStyle {
 
 /// Send: 32 by 32 with a radius of 8, the accent with a white arrow up,
 /// boxFill while there is nothing to send (ui/composer.go, sendButton).
-/// It says what it does: Start, Send now or Continue.
+/// It says what it does: Start, Send now or Continue. While the task runs
+/// a long press offers Send now and Send when done (pi's composer).
 struct SendButton: View {
     let mode: BoxMode
     let can: Bool
     let action: () -> Void
+    var whenDone: (() -> Void)?
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "arrow.up")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundStyle(can ? Color.white : Color.boxInk3)
-                .frame(width: 32, height: 32)
-                .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(can ? Color.automanAccentFill : Color.boxFill))
-                .contentShape(Rectangle().inset(by: -6))
+        if let whenDone, can {
+            Menu {
+                Button(action: action) { Label("Send now", systemImage: "arrow.up") }
+                Button(action: whenDone) { Label("Send when done", systemImage: "clock") }
+            } label: {
+                face
+            } primaryAction: {
+                action()
+            }
+            .menuStyle(.button)
+            .menuOrder(.fixed)
+            .buttonStyle(.plain)
+            .accessibilityLabel(name)
+        } else {
+            Button(action: action) { face }
+                .buttonStyle(.plain)
+                .disabled(!can)
+                .accessibilityLabel(name)
         }
-        .buttonStyle(.plain)
-        .disabled(!can)
-        .accessibilityLabel(name)
+    }
+
+    private var face: some View {
+        Image(systemName: "arrow.up")
+            .font(.system(size: 15, weight: .medium))
+            .foregroundStyle(can ? Color.white : Color.boxInk3)
+            .frame(width: 32, height: 32)
+            .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(can ? Color.automanAccentFill : Color.boxFill))
+            .contentShape(Rectangle().inset(by: -6))
     }
 
     private var name: Text {
@@ -383,6 +398,25 @@ struct SendButton: View {
         case .send: Text("Send now")
         case .continue: Text("Continue")
         }
+    }
+}
+
+/// Stop while the task runs, in Send's place (pi's composer): a round
+/// button, 32 across, in the box's ink with a square.
+struct StopButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                .fill(Color.boxCard)
+                .frame(width: 11, height: 11)
+                .frame(width: 32, height: 32)
+                .background(Circle().fill(Color.boxInk))
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text("Stop"))
     }
 }
 

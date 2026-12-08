@@ -32,10 +32,7 @@ func (a *app) deskPanel(c *mg.Context) {
 		Label(locales.DeskLabel()).Children(func() {
 		a.deskHead(c, pp, th)
 		a.deskThreadPane(c, pp, th)
-		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
-			a.needsStack(c)
-			a.deskBar(c, th)
-		})
+		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.needsStack(c) })
 		a.deskComposer(c, th)
 		a.deskSheet(c, pp, th)
 	})
@@ -223,35 +220,6 @@ func (a *app) deskEmpty(c *mg.Context) {
 			mg.Icon(c, icRobot).FontSize(iconLarge).TextColor(p.ink3)
 		})
 		mg.Text(c, text).FontSize(fsSmall).LineHeight(1.5).TextColor(p.ink2).TextAlign(mg.Center).MaxWidth(260)
-	})
-}
-
-// deskBar is the bar of the desk's conversation while it runs: how far it
-// went, and Stop.
-func (a *app) deskBar(c *mg.Context, th thread) {
-	s := th.conv
-	if s == nil || !s.Running() {
-		return
-	}
-	p := pal(c)
-	c.After(time.Second)
-	steps, _, _ := runCounts(*s)
-	meta := locales.AskSteps(steps) + " · " + elapsed(c.Now().Sub(lastRun(*s)))
-	word, col, live := locales.DockWorking("Automan"), p.green, true
-	if s.Waiting != "" {
-		word, col, live = locales.ControlAnswer("Automan"), p.amberDot, false
-	}
-	mg.Row(c.Key("bar")).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, 10).Radius(10).Background(p.card).Border(1, p.line).
-		Role(mg.RoleStatus).Children(func() {
-		dot(c, col, live)
-		mg.RichText(c,
-			mg.Span{Text: word, Size: fsCaption, Color: p.ink2},
-			mg.Span{Text: " · " + meta, Size: fsCaption, Color: p.ink3},
-		).Grow(1).MinWidth(0).SingleLine().FontFeatures("tnum")
-		if button(c.Key("desk-stop"), locales.TasksStop(), btnOpt{small: true, kind: btnRed, label: locales.DockStop("Automan")}).
-			Tooltip(locales.DockStop("Automan")).Clicked() {
-			a.opt.Pilot.StopDesk(s.ID)
-		}
 	})
 }
 

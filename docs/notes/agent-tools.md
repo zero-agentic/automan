@@ -299,9 +299,15 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - **No race with Stop.** `Runner.Stop` marks the conversation stopped before it calls the gateway (`ui/run.go:1197` calls them the other way round today). The last look at the queues and the closing of the inbox to new messages happen under one hold of `s.mu`.
 - **T12. The composer works as pi's editor.**
   - While the agent runs:
-    - **⌘↩ steers** ("Send now"): the message goes with the next request;
+    - **↩ (Enter) steers** ("Send now"): the message goes with the next request; Shift+Enter and Option+Enter break the line;
     - **⌥⌘↩ queues a follow-up** ("Send when done"): the message waits until the agent would stop.
-  - The send button's menu offers both.
+  - **As built, the box is pi's web composer** (p2's `Composer`, `plugins/chat/web.tsx`), on a phone's thread and on the desk:
+    - while the conversation runs, a round **Stop** holds the send button's place; it stops the conversation (`a.stop` on a phone, `Pilot.StopDesk` on the desk), and so does **Esc** in the box while none of its menus shows;
+    - once the box holds something, **Send now** appears beside Stop;
+    - Send now's menu, opened by a right-click or ↑ while it has the focus, offers both ways to send with their keys; its tooltip says so;
+    - Automan's own conversations and the desk have no bar above the box: Take over is on the banner above the mirror (T14). An outside agent's task keeps its bar, as the box does not control it.
+    - While the person holds the phone during Automan's task, or Automan waits for them, Stop sits beside Hand back or Done.
+    - While the panel shows another thread of the phone, or New conversation, the box says the phone is busy and keeps the Stop of the conversation that runs there.
   - Queued messages show **above the input**, as pi shows them above its editor, not in the thread. A message joins the thread when the agent reads it.
   - **⌥↑ or the link "Edit queued"** takes the person's queued messages back into the input, as pi's Alt+Up does. Messages from outside agents or the orchestrator stay queued: they are not the person's to edit.
   - **Stop** gives the person's own messages (`From` empty) back to the input. Messages from outside agents or the orchestrator are not put in the person's box, which would turn them into the person's words: Stop drops them, writes `unqueued` with `stopped`, and their sender reads the task as stopped.
@@ -315,7 +321,8 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 
 - **T14. One state of control, worked out once.**
   - `controlOf(device, task, conversation)` gives one of the states below. *Agent* is the task's agent: Automan, or an outside agent's name, as `controlFor` says today (`ui/phone.go:399-416`).
-  - Every surface reads it: the banner above the mirror, the phone window's bar, the dock's bar, the tile, the handoff card, the job row.
+  - Every surface reads it: the banner above the mirror, the phone window's bar, the dock's bar (an outside agent's task only), the tile, the handoff card, the job row, and the box under the thread.
+  - The banner shows whenever the state has Take over, Done or Hand back, so while an agent works too. Stop is on the tile, an outside agent's bar, and Automan's box (T12).
   - So one state shows the same words and buttons everywhere.
 
   | State | Words | Buttons |
@@ -331,10 +338,10 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 - **T16. Hand back takes a note from the composer.**
   - While the person is in control, the composer of that phone's conversation is the hand-back box:
     - the placeholder reads "Tell *Agent* what you did (optional)";
-    - the button and ⌘↩ read **Hand back**, and send `HandBack(id, note)`.
+    - the button and Enter read **Hand back**, and send `HandBack(id, note)`.
   - Every other Hand back button (banner, tile, window, job row) selects the phone and opens its page with the composer focused, so the note always has one place. On All phones, where the right panel is the desk's (T24), this means leaving the wall for the phone's page.
   - **Waiting for you** (a handoff is open, the person does not hold the phone): the box answers the handoff. Its button reads **Done** and decides the handoff with the text as its note. A steer would not be read until the handoff ends anyway, since the agent waits inside `phone_handoff` (`tools.go:163-183`).
-  - **The box never changes its action silently.** Any touch on the mirror takes over, so the box can turn from steering to hand back while text is in it. The text stays, the button's label changes, and a line above the box says what ⌘↩ now does.
+  - **The box never changes its action silently.** Any touch on the mirror takes over, so the box can turn from steering to hand back while text is in it. The text stays, the button's label changes, and a line above the box says what Enter now does.
   - **In control with no task** there is no lease to carry a note (`HandBack` drops it). The box stays the box for a new task, and Hand back is the banner's button.
 - **T17. A hand-back always reaches the agent.**
   - With no handoff open, the gateway keeps the note on the lease (`handedBack`, `handBackNote`) instead of clearing it in `gate` (`pipeline.go:448`).
@@ -737,12 +744,12 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
 ├──────────────────────────────────────────────┤
 │ Add or change instructions…                  │
 │                                              │
-│ 📎  ⚙  …                          [ ↑ ▾ ]   │  ↑ Send now (⌘↩); ▾ Send when done (⌥⌘↩)
+│ 📎  ⚙  …                        ( ■ ) [ ↑ ] │  ■ Stop (Esc); ↑ Send now (↩), right-click: Send when done (⌥⌘↩)
 └──────────────────────────────────────────────┘
 ```
 
 - `modeSteer` becomes `modeRunning`.
-  - The send button sends now. Its menu adds "Send when done", and the tooltips name the keys.
+  - Stop takes the send button's place while the box is empty; Send now shows beside it once the box holds something. Send now's menu (a right-click, or ↑) offers Send now and Send when done, and the tooltips name the keys.
   - The queued messages sit in the composer above the text, as pi's `pendingMessagesContainer` sits above its editor.
 - **Edit queued.** ⌥↑, or the link, calls `ClearQueue`, which takes the person's messages only (T12). The texts, joined by blank lines, go before what the box holds; their pictures and quotes go back as chips.
 - **Stop** does the same with the person's messages, through `TakeReturned`.
@@ -763,7 +770,7 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
 - **The composer** (T16). `composerFor` learns "in control" from `controlOf`.
   - In control with a conversation of Automan's on the phone, the box is the hand-back box:
     - its label is "Note for Automan";
-    - its button and ⌘↩ read **Hand back** and call `HandBack(id, note)`;
+    - its button and Enter read **Hand back** and call `HandBack(id, note)`;
     - an empty box may hand back.
   - In control with an outside agent's task, the box does the same: the note reaches that agent through `phone_handoff` or T17.
   - Steering is not offered while the person holds the phone, since the agent cannot act on it until the hand-back.

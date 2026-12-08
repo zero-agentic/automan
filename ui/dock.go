@@ -14,7 +14,7 @@ import (
 
 // dock is what waits for the person under the thread: the requests of
 // every phone, one card in front and the others in rows, else the lock
-// card; then the bar of the task on the phone.
+// card; then the bar of an outside agent's task on the phone.
 func (a *app) dock(c *mg.Context, d gateway.DeviceView) {
 	mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
 		a.needsStack(c)
@@ -108,28 +108,22 @@ type barState struct {
 	meta string
 }
 
-// barOf is the bar of the task on a phone, if one runs there.
+// barOf is the bar of an outside agent's task on a phone, if one runs
+// there; Automan's own conversation has its Stop in the box.
 func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	p := pal(c)
 	t := a.taskOf(d.Info.ID)
-	var conv *operator.Status
-	if s, ok := a.activeConv(d.Info.ID); ok {
-		conv = &s
-	}
-	if t != nil && !running(t.State) {
-		t = nil
-	}
-	if t == nil && conv == nil {
+	if t == nil || !running(t.State) {
 		return barState{}, false
 	}
-	b := barState{ctl: a.controlOf(d, t, conv)}
-	switch {
-	case t != nil:
-		b.meta = locales.AskSteps(len(t.Steps)) + " · " + elapsed(taskDuration(*t, c.Now()))
-	default:
-		steps, _, _ := runCounts(*conv)
-		b.meta = locales.AskSteps(steps) + " · " + elapsed(c.Now().Sub(lastRun(*conv)))
+	var conv *operator.Status
+	if s, ok := a.activeConv(d.Info.ID); ok {
+		if s.TaskID == t.ID {
+			return barState{}, false
+		}
+		conv = &s
 	}
+	b := barState{ctl: a.controlOf(d, t, conv), meta: locales.AskSteps(len(t.Steps)) + " · " + elapsed(taskDuration(*t, c.Now()))}
 	switch b.ctl.state {
 	case ctlInControl, ctlInControlIdle:
 		b.col = p.ink3
@@ -141,8 +135,8 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	return b, true
 }
 
-// statusBar is the bar of the task on the phone: how it is, its control's
-// buttons, and Stop.
+// statusBar is the bar of an outside agent's task on the phone: how it
+// is, its control's buttons, and Stop.
 func (a *app) statusBar(c *mg.Context, d gateway.DeviceView) {
 	b, ok := a.barOf(c, d)
 	if !ok {

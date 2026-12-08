@@ -15,7 +15,6 @@ import (
 
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
@@ -348,6 +347,9 @@ type Settings struct {
 	ProxyURL  string `json:",omitempty"`
 	// HidePanel hides the panel right of a phone and of All phones.
 	HidePanel bool
+	// ComposerHeight is the height, in DIPs, the person dragged the words
+	// of the message box to; 0 grows them with the text (composerSize).
+	ComposerHeight float32 `json:",omitempty"`
 	// StopADBOnQuit stops, when Automan quits, the adb server that runs the
 	// adb that comes with Automan, unless another program uses it
 	// (adb.Client.StopAutomanADB); not when Automan quits for an update.
@@ -577,7 +579,6 @@ type app struct {
 	phoneWiFi phoneWiFiState    // phones without Wireless debugging moved to Wi-Fi (wifiswitch.go)
 	ask       askState          // Ask Automan: the box under the thread, and its settings (asksettings.go)
 	copied    copiedMark        // the reply copied last, which says so for a moment (threadview.go)
-	replyMD   markdown.Options  // how Automan's replies show their Markdown (threadview.go)
 	drafts    map[string]*draft // what the person writes to each conversation (drafts.go)
 	right     panelState        // the right panel: each phone's thread (panelstate.go)
 	prov      provState         // Settings › Providers (providers.go)

@@ -41,7 +41,6 @@
     <string name="phone_steer_hint">补充或修改要求…</string>
     <string name="phone_send_now">立即发送</string>
     <string name="phone_send_when_done">完成后发送</string>
-    <string name="phone_send_more">更多发送方式</string>
     <string name="phone_queued">等待 Automan 读取的消息</string>
     <string name="phone_edit_queued">编辑待发送的消息</string>
     <string name="phone_continue_hint">告诉 Automan 接下来做什么…</string>

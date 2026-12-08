@@ -120,9 +120,13 @@ func (a *app) reasonButton(c *mg.Context, conv *operator.Status) {
 	if b.Clicked() && on {
 		a.ask.reason = a.ask.closeMenus(a.ask.reason)
 	}
+	tag := levelTag(cur)
+	if on && tag != "" {
+		b.ZIndex(1) // the tag sticks out over the next button
+	}
 	fillFade(b).TextColor(ink).Children(func() {
 		mg.Icon(c, icBulb).FontSize(iconBody)
-		if tag := levelTag(cur); on && tag != "" {
+		if on && tag != "" {
 			mg.Box(c).Absolute().Top(-1).Right(-5).Padding(0, 3).Radius(6).Background(p.accentBtn).Border(1, p.card).Children(func() {
 				mg.Text(c, tag).FontSize(7.5).LineHeight(1.4).FontWeight(fwSemibold).TextColor(p.white).SingleLine()
 			})

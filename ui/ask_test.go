@@ -980,14 +980,16 @@ func TestAskAutomanStartAndStop(t *testing.T) {
 	if nd := ta.draftOf(newDraft(id)); nd.text != "" {
 		t.Errorf("the field kept %q", nd.text)
 	}
-	for _, want := range []string{"Automan is working", "3 steps · US$0.12", "Check the battery level"} {
+	for _, want := range []string{"Message for Automan", "3 steps · US$0.12", "Check the battery level"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Stop Automan's task"); err != nil {
+	// Esc in the box stops it, as its Stop does.
+	if err := tt.Click("Message for Automan"); err != nil {
 		t.Fatal(err)
 	}
+	tt.Key(0, mg.KeyEscape)
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
 	frameUntil(t, ta, tt, "Stopped")
 	if err := tt.Click("New conversation"); err != nil {
@@ -1050,9 +1052,28 @@ func TestAskAutomanStopAllStopsIt(t *testing.T) {
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working")
+	frameUntil(t, ta, tt, "Message for Automan")
 	ta.stopAll()
 	ta.waitFor(t, "Stop all to reach the pilot", func() bool { return len(fp.stops()) == 1 })
+}
+
+// The box of another thread has the Stop of the conversation that runs on
+// the phone.
+func TestAskAutomanStopFromAnotherThread(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices[0].Info.ID
+	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, "Message for Automan")
+	if err := tt.Click("New conversation"); err != nil {
+		t.Fatal(err)
+	}
+	frameUntil(t, ta, tt, locales.AskBusy("Automan", ta.devices[0].Info.Name))
+	if err := tt.Click(locales.TasksStop()); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
 }
 
 func TestAskAutomanWaitsForAnotherAgent(t *testing.T) {
@@ -1134,7 +1155,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Start"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working")
+	frameUntil(t, ta, tt, "Message for Automan")
 
 	// A message while it works waits above the box, sent now or when done,
 	// until Automan reads it; ⌥↑ takes the person's back into the box.
@@ -1154,9 +1175,12 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	}
 	dr.text = "Then say which"
 	tt.Frame()
-	if err := tt.Click("More ways to send"); err != nil {
-		t.Fatal(err)
+	// Send's right-click offers the other way to send.
+	send, ok := tt.AccessByRole(mg.RoleButton, "Send now")
+	if !ok {
+		t.Fatalf("no Send now in %q", tt.Texts())
 	}
+	tt.RightClickAt(send.Bounds.X+send.Bounds.W/2, send.Bounds.Y+send.Bounds.H/2)
 	tt.Frame()
 	if err := tt.Click("Send when done"); err != nil {
 		t.Fatal(err)
@@ -1182,7 +1206,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	tt.Frame()
 
 	// Stop gives the person's queued message back to the box.
-	if err := tt.Click("Stop Automan's task"); err != nil {
+	if err := tt.Click("Stop"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
@@ -1202,7 +1226,7 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working")
+	frameUntil(t, ta, tt, "Message for Automan")
 	if len(fp.cont) != 1 || fp.cont[0] != "Now the green one" {
 		t.Fatalf("continued with %q", fp.cont)
 	}
@@ -1332,7 +1356,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working")
+	frameUntil(t, ta, tt, "Message for Automan")
 	if texts, quotes := fp.continued(); !slices.Equal(texts, []string{""}) || len(quotes) != 1 || !slices.Equal(quotes[0], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
@@ -1353,7 +1377,7 @@ func TestAskAutomanQuote(t *testing.T) {
 	if err := tt.Click("Continue"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan is working")
+	frameUntil(t, ta, tt, "Message for Automan")
 	if texts, quotes := fp.continued(); len(texts) != 2 || texts[1] != "Is that enough for today?" || !slices.Equal(quotes[1], []string{reply}) {
 		t.Fatalf("continued with %q and %q", texts, quotes)
 	}
@@ -1634,5 +1658,56 @@ func TestReplyCopy(t *testing.T) {
 	tt.Frame()
 	if _, ok := tt.AccessByRole(mg.RoleButton, "Copy"); !ok {
 		t.Error("Copy does not come back")
+	}
+}
+
+// TestComposerResize: dragging the box's top edge makes its words taller
+// or shorter, within two lines and most of the window, and keeps the
+// height in the settings; a double click gives them their own height back.
+func TestComposerResize(t *testing.T) {
+	ta, _, tt := newAskApp(t, true, true)
+	frameUntil(t, ta, tt, locales.AskStart())
+	box := func() mg.Rect {
+		t.Helper()
+		b, ok := tt.AccessByRole(mg.RoleGroup, locales.AskTitle())
+		if !ok {
+			t.Fatal("no box")
+		}
+		return b.Bounds
+	}
+	drag := func(dy float32) {
+		t.Helper()
+		b := box()
+		x, y := b.X+b.W/2, b.Y
+		tt.Move(x, y)
+		tt.Frame()
+		if tt.Cursor() != mg.CursorResizeNS {
+			t.Fatalf("the cursor on the top edge is %v", tt.Cursor())
+		}
+		tt.Press(x, y)
+		tt.Frame()
+		for i := 1; i <= 4; i++ {
+			tt.Move(x, y+dy*float32(i)/4)
+			tt.Frame()
+		}
+		tt.Release(x, y+dy)
+		tt.Frame()
+		tt.Frame()
+	}
+	before := box()
+	drag(-120)
+	if h := box().H; h < before.H+110 || ta.settings.ComposerHeight == 0 || ta.reported.ComposerHeight != ta.settings.ComposerHeight {
+		t.Fatalf("taller: %v → %v, setting %v, reported %v", before.H, h, ta.settings.ComposerHeight, ta.reported.ComposerHeight)
+	}
+	drag(400)
+	if ta.settings.ComposerHeight != composerMinHeight {
+		t.Errorf("shorter than two lines: %v", ta.settings.ComposerHeight)
+	}
+	b := box()
+	tt.ClickAt(b.X+b.W/2, b.Y)
+	tt.ClickAt(b.X+b.W/2, b.Y)
+	tt.Frame()
+	if ta.settings.ComposerHeight != 0 || box().H != before.H {
+		t.Errorf("after a double click: setting %v, height %v, want %v", ta.settings.ComposerHeight, box().H, before.H)
 	}
 }

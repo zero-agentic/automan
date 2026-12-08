@@ -515,6 +515,10 @@ func (a *app) runBody(c *mg.Context, pp *phonePanel, d gateway.DeviceView, th th
 	})
 }
 
+// replyMarkdown is how Automan's replies show their Markdown: in the
+// thread's type, selected through the reply around them, which quotes it.
+var replyMarkdown = markdown.Options{Theme: &markdown.Theme{FontSize: fsBody, LineHeight: 1.55}, ShareSelection: true}
+
 // replyItem is how a run ended, in the model's words: Automan's message,
 // which the person may copy, and select and quote to carry on.
 func (a *app) replyItem(c *mg.Context, th thread, it item) {
@@ -539,10 +543,7 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			})
 		}
 		box.Children(func() {
-			if a.replyMD.Theme == nil {
-				a.replyMD.Theme, a.replyMD.ShareSelection = &markdown.Theme{FontSize: fsBody, LineHeight: 1.55}, true
-			}
-			markdown.View(c, text, &a.replyMD)
+			markdown.View(c, text, &replyMarkdown)
 		})
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Children(func() {
 			a.copyButton(c, th.ref.key()+"/"+it.ID, text)

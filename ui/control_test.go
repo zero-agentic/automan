@@ -193,7 +193,7 @@ func TestHandBackWithANote(t *testing.T) {
 	}
 
 	// The banner's first Hand back focuses the box; the person writes and
-	// hands back with ⌘↩.
+	// hands back with Enter; Shift+Enter and Alt+Enter break the line.
 	if err := tt.Click(locales.PhoneHandBack()); err != nil {
 		t.Fatal(err)
 	}
@@ -203,7 +203,24 @@ func TestHandBackWithANote(t *testing.T) {
 	}
 	tt.Type("I changed the note to “no onions”")
 	tt.Frame()
-	tt.Key(mg.Cmd, mg.KeyEnter)
+	for _, m := range []mg.Modifiers{mg.Shift, mg.Alt} { // they break the line
+		tt.Key(m, mg.KeyEnter)
+		tt.Frame()
+		if dr := ta.draftOf(newDraft(id)); !strings.HasSuffix(dr.text, "\n") || ta.devices[0].Status != gateway.DeviceInControl {
+			t.Fatalf("%v+Enter: the box holds %q, the phone is %v", m, dr.text, ta.devices[0].Status)
+		}
+		tt.Key(0, mg.KeyBackspace)
+		tt.Frame()
+	}
+	tt.Compose("hao", 3) // an input method's Enter is its own
+	tt.Key(0, mg.KeyEnter)
+	tt.Frame()
+	if ta.devices[0].Status != gateway.DeviceInControl {
+		t.Fatal("Enter while an input method composed handed back")
+	}
+	tt.Compose("", 0)
+	tt.Frame()
+	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	if s := steps(); !strings.Contains(s, "Your note: “I changed the note to “no onions””") {
 		t.Errorf("the task's steps: %s", s)
@@ -219,13 +236,13 @@ func TestHandBackWithANote(t *testing.T) {
 	if err := tt.Click("Note for Claude Code"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Key(mg.Cmd, mg.KeyEnter)
+	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the second hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 }
 
 // TestComposerTurnsToHandBack: a touch on the mirror takes the phone over
 // while Automan's message is in the box: the words stay, the box is for the
-// note now and says that ⌘↩ hands back, which sends no message to Automan.
+// note now and says that Enter hands back, which sends no message to Automan.
 func TestComposerTurnsToHandBack(t *testing.T) {
 	inLanguage(t, "en")
 	ta, fp, tt := newAskApp(t, false, true)
@@ -261,7 +278,14 @@ func TestComposerTurnsToHandBack(t *testing.T) {
 	if dr := ta.draftOf("c1"); dr.text != "Use the red one" {
 		t.Errorf("the box holds %q", dr.text)
 	}
-	tt.Key(mg.Cmd, mg.KeyEnter)
+	// Automan's own task has its Stop in the box, and no bar.
+	if _, ok := tt.AccessByRole(mg.RoleButton, locales.TasksStop()); !ok {
+		t.Errorf("no Stop beside Hand back: %q", tt.Texts())
+	}
+	if _, ok := tt.Access(locales.DockStop("Automan")); ok {
+		t.Errorf("a bar with Stop: %q", tt.Texts())
+	}
+	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	var steps []string
 	for _, s := range ta.taskOf(id).Steps {
@@ -288,7 +312,7 @@ func TestComposerAnswersAHandoff(t *testing.T) {
 	}
 	tt.Type("Signed in as Ann")
 	tt.Frame()
-	tt.Key(mg.Cmd, mg.KeyEnter)
+	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the handoff to end", func() bool { _, ok := ta.handoffFor("pixel-9"); return !ok })
 	var steps []string
 	for _, s := range ta.taskOf("pixel-9").Steps {

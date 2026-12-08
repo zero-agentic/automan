@@ -4576,19 +4576,19 @@ func (msgs Messages) AskRefused() string {
 // AskSend says "Send now"
 // in the language the app shows.
 //
-// Ask Automan while its task runs: the name and tooltip of the box's send
-// button, which Automan reads with its next request (after the step in
-// flight); also the label of such a message as it waits above the box. In a
-// job's page, the button that tells the orchestrator.
+// Ask Automan while its task runs: the name of the box's send button, which
+// Automan reads with its next request (after the step in flight), and the
+// first item of its menu; also the label of such a message as it waits
+// above the box. In a job's page, the button that tells the orchestrator.
 func AskSend() string { return In(i18n.Locale()).AskSend() }
 
 // AskSend says "Send now"
 // in the language of msgs.
 //
-// Ask Automan while its task runs: the name and tooltip of the box's send
-// button, which Automan reads with its next request (after the step in
-// flight); also the label of such a message as it waits above the box. In a
-// job's page, the button that tells the orchestrator.
+// Ask Automan while its task runs: the name of the box's send button, which
+// Automan reads with its next request (after the step in flight), and the
+// first item of its menu; also the label of such a message as it waits
+// above the box. In a job's page, the button that tells the orchestrator.
 func (msgs Messages) AskSend() string {
 	return Catalog.Format(msgs.locale, "askSend", nil)
 }
@@ -4596,17 +4596,19 @@ func (msgs Messages) AskSend() string {
 // AskSendWhenDone says "Send when done"
 // in the language the app shows.
 //
-// Ask Automan while its task runs: the item of the send button's menu that
-// queues the message until Automan would stop (no steps left and nothing
-// sent now); also the label of such a message as it waits above the box.
+// Ask Automan while its task runs: the second item of the send button's
+// menu (opened by a right-click on it), which queues the message until
+// Automan would stop (no steps left and nothing sent now); also the label
+// of such a message as it waits above the box.
 func AskSendWhenDone() string { return In(i18n.Locale()).AskSendWhenDone() }
 
 // AskSendWhenDone says "Send when done"
 // in the language of msgs.
 //
-// Ask Automan while its task runs: the item of the send button's menu that
-// queues the message until Automan would stop (no steps left and nothing
-// sent now); also the label of such a message as it waits above the box.
+// Ask Automan while its task runs: the second item of the send button's
+// menu (opened by a right-click on it), which queues the message until
+// Automan would stop (no steps left and nothing sent now); also the label
+// of such a message as it waits above the box.
 func (msgs Messages) AskSendWhenDone() string {
 	return Catalog.Format(msgs.locale, "askSendWhenDone", nil)
 }
@@ -4614,17 +4616,37 @@ func (msgs Messages) AskSendWhenDone() string {
 // AskSendMore says "More ways to send"
 // in the language the app shows.
 //
-// Ask Automan while its task runs: the tooltip of the small button beside
-// Send now, which opens a menu with Send when done.
+// Ask Automan while its task runs: the name of the send button's menu,
+// which a right-click on it opens, with Send now and Send when done.
 func AskSendMore() string { return In(i18n.Locale()).AskSendMore() }
 
 // AskSendMore says "More ways to send"
 // in the language of msgs.
 //
-// Ask Automan while its task runs: the tooltip of the small button beside
-// Send now, which opens a menu with Send when done.
+// Ask Automan while its task runs: the name of the send button's menu,
+// which a right-click on it opens, with Send now and Send when done.
 func (msgs Messages) AskSendMore() string {
 	return Catalog.Format(msgs.locale, "askSendMore", nil)
+}
+
+// AskSendMoreTip says "{action}  {keys} (right-click for more)"
+// in the language the app shows.
+//
+// Ask Automan while its task runs: the tooltip of the box's send button,
+// whose right-click opens a menu with Send now and Send when done. action
+// is the button's name (askSend), keys its keys.
+func AskSendMoreTip(action string, keys string) string {
+	return In(i18n.Locale()).AskSendMoreTip(action, keys)
+}
+
+// AskSendMoreTip says "{action}  {keys} (right-click for more)"
+// in the language of msgs.
+//
+// Ask Automan while its task runs: the tooltip of the box's send button,
+// whose right-click opens a menu with Send now and Send when done. action
+// is the button's name (askSend), keys its keys.
+func (msgs Messages) AskSendMoreTip(action string, keys string) string {
+	return Catalog.Format(msgs.locale, "askSendMoreTip", map[string]any{"action": action, "keys": keys})
 }
 
 // AskQueued says "Messages waiting for Automan"
@@ -40994,13 +41016,17 @@ func (msgs Messages) ThreadOthers(count int) string {
 // DockWorking says "{agent} is working"
 // in the language the app shows.
 //
-// Right panel, the bar above the box while a task runs on the phone.
+// A phone's state while a task runs on it, in the banner above the mirror,
+// the phone's window and, for an outside agent's task, the right panel's
+// bar.
 func DockWorking(agent string) string { return In(i18n.Locale()).DockWorking(agent) }
 
 // DockWorking says "{agent} is working"
 // in the language of msgs.
 //
-// Right panel, the bar above the box while a task runs on the phone.
+// A phone's state while a task runs on it, in the banner above the mirror,
+// the phone's window and, for an outside agent's task, the right panel's
+// bar.
 func (msgs Messages) DockWorking(agent string) string {
 	return Catalog.Format(msgs.locale, "dockWorking", map[string]any{"agent": agent})
 }
@@ -41060,15 +41086,17 @@ func (msgs Messages) ControlNeedsYou(agent string) string {
 // ControlAnswer says "{agent} waits for your answer"
 // in the language the app shows.
 //
-// A phone's state, in the right panel's bar, while the agent's task waits
-// for an approval.
+// A phone's state while the agent's task waits for an approval, in the
+// banner above the mirror, the phone's window and, for an outside agent's
+// task, the right panel's bar.
 func ControlAnswer(agent string) string { return In(i18n.Locale()).ControlAnswer(agent) }
 
 // ControlAnswer says "{agent} waits for your answer"
 // in the language of msgs.
 //
-// A phone's state, in the right panel's bar, while the agent's task waits
-// for an approval.
+// A phone's state while the agent's task waits for an approval, in the
+// banner above the mirror, the phone's window and, for an outside agent's
+// task, the right panel's bar.
 func (msgs Messages) ControlAnswer(agent string) string {
 	return Catalog.Format(msgs.locale, "controlAnswer", map[string]any{"agent": agent})
 }
@@ -41116,13 +41144,17 @@ func (msgs Messages) ComposerKeysNow(keys string, action string) string {
 // DockStop says "Stop {agent}'s task"
 // in the language the app shows.
 //
-// Right panel, the bar's Stop button: its tooltip.
+// The tooltip of Stop: on the right panel's bar of an outside agent's task,
+// on All phones tiles, and the round Stop of the box under the thread while
+// Automan's conversation runs.
 func DockStop(agent string) string { return In(i18n.Locale()).DockStop(agent) }
 
 // DockStop says "Stop {agent}'s task"
 // in the language of msgs.
 //
-// Right panel, the bar's Stop button: its tooltip.
+// The tooltip of Stop: on the right panel's bar of an outside agent's task,
+// on All phones tiles, and the round Stop of the box under the thread while
+// Automan's conversation runs.
 func (msgs Messages) DockStop(agent string) string {
 	return Catalog.Format(msgs.locale, "dockStop", map[string]any{"agent": agent})
 }
@@ -41187,6 +41219,24 @@ func ComposerAttach() string { return In(i18n.Locale()).ComposerAttach() }
 // the menu of what can go with the message (pictures, the current screen).
 func (msgs Messages) ComposerAttach() string {
 	return Catalog.Format(msgs.locale, "composerAttach", nil)
+}
+
+// ComposerResize says "Drag to resize, double-click to reset"
+// in the language the app shows.
+//
+// The tooltip of the message box's top edge, which the pointer drags to
+// make the box taller or shorter; a double click gives it back the height
+// that follows its text.
+func ComposerResize() string { return In(i18n.Locale()).ComposerResize() }
+
+// ComposerResize says "Drag to resize, double-click to reset"
+// in the language of msgs.
+//
+// The tooltip of the message box's top edge, which the pointer drags to
+// make the box taller or shorter; a double click gives it back the height
+// that follows its text.
+func (msgs Messages) ComposerResize() string {
+	return Catalog.Format(msgs.locale, "composerResize", nil)
 }
 
 // ComposerSkills says "Skills"

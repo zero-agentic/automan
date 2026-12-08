@@ -42,7 +42,6 @@
     <string name="phone_steer_hint">指示を追加・変更…</string>
     <string name="phone_send_now">今すぐ送信</string>
     <string name="phone_send_when_done">完了後に送信</string>
-    <string name="phone_send_more">その他の送信方法</string>
     <string name="phone_queued">Automan が読むのを待っているメッセージ</string>
     <string name="phone_edit_queued">送信待ちを編集</string>
     <string name="phone_continue_hint">次にやることを Automan に伝える…</string>

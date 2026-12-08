@@ -5101,22 +5101,6 @@
         }
       }
     },
-    "More ways to send" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "その他の送信方法"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "更多发送方式"
-          }
-        }
-      }
-    },
     "Edit queued" : {
       "localizations" : {
         "ja" : {

@@ -49,6 +49,8 @@ type draft struct {
 	err   string
 	// again says Continue waits for the conversation to open.
 	again bool
+	// enter says Enter was pressed in the box since the last frame.
+	enter bool
 	// typedIn is what the box did when its words were last typed, typed.
 	typedIn composerMode
 	typed   string

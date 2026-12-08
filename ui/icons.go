@@ -116,6 +116,7 @@ var (
 	icSkill     = mingcute("magic_2_line")
 	icGuide     = mingcute("book_2_line")
 	icSendUp    = mingcute("arrow_up_line")
+	icStopBox   = mingcute("stop_line")
 	icPicture   = mingcute("pic_line")
 	icBulb      = mingcute("bulb_line")
 	icForbid    = mingcute("forbid_circle_line")

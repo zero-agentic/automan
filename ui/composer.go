@@ -202,9 +202,13 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		note(nil, locales.ComposerKeysNow(sendKeys(), action), p.accentInk)
 	}
 	attach := !blocked && !back && dr.sched == nil
+	// stops: Automan's conversation runs on the phone, and the box has its
+	// Stop, whichever thread shows.
+	_, stops := a.activeConv(d.Info.ID)
+	menus := a.ask.menuOpen()
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter || a.ask.whenDone {
+	if box.FocusWithin() || menus {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -225,11 +229,13 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		if !back {
 			a.composerChips(c, dr)
 		}
-		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
+		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).MinHeight(0).
 			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
+		a.composerSize(c, area)
 		if attach {
 			area.OnPaste(func(text string) bool { return text == "" && a.pastePicture(dr) })
 		}
+		enterSends(area, dr)
 		if dr.focus {
 			area.Focus()
 			dr.focus = false
@@ -240,7 +246,14 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
 			if back {
 				mg.Spacer(c)
-				if button(c.Key("send"), action, btnOpt{small: true, kind: btnPrimary}).Tooltip(action+"  "+sendKeys()).Clicked() || area.Shortcut(mg.Cmd, mg.KeyEnter) {
+				if stops && stopControl(c, area, menus) {
+					a.stop(d.Info.ID)
+				}
+				b := button(c.Key("send"), action, btnOpt{small: true, kind: btnPrimary}).Tooltip(action + "  " + sendKeys())
+				if stops {
+					b.Margin(0, 0, 0, 6)
+				}
+				if enter := dr.takeEnter(); b.Clicked() || enter || area.Shortcut(mg.Cmd, mg.KeyEnter) {
 					a.send(mode, d, th, dr)
 				}
 				return
@@ -265,7 +278,6 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 					a.scheduleDraft(d.Info.ID, dr)
 				}
 			}
-			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
 			laid := a.ask.laid
 			a.ask.laid = a.ask.fit
 			name, need := a.modelChip(c, conv, a.ask.fit > 0)
@@ -275,26 +287,51 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 				a.ask.fit = fit
 				c.AnimationFrame()
 			}
-			can := !blocked && a.canSend(dr)
-			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
+			if stops && stopControl(c, area, menus) {
+				a.stop(d.Info.ID)
+			}
+			switch a.sendControl(c, area, dr.takeEnter(), action, dr.sched != nil, !blocked && a.canSend(dr), stops) {
+			case sendNow:
 				a.send(mode, d, th, dr)
-			}
-			if !can {
-				a.ask.whenDone = false
-			}
-			if mode == modeRunning && can && (a.whenDoneButton(c) || area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter)) {
+			case sendWhenDone:
 				a.queue(th, dr, dr.extra(), a.opt.Pilot.FollowUp)
 			}
 		})
+		a.composerGrip(c, area)
 	})
 }
 
 // sendKeys are the keys that send what the box holds.
 func sendKeys() string {
 	if runtime.GOOS == "darwin" {
-		return "⌘↩"
+		return "↩"
 	}
-	return "Ctrl+Enter"
+	return "Enter"
+}
+
+// enterSends has Enter in the box send it, read at the next frame
+// (takeEnter); Shift+Enter and Alt (Option)+Enter break the line, and an
+// input method's Enter stays its own.
+func enterSends(area mg.Element, dr *draft) {
+	area.OnTextKey(func(k mg.TextKey) bool {
+		if k.Key != mg.KeyEnter || k.Mods != 0 {
+			return false
+		}
+		dr.enter = true
+		return true
+	})
+	if area.Shortcut(mg.Alt, mg.KeyEnter) { // the text area breaks the line on Shift+Enter only
+		from, to := area.TextSelection()
+		area.ReplaceText(from, to, "\n")
+	}
+}
+
+// takeEnter reports whether Enter was pressed in the box since the last
+// frame.
+func (dr *draft) takeEnter() bool {
+	e := dr.enter
+	dr.enter = false
+	return e
 }
 
 // whenDoneKeys are the keys that queue the box's message for when the
@@ -335,6 +372,9 @@ func toolButton(c *mg.Context, key string, ic *mg.SVG, label string, open, disab
 		b.Background(boxFill(p))
 		ink = p.ink
 	}
+	if count > 0 {
+		b.ZIndex(1) // the count sticks out over the next button
+	}
 	fillFade(b).TextColor(ink).Children(func() {
 		mg.Icon(c, ic).FontSize(iconBody)
 		if count > 0 {
@@ -345,10 +385,10 @@ func toolButton(c *mg.Context, key string, ic *mg.SVG, label string, open, disab
 }
 
 // sendButton sends what the box holds: an arrow, or a clock when it
-// schedules; its name and tooltip say what it does.
-func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
+// schedules, named action, with tip as its tooltip.
+func sendButton(c *mg.Context, action, tip string, sched, can bool) mg.Element {
 	p := pal(c)
-	b := mg.ButtonBase(c.Key("send")).Size(32, 32).Radius(rControl).Center().Label(action).Tooltip(action + "  " + sendKeys()).Disabled(!can).DimDisabled(false).Shrink(0)
+	b := mg.ButtonBase(c.Key("send")).Size(32, 32).Radius(rControl).Center().Label(action).Tooltip(tip).Disabled(!can).DimDisabled(false).Shrink(0)
 	bg, ink := p.accentBtn, p.white
 	switch {
 	case !can:
@@ -366,22 +406,87 @@ func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
 	return b
 }
 
-// whenDoneButton is the send button's menu while a conversation runs and
-// the box holds something to send: it reports whether the person chose to
-// send the message when the agent is done.
-func (a *app) whenDoneButton(c *mg.Context) bool {
-	b := toolButton(c, "send-more", icChevD, locales.AskSendMore(), a.ask.whenDone, false, 0).Size(18, 32).Expanded(a.ask.whenDone)
-	if b.Clicked() {
-		a.ask.whenDone = a.ask.closeMenus(a.ask.whenDone)
+// stopControl is the round Stop that holds the send button's place while
+// Automan's conversation runs, as in pi's composer: it reports a click, or
+// Esc in the box while none of its menus shows.
+func stopControl(c *mg.Context, area mg.Element, menus bool) bool {
+	p := pal(c)
+	b := mg.ButtonBase(c.Key("stop")).Size(32, 32).Radius(16).Center().Label(locales.TasksStop()).Tooltip(locales.DockStop("Automan") + "  " + stopKeys).Shrink(0)
+	bg := p.card
+	switch {
+	case b.Pressed():
+		bg = p.redTint.Mix(p.redLine, 0.5)
+	case b.Hovered():
+		bg = p.redTint
 	}
-	chosen := false
-	mg.PopoverBase(c, b, &a.ask.whenDone, func(panel mg.Element) {
-		menuPanel(c, panel).AttachTo(b, mg.AnchorBottomRight, mg.AnchorTopRight).Top(-6).Width(whenDoneMenuW)
+	fillFade(b.Background(bg).Border(1, p.redLine)).TextColor(p.red).Children(func() { mg.Icon(c, icStopBox).FontSize(iconBody) })
+	return b.Clicked() || !menus && area.Shortcut(0, mg.KeyEscape)
+}
+
+// stopKeys is the key that stops the conversation from the box.
+const stopKeys = "Esc"
+
+// sendChoice is what the person chose to do with the box's message.
+type sendChoice uint8
+
+const (
+	sendNot      sendChoice = iota
+	sendNow                 // Send, or Send now while the conversation runs
+	sendWhenDone            // a follow-up, read when the agent would stop
+)
+
+// sendControl is the send button, and Enter (enter) or ⌘↩. While the
+// conversation runs it shows only once the box holds something, beside
+// Stop, and opens a menu of both ways to send on a right-click or ↑ while
+// it has the focus, as pi's Send does; ⌥⌘↩ sends when done.
+func (a *app) sendControl(c *mg.Context, area mg.Element, enter bool, action string, sched, can, running bool) sendChoice {
+	choice := sendNot
+	if can && (enter || area.Shortcut(mg.Cmd, mg.KeyEnter)) {
+		choice = sendNow
+	}
+	more := running && can
+	if more && area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter) {
+		choice = sendWhenDone
+	}
+	if !more {
+		a.ask.sendMenu = false
+	}
+	if running && !can {
+		return choice
+	}
+	tip := action + "  " + sendKeys()
+	if more {
+		tip = locales.AskSendMoreTip(action, sendKeys())
+	}
+	b := sendButton(c, action, tip, sched, can)
+	if running {
+		b.Margin(0, 0, 0, 6)
+	}
+	if b.Clicked() {
+		choice = sendNow
+	}
+	if !more {
+		return choice
+	}
+	b.Expanded(a.ask.sendMenu)
+	opened := false
+	if b.RightClicked() || b.Shortcut(0, mg.KeyUp) {
+		a.ask.sendMenu, opened = a.ask.closeMenus(false), true
+	}
+	mg.PopoverBase(c, b, &a.ask.sendMenu, func(panel mg.Element) {
+		menuPanel(c, panel).AttachTo(b, mg.AnchorBottomRight, mg.AnchorTopRight).Top(-6).Width(sendMenuW).Label(locales.AskSendMore())
+		now := menuRow(c, "send-now", icSendUp, action, sendKeys(), false, false)
+		if opened {
+			now.Focus()
+		}
+		if now.Clicked() {
+			a.ask.sendMenu, choice = false, sendNow
+		}
 		if menuRow(c, "when-done", icClock, locales.AskSendWhenDone(), whenDoneKeys(), false, false).Clicked() {
-			a.ask.whenDone, chosen = false, true
+			a.ask.sendMenu, choice = false, sendWhenDone
 		}
 	})
-	return chosen
+	return choice
 }
 
 // phoneIcon is a phone's icon by its platform.
@@ -740,4 +845,56 @@ func toolbarFit(laid int, room, need, share float32) int {
 		}
 	}
 	return len(saved) - 1
+}
+
+// composerMinHeight is the height of two lines of the box's words, the
+// least the person drags them to.
+const composerMinHeight = 2*fsBody*1.5 + 2*sp1
+
+// composerFit keeps a height of the box's words within two lines and most
+// of the window.
+func composerFit(c *mg.Context, h float32) float32 {
+	_, wh := c.Size()
+	return clampF(h, composerMinHeight, max(composerMinHeight, wh*0.6))
+}
+
+// composerSize gives the box's words the height the person dragged them
+// to, else grows them with the text from two lines to six.
+func (a *app) composerSize(c *mg.Context, area mg.Element) {
+	if h := a.settings.ComposerHeight; h > 0 {
+		area.Height(composerFit(c, h))
+		return
+	}
+	area.Lines(2, 6)
+}
+
+// composerGrip is the box's top edge, which the pointer drags to make its
+// words taller or shorter; a grip shows on it under the pointer, and a
+// double click gives the words back their own height.
+func (a *app) composerGrip(c *mg.Context, area mg.Element) {
+	p := pal(c)
+	edge := mg.Box(c.Key("grip")).Absolute().Left(rSheet).Right(rSheet).Top(-6).Height(12).Cursor(mg.CursorResizeNS).
+		Center().Tooltip(locales.ComposerResize())
+	pressed := edge.Pressed()
+	if edge.Hovered() || pressed {
+		ink := p.line2
+		if pressed {
+			ink = p.accent
+		}
+		edge.Children(func() { mg.Box(c).Width(36).Height(4).Radius(2).Background(ink) })
+	}
+	if _, dy, ok := edge.Dragged(); ok && dy != 0 {
+		h := area.Bounds().H // as the text grew them
+		if a.settings.ComposerHeight > 0 {
+			h = composerFit(c, a.settings.ComposerHeight)
+		}
+		a.settings.ComposerHeight = composerFit(c, h-dy)
+	}
+	if _, _, ended := edge.DragEnded(); ended {
+		a.changed()
+	}
+	if edge.DoubleClicked() && a.settings.ComposerHeight > 0 {
+		a.settings.ComposerHeight = 0
+		a.changed()
+	}
 }

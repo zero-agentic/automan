@@ -75,7 +75,6 @@ class TaskActivity : Activity() {
     private lateinit var runUsage: TextView
     private lateinit var runWaiting: TextView
     private lateinit var runHint: TextView
-    private lateinit var stopButton: TextView
     private lateinit var endCard: EndCard
     // The message box pinned to the bottom: a new task, a message to the
     // running task (steer), or going on with the one that ended (continue).
@@ -83,6 +82,7 @@ class TaskActivity : Activity() {
     private var mode = Steering.Mode.NONE // what the box is for, as last shown
     private lateinit var modelSheet: ModelSheet
     private var sending = false // a start, steer or continue on its way
+    private var stopping = false // a stop on its way
     private var taking = false // a clear_queue or take_returned on its way
     private var visible = false // between onStart and onStop
     private var hidden: CountDownLatch? = null // counted down once the screen went to the back (leaveFirst)
@@ -149,6 +149,7 @@ class TaskActivity : Activity() {
             override fun setMode(mode: String) = this@TaskActivity.setMode(mode)
             override fun newTask() = dismiss()
             override fun sendWhenDone() = this@TaskActivity.send(whenDone = true)
+            override fun stop() = this@TaskActivity.stop()
             override fun editQueued() = takeBack("clear_queue")
         })
         composer.restore(savedInstanceState, lastNonConfigurationInstance)
@@ -297,8 +298,6 @@ class TaskActivity : Activity() {
             val need = st?.optJSONArray("needs")?.optJSONObject(0)
             runWaiting.say(need?.let { getString(R.string.phone_waiting_for, Words.shown(it, "title")) })
             runHint.shown(need != null)
-        } else {
-            look.enable(stopButton, true)
         }
 
         endCard.view.shown(agent != null && !running)
@@ -356,6 +355,7 @@ class TaskActivity : Activity() {
             askRules = PermissionMode.askRules(state),
             ring = AgentState.ring(agent, svc?.window(m.model) ?: 0),
             busy = sending,
+            stopping = stopping,
             computer = computer,
             modelEnabled = mode == Steering.Mode.STEER || !sending,
         )
@@ -748,8 +748,14 @@ class TaskActivity : Activity() {
     }
 
     private fun stop() {
-        look.enable(stopButton, false)
-        CoreClient.send(CoreClient.cmd("stop")) { err -> if (err != null) main.post { look.enable(stopButton, true) } }
+        stopping = true
+        render()
+        CoreClient.send(CoreClient.cmd("stop")) {
+            main.post {
+                stopping = false
+                render()
+            }
+        }
     }
 
     // Stop on the computer's card ends Automan on a computer's claim, as Stop
@@ -1007,8 +1013,6 @@ class TaskActivity : Activity() {
             look.text(getString(R.string.phone_task_working), Look.BODY, look.ink, 600),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
-        stopButton = look.button(getString(R.string.phone_stop), Look.Kind.DANGER) { stop() }
-        top.addView(stopButton)
         runTask = look.text("", Look.BODY, look.ink).apply { setPadding(0, look.dp(8), 0, 0) }
         runUsage = look.text("", Look.SMALL, look.ink2).apply { setPadding(0, look.dp(4), 0, 0) }
         runWaiting = look.text("", Look.BODY, look.amber, 600).apply { setPadding(0, look.dp(10), 0, 0) }

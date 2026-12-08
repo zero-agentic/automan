@@ -38,10 +38,9 @@ type control struct {
 	takeOver, done, handBack, stop bool
 }
 
-// banner says whether the control shows above the mirror.
-func (ctl control) banner() bool {
-	return ctl.state == ctlWaiting || ctl.state == ctlInControl || ctl.state == ctlInControlIdle
-}
+// banner says whether the control shows above the mirror: whenever it
+// offers Take over, Done or Hand back.
+func (ctl control) banner() bool { return ctl.takeOver || ctl.done || ctl.handBack }
 
 // holding says the person holds the phone.
 func (ctl control) holding() bool {
@@ -248,9 +247,10 @@ type controlText struct{ bold, rest string }
 const controlLines = 3
 
 // controlBanner is the banner above the mirror, with the control's
-// buttons, width wide. The person keeps control after the agent left,
-// until they hand the phone back. It returns its height, for the mirror to
-// leave it room.
+// buttons, width wide: while an agent works, waits for the person, or the
+// person holds the phone, who keeps control after the agent left until
+// they hand it back. It returns its height, for the mirror to leave it
+// room.
 func (a *app) controlBanner(c *mg.Context, id string, ctl control, width float32) float32 {
 	p := pal(c)
 	spans := []mg.Span{{Text: ctl.text.bold, Weight: fwSemibold, Color: p.ink}, {Text: ctl.text.rest, Color: p.ink2}}
