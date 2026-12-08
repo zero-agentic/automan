@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"encoding/binary"
 	"io"
+	"io/fs"
 	"os"
 	"slices"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // imageTypeSniffBytes are how many leading bytes tell an image's type.
@@ -48,6 +50,10 @@ func detectSupportedImageMimeTypeFromFile(path string) (string, error) {
 		return "", err
 	}
 	defer f.Close()
+	// Windows reads a folder as "Incorrect function."
+	if info, err := f.Stat(); err == nil && info.IsDir() {
+		return "", &fs.PathError{Op: "read", Path: path, Err: syscall.EISDIR}
+	}
 	head := make([]byte, imageTypeSniffBytes)
 	n, err := io.ReadFull(f, head)
 	if err != nil && err != io.EOF && err != io.ErrUnexpectedEOF {
