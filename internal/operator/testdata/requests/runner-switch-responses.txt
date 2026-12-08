@@ -158,7 +158,11 @@ Content-Type: application/json
       "arguments": "{\"outcome\":\"done\",\"summary\":\"Opened.\"}",
       "status": "completed"
     },
-    {"type": "function_call_output", "call_id": "call_3", "output": "settled\nThe task ended here."},
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "settled\nThe task ends with this outcome."
+    },
     {
       "role": "user",
       "content": "The task had ended. The person has continued it with the me…<967 bytes, sha256 cab294c37943>"

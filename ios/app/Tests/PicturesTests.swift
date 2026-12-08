@@ -2,15 +2,16 @@ import UIKit
 import XCTest
 
 final class PicturesTests: XCTestCase {
-    // A message that waits, and the step of one read (docs/notes/standalone-phone.md, "Pictures and the screen on every message").
+    // Messages that wait, and the step of one read (docs/notes/standalone-phone.md, "Pictures and the screen on every message").
     func testDecodesWhatWentWithAMessage() throws {
         let a = try JSONDecoder().decode(AgentState.self, from: Data("""
         {"task":"t","model":"m","running":true,"steps":1,"cost":0,"tokens":0,"seconds":0,
-         "pending":[{"id":"m3","text":"Which of these is it?","ms":1764900000000,"images":2,"screen":true},
-                    {"id":"m4","text":"Thanks","ms":1764900000001}]}
+         "steering":[{"id":"m3","text":"Which of these is it?","ms":1764900000000,"images":2,"screen":true}],
+         "follow_up":[{"id":"m4","text":"Thanks","ms":1764900000001}]}
         """.utf8))
-        XCTAssertEqual(a.pending?.map(\.images), [2, nil])
-        XCTAssertEqual(a.pending?.map(\.screen), [true, nil])
+        XCTAssertEqual(a.steering?.map(\.images), [2])
+        XCTAssertEqual(a.steering?.map(\.screen), [true])
+        XCTAssertEqual(a.follow_up?.map(\.images), [nil])
 
         let t = try JSONDecoder().decode(TaskState.self, from: Data("""
         {"title":"t","state":"working","steps":[
@@ -38,6 +39,25 @@ final class PicturesTests: XCTestCase {
         XCTAssertEqual(images.map { Data(base64Encoded: $0["data"]!) }, [png.data, jpeg.data])
 
         XCTAssertEqual(Attachments(pictures: [jpeg]).words(" Which? "), "Which?")
+    }
+
+    // Edit queued and Stop: the words before the box's, the pictures after its own, at most four.
+    func testTakesMessagesBackIntoTheBox() throws {
+        let jpeg = try XCTUnwrap(image(CGSize(width: 40, height: 30), alpha: false).jpegData(compressionQuality: 0.8))
+        let sent = TakenImage(mime: "image/jpeg", data: jpeg.base64EncodedString())
+        let ms = [Taken(text: " Also the second page ", images: [sent, sent]), Taken(text: "Then a summary", images: [sent])]
+        var x = Attachments()
+        x.pictures = [try XCTUnwrap(Picture(jpeg)), try XCTUnwrap(Picture(jpeg))]
+
+        let out = Attachments.taking(ms, into: "and quickly", x)
+        XCTAssertEqual(out.text, "Also the second page\n\nThen a summary\n\nand quickly")
+        XCTAssertEqual(out.x.pictures.count, Picture.most)
+        XCTAssertEqual(out.x.pictures.last?.data, jpeg)
+        XCTAssertEqual(out.problem, L.badPictures)
+
+        let bare = Attachments.taking([Taken(text: "Open Clock")], into: " ", Attachments())
+        XCTAssertEqual(bare.text, "Open Clock")
+        XCTAssertNil(bare.problem)
     }
 
     func testPicturesShrinkWithinTheCoresLimits() throws {

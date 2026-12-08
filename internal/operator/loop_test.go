@@ -25,12 +25,11 @@ import (
 
 // A message that arrives while a tool runs waits for the next request and
 // goes after the results of all the turn's calls, in a text of its own,
-// oldest first. Edit with no words takes it back. Until then the model is
-// not asked again.
+// oldest first. Until then the model is not asked again.
 func TestLoopSteerWhileAToolRuns(t *testing.T) {
 	h := newHarness(t)
 	var steered sync.Once
-	var m1, m2, m3 runtime.Message
+	var m1, m2 runtime.Message
 	var during []runtime.Message
 	h.dev.OnInput(func(in demo.Input) {
 		steered.Do(func() {
@@ -39,22 +38,9 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 			if err != nil {
 				t.Error(err)
 			}
-			m2, _ = h.r.Steer(convID(t, h.r, "pixel"), "Skip the drinks", nil, Extra{})
-			m3, _ = h.r.Steer(convID(t, h.r, "pixel"), "Never mind this one", nil, Extra{})
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), m2.ID, "  Skip the drinks and the dessert  "); err != nil {
-				t.Error(err)
-			}
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), m3.ID, "   "); err != nil {
-				t.Errorf("edit with no words: %v", err)
-			}
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), "m99", "Nothing"); !errors.Is(err, ErrNoMessage) {
-				t.Errorf("edit of a message that never was: %v", err)
-			}
-			if err := h.r.Withdraw(convID(t, h.r, "pixel"), m3.ID); !errors.Is(err, ErrNoMessage) {
-				t.Errorf("withdraw of a message taken back: %v", err)
-			}
+			m2, _ = h.r.Steer(convID(t, h.r, "pixel"), "  Skip the drinks and the dessert  ", nil, Extra{})
 			st, _ := h.conv(t, "pixel")
-			during = st.Pending
+			during = st.Steering
 			if n := len(h.api.requests()); n != 1 {
 				t.Errorf("%d requests while the tool runs", n)
 			}
@@ -69,11 +55,11 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	if len(during) != 2 || during[0].ID != m1.ID || during[0].Text != "Look at the cart first" ||
-		during[1].ID != m2.ID || during[1].Text != "Skip the drinks and the dessert" || m1.ID == m2.ID || m2.ID == m3.ID {
-		t.Fatalf("pending while the tool ran: %+v", during)
+		during[1].ID != m2.ID || during[1].Text != "Skip the drinks and the dessert" || m1.ID == m2.ID {
+		t.Fatalf("steering while the tool ran: %+v", during)
 	}
-	if len(st.Pending) != 0 {
-		t.Fatalf("pending after the end: %+v", st.Pending)
+	if len(st.Steering) != 0 {
+		t.Fatalf("steering after the end: %+v", st.Steering)
 	}
 
 	reqs := h.api.requests()
@@ -86,7 +72,7 @@ func TestLoopSteerWhileAToolRuns(t *testing.T) {
 		t.Fatalf("blocks after the tool results: ids %v, texts %q", ids, texts)
 	}
 	a, b := strings.Index(texts[0], "<message>\nLook at the cart first\n</message>"), strings.Index(texts[0], "<message>\nSkip the drinks and the dessert\n</message>")
-	if a < 0 || b < a || strings.Contains(reqs[1].raw, "Never mind") || !strings.Contains(texts[0], "not from the phone's screen") {
+	if a < 0 || b < a || !strings.Contains(texts[0], "not from the phone's screen") {
 		t.Fatalf("messages:\n%s", texts[0])
 	}
 	// The results themselves hold nothing of the person's.
@@ -321,10 +307,12 @@ func TestLoopStoppedByATool(t *testing.T) {
 			if strings.Join(ids, " ") != "t1 t2" || len(texts) != 1 || !strings.Contains(texts[0], "The task had ended") {
 				t.Errorf("continued request: ids %v, texts %q", ids, texts)
 			}
-			for _, id := range ids {
-				if text := resultText(results[id]); !strings.HasPrefix(text, "error: not_run") || results[id]["is_error"] != true {
-					t.Errorf("%s: %v", id, results[id])
-				}
+			// The stopped call keeps its result; the one after gets pi's.
+			if text := resultText(results["t1"]); !strings.HasPrefix(text, "stopped") {
+				t.Errorf("t1: %v", results["t1"])
+			}
+			if text := resultText(results["t2"]); text != "error: aborted\nOperation aborted" || results["t2"]["is_error"] != true {
+				t.Errorf("t2: %v", results["t2"])
 			}
 			return finishes("Looked.")(last, r)
 		},
@@ -388,10 +376,12 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	if strings.Join(ids, " ") != "t1 t2 t3" || !strings.HasPrefix(resultText(results["t1"]), "settled") || results["t1"]["is_error"] == true {
 		t.Fatalf("results: %v", results)
 	}
-	for _, id := range []string{"t2", "t3"} {
-		if text := resultText(results[id]); !strings.HasPrefix(text, "error: not_run") || results[id]["is_error"] != true {
-			t.Errorf("%s: %v", id, results[id])
-		}
+	// The call cut off keeps what it said; the one after gets pi's.
+	if text := resultText(results["t2"]); !strings.HasPrefix(text, "error: ") || results["t2"]["is_error"] != true {
+		t.Errorf("t2: %v", results["t2"])
+	}
+	if text := resultText(results["t3"]); text != "error: aborted\nOperation aborted" || results["t3"]["is_error"] != true {
+		t.Errorf("t3: %v", results["t3"])
 	}
 	text := strings.Join(texts, "\n\n")
 	if !strings.Contains(text, "The task had ended") || strings.Count(r.raw, "Automan's guide to Calculator") != 1 {
@@ -450,10 +440,12 @@ func TestLoopContinueAfterALimit(t *testing.T) {
 			if strings.Join(ids, " ") != "a b" || len(texts) != 1 || !strings.Contains(texts[0], "The task had ended") {
 				t.Fatalf("ids %v, texts %q", ids, texts)
 			}
-			for _, id := range ids {
-				if !strings.HasPrefix(resultText(results[id]), "error: not_run") {
-					t.Errorf("%s: %v", id, results[id])
-				}
+			// The call the limit blocked says why; the one after gets pi's.
+			if !strings.HasPrefix(resultText(results["a"]), "error: blocked\nThe task reached its limit of ") {
+				t.Errorf("a: %v", results["a"])
+			}
+			if resultText(results["b"]) != "error: aborted\nOperation aborted" {
+				t.Errorf("b: %v", results["b"])
 			}
 		})
 	}
@@ -692,25 +684,25 @@ func TestLoopNotify(t *testing.T) {
 			log = append(log, seen{})
 			return
 		}
-		log = append(log, seen{st.Running(), st.Steps, len(st.Pending), st.End, st.Version})
+		log = append(log, seen{st.Running(), st.Steps, len(st.Steering) + len(st.FollowUp), st.End, st.Version})
 	}
 	count := func() int { mu.Lock(); defer mu.Unlock(); return len(log) }
 	h.api.turns = []turn{
 		then(func() {
 			before := count()
-			m, _ := h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil, Extra{})
+			h.r.Steer(convID(t, h.r, "pixel"), "Be quick", nil, Extra{})
 			if count() <= before {
 				t.Error("no notification for a message")
 			}
 			before = count()
-			h.r.Edit(convID(t, h.r, "pixel"), m.ID, "Be very quick")
+			h.r.FollowUp(convID(t, h.r, "pixel"), "Then tell me", nil, Extra{})
 			if count() <= before {
-				t.Error("no notification for an edit")
+				t.Error("no notification for a follow-up")
 			}
 			before = count()
-			h.r.Withdraw(convID(t, h.r, "pixel"), m.ID)
+			h.r.ClearQueue(convID(t, h.r, "pixel"))
 			if count() <= before {
-				t.Error("no notification for a withdrawn message")
+				t.Error("no notification for messages taken back")
 			}
 		}, calls(tool("t1", "phone_observe", nil))),
 		finishes("Looked."),
@@ -789,7 +781,7 @@ func TestLoopTasksAsAgentsRead(t *testing.T) {
 	if err != nil || same.Version != task.Version || !same.Running() {
 		t.Fatalf("wait with nothing new: %+v, %v", same, err)
 	}
-	if _, err := tasks.Steer(who, task.ID, "Mind the cart"); err != nil {
+	if _, err := tasks.Steer(who, task.ID, "Mind the cart", mcp.DeliverSteer); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := tasks.Wait(context.Background(), who, task.ID, task.Version)
@@ -836,7 +828,7 @@ func TestLoopTasksAsAgentsRead(t *testing.T) {
 	}
 
 	// Continued by its agent, it is the same task, counted again.
-	if _, err := tasks.Steer(who, task.ID, "Once more"); err != nil {
+	if _, err := tasks.Steer(who, task.ID, "Once more", mcp.DeliverSteer); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the continued task to end", func() bool { s, _ := tasks.Task(who, task.ID); return !s.Running() && s.Continues == 1 })

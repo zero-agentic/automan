@@ -41,6 +41,17 @@ struct Picture: Identifiable, Equatable {
         self.thumb = UIImage(cgImage: thumb)
     }
 
+    /// A picture the core gave back (Taken), its bytes kept as they were
+    /// sent; nil when they are not a picture.
+    init?(mime: String, data: Data) {
+        guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+              let thumb = Self.scaled(src, side: 240)
+        else { return nil }
+        self.mime = mime
+        self.data = data
+        self.thumb = UIImage(cgImage: thumb)
+    }
+
     private static func scaled(_ src: CGImageSource, side: Int) -> CGImage? {
         CGImageSourceCreateThumbnailAtIndex(src, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -95,6 +106,29 @@ struct Attachments: Equatable {
         if !t.isEmpty { return t }
         if !pictures.isEmpty { return L.picturesDefault }
         return t
+    }
+
+    /// The box with messages given back (Edit queued, Stop) in it, as
+    /// desktop's intoBox (ui/composer.go): their words, a blank line apart,
+    /// before the box's, and their pictures after its own, up to
+    /// Picture.most; problem says when pictures were left out.
+    static func taking(_ ms: [Taken], into text: String, _ x: Attachments) -> (text: String, x: Attachments, problem: String?) {
+        var texts = ms.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { texts.append(text) }
+        var out = x
+        var problem: String?
+        for im in ms.flatMap({ $0.images ?? [] }) {
+            guard let data = Data(base64Encoded: im.data), let pic = Picture(mime: im.mime, data: data) else {
+                problem = L.pictureUnreadable
+                continue
+            }
+            guard out.room > 0 else {
+                problem = L.badPictures
+                break
+            }
+            out.pictures.append(pic)
+        }
+        return (texts.joined(separator: "\n\n"), out, problem)
     }
 
     /// The request's fields: start's, steer's and continue's.

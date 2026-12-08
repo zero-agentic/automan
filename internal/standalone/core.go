@@ -408,6 +408,17 @@ func (c *Core) start(r StartRequest, sched *operator.Scheduled) (string, error) 
 // and whether it asks about the screen (x); the model reads it at its next
 // step (operator.Runner.Steer).
 func (c *Core) Steer(text string, x operator.Extra) (runtime.Message, error) {
+	return c.queue(text, x, c.pilot.Steer)
+}
+
+// FollowUp sends the person's message to the running task as Steer does,
+// for when the agent would stop: its steps done and nothing steered
+// (operator.Runner.FollowUp).
+func (c *Core) FollowUp(text string, x operator.Extra) (runtime.Message, error) {
+	return c.queue(text, x, c.pilot.FollowUp)
+}
+
+func (c *Core) queue(text string, x operator.Extra, add func(id, text string, quotes []string, x operator.Extra) (runtime.Message, error)) (runtime.Message, error) {
 	d, ok := c.device()
 	if !ok {
 		return runtime.Message{}, ErrNoDevice
@@ -416,27 +427,27 @@ func (c *Core) Steer(text string, x operator.Extra) (runtime.Message, error) {
 	if !ok {
 		return runtime.Message{}, operator.ErrNotRunning
 	}
-	return c.pilot.Steer(s.ID, text, nil, x)
+	return add(s.ID, text, nil, x)
 }
 
-// EditMessage changes a message the model has not read; empty text
-// withdraws it (operator.Runner.Edit).
-func (c *Core) EditMessage(id, text string) error {
+// ClearQueue takes the person's queued messages back for the box, steering
+// first, then the follow-ups (operator.Runner.ClearQueue).
+func (c *Core) ClearQueue() []runtime.Message {
 	s, ok := c.conv()
 	if !ok {
-		return operator.ErrNoMessage
+		return nil
 	}
-	_, err := c.pilot.Edit(s.ID, id, text)
-	return err
+	return c.pilot.ClearQueue(s.ID)
 }
 
-// Withdraw takes back a message the model has not read.
-func (c *Core) Withdraw(id string) error {
+// TakeReturned takes the person's messages the task gave back as it
+// stopped, for the box (operator.Runner.TakeReturned).
+func (c *Core) TakeReturned() ([]runtime.Message, error) {
 	s, ok := c.conv()
 	if !ok {
-		return operator.ErrNoMessage
+		return nil, nil
 	}
-	return c.pilot.Withdraw(s.ID, id)
+	return c.pilot.TakeReturned(s.ID)
 }
 
 // Continue goes on with the task that ended, with the person's message, its
@@ -461,7 +472,7 @@ func (c *Core) Continue(text, key string, x operator.Extra) error {
 		return operator.ErrBusy
 	case !has || !s.Continuable:
 		return operator.ErrCannotContinue
-	case strings.TrimSpace(text) == "" && (len(s.Pending) == 0 || x.Screen || len(x.Images) > 0):
+	case strings.TrimSpace(text) == "":
 		return operator.ErrEmpty
 	}
 	if _, err := x.Check(); err != nil {

@@ -23,8 +23,10 @@ type Outline struct {
 	// read, in order, with their pictures' types but not their bytes.
 	Said []agent.Message
 	// Pending are the messages the model has not read, oldest first, with
-	// their pictures.
-	Pending []agent.Message
+	// their pictures. Returned are those a stop gave back to the person,
+	// not yet taken.
+	Pending  []agent.Message
+	Returned []agent.Message
 	// Switches are the changes of the model (TypeModel), in order.
 	Switches []Switch
 	// Context is the context of the last answer's request, as its usage
@@ -231,7 +233,7 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 		case TypeQueued:
 			queue.queued(e)
 		case TypeUnqueued:
-			queue.done(e.IDs...)
+			queue.unqueued(e)
 		case TypeApp:
 			o.App = append(o.App, e.Details)
 		case TypeEnd:
@@ -258,7 +260,11 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 	if err != nil {
 		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
-	o.Path, o.Pending = path, pending
+	returned, err := queue.returnedList(filesDir(path))
+	if err != nil {
+		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
+	}
+	o.Path, o.Pending, o.Returned = path, pending, returned
 	return o, nil
 }
 

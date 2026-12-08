@@ -15,7 +15,6 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -952,27 +951,10 @@ func (a *app) schedTemplateFields(c *mg.Context, key func(string) *mg.Context) {
 }
 
 // schedulable reports whether a schedule can start the template: it
-// installs nothing and types no secret, which needs the person.
+// installs nothing, which needs the person.
 func (a *app) schedulable(id string) bool {
 	tp, ok := a.opt.Pilot.Templates().Get(id)
-	if !ok {
-		return true
-	}
-	var secrets []string
-	if tp.Spec.Source.Kind == operator.SourceDataset {
-		a.readDatasets()
-		for _, d := range a.ds.list {
-			if d.ID != tp.Spec.Source.Dataset {
-				continue
-			}
-			for _, col := range d.Columns {
-				if col.Kind == dataset.KindSecret {
-					secrets = append(secrets, col.Name)
-				}
-			}
-		}
-	}
-	return !tp.Spec.NeedsGrant(secrets)
+	return !ok || !tp.Spec.NeedsGrant()
 }
 
 // waitChoices are the minutes a held row waits for the person.

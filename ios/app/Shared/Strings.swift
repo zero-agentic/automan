@@ -313,16 +313,12 @@ enum L {
         }
     }
 
-    // MARK: The person's messages to Automan (steer, withdraw, continue)
+    // MARK: The person's messages to Automan (steer, continue)
 
     /// A message to Automan the core did not take.
     static func notSent(_ error: String?) -> String {
         let why = error ?? String(localized: "Something went wrong.", comment: "Unknown error")
         return String(localized: "Couldn't send: \(why)", comment: "A message to Automan failed; the reason")
-    }
-
-    static var alreadyRead: String {
-        String(localized: "Automan has already read it.", comment: "A message to Automan can no longer be edited or withdrawn")
     }
 
     /// A continue the core refused, by its code: as a start for the codes

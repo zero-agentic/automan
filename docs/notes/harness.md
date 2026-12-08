@@ -27,7 +27,8 @@
 |---|---|---|
 | `harness/golden` | golden files for tests | nothing |
 | `harness/frontmatter` | the YAML front matter of Markdown files | `go.yaml.in/yaml/v3` |
-| `harness/ai` | models, messages, events, streams, costs | nothing |
+| `harness/schema` | JSON Schema validation (drafts 2020-12 and 7), with coercion and the format checks | `golang.org/x/text/unicode/norm` |
+| `harness/ai` | models, messages, events, streams, costs, and the validation of tool arguments | `schema` |
 | `harness/ai/api` | the model APIs | `ai` |
 | `harness/ai/providers` | the known providers and their models | `ai`, `ai/api` |
 | `harness/models` | the providers of Settings › Providers, known and added, and what the person said of the models they typed in | `ai`, `ai/providers` |
@@ -35,11 +36,13 @@
 | `harness/session` | a conversation's file | `ai`, `agent` |
 | `harness/compaction` | summaries of what a conversation outgrew | `ai`, `agent` |
 | `harness/skills` | skills in the Agent Skills format, and the tool that reads them | `frontmatter`, `ai`, `go.yaml.in/yaml/v3` |
-| `harness/runtime` | one conversation, and the usage log | `ai`, `agent`, `session`, `compaction` |
+| `harness/extensions` | the extension runner: events, tools, the API extensions get | `ai`, `agent`, `session`, `models` |
+| `harness/runtime` | one conversation, its extension runner and system prompt, and the usage log | `ai`, `agent`, `session`, `compaction`, `extensions`, `models` |
+| `harness/tools` | the file tools: read, write, edit, ls, find and grep, with their diff, glob matching and folder walk | `ai`, `agent`, `extensions`, `schema`, `golang.org/x/text/unicode/norm` |
 
 Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness/imports_test.go` holds the table: each package's imports, its tests' imports (`golden`, and `ai/providers` for `agent` and `session`), and the third-party modules.
 
-`internal/operator` is Ask Automan on these layers: the registry of conversations, the hooks of a conversation on a phone (phone tools, prompts, guides, notes, the nudge, how a run ends, redaction, the phone's summary), definitions, jobs, the orchestrator, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file ([model-services.md](model-services.md)).
+`internal/operator` is Ask Automan on these layers: the registry of conversations, the hooks and extensions of a conversation on a phone (phone tools, prompts, guides, notes, the nudge, the limits, how a run ends, redaction, the phone's summary), definitions, jobs, the orchestrator, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file ([model-services.md](model-services.md)).
 
 ## Models: `harness/ai`
 
@@ -56,6 +59,7 @@ The caller keeps the conversation and every request carries it. Every request st
 - **Thinking**: `Options.Thinking` is the person's level, clamped per request (`ClampThinkingLevel`, pi's: up, then down). Anthropic adaptive models get `thinking:{type:"adaptive", display:"summarized"}` (the progress notes and reasoning summaries, which the default `omitted` leaves empty) and `output_config.effort`; off is the model's off value (`between_tools` on Sonnet 5.5), else `disabled`; Opus 5.5 has none and clamps to low. On Anthropic's own address the effort of each turn is sent as a mid-conversation effort message, so a level change keeps the cache. Responses: `reasoning:{effort, summary:"auto"}` and `include:["reasoning.encrypted_content"]`; GPT-6 carries the level in `configuration_update` items. Chat Completions: the formats `reasoning_effort`, `deepseek`, `qwen`, `zai` and `openrouter`, and `reasoning_content: ""` on turns of a model whose compat needs it. `max_tokens` is the model's longest answer up to 64,000, else 16,000.
 - **Context**: `IsContextOverflow` and `OverflowMessage` are pi's patterns; a 413, or a 4xx (not 429) whose message says so, is `ErrOverflow`; so is an empty answer whose input filled the window.
 - `ClearOld` is ours: past `KeepChars` (160,000 characters, a screenshot counting 6,000) the results of all but the last `KeepResults` (5) calls are flagged `Cleared`, all at once, so the cache breaks once per clear. Not for services that clear themselves (Anthropic's own address, `clear_tool_uses`).
+- `ValidateToolCall` and `ValidateToolArguments` are pi's `validation.ts`: the arguments, copied, are coerced and checked by `harness/schema` (formats on, a `$ref` that names nothing rejects only its place), with one compiled validator per schema, kept by its JSON; a failure reads `Validation failed for tool "X":`, a `  - path: message` line per error, then the arguments received.
 - `CalculateCost(m, at, usage)` prices a turn with the model it went to, at its time: dated prices (`Next`), Anthropic and OpenAI tiers, DeepSeek's off-peak. A model without `Cost` is unpriced (counted in tokens).
 - The catalog's data is pi's published catalog (models.dev with pi's corrections), copied by hand into `<vendor>_models.go`: no generator. Where Automan differs from pi: Sonnet 5.5's off is `between_tools`; Opus 5.5 has no off or minimal; Qwen 3.8 Max and Flash read no pictures; Gemini keeps its dated price and DeepSeek its off-peak rates; OpenRouter's models are unpriced (the price depends on the routed provider). [model-services.md](model-services.md) has the services.
 
@@ -68,13 +72,15 @@ A generic loop after `pi-agent-core`'s `Agent`. It knows nothing of phones, file
 An `Agent` keeps two views of one conversation. The log (`Messages`) is what happened: every message has an id (`m<n>`, from a counter `Snapshot.Seq` carries), a kind, a sender (`From`, empty for the person) and its quotes. The wire is what the model is given, in the order the APIs need: the results of the model's calls, then one user message that `Config.Compose` makes of everything sent with them. The agent owns the wire, so `ClearOld` and compaction work on one slice for the agent's life; `session.Load` rebuilds it with the same functions.
 
 - Kinds: `said`, `assistant`, `tool_result`, `summary`, `custom`; an app adds its own (the operator's `task`, `resume`, `guide`, `note`, `nudge`, `skills`, `screen`, `mode`). The session accepts any kind matching `^[a-z_]+$`.
-- `Tool{Spec, Sequential, Free, NotRun, Run}`: a turn with any `Sequential` call runs its calls one at a time; a `Free` tool is no step (no limit check, no `ToolStart`/`ToolEnd`). `Result{Text, Images, IsError, Waited, Terminate, Details}`: `Waited` (time spent on the person) is left out of the time limit; `Terminate` ends the run after the call.
-- `Config`: `Model`, `System`, `Tools`, `Limits{Steps, Time, Cost}` (cost in dollars, tokens at a million to the dollar for an unpriced model), `Session`, `Thinking`, `Learned`, `Snapshot` (the conversation to go on from), `Key`, `Stream`, `Compose`, and the hooks `AfterTool` (guides and notes for the next send), `BeforeSend` (messages that join a send), `FinishTurn` (after a turn without calls: follow-ups or stop) and `Compact`.
-- `Run(ctx, first...)`, `Steer`, `FollowUp`, `Pending`, `Edit`, `Withdraw` (`ErrNoMessage`, `ErrRead`), `Messages`, `Snapshot`, `Subscribe`, and from any goroutine `SetModel(m, key)`, `SetThinking`, `DropKey`.
+- `AgentTool` is pi's: the `ai.Tool` it is offered as, `Label`, `PrepareArguments` (raw arguments before validation), `OutputSchema`, `Execute(ctx, id, params, onUpdate)`, `Replay`, `ExecutionMode` (`Sequential`, `Parallel`; empty follows `Config.ToolExecution`, whose own default is parallel). `AgentToolResult{Content, Details, StructuredContent, Usage, IsError, Terminate}`: `Content` is what the model reads, `Details` the UI's and the log's; a batch whose results all say `Terminate` asks for no more requests.
+- `Config`: `Model`, `System`, `Tools`, `Session`, `Thinking`, `Learned`, `Snapshot` (the conversation to go on from), `Key`, `Stream`, `Compose` (pi's `convertToLlm`), `Compact`; pi's hooks `ToolExecution`, `BeforeToolCall` (may block a call), `AfterToolCall` (may replace a result field by field), `FinishTurn` (after every turn, also one whose calls ended the run: `ActionEnd` ends the run, `ActionContinue` makes sure one more request goes), `PrepareRequest` (before every request: context, model, level), `PrepareNextTurn` (before each later turn: the same, and messages to send) and `TransformContext` (the messages of a request). The loop has no limits: they are the app's extension. `Append` adds messages for the next request (a boundary's entries).
+- `Run(ctx, first...)`, `Messages`, `Snapshot`, `Subscribe`, and from any goroutine `SetModel(m, key)`, `SetThinking`, `SetSystemPrompt`, `SetTools`, `DropKey`.
+- pi's two queues (`queue.go`, `PendingMessageQueue`): `Steer` and `FollowUp` queue a message, `ClearSteeringQueue`, `ClearFollowUpQueue` and `ClearAllQueues` empty them (returning what they held), `HasQueuedMessages`, `PeekQueuedMessages`, `CanContinue`. `Config.SteeringMode` and `FollowUpMode` are `one-at-a-time` (the zero value, pi's default) or `all`; the runtime uses `all`.
+- A `MessageEnd` handler may `Replace` the answer before the log keeps it (pi's `message_end` replacement).
 - `End{Reason, Err}`: `terminated`, `idle`, `aborted`, `steps`, `time`, `cost`, `refused`, `failed` (a stream error comes back as it is, so `errors.As` finds `*ai.APIError`).
-- Events, by value on the goroutine of `Run`, in order: `MessageAdded`, `MessageStart`/`MessageUpdate`/`MessageEnd` (the model's answer as it streams, a failed one too; the file keeps none of them), `Cleared`, `TurnStart` (the wire message's id and its parts), `ToolStart`, `ToolEnd`, `TurnEnd` (the answer, the error, the model it went to, which prices it), `Compacted`, `RunEnd`. The runtime writes the file in a subscriber, so an entry is on disk before the next request.
+- Events, by value on the goroutine of `Run`, in order: `MessageAdded`, `MessageStart`/`MessageUpdate`/`MessageEnd` (the model's answer as it streams, a failed one too; the file keeps none of them), `Cleared`, `TurnStart` (the wire message's id and its parts), `ToolExecutionStart`, `ToolExecutionUpdate`, `ToolExecutionEnd` (every call, blocked and unknown ones too), `TurnEnd` (the answer, the error, the model it went to, which prices it), `Compacted`, `RunEnd`. The runtime writes the file in a subscriber, so an entry is on disk before the next request.
 
-A turn: check the limits; compact if `Compact` says so; take the steering queue; compose the send (the last turn's results, then one user message of the first messages, the unsent guides, notes and follow-ups, `BeforeSend`'s, then the steered messages, never inside a result); `ClearOld`; stream; add the answer. No calls: with steered messages waiting, go on (the person's words are the answer), else `FinishTurn`. Calls run in the model's order; a call with bad arguments or of an unknown tool gets an error result and is no step. A run that ends with calls unanswered answers them (`NotRun`, default `not_run`), so the conversation stays valid. An answer that broke off after it began is asked again after 1 s, then 3 s; its usage counts.
+A turn: `PrepareNextTurn` (after the first); a done context ends the run (`Aborted`, with the context's cause); compact if `Compact` says so; take the steering queue; compose the send (the last turn's results, then one user message of the first messages, the unsent appended messages and follow-ups, then the steered messages, never inside a result); `PrepareRequest`; `ClearOld`; `TransformContext`; stream; add the answer. Calls run in the model's order, one after the other when any call's tool is sequential, else prepared one by one and run together. Each call: an answer cut off at its length (`stopReason: length`) runs none of its calls; then pi's pipeline: the tool looked up (`Tool X not found`), `PrepareArguments`, validation, `BeforeToolCall`, `Execute`, `AfterToolCall`. A call with bad arguments, of an unknown tool or blocked gets an error result. A context done before a call runs ends the run there. Every call gets its result: one taken up once the context is done gets `Operation aborted`, and a declined turn's calls `No result provided`, so the conversation stays valid. Then `FinishTurn`; with no calls, or a batch whose results all terminate, steered messages are the answer (go on), else a follow-up, else the run ends (`Terminated` after such a batch, else `Idle`). An answer that broke off after it began is asked again after 1 s, then 3 s; its usage counts.
 
 ## Session files: `harness/session`
 
@@ -87,7 +93,7 @@ What the model read, kept in a JSONL file, one entry a line, in the order it hap
 | `send` | A request: `id` is the wire's user message, `parts` the messages it was composed of |
 | `clear` | Wire messages `ClearOld` newly marked |
 | `stretch` | The conversation goes on (Continue); `by` who continued it. The header opens the first |
-| `queued` / `unqueued` | A message sent to the conversation that the model has not read, on disk before any window shows it; the same id again edits its words and quotes. `unqueued` withdraws (its picture files go). The `message` that reads it keeps the id |
+| `queued` / `unqueued` | A message sent to the conversation that the model has not read, on disk before any window shows it, with its `queue` (`steer` or `follow_up`). `unqueued` takes ids out of their queue with a `reason`: `taken` (back to the person's box; the pictures go), `returned` (a stretch stopped: waiting for the box, the pictures stay) or `stopped` (another's message dropped). The `message` that reads it keeps the id |
 | `end` | A stretch ended: the end, its summary, `met` (a scheduled task's condition held) |
 | `model` / `thinking` | The person chose another model or level, from the next request; the last wins. A turn is priced with its own model |
 | `compaction` | A summary: `first_kept`, `tokens_before`, `reason`, the model and usage, `details` (the app's appendix data) |
@@ -95,8 +101,8 @@ What the model read, kept in a JSONL file, one entry a line, in the order it hap
 | `app` | A change of the app's own state (the operator's skills list, mode); the model never reads it |
 
 - `Create`, `Open` (to append; cuts off a last line a crash cut short), `Append`, `Sync`, `Close`, `Remove` (the file and its pictures). Pictures the person sent are files in `<id>.files` next to it.
-- Readers: `Load` (the `Snapshot` and the pending messages; an agent started from it builds the same next request as the one that wrote the file, `TestLoadedRequestEqualsLive`), `ReadOutline` (stretches, messages read and pending, calls with their results, compactions, switches, context; for the window), `Stat`, `Peek` (the header and the last line), `List(dir, since)`.
-- A crash: a turn whose calls were not all answered, and what follows it, is left out of `Load` and `ReadOutline` alike (`cut.go`); a message it had read is pending again. A `queued` message no `message` read is pending for the next stretch.
+- Readers: `Load` (the `Snapshot` and the pending messages; an agent started from it builds the same next request as the one that wrote the file, `TestLoadedRequestEqualsLive`), `ReadOutline` (stretches, messages read, pending and returned, calls with their results, compactions, switches, context; for the window), `Stat`, `Peek` (the header and the last line), `List(dir, since)`.
+- A crash: a turn whose calls were not all answered, and what follows it, is left out of `Load` and `ReadOutline` alike (`cut.go`); a message it had read is pending again. A `queued` message no `message` read and no `unqueued` took is pending; `Restore` gives the person's back (`returned`) and drops the others (`stopped`).
 - `Load` applies `compaction` entries in file order. Lines are written with HTML escaping off.
 
 ## The runtime: `harness/runtime`
@@ -105,11 +111,15 @@ What the model read, kept in a JSONL file, one entry a line, in the order it hap
 
 - `New` makes a conversation from a `Request` (ids, agent, task, by, `Config`, `Once`); `Start` runs its first stretch. `Restore` reads one back from its file, and `Start` then goes on with it, reading the file again at the start of each stretch. `EndInterrupted` writes the end of a file a restart cut off.
 - `Status`, `Update`, `Changed` and `Wait` read and change the status under one lock, with a version.
-- `Steer`, `Edit` and `Withdraw` are the inbox: messages, with their pictures and the app's details, are synced to the file as `queued` entries before the status shows them. An edit changes the words only. `Continue` starts a new stretch with a message. `SetModel` and `SetThinking` switch from the next request (writing the entry first). `Compact` makes the next request summarize first. `Stop` ends the stretch.
+- One `agent.Agent` per conversation, made by `New` or `Restore`; each stretch sets its model, key, level, prompt and tools.
+- `Steer` and `FollowUp` queue a message in the agent's queues (`Status.Steering`, `Status.FollowUp`), with its pictures and the app's details, synced to the file as a `queued` entry before the status shows it. `ClearQueue(take)` takes the messages `take` accepts out of both queues, as pi's `clearQueue` does. `Stop` aborts; the person's queued messages go to `Status.Returned` and the others are dropped, as a restore of a conversation that was running does; `TakeReturned` hands them over. `Continue` starts a new stretch with a message. `SetModel` and `SetThinking` switch from the next request (writing the entry first). `Compact` makes the next request summarize first.
+- **When a run would end with messages queued** the stretch starts another `agent.Run`, after a normal end only. Otherwise it asks `agent_before_settle`, and runs again when a handler sets `Continue` or messages were queued meanwhile and `CanContinue` holds. The queues close at the last look, under the session's lock: a message after it gets `ErrNotRunning`.
 - `Streaming` is a copy of the answer as far as it came; it does not bump the version. `Status.Context{Tokens, Window, Estimated}` is how much of the window the conversation fills: the last answer's usage, estimated until an answer tells it and right after a summary. `Status.Compacting`, `Compactions`, `CompactFailed`.
 - The runtime holds a model's turn back until its calls have their results, since whether a call was secret is known only from its result, then writes the turn and its results together; redaction (`Hooks.Redact`) touches only the file. It syncs at each `send` and at the end of a stretch. A write error stops writing for that stretch and is logged once; the conversation goes on.
 - `Options` are what every conversation of an app shares: the key, the stream, `Resolve` (the app's model as the API needs it), `Compose`, `Compaction` (the app's part of summaries: prompts, `TurnStart`, `Result`, `Details`), the usage log, the folder, `Go` (a goroutine the app waits for), `Notify` (never called under a lock) and `Streamed` (as an answer streams, at most every 50 ms).
-- `Hooks` are the app's part: `Stretch` (asked for each stretch, returns `StretchHooks`: `Connect`, `Open`, `AfterTool`, `FinishTurn`, `On`, `End`), `Continue`, `Meta`, `Filed`, `Ended` and `Redact`.
+- `Hooks` are the app's part: `Stretch` (asked for each stretch, returns `StretchHooks`: `Config`, `Extensions`, `OnError`, `On`, `End`), `Continue`, `Meta`, `Filed`, `Ended` and `Redact`.
+- Each stretch loads its `Extensions` into a runner of its own and installs it as pi's `AgentSession` does: `session_start` (`new` for the first stretch, `resume` after; the operator's phone extension connects there and gives the `Ref` with `SetRef`, and aborts with `EndCause` when it cannot), the file is created once the first stretch got that far, the active tools' definitions wrapped as the agent's tools, `BuildSystemPrompt` (pi's `system-prompt.ts`; a forced prompt goes as it is), `before_agent_start` (its messages go with the first request, after the opening; the phone extension's opening and forced prompt come from here), `tool_call` and `tool_result` as `BeforeToolCall` and `AfterToolCall`, `turn_end` as `FinishTurn` (its entries go with the next request, its `continue` makes one more), `context` as `TransformContext`, the agent's events as pi's, `agent_end`, `agent_before_settle` and `agent_settled`. `SetActiveTools` changes the tools from the next turn. An extension that aborts with `EndCause` ends the stretch with that end. `SendMessage` is pi's `sendCustomMessage`; `SetModel` and `SetThinking` fire `model_select` and `thinking_level_select`.
+- `Config.Limits` (`Steps`, `Time`, `Cost`; tokens at `TokensPerDollar` for an unpriced model) are the app's to keep: the operator's `limits` extension.
 - The usage log (`usage_log.go`, `model-usage.json`) counts requests, tokens and cost by day, provider and model, kept 180 days, never sent anywhere.
 
 ## Compaction
@@ -129,7 +139,7 @@ The operator's part ([builtin-agent.md](builtin-agent.md#compaction)): the phone
 
 | Package | pi |
 |---|---|
-| `ai` | `packages/ai/src`: `types.ts`, `models.ts`, `utils/event-stream.ts`, `utils/overflow.ts` |
+| `ai` | `packages/ai/src`: `types.ts`, `models.ts`, `utils/event-stream.ts`, `utils/overflow.ts`, `utils/validation.ts` (`validation.go`) |
 | `ai/api` | `packages/ai/src/api/*.ts`, `utils/sse.ts`, `utils/error-body.ts` |
 | `ai/providers` | `packages/ai/src/providers/*.ts`, `models.generated.ts`, `env-api-keys.ts` |
 | `models` | coding-agent `model-registry.ts`, `models-store.ts` |
@@ -137,10 +147,13 @@ The operator's part ([builtin-agent.md](builtin-agent.md#compaction)): the phone
 | `compaction` | coding-agent `core/compaction/compaction.ts`, `utils.ts` |
 | `session` | coding-agent `session-manager.ts`: `session_manager.go`, `entries.go`, `context.go` (`buildSessionContext`), `load_entries.go` (`loadEntriesFromFile`), `list.go` (`SessionManager.list`) |
 | `frontmatter` | coding-agent `utils/frontmatter.ts` |
+| `schema` | `packages/schema/src`: every file but `typebox-static.ts`; `formats/` as `formats.go`, `format_*.go` and `idna_*.go`. Values are JSON values, so bigint, bytes and undefined are left out; patterns run as RE2 (`ecmaRegexp`) |
 | `skills` | coding-agent `core/skills.ts` |
-| `runtime` | coding-agent `core/agent-session.ts` (`agent_session.go`); the usage log is ours |
+| `extensions` | coding-agent `core/extensions/types.ts` (`types.go`, `events.go`), `runner.ts` (`runner.go`), `tools/tool-definition-wrapper.ts` and `event-bus.ts` (`wrapper.go`); the API's methods (`api.go`) |
+| `runtime` | coding-agent `core/agent-session.ts` (`agent_session.go`, and the runner's binding, `host.go`), `system-prompt.ts` (`system_prompt.go`); the usage log is ours |
+| `tools` | coding-agent `core/tools/`: `read.ts`, `write.ts`, `edit.ts`, `edit-diff.ts`, `ls.ts`, `find.ts`, `grep.ts`, `truncate.ts`, `path-utils.ts`, `file-mutation-queue.ts`, `index.ts` (`tools.go`); `utils/mime.ts` and `image-process.ts` (`image.go`, the resizer injected); jsdiff 8.0.4's line diff and patch (`diff.go`); minimatch 11.0.9 and brace-expansion (`glob.go`). ripgrep's and fd's work is `walk.go`, `ignore.go` and the local search in `grep.go` and `find.go`; `text.go` decodes as Node and ripgrep do |
 
-A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topical files keep theirs. `session`'s `outline.go`, `inbox.go` and `cut.go`, and `golden`, are ours.
+A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topical files keep theirs. `session`'s `outline.go`, `inbox.go` and `cut.go`, `schema`'s `values.go` and `format_url.go`, and `golden`, are ours.
 
 ## Deviations from pi
 
@@ -153,8 +166,8 @@ A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topic
 7. Skills carry metadata, reserved names and built-in fallbacks (guides).
 8. Error texts keep Automan's wording at the operator.
 9. Many conversations: the registry is the operator's.
-10. A conversation runs in stretches, each a new agent with the tools and prompt of the moment; `Continue` starts one.
-11. The inbox lives in the file as queued entries, and a restore keeps unread messages.
+10. A conversation runs in stretches on one agent, each with the tools and prompt of the moment; `Continue` starts one.
+11. The queues live in the file as `queued` and `unqueued` entries; a restore, and Stop, give the person's unread messages back (`Status.Returned`) and drop others'. Queued messages go on after a normal end only. `ClearAll*` return what they took.
 12. The agent owns the wire, and `Load` replays compactions with the same function.
 13. A compaction never cuts after the call of the oldest of the 5 newest results; a turn starts at the person's or an agent's words; the app says what the summary reads of a result (status line and 500 characters, not 2,000) and what it keeps verbatim (`compaction.Hooks`); kept turns lose their thinking; a picture counts 6,000 characters.
 14. A typed model's capabilities come from Settings › Providers at resolution (`models.Store.Describe`), not from the session file.
@@ -162,6 +175,8 @@ A file takes pi's name, in snake_case, only where it is a 1:1 counterpart. Topic
 16. Streaming does not bump the status version; it has its own throttled callback. Tool arguments are not parsed while they stream.
 17. `OpaqueContent` keeps Anthropic's `fallback` block; before the last fallback block only text and fallback blocks are the turn's, so the declining model's calls are not run. `ImageContent.Data` is bytes.
 18. A Responses turn of the request's model goes item by item without item ids (`store: false`); a Responses `ToolCall.ID` is the `call_id` alone.
+19. `schema` validates JSON values as encoding/json decodes them (any Go number and any slice count too), so bigint, bytes and undefined are left out; keys are walked by name, as Go maps keep no order; patterns are translated to RE2 (`ecmaRegexp`), and one that needs lookaround or backreferences fails as a bad pattern does; `$id`/`$ref` resolution and `URL.canParse` are on `net/url`; NFC is `golang.org/x/text/unicode/norm`'s; one `Validator` type, whose `Coerce` needs `CompileOptions.Coerce`, and safe for concurrent use. `ai` keeps tool validators by the schema's JSON, not weakly by the schema object.
+20. The extension runner leaves out what needs a terminal, a command line, loading code at run time, bash, a session tree, one session at a time, slash commands, codemode or cache warming ([agent-tools.md](agent-tools.md) §1). Extensions are Go values the agents' definitions name. Each stretch has a runner of its own, so `session_start` fires per stretch. The prompt is one string per stretch; its default preamble names Automan and it has no `docs` section. `BuildSystemPrompt` returns pi's error for a bad section name.
 
 ## Working on it
 

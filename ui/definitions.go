@@ -41,6 +41,9 @@ type defForm struct {
 	skills                   []skillPick // the skills it may have, when all is off
 	err                      string
 	gen                      int
+
+	// exts are the definition's extensions, kept as they are.
+	exts []string
 }
 
 // skillPick is a skill of a definition's list: ticked when the agent has it,
@@ -238,7 +241,11 @@ func (a *app) duplicateDefinition(d operator.Definition) {
 func (a *app) openDefForm(d operator.Definition, old string) {
 	f := &a.defs.form
 	*f = defForm{open: true, old: old, name: d.Name, desc: d.Description, tools: strings.Join(d.Tools, ", "), model: d.Model,
-		body: d.Body, all: d.Skills == nil, gen: f.gen + 1}
+		body: d.Body, all: d.Skills == nil, exts: d.Extensions, gen: f.gen + 1}
+	if d.Extensions == nil {
+		// A new definition names the extensions of Automan's own.
+		f.exts = operator.ExtensionNames(operator.KindOperator)
+	}
 	if d.Steps > 0 {
 		f.steps = strconv.Itoa(d.Steps)
 	}
@@ -284,7 +291,7 @@ func (f *defForm) skillList() []string {
 // which keeps the person's own.
 func (f *defForm) definition() (operator.Definition, error) {
 	d := operator.Definition{Name: strings.TrimSpace(f.name), Description: f.desc, Kind: operator.KindOperator,
-		Tools: idList(f.tools), Model: f.model, Body: f.body, Skills: f.skillList()}
+		Tools: idList(f.tools), Model: f.model, Body: f.body, Skills: f.skillList(), Extensions: f.exts}
 	for _, l := range []struct {
 		label, text string
 		set         func(string) error

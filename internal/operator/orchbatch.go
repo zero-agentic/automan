@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // An orchestrator starts no batch task. It proposes one: the job waits in
@@ -20,7 +19,7 @@ import (
 const batchRowSummary = 1 << 10
 
 // batch proposes a batch task over one of the person's tables.
-func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) batch(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
 	r := jr.r
 	if jr.totalReached() {
@@ -30,13 +29,13 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	cfg, parent, perRow, total, mode := jr.job.Config, jr.job.ID, jr.job.Spec.PerRow, jr.job.Spec.Total, jr.job.Spec.Mode
 	phones, apps := planPhones(jr.job.Proposal), slices.Clone(jr.job.Spec.Apps)
 	jr.mu.Unlock()
-	spec := JobSpec{Title: argString(c.Arguments, "title"), Dist: DistRows, Instructions: []Instruction{{Text: argString(c.Arguments, "instruction")}},
-		Target: Target{Phones: argStrings(c.Arguments, "phones")}, Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0),
-		Apps: argStrings(c.Arguments, "apps"), PerRow: perRow, Mode: mode}
+	spec := JobSpec{Title: argString(args, "title"), Dist: DistRows, Instructions: []Instruction{{Text: argString(args, "instruction")}},
+		Target: Target{Phones: argStrings(args, "phones")}, Assign: Assign(argString(args, "assign")), Retry: argInt(args, "retry", 0),
+		Apps: argStrings(args, "apps"), PerRow: perRow, Mode: mode}
 	if spec.Assign == "" {
 		spec.Assign = AssignQueue
 	}
-	if b, _ := c.Arguments["clear_after_row"].(bool); b {
+	if b, _ := args["clear_after_row"].(bool); b {
 		spec.ClearAfterRow = true
 	}
 	switch {
@@ -48,7 +47,7 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	if len(spec.Apps) == 0 {
 		spec.Apps = apps
 	}
-	name := argString(c.Arguments, "dataset")
+	name := argString(args, "dataset")
 	table, ok := r.tableNamed(name)
 	switch {
 	case name == "":
@@ -57,7 +56,7 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 		return fail("invalid_argument", fmt.Sprintf("No table %q. Call rows without dataset to list them.", name)), nil
 	}
 	spec.Source = Source{Kind: SourceDataset, Dataset: table.ID}
-	if path := argString(c.Arguments, "install"); path != "" {
+	if path := argString(args, "install"); path != "" {
 		in, err := ReadInstall(path)
 		if err != nil {
 			return fail("invalid_argument", "install: "+err.Error()), nil
@@ -74,8 +73,8 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	}
 	o.note(OrchLine{Kind: OrchBatch, IDs: []string{job}, Name: spec.Heading()})
 	snap, _ := r.Job(job)
-	return agent.Result{Text: fmt.Sprintf("Proposed batch %s %q: %d rows on %d phones. It waits for the person to start it, and to authorize what it types, installs or clears. Follow it with wait.",
-		job, cut(spec.Heading(), 80), len(snap.Rows), len(spec.Target.Phones))}, nil
+	return agent.TextResult(fmt.Sprintf("Proposed batch %s %q: %d rows on %d phones. It waits for the person to start it, and to authorize what it installs or clears. Follow it with wait.",
+		job, cut(spec.Heading(), 80), len(snap.Rows), len(spec.Target.Phones))), nil
 }
 
 // ConfirmJob starts what waits for the person's agreement, as StartJob does:
@@ -96,10 +95,7 @@ func (r *Runner) ConfirmJob(id string) error {
 	if snap.Planned() {
 		return r.confirmPlan(jr)
 	}
-	gr, err := r.regrant(jr)
-	if err != nil {
-		return err
-	}
+	gr := r.regrant(jr)
 	if err := r.startProposed(jr, snap, gr); err != nil {
 		gr.end()
 		return err
@@ -175,8 +171,7 @@ func (jr *jobRun) childOf(id string) *jobRun {
 }
 
 // lookBatch is one look at a batch the orchestrator proposed: where it
-// stands, and, once it ended, each row's summary, scrubbed of the batch's
-// secrets, within share bytes.
+// stands, and, once it ended, each row's summary, within share bytes.
 func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 	snap := c.snapshot()
 	it := waitItem{id: snap.ID}

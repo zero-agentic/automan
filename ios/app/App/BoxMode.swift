@@ -17,15 +17,10 @@ enum BoxMode: Equatable {
     }
 
     /// Whether the box can send: words or pictures, none still loading;
-    /// Continue also with the messages left unread; a start not while
-    /// Automan on a computer holds the phone.
-    func canSend(text: String, _ x: Attachments, pending: Int, computer: Bool) -> Bool {
+    /// a start not while Automan on a computer holds the phone.
+    func canSend(text: String, _ x: Attachments, computer: Bool) -> Bool {
         guard x.loading == 0 else { return false }
         let some = !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !x.isEmpty
-        switch self {
-        case .start: return some && !computer
-        case .send: return some
-        case .continue: return some || pending > 0
-        }
+        return some && !(self == .start && computer)
     }
 }

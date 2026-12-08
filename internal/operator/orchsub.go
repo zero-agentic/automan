@@ -10,7 +10,6 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 )
 
@@ -45,10 +44,10 @@ func cutBytes(s string, n int) string {
 // subagent hands tasks to operators: one, one on each of several phones, or a
 // chain. It validates all of them before it starts any. A task whose phone is
 // busy waits for it, ahead of the jobs' rows.
-func (o *orchRun) subagent(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) subagent(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
-	mode := argString(c.Arguments, "mode")
-	orders, devices, why := o.subOrders(c.Arguments)
+	mode := argString(args, "mode")
+	orders, devices, why := o.subOrders(args)
 	switch {
 	case why != "":
 		return fail("invalid_argument", why), nil
@@ -91,7 +90,7 @@ func (o *orchRun) subagent(_ context.Context, c ai.ToolCall) (agent.Result, erro
 			return fail("closed", "Automan is closing."), nil
 		}
 		o.note(OrchLine{Kind: OrchSubagent, Mode: mode, Count: len(ids), IDs: ids})
-		return agent.Result{Text: fmt.Sprintf("Started a chain of %d tasks: %s. Each starts when the one before ended done. Follow them with wait.", len(ids), strings.Join(ids, ", "))}, nil
+		return agent.TextResult(fmt.Sprintf("Started a chain of %d tasks: %s. Each starts when the one before ended done. Follow them with wait.", len(ids), strings.Join(ids, ", "))), nil
 	}
 	var lines []string
 	for k, i := range idx {
@@ -110,7 +109,7 @@ func (o *orchRun) subagent(_ context.Context, c ai.ToolCall) (agent.Result, erro
 		lines = append(lines, line)
 	}
 	o.note(OrchLine{Kind: OrchSubagent, Mode: mode, Count: len(ids), IDs: ids})
-	return agent.Result{Text: "Started:\n" + strings.Join(lines, "\n") + "\nFollow them with wait."}, nil
+	return agent.TextResult("Started:\n" + strings.Join(lines, "\n") + "\nFollow them with wait."), nil
 }
 
 // subOrders reads the tasks of a subagent call, with their phones, and says
@@ -349,9 +348,9 @@ func (jr *jobRun) subIndexLocked(id string) int {
 }
 
 // cancelTask stops a task, or one that waits for its turn, or a batch.
-func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) cancelTask(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
-	id := argString(c.Arguments, "id")
+	id := argString(args, "id")
 	jr.mu.Lock()
 	i := jr.subIndexLocked(id)
 	if i < 0 {
@@ -365,7 +364,7 @@ func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, er
 		}
 		c.stop()
 		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
-		return agent.Result{Text: "Stopped batch " + id + "."}, nil
+		return agent.TextResult("Stopped batch " + id + "."), nil
 	}
 	sub, sess := jr.job.Subs[i], jr.runs[i]
 	switch {
@@ -377,7 +376,7 @@ func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, er
 		jr.mu.Unlock()
 		jr.r.release(sub.Device, sub.ID)
 		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
-		return agent.Result{Text: "Cancelled " + id + ": it had not started."}, nil
+		return agent.TextResult("Cancelled " + id + ": it had not started."), nil
 	case sub.State == SubRunning:
 		jr.mu.Unlock()
 		// The gateway's task first, as a Stop does.
@@ -386,16 +385,16 @@ func (o *orchRun) cancelTask(_ context.Context, c ai.ToolCall) (agent.Result, er
 		}
 		sess.Stop()
 		o.note(OrchLine{Kind: OrchCancel, IDs: []string{id}})
-		return agent.Result{Text: "Stopping " + id + ": wait shows when it ended."}, nil
+		return agent.TextResult("Stopping " + id + ": wait shows when it ended."), nil
 	}
 	jr.mu.Unlock()
 	return fail("not_running", fmt.Sprintf("Task %s ended already (%s).", id, sub.State)), nil
 }
 
 // steer sends a running task a message from the orchestrator.
-func (o *orchRun) steer(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) steer(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
-	id, text := argString(c.Arguments, "id"), strings.TrimSpace(argString(c.Arguments, "message"))
+	id, text := argString(args, "id"), strings.TrimSpace(argString(args, "message"))
 	switch {
 	case text == "":
 		return fail("invalid_argument", "message is empty."), nil
@@ -419,7 +418,7 @@ func (o *orchRun) steer(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 		return fail("not_running", fmt.Sprintf("Task %s is not running.", id)), nil
 	}
 	o.note(OrchLine{Kind: OrchSteer, IDs: []string{id}, Text: text})
-	return agent.Result{Text: "Sent. " + id + " reads it with its next step."}, nil
+	return agent.TextResult("Sent. " + id + " reads it with its next step."), nil
 }
 
 // retryPlanned gives the tasks of the rows again, as they were given, each

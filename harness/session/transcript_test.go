@@ -258,20 +258,21 @@ func TestClearMarks(t *testing.T) {
 	}
 }
 
-// The messages that wait are those queued, less those read and those taken
-// back, whatever the order of the lines; the last edit counts, and a message
-// keeps the id it was queued with.
+// The messages that wait are those queued, less those read and those that
+// left their queue, whatever the order of the lines; a message keeps the id
+// it was queued with, and one returned is listed until it is taken.
 func TestQueuedMessages(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	q := func(id, text string) Entry {
-		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: ai.UserText(text)})
+	q := func(id, text, queue string) Entry {
+		return QueuedEntry(agent.Message{ID: id, From: "", Quotes: []string{"q"}, Message: ai.UserText(text)}, queue)
 	}
 	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}))
 	// m3 is read before its queued line is written.
 	appendAll(t, tr, msgs(assistant("m2", "ok"), user("m3", agent.KindSaid, "read first"))...)
-	appendAll(t, tr, SendEntry("m3", []string{"m3"}), q("m3", "read first"), q("m4", "draft"), q("m5", "taken back"),
-		q("m4", "edited"), q("m6", "waits"), UnqueuedEntry("m5"))
+	appendAll(t, tr, SendEntry("m3", []string{"m3"}), q("m3", "read first", QueueSteer), q("m4", "steered", QueueSteer),
+		q("m5", "taken back", QueueSteer), q("m6", "later", QueueFollowUp), q("m8", "returned", QueueSteer), UnqueuedEntry(ReasonTaken, "m5"),
+		UnqueuedEntry(ReasonReturned, "m8"))
 	l, err := Load(tr.Path(), nil)
 	if err != nil {
 		t.Fatal(err)
@@ -279,20 +280,27 @@ func TestQueuedMessages(t *testing.T) {
 	if got := idsOf(l.Pending); !slices.Equal(got, []string{"m4", "m6"}) {
 		t.Fatalf("pending %v", got)
 	}
-	if p := l.Pending[0]; p.Text() != "edited" || p.Kind != agent.KindSaid || !slices.Equal(p.Quotes, []string{"q"}) {
+	if p := l.Pending[0]; p.Text() != "steered" || p.Kind != agent.KindSaid || !slices.Equal(p.Quotes, []string{"q"}) {
 		t.Errorf("pending %+v", p)
 	}
-	if l.Snapshot.Seq != 6 {
-		t.Errorf("seq %d, with the message taken back", l.Snapshot.Seq)
+	if l.Snapshot.Seq != 8 {
+		t.Errorf("seq %d, with the messages that left", l.Snapshot.Seq)
 	}
 	o, err := ReadOutline(tr.Path(), providers.Normalize)
-	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m4", "m6"}) || o.Seq != 6 {
-		t.Errorf("outline pending %v seq %d %v", idsOf(o.Pending), o.Seq, err)
+	if err != nil || !slices.Equal(idsOf(o.Pending), []string{"m4", "m6"}) || !slices.Equal(idsOf(o.Returned), []string{"m8"}) || o.Seq != 8 {
+		t.Errorf("outline pending %v returned %v seq %d %v", idsOf(o.Pending), idsOf(o.Returned), o.Seq, err)
 	}
-	// Read later, as the id it was queued with.
-	appendAll(t, tr, msgs(assistant("m7", "more"), user("m4", agent.KindSaid, "edited"))...)
+	// Read later, as the id it was queued with; the returned one taken.
+	appendAll(t, tr, msgs(assistant("m7", "more"), user("m4", agent.KindSaid, "steered"))...)
+	appendAll(t, tr, UnqueuedEntry(ReasonTaken, "m8"))
 	if l, err := Load(tr.Path(), nil); err != nil || !slices.Equal(idsOf(l.Pending), []string{"m6"}) {
 		t.Errorf("after reading: %v %v", idsOf(l.Pending), err)
+	}
+	if o, err := ReadOutline(tr.Path(), providers.Normalize); err != nil || len(o.Returned) != 0 {
+		t.Errorf("returned after taking: %v %v", idsOf(o.Returned), err)
+	}
+	if err := tr.Append(UnqueuedEntry("withdrawn", "m6")); err == nil {
+		t.Error("an unknown reason was written")
 	}
 }
 
@@ -304,9 +312,8 @@ func TestQueuedPictures(t *testing.T) {
 	details := json.RawMessage(`{"screen":true}`)
 	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
 	appendAll(t, tr, SendEntry("m1", []string{"m1"}),
-		QueuedEntry(agent.Message{ID: "m2", Details: details, Message: ai.UserText("look", png0(), gif)}),
-		QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("this", webp)}),
-		QueuedEntry(agent.Message{ID: "m2", Message: ai.UserText("look again")}))
+		QueuedEntry(agent.Message{ID: "m2", Details: details, Message: ai.UserText("look again", png0(), gif)}, QueueSteer),
+		QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("this", webp)}, QueueSteer))
 	names := func() []string {
 		var out []string
 		entries, _ := os.ReadDir(files)
@@ -337,14 +344,21 @@ func TestQueuedPictures(t *testing.T) {
 		}
 		if p[0].Text() != "look again" || string(p[0].Details) != string(details) ||
 			!reflect.DeepEqual(p[0].Images(), []ai.ImageContent{png0(), gif}) {
-			t.Errorf("edited %+v", p[0])
+			t.Errorf("queued %+v", p[0])
 		}
 	}
 
-	// Read after the restart, it names the queued files; taken back, its
-	// files go.
+	// Read after the restart, it names the queued files; returned, its
+	// files stay until it is taken.
 	appendAll(t, tr, msgs(assistant("m4", "ok"), user("m2", agent.KindSaid, "look again", png0(), gif))...)
-	appendAll(t, tr, UnqueuedEntry("m3"))
+	appendAll(t, tr, UnqueuedEntry(ReasonReturned, "m3"))
+	if got := names(); !slices.Equal(got, []string{"1.png", "2.gif", "3.webp"}) {
+		t.Errorf("files %v", got)
+	}
+	if o, err := ReadOutline(tr.Path(), providers.Normalize); err != nil || len(o.Returned) != 1 || !reflect.DeepEqual(o.Returned[0].Images(), []ai.ImageContent{webp}) {
+		t.Errorf("returned %+v %v", o.Returned, err)
+	}
+	appendAll(t, tr, UnqueuedEntry(ReasonTaken, "m3"))
 	if got := names(); !slices.Equal(got, []string{"1.png", "2.gif"}) {
 		t.Errorf("files %v", got)
 	}
@@ -444,7 +458,7 @@ func TestOutlineStretches(t *testing.T) {
 	appendAll(t, tr, SendEntry("m6", []string{"m4", "m5"}))
 	appendAll(t, tr, EndEntry("failed", "No alarm.", &met))
 	appendAll(t, tr, StretchEntry(""))
-	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: ai.UserText("try again")}))
+	appendAll(t, tr, QueuedEntry(agent.Message{ID: "m7", Message: ai.UserText("try again")}, QueueSteer))
 
 	o, err := ReadOutline(tr.Path(), providers.Normalize)
 	if err != nil {
@@ -568,7 +582,7 @@ func TestIncompleteTurnIsLeftOut(t *testing.T) {
 func TestCutTurnAgrees(t *testing.T) {
 	tr, _ := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", kindTask, "go"))...)
-	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("also this")}))
+	appendAll(t, tr, SendEntry("m1", []string{"m1"}), QueuedEntry(agent.Message{ID: "m3", Message: ai.UserText("also this")}, QueueSteer))
 	appendAll(t, tr, msgs(assistant("m2", "", ai.ToolCall{ID: "a", Name: "t"}), user("m3", agent.KindSaid, "also this"))...)
 	l, err := Load(tr.Path(), nil)
 	if err != nil || !slices.Equal(idsOf(l.Pending), []string{"m3"}) {

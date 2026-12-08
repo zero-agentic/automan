@@ -285,7 +285,7 @@ Content-Type: application/json
         {
           "type": "tool_result",
           "tool_use_id": "call_3",
-          "content": [{"type": "text", "text": "settled\nThe task ended here."}]
+          "content": [{"type": "text", "text": "settled\nThe task ends with this outcome."}]
         },
         {
           "type": "text",

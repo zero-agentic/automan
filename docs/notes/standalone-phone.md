@@ -49,7 +49,7 @@ Both cores speak it: Android's control socket and the iPhone's `Call`. The JSON 
 | `compacting` | object | while a summary is written | `{"reason": string, "started_ms": int}`. `reason` is `threshold` (the window filled), `overflow` (the model could not read the task) or `manual`; `started_ms` is Unix milliseconds. |
 | `compactions` | [object] | once a summary was written | Oldest first: `{"ms": int, "step": int, "reason": string, "tokens_before": int, "cost": float, "tokens": int}`. `ms` is when it was written (Unix milliseconds), `step` where it goes among `task.steps` (below), `reason` as above, `tokens_before` the context it summarized, `cost` what its requests cost in US dollars when `agent.priced` (else 0), `tokens` what they used. |
 | `compact_failed` | object | when the last summary failed | `{"ms": int, "step": int}`: when it failed and where among `task.steps`. The task went on without it; the screens say so in their own words. |
-| `live` | object | while words or thinking of an answer stream in | `{"text": string, "thinking": string}`, each omitted when empty: the answer as far as it came, each part trimmed and parts apart by a blank line, thinking that the service hides left out, and a row's secret values taken out as on the desktop (`operator.Runner.Streaming`). Absent while a summary is written, before the first word or thought, once the answer ended and while no task runs. |
+| `live` | object | while words or thinking of an answer stream in | `{"text": string, "thinking": string}`, each omitted when empty: the answer as far as it came, each part trimmed and parts apart by a blank line, and thinking that the service hides left out (`operator.Runner.Streaming`). Absent while a summary is written, before the first word or thought, once the answer ended and while no task runs. |
 
 `step` is the index in `task.steps` of the first step that started once the summary was written (or failed), the number of steps when none did: the line goes before that step. Lines with the same `step` go oldest first. The history's past tasks (`history` with an `id`) place them among their own steps the same way.
 
@@ -90,14 +90,12 @@ Every message of a task may carry pictures and ask about the screen, not only th
 {"cmd":"continue","text":"And this one?","key":"sk-...","images":[{"mime":"image/jpeg","data":"/9j/4AAQ..."}]}
 ```
 
-- **Words are needed.** A message with `screen` or `images` needs `text`, as `start` needs `task`: without it, `steer` and `continue` fail with `empty`. Send the words the apps send with `start` for a bare picture or screen question ("Explain what the pictures show.", "Explain what the phone shows."). `continue` with no `text` and nothing in `screen` or `images` still goes on with the messages that wait.
+- **Words are needed.** A message with `screen` or `images` needs `text`, as `start` needs `task`: without it, `steer` and `continue` fail with `empty`. Send the words the apps send with `start` for a bare picture or screen question ("Explain what the pictures show.", "Explain what the phone shows."). `continue` always needs `text`: a task that ended keeps no message queued.
 - **Errors.** More than 4 pictures, a picture over 5 MB, or another type fail with `shared`, as `start` does; nothing is sent. `shared` (the text field) is `start`'s only: `steer` and `continue` ignore it.
-- **An edit** (`steer` with `id`) changes the words only: the message keeps its pictures and its question about the screen. `images` and `screen` on an edit are ignored. `withdraw` takes the message back with its pictures.
 - **What "the screen" is.** The model gets the screen as it reads the message, not as the person sent it:
   - `steer`: the model reads the message with its next request, after the step in flight; the core reads the screen the task works on just before that request. The task stays where it works: a task on Android's background display gets that display's screen, which the task screen shows meanwhile, and the task is not moved.
   - `continue`: the task connects to the phone again and takes the phone's own screen, as `start` with `screen` does (also when tasks work on a background display), and the model reads the message with that screen.
-  - A message that waited while the task ended goes with `continue`, and gets the screen as `continue` connects.
-- **A message that waits** (`agent.pending`) says what goes with it:
+- **A message that waits** (`agent.steering`, `agent.follow_up`, `agent.returned`) says what goes with it:
 
   | Field | Type | Present | Meaning |
   | --- | --- | --- | --- |
@@ -105,10 +103,27 @@ Every message of a task may carry pictures and ask about the screen, not only th
   | `screen` | bool | when it asks about the screen | It asks about what the phone shows. |
 
   ```json
-  "pending": [{"id": "m3", "text": "Which of these is it?", "ms": 1764900000000, "images": 1, "screen": true}]
+  "steering": [{"id": "m3", "text": "Which of these is it?", "ms": 1764900000000, "images": 1, "screen": true}]
   ```
 - **The step of a message the model read** (`task.steps`, also in `history` with an `id`): the step whose `text` is "You said: “…”" carries the same `images` and `screen` fields, with the same meaning. Other steps never have them. The pictures themselves are not in the state, only their number.
 
+### Queued messages
+
+The core keeps pi's two queues, as the desktop's message box does ([agent-tools.md](agent-tools.md) T11–T13). Both apps use them ([phone-apps-ux.md](phone-apps-ux.md#messages-and-continue)).
+
+| Command | Reply | Errors (`code`) |
+| --- | --- | --- |
+| `{"cmd":"steer","text":"...","deliver_as":"follow_up","screen":true,"images":[...]}` | `{"ok":true,"id":"m3"}` | `empty`, `not_running`, `shared` as before. Another `deliver_as` fails without a code. |
+| `{"cmd":"clear_queue"}` | `{"ok":true,"messages":[...]}` | none |
+| `{"cmd":"take_returned"}` | `{"ok":true,"messages":[...]}` | none |
+
+- **`deliver_as`** is `steer` (omitted is the same) or `follow_up`. A steered message goes with the model's next request, after the step in flight. A follow-up waits until the agent would stop: no steps left and nothing steered. Both wait in the state, oldest first: `agent.steering` and `agent.follow_up`, each a list of messages as above. All of a queue goes at once.
+- **When a task would end with messages queued** it goes on with them in the same run, on the same limits.
+- **Edit queued** (`clear_queue`) takes the person's queued messages out of both queues, steering first, and returns them for the box. The app puts their words, joined by blank lines, before what the box holds, and their pictures and screen question back on it, as the desktop's ⌥↑ does. Messages others queued stay.
+- **Stop** gives the person's queued messages back: the task ends with none queued, and they wait in `agent.returned` until `take_returned` takes them, which the app does when it shows the task, putting them in the box the same way. A task that was running when the core restarted gives them back the same way.
+- **`messages`** is a list (`[]` when none) of `{"text": string, "screen": bool, "images": [{"mime": string, "data": string}]}`: the pictures themselves, in `start`'s shape, ready to go with the next `steer` or `continue`. `screen` and `images` are omitted when false or none.
+- **Gone:** `steer` with `id` (an edit), `withdraw`, the codes `read` and `no_message`, and `agent.pending`.
+
 ### Tests
 
-`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key and address, the clamped level, `too_long`, the key after the task), and where a summary and a failed one stand among the steps, in the history too. `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files. Pictures and the screen with `steer` and `continue`: `internal/standalone/steer_test.go` and `ios/onphone/core_test.go` (`TestSteerAndContinue`), through the socket and `Call`: the pending message's and the step's `images` and `screen`, an edit that keeps them, and `empty` and `shared`.
+`internal/standalone/contract_test.go` runs fake models through the control socket: the answer being written and the pace of its states, a summary while it is written and after, a summary that fails, and the commands with their codes (a switch to another service with its key and address, the clamped level, `too_long`, the key after the task), and where a summary and a failed one stand among the steps, in the history too. `ios/onphone/contract_test.go` checks the same through `Call`. `internal/operator/genservices` checks the models' levels and window in the apps' files. Pictures and the screen with `steer` and `continue`: `internal/standalone/steer_test.go` and `ios/onphone/core_test.go` (`TestSteerAndContinue`), through the socket and `Call`: the queued message's and the step's `images` and `screen`, `deliver_as`, `clear_queue`, Stop's messages given back through `take_returned` with their pictures, and `empty` and `shared`.

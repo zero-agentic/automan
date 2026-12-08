@@ -476,46 +476,43 @@ final class AppModel: ObservableObject {
         case ok
         /// The task ended meanwhile: the text belongs in Continue.
         case ended
-        /// The model read it already: it can no longer change.
-        case read
-        /// Withdrawn already.
-        case gone
         /// In words, for the screen.
         case failed(String)
     }
 
-    /// Sends the person's message to the running task: the model reads it
-    /// at its next step.
-    func steer(_ text: String, _ x: Attachments) async -> Sent {
+    /// Sends the person's message to the running task: now, with the
+    /// model's next request, or when done, once the agent would stop.
+    func steer(_ text: String, _ x: Attachments, whenDone: Bool = false) async -> Sent {
         var req = x.fields
         req["cmd"] = "steer"
         req["text"] = x.words(text)
-        return sent(await call(req))
-    }
-
-    /// Changes a message the model has not read yet; empty text withdraws it.
-    func editMessage(_ id: String, _ text: String) async -> Sent {
-        sent(await call(["cmd": "steer", "id": id, "text": text]))
-    }
-
-    func withdraw(_ id: String) async -> Sent {
-        sent(await call(["cmd": "withdraw", "id": id]))
-    }
-
-    private func sent(_ r: CoreReply) -> Sent {
+        if whenDone { req["deliver_as"] = "follow_up" }
+        let r = await call(req)
         if r.ok { return .ok }
-        switch r.code {
-        case "not_running": return .ended
-        case "read": return .read
-        case "no_message": return .gone
-        default: return .failed(L.messageRefused(r.code, r.error))
-        }
+        return r.code == "not_running" ? .ended : .failed(L.messageRefused(r.code, r.error))
     }
 
-    /// Continues the task that ended with the person's new message (empty
-    /// sends the messages left unread) and what goes with it; its limits
-    /// count anew. The key goes with it as with start. nil when the core
-    /// took it, else why not.
+    /// Takes the person's queued messages back for the box (Edit queued).
+    func takeQueued() async -> (messages: [Taken], problem: String?) {
+        await taken(["cmd": "clear_queue"])
+    }
+
+    /// Takes the messages Stop gave back (agent.returned) for the box.
+    func takeReturned() async -> (messages: [Taken], problem: String?) {
+        await taken(["cmd": "take_returned"])
+    }
+
+    private func taken(_ req: [String: Any]) async -> (messages: [Taken], problem: String?) {
+        let r = await call(req)
+        #if DEBUG
+        if demo, r.ok, let st = state { state = Demo.applied(req, to: st) }
+        #endif
+        return r.ok ? (r.messages ?? [], nil) : ([], L.notSent(r.error))
+    }
+
+    /// Continues the task that ended with the person's new message and
+    /// what goes with it; its limits count anew. The key goes with it as
+    /// with start. nil when the core took it, else why not.
     func continueTask(_ text: String, _ x: Attachments) async -> String? {
         problem = nil
         // The key of the service the task runs on, which Settings may have

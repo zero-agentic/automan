@@ -20,8 +20,7 @@ import (
 // challenge for the row and the decision, signed by the passkey with the
 // person verified, and the first answer wins. Nothing of them is kept here.
 
-// HeldRow is a held row as the page shows it. Name is the row's name,
-// never a secret column's value.
+// HeldRow is a held row as the page shows it. Name is the row's name.
 type HeldRow struct {
 	Job      string
 	Row      int

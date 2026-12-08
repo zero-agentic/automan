@@ -30,7 +30,7 @@ func TestSetModelTakesEffectAtTheNextRequest(t *testing.T) {
 		wg.Wait()
 	}
 	s := newScript(call(cl("1", "a")).with(set).tokens(10), say("x").tokens(20), say("y"))
-	a = newAgent(s, Config{Model: opus, Tools: []Tool{tool("a", nil)}, Key: func(context.Context) (string, error) {
+	a = newAgent(s, Config{Model: opus, Tools: []AgentTool{tool("a", nil)}, Key: func(context.Context) (string, error) {
 		keys.Add(1)
 		return "key-opus", nil
 	}})

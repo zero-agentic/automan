@@ -349,7 +349,7 @@ func (a *app) runAgain(j operator.Job) {
 		a.post(func() {
 			st.busy, st.read = false, time.Time{}
 			if err != nil {
-				if text := a.errorText(err); text != "" && !cancelled(err) {
+				if text := a.errorText(err); text != "" {
 					a.toasts = append(a.toasts, locales.ToastCouldNot(locales.JobsCallRunAgain(), text))
 				}
 				return

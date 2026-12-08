@@ -233,14 +233,14 @@ func (a *app) proposedCard(c *mg.Context, j operator.Job) {
 			}
 			label, opt := locales.AskStart(), btnOpt{small: true, kind: btnPrimary}
 			if needed {
-				label, opt.icon = locales.JobsAuthorize(), icTouchID
+				label, opt.icon = locales.JobsAuthorize(), icShield
 			}
 			if button(c, label, opt).Disabled(st.busy).Clicked() {
 				a.confirmJob(j.ID)
 			}
 		})
 		if needed {
-			a.grantCard(c, plan, j.Spec.Target.Phones)
+			a.grantCard(c, plan)
 		}
 		if err != nil {
 			redText(c, a.errorText(err))

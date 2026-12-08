@@ -207,7 +207,7 @@ func skillAbout(app string, sk skills.Skill) string {
 }
 
 // skill answers the model's skill: the text it asks for, or why not.
-func (ru *run) skill(c ai.ToolCall) string { return skillHooks.Answer(ru.skillSet(), c) }
+func (ru *run) skill(args map[string]any) string { return skillHooks.Answer(ru.skillSet(), args) }
 
 // NoSkillError is a /skill:name in the person's words that names no skill
 // of theirs and no guide. It is an ErrNoSkill.

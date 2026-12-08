@@ -144,8 +144,7 @@ func (r *Runner) Conversation(id string) (Status, bool) {
 }
 
 // Streaming returns the model's answer in a conversation the Runner holds
-// as far as it came, while it streams in, without a row's secret values in
-// its words and thinking.
+// as far as it came, while it streams in.
 func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
 	r.mu.Lock()
 	ru := r.runs[id]
@@ -153,22 +152,7 @@ func (r *Runner) Streaming(id string) (ai.AssistantMessage, bool) {
 	if ru == nil {
 		return ai.AssistantMessage{}, false
 	}
-	m, ok := ru.s.Streaming()
-	if !ok || ru.req.job == nil {
-		return m, ok
-	}
-	m.Content = slices.Clone(m.Content)
-	for i, b := range m.Content {
-		switch b := b.(type) {
-		case ai.TextContent:
-			b.Text = ru.scrub(b.Text)
-			m.Content[i] = b
-		case ai.ThinkingContent:
-			b.Thinking = ru.scrub(b.Thinking)
-			m.Content[i] = b
-		}
-	}
-	return m, true
+	return ru.s.Streaming()
 }
 
 // Open reads a conversation back from its transcript, off the caller's
@@ -332,10 +316,21 @@ func (r *Runner) ConversationOf(taskID string) (string, bool) {
 // about the screen; nothing shared, ErrExtra). It needs words or quotes. The
 // model reads it with its next request (after the tool call in flight, or
 // the person's decision Automan waits for), as the person's words and never
-// as the screen's, with the screen as it is then when it asks about it;
-// until then Edit and Withdraw change it (Status.Pending). It approves
-// nothing: Automan still asks the person before risky steps.
+// as the screen's, with the screen as it is then when it asks about it
+// (Status.Steering until then). It approves nothing: Automan still asks the
+// person before risky steps.
 func (r *Runner) Steer(id, text string, quotes []string, x Extra) (runtime.Message, error) {
+	return r.queue(id, text, quotes, x, (*conversation).Steer)
+}
+
+// FollowUp gives the running conversation a message from the person as
+// Steer does, which the model reads when it would stop: no calls left and
+// nothing steered (Status.FollowUp until then).
+func (r *Runner) FollowUp(id, text string, quotes []string, x Extra) (runtime.Message, error) {
+	return r.queue(id, text, quotes, x, (*conversation).FollowUp)
+}
+
+func (r *Runner) queue(id, text string, quotes []string, x Extra, add func(*conversation, runtime.Message) (runtime.Message, error)) (runtime.Message, error) {
 	m, err := x.message(text, quotes)
 	if err != nil {
 		return runtime.Message{}, err
@@ -345,7 +340,7 @@ func (r *Runner) Steer(id, text string, quotes []string, x Extra) (runtime.Messa
 	r.mu.Unlock()
 	switch {
 	case ru != nil:
-		m, err := ru.s.Steer(m)
+		m, err := add(ru.s, m)
 		return m, own(err)
 	case blank(text, quotes):
 		return runtime.Message{}, ErrEmpty
@@ -353,39 +348,40 @@ func (r *Runner) Steer(id, text string, quotes []string, x Extra) (runtime.Messa
 	return runtime.Message{}, ErrNotRunning
 }
 
-// Edit changes the words of a message the model has not read yet, which
-// keeps its quotes, pictures and question about the screen: ErrRead once it
-// has. Empty text withdraws it.
-func (r *Runner) Edit(id, msgID, text string) (runtime.Message, error) {
+// ClearQueue takes the person's own queued messages back, for the message
+// box, as pi's editor takes them with Alt+Up: steering first, then the
+// follow-ups, with their pictures. Messages of the agent that handed
+// Automan the task stay queued: they are not the person's to edit.
+func (r *Runner) ClearQueue(id string) []runtime.Message {
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
 	if ru == nil {
-		return runtime.Message{}, ErrNoMessage
+		return nil
 	}
-	m, err := ru.s.Edit(msgID, text)
-	return m, own(err)
+	steering, followUp := ru.s.ClearQueue(func(m runtime.Message) bool { return m.From == "" })
+	return append(steering, followUp...)
 }
 
-// Withdraw takes back a message the model has not read yet: ErrRead once
-// it has. Both change only a conversation that runs (ErrNotRunning).
-func (r *Runner) Withdraw(id, msgID string) error {
+// TakeReturned takes the person's messages the conversation gave back as it
+// stopped (Status.Returned), for the message box.
+func (r *Runner) TakeReturned(id string) ([]runtime.Message, error) {
 	r.mu.Lock()
 	ru := r.runs[id]
 	r.mu.Unlock()
 	if ru == nil {
-		return ErrNoMessage
+		return nil, nil
 	}
-	return own(ru.s.Withdraw(msgID))
+	ms, err := ru.s.TakeReturned()
+	return ms, own(err)
 }
 
 // Continue carries on a conversation that ended (done, stopped, a limit,
 // failed, interrupted) with a message from the person, with passages of
 // Automan's reply they quoted (Message.Quotes) and what goes with it, as
 // Steer takes them: the model goes on from its conversation so far, and the
-// gateway's task runs again with its steps, in Activity and the history.
-// The message may be empty, with nothing in x, when messages the model did
-// not read wait (Status.Pending); they go with it. A message that asks about
+// gateway's task runs again with its steps, in Activity and the history. It
+// needs words or quotes. A message that asks about
 // the screen has the phone's own screen as the conversation connects to it
 // again, as a new conversation's question has. The limits count anew from
 // here, with the conversation's own model and limits; Status's steps, cost

@@ -74,6 +74,9 @@ type Definition struct {
 	Cost           float64
 	// Skills are the person's skills the agent has; nil is all of them.
 	Skills []string
+	// Extensions are the names of the agent's extensions, in the order
+	// they run: at least one, each of its kind's (ExtensionNames).
+	Extensions []string
 	// Body is the system prompt, which may hold the words {{rules}} and
 	// {{steps}}.
 	Body    string
@@ -316,7 +319,8 @@ type defFile struct {
 	Model       string     `yaml:"model,omitempty"`
 	Limits      *defLimits `yaml:"limits,omitempty"`
 	// A pointer, so that skills: [] (none) is told from no skills: (all).
-	Skills *[]string `yaml:"skills,omitempty"`
+	Skills     *[]string `yaml:"skills,omitempty"`
+	Extensions []string  `yaml:"extensions,omitempty"`
 }
 
 // fileText is the file of a definition: its header and its prompt.
@@ -354,7 +358,7 @@ func (l *defLimits) UnmarshalYAML(n *yaml.Node) error {
 }
 
 func fileOf(d Definition) defFile {
-	f := defFile{Name: d.Name, Kind: string(d.Kind), Description: d.Description, Tools: d.Tools, Model: d.Model}
+	f := defFile{Name: d.Name, Kind: string(d.Kind), Description: d.Description, Tools: d.Tools, Model: d.Model, Extensions: d.Extensions}
 	if d.Steps != 0 || d.Minutes != 0 || d.Cost != 0 {
 		f.Limits = &defLimits{Steps: d.Steps, Minutes: d.Minutes, Cost: d.Cost}
 	}
@@ -377,7 +381,7 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 		return Definition{}, err
 	}
 	def := Definition{Name: f.Name, Kind: Kind(f.Kind), Description: f.Description, Tools: f.Tools, Model: f.Model,
-		Body: string(body), Builtin: builtin}
+		Extensions: f.Extensions, Body: string(body), Builtin: builtin}
 	if f.Limits != nil {
 		def.Steps, def.Minutes, def.Cost = f.Limits.Steps, f.Limits.Minutes, f.Limits.Cost
 	}
@@ -441,6 +445,10 @@ func check(d Definition) (Definition, error) {
 			return d, err
 		}
 	}
+	d.Extensions = slices.Clone(d.Extensions)
+	for i, e := range d.Extensions {
+		d.Extensions[i] = strings.TrimSpace(e)
+	}
 	if d.Model == "inherit" {
 		d.Model = ""
 	}
@@ -451,6 +459,9 @@ func check(d Definition) (Definition, error) {
 		return d, fmt.Errorf("minutes: 1 to %d", maxMinutes)
 	case !(d.Cost >= 0 && d.Cost <= maxCost): // also true for NaN
 		return d, fmt.Errorf("cost: up to US$%.0f", maxCost)
+	}
+	if err := checkExtensions(d.Kind, d.Extensions); err != nil {
+		return d, err
 	}
 	return d, nil
 }

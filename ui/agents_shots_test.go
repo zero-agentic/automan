@@ -122,7 +122,7 @@ func TestAgentsScreenshots(t *testing.T) {
 
 			// Definitions: the built-in one, the person's, and a file refused.
 			pr := shotPrompt[langShort(lang)]
-			if err := fp.defs.Write("", operator.Definition{Name: "careful-operator", Description: pr[0], Kind: operator.KindOperator,
+			if err := fp.defs.Write("", operator.Definition{Name: "careful-operator", Description: pr[0], Kind: operator.KindOperator, Extensions: operator.ExtensionNames(operator.KindOperator),
 				Tools: []string{"phone_*", "-phone_app", "-phone_device", "-phone_files", "-phone_logs", "remember", "finish"},
 				Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Skills: []string{"demo-app-sign-in", "write-like-me", "old-tips"}, Body: pr[1]}); err != nil {
 				t.Fatal(err)

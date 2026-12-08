@@ -114,8 +114,11 @@ type Entry struct {
 	// since the last send.
 	Parts []string `json:"parts,omitempty"`
 	// TypeClear: the ids newly marked Cleared. TypeUnqueued: the queued
-	// messages taken back.
+	// messages that left their queue unread.
 	IDs []string `json:"ids,omitempty"`
+	// TypeQueued: the queue the message is in, QueueSteer or
+	// QueueFollowUp.
+	Queue string `json:"queue,omitempty"`
 	// TypeStretch: who continued the conversation, the agent's name or
 	// empty for the person.
 	By string `json:"by,omitempty"`
@@ -129,7 +132,8 @@ type Entry struct {
 	// Model and Usage those of its requests; the wire keeps the messages
 	// from FirstKept on (agent.ApplyCompaction). TokensBefore is the
 	// context it summarized, Reason why (agent.CompactReason), Details the
-	// app's own data. Details are also those of a message of the app's own
+	// app's own data. TypeUnqueued's Reason is why its messages left their
+	// queue (ReasonTaken, ReasonReturned, ReasonStopped). Details are also those of a message of the app's own
 	// kind (agent.Message.Details), and TypeApp's change.
 	FirstKept    string          `json:"first_kept,omitempty"`
 	TokensBefore int64           `json:"tokens_before,omitempty"`
@@ -183,12 +187,29 @@ func ClearEntry(ids []string) Entry { return Entry{Type: TypeClear, IDs: ids} }
 // or the person (empty).
 func StretchEntry(by string) Entry { return Entry{Type: TypeStretch, By: by} }
 
+// The queues of a TypeQueued entry.
+const (
+	QueueSteer    = "steer"
+	QueueFollowUp = "follow_up"
+)
+
+// Why queued messages left their queue unread (TypeUnqueued).
+const (
+	// ReasonTaken: the person took them back into the box; their pictures
+	// go.
+	ReasonTaken = "taken"
+	// ReasonReturned: the conversation stopped and gave the person's own
+	// back; they keep their pictures until taken.
+	ReasonReturned = "returned"
+	// ReasonStopped: the conversation stopped and dropped them.
+	ReasonStopped = "stopped"
+)
+
 // QueuedEntry is a message sent to the conversation that the model has not
-// read yet, with its pictures (saved as files, as a message's) and details.
-// The same id again is an edit of its words: the last one's words and
-// quotes count, and the first one's pictures and details stay.
-func QueuedEntry(m agent.Message) Entry {
-	e := Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text(), Quotes: m.Quotes, From: m.From, Details: m.Details}
+// read yet, in queue, with its pictures (saved as files, as a message's)
+// and details.
+func QueuedEntry(m agent.Message, queue string) Entry {
+	e := Entry{Type: TypeQueued, ID: m.ID, At: m.At, Text: m.Text(), Quotes: m.Quotes, From: m.From, Details: m.Details, Queue: queue}
 	for _, im := range m.Images() {
 		if len(im.Data) > 0 {
 			e.Pictures = append(e.Pictures, im)
@@ -197,8 +218,12 @@ func QueuedEntry(m agent.Message) Entry {
 	return e
 }
 
-// UnqueuedEntry takes queued messages back, and deletes their pictures.
-func UnqueuedEntry(ids ...string) Entry { return Entry{Type: TypeUnqueued, IDs: ids} }
+// UnqueuedEntry says queued messages left their queue unread, for reason.
+// Their pictures go, but those of a message ReasonReturned keeps, which go
+// once it is ReasonTaken.
+func UnqueuedEntry(reason string, ids ...string) Entry {
+	return Entry{Type: TypeUnqueued, IDs: ids, Reason: reason}
+}
 
 // EndEntry says the stretch ended; met is nil unless a scheduled task's
 // condition was answered.
@@ -262,9 +287,15 @@ func (e Entry) check() error {
 		if e.ID == "" {
 			return errors.New("transcript: a queued message needs an id")
 		}
+		if e.Queue != QueueSteer && e.Queue != QueueFollowUp {
+			return fmt.Errorf("transcript: unknown queue %q", e.Queue)
+		}
 	case TypeUnqueued:
 		if len(e.IDs) == 0 {
 			return errors.New("transcript: an unqueued entry needs ids")
+		}
+		if e.Reason != ReasonTaken && e.Reason != ReasonReturned && e.Reason != ReasonStopped {
+			return fmt.Errorf("transcript: unknown reason %q", e.Reason)
 		}
 	case TypeEnd:
 		if e.End == "" {

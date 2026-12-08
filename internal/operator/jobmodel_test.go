@@ -123,10 +123,6 @@ func textOf(content any) string {
 	return ""
 }
 
-// rigGateway, when a test sets it (and restores it), changes the gateway's
-// options before a rig starts it.
-var rigGateway func(*gateway.Options)
-
 // jobRig is n demo phones, a gateway and a Runner with the job folders.
 type jobRig struct {
 	t     *testing.T
@@ -152,15 +148,12 @@ func newJobRig(t *testing.T, n int, ropts ...func(*Options)) *jobRig {
 
 func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Options)) *jobRig {
 	t.Helper()
-	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}, errs: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets, nil)}
+	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}, errs: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets)}
 	for i := 1; i <= n; i++ {
 		rig.devs = append(rig.devs, demo.NewDevice("p"+strconv.Itoa(i), "Phone "+strconv.Itoa(i), driver.Android))
 	}
 	gopts := rigGatewayOptions(rig.devs...)
 	gopts.DataDir = data
-	if rigGateway != nil {
-		rigGateway(&gopts)
-	}
 	g, err := gateway.New(gopts)
 	if err != nil {
 		t.Fatal(err)

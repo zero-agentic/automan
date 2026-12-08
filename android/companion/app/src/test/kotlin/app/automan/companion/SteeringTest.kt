@@ -26,35 +26,23 @@ class SteeringTest {
     @Test
     fun sendsWordsOrWhatGoesWithThemOneAtATime() {
         for (mode in listOf(Steering.Mode.NEW, Steering.Mode.STEER, Steering.Mode.CONTINUE)) {
-            assertTrue(Steering.canSend(mode, "tap OK instead", none, 0, busy = false, computer = false))
-            assertFalse(Steering.canSend(mode, "  \n", none, 0, busy = false, computer = false))
-            assertFalse(Steering.canSend(mode, "tap OK instead", none, 0, busy = true, computer = false))
+            assertTrue(Steering.canSend(mode, "tap OK instead", none, busy = false, computer = false))
+            // Continue needs words too.
+            assertFalse(Steering.canSend(mode, "  \n", none, busy = false, computer = false))
+            assertFalse(Steering.canSend(mode, "tap OK instead", none, busy = true, computer = false))
             // Pictures or the screen without words: the default words go.
-            assertTrue(Steering.canSend(mode, "", Steering.Extra(screen = true), 0, busy = false, computer = false))
-            assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), 0, busy = false, computer = false))
+            assertTrue(Steering.canSend(mode, "", Steering.Extra(screen = true), busy = false, computer = false))
+            assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), busy = false, computer = false))
         }
-        assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, 0, busy = false, computer = false))
+        assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, busy = false, computer = false))
     }
 
     @Test
-    fun continuesWithWaitingMessagesAloneAndWaitsForTheComputer() {
-        assertTrue(Steering.canSend(Steering.Mode.CONTINUE, "", none, 2, busy = false, computer = false))
-        assertFalse(Steering.canSend(Steering.Mode.STEER, "", none, 2, busy = false, computer = false))
+    fun waitsForTheComputerToStartOrGoOn() {
         // Automan on a computer holds the phone: no start, no Continue; a running task still takes messages.
-        assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, 1, busy = false, computer = true))
-        assertFalse(Steering.canSend(Steering.Mode.NEW, "open Clock", none, 0, busy = false, computer = true))
-        assertTrue(Steering.canSend(Steering.Mode.STEER, "go back", none, 0, busy = false, computer = true))
-    }
-
-    @Test
-    fun endsWithTheMicOnlyWhenThereIsNothingToSend() {
-        assertTrue(Steering.showsMic(Steering.Mode.NEW, " ", none, 0, voice = true))
-        assertFalse(Steering.showsMic(Steering.Mode.NEW, " ", none, 0, voice = false))
-        assertFalse(Steering.showsMic(Steering.Mode.STEER, "go", none, 0, voice = true))
-        assertFalse(Steering.showsMic(Steering.Mode.STEER, "", Steering.Extra(screen = true), 0, voice = true))
-        // Continue with messages waiting can send as it is.
-        assertFalse(Steering.showsMic(Steering.Mode.CONTINUE, "", none, 1, voice = true))
-        assertTrue(Steering.showsMic(Steering.Mode.STEER, "", none, 1, voice = true))
+        assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, busy = false, computer = true))
+        assertFalse(Steering.canSend(Steering.Mode.NEW, "open Clock", none, busy = false, computer = true))
+        assertTrue(Steering.canSend(Steering.Mode.STEER, "go back", none, busy = false, computer = true))
     }
 
     @Test
@@ -65,7 +53,6 @@ class SteeringTest {
         // The screen comes first, as on desktop (ui/drafts.go).
         assertEquals(screen, Steering.words("", Steering.Extra(listOf(picture), true), screen, pictures))
         assertEquals(pictures, Steering.words(" ", Steering.Extra(listOf(picture)), screen, pictures))
-        // Continue with nothing sends the messages that wait.
         assertEquals("", Steering.words("", none, screen, pictures))
     }
 
@@ -86,9 +73,10 @@ class SteeringTest {
     }
 
     @Test
-    fun readsWhatWentWithEachMessage() {
+    fun readsBothQueuesSteeringFirst() {
         val agent = JSONObject(
-            """{"pending":[
+            """{"follow_up":[{"id":"m5","text":"Then sum up","ms":1764900000200}],
+            "steering":[
             {"id":"m3","text":"Which of these is it?","ms":1764900000000,"images":2,"screen":true},
             {"id":"m4","text":"And quickly","ms":1764900000100},
             {"text":"no id"}]}""",
@@ -97,10 +85,10 @@ class SteeringTest {
             listOf(
                 Steering.Message("m3", "Which of these is it?", 1764900000000, Steering.Tags(2, true)),
                 Steering.Message("m4", "And quickly", 1764900000100),
+                Steering.Message("m5", "Then sum up", 1764900000200, whenDone = true),
             ),
-            Steering.pending(agent),
+            Steering.queued(agent),
         )
-        assertTrue(Steering.pending(agent)[1].tags.none)
 
         // A step of a message the model read; other steps never carry them.
         assertEquals(
@@ -111,13 +99,29 @@ class SteeringTest {
     }
 
     @Test
+    fun takesMessagesBackBeforeWhatTheBoxHolds() {
+        val back = Steering.taken(
+            JSONObject(
+                """{"ok":true,"messages":[
+                {"text":"Also check page two","images":[{"mime":"image/jpeg","data":"/9j/"},{"mime":"image/jpeg","data":"/9j/"}]},
+                {"text":" ","screen":true}]}""",
+            ),
+        )
+        val into = Steering.into(" and copy it ", Steering.Extra(listOf(picture, picture, picture)), back)
+        assertEquals("Also check page two\n\nand copy it", into.text)
+        // Four pictures at most: one of the two fits.
+        assertEquals(1, into.added.size)
+        assertEquals(1, into.dropped)
+        assertTrue(into.screen)
+        assertEquals("/9j/", java.util.Base64.getEncoder().encodeToString(into.added[0].data))
+    }
+
+    @Test
     fun answersTheCoresCodes() {
-        assertEquals(Steering.Refusal.READ, Steering.refusal("read"))
-        assertEquals(Steering.Refusal.GONE, Steering.refusal("no_message"))
         assertEquals(Steering.Refusal.ENDED, Steering.refusal("not_running"))
         assertEquals(Steering.Refusal.EMPTY, Steering.refusal("empty"))
         assertEquals(Steering.Refusal.SHARED, Steering.refusal("shared"))
-        for (code in listOf("", "no_device", "busy", "cannot_continue", "something_new")) {
+        for (code in listOf("", "no_device", "busy", "cannot_continue", "read", "something_new")) {
             assertEquals(code, Steering.Refusal.FAILED, Steering.refusal(code))
         }
     }

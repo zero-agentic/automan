@@ -12,7 +12,6 @@ import (
 
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Errors of the jobs.
@@ -44,9 +43,6 @@ type jobRef struct {
 	limits Limits
 	// intro is the line the row's first message adds.
 	intro string
-	// secrets: the row types secret columns, so its model gets no
-	// phone_traffic: a sign-in's request holds what was typed.
-	secrets bool
 	// task is the id the task takes (Status.ID) when the orchestrator named
 	// it before it started, as for a step of a chain.
 	task string
@@ -61,16 +57,8 @@ type jobRef struct {
 // jobIntro is the line the first message of a row adds: which row of which
 // job it is, and, after a failed attempt, that the phone may have been left
 // half way.
-func jobIntro(title string, row, rows, attempt int, secrets []string) string {
+func jobIntro(title string, row, rows, attempt int) string {
 	s := fmt.Sprintf("This task is row %d of %d of the batch task %q.", row, rows, title)
-	if len(secrets) > 0 {
-		var names []string
-		for _, c := range secrets {
-			names = append(names, secret.Mask(c))
-		}
-		s += fmt.Sprintf(" Where the task names %s it means this row's secret, which you are never given: call phone_type (or a phone_batch type step) with column set to the name, for example column %q, instead of text, in the field it belongs to. "+
-			"Never ask for a secret, guess it or write it down.", strings.Join(names, ", "), secrets[0])
-	}
 	if attempt > 1 {
 		s += fmt.Sprintf(" This is attempt %d: an earlier attempt may have done some of the steps already, so look at the phone before you repeat any.", attempt)
 	}
@@ -125,10 +113,7 @@ type jobRun struct {
 	// same way (a key the API does not accept).
 	stopping, halt bool
 	looping        bool
-	// adding: AddRows saves the job's dataset, which ends no grant of the
-	// job's own.
-	adding bool
-	wake   chan struct{}
+	wake           chan struct{}
 
 	// file serializes the writes of the job's file with its deletion.
 	// removed: the Runner let go of the job, which is written no more.
@@ -212,10 +197,7 @@ func (r *Runner) startJob(cfg Config, spec JobSpec, parent string) (string, erro
 	spec.Target.Phones = res.Phones
 	// The pasted rows are the job's, in its rows file.
 	spec.Source.Columns, spec.Source.Rows = nil, nil
-	plan, err := planOf(spec, res)
-	if err != nil {
-		return "", err
-	}
+	plan := planOf(spec, res)
 	if spec.Unattended != nil && plan.Needed() {
 		return "", ErrNotSchedulable
 	}
@@ -238,19 +220,17 @@ func (r *Runner) startJob(cfg Config, spec JobSpec, parent string) (string, erro
 			spec.Instructions[i].At = now
 		}
 	}
-	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: res.Columns, Rows: res.Rows, RowIDs: res.RowIDs, Secrets: res.Secrets, DatasetAt: res.Updated,
+	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: res.Columns, Rows: res.Rows, RowIDs: res.RowIDs, DatasetAt: res.Updated,
 		State: JobRunning, Created: now, Started: now, Parent: parent}
 	proposed := parent != ""
 	if proposed {
 		job.State, job.Started = JobProposed, time.Time{}
 	}
-	// The person authorizes first, when the job needs it: this waits for them.
-	// A proposed job asks when they confirm it.
+	// The person authorized the plan on its card; a proposed job is
+	// authorized when they confirm it.
 	var gr *grantRun
 	if plan.Needed() && !proposed {
-		if gr, err = r.authorize(job.ID, spec, plan, res); err != nil {
-			return "", err
-		}
+		gr = r.authorize(job.ID, plan)
 	}
 	job.addRows(0, names)
 	r.mu.Lock()
@@ -424,10 +404,7 @@ func (r *Runner) ResumeJob(id string) error {
 	if st := jr.snapshot().State; st != JobPaused && st != JobInterrupted {
 		return ErrJobState
 	}
-	gr, err := r.regrant(jr)
-	if err != nil {
-		return err
-	}
+	gr := r.regrant(jr)
 	if err := r.resume(jr, gr); err != nil {
 		gr.end()
 		return err
@@ -914,13 +891,9 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	if k := jr.indexLocked(a.Row, a.Attempt-1); k >= 0 {
 		earlier = jr.job.Subs[k].clone()
 	}
-	var typed []string
-	if jr.grant != nil {
-		typed = jr.grant.Columns
-	}
 	cells := j.Rows[a.Row-1]
 	jr.mu.Unlock()
-	words, err := expand(j.Spec.instruction(version), j.Columns, cells, j.Secrets)
+	words, err := expand(j.Spec.instruction(version), j.Columns, cells)
 	if err != nil {
 		jr.mu.Lock()
 		jr.failLocked(i, a.Device, device, err.Error())
@@ -928,11 +901,11 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 		jr.r.release(a.Device, jr.key())
 		return true
 	}
-	intro := jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt, typed)
+	intro := jobIntro(j.Spec.Heading(), a.Row, len(j.Rows), a.Attempt)
 	if sub.Allow != nil {
 		intro += heldIntro(earlier, *sub.Allow)
 	}
-	ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, secrets: len(typed) > 0, intro: intro, claim: jr.key(),
+	ref := &jobRef{id: j.ID, row: a.Row, name: sub.Name, limits: j.Spec.PerRow, intro: intro, claim: jr.key(),
 		outputs: slices.Clone(j.Spec.Outputs), unattended: j.Spec.Unattended != nil}
 	req := Request{Device: a.Device, Task: words, Apps: j.Spec.Apps, Mode: j.Spec.Mode, job: ref}
 	// The phone may have taken a task of its own since the look: the row waits.

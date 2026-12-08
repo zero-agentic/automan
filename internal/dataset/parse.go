@@ -10,7 +10,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/xuri/excelize/v2"
@@ -29,10 +28,8 @@ var (
 // first sheet of a workbook, under the header in its first row; any other
 // name is delimited text, its delimiter the one that the first line uses
 // most. A text with no name that starts with [ is JSON. The table is named
-// after the file, and its rows get ids. Every column is text, those whose
-// header looks secret (LooksSecret) too, for the person to choose which to
-// make secret. It writes nothing. A file of more than MaxFileBytes is
-// refused.
+// after the file, and its rows get ids. Every column is text. It writes
+// nothing. A file of more than MaxFileBytes is refused.
 func ParseText(name string, data []byte) (Table, error) {
 	title, header, rows, err := read(name, data)
 	if err != nil {
@@ -362,25 +359,20 @@ func scalar(v any) (string, error) {
 
 // CSV is the table as comma separated text with a byte order mark, which
 // spreadsheets need to read other scripts as UTF-8; ParseText reads it back. A
-// secret column is left out. A cell a spreadsheet would run as a formula is
-// guarded (guardCell).
+// cell a spreadsheet would run as a formula is guarded (guardCell).
 func (t Table) CSV() []byte {
 	var b bytes.Buffer
 	b.WriteString("\uFEFF")
 	w := csv.NewWriter(&b)
-	var keep []int
-	var header []string
+	header := make([]string, len(t.Columns))
 	for i, c := range t.Columns {
-		if c.Kind != KindSecret {
-			keep = append(keep, i)
-			header = append(header, guardCell(c.Name))
-		}
+		header[i] = guardCell(c.Name)
 	}
 	w.Write(header)
 	for _, row := range t.Cells {
-		line := make([]string, len(keep))
-		for k, i := range keep {
-			line[k] = guardCell(row[i])
+		line := make([]string, len(row))
+		for i, cell := range row {
+			line[i] = guardCell(cell)
 		}
 		w.Write(line)
 	}
@@ -414,59 +406,4 @@ func unguardCell(s string) string {
 		return s[1:]
 	}
 	return s
-}
-
-// secretWords are the words of a header that mark a secret, in lower case.
-var secretWords = []string{"password", "passwords", "passwd", "pwd", "passcode", "token", "tokens", "secret", "secrets",
-	"key", "keys", "pin", "pins", "code", "codes", "cookie", "cookies", "otp"}
-
-// secretPhrases are the marks of other scripts, which have no words to cut
-// a header into.
-var secretPhrases = []string{"密码", "令牌", "密钥", "パスワード", "トークン", "シークレット", "暗証"}
-
-// LooksSecret reports whether a column header names a password, token, key
-// or code: a word of it does, however it is cased or joined (API Token,
-// api_key, apiKey).
-func LooksSecret(header string) bool {
-	for _, p := range secretPhrases {
-		if strings.Contains(header, p) {
-			return true
-		}
-	}
-	for _, w := range words(header) {
-		if slices.Contains(secretWords, w) {
-			return true
-		}
-	}
-	return false
-}
-
-// words cuts a header into lower case words at everything that is not a
-// letter or digit and at a change of case (apiKey, APIToken).
-func words(s string) []string {
-	var out []string
-	var cur []rune
-	flush := func() {
-		if len(cur) > 0 {
-			out = append(out, strings.ToLower(string(cur)))
-			cur = cur[:0]
-		}
-	}
-	rs := []rune(s)
-	for i, r := range rs {
-		if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-			flush()
-			continue
-		}
-		if unicode.IsUpper(r) && len(cur) > 0 {
-			prev := rs[i-1]
-			next := i+1 < len(rs) && unicode.IsLower(rs[i+1])
-			if !unicode.IsUpper(prev) || next {
-				flush()
-			}
-		}
-		cur = append(cur, r)
-	}
-	flush()
-	return out
 }

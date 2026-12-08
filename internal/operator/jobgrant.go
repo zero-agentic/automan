@@ -12,32 +12,20 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/apppkg"
-	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // A job's grant is the person's answer, given once before the job starts, to
-// the questions its rows would ask twenty times: typing the job's secret
-// columns into the apps it names, installing its file on each phone, and
-// clearing that app's data after each row. It answers those and nothing else
-// (gateway.Jobs); a revoked grant, a changed dataset, the job's end, 24 hours
-// or quitting end it and zero the values it holds. A job whose grant ended
-// pauses, and Resume asks the person again.
+// the questions its rows would ask twenty times: installing its file on each
+// phone, and clearing that app's data after each row. It answers those and
+// nothing else (gateway.Jobs); a revoked grant, the job's end, 24 hours or
+// quitting end it. A job whose grant ended pauses, and Resume asks the
+// person again.
 
-// Errors of a job's grant.
-var (
-	// ErrDatasetChanged: the dataset is not as the job saw it, so the secret
-	// cells no longer belong to its rows.
-	ErrDatasetChanged = errors.New("harness: the job's dataset changed after the job started")
-	// ErrNoGrantApps: a job that types secrets must name the apps it types
-	// them in (JobSpec.Apps), or install one.
-	ErrNoGrantApps = errors.New("harness: a job that types secrets names the apps it types them in")
-	// ErrNotAPK: a job installs one .apk.
-	ErrNotAPK = errors.New("harness: a job installs one .apk")
-)
+// ErrNotAPK: a job installs one .apk.
+var ErrNotAPK = errors.New("harness: a job installs one .apk")
 
 // NotAndroidError: a job installs a file or clears an app's data, which only
 // an Android phone takes from a job (an .apk goes on it, and its data is
@@ -106,11 +94,7 @@ func ReadInstall(file string) (InstallSpec, error) {
 // Grant is what the person authorizes for a job.
 type Grant struct {
 	Job     string
-	Devices []string // the phones of the job
-	// Apps are the app ids that secret columns are typed in: the job's apps
-	// and the one it installs.
-	Apps    []string
-	Columns []string     // the secret columns the steps use
+	Devices []string     // the phones of the job
 	Install *InstallSpec // the file installed on each phone before its first row
 	// Clear is clearing the installed app's data after each row.
 	Clear   bool
@@ -121,18 +105,15 @@ type Grant struct {
 type Plan struct {
 	Grant Grant
 	Rows  int
-	// Secrets: the grant holds the values of Grant.Columns, which the person
-	// confirms (Touch ID or the system's prompt) as the job starts.
-	Secrets bool
 }
 
-// Needed reports whether the job needs the person's authorization: it types
-// a secret, installs a file or clears an app's data. A job that does none
-// starts with no card.
-func (p Plan) Needed() bool { return p.Secrets || p.Grant.Install != nil || p.Grant.Clear }
+// Needed reports whether the job needs the person's authorization: it
+// installs a file or clears an app's data. A job that does neither starts
+// with no card.
+func (p Plan) Needed() bool { return p.Grant.Install != nil || p.Grant.Clear }
 
 // PlanJob is what the grant for the spec would be, and nothing done: no
-// dataset is opened, no phone touched. It is the card's content.
+// phone touched. It is the card's content.
 func (r *Runner) PlanJob(spec JobSpec) (Plan, error) {
 	res, err := r.Resolve(spec)
 	if err != nil {
@@ -142,44 +123,30 @@ func (r *Runner) PlanJob(spec JobSpec) (Plan, error) {
 	if err := r.androidOnly(spec); err != nil {
 		return Plan{}, err
 	}
-	return planOf(spec, res)
+	return planOf(spec, res), nil
 }
 
-func planOf(spec JobSpec, res Resolved) (Plan, error) {
-	g := Grant{Devices: slices.Clone(res.Phones), Columns: spec.secretsUsed(res.Secrets), Clear: spec.ClearAfterRow}
-	g.Apps = slices.Clone(spec.Apps)
+func planOf(spec JobSpec, res Resolved) Plan {
+	g := Grant{Devices: slices.Clone(res.Phones), Clear: spec.ClearAfterRow}
 	if spec.Install != nil {
 		i := *spec.Install
 		g.Install = &i
-		if !slices.Contains(g.Apps, i.App.ID) {
-			g.Apps = append(g.Apps, i.App.ID)
-		}
 	}
-	switch {
-	case len(g.Columns) > 0 && len(g.Apps) == 0:
-		return Plan{}, ErrNoGrantApps
-	case len(g.Columns) > 0 && res.Locked:
-		return Plan{}, dataset.ErrKeyGone
-	}
-	return Plan{Grant: g, Rows: len(res.Rows), Secrets: len(g.Columns) > 0}, nil
+	return Plan{Grant: g, Rows: len(res.Rows)}
 }
 
 // needsGrant reports whether the job cannot run without a grant.
-func (j Job) needsGrant() bool { return j.Spec.NeedsGrant(j.Secrets) }
+func (j Job) needsGrant() bool { return j.Spec.NeedsGrant() }
 
-// NeedsGrant reports whether the spec cannot run without a grant, with its
-// data's secret columns: it installs a file, clears an app's data or types a
-// secret. A schedule cannot start such a job.
-func (s JobSpec) NeedsGrant(secrets []string) bool {
-	return s.Install != nil || s.ClearAfterRow || len(s.secretsUsed(secrets)) > 0
-}
+// NeedsGrant reports whether the spec cannot run without a grant: it
+// installs a file or clears an app's data. A schedule cannot start such a
+// job.
+func (s JobSpec) NeedsGrant() bool { return s.Install != nil || s.ClearAfterRow }
 
-// grantRun is a grant in memory, with the values it holds.
+// grantRun is a grant in memory.
 type grantRun struct {
 	Grant
 	mu    sync.Mutex
-	x     *dataset.Secrets
-	masks []gateway.Mask
 	ended bool
 	timer *time.Timer
 }
@@ -191,7 +158,7 @@ func (g *grantRun) live() bool {
 	return !g.ended && time.Now().Before(g.Expires)
 }
 
-// end ends the grant and zeroes its values; it reports whether it was live.
+// end ends the grant; it reports whether it was live.
 func (g *grantRun) end() bool {
 	if g == nil {
 		return false
@@ -205,44 +172,16 @@ func (g *grantRun) end() bool {
 	if g.timer != nil {
 		g.timer.Stop()
 	}
-	g.x.Close()
-	g.masks = nil
 	return true
 }
 
-// authorize makes the grant of the plan for a job, unlocking the dataset's
-// secrets when it holds some: it waits for the person.
-func (r *Runner) authorize(job string, spec JobSpec, plan Plan, res Resolved) (*grantRun, error) {
+// authorize makes the grant of the plan for a job.
+func (r *Runner) authorize(job string, plan Plan) *grantRun {
 	gr := &grantRun{Grant: plan.Grant}
 	gr.Job = job
 	gr.Expires = time.Now().Add(r.opt.GrantLife)
-	if plan.Secrets {
-		x, err := r.opt.Datasets.Unlock(r.ctx, spec.Source.Dataset, "authorize the batch task “"+spec.Heading()+"”")
-		if err != nil {
-			return nil, err
-		}
-		if _, ok := x.Value(len(res.Rows), res.Secrets[0]); !ok {
-			x.Close()
-			return nil, ErrDatasetChanged
-		}
-		gr.x, gr.masks = x, masksOf(x, res.Secrets, len(res.Rows))
-	}
 	gr.timer = time.AfterFunc(r.opt.GrantLife, func() { r.endGrant(gr) })
-	return gr, nil
-}
-
-// masksOf are the values of every secret column of the table, longest first.
-func masksOf(x *dataset.Secrets, columns []string, rows int) []gateway.Mask {
-	var out []gateway.Mask
-	for _, c := range columns {
-		for row := 1; row <= rows; row++ {
-			if v, ok := x.Value(row, c); ok && v.Len() > 0 {
-				out = append(out, gateway.Mask{Label: c, Value: v})
-			}
-		}
-	}
-	slices.SortStableFunc(out, func(a, b gateway.Mask) int { return b.Value.Len() - a.Value.Len() })
-	return out
+	return gr
 }
 
 // liveGrant returns the job's grant while it answers.
@@ -266,7 +205,7 @@ func (r *Runner) Grants() []Grant {
 	for _, jr := range r.allJobs() {
 		if gr := jr.currentGrant(); gr != nil && gr.live() {
 			g := gr.Grant
-			g.Devices, g.Apps, g.Columns = slices.Clone(g.Devices), slices.Clone(g.Apps), slices.Clone(g.Columns)
+			g.Devices = slices.Clone(g.Devices)
 			if g.Install != nil {
 				i := *g.Install
 				g.Install = &i
@@ -278,35 +217,21 @@ func (r *Runner) Grants() []Grant {
 	return out
 }
 
-// RevokeGrant ends a job's grant: its values are zeroed, the rows that run
-// stop and the job pauses. Resume asks the person again.
+// RevokeGrant ends a job's grant: the rows that run stop and the job pauses.
+// Resume asks the person again.
 func (r *Runner) RevokeGrant(job string) {
 	if jr := r.findJob(job); jr != nil {
 		jr.endGrant(jr.currentGrant())
 	}
 }
 
-// endGrant ends gr, whose job is gr.Job: its own timer, the person, a changed
-// dataset.
+// endGrant ends gr, whose job is gr.Job: its own timer, the person.
 func (r *Runner) endGrant(gr *grantRun) {
 	if jr := r.findJob(gr.Job); jr != nil {
 		jr.endGrant(gr)
 		return
 	}
 	gr.end()
-}
-
-// datasetChanged ends the grants of the jobs that run over a dataset that was
-// saved or deleted.
-func (r *Runner) datasetChanged(id string) {
-	for _, jr := range r.allJobs() {
-		jr.mu.Lock()
-		hit := jr.job.Spec.Source.Kind == SourceDataset && jr.job.Spec.Source.Dataset == id && !jr.adding
-		jr.mu.Unlock()
-		if hit {
-			jr.endGrant(jr.currentGrant())
-		}
-	}
 }
 
 // endGrants ends every grant (Close).
@@ -323,9 +248,9 @@ func (jr *jobRun) currentGrant() *grantRun {
 }
 
 // endGrant ends gr, the job's grant. While the job lives it pauses first and
-// the rows that run stop, their phones and values no longer covered, and only
-// then are the values zeroed: such a row is Interrupted, and runs again when
-// the job goes on. It does nothing for a grant the job no longer holds.
+// the rows that run stop, their phones no longer covered, and only then does
+// the grant end: such a row is Interrupted, and runs again when the job goes
+// on. It does nothing for a grant the job no longer holds.
 func (jr *jobRun) endGrant(gr *grantRun) {
 	if gr == nil {
 		return
@@ -358,12 +283,11 @@ func (jr *jobRun) endGrant(gr *grantRun) {
 
 // regrant makes the new grant for a job that goes on after its grant ended or
 // Automan restarted, or for one the person confirms: nil when the job needs
-// none. It waits for the person and refuses when the dataset is not as the job
-// saw it. The job does not hold the grant until its caller installs it
+// none. The job does not hold the grant until its caller installs it
 // (installGrantLocked); a caller that does not ends it.
-func (r *Runner) regrant(jr *jobRun) (*grantRun, error) {
+func (r *Runner) regrant(jr *jobRun) *grantRun {
 	if !jr.snapshot().NeedsGrant {
-		return nil, nil
+		return nil
 	}
 	jr.mu.Lock()
 	j := cloneJob(jr.job)
@@ -372,26 +296,9 @@ func (r *Runner) regrant(jr *jobRun) (*grantRun, error) {
 }
 
 // regrantFor makes the grant for the job j, its phones and rows as they are
-// now, and its dataset as the job saw it.
-func (r *Runner) regrantFor(j Job) (*grantRun, error) {
-	res := Resolved{Phones: j.Spec.Target.Phones, Columns: j.Columns, Rows: j.Rows, RowIDs: j.RowIDs, Secrets: j.Secrets}
-	if j.Spec.Source.Kind == SourceDataset {
-		t, err := r.opt.Datasets.Get(j.Spec.Source.Dataset)
-		switch {
-		case errors.Is(err, dataset.ErrNotFound):
-			return nil, ErrNoDataset
-		case err != nil:
-			return nil, err
-		case !t.Updated.Equal(j.DatasetAt):
-			return nil, ErrDatasetChanged
-		}
-		res.Updated, res.Locked = t.Updated, t.Locked
-	}
-	plan, err := planOf(j.Spec, res)
-	if err != nil {
-		return nil, err
-	}
-	return r.authorize(j.ID, j.Spec, plan, res)
+// now.
+func (r *Runner) regrantFor(j Job) *grantRun {
+	return r.authorize(j.ID, planOf(j.Spec, Resolved{Phones: j.Spec.Target.Phones, Rows: j.Rows}))
 }
 
 // installGrantLocked makes gr the job's grant, when there is one, and returns
@@ -420,43 +327,15 @@ func (j jobGrants) of(job, device string) *grantRun {
 	return gr
 }
 
-// Secret implements gateway.Jobs: the cell of the row in a column the grant
-// covers, in an app it covers, on a phone of the job.
-func (j jobGrants) Secret(job string, row int, column, device string, app screen.App) (secret.Value, bool) {
-	gr := j.of(job, device)
-	if gr == nil || !slices.Contains(gr.Columns, column) || !slices.Contains(gr.Apps, app.ID) {
-		return secret.Value{}, false
-	}
-	gr.mu.Lock()
-	defer gr.mu.Unlock()
-	if gr.ended || gr.x == nil {
-		return secret.Value{}, false
-	}
-	return gr.x.Value(row, column)
-}
-
-// Masks implements gateway.Jobs: every secret value of the job's table.
-func (j jobGrants) Masks(job string) []gateway.Mask {
-	gr := j.r.liveGrant(job)
-	if gr == nil {
-		return nil
-	}
-	gr.mu.Lock()
-	defer gr.mu.Unlock()
-	return slices.Clone(gr.masks)
-}
-
-// Covers implements gateway.Jobs: typing a secret column in the grant's apps,
-// installing the file the person picked, and clearing the data of the app it
-// installs. The same question always has the same answer until the grant ends.
+// Covers implements gateway.Jobs: installing the file the person picked, and
+// clearing the data of the app it installs. The same question always has the
+// same answer until the grant ends.
 func (j jobGrants) Covers(job, device string, ask gateway.Ask) bool {
 	gr := j.of(job, device)
 	if gr == nil {
 		return false
 	}
 	switch ask.Rule {
-	case policy.RuleCredentials:
-		return ask.Op == policy.OpType && len(gr.Columns) > 0 && slices.Contains(gr.Apps, ask.App.ID)
 	case policy.RuleInstall:
 		i := gr.Install
 		return i != nil && ask.Op == policy.OpInstall && ask.App.ID == i.App.ID && ask.Signer == i.Signer && ask.FileHash != "" && ask.FileHash == i.Hash

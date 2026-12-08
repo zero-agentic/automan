@@ -23,7 +23,7 @@ func (e *ColumnTakenError) Error() string {
 }
 
 // DatasetInUseError: another job over the dataset is live, interrupted or
-// proposed, whose grant a save would end.
+// proposed, and adds rows only to the dataset as it saw it.
 type DatasetInUseError struct{ Job, Title string }
 
 func (e *DatasetInUseError) Error() string {

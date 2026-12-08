@@ -264,6 +264,7 @@ type out struct {
 	ID      string                `json:"id"`
 
 	Memories []standalone.MemoryState `json:"memories"`
+	Messages *[]standalone.Taken      `json:"messages"`
 }
 
 func (h *rig) do(t *testing.T, req map[string]any) out {
@@ -520,20 +521,22 @@ func TestSteerAndContinue(t *testing.T) {
 	if !o.OK || o.ID == "" {
 		t.Fatalf("steer: %+v", o)
 	}
-	if o := h.do(t, map[string]any{"cmd": "steer", "id": o.ID, "text": "Look at the bottom"}); !o.OK {
-		t.Fatalf("edit: %+v", o)
+	if o := h.do(t, map[string]any{"cmd": "steer", "text": "Never mind", "deliver_as": "follow_up"}); !o.OK {
+		t.Fatalf("follow-up: %+v", o)
 	}
-	extra := h.do(t, map[string]any{"cmd": "steer", "text": "Never mind"}).ID
-	if o := h.do(t, map[string]any{"cmd": "withdraw", "id": extra}); !o.OK {
-		t.Fatalf("withdraw: %+v", o)
+	if o := h.do(t, map[string]any{"cmd": "clear_queue"}); !o.OK || o.Messages == nil || len(*o.Messages) != 2 || len((*o.Messages)[0].Images) != 1 {
+		t.Fatalf("clear_queue: %+v", o)
+	}
+	if o := h.do(t, map[string]any{"cmd": "steer", "text": "Look at the bottom", "screen": true, "images": png}); !o.OK {
+		t.Fatalf("steer: %+v", o)
 	}
 	h.until(t, "the message waits", func(s standalone.State) bool {
-		return s.Agent != nil && len(s.Agent.Pending) == 1 && s.Agent.Pending[0].Text == "Look at the bottom" &&
-			s.Agent.Pending[0].Images == 1 && s.Agent.Pending[0].Screen
+		return s.Agent != nil && len(s.Agent.Steering) == 1 && s.Agent.Steering[0].Text == "Look at the bottom" &&
+			s.Agent.Steering[0].Images == 1 && s.Agent.Steering[0].Screen && len(s.Agent.FollowUp) == 0
 	})
 	close(goOn)
 	st := h.until(t, "the end", func(s standalone.State) bool { return s.Agent != nil && !s.Agent.Running })
-	if !st.Agent.Continuable || len(st.Agent.Pending) != 0 {
+	if !st.Agent.Continuable || len(st.Agent.Steering) != 0 {
 		t.Fatalf("agent: %+v", st.Agent)
 	}
 

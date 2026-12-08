@@ -38,17 +38,6 @@ func (a *Agent) given(m Message) Message {
 	return m
 }
 
-// pending finds the pending message id in the queue.
-func (a *Agent) pending(id string) (int, error) {
-	if i := slices.IndexFunc(a.queue, func(m Message) bool { return m.ID == id }); i >= 0 {
-		return i, nil
-	}
-	if _, ok := a.byID[id]; ok {
-		return 0, ErrRead
-	}
-	return 0, ErrNoMessage
-}
-
 // record adds m to the log, and to the wire when it is a message of the
 // model (an assistant turn or a tool result).
 func (a *Agent) record(m Message) Message {

@@ -82,17 +82,17 @@ func runLong(t *testing.T, srv *httptest.Server, run *longRun, model ai.Model, r
 	unit := "The shop opens at nine and closes at six; the price is 4.99. "
 	report := strings.Repeat(unit, reportBytes/len(unit)+1)[:reportBytes]
 	started := "Started: t0000000000a1 on p1, t0000000000a2 on p2, t0000000000a3 on p3. Follow them with wait."
-	text := func(s string) func(context.Context, ai.ToolCall) (Result, error) {
-		return func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: s}, nil }
+	text := func(s string) func(context.Context, ai.ToolCall) (AgentToolResult, error) {
+		return func(context.Context, ai.ToolCall) (AgentToolResult, error) { return TextResult(s), nil }
 	}
+	object := func(t AgentTool) AgentTool { t.Parameters = map[string]any{"type": "object"}; return t.sequential() }
+	finish := object(tool("finish", func(context.Context, ai.ToolCall) (AgentToolResult, error) {
+		return AgentToolResult{Terminate: true}, nil
+	}))
+
 	a := New(Config{Model: model, System: strings.Repeat("You split a goal over phones. ", 100),
-		Tools: []Tool{
-			{Spec: ai.Tool{Name: "subagent", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(started)},
-			{Spec: ai.Tool{Name: "wait", Parameters: map[string]any{"type": "object"}}, Sequential: true, Run: text(report)},
-			{Spec: ai.Tool{Name: "finish", Parameters: map[string]any{"type": "object"}}, Sequential: true, Free: true,
-				Run: func(context.Context, ai.ToolCall) (Result, error) { return Result{Terminate: true}, nil }},
-		},
-		Key: func(context.Context) (string, error) { return "key", nil },
+		Tools: []AgentTool{object(tool("subagent", text(started))), object(tool("wait", text(report))), finish},
+		Key:   func(context.Context) (string, error) { return "key", nil },
 		Stream: func(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 			o.HTTPClient = srv.Client()
 			return providers.NewModels().Stream(ctx, m, c, o)

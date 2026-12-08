@@ -10,21 +10,19 @@ import "github.com/zero-agentic/automan/harness/ai"
 // each message of the first parts that is new; Cleared when ClearOld
 // marked something; TurnStart; the request, with MessageStart, its
 // MessageUpdates and MessageEnd for each answer; MessageAdded (the model's
-// turn); TurnEnd; then for each
-// call in the model's order ToolStart, ToolEnd and the MessageAdded of its
-// result as described at each type, then MessageAdded for the guides and
-// notes AfterTool left, once the turn's last result is added. RunEnd is
-// the last event of a Run, after the MessageAdded of the results it
-// still owed.
+// turn); TurnEnd; then for each call ToolExecutionStart, its
+// ToolExecutionUpdates and ToolExecutionEnd, and the MessageAdded of its
+// result in the model's order. RunEnd is the last event of a Run, after
+// the MessageAdded of the results it still owed.
 type Event interface{ event() }
 
 // MessageAdded fires once for every message that joins the log, when it
-// does: the first messages of a Run (and those of FinishTurn, AfterTool
+// does: the first messages of a Run (and those of PrepareNextTurn, Append
 // and FollowUp) when they are added, a message of Steer when a turn takes
 // it, the model's turn when it joins the conversation (Kind
-// KindAssistant, Run's step 6), a tool's result when the call is answered
+// KindAssistant, Run's step 7), a tool's result when the call is answered
 // (KindToolResult, in the order of the calls, also for calls with bad
-// arguments, for unknown tools and for NotRun answers). A message
+// arguments, for unknown tools and for calls after an abort). A message
 // that was in the log before (a Snapshot's, the unsent tail of an earlier
 // Run) does not fire again.
 type MessageAdded struct{ Message Message }
@@ -45,7 +43,19 @@ type MessageUpdate struct {
 
 // MessageEnd fires when the answer ended, also when it failed; Message is
 // the answer as it ended. The MessageAdded of the model's turn comes after.
-type MessageEnd struct{ Message ai.AssistantMessage }
+type MessageEnd struct {
+	Message ai.AssistantMessage
+	replace *ai.AssistantMessage
+}
+
+// Replace makes m the answer in Message's place, as pi's session replaces
+// it in place: the log, the wire and the later events have m. A subscriber
+// calls it while it handles the event; the last call wins.
+func (e MessageEnd) Replace(m ai.AssistantMessage) {
+	if e.replace != nil {
+		*e.replace = m
+	}
+}
 
 // TurnStart fires before a request. ID is the id of the wire's new user
 // message: the first of Parts, or an id of its own when the send had no
@@ -57,17 +67,23 @@ type TurnStart struct {
 	Parts []string
 }
 
-// ToolStart fires before a call to a tool that is not Free runs: the
-// step. It does not fire for a call a limit stopped.
-type ToolStart struct{ Call ai.ToolCall }
+// ToolExecutionStart fires as a call is taken up, before its arguments are
+// checked.
+type ToolExecutionStart struct{ Call ai.ToolCall }
 
-// ToolEnd fires after such a call returned, also when the context is done
-// or the Result says Terminate (then the result added to the log is the
-// NotRun answer, not this Result). Result is final: AfterTool has run.
-// ToolEnd comes before the MessageAdded of the call's result.
-type ToolEnd struct {
-	Call   ai.ToolCall
-	Result Result
+// ToolExecutionUpdate is a partial result the tool sent while it ran.
+type ToolExecutionUpdate struct {
+	Call    ai.ToolCall
+	Partial AgentToolResult
+}
+
+// ToolExecutionEnd fires once a call's result is final (AfterToolCall has
+// run). It comes before the MessageAdded of the call's result; parallel
+// calls end in the order they return.
+type ToolExecutionEnd struct {
+	Call    ai.ToolCall
+	Result  AgentToolResult
+	IsError bool
 }
 
 // TurnEnd fires after a request that worked or used tokens. Err is the
@@ -99,14 +115,15 @@ type Compacted struct {
 // RunEnd is the last event of a Run.
 type RunEnd struct{ End End }
 
-func (MessageAdded) event()  {}
-func (MessageStart) event()  {}
-func (MessageUpdate) event() {}
-func (MessageEnd) event()    {}
-func (TurnStart) event()     {}
-func (ToolStart) event()     {}
-func (ToolEnd) event()       {}
-func (TurnEnd) event()       {}
-func (Cleared) event()       {}
-func (Compacted) event()     {}
-func (RunEnd) event()        {}
+func (MessageAdded) event()        {}
+func (MessageStart) event()        {}
+func (MessageUpdate) event()       {}
+func (MessageEnd) event()          {}
+func (TurnStart) event()           {}
+func (ToolExecutionStart) event()  {}
+func (ToolExecutionUpdate) event() {}
+func (ToolExecutionEnd) event()    {}
+func (TurnEnd) event()             {}
+func (Cleared) event()             {}
+func (Compacted) event()           {}
+func (RunEnd) event()              {}

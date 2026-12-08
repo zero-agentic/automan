@@ -18,21 +18,16 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Action is one input: phone_tap, phone_type, phone_swipe, phone_pinch,
 // phone_drag, phone_key or phone_launch, or a step of phone_batch.
 type Action struct {
-	Tool      string // tap, type, swipe, pinch, drag, key or launch
-	Ref       int
-	Point     *screen.Point // tap at x,y instead of a ref; a pinch's centre
-	LongPress bool
-	Text      string
-	// Column is, for a type in a batch job's row, the secret column whose
-	// cell is typed in place of Text: exclusive with it. Only the cell's
-	// name travels; the cell is resolved at the driver call (typeColumn).
-	Column     string
+	Tool       string // tap, type, swipe, pinch, drag, key or launch
+	Ref        int
+	Point      *screen.Point // tap at x,y instead of a ref; a pinch's centre
+	LongPress  bool
+	Text       string
 	Append     bool
 	Submit     bool
 	Direction  string // up, down, left or right: where the finger moves
@@ -115,10 +110,7 @@ func (a Action) check() *Result {
 			return bad("phone_tap takes either ref or x and y.")
 		}
 	case "type":
-		if a.Column != "" && a.Text != "" {
-			return bad("pass text or column, not both.")
-		}
-		if a.Text == "" && a.Column == "" && !a.Submit {
+		if a.Text == "" && !a.Submit {
 			return bad("text is required.")
 		}
 		if n := len([]rune(a.Text)); n > MaxTextLen {
@@ -162,9 +154,6 @@ func (a Action) check() *Result {
 	default:
 		return bad("unknown action %q.", a.Tool)
 	}
-	if a.Tool != "type" && a.Column != "" {
-		return bad("column goes with phone_type only.")
-	}
 	if a.Tool != "launch" && (a.Language != "" || a.Region != "") {
 		return bad("language and region go with phone_launch only.")
 	}
@@ -196,8 +185,8 @@ func (a Action) digest() string {
 		}
 		return fmt.Sprintf("%d,%d", pt.X, pt.Y)
 	}
-	s := fmt.Sprintf("%s|ref=%d|at=%s|long=%v|text=%q|column=%q|append=%v|submit=%v|dir=%s|from=%s|to=%s|dur=%d|key=%s|app=%s",
-		a.Tool, a.Ref, p(a.Point), a.LongPress, a.Text, a.Column, a.Append, a.Submit, a.Direction, p(a.From), p(a.To), a.DurationMS, a.Key, a.App)
+	s := fmt.Sprintf("%s|ref=%d|at=%s|long=%v|text=%q|append=%v|submit=%v|dir=%s|from=%s|to=%s|dur=%d|key=%s|app=%s",
+		a.Tool, a.Ref, p(a.Point), a.LongPress, a.Text, a.Append, a.Submit, a.Direction, p(a.From), p(a.To), a.DurationMS, a.Key, a.App)
 	if a.Scale != 0 || a.Rotation != 0 {
 		s += fmt.Sprintf("|scale=%g|rot=%g", a.Scale, a.Rotation)
 	}
@@ -237,9 +226,6 @@ func (a Action) args(c Call) string {
 	}
 	if a.Text != "" {
 		m["text"] = a.Text
-	}
-	if a.Column != "" {
-		m["column"] = a.Column
 	}
 	if a.Append {
 		m["append"] = true
@@ -328,9 +314,6 @@ func (s *Session) Act(ctx context.Context, c Call, a Action) *Result {
 
 func (s *Session) act(ctx context.Context, c Call, a Action) *Result {
 	if res := a.check(); res != nil {
-		return res
-	}
-	if res := s.checkColumn(a); res != nil {
 		return res
 	}
 	l, res := s.acquire(c.Device)
@@ -504,9 +487,6 @@ type prep struct {
 	lifted policy.Verdict
 	// raw is the verdict before the mode, for ModeChanged.
 	raw openAsk
-	// jobRule is the rule a job's grant answered in place of the person; its
-	// step says so (jobAllowedLine).
-	jobRule string
 	// rowRule is the rule the row's allowance answered in place of the
 	// person (rowAllows); its step says so (rowAllowedLine).
 	rowRule string
@@ -537,8 +517,6 @@ type prep struct {
 	// passcode keypad. What Automan keeps and shows of it hides the text and
 	// the key (secret.go).
 	secret bool
-	// column resolves the cell a type of a column types (columnSource).
-	column func() (secret.Value, bool)
 }
 
 // personAllowed reports whether an action that runs with verdict v runs
@@ -942,11 +920,9 @@ func refusal(v policy.Verdict) *Result {
 }
 
 // granted reports whether the person allowed, for the rest of the task,
-// every rule that asked about this action, in this app, or the job the
-// session belongs to answers it (jobs.go): a column typed into a password
-// field is the one thing it answers here. Else the row's allowance may
-// answer the one rule left (rowAllows), but never a launch that would
-// unblock an app.
+// every rule that asked about this action, in this app. Else the row's
+// allowance may answer the one rule left (rowAllows), but never a launch
+// that would unblock an app.
 func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	if len(v.Asks) == 0 {
 		return false
@@ -964,10 +940,6 @@ func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 		return true
 	}
 	ask := Ask{Op: p.input.Op, App: app}
-	if p.column != nil && g.jobCoversAll(l, rest, ask) {
-		p.jobRule = rest[0]
-		return true
-	}
 	if !p.unblock && g.rowAllows(l, rest, v.AskClasses, ask) {
 		p.rowRule = rest[0]
 		return true
@@ -1216,15 +1188,6 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	}
 	p.input.Target = p.target
 	p.desc = describe(a, p)
-	if a.Column != "" {
-		// Only a job's grant types a column, and only where it covers it.
-		if p.column = g.columnSource(l, a, fg); p.column == nil {
-			return p, errResult(ErrInvalidArgument, "column is for the rows of a batch job's table; pass text.")
-		}
-		if _, ok := p.column(); !ok {
-			return p, g.attachScreen(l, columnRefusal(a.Column), cur)
-		}
-	}
 	return p, nil
 }
 
@@ -1660,8 +1623,6 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 			return fmt.Sprintf("Send “%s”?", clip(a.Text, 80))
 		}
 		return "Send the message?"
-	case a.Tool == "type" && a.Column != "":
-		return capitalize(question(a, p)) + "?"
 	case a.Tool == "launch":
 		return fmt.Sprintf("Open %s%s?", p.launch.Name, localeWords(a))
 	case v.Has(policy.ChangeSetting) && label != "":
@@ -2408,11 +2369,7 @@ func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *p
 				return ctx.Err()
 			}
 		}
-		opt := driver.TypeOptions{Append: a.Append, Submit: a.Submit}
-		if a.Column != "" {
-			return typeColumn(p, a, func(plain string) error { return dev.Type(ctx, plain, opt) })
-		}
-		return dev.Type(ctx, a.Text, opt)
+		return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit})
 	case "swipe":
 		return dev.Swipe(ctx, p.from, p.to, p.dur)
 	case "pinch":
@@ -2651,15 +2608,12 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	g.setBusy(d, nil)
 	// One-time codes are masked before anything else sees the read: the
 	// agent, history, approvals and refs (policy.MaskScreen).
-	// So are a job's secrets (jobmask.go), before the codes.
-	masks := g.jobMasks(d)
-	s.Elements, _ = maskElements(masks, s.Elements)
 	g.policy.MaskScreen(s)
 	// So are blocked apps' notifications and cards on other screens
 	// (hidden.go); their notification events are matched by name too.
 	names := g.hideBlocked(ctx, d, dev, s)
 	d.refs.Assign(s)
-	evs := maskEvents(masks, g.policy.FilterEventsNamed(s.Events, names))
+	evs := g.policy.FilterEventsNamed(s.Events, names)
 	_, blocked := g.policy.Blocked(s.App)
 	s.Events = nil
 	g.mu.Lock()
@@ -2814,12 +2768,8 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen) (
 	if err != nil {
 		return nil, shotCover{}, err
 	}
-	masks := g.jobMasks(d)
-	img, codes, ok := g.coverCodes(img, true, masks, s, after)
+	img, codes, ok := g.coverCodes(img, true, s, after)
 	if !ok {
-		if len(masks) > 0 {
-			return nil, shotCover{}, errSecretShot
-		}
 		return nil, shotCover{}, errCodeShot
 	}
 	cov.codes = codes
@@ -3268,9 +3218,6 @@ func sayAction(a Action, p *prep, ask bool) string {
 		return verb
 	case "type":
 		s := fmt.Sprintf("%s “%s”", tense("Typed", "Type"), clip(a.Text, 60))
-		if a.Column != "" {
-			s = fmt.Sprintf("%s %s", tense("Typed", "Type"), secret.Mask(clip(a.Column, 60)))
-		}
 		if label != "" {
 			s += " into " + label
 		}

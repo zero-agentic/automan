@@ -42,37 +42,47 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	}
 	<-asked
 
-	// The person writes while the model thinks: one message they edit, one
-	// they take back.
+	// The person writes while the model thinks, takes both messages back
+	// into the box, and sends one again.
 	png := []map[string]any{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString([]byte("\x89PNG red"))}}
-	r := ctl.do(map[string]any{"cmd": "steer", "text": "Use the red one", "screen": true, "images": png})
-	if !r.OK || r.ID == "" {
+	if r := ctl.do(map[string]any{"cmd": "steer", "text": "Use the red one", "screen": true, "images": png}); !r.OK || r.ID == "" {
 		t.Fatalf("steer: %+v", r)
 	}
-	first := r.ID
-	if r := ctl.do(map[string]any{"cmd": "steer", "id": first, "text": "Use the blue one"}); !r.OK {
-		t.Fatalf("edit: %+v", r)
+	if r := ctl.do(map[string]any{"cmd": "steer", "text": "Never mind", "deliver_as": "follow_up"}); !r.OK || r.ID == "" {
+		t.Fatalf("follow-up: %+v", r)
 	}
-	second := ctl.do(map[string]any{"cmd": "steer", "text": "Never mind"}).ID
-	if r := ctl.do(map[string]any{"cmd": "withdraw", "id": second}); !r.OK {
-		t.Fatalf("withdraw: %+v", r)
+	sub.until("both wait", func(s State) bool {
+		return s.Agent != nil && len(s.Agent.Steering) == 1 && len(s.Agent.FollowUp) == 1 && s.Agent.Steering[0].Images == 1 && s.Agent.Steering[0].Screen
+	})
+	r := ctl.do(map[string]any{"cmd": "clear_queue"})
+	if !r.OK || r.Messages == nil || len(*r.Messages) != 2 {
+		t.Fatalf("clear_queue: %+v", r)
 	}
-	if r := ctl.do(map[string]any{"cmd": "withdraw", "id": second}); r.OK || r.Code != CodeNoMessage {
-		t.Fatalf("withdrawn twice: %+v", r)
+	if m := (*r.Messages)[0]; m.Text != "Use the red one" || !m.Screen || len(m.Images) != 1 || string(m.Images[0].Data) != "\x89PNG red" ||
+		(*r.Messages)[1].Text != "Never mind" {
+		t.Fatalf("taken back: %+v", *r.Messages)
+	}
+	if r := ctl.do(map[string]any{"cmd": "steer", "text": "Later", "deliver_as": "later"}); r.OK {
+		t.Fatalf("an unknown deliver_as: %+v", r)
 	}
 	if r := ctl.do(map[string]any{"cmd": "steer", "text": "  "}); r.OK || r.Code != CodeEmpty {
 		t.Fatalf("empty: %+v", r)
 	}
+	r = ctl.do(map[string]any{"cmd": "steer", "text": "Use the blue one", "screen": true, "images": png})
+	if !r.OK || r.ID == "" {
+		t.Fatalf("steer: %+v", r)
+	}
+	first := r.ID
 	st := sub.until("the message waits", func(s State) bool {
-		return s.Agent != nil && len(s.Agent.Pending) == 1 && s.Agent.Pending[0].Text == "Use the blue one"
+		return s.Agent != nil && len(s.Agent.Steering) == 1 && s.Agent.Steering[0].Text == "Use the blue one" && len(s.Agent.FollowUp) == 0
 	})
-	if m := st.Agent.Pending[0]; m.ID != first || m.MS == 0 || m.Images != 1 || !m.Screen {
-		t.Fatalf("pending: %+v", m)
+	if m := st.Agent.Steering[0]; m.ID != first || m.MS == 0 || m.Images != 1 || !m.Screen {
+		t.Fatalf("steering: %+v", m)
 	}
 	close(goOn)
 
 	st = sub.until("the end", func(s State) bool { return s.Agent != nil && !s.Agent.Running })
-	if a := st.Agent; a.End != "done" || len(a.Pending) != 0 || !a.Continuable || a.Continues != 0 || a.KeyName != "anthropic" {
+	if a := st.Agent; a.End != "done" || len(a.Steering)+len(a.FollowUp)+len(a.Returned) != 0 || !a.Continuable || a.Continues != 0 || a.KeyName != "anthropic" {
 		t.Fatalf("agent: %+v", a)
 	}
 	taskID := st.Task.ID
@@ -82,9 +92,6 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	}
 	if !said {
 		t.Fatalf("steps: %+v", st.Task.Steps)
-	}
-	if r := ctl.do(map[string]any{"cmd": "withdraw", "id": first}); r.OK || r.Code != CodeRead {
-		t.Fatalf("withdraw once read: %+v", r)
 	}
 	eventually(t, "the key is gone with the task", func() bool { return h.key() == "" })
 
@@ -132,6 +139,46 @@ func TestSteerAndContinueThroughTheControlSocket(t *testing.T) {
 	r = ctl.do(map[string]any{"cmd": "history"})
 	if !r.OK || len(r.History) != 1 || r.History[0].ID != taskID {
 		t.Fatalf("history: %+v", r)
+	}
+}
+
+// A task that stops gives the person's queued message back, with its
+// picture, for take_returned.
+func TestStopGivesTheMessageBack(t *testing.T) {
+	h := newHarness(t)
+	asked := make(chan struct{})
+	h.api.turns = []func(string, *http.Request) map[string]any{
+		func(_ string, r *http.Request) map[string]any {
+			close(asked)
+			<-r.Context().Done()
+			return nil
+		},
+	}
+	ctl := h.dial(t)
+	sub := h.dial(t)
+	sub.send(map[string]any{"cmd": "subscribe"})
+	sub.read()
+	if r := ctl.do(map[string]any{"cmd": "start", "task": "Pick a color", "key": "sk-test", "base_url": h.url, "model": "fake"}); !r.OK {
+		t.Fatalf("start: %+v", r)
+	}
+	<-asked
+	png := []map[string]any{{"mime": "image/png", "data": base64.StdEncoding.EncodeToString([]byte("\x89PNG red"))}}
+	if r := ctl.do(map[string]any{"cmd": "steer", "text": "Use the red one", "images": png}); !r.OK {
+		t.Fatalf("steer: %+v", r)
+	}
+	ctl.do(map[string]any{"cmd": "stop"})
+	st := sub.until("it gives it back", func(s State) bool {
+		return s.Agent != nil && !s.Agent.Running && len(s.Agent.Returned) == 1
+	})
+	if m := st.Agent.Returned[0]; m.Text != "Use the red one" || m.Images != 1 || len(st.Agent.Steering) != 0 {
+		t.Fatalf("returned: %+v", st.Agent)
+	}
+	r := ctl.do(map[string]any{"cmd": "take_returned"})
+	if !r.OK || r.Messages == nil || len(*r.Messages) != 1 || len((*r.Messages)[0].Images) != 1 {
+		t.Fatalf("take_returned: %+v", r)
+	}
+	if r := ctl.do(map[string]any{"cmd": "take_returned"}); !r.OK || r.Messages == nil || len(*r.Messages) != 0 {
+		t.Fatalf("taken twice: %+v", r)
 	}
 }
 

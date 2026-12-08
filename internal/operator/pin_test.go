@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
@@ -43,8 +44,10 @@ func comparable(st Status) Status {
 		s.Started, s.Ended, s.Steps = time.Time{}, time.Time{}, 0
 		st.Stretches[i] = s
 	}
-	for i := range st.Pending {
-		st.Pending[i].At = st.Pending[i].At.Round(0)
+	for _, ms := range [][]runtime.Message{st.Steering, st.FollowUp, st.Returned} {
+		for i := range ms {
+			ms[i].At = ms[i].At.Round(0)
+		}
 	}
 	return st
 }
@@ -61,10 +64,10 @@ func TestStatusAfterARestart(t *testing.T) {
 			h.api.turns = []turn{
 				then(func() {
 					id := convID(t, h.r, "pixel")
-					m, _ := h.r.Steer(id, "Use the blue one", nil, Extra{})
-					gone, _ := h.r.Steer(id, "Not this", nil, Extra{})
-					h.r.Withdraw(id, gone.ID)
-					h.r.Edit(id, m.ID, "Use the red one")
+					h.r.Steer(id, "Use the blue one", nil, Extra{})
+					h.r.Steer(id, "Not this", nil, Extra{})
+					h.r.ClearQueue(id)
+					h.r.Steer(id, "Use the red one", nil, Extra{})
 					if err := h.r.SetModel(id, kimi); err != nil {
 						t.Error(err)
 					}
@@ -74,11 +77,16 @@ func TestStatusAfterARestart(t *testing.T) {
 				},
 			}
 			st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely")
+			// The message that comes with finish is read in the same Run,
+			// which finishes again.
 			h.api.turns = []turn{
 				then(func() { h.r.Steer(st.ID, "Waiting for you", nil, Extra{}) },
 					func(string, *http.Request) any {
 						return chatCall("c3", finishName, `{"outcome":"failed","summary":"No drinks."}`)
 					}),
+				func(string, *http.Request) any {
+					return chatCall("c4", finishName, `{"outcome":"failed","summary":"No drinks."}`)
+				},
 			}
 			if err := h.r.Continue(st.ID, "And order a drink", []string{"Opened Dinely."}, Extra{}); err != nil {
 				t.Fatal(err)
@@ -147,8 +155,6 @@ func TestErrorTexts(t *testing.T) {
 		ErrNotLoaded:        "harness: the conversation is not open",
 		ErrEmpty:            "harness: empty message",
 		ErrNotRunning:       "harness: the task is not running",
-		ErrRead:             "harness: Automan has already read the message",
-		ErrNoMessage:        "harness: no such message",
 		ErrCannotContinue:   "harness: this task cannot be continued",
 		ErrNoKey:            "harness: the model's provider has no API key",
 		ErrStoppedByPerson:  "harness: the person stopped this task",
@@ -160,9 +166,9 @@ func TestErrorTexts(t *testing.T) {
 	}
 }
 
-// Each message the person sends, edits or withdraws, and each continue, is in
-// the transcript before Notify tells the window: the messages the status
-// shows waiting wait in the file, as they read there, and the file has each
+// Each message the person sends or takes back, and each continue, is in the
+// transcript before Notify tells the window: the messages the status shows
+// queued wait in the file, as they read there, and the file has each
 // stretch the status shows.
 func TestOnDiskBeforeNotify(t *testing.T) {
 	dir := t.TempDir()
@@ -190,7 +196,7 @@ func TestOnDiskBeforeNotify(t *testing.T) {
 			problems = append(problems, err.Error())
 			return
 		}
-		for _, p := range st.Pending {
+		for _, p := range append(st.Steering, st.FollowUp...) {
 			if !slices.ContainsFunc(o.Pending, func(m agent.Message) bool { return m.ID == p.ID && m.Text() == p.Text }) {
 				problems = append(problems, "pending "+p.ID+" "+p.Text+" is not in the file")
 			}
@@ -208,18 +214,19 @@ func TestOnDiskBeforeNotify(t *testing.T) {
 			checking.Store(true)
 			defer checking.Store(false)
 			id := convID(t, h.r, "pixel")
-			m, err := h.r.Steer(id, "Use the blue one", nil, Extra{})
-			if err != nil {
+			if _, err := h.r.Steer(id, "Use the blue one", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
-			gone, _ := h.r.Steer(id, "Not this", nil, Extra{})
-			if err := h.r.Withdraw(id, gone.ID); err != nil {
-				t.Error(err)
+			h.r.FollowUp(id, "Not this", nil, Extra{})
+			if got := h.r.ClearQueue(id); len(got) != 2 {
+				t.Errorf("taken back %+v", got)
 			}
-			if _, err := h.r.Edit(id, m.ID, "Use the red one"); err != nil {
+			if _, err := h.r.Steer(id, "Use the red one", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
 		}, finishes("Done.")),
+		// The message that came with finish is read in the same Run.
+		finishes("Done."),
 	}
 	st := h.run(t, Config{Provider: providers.Anthropic}, "Pick a color")
 	block := make(chan struct{})

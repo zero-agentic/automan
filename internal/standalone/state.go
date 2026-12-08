@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -88,10 +89,14 @@ type AgentState struct {
 	MaxMinutes int     `json:"max_minutes"`
 	MaxCost    float64 `json:"max_cost"`
 	TokenLimit int64   `json:"token_limit"`
-	// Pending is the person's messages the model has not read yet, oldest
-	// first: they can still be edited or withdrawn (steer, withdraw).
-	// Once the task ended, they wait for continue.
-	Pending []Message `json:"pending,omitempty"`
+	// Steering and FollowUp are the person's messages the model has not
+	// read yet, oldest first: steering goes with the next request,
+	// follow-ups when the agent would stop. clear_queue takes them back.
+	// Returned are those a task that stopped gave back, for the box
+	// (take_returned). A task that ended keeps none queued.
+	Steering []Message `json:"steering,omitempty"`
+	FollowUp []Message `json:"follow_up,omitempty"`
+	Returned []Message `json:"returned,omitempty"`
 	// Continuable says the task that ended can go on (continue); Continues
 	// counts how often it did. Steps, Cost, Tokens and Seconds are the
 	// whole task's; the limits count anew each time.
@@ -178,8 +183,8 @@ func placeSummaries(a *AgentState, steps []gateway.StepView) {
 }
 
 // LiveState is the answer being written, as far as it came: its words and
-// its thinking, each part trimmed and parts apart by a blank line, without
-// a row's secret values (operator.Runner.Streaming).
+// its thinking, each part trimmed and parts apart by a blank line
+// (operator.Runner.Streaming).
 type LiveState struct {
 	Text     string `json:"text,omitempty"`
 	Thinking string `json:"thinking,omitempty"`
@@ -194,6 +199,38 @@ type Message struct {
 	// about the screen (steer and continue's images and screen).
 	Images int  `json:"images,omitempty"`
 	Screen bool `json:"screen,omitempty"`
+}
+
+// messagesOf are ms as the state shows them.
+func messagesOf(ms []runtime.Message) []Message {
+	var out []Message
+	for _, m := range ms {
+		out = append(out, Message{ID: m.ID, Text: m.Text, MS: m.At.UnixMilli(), Images: len(m.Images), Screen: operator.AsksScreen(m)})
+	}
+	return out
+}
+
+// Taken is a message given back to the person's box (clear_queue,
+// take_returned): its words, whether it asks about the screen, and its
+// pictures, as steer takes them.
+type Taken struct {
+	Text   string       `json:"text"`
+	Screen bool         `json:"screen,omitempty"`
+	Images []StartImage `json:"images,omitempty"`
+}
+
+// TakenOf are ms as clear_queue and take_returned give them; an empty list
+// is [].
+func TakenOf(ms []runtime.Message) []Taken {
+	out := []Taken{}
+	for _, m := range ms {
+		t := Taken{Text: m.Text, Screen: operator.AsksScreen(m)}
+		for _, im := range m.Images {
+			t.Images = append(t.Images, StartImage{MIME: im.MimeType, Data: im.Data})
+		}
+		out = append(out, t)
+	}
+	return out
 }
 
 // TaskState is the gateway's task: its steps in plain words. ID is the
@@ -307,9 +344,7 @@ func (c *Core) agentState(s operator.Status) *AgentState {
 		MaxSteps: s.Config.MaxSteps, MaxMinutes: int(s.Config.MaxTime / time.Minute), MaxCost: s.Config.MaxCost,
 		TokenLimit: s.Config.TokenLimit(), Continuable: s.Continuable, Continues: s.Continues,
 		Suggested: suggestionStates(s.Suggested), Mode: string(s.Mode), ModeSet: s.ModeSet}
-	for _, m := range s.Pending {
-		a.Pending = append(a.Pending, Message{ID: m.ID, Text: m.Text, MS: m.At.UnixMilli(), Images: len(m.Images), Screen: operator.AsksScreen(m)})
-	}
+	a.Steering, a.FollowUp, a.Returned = messagesOf(s.Steering), messagesOf(s.FollowUp), messagesOf(s.Returned)
 	if s.Scheduled != nil {
 		a.Scheduled, a.Unattended = true, s.Scheduled.Unattended
 	}

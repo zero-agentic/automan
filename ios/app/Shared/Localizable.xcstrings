@@ -2182,22 +2182,6 @@
         }
       }
     },
-    "Automan didn't read these before the task ended. Continue to send them." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "タスクが終わる前に Automan はこれを読みませんでした。続けると送信されます。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "任务结束前 Automan 没读到这些消息。继续任务即可发送。"
-          }
-        }
-      }
-    },
     "Automan doesn't know this model's prices, so it counts a million tokens as US$1." : {
       "localizations" : {
         "ja" : {
@@ -2210,23 +2194,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automan 不知道这个模型的价格，所以按每百万 token 1 美元计算。"
-          }
-        }
-      }
-    },
-    "Automan has already read it." : {
-      "comment" : "A message to Automan can no longer be edited or withdrawn",
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan はもう読みました。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan 已经读到了这条消息。"
           }
         }
       }
@@ -2416,22 +2383,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Automan 通过一个不离开手机的 VPN 连接这台 iPhone。"
-          }
-        }
-      }
-    },
-    "Automan reads this at its next step" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan は次のステップで読みます"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Automan 会在下一步读到"
           }
         }
       }
@@ -2859,22 +2810,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已保存"
-          }
-        }
-      }
-    },
-    "Send" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "送信"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "发送"
           }
         }
       }
@@ -4174,22 +4109,6 @@
       },
       "comment" : "App Intent parameter: text or a link that goes with the task"
     },
-    "Withdraw" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "取り消す"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "撤回"
-          }
-        }
-      }
-    },
     "Yesterday" : {
       "comment" : "A day in Activity",
       "localizations" : {
@@ -5146,6 +5065,86 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Send now" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今すぐ送信"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "立即发送"
+          }
+        }
+      }
+    },
+    "Send when done" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完了後に送信"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "完成后发送"
+          }
+        }
+      }
+    },
+    "More ways to send" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の送信方法"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多发送方式"
+          }
+        }
+      }
+    },
+    "Edit queued" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "送信待ちを編集"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "编辑待发送的消息"
+          }
+        }
+      }
+    },
+    "Messages waiting for Automan" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan が読むのを待っているメッセージ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "等待 Automan 读取的消息"
           }
         }
       }

@@ -27,7 +27,7 @@ func saved(t *testing.T, s *Store, name string) Table {
 }
 
 func TestSaveThenGet(t *testing.T) {
-	s := Open(filepath.Join(t.TempDir(), "datasets"), nil)
+	s := Open(filepath.Join(t.TempDir(), "datasets"))
 	tb := saved(t, s, "Leads")
 	if tb.ID == "" || tb.Updated.IsZero() || tb.Rows != 2 {
 		t.Fatalf("info %+v", tb.Info)
@@ -47,7 +47,7 @@ func TestSaveThenGet(t *testing.T) {
 }
 
 func TestSaveReplaces(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	tb := saved(t, s, "Leads")
 	tb, _ = tb.SetCell(0, 1, "Paris")
 	tb, _ = tb.InsertRow(2)
@@ -67,7 +67,7 @@ func TestSaveReplaces(t *testing.T) {
 // A table read before the dataset's last save is refused, so that it does
 // not save over what was written since.
 func TestSaveRefusesAStaleTable(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	tb := saved(t, s, "Leads")
 	first, _ := tb.SetCell(0, 1, "Paris")
 	if _, err := s.Save(first); err != nil {
@@ -83,7 +83,7 @@ func TestSaveRefusesAStaleTable(t *testing.T) {
 }
 
 func TestSaveRefuses(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	first := saved(t, s, "Leads")
 	bad := sample()
 	bad.Cells[0] = []string{"only one"}
@@ -118,7 +118,7 @@ func TestSaveRefuses(t *testing.T) {
 }
 
 func TestSaveKeepsAtMostMaxDatasets(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	for i := range MaxDatasets {
 		saved(t, s, fmt.Sprintf("d%d", i))
 	}
@@ -135,7 +135,7 @@ func TestSaveKeepsAtMostMaxDatasets(t *testing.T) {
 }
 
 func TestDelete(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	tb := saved(t, s, "Leads")
 	if err := s.Delete(tb.ID); err != nil {
 		t.Fatal(err)
@@ -154,7 +154,7 @@ func TestDelete(t *testing.T) {
 // dataset that is missing from the list.
 func TestListShowsFilesThatAreNotDatasets(t *testing.T) {
 	dir := t.TempDir()
-	s := Open(dir, nil)
+	s := Open(dir)
 	good := saved(t, s, "Leads")
 	for name, body := range map[string]string{
 		"0000000000000001.json": "{not json",
@@ -188,7 +188,7 @@ func TestFilesAreForThePersonAlone(t *testing.T) {
 		t.Skip("no Unix permissions")
 	}
 	dir := filepath.Join(t.TempDir(), "datasets")
-	s := Open(dir, nil)
+	s := Open(dir)
 	tb := saved(t, s, "Leads")
 	for path, want := range map[string]os.FileMode{dir: 0o700, s.path(tb.ID): 0o600} {
 		if fi, err := os.Stat(path); err != nil || fi.Mode().Perm() != want {
@@ -201,7 +201,7 @@ func TestFilesAreForThePersonAlone(t *testing.T) {
 }
 
 func TestStoreWithNoFolderKeepsNothing(t *testing.T) {
-	s := Open("", nil)
+	s := Open("")
 	if list, problems := s.List(); len(list) != 0 || len(problems) != 0 {
 		t.Errorf("list %v, %v", list, problems)
 	}
@@ -219,7 +219,7 @@ func TestStoreWithNoFolderKeepsNothing(t *testing.T) {
 // A table made by hand gets row ids when it is saved, and they stay through
 // edits and saves; a file without them is not a dataset.
 func TestRowIDsAreKept(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	hand := sample()
 	hand.RowIDs = nil
 	info, err := s.Save(hand)
@@ -249,7 +249,7 @@ func TestRowIDsAreKept(t *testing.T) {
 }
 
 func TestSaveRefusesAFileTooBig(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	tb := sample()
 	tb.RowIDs = nil
 	cell := strings.Repeat("x", MaxCell)
@@ -267,7 +267,7 @@ func TestSaveRefusesAFileTooBig(t *testing.T) {
 // The dataset's folder keeps the files of its image cells; the listing
 // passes over it, and Delete removes it.
 func TestTheDatasetsFolder(t *testing.T) {
-	s := Open(t.TempDir(), nil)
+	s := Open(t.TempDir())
 	tb := saved(t, s, "Leads")
 	src := filepath.Join(t.TempDir(), "shot.png")
 	os.WriteFile(src, []byte("png"), 0o600)

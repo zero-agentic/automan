@@ -49,7 +49,6 @@ type Server struct {
 	g       *gateway.Gateway
 	version string
 	srv     *sdk.Server
-	jobSrv  *sdk.Server // the rows of batch jobs connect here (jobtools.go)
 
 	mu       sync.Mutex
 	sessions map[*sdk.ServerSession]*gateway.Session
@@ -72,7 +71,6 @@ func New(g *gateway.Gateway, version string) *Server {
 		downloads: map[string]*downloadLink{}, builtin: map[*sdk.ServerSession]*gateway.AgentInfo{},
 		continues: map[*sdk.ServerSession]string{}}
 	s.srv = s.newSDK(false)
-	s.jobSrv = s.newJobSDK()
 	return s
 }
 
@@ -97,7 +95,6 @@ func (s *Server) Use(mw ...sdk.Middleware) {
 	s.middleware = append(s.middleware, mw...)
 	s.mu.Unlock()
 	s.srv.AddReceivingMiddleware(mw...)
-	s.jobSrv.AddReceivingMiddleware(mw...)
 }
 
 // RemoteSuffix ends the names of agents that connect over HTTP. A name is
@@ -152,7 +149,7 @@ func (s *Server) ConnectBuiltin(ctx context.Context, t sdk.Transport) error {
 func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task string, modeOf func() policy.Mode) error {
 	agent := s.builtinAgent()
 	agent.ModeOf = modeOf
-	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
+	return s.connectBuiltin(ctx, t, &agent, task)
 }
 
 // ConnectFor starts an MCP session of Automan's own agent doing a task that
@@ -165,7 +162,7 @@ func (s *Server) ConnectBuiltinTask(ctx context.Context, t sdk.Transport, task s
 // conversation (agent.ModeOf) only narrows the agent's own stretches.
 func (s *Server) ConnectFor(ctx context.Context, t sdk.Transport, agent gateway.AgentInfo, task string, forPerson bool) error {
 	agent.Trusted, agent.ForPerson = false, forPerson
-	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
+	return s.connectBuiltin(ctx, t, &agent, task)
 }
 
 // ModeFollowed is the mode of an agent's sessions that chose none, and
@@ -196,13 +193,12 @@ func (s *Server) AgentApproved(ctx context.Context, name string) bool {
 func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task string, modeOf func() policy.Mode) error {
 	agent := s.builtinAgent()
 	agent.Unattended, agent.ModeOf = true, modeOf
-	return s.connectBuiltin(ctx, s.srv, t, &agent, task)
+	return s.connectBuiltin(ctx, t, &agent, task)
 }
 
 // ConnectJob is ConnectBuiltin for a row of a batch job: the gateway
 // session carries the job's id and the row's number from 1
-// (gateway.AgentInfo.Job), and the session's phone_type and phone_batch
-// take a column (jobtools.go). Nothing else sets them. unattended: nobody
+// (gateway.AgentInfo.Job). Nothing else sets them. unattended: nobody
 // watches the job (gateway.AgentInfo.Unattended).
 func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int, unattended bool, modeOf func() policy.Mode) error {
 	if job == "" || row < 1 {
@@ -210,7 +206,7 @@ func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, ro
 	}
 	agent := s.builtinAgent()
 	agent.Job, agent.Row, agent.Unattended, agent.ModeOf = job, row, unattended, modeOf
-	return s.connectBuiltin(ctx, s.jobSrv, t, &agent, "")
+	return s.connectBuiltin(ctx, t, &agent, "")
 }
 
 // builtinAgent is Automan's own agent, as the person starts it.
@@ -218,8 +214,8 @@ func (s *Server) builtinAgent() gateway.AgentInfo {
 	return gateway.AgentInfo{Name: BuiltinName, Client: strings.TrimSpace("automan " + s.version), Trusted: true}
 }
 
-func (s *Server) connectBuiltin(ctx context.Context, srv *sdk.Server, t sdk.Transport, agent *gateway.AgentInfo, task string) error {
-	ss, err := srv.Connect(ctx, t, nil)
+func (s *Server) connectBuiltin(ctx context.Context, t sdk.Transport, agent *gateway.AgentInfo, task string) error {
+	ss, err := s.srv.Connect(ctx, t, nil)
 	if err != nil {
 		return err
 	}

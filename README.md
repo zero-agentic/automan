@@ -131,7 +131,7 @@ No agent of your own? Add a provider and its API key in **Settings › Providers
 
 ### Tasks on many phones
 
-**All phones** is a live wall: select phones, put them in groups and tags, and **Send task** to many at once: **Every phone**, **By data** (one row of a table each, from **Datasets**, a pasted table or a CSV, TSV, JSON or xlsx file) or **Planner** (Automan splits the work and you confirm the plan). Tasks can bring back typed results and write them back to the dataset. A phone in several tasks takes their rows in turn. **Needs you** gathers what every phone waits on, with matching approvals merged. Templates run on a schedule on chosen phones or a group. Secret columns are sealed on your computer and never shown to the model.
+**All phones** is a live wall: select phones, put them in groups and tags, and **Send task** to many at once: **Every phone**, **By data** (one row of a table each, from **Datasets**, a pasted table or a CSV, TSV, JSON or xlsx file) or **Planner** (Automan splits the work and you confirm the plan). Tasks can bring back typed results and write them back to the dataset. A phone in several tasks takes their rows in turn. **Needs you** gathers what every phone waits on, with matching approvals merged. Templates run on a schedule on chosen phones or a group.
 
 ### Phones away from home
 

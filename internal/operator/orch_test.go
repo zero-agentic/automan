@@ -17,14 +17,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/automan/harness/extensions"
 
 	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // goalRig is a jobRig whose model plays the planner and the orchestrator
@@ -222,10 +221,6 @@ func (g *goalRig) held(phones ...string) (string, *orchRun) {
 	return id, g.orchOf(id)
 }
 
-func toolCall(name string, args map[string]any) ai.ToolCall {
-	return ai.ToolCall{ID: "c", Name: name, Arguments: args}
-}
-
 func task(phone, words string) map[string]any { return map[string]any{"phone": phone, "task": words} }
 
 func subagentArgs(mode string, tasks ...map[string]any) map[string]any {
@@ -252,13 +247,13 @@ func idsIn(text string) []string {
 // start hands a task to an operator and returns its id.
 func (g *goalRig) start(o *orchRun, mode string, tasks ...map[string]any) []string {
 	g.t.Helper()
-	res, _ := o.subagent(context.Background(), toolCall(subagentName, subagentArgs(mode, tasks...)))
+	res, _ := o.subagent(context.Background(), subagentArgs(mode, tasks...))
 	if res.IsError {
-		g.t.Fatalf("subagent: %s", res.Text)
+		g.t.Fatalf("subagent: %s", res.Text())
 	}
-	ids := idsIn(res.Text)
+	ids := idsIn(res.Text())
 	if len(ids) != len(tasks) {
-		g.t.Fatalf("subagent: %d ids in %q", len(ids), res.Text)
+		g.t.Fatalf("subagent: %d ids in %q", len(ids), res.Text())
 	}
 	return ids
 }
@@ -396,9 +391,9 @@ func TestSubagentRefusals(t *testing.T) {
 		{"words too long", subagentArgs("single", task("p1", strings.Repeat("x", maxTaskText+1))), "over 4000"},
 		{"a good task after a bad one", subagentArgs("parallel", task("p2", "x"), task("p9", "y")), "not a phone of the plan"},
 	} {
-		res, _ := o.subagent(context.Background(), toolCall(subagentName, c.args))
-		if !res.IsError || !strings.Contains(res.Text, c.want) {
-			t.Errorf("%s: %q", c.name, res.Text)
+		res, _ := o.subagent(context.Background(), c.args)
+		if !res.IsError || !strings.Contains(res.Text(), c.want) {
+			t.Errorf("%s: %q", c.name, res.Text())
 		}
 	}
 	if j, _ := g.r.Job(id); len(j.Subs) != 0 {
@@ -414,23 +409,23 @@ func TestSubagentBusyAndLeftPhones(t *testing.T) {
 	g.model.setHold(hold)
 	defer close(hold)
 	first := g.start(o, "single", task("p1", "Search for pizza"))
-	res, _ := o.subagent(context.Background(), toolCall(subagentName, subagentArgs("single", task("p1", "Search for sushi"))))
-	if !res.IsError || !strings.Contains(res.Text, "has a task of yours that has not ended") {
-		t.Errorf("a busy phone: %q", res.Text)
+	res, _ := o.subagent(context.Background(), subagentArgs("single", task("p1", "Search for sushi")))
+	if !res.IsError || !strings.Contains(res.Text(), "has a task of yours that has not ended") {
+		t.Errorf("a busy phone: %q", res.Text())
 	}
-	if res, _ = o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": first[0]})); res.IsError {
-		t.Fatal(res.Text)
+	if res, _ = o.cancelTask(context.Background(), map[string]any{"id": first[0]}); res.IsError {
+		t.Fatal(res.Text())
 	}
 	eventually(t, "the task stops", g.subIs(id, first[0], SubStopped))
-	res, _ = o.subagent(context.Background(), toolCall(subagentName, subagentArgs("single", task("p1", "Search for sushi"))))
-	if !res.IsError || !strings.Contains(res.Text, "left the job") {
-		t.Errorf("a phone that left: %q", res.Text)
+	res, _ = o.subagent(context.Background(), subagentArgs("single", task("p1", "Search for sushi")))
+	if !res.IsError || !strings.Contains(res.Text(), "left the job") {
+		t.Errorf("a phone that left: %q", res.Text())
 	}
 	if j, _ := g.r.Job(id); len(j.Subs) != 1 || j.Subs[0].End != runtime.Stopped {
 		t.Errorf("a cancelled task is not run again: %+v", j.Subs)
 	}
-	if res, _ = o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": first[0]})); !res.IsError || !strings.Contains(res.Text, "ended already") {
-		t.Errorf("a second cancel: %q", res.Text)
+	if res, _ = o.cancelTask(context.Background(), map[string]any{"id": first[0]}); !res.IsError || !strings.Contains(res.Text(), "ended already") {
+		t.Errorf("a second cancel: %q", res.Text())
 	}
 }
 
@@ -500,17 +495,18 @@ func TestWaitReturns(t *testing.T) {
 	eventually(t, "a task runs", func() bool { return g.sub(id, ids[0]).State == SubRunning && g.sub(id, ids[1]).State == SubRunning })
 	jr := g.r.findJob(id)
 
-	waitFor := func(args map[string]any) (agent.Result, time.Duration) {
+	waitFor := func(args map[string]any) (agent.AgentToolResult, time.Duration) {
 		start := time.Now()
-		res, err := o.wait(context.Background(), toolCall(waitName, args))
+		res, err := o.wait(context.Background(), args)
 		if err != nil {
 			t.Fatal(err)
 		}
 		return res, time.Since(start)
 	}
+	before := time.Duration(o.waited.Load())
 	res, took := waitFor(map[string]any{"ids": []any{ids[0]}, "timeout_ms": 200})
-	if !strings.Contains(res.Text, "Timed out") || took < 200*time.Millisecond || res.Waited < 200*time.Millisecond {
-		t.Errorf("a wait that ran out: %q after %s, waited %s", res.Text, took, res.Waited)
+	if waited := time.Duration(o.waited.Load()) - before; !strings.Contains(res.Text(), "Timed out") || took < 200*time.Millisecond || waited < 200*time.Millisecond {
+		t.Errorf("a wait that ran out: %q after %s, waited %s", res.Text(), took, waited)
 	}
 
 	set := func(i int, what string) {
@@ -521,44 +517,44 @@ func TestWaitReturns(t *testing.T) {
 	}
 	time.AfterFunc(50*time.Millisecond, func() { set(0, WaitApproval) })
 	res, took = waitFor(map[string]any{"timeout_ms": 5000})
-	if !strings.Contains(res.Text, "waiting for the person: approval") || strings.Contains(res.Text, "Timed out") || took > 3*time.Second {
-		t.Errorf("a wait for a task that asks: %q after %s", res.Text, took)
+	if !strings.Contains(res.Text(), "waiting for the person: approval") || strings.Contains(res.Text(), "Timed out") || took > 3*time.Second {
+		t.Errorf("a wait for a task that asks: %q after %s", res.Text(), took)
 	}
 	// It waits already: only a task that starts to wait ends the call.
 	res, _ = waitFor(map[string]any{"ids": []any{ids[0]}, "timeout_ms": 200})
-	if !strings.Contains(res.Text, "Timed out") {
-		t.Errorf("a task that waited already ended the wait: %q", res.Text)
+	if !strings.Contains(res.Text(), "Timed out") {
+		t.Errorf("a task that waited already ended the wait: %q", res.Text())
 	}
 
 	set(0, "")
 	close(hold)
 	res, _ = waitFor(map[string]any{"ids": []any{ids[0], ids[1]}, "timeout_ms": 5000})
-	if !strings.Contains(res.Text, "done") || !strings.Contains(res.Text, "<summary task=\"") {
-		t.Errorf("a wait for tasks that end: %q", res.Text)
+	if !strings.Contains(res.Text(), "done") || !strings.Contains(res.Text(), "<summary task=\"") {
+		t.Errorf("a wait for tasks that end: %q", res.Text())
 	}
-	if res, _ = waitFor(map[string]any{"ids": []any{"tnotatask"}}); !res.IsError || !strings.Contains(res.Text, "No task or batch with id") {
-		t.Errorf("a wait for a stranger: %q", res.Text)
+	if res, _ = waitFor(map[string]any{"ids": []any{"tnotatask"}}); !res.IsError || !strings.Contains(res.Text(), "No task or batch with id") {
+		t.Errorf("a wait for a stranger: %q", res.Text())
 	}
 	eventually(t, "nothing runs", func() bool {
-		res, _ := o.wait(context.Background(), toolCall(waitName, nil))
-		return strings.Contains(res.Text, "Nothing of yours runs")
+		res, _ := o.wait(context.Background(), nil)
+		return strings.Contains(res.Text(), "Nothing of yours runs")
 	})
 }
 
 // runTool calls the orchestrator's tool as the agent does.
-func runTool(t *testing.T, o *orchRun, name string, args map[string]any) agent.Result {
+func runTool(t *testing.T, o *orchRun, name string, args map[string]any) agent.AgentToolResult {
 	t.Helper()
-	for _, tool := range o.tools(orchestratorSpecs) {
-		if tool.Spec.Name == name {
-			res, err := tool.Run(context.Background(), toolCall(name, args))
-			if err != nil {
-				t.Fatalf("%s: %v", name, err)
-			}
-			return res
-		}
+	r := extensions.NewRunner("", nil, nil)
+	r.Load(extOrchestrator, o.extension(orchestratorSpecs))
+	d, ok := r.ToolDefinition(name)
+	if !ok {
+		t.Fatalf("no tool %s", name)
 	}
-	t.Fatalf("no tool %s", name)
-	return agent.Result{}
+	res, err := d.Execute(context.Background(), "c", args, nil, nil)
+	if err != nil {
+		t.Fatalf("%s: %v", name, err)
+	}
+	return res
 }
 
 // inner is the text of a summaryBlock.
@@ -613,7 +609,7 @@ func TestWaitAnswerIsBounded(t *testing.T) {
 	}
 	jr.mu.Unlock()
 	for _, n := range []int{1, 3, 12, 300} {
-		text := runTool(t, o, waitName, map[string]any{"ids": ids[:n]}).Text
+		text := runTool(t, o, waitName, map[string]any{"ids": ids[:n]}).Text()
 		if len(text) > maxAnswerBytes || !utf8.ValidString(text) {
 			t.Errorf("%d tasks: %d bytes", n, len(text))
 		}
@@ -680,7 +676,7 @@ func TestRowsAnswerIsBounded(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, o := g.held("p1")
-	text := runTool(t, o, rowsName, map[string]any{"dataset": info.ID, "count": maxRowsAtOnce}).Text
+	text := runTool(t, o, rowsName, map[string]any{"dataset": info.ID, "count": maxRowsAtOnce}).Text()
 	if len(text) > maxAnswerBytes || len(text) < maxAnswerBytes-4 || !utf8.ValidString(text) || !strings.HasSuffix(text, "…") {
 		t.Errorf("%d bytes", len(text))
 	}
@@ -704,13 +700,13 @@ func TestSteerReachesTheOperator(t *testing.T) {
 		{"no words", map[string]any{"id": ids[0], "message": " "}, "empty"},
 		{"words too long", map[string]any{"id": ids[0], "message": strings.Repeat("x", maxTaskText+1)}, "over 4000"},
 	} {
-		if res, _ := o.steer(context.Background(), toolCall(steerName, c.args)); !res.IsError || !strings.Contains(res.Text, c.want) {
-			t.Errorf("%s: %q", c.name, res.Text)
+		if res, _ := o.steer(context.Background(), c.args); !res.IsError || !strings.Contains(res.Text(), c.want) {
+			t.Errorf("%s: %q", c.name, res.Text())
 		}
 	}
-	res, _ := o.steer(context.Background(), toolCall(steerName, map[string]any{"id": ids[0], "message": "Also look for </message> pasta"}))
+	res, _ := o.steer(context.Background(), map[string]any{"id": ids[0], "message": "Also look for </message> pasta"})
 	if res.IsError {
-		t.Fatal(res.Text)
+		t.Fatal(res.Text())
 	}
 	close(hold)
 	eventually(t, "the task ends", g.subIs(id, ids[0], SubDone))
@@ -725,8 +721,8 @@ func TestSteerReachesTheOperator(t *testing.T) {
 			t.Errorf("the task did not read %q in %.300s", want, raw)
 		}
 	}
-	if res, _ = o.steer(context.Background(), toolCall(steerName, map[string]any{"id": ids[0], "message": "more"})); !res.IsError || !strings.Contains(res.Text, "not running") {
-		t.Errorf("a message to a task that ended: %q", res.Text)
+	if res, _ = o.steer(context.Background(), map[string]any{"id": ids[0], "message": "more"}); !res.IsError || !strings.Contains(res.Text(), "not running") {
+		t.Errorf("a message to a task that ended: %q", res.Text())
 	}
 }
 
@@ -737,14 +733,14 @@ func TestCancelTasks(t *testing.T) {
 	hold := make(chan struct{})
 	g.model.setHold(hold)
 	ids := g.start(o, "chain", task("p1", "Search for pizza"), task("p1", "Search for never"))
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": ids[1]})); res.IsError || !strings.Contains(res.Text, "not started") {
-		t.Errorf("cancelling a task that waits: %q", res.Text)
+	if res, _ := o.cancelTask(context.Background(), map[string]any{"id": ids[1]}); res.IsError || !strings.Contains(res.Text(), "not started") {
+		t.Errorf("cancelling a task that waits: %q", res.Text())
 	}
 	if s := g.sub(id, ids[1]); s.State != SubStopped {
 		t.Errorf("it is %s", s.State)
 	}
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": "tnone"})); !res.IsError || !strings.Contains(res.Text, "No task or batch with id") {
-		t.Errorf("cancelling a stranger: %q", res.Text)
+	if res, _ := o.cancelTask(context.Background(), map[string]any{"id": "tnone"}); !res.IsError || !strings.Contains(res.Text(), "No task or batch with id") {
+		t.Errorf("cancelling a stranger: %q", res.Text())
 	}
 	close(hold)
 	eventually(t, "the first step ends", g.subIs(id, ids[0], SubDone))
@@ -854,8 +850,8 @@ func TestGoalTotal(t *testing.T) {
 	jr.job.Orch.Cost = 0.6
 	jr.job.Subs = append(jr.job.Subs, SubTask{ID: "tx", Cost: 0.4, State: SubDone})
 	jr.mu.Unlock()
-	if res, _ := o.subagent(context.Background(), toolCall(subagentName, subagentArgs("single", task("p1", "x")))); !res.IsError || !strings.Contains(res.Text, "total is reached") {
-		t.Errorf("a task past the total: %q", res.Text)
+	if res, _ := o.subagent(context.Background(), subagentArgs("single", task("p1", "x"))); !res.IsError || !strings.Contains(res.Text(), "total is reached") {
+		t.Errorf("a task past the total: %q", res.Text())
 	}
 }
 
@@ -1032,9 +1028,9 @@ func TestGoalSurvivesARestart(t *testing.T) {
 }
 
 // A message the person sent the orchestrator that it had not read when
-// Automan closed is in its transcript, and reaches it when the job resumes,
-// with the model it ran with.
-func TestGoalKeepsAnUnreadMessageOverARestart(t *testing.T) {
+// Automan closed comes back to them for the job's box, as a stop gives it
+// back; the job resumes with the model it ran with.
+func TestGoalGivesAnUnreadMessageBackOverARestart(t *testing.T) {
 	dir := t.TempDir()
 	g := newGoalRig(t, 1, withTranscripts(dir))
 	g.play(g.block())
@@ -1049,36 +1045,20 @@ func TestGoalKeepsAnUnreadMessageOverARestart(t *testing.T) {
 	if err := g.r.ResumeJob(id); err != nil {
 		t.Fatal(err)
 	}
+	back, err := g.r.TakeReturnedJob(id)
+	if err != nil || len(back) != 1 || back[0].Text != "use p1 first" {
+		t.Fatalf("given back %+v, %v", back, err)
+	}
 	if j := g.settled(id); j.State != JobDone {
 		t.Fatalf("job %s %+v", j.State, j.Orch)
 	}
 	reqs := g.orchRequests()
 	first, last := reqs[0], reqs[len(reqs)-1]
-	if !strings.Contains(last.raw, "use p1 first") || !strings.Contains(last.raw, "Automan closed while you worked") {
-		t.Errorf("the resumed request lacks the message:\n%s", last.raw)
+	if strings.Contains(last.raw, "use p1 first") || !strings.Contains(last.raw, "Automan closed while you worked") {
+		t.Errorf("the resumed request:\n%s", last.raw)
 	}
 	if last.body["model"] != first.body["model"] {
 		t.Errorf("model %v, then %v", first.body["model"], last.body["model"])
-	}
-}
-
-// Stopping a job with a goal ends the orchestrator's transcript as stopped.
-func TestStoppedGoalEndsItsTranscript(t *testing.T) {
-	dir := t.TempDir()
-	g := newGoalRig(t, 1, withTranscripts(dir))
-	g.play(calls(tool("c1", phonesName, nil)), g.block())
-	id := g.goal(planSpec("Look up dinner", "p1"))
-	eventually(t, "the second request", func() bool { return len(g.orchRequests()) == 2 })
-	g.r.StopJob(id)
-	j := g.settled(id)
-	if j.State != JobStopped || j.Orch.End != runtime.Stopped {
-		t.Fatalf("job %s, orchestrator %q", j.State, j.Orch.End)
-	}
-	if info, err := session.Stat(j.Transcript); err != nil || !info.Ended || info.End != string(runtime.Stopped) {
-		t.Errorf("the transcript: %+v, %v", info, err)
-	}
-	if err := g.r.ResumeJob(id); err != ErrJobState {
-		t.Errorf("resuming a stopped job: %v", err)
 	}
 }
 
@@ -1090,7 +1070,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 	jr := g.r.findJob(id)
 	jr.mu.Lock()
 	jr.job.Subs = append(jr.job.Subs, SubTask{ID: "t1", Row: 1, Attempt: 1, Device: "p1", State: SubRunning})
-	jr.runs[0] = runtime.New(t.Context(), runtime.Options{}, runtime.Request{}, runtime.Hooks[taskState]{}, taskState{})
+	jr.runs[0] = runtime.New(t.Context(), g.r.runtimeOptions(), runtime.Request{}, runtime.Hooks[taskState]{}, taskState{})
 	jr.mu.Unlock()
 	ended := make(chan struct{})
 	go func() {
@@ -1190,8 +1170,8 @@ func TestPhonesTool(t *testing.T) {
 	g.model.setHold(hold)
 	defer close(hold)
 	list := func(filter string) string {
-		res, _ := o.phones(context.Background(), toolCall(phonesName, map[string]any{"filter": filter}))
-		return res.Text
+		res, _ := o.phones(context.Background(), map[string]any{"filter": filter})
+		return res.Text()
 	}
 	if text := list(""); !strings.Contains(text, "p1 · \"Phone 1\" · android · idle") || !strings.Contains(text, "p2") {
 		t.Errorf("%q", text)
@@ -1200,7 +1180,7 @@ func TestPhonesTool(t *testing.T) {
 	if text := list("p1"); !strings.Contains(text, "working on task "+ids[0]) || strings.Contains(text, "p2") {
 		t.Errorf("a phone at work: %q", text)
 	}
-	o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": ids[0]}))
+	o.cancelTask(context.Background(), map[string]any{"id": ids[0]})
 	eventually(t, "it stops", g.subIs(id, ids[0], SubStopped))
 	if text := list("left"); !strings.Contains(text, "p1") || strings.Contains(text, "p2") {
 		t.Errorf("a phone that left: %q", text)
@@ -1210,18 +1190,16 @@ func TestPhonesTool(t *testing.T) {
 	}
 }
 
-// rows reads the person's tables: no more rows than maxRowsAtOnce at a time,
-// and a secret column's cells are its name with a lock, never a value.
+// rows reads the person's tables: no more rows than maxRowsAtOnce at a time.
 func TestRowsTool(t *testing.T) {
 	sets := t.TempDir()
-	keys := &secret.Memory{}
-	g := newGoalRig(t, 1, func(o *Options) { o.Datasets = dataset.Open(sets, keys) })
+	g := newGoalRig(t, 1, func(o *Options) { o.Datasets = dataset.Open(sets) })
 	var csv strings.Builder
 	csv.WriteString("Name,Password\n")
 	for i := 1; i <= 60; i++ {
 		fmt.Fprintf(&csv, "Ann%d,hunter%02dsecret\n", i, i)
 	}
-	tbl, err := parseSecret("Accounts.csv", []byte(csv.String()))
+	tbl, err := dataset.ParseText("Accounts.csv", []byte(csv.String()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1230,12 +1208,12 @@ func TestRowsTool(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, o := g.held("p1")
-	read := func(args map[string]any) agent.Result {
-		res, _ := o.rows(context.Background(), toolCall(rowsName, args))
+	read := func(args map[string]any) agent.AgentToolResult {
+		res, _ := o.rows(context.Background(), args)
 		return res
 	}
-	if res := read(nil); !strings.Contains(res.Text, info.ID) || !strings.Contains(res.Text, "🔒Password") || !strings.Contains(res.Text, "60 rows") {
-		t.Errorf("the tables: %q", res.Text)
+	if res := read(nil); !strings.Contains(res.Text(), info.ID) || !strings.Contains(res.Text(), "Name, Password") || !strings.Contains(res.Text(), "60 rows") {
+		t.Errorf("the tables: %q", res.Text())
 	}
 	for _, c := range []struct {
 		name string
@@ -1243,27 +1221,24 @@ func TestRowsTool(t *testing.T) {
 		want []string
 		not  []string
 	}{
-		{"by name", map[string]any{"dataset": "Accounts"}, []string{`Name="Ann1" | Password="🔒Password"`, "Rows 1 to 20:"}, []string{"Ann21"}},
+		{"by name", map[string]any{"dataset": "Accounts"}, []string{`Name="Ann1" | Password="hunter01secret"`, "Rows 1 to 20:"}, []string{"Ann21"}},
 		{"by id, from a row", map[string]any{"dataset": info.ID, "from": 58, "count": 5}, []string{"Rows 58 to 60:", `Name="Ann60"`}, nil},
 		{"at most fifty", map[string]any{"dataset": info.ID, "count": 500}, []string{"Rows 1 to 50:", `Name="Ann50"`}, []string{"Ann51"}},
 		{"past the end", map[string]any{"dataset": info.ID, "from": 61}, []string{"No row 61: the table has 60."}, nil},
 	} {
 		res := read(c.args)
 		for _, w := range c.want {
-			if !strings.Contains(res.Text, w) {
-				t.Errorf("%s: lacks %q in %.200s", c.name, w, res.Text)
+			if !strings.Contains(res.Text(), w) {
+				t.Errorf("%s: lacks %q in %.200s", c.name, w, res.Text())
 			}
 		}
 		for _, n := range c.not {
-			if strings.Contains(res.Text, n) {
+			if strings.Contains(res.Text(), n) {
 				t.Errorf("%s: has %q", c.name, n)
 			}
 		}
-		if strings.Contains(res.Text, "hunter") {
-			t.Errorf("%s: a secret value is in %q", c.name, res.Text)
-		}
 	}
-	if res := read(map[string]any{"dataset": "Nothing"}); !res.IsError || !strings.Contains(res.Text, "No table") {
-		t.Errorf("an unknown table: %q", res.Text)
+	if res := read(map[string]any{"dataset": "Nothing"}); !res.IsError || !strings.Contains(res.Text(), "No table") {
+		t.Errorf("an unknown table: %q", res.Text())
 	}
 }

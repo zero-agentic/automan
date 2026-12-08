@@ -309,7 +309,8 @@ func TestThreadScreenshots(t *testing.T) {
 		showConv(ta, fp, full, fullSteps)
 		ta.right.phone(id).open[threadRef{Conv: "c-full"}.key()+"/run:0"] = true
 		ps.take(ta, "perm-thread", false, false)
-		run.Version, run.Pending = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
+		run.Version, run.Steering = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
+		run.FollowUp = []runtime.Message{{ID: "m2", Text: w.reply, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))
 		ps.take(ta, "steer", false, false)
 		ta.draftOf("c-run").text = w.more
@@ -328,16 +329,15 @@ func TestThreadScreenshots(t *testing.T) {
 		cd.sent()
 		said := convSteps(w, run.Started, w.steer, "")
 		said[3].Args = `{"text":` + quoteJSON(w.steer) + `,"pictures":2}`
-		run.Version, run.Pending = 3, []runtime.Message{{ID: "m1", Text: w.more, At: now, Details: json.RawMessage(`{"screen":true}`)}}
+		run.Version, run.Steering, run.FollowUp = 3, []runtime.Message{{ID: "m1", Text: w.more, At: now, Details: json.RawMessage(`{"screen":true}`)}}, nil
 		showConv(ta, fp, run, said)
 		ps.take(ta, "steer-pictures", false, false)
-		run.Version, run.Pending, run.By = 4, nil, "Claude Code"
+		run.Version, run.Steering, run.By = 4, nil, "Claude Code"
 		showConv(ta, fp, run, convSteps(w, run.Started, w.agentSays, "Claude Code"))
 		ps.take(ta, "byagent", false, false)
 
 		// How Automan's conversations end: its reply and a note to keep,
-		// the reply quoted, a message it did not read, and every other
-		// end.
+		// the reply quoted, and every other end.
 		done := operator.Status{ID: "c-done", Device: id, Task: w.task, Started: now.Add(-3 * time.Minute), Ended: now.Add(-2 * time.Minute),
 			End: runtime.Done, Summary: w.reply, Steps: 6, Cost: 0.05, Priced: true, Continuable: true, TaskID: "t-done", Version: 1,
 			Suggested: []operator.Suggestion{{Kind: operator.Learned, Text: w.memory},
@@ -355,11 +355,6 @@ func TestThreadScreenshots(t *testing.T) {
 			t.Fatal(err)
 		}
 		ps.take(ta, "switched", false, false)
-		unread := done
-		unread.ID, unread.TaskID, unread.Suggested = "c-unread", "t-unread", nil
-		unread.Pending = []runtime.Message{{ID: "m2", Text: w.more, At: done.Ended.Add(-time.Second)}}
-		showConv(ta, fp, unread, convSteps(w, done.Started, "", ""))
-		ps.take(ta, "unread", false, false)
 		for _, e := range []struct {
 			name    string
 			end     runtime.End

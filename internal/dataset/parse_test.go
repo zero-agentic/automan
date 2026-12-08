@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/xuri/excelize/v2"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // grid is the header and the cells of a table as one list of rows.
@@ -147,57 +146,6 @@ func TestParseXLSX(t *testing.T) {
 	}
 	if _, err := ParseText("a.xlsx", []byte("A,B\n1,2\n")); !errors.Is(err, ErrFormat) {
 		t.Errorf("text named xlsx: %v", err)
-	}
-}
-
-// A column whose header looks secret is read as text, short values and all.
-func TestParseKeepsSecretLookingColumnsAsText(t *testing.T) {
-	got, err := ParseText("accounts.csv", []byte("Email,API Token,PIN\nli@x.test,abc,123\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if want := rows("Email|API Token|PIN", "li@x.test|abc|123"); !reflect.DeepEqual(grid(got), want) || got.HasSecret() {
-		t.Errorf("table %q %+v", grid(got), got.Columns)
-	}
-}
-
-// parseSecret is ParseText with the columns whose header looks secret made
-// secret.
-func parseSecret(t *testing.T, name, in string) Table {
-	t.Helper()
-	tb, err := ParseText(name, []byte(in))
-	if err != nil {
-		t.Fatal(err)
-	}
-	for i, c := range tb.Columns {
-		if LooksSecret(c.Name) {
-			if tb, err = tb.SetKind(i, KindSecret); err != nil {
-				t.Fatal(err)
-			}
-		}
-	}
-	return tb
-}
-
-// opens reports whether the value's text is text.
-func opens(v secret.Value, text string) bool {
-	got := ""
-	v.Open(func(p string) error { got = p; return nil })
-	return got == text
-}
-
-func TestLooksSecret(t *testing.T) {
-	tests := map[string]bool{
-		"Password": true, "password": true, "PASSWORD": true, "Passwords": true, "api_key": true, "apiKey": true, "APIToken": true,
-		"API Token": true, "Verification code": true, "login-pin": true, "Cookie": true, "OTP": true, "pwd": true,
-		"密码": true, "登录密钥": true, "令牌": true, "パスワード": true,
-		"Email": false, "Name": false, "Monkey": false, "Keyword": false, "Shipping": false, "Spin": false, "Encoded": false,
-		"Region": false, "Opinion": false, "": false,
-	}
-	for header, want := range tests {
-		if got := LooksSecret(header); got != want {
-			t.Errorf("LooksSecret(%q) = %v", header, got)
-		}
 	}
 }
 

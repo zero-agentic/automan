@@ -21,8 +21,8 @@ func png(s string) ai.ImageContent { return ai.ImageContent{Data: []byte(s), Mim
 // cleared on the wire, in the log, and announced.
 func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	big := strings.Repeat("x", 40_000)
-	shot := tool("shot", func(context.Context, ai.ToolCall) (Result, error) {
-		return Result{Text: big, Images: []ai.ImageContent{png("pixels")}}, nil
+	shot := tool("shot", func(context.Context, ai.ToolCall) (AgentToolResult, error) {
+		return TextResult(big, png("pixels")), nil
 	})
 	var steps []step
 	for i := 1; i <= 8; i++ {
@@ -30,9 +30,9 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 	}
 	steps = append(steps, say("done"))
 	s := newScript(steps...)
-	a := newAgent(s, Config{Model: openAI, Tools: []Tool{shot}, AfterTool: func(_ context.Context, c ai.ToolCall, _ *Result) []Message {
-		return []Message{{Kind: kindGuide, Message: ai.UserText("guide of " + c.ID)}}
-	}})
+	var a *Agent
+	a = newAgent(s, Config{Model: openAI, Tools: []AgentTool{shot},
+		FinishTurn: guides(&a, func(r ai.ToolResultMessage) string { return "guide of " + r.ToolCallID })})
 	ev := watch(a)
 	if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
@@ -94,7 +94,7 @@ func TestClearedIsWrittenBackAndAnnounced(t *testing.T) {
 func TestAFailedSendIsFollowedByOneThatAddsToTheTurn(t *testing.T) {
 	apiErr := &ai.APIError{Status: 500, Message: "boom"}
 	s := newScript(call(cl("1", "a")), fail(apiErr), say("ok"))
-	a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
+	a := newAgent(s, Config{Tools: []AgentTool{tool("a", nil)}})
 	ev := watch(a)
 	end := a.Run(context.Background(), task("go"))
 	var got *ai.APIError
@@ -118,7 +118,7 @@ func TestAFailedSendWithATurn(t *testing.T) {
 	}
 	t.Run("with tokens", func(t *testing.T) {
 		s := newScript(partial(ai.Usage{Input: 5}))
-		a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
+		a := newAgent(s, Config{Tools: []AgentTool{tool("a", nil)}})
 		ev := watch(a)
 		end := a.Run(context.Background(), task("go"))
 		if end.Reason != Failed || end.Err != apiErr {
@@ -138,7 +138,7 @@ func TestAFailedSendWithATurn(t *testing.T) {
 	})
 	t.Run("without tokens", func(t *testing.T) {
 		s := newScript(partial(ai.Usage{}))
-		a := newAgent(s, Config{Tools: []Tool{tool("a", nil)}})
+		a := newAgent(s, Config{Tools: []AgentTool{tool("a", nil)}})
 		ev := watch(a)
 		a.Run(context.Background(), task("go"))
 		equal(t, "events", ev.names(), []string{"added:task", "turnstart", "runend:failed"})
@@ -156,17 +156,34 @@ func TestSubscribersRunOnTheLoopGoroutine(t *testing.T) {
 			elsewhere = append(elsewhere, what)
 		}
 	}
-	ta := tool("a", func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: "r"}, nil }).sequential()
-	s := newScript(call(cl("1", "a")).with(func() { note("send") }), say("done").with(func() { note("send") }))
+	ta := tool("a", func(context.Context, ai.ToolCall) (AgentToolResult, error) { return TextResult("r"), nil })
+	s := newScript(call(cl("1", "a"), cl("2", "a")).with(func() { note("send") }), say("done").with(func() { note("send") }))
 	a := newAgent(s, Config{
-		Tools: []Tool{ta},
+		Tools: []AgentTool{ta},
 		Key:   func(context.Context) (string, error) { note("key"); return "k", nil },
 		Compose: func(ps []Message) ai.UserMessage {
 			note("compose")
 			return join(ps)
 		},
-		AfterTool:  func(context.Context, ai.ToolCall, *Result) []Message { note("after"); return nil },
-		FinishTurn: func(context.Context, *ai.AssistantMessage) Decision { note("finish"); return Decision{} },
+
+		BeforeToolCall: func(context.Context, BeforeToolCallContext) (*BeforeToolCallResult, error) {
+			note("before call")
+			return nil, nil
+		},
+		AfterToolCall: func(context.Context, AfterToolCallContext) (*AfterToolCallResult, error) {
+			note("after call")
+			return nil, nil
+		},
+		FinishTurn: func(context.Context, AgentTurnContext) *AgentTurnDecision { note("finish"); return nil },
+		PrepareRequest: func(context.Context, PrepareRequestContext) (*AgentRequestUpdate, error) {
+			note("request")
+			return nil, nil
+		},
+		PrepareNextTurn: func(context.Context, AgentTurnContext) (*AgentLoopTurnUpdate, error) {
+			note("next turn")
+			return nil, nil
+		},
+		TransformContext: func(_ context.Context, ms []ai.Message) []ai.Message { note("transform"); return ms },
 	})
 	var order []string
 	all := watch(a)
@@ -207,10 +224,10 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 	for _, tc := range []struct {
 		name  string
 		model ai.Model
-		stop  int // Steps limit of the first Run, 0 for none
+		stop  int // results after which the first Run ends, 0 for none
 	}{
 		{"idle", openAI, 0},
-		{"a limit leaves guides unsent", openAI, 7},
+		{"an end leaves guides unsent", openAI, 7},
 		{"a model that reads no pictures, cleared", noPictures, 8},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -220,21 +237,32 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 				s := newScript(call(cl("r8c0", "t")), say("end"))
 				cfg := sc.config(tc.model)
 				cfg.Snapshot = snap
-				return newAgent(s, cfg), s
+				var b *Agent
+				cfg.FinishTurn = sc.guidesOf(&b)
+				b = newAgent(s, cfg)
+				return b, s
 			}
 			s := newScript(sc.steps()...)
 			cfg := sc.config(tc.model)
-			cfg.Limits.Steps = tc.stop
+			if tc.stop > 0 {
+				n := 0
+				leave := cfg.FinishTurn
+				cfg.FinishTurn = func(ctx context.Context, t AgentTurnContext) *AgentTurnDecision {
+					leave(ctx, t)
+					if n += len(t.ToolResults); n >= tc.stop {
+						return &AgentTurnDecision{Action: ActionEnd}
+					}
+					return nil
+				}
+			}
 			a := newAgent(s, cfg)
 			sc.ag = a
 			end := a.Run(context.Background(), task("task"))
-			if tc.stop > 0 && end.Reason != Steps {
+			if end.Reason != Idle {
 				t.Fatalf("end = %+v", end)
 			}
 			// What the person wrote and no request took is not in a snapshot.
-			for _, m := range a.Pending() {
-				a.Withdraw(m.ID)
-			}
+			a.ClearAllQueues()
 			snap := a.Snapshot()
 			// Both go on the same way; the other knows only the snapshot.
 			cont := func(a *Agent, s *script) []request {
@@ -242,7 +270,7 @@ func TestSnapshotRoundTripResumesIdentically(t *testing.T) {
 				a.Run(context.Background(), Message{Kind: kindResume, Message: ai.UserText("continue")})
 				return s.requests()
 			}
-			a.cfg.Limits = Limits{}
+			a.cfg.FinishTurn = sc.guidesOf(&a)
 			s.steps, s.reqs = []step{call(cl("r8c0", "t")), say("end")}, nil
 			b, sb := start(&snap)
 			// The parts the first Run left unsent are found again in the log.
@@ -283,11 +311,9 @@ func TestSnapshotIsACopy(t *testing.T) {
 	if m := b.Steer(Message{}); m.ID != "m42" {
 		t.Errorf("id = %s", m.ID)
 	}
-	// And after a message taken back unread, which no snapshot holds.
+	// And after a message cleared unread, which no snapshot holds.
 	gone := b.Steer(Message{})
-	if err := b.Withdraw(gone.ID); err != nil {
-		t.Fatal(err)
-	}
+	b.ClearAllQueues()
 	snap = b.Snapshot()
 	if m := newAgent(newScript(), Config{Snapshot: &snap}).Steer(Message{}); m.ID == gone.ID {
 		t.Errorf("the id %s of a message taken back came again", m.ID)

@@ -31,7 +31,7 @@ func shotJob(device, lang string, ended bool) operator.Job {
 		Instructions: []operator.Instruction{{Version: 1, Text: "Sign in"}, {Version: 2, Text: "Sign in and read the plan"}},
 		Outputs:      []operator.OutputField{{Name: words[4], Type: operator.FieldText}, {Name: "Pro", Type: operator.FieldBool}},
 		Target:       operator.Target{Phones: phones}, Assign: operator.AssignRoundRobin, Total: 10, Concurrency: 3},
-		Columns: []string{"Email"}, Secrets: []string{"API Token"}, State: operator.JobRunning, Created: now.Add(-14 * time.Minute), Started: now.Add(-13 * time.Minute)}
+		Columns: []string{"Email"}, State: operator.JobRunning, Created: now.Add(-14 * time.Minute), Started: now.Add(-13 * time.Minute)}
 	no := false
 	j.Config = operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize()
 	for i, e := range emails {
@@ -117,7 +117,7 @@ func TestJobScreenshots(t *testing.T) {
 			ta.openJob("job1")
 			refreshJobs(ta, tt)
 			// The rows at work follow tasks of the gateway, which say their step.
-			for k, step := range []string{"Typed 🔒API Token into “Token”", "Tapped “Sign in”", "Waiting for you: Tapped “Verify”"} {
+			for k, step := range []string{"Typed “tok_9f2a71c4” into “Token”", "Tapped “Sign in”", "Waiting for you: Tapped “Verify”"} {
 				id := fmt.Sprintf("task-%d", 6+k)
 				ta.tasks = append(ta.tasks, gateway.TaskView{ID: id, State: gateway.TaskWorking, Steps: []gateway.StepView{{Text: step, Status: "settled", Tool: "phone_tap"}}})
 			}

@@ -66,10 +66,6 @@ type device struct {
 	// that moved the phone tells the agent the real reason (taskconn.go).
 	openErr error
 	lease   *lease
-	// job is the job of the session that last held the device, "" when it
-	// was not a job's: reads go on being masked after the lease ends
-	// (jobmask.go).
-	job string
 	// leaseGen counts leases started and ended on the device, and
 	// leaseEnded is when the last one ended: the approvals page refuses an
 	// answer from this phone's browser across any lease (webapproval).

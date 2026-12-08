@@ -4033,20 +4033,6 @@ func (msgs Messages) AskBusy(agent string, phone string) string {
 	return Catalog.Format(msgs.locale, "askBusy", map[string]any{"agent": agent, "phone": phone})
 }
 
-// AskCancel says "Cancel"
-// in the language the app shows.
-//
-// Ask Automan: leaves the message as it was.
-func AskCancel() string { return In(i18n.Locale()).AskCancel() }
-
-// AskCancel says "Cancel"
-// in the language of msgs.
-//
-// Ask Automan: leaves the message as it was.
-func (msgs Messages) AskCancel() string {
-	return Catalog.Format(msgs.locale, "askCancel", nil)
-}
-
 // AskContinue says "Continue"
 // in the language the app shows.
 //
@@ -4157,20 +4143,6 @@ func AskDollars(amount string) string { return In(i18n.Locale()).AskDollars(amou
 // Automan cost, or its limit.
 func (msgs Messages) AskDollars(amount string) string {
 	return Catalog.Format(msgs.locale, "askDollars", map[string]any{"amount": amount})
-}
-
-// AskEdit says "Edit"
-// in the language the app shows.
-//
-// Ask Automan: the button that edits a message Automan has not read yet.
-func AskEdit() string { return In(i18n.Locale()).AskEdit() }
-
-// AskEdit says "Edit"
-// in the language of msgs.
-//
-// Ask Automan: the button that edits a message Automan has not read yet.
-func (msgs Messages) AskEdit() string {
-	return Catalog.Format(msgs.locale, "askEdit", nil)
 }
 
 // AskEndDone says "Done"
@@ -4503,22 +4475,6 @@ func (msgs Messages) AskNoKey() string {
 	return Catalog.Format(msgs.locale, "askNoKey", nil)
 }
 
-// AskPendingNote says "Automan reads this at its next step"
-// in the language the app shows.
-//
-// Ask Automan: under a message the person sent that Automan has not read
-// yet; it can still be edited or withdrawn.
-func AskPendingNote() string { return In(i18n.Locale()).AskPendingNote() }
-
-// AskPendingNote says "Automan reads this at its next step"
-// in the language of msgs.
-//
-// Ask Automan: under a message the person sent that Automan has not read
-// yet; it can still be edited or withdrawn.
-func (msgs Messages) AskPendingNote() string {
-	return Catalog.Format(msgs.locale, "askPendingNote", nil)
-}
-
 // AskPhone says "Phone"
 // in the language the app shows.
 //
@@ -4603,22 +4559,6 @@ func (msgs Messages) AskQuoted(quote string) string {
 	return Catalog.Format(msgs.locale, "askQuoted", map[string]any{"quote": quote})
 }
 
-// AskRead says "Automan has already read it."
-// in the language the app shows.
-//
-// Ask Automan, in red: the person tried to edit or withdraw a message that
-// Automan read in the meantime.
-func AskRead() string { return In(i18n.Locale()).AskRead() }
-
-// AskRead says "Automan has already read it."
-// in the language of msgs.
-//
-// Ask Automan, in red: the person tried to edit or withdraw a message that
-// Automan read in the meantime.
-func (msgs Messages) AskRead() string {
-	return Catalog.Format(msgs.locale, "askRead", nil)
-}
-
 // AskRefused says "The model declined this task."
 // in the language the app shows.
 //
@@ -4633,34 +4573,92 @@ func (msgs Messages) AskRefused() string {
 	return Catalog.Format(msgs.locale, "askRefused", nil)
 }
 
-// AskSave says "Save"
-// in the language the app shows.
-//
-// Ask Automan: saves the edited message.
-func AskSave() string { return In(i18n.Locale()).AskSave() }
-
-// AskSave says "Save"
-// in the language of msgs.
-//
-// Ask Automan: saves the edited message.
-func (msgs Messages) AskSave() string {
-	return Catalog.Format(msgs.locale, "askSave", nil)
-}
-
-// AskSend says "Send"
+// AskSend says "Send now"
 // in the language the app shows.
 //
 // Ask Automan while its task runs: the name and tooltip of the box's send
-// button, which sends the message in askSteerField.
+// button, which Automan reads with its next request (after the step in
+// flight); also the label of such a message as it waits above the box. In a
+// job's page, the button that tells the orchestrator.
 func AskSend() string { return In(i18n.Locale()).AskSend() }
 
-// AskSend says "Send"
+// AskSend says "Send now"
 // in the language of msgs.
 //
 // Ask Automan while its task runs: the name and tooltip of the box's send
-// button, which sends the message in askSteerField.
+// button, which Automan reads with its next request (after the step in
+// flight); also the label of such a message as it waits above the box. In a
+// job's page, the button that tells the orchestrator.
 func (msgs Messages) AskSend() string {
 	return Catalog.Format(msgs.locale, "askSend", nil)
+}
+
+// AskSendWhenDone says "Send when done"
+// in the language the app shows.
+//
+// Ask Automan while its task runs: the item of the send button's menu that
+// queues the message until Automan would stop (no steps left and nothing
+// sent now); also the label of such a message as it waits above the box.
+func AskSendWhenDone() string { return In(i18n.Locale()).AskSendWhenDone() }
+
+// AskSendWhenDone says "Send when done"
+// in the language of msgs.
+//
+// Ask Automan while its task runs: the item of the send button's menu that
+// queues the message until Automan would stop (no steps left and nothing
+// sent now); also the label of such a message as it waits above the box.
+func (msgs Messages) AskSendWhenDone() string {
+	return Catalog.Format(msgs.locale, "askSendWhenDone", nil)
+}
+
+// AskSendMore says "More ways to send"
+// in the language the app shows.
+//
+// Ask Automan while its task runs: the tooltip of the small button beside
+// Send now, which opens a menu with Send when done.
+func AskSendMore() string { return In(i18n.Locale()).AskSendMore() }
+
+// AskSendMore says "More ways to send"
+// in the language of msgs.
+//
+// Ask Automan while its task runs: the tooltip of the small button beside
+// Send now, which opens a menu with Send when done.
+func (msgs Messages) AskSendMore() string {
+	return Catalog.Format(msgs.locale, "askSendMore", nil)
+}
+
+// AskQueued says "Messages waiting for Automan"
+// in the language the app shows.
+//
+// Ask Automan while its task runs: the accessible name of the list above
+// the box of messages Automan has not read yet.
+func AskQueued() string { return In(i18n.Locale()).AskQueued() }
+
+// AskQueued says "Messages waiting for Automan"
+// in the language of msgs.
+//
+// Ask Automan while its task runs: the accessible name of the list above
+// the box of messages Automan has not read yet.
+func (msgs Messages) AskQueued() string {
+	return Catalog.Format(msgs.locale, "askQueued", nil)
+}
+
+// AskEditQueued says "Edit queued"
+// in the language the app shows.
+//
+// Ask Automan while its task runs: a link under the messages waiting above
+// the box that takes the person's own back into the box to edit, as the
+// keys shown before it do.
+func AskEditQueued() string { return In(i18n.Locale()).AskEditQueued() }
+
+// AskEditQueued says "Edit queued"
+// in the language of msgs.
+//
+// Ask Automan while its task runs: a link under the messages waiting above
+// the box that takes the person's own back into the box to edit, as the
+// keys shown before it do.
+func (msgs Messages) AskEditQueued() string {
+	return Catalog.Format(msgs.locale, "askEditQueued", nil)
 }
 
 // AskSetup says "Automan can do simple tasks on your phone by itself, with an AI model you choose."
@@ -4869,38 +4867,6 @@ func AskTokens(count int) string { return In(i18n.Locale()).AskTokens(count) }
 // prices Automan does not know.
 func (msgs Messages) AskTokens(count int) string {
 	return Catalog.Format(msgs.locale, "askTokens", map[string]any{"count": count})
-}
-
-// AskUnread says "Automan didn't read these before the task ended. Continue to send them."
-// in the language the app shows.
-//
-// Ask Automan once its task ended: above the messages the person sent that
-// Automan never read; Continue sends them.
-func AskUnread() string { return In(i18n.Locale()).AskUnread() }
-
-// AskUnread says "Automan didn't read these before the task ended. Continue to send them."
-// in the language of msgs.
-//
-// Ask Automan once its task ended: above the messages the person sent that
-// Automan never read; Continue sends them.
-func (msgs Messages) AskUnread() string {
-	return Catalog.Format(msgs.locale, "askUnread", nil)
-}
-
-// AskWithdraw says "Withdraw"
-// in the language the app shows.
-//
-// Ask Automan: the button that takes back a message Automan has not read
-// yet.
-func AskWithdraw() string { return In(i18n.Locale()).AskWithdraw() }
-
-// AskWithdraw says "Withdraw"
-// in the language of msgs.
-//
-// Ask Automan: the button that takes back a message Automan has not read
-// yet.
-func (msgs Messages) AskWithdraw() string {
-	return Catalog.Format(msgs.locale, "askWithdraw", nil)
 }
 
 // AskWorking says "Automan is working on it"
@@ -36783,24 +36749,20 @@ func (msgs Messages) DatasetsEmpty() string {
 	return Catalog.Format(msgs.locale, "datasetsEmpty", nil)
 }
 
-// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0…"
+// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}"
 // in the language the app shows.
 //
 // Datasets: the line under a dataset's name in the list, as 20 rows · 4
-// columns · 2 secret; secrets is how many of its columns are secret, none
-// shows nothing.
-func DatasetsMeta(rows int, columns int, secrets int) string {
-	return In(i18n.Locale()).DatasetsMeta(rows, columns, secrets)
-}
+// columns.
+func DatasetsMeta(rows int, columns int) string { return In(i18n.Locale()).DatasetsMeta(rows, columns) }
 
-// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0…"
+// DatasetsMeta says "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}"
 // in the language of msgs.
 //
 // Datasets: the line under a dataset's name in the list, as 20 rows · 4
-// columns · 2 secret; secrets is how many of its columns are secret, none
-// shows nothing.
-func (msgs Messages) DatasetsMeta(rows int, columns int, secrets int) string {
-	return Catalog.Format(msgs.locale, "datasetsMeta", map[string]any{"rows": rows, "columns": columns, "secrets": secrets})
+// columns.
+func (msgs Messages) DatasetsMeta(rows int, columns int) string {
+	return Catalog.Format(msgs.locale, "datasetsMeta", map[string]any{"rows": rows, "columns": columns})
 }
 
 // DatasetsPaste says "Paste…"
@@ -37029,22 +36991,6 @@ func (msgs Messages) DatasetsChoose() string {
 	return Catalog.Format(msgs.locale, "datasetsChoose", nil)
 }
 
-// DatasetsLocked says "Locked"
-// in the language the app shows.
-//
-// Datasets: the chip on a dataset whose secret cells cannot be opened, as
-// the key that sealed them is gone from the keychain.
-func DatasetsLocked() string { return In(i18n.Locale()).DatasetsLocked() }
-
-// DatasetsLocked says "Locked"
-// in the language of msgs.
-//
-// Datasets: the chip on a dataset whose secret cells cannot be opened, as
-// the key that sealed them is gone from the keychain.
-func (msgs Messages) DatasetsLocked() string {
-	return Catalog.Format(msgs.locale, "datasetsLocked", nil)
-}
-
 // DatasetsRename says "Rename"
 // in the language the app shows.
 //
@@ -37064,15 +37010,13 @@ func (msgs Messages) DatasetsRename() string {
 // DatasetsExport says "Export CSV"
 // in the language the app shows.
 //
-// Datasets: the button that writes the dataset to a CSV file, without its
-// secret columns.
+// Datasets: the button that writes the dataset to a CSV file.
 func DatasetsExport() string { return In(i18n.Locale()).DatasetsExport() }
 
 // DatasetsExport says "Export CSV"
 // in the language of msgs.
 //
-// Datasets: the button that writes the dataset to a CSV file, without its
-// secret columns.
+// Datasets: the button that writes the dataset to a CSV file.
 func (msgs Messages) DatasetsExport() string {
 	return Catalog.Format(msgs.locale, "datasetsExport", nil)
 }
@@ -37125,36 +37069,6 @@ func (msgs Messages) DatasetsAddColumn() string {
 	return Catalog.Format(msgs.locale, "datasetsAddColumn", nil)
 }
 
-// DatasetsReveal says "Reveal"
-// in the language the app shows.
-//
-// Datasets: the button that shows the secret cells as text after the
-// system's prompt.
-func DatasetsReveal() string { return In(i18n.Locale()).DatasetsReveal() }
-
-// DatasetsReveal says "Reveal"
-// in the language of msgs.
-//
-// Datasets: the button that shows the secret cells as text after the
-// system's prompt.
-func (msgs Messages) DatasetsReveal() string {
-	return Catalog.Format(msgs.locale, "datasetsReveal", nil)
-}
-
-// DatasetsHide says "Hide"
-// in the language the app shows.
-//
-// Datasets: the button that covers the revealed secret cells again.
-func DatasetsHide() string { return In(i18n.Locale()).DatasetsHide() }
-
-// DatasetsHide says "Hide"
-// in the language of msgs.
-//
-// Datasets: the button that covers the revealed secret cells again.
-func (msgs Messages) DatasetsHide() string {
-	return Catalog.Format(msgs.locale, "datasetsHide", nil)
-}
-
 // DatasetsRowLabel says "Row {number}"
 // in the language the app shows.
 //
@@ -37195,24 +37109,6 @@ func DatasetsColumnMenu(column string) string { return In(i18n.Locale()).Dataset
 // Datasets: the accessibility name of the ⋯ button in a column's header.
 func (msgs Messages) DatasetsColumnMenu(column string) string {
 	return Catalog.Format(msgs.locale, "datasetsColumnMenu", map[string]any{"column": column})
-}
-
-// DatasetsSecretCell says "{column}, row {row}, secret"
-// in the language the app shows.
-//
-// Datasets: the accessibility name of a secret cell, which opens the field
-// that replaces it.
-func DatasetsSecretCell(column string, row int) string {
-	return In(i18n.Locale()).DatasetsSecretCell(column, row)
-}
-
-// DatasetsSecretCell says "{column}, row {row}, secret"
-// in the language of msgs.
-//
-// Datasets: the accessibility name of a secret cell, which opens the field
-// that replaces it.
-func (msgs Messages) DatasetsSecretCell(column string, row int) string {
-	return Catalog.Format(msgs.locale, "datasetsSecretCell", map[string]any{"column": column, "row": row})
 }
 
 // DatasetsRenameColumn says "Rename column"
@@ -37303,40 +37199,6 @@ func (msgs Messages) DatasetsDeleteRow() string {
 	return Catalog.Format(msgs.locale, "datasetsDeleteRow", nil)
 }
 
-// DatasetsSecretTitle says "{column}, row {row}"
-// in the language the app shows.
-//
-// Datasets: the title of the sheet that replaces a secret cell, with a
-// masked field.
-func DatasetsSecretTitle(column string, row int) string {
-	return In(i18n.Locale()).DatasetsSecretTitle(column, row)
-}
-
-// DatasetsSecretTitle says "{column}, row {row}"
-// in the language of msgs.
-//
-// Datasets: the title of the sheet that replaces a secret cell, with a
-// masked field.
-func (msgs Messages) DatasetsSecretTitle(column string, row int) string {
-	return Catalog.Format(msgs.locale, "datasetsSecretTitle", map[string]any{"column": column, "row": row})
-}
-
-// DatasetsUnlockReason says "open the secret cells of “{name}”"
-// in the language the app shows.
-//
-// Datasets: what the system's prompt (Touch ID or the password) says
-// Automan is asking for, in 'Automan is trying to …'.
-func DatasetsUnlockReason(name string) string { return In(i18n.Locale()).DatasetsUnlockReason(name) }
-
-// DatasetsUnlockReason says "open the secret cells of “{name}”"
-// in the language of msgs.
-//
-// Datasets: what the system's prompt (Touch ID or the password) says
-// Automan is asking for, in 'Automan is trying to …'.
-func (msgs Messages) DatasetsUnlockReason(name string) string {
-	return Catalog.Format(msgs.locale, "datasetsUnlockReason", map[string]any{"name": name})
-}
-
 // DatasetsColumns says "Columns"
 // in the language the app shows.
 //
@@ -37381,22 +37243,6 @@ func DatasetsKindText() string { return In(i18n.Locale()).DatasetsKindText() }
 // sheet's choice.
 func (msgs Messages) DatasetsKindText() string {
 	return Catalog.Format(msgs.locale, "datasetsKindText", nil)
-}
-
-// DatasetsKindSecret says "Secret"
-// in the language the app shows.
-//
-// Datasets: the kind of a column that holds secrets, in the import sheet's
-// choice.
-func DatasetsKindSecret() string { return In(i18n.Locale()).DatasetsKindSecret() }
-
-// DatasetsKindSecret says "Secret"
-// in the language of msgs.
-//
-// Datasets: the kind of a column that holds secrets, in the import sheet's
-// choice.
-func (msgs Messages) DatasetsKindSecret() string {
-	return Catalog.Format(msgs.locale, "datasetsKindSecret", nil)
 }
 
 // DatasetsErrNotFound says "That dataset is gone"
@@ -37543,34 +37389,6 @@ func (msgs Messages) DatasetsErrCell(count int) string {
 	return Catalog.Format(msgs.locale, "datasetsErrCell", map[string]any{"count": count})
 }
 
-// DatasetsErrSecretShort says "A secret has at least {count} characters"
-// in the language the app shows.
-//
-// Datasets: why a secret cell's value was refused, in red.
-func DatasetsErrSecretShort(count int) string { return In(i18n.Locale()).DatasetsErrSecretShort(count) }
-
-// DatasetsErrSecretShort says "A secret has at least {count} characters"
-// in the language of msgs.
-//
-// Datasets: why a secret cell's value was refused, in red.
-func (msgs Messages) DatasetsErrSecretShort(count int) string {
-	return Catalog.Format(msgs.locale, "datasetsErrSecretShort", map[string]any{"count": count})
-}
-
-// DatasetsErrNoKeychain says "This computer has no keychain to keep secrets in"
-// in the language the app shows.
-//
-// Datasets: why a column cannot be secret, in red.
-func DatasetsErrNoKeychain() string { return In(i18n.Locale()).DatasetsErrNoKeychain() }
-
-// DatasetsErrNoKeychain says "This computer has no keychain to keep secrets in"
-// in the language of msgs.
-//
-// Datasets: why a column cannot be secret, in red.
-func (msgs Messages) DatasetsErrNoKeychain() string {
-	return Catalog.Format(msgs.locale, "datasetsErrNoKeychain", nil)
-}
-
 // DatasetsErrNoFolder says "This computer has no folder to keep datasets in"
 // in the language the app shows.
 //
@@ -37585,84 +37403,6 @@ func DatasetsErrNoFolder() string { return In(i18n.Locale()).DatasetsErrNoFolder
 // has no folder for the datasets.
 func (msgs Messages) DatasetsErrNoFolder() string {
 	return Catalog.Format(msgs.locale, "datasetsErrNoFolder", nil)
-}
-
-// DatasetsErrKeyGone says "The key of the secrets is gone from the keychain"
-// in the language the app shows.
-//
-// Datasets: why the secret cells cannot be opened, in red.
-func DatasetsErrKeyGone() string { return In(i18n.Locale()).DatasetsErrKeyGone() }
-
-// DatasetsErrKeyGone says "The key of the secrets is gone from the keychain"
-// in the language of msgs.
-//
-// Datasets: why the secret cells cannot be opened, in red.
-func (msgs Messages) DatasetsErrKeyGone() string {
-	return Catalog.Format(msgs.locale, "datasetsErrKeyGone", nil)
-}
-
-// DatasetsErrLocked says "The secret cells are locked"
-// in the language the app shows.
-//
-// Datasets: why a change was refused: it needs the secret cells, which are
-// not opened.
-func DatasetsErrLocked() string { return In(i18n.Locale()).DatasetsErrLocked() }
-
-// DatasetsErrLocked says "The secret cells are locked"
-// in the language of msgs.
-//
-// Datasets: why a change was refused: it needs the secret cells, which are
-// not opened.
-func (msgs Messages) DatasetsErrLocked() string {
-	return Catalog.Format(msgs.locale, "datasetsErrLocked", nil)
-}
-
-// DatasetsErrSecrets says "Those secrets are not this dataset's"
-// in the language the app shows.
-//
-// Datasets: why a change was refused: the secret cells that were opened do
-// not match the dataset.
-func DatasetsErrSecrets() string { return In(i18n.Locale()).DatasetsErrSecrets() }
-
-// DatasetsErrSecrets says "Those secrets are not this dataset's"
-// in the language of msgs.
-//
-// Datasets: why a change was refused: the secret cells that were opened do
-// not match the dataset.
-func (msgs Messages) DatasetsErrSecrets() string {
-	return Catalog.Format(msgs.locale, "datasetsErrSecrets", nil)
-}
-
-// DatasetsErrNoSecrets says "The dataset has no secret column"
-// in the language the app shows.
-//
-// Datasets: why opening the secret cells was refused: the dataset has no
-// secret column.
-func DatasetsErrNoSecrets() string { return In(i18n.Locale()).DatasetsErrNoSecrets() }
-
-// DatasetsErrNoSecrets says "The dataset has no secret column"
-// in the language of msgs.
-//
-// Datasets: why opening the secret cells was refused: the dataset has no
-// secret column.
-func (msgs Messages) DatasetsErrNoSecrets() string {
-	return Catalog.Format(msgs.locale, "datasetsErrNoSecrets", nil)
-}
-
-// DatasetsErrChanged says "The dataset changed while its secrets were being opened"
-// in the language the app shows.
-//
-// Datasets: why opening the secret cells was refused: the dataset was saved
-// while the person was asked.
-func DatasetsErrChanged() string { return In(i18n.Locale()).DatasetsErrChanged() }
-
-// DatasetsErrChanged says "The dataset changed while its secrets were being opened"
-// in the language of msgs.
-//
-// Datasets: why opening the secret cells was refused: the dataset was saved
-// while the person was asked.
-func (msgs Messages) DatasetsErrChanged() string {
-	return Catalog.Format(msgs.locale, "datasetsErrChanged", nil)
 }
 
 // DatasetsErrIndex says "That row or column is gone"
@@ -37709,36 +37449,6 @@ func DatasetsErrRowIDs() string { return In(i18n.Locale()).DatasetsErrRowIDs() }
 // apart are missing or repeated in its file.
 func (msgs Messages) DatasetsErrRowIDs() string {
 	return Catalog.Format(msgs.locale, "datasetsErrRowIDs", nil)
-}
-
-// DatasetsErrCellKind says "That column's kind changed"
-// in the language the app shows.
-//
-// Datasets: why a cell edit was refused: the column is secret now, or text,
-// and the cell was edited as the other.
-func DatasetsErrCellKind() string { return In(i18n.Locale()).DatasetsErrCellKind() }
-
-// DatasetsErrCellKind says "That column's kind changed"
-// in the language of msgs.
-//
-// Datasets: why a cell edit was refused: the column is secret now, or text,
-// and the cell was edited as the other.
-func (msgs Messages) DatasetsErrCellKind() string {
-	return Catalog.Format(msgs.locale, "datasetsErrCellKind", nil)
-}
-
-// DatasetsErrBlob says "The secret cells are damaged"
-// in the language the app shows.
-//
-// Datasets: why the secret cells cannot be opened, in red.
-func DatasetsErrBlob() string { return In(i18n.Locale()).DatasetsErrBlob() }
-
-// DatasetsErrBlob says "The secret cells are damaged"
-// in the language of msgs.
-//
-// Datasets: why the secret cells cannot be opened, in red.
-func (msgs Messages) DatasetsErrBlob() string {
-	return Catalog.Format(msgs.locale, "datasetsErrBlob", nil)
 }
 
 // DatasetsErrBinary says "Not a text file"
@@ -39226,15 +38936,15 @@ func (msgs Messages) JobsErrRows() string {
 // JobsErrDatasetChanged says "The dataset changed after the task started"
 // in the language the app shows.
 //
-// A batch task's page: why Resume could not authorize it again: its secret
-// cells belong to the dataset as it was.
+// A batch task's page: why rows could not be added to its dataset: the
+// dataset was saved since the task read it.
 func JobsErrDatasetChanged() string { return In(i18n.Locale()).JobsErrDatasetChanged() }
 
 // JobsErrDatasetChanged says "The dataset changed after the task started"
 // in the language of msgs.
 //
-// A batch task's page: why Resume could not authorize it again: its secret
-// cells belong to the dataset as it was.
+// A batch task's page: why rows could not be added to its dataset: the
+// dataset was saved since the task read it.
 func (msgs Messages) JobsErrDatasetChanged() string {
 	return Catalog.Format(msgs.locale, "jobsErrDatasetChanged", nil)
 }
@@ -39425,22 +39135,6 @@ func (msgs Messages) JobsErrNotAPK() string {
 	return Catalog.Format(msgs.locale, "jobsErrNotAPK", nil)
 }
 
-// JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
-// in the language the app shows.
-//
-// Send task: under the Ask Automan card, when the steps use a secret column
-// and the batch task names no app.
-func JobsErrNoGrantApps() string { return In(i18n.Locale()).JobsErrNoGrantApps() }
-
-// JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
-// in the language of msgs.
-//
-// Send task: under the Ask Automan card, when the steps use a secret column
-// and the batch task names no app.
-func (msgs Messages) JobsErrNoGrantApps() string {
-	return Catalog.Format(msgs.locale, "jobsErrNoGrantApps", nil)
-}
-
 // JobsGrantTitle says "Authorization"
 // in the language the app shows.
 //
@@ -39487,40 +39181,6 @@ func JobsGrantPhones(count int) string { return In(i18n.Locale()).JobsGrantPhone
 // phones it goes on.
 func (msgs Messages) JobsGrantPhones(count int) string {
 	return Catalog.Format(msgs.locale, "jobsGrantPhones", map[string]any{"count": count})
-}
-
-// JobsGrantType says "Type secrets in {apps}"
-// in the language the app shows.
-//
-// Send task, the authorization card: a line. apps are the apps, separated
-// by commas.
-func JobsGrantType(apps string) string { return In(i18n.Locale()).JobsGrantType(apps) }
-
-// JobsGrantType says "Type secrets in {apps}"
-// in the language of msgs.
-//
-// Send task, the authorization card: a line. apps are the apps, separated
-// by commas.
-func (msgs Messages) JobsGrantType(apps string) string {
-	return Catalog.Format(msgs.locale, "jobsGrantType", map[string]any{"apps": apps})
-}
-
-// JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
-// in the language the app shows.
-//
-// Send task, the authorization card: at the end of the Type secrets line,
-// how many secret values.
-func JobsGrantCells(columns int, rows int) string {
-	return In(i18n.Locale()).JobsGrantCells(columns, rows)
-}
-
-// JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
-// in the language of msgs.
-//
-// Send task, the authorization card: at the end of the Type secrets line,
-// how many secret values.
-func (msgs Messages) JobsGrantCells(columns int, rows int) string {
-	return Catalog.Format(msgs.locale, "jobsGrantCells", map[string]any{"columns": columns, "rows": rows})
 }
 
 // JobsGrantClear says "Clear {app}'s data after each row"
@@ -39601,54 +39261,18 @@ func (msgs Messages) JobsGrantUntilValue() string {
 	return Catalog.Format(msgs.locale, "jobsGrantUntilValue", nil)
 }
 
-// JobsGrantShots says "Screenshots"
-// in the language the app shows.
-//
-// The authorization card and Settings › Safety: the label of the state
-// that follows (jobsGrantShotsBest).
-func JobsGrantShots() string { return In(i18n.Locale()).JobsGrantShots() }
-
-// JobsGrantShots says "Screenshots"
-// in the language of msgs.
-//
-// The authorization card and Settings › Safety: the label of the state
-// that follows (jobsGrantShotsBest).
-func (msgs Messages) JobsGrantShots() string {
-	return Catalog.Format(msgs.locale, "jobsGrantShots", nil)
-}
-
-// JobsGrantShotsBest says "Best effort"
-// in the language the app shows.
-//
-// The state of screenshots in a batch task with secrets, on a computer that
-// cannot read text from pictures: Automan hides the secrets it reads, and
-// not one an app draws as an image, so it is best effort.
-func JobsGrantShotsBest() string { return In(i18n.Locale()).JobsGrantShotsBest() }
-
-// JobsGrantShotsBest says "Best effort"
-// in the language of msgs.
-//
-// The state of screenshots in a batch task with secrets, on a computer that
-// cannot read text from pictures: Automan hides the secrets it reads, and
-// not one an app draws as an image, so it is best effort.
-func (msgs Messages) JobsGrantShotsBest() string {
-	return Catalog.Format(msgs.locale, "jobsGrantShotsBest", nil)
-}
-
 // JobsAuthorize says "Authorize and start"
 // in the language the app shows.
 //
 // Send task: the button that starts a batch task that needs the person's
-// authorization (secrets, an app file, clearing data). The system asks for
-// Touch ID or the computer's password.
+// authorization (an app file, clearing data).
 func JobsAuthorize() string { return In(i18n.Locale()).JobsAuthorize() }
 
 // JobsAuthorize says "Authorize and start"
 // in the language of msgs.
 //
 // Send task: the button that starts a batch task that needs the person's
-// authorization (secrets, an app file, clearing data). The system asks for
-// Touch ID or the computer's password.
+// authorization (an app file, clearing data).
 func (msgs Messages) JobsAuthorize() string {
 	return Catalog.Format(msgs.locale, "jobsAuthorize", nil)
 }
@@ -43173,18 +42797,18 @@ func (msgs Messages) DatasetsErrCellFits() string {
 	return Catalog.Format(msgs.locale, "datasetsErrCellFits", nil)
 }
 
-// DatasetsErrKey says "Choose a key column both tables have, not a secret one"
+// DatasetsErrKey says "Choose a key column both tables have"
 // in the language the app shows.
 //
 // Datasets, the import sheet: in red when the column that matches rows is
-// missing from one table or is secret.
+// missing from one table.
 func DatasetsErrKey() string { return In(i18n.Locale()).DatasetsErrKey() }
 
-// DatasetsErrKey says "Choose a key column both tables have, not a secret one"
+// DatasetsErrKey says "Choose a key column both tables have"
 // in the language of msgs.
 //
 // Datasets, the import sheet: in red when the column that matches rows is
-// missing from one table or is secret.
+// missing from one table.
 func (msgs Messages) DatasetsErrKey() string {
 	return Catalog.Format(msgs.locale, "datasetsErrKey", nil)
 }
@@ -43343,14 +42967,14 @@ func (msgs Messages) JobsErrWait() string {
 	return Catalog.Format(msgs.locale, "jobsErrWait", nil)
 }
 
-// JobsErrNotSchedulable says "A task with secret columns or an install can't run on a schedule"
+// JobsErrNotSchedulable says "A task that installs an app can't run on a schedule"
 // in the language the app shows.
 //
 // The schedule of a template: in red when the template's task needs the
 // person's authorization.
 func JobsErrNotSchedulable() string { return In(i18n.Locale()).JobsErrNotSchedulable() }
 
-// JobsErrNotSchedulable says "A task with secret columns or an install can't run on a schedule"
+// JobsErrNotSchedulable says "A task that installs an app can't run on a schedule"
 // in the language of msgs.
 //
 // The schedule of a template: in red when the template's task needs the
@@ -44673,66 +44297,6 @@ func (msgs Messages) DatasetsFromTask(title string) string {
 	return Catalog.Format(msgs.locale, "datasetsFromTask", map[string]any{"title": title})
 }
 
-// DatasetsLooksSecret says "“{column}” looks secret"
-// in the language the app shows.
-//
-// The import sheet: over a column whose header looks like a password, token
-// or key, with the choice of what to do with it.
-func DatasetsLooksSecret(column string) string { return In(i18n.Locale()).DatasetsLooksSecret(column) }
-
-// DatasetsLooksSecret says "“{column}” looks secret"
-// in the language of msgs.
-//
-// The import sheet: over a column whose header looks like a password, token
-// or key, with the choice of what to do with it.
-func (msgs Messages) DatasetsLooksSecret(column string) string {
-	return Catalog.Format(msgs.locale, "datasetsLooksSecret", map[string]any{"column": column})
-}
-
-// DatasetsMakeSecret says "Make secret"
-// in the language the app shows.
-//
-// The import sheet: keeps a column that looks secret sealed, as secret
-// cells.
-func DatasetsMakeSecret() string { return In(i18n.Locale()).DatasetsMakeSecret() }
-
-// DatasetsMakeSecret says "Make secret"
-// in the language of msgs.
-//
-// The import sheet: keeps a column that looks secret sealed, as secret
-// cells.
-func (msgs Messages) DatasetsMakeSecret() string {
-	return Catalog.Format(msgs.locale, "datasetsMakeSecret", nil)
-}
-
-// DatasetsKeepText says "Keep text"
-// in the language the app shows.
-//
-// The import sheet: keeps a column that looks secret as plain text.
-func DatasetsKeepText() string { return In(i18n.Locale()).DatasetsKeepText() }
-
-// DatasetsKeepText says "Keep text"
-// in the language of msgs.
-//
-// The import sheet: keeps a column that looks secret as plain text.
-func (msgs Messages) DatasetsKeepText() string {
-	return Catalog.Format(msgs.locale, "datasetsKeepText", nil)
-}
-
-// DatasetsLeaveOut says "Leave out"
-// in the language the app shows.
-//
-// The import sheet: does not import a column that looks secret.
-func DatasetsLeaveOut() string { return In(i18n.Locale()).DatasetsLeaveOut() }
-
-// DatasetsLeaveOut says "Leave out"
-// in the language of msgs.
-//
-// The import sheet: does not import a column that looks secret.
-func (msgs Messages) DatasetsLeaveOut() string {
-	return Catalog.Format(msgs.locale, "datasetsLeaveOut", nil)
-}
-
 // DatasetsImportNew says "New dataset"
 // in the language the app shows.
 //
@@ -45787,82 +45351,6 @@ func (msgs Messages) SendSend() string {
 	return Catalog.Format(msgs.locale, "sendSend", nil)
 }
 
-// SendErrSecret says "Columns look secret"
-// in the language the app shows.
-//
-// Send task: why the task does not start while pasted columns look secret.
-func SendErrSecret() string { return In(i18n.Locale()).SendErrSecret() }
-
-// SendErrSecret says "Columns look secret"
-// in the language of msgs.
-//
-// Send task: why the task does not start while pasted columns look secret.
-func (msgs Messages) SendErrSecret() string {
-	return Catalog.Format(msgs.locale, "sendErrSecret", nil)
-}
-
-// SendLooksSecret says "Looks secret: {columns}"
-// in the language the app shows.
-//
-// Send task, the data card: a pasted column that looks like a password or
-// token.
-func SendLooksSecret(columns string) string { return In(i18n.Locale()).SendLooksSecret(columns) }
-
-// SendLooksSecret says "Looks secret: {columns}"
-// in the language of msgs.
-//
-// Send task, the data card: a pasted column that looks like a password or
-// token.
-func (msgs Messages) SendLooksSecret(columns string) string {
-	return Catalog.Format(msgs.locale, "sendLooksSecret", map[string]any{"columns": columns})
-}
-
-// SendMakeSecret says "Make secret"
-// in the language the app shows.
-//
-// Send task, the data card: keeps the pasted data as a dataset, its secret
-// columns sealed.
-func SendMakeSecret() string { return In(i18n.Locale()).SendMakeSecret() }
-
-// SendMakeSecret says "Make secret"
-// in the language of msgs.
-//
-// Send task, the data card: keeps the pasted data as a dataset, its secret
-// columns sealed.
-func (msgs Messages) SendMakeSecret() string {
-	return Catalog.Format(msgs.locale, "sendMakeSecret", nil)
-}
-
-// SendKeepText says "Keep text"
-// in the language the app shows.
-//
-// Send task, the data card: keeps a secret-looking column as text.
-func SendKeepText() string { return In(i18n.Locale()).SendKeepText() }
-
-// SendKeepText says "Keep text"
-// in the language of msgs.
-//
-// Send task, the data card: keeps a secret-looking column as text.
-func (msgs Messages) SendKeepText() string {
-	return Catalog.Format(msgs.locale, "sendKeepText", nil)
-}
-
-// SendNoKeychain says "No keychain"
-// in the language the app shows.
-//
-// Send task, the data card: Make secret is off because this computer keeps
-// no secrets.
-func SendNoKeychain() string { return In(i18n.Locale()).SendNoKeychain() }
-
-// SendNoKeychain says "No keychain"
-// in the language of msgs.
-//
-// Send task, the data card: Make secret is off because this computer keeps
-// no secrets.
-func (msgs Messages) SendNoKeychain() string {
-	return Catalog.Format(msgs.locale, "sendNoKeychain", nil)
-}
-
 // SendAssignQueue says "Free phones pull"
 // in the language the app shows.
 //
@@ -46187,26 +45675,6 @@ func DatasetsErrStale() string { return In(i18n.Locale()).DatasetsErrStale() }
 // since the grid read it (a task wrote back); the grid reads it again.
 func (msgs Messages) DatasetsErrStale() string {
 	return Catalog.Format(msgs.locale, "datasetsErrStale", nil)
-}
-
-// DatasetsErrSecretInto says "“{column}” is not secret in that dataset"
-// in the language the app shows.
-//
-// The import sheet, appending: a column made secret goes into a column of
-// the dataset that is not secret, which would keep the values as plain
-// text.
-func DatasetsErrSecretInto(column string) string {
-	return In(i18n.Locale()).DatasetsErrSecretInto(column)
-}
-
-// DatasetsErrSecretInto says "“{column}” is not secret in that dataset"
-// in the language of msgs.
-//
-// The import sheet, appending: a column made secret goes into a column of
-// the dataset that is not secret, which would keep the values as plain
-// text.
-func (msgs Messages) DatasetsErrSecretInto(column string) string {
-	return Catalog.Format(msgs.locale, "datasetsErrSecretInto", map[string]any{"column": column})
 }
 
 // WebApprovalsPageLeftMinutes says "{minutes} min left"

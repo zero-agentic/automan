@@ -35,12 +35,12 @@ final class BoxTests: XCTestCase {
         let none = Attachments()
         var pic = Attachments()
         pic.loading = 1
-        XCTAssertFalse(BoxMode.start.canSend(text: "  \n", none, pending: 0, computer: false))
-        XCTAssertTrue(BoxMode.start.canSend(text: "Open Clock", none, pending: 0, computer: false))
-        XCTAssertFalse(BoxMode.start.canSend(text: "Open Clock", none, pending: 0, computer: true))
-        XCTAssertFalse(BoxMode.send.canSend(text: "and copy it", pic, pending: 0, computer: false))
-        XCTAssertFalse(BoxMode.send.canSend(text: "", none, pending: 2, computer: false))
-        XCTAssertTrue(BoxMode.continue.canSend(text: "", none, pending: 1, computer: false))
-        XCTAssertFalse(BoxMode.continue.canSend(text: "", none, pending: 0, computer: false))
+        XCTAssertFalse(BoxMode.start.canSend(text: "  \n", none, computer: false))
+        XCTAssertTrue(BoxMode.start.canSend(text: "Open Clock", none, computer: false))
+        XCTAssertFalse(BoxMode.start.canSend(text: "Open Clock", none, computer: true))
+        XCTAssertTrue(BoxMode.send.canSend(text: "go back", none, computer: true))
+        XCTAssertFalse(BoxMode.send.canSend(text: "and copy it", pic, computer: false))
+        // Continue needs words or pictures.
+        XCTAssertFalse(BoxMode.continue.canSend(text: "", none, computer: false))
     }
 }

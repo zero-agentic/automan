@@ -19,6 +19,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // automan task hands Ask Automan a task from a shell, through the phone_task_*
@@ -135,7 +136,9 @@ func runTask(args []string) error {
 		})
 		fs.BoolVar(&o.readOnly, "read-only", false, "run the task read-only, for tasks that only look and report")
 		fs.BoolVar(&o.detach, "detach", false, "print the task_id once the task starts, and do not wait for it")
-	case "status", "steer", "cancel", "list":
+	case "steer":
+		fs.BoolVar(&o.followUp, "follow-up", false, "deliver the message when the task would end, not with its next step")
+	case "status", "cancel", "list":
 	case "help", "-h", "-help", "--help":
 		taskUsage(os.Stdout)
 		return nil
@@ -198,7 +201,7 @@ func taskUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
   automanctl task run [-device phone] [-apps a,b] [-read-only] [-detach] [-as name] "<task>"
   automanctl task status [-as name] <task_id>
-  automanctl task steer [-as name] <task_id> "<message>"
+  automanctl task steer [-follow-up] [-as name] <task_id> "<message>"
   automanctl task cancel [-as name] <task_id>
   automanctl task list [-as name]
 
@@ -227,6 +230,7 @@ type taskOptions struct {
 	apps     []string
 	readOnly bool
 	detach   bool
+	followUp bool // steer's message waits until the task would end
 }
 
 // dialTask connects to the gateway's MCP server as the agent named name,
@@ -293,8 +297,11 @@ func task(ctx context.Context, cs *sdk.ClientSession, o taskOptions, out io.Writ
 	case "cancel":
 		return taskOnce(ctx, cs, out, "phone_task_cancel", map[string]any{"task_id": o.id})
 	case "steer":
-		text, err = taskCall(ctx, cs, &sdk.CallToolParams{Name: "phone_task_steer",
-			Arguments: map[string]any{"task_id": o.id, "message": o.text}})
+		args := map[string]any{"task_id": o.id, "message": o.text}
+		if o.followUp {
+			args["deliver_as"] = mcp.DeliverFollowUp
+		}
+		text, err = taskCall(ctx, cs, &sdk.CallToolParams{Name: "phone_task_steer", Arguments: args})
 	default:
 		args := map[string]any{"task": o.text}
 		if o.device != "" {

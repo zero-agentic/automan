@@ -119,8 +119,9 @@ type Transcript struct {
 	f        *os.File
 	size     int64 // the length of the file's good part
 	pictures int   // the number of the last picture saved
-	// waiting are the pictures of the queued messages that wait, by id: a
-	// message read keeps them, one taken back deletes them.
+	// waiting are the pictures of the queued messages that wait, and of
+	// those returned, by id: a message read keeps them, one that left its
+	// queue otherwise deletes them.
 	waiting waiting
 	err     error // a failure that left the file in doubt
 	ended   bool  // the last entry is a TypeEnd
@@ -212,10 +213,17 @@ func (t *Transcript) Path() string { return t.path }
 // Header is the transcript's header.
 func (t *Transcript) Header() Header { return t.header }
 
+// ReadonlySessionManager is what extensions read of a conversation's file.
+type ReadonlySessionManager interface {
+	Header() Header
+	Path() string
+}
+
 // Append adds e as one line (one write, so a crash leaves at most a last
 // line cut short). A zero e.At is now. The pictures of e.Pictures are saved
 // as files first and named in e.Images; a queued message, once read, names
-// the files of its queued entry, and one taken back has them deleted. The
+// the files of its queued entry, and one that left its queue unread has
+// them deleted, unless it was returned and not yet taken. The
 // line is in the file's cache, not yet on disk: see Sync.
 //
 // A write that failed is taken back, and when that fails too the
@@ -387,6 +395,9 @@ func (w waiting) entry(e Entry) []Picture {
 	case TypeMessage:
 		delete(w, e.ID)
 	case TypeUnqueued:
+		if e.Reason == ReasonReturned {
+			return nil
+		}
 		var gone []Picture
 		for _, id := range e.IDs {
 			gone = append(gone, w[id]...)

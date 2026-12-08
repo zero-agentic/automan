@@ -15,77 +15,27 @@ import (
 // coversAll is a grant that answers every question it is asked.
 func coversAll(string, string, Ask) bool { return true }
 
-// A job's grant answers the credentials rule for a column typed into a
-// password field, in place of the person, and nothing else about it: not
-// text typed there, not an app that holds messages, not where another rule
-// asks too.
-func TestJobGrantAnswersCredentials(t *testing.T) {
+// Typing into a password field is the person's question, never the grant's.
+func TestJobGrantLeavesCredentialsToThePerson(t *testing.T) {
 	ctx := context.Background()
-	for _, c := range []struct {
-		name     string
-		app      string
-		column   string // typed as a column, else text
-		every    bool   // a rule asks before every action
-		covers   bool
-		card     bool // the person is asked
-		asked    bool // the grant is asked
-		wantRule string
-	}{
-		{name: "the grant covers it", app: "Dinely", column: "Password", covers: true, asked: true, wantRule: policy.RuleCredentials},
-		{name: "the grant does not", app: "Dinely", column: "Password", card: true, asked: true, wantRule: policy.RuleCredentials},
-		{name: "text, not a column", app: "Dinely", covers: true, card: true},
-		{name: "a messaging app", app: "Chatter", column: "Password", covers: true, card: true},
-		{name: "every action asks", app: "Dinely", column: "Password", every: true, covers: true, card: true, asked: true, wantRule: policy.RuleCredentials},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			g, hd, f, _ := jobGateway(t)
-			f.apps[demo.Chatter] = true
-			if err := g.Policy().SetPhoneCredentials(true); err != nil {
-				t.Fatal(err)
-			}
-			if c.covers {
-				f.asks = coversAll
-			}
-			s := jobSession(t, g, 1)
-			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: c.app}), StatusSettled)
-			pw := ref(t, s.Observe(ctx, ObserveRequest{}), "Password")
-			if c.every {
-				askEvery(t, g.policy)
-			}
-			a := Action{Tool: "type", Ref: pw, Column: c.column}
-			if c.column == "" {
-				a.Text = "hello"
-			}
-			var res *Result
-			if c.card {
-				answer(t, g, AllowOnce, nil)
-			}
-			res = s.Act(ctx, Call{}, a)
-			mustStatus(t, res, StatusSettled)
-			if len(typedTexts(hd)) != 1 {
-				t.Errorf("typed %q", typedTexts(hd))
-			}
-			g.Flush()
-			var rules []string
-			for _, ask := range f.seen {
-				rules = append(rules, ask.Rule)
-			}
-			if got := len(f.seen) > 0; got != c.asked {
-				t.Errorf("the grant was asked %v: %v", got, f.seen)
-			}
-			if c.asked && (f.seen[0].Rule != c.wantRule || f.seen[0].Op != policy.OpType || f.seen[0].App.ID != demo.Dinely) {
-				t.Errorf("asked %+v", f.seen[0])
-			}
-			// The step says who answered: the job's grant, and not when the person did.
-			if got := stepsSay(taskSteps(g, s), "phone_type", "Allowed by the job's authorization: “credentials” in Dinely"); got != (c.covers && !c.card) {
-				t.Errorf("the step names the grant: %v", got)
-			}
-			for _, r := range rules {
-				if r != policy.RuleCredentials {
-					t.Errorf("the grant was asked about %q", r)
-				}
-			}
-		})
+	g, _, f, _ := jobGateway(t)
+	if err := g.Policy().SetPhoneCredentials(true); err != nil {
+		t.Fatal(err)
+	}
+	f.asks = coversAll
+	s := jobSession(t, g, 1)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+	pw := ref(t, s.Observe(ctx, ObserveRequest{}), "Password")
+	answer(t, g, AllowOnce, nil)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "type", Ref: pw, Text: "hunter22"}), StatusSettled)
+	g.Flush()
+	for _, ask := range f.seen {
+		if ask.Rule == policy.RuleCredentials {
+			t.Errorf("the grant was asked %+v", ask)
+		}
+	}
+	if stepsSay(taskSteps(g, s), "phone_type", "Allowed by the job's authorization") {
+		t.Error("the step names the grant")
 	}
 }
 

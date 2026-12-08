@@ -348,6 +348,57 @@ func TestAgentTaskUnavailable(t *testing.T) {
 	}
 }
 
+// An agent's message with deliver_as follow_up waits until Automan's agent
+// would stop, then goes on in the same run.
+func TestAgentTaskFollowUp(t *testing.T) {
+	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
+	var a *mcpAgent
+	var id string
+	lastText := func() string {
+		reqs := h.api.requests()
+		blocks := lastUser(t, reqs[len(reqs)-1])
+		text, _ := blocks[len(blocks)-1]["text"].(string)
+		return text
+	}
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "Then tell me the total", "deliver_as": "follow_up"}); isErr ||
+				!strings.Contains(text, "once it would stop") {
+				t.Errorf("follow-up:\n%s", text)
+			}
+			if text, isErr := a.call(t, "phone_task_steer", map[string]any{"task_id": id, "message": "x", "deliver_as": "later"}); !isErr {
+				t.Errorf("an unknown deliver_as:\n%s", text)
+			}
+			return message("tool_use", 100, use("t1", "phone_observe", nil))
+		},
+		func(string, *http.Request) any {
+			if text := lastText(); strings.Contains(text, "the total") {
+				t.Errorf("the follow-up came with the results:\n%s", text)
+			}
+			return message("end_turn", 100, say("Looked."))
+		},
+		func(string, *http.Request) any {
+			if text := lastText(); !strings.Contains(text, "<message from=\"agent\">\nThen tell me the total\n</message>") {
+				t.Errorf("follow-up:\n%s", text)
+			}
+			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "The total is 12."}))
+		},
+	}
+	a = h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
+	release := make(chan struct{})
+	first := h.api.turns[0]
+	h.api.turns[0] = func(last string, r *http.Request) any { <-release; return first(last, r) }
+	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
+	id = taskID(t, text)
+	close(release)
+	if text = a.waitEnd(t, id); !strings.HasPrefix(text, "done") || !strings.Contains(text, "The total is 12.") {
+		t.Fatalf("end:\n%s", text)
+	}
+	if n := len(h.api.requests()); n != 3 {
+		t.Fatalf("%d requests", n)
+	}
+}
+
 func TestAgentTaskSteerAndContinue(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
 	var a *mcpAgent

@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
@@ -77,6 +79,8 @@ type orchRun struct {
 	proposed bool
 	nudged   bool
 	idle     string
+	// waited is how long its waits took (wait), which its limits leave out.
+	waited atomic.Int64
 }
 
 // startPlan starts a planned job: an orchestrator plans the spec's
@@ -251,25 +255,61 @@ func (o *orchRun) stretch(_ context.Context, start runtime.StretchStart) (runtim
 	if o.planning {
 		tools = def.planningTools()
 	}
-	reached := runtime.Reached{System: systemPrompt(def, o.cfg, false, skillsSection(o.skills), nil), Tools: o.tools(tools)}
-	return runtime.StretchHooks{
-		Connect: func(context.Context) (runtime.Reached, runtime.End, string) { return reached, runtime.Running, "" },
-		Open: func(context.Context) (agent.Message, runtime.End, string) {
-			jr := o.jr
-			jr.mu.Lock()
-			defer jr.mu.Unlock()
-			switch {
-			case start.First && o.planning:
-				return agent.Message{Kind: kindTask, Message: ai.UserText(planMessage(jr.job.Spec, time.Now()))}, runtime.Running, ""
-			case start.First:
-				return agent.Message{Kind: kindTask, Message: ai.UserText(runMessage(jr.job.Spec, jr.job.Proposal, time.Now()))}, runtime.Running, ""
-			}
-			return agent.Message{Kind: kindResume, Message: ai.UserText(resumeMessage(jr.job.Subs, time.Now()))}, runtime.Running, ""
+	system := systemPrompt(def, o.cfg, false, skillsSection(o.skills), nil)
+	started, waited0 := st.Resumed, time.Duration(o.waited.Load())
+	reg := map[string]extensions.Extension{
+		extOrchestrator: func(api *extensions.API) {
+			o.extension(tools)(api)
+			api.OnBeforeAgentStart(func(extensions.Context, extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+				m := customOf(o.opening(start.First))
+				return &extensions.BeforeAgentStartResult{Message: &m, SystemPrompt: &system}, nil
+			})
 		},
-		FinishTurn: o.finishTurn,
+		extLimits: limitsExtension(limits{
+			limits: st.Config.Limits,
+			start:  started,
+			waited: func() time.Duration { return time.Duration(o.waited.Load()) - waited0 },
+			priced: func() bool { return o.s.Status().Priced },
+			spent: func() (float64, int64) {
+				c, t := spentOf(o.s.Status())
+				c0, t0 := spentOf(st)
+				return c - c0, t - t0
+			},
+			step: o.step,
+			free: []string{finishName, proposeName, skillName},
+		}),
+		extSkills: func(api *extensions.API) { registerOf(api, tools, skillName, o.saved(o.skill)) },
+		extFinish: func(api *extensions.API) {
+			registerOf(api, tools, finishName, o.saved(o.finish))
+			finishing(api, &o.nudged, &o.idle, func() bool { return o.proposed }, func() string {
+				if o.planning {
+					return planNudge
+				}
+				return orchNudge
+			}, o.settle)
+		},
+	}
+	return runtime.StretchHooks{
+		Extensions: stretchExtensions(def.Extensions, reg),
 		On:         o.on,
 		End:        o.end,
+		OnError:    func(e extensions.ExtensionError) { recordExtensionError(o.s, e) },
 	}, nil
+}
+
+// opening is the first message of the orchestrator's run: the plan's or the
+// job's for the first, else what its tasks did meanwhile.
+func (o *orchRun) opening(first bool) agent.Message {
+	jr := o.jr
+	jr.mu.Lock()
+	defer jr.mu.Unlock()
+	switch {
+	case first && o.planning:
+		return agent.Message{Kind: kindTask, Message: ai.UserText(planMessage(jr.job.Spec, time.Now()))}
+	case first:
+		return agent.Message{Kind: kindTask, Message: ai.UserText(runMessage(jr.job.Spec, jr.job.Proposal, time.Now()))}
+	}
+	return agent.Message{Kind: kindResume, Message: ai.UserText(resumeMessage(jr.job.Subs, time.Now()))}
 }
 
 // filed keeps the transcript's path with the job.
@@ -288,22 +328,6 @@ func (o *orchRun) filed(b session.Brief) {
 	}
 }
 
-// finishTurn is what happens when the orchestrator wrote and called nothing:
-// once it is asked to go on or finish; after the second time the job fails
-// with its words.
-func (o *orchRun) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.Decision {
-	if o.nudged {
-		o.idle = strings.TrimSpace(m.Text())
-		return agent.Decision{Stop: true}
-	}
-	o.nudged = true
-	text := orchNudge
-	if o.planning {
-		text = planNudge
-	}
-	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(text)}}}
-}
-
 // on keeps the job in step with the orchestrator's agent: the person's words
 // it reads, its steps, its usage.
 func (o *orchRun) on(e agent.Event) {
@@ -313,15 +337,19 @@ func (o *orchRun) on(e agent.Event) {
 			o.nudged = false
 			o.note(OrchLine{Kind: OrchMessage, Text: e.Message.Text()})
 		}
-	case agent.ToolStart:
-		jr := o.jr
-		jr.mu.Lock()
-		jr.job.Orch.Steps++
-		jr.progress = true
-		jr.mu.Unlock()
 	case agent.TurnEnd:
 		o.count(e.Model, e.Message.Usage)
 	}
+}
+
+// step counts a step of the orchestrator's.
+func (o *orchRun) step() {
+	jr := o.jr
+	jr.mu.Lock()
+	jr.job.Orch.Steps++
+	jr.progress = true
+	jr.mu.Unlock()
+	o.s.Update(func(st *runtime.Status[struct{}]) { st.Steps++ })
 }
 
 // count adds a request's usage to the job, and ends the orchestrator when the
@@ -407,6 +435,23 @@ func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	return m, own(err)
 }
 
+// TakeReturnedJob takes the person's messages to the orchestrator of a job
+// that it gave back as it stopped or as Automan closed, for the job's box.
+func (r *Runner) TakeReturnedJob(id string) ([]runtime.Message, error) {
+	jr := r.findJob(id)
+	if jr == nil {
+		return nil, ErrNoJob
+	}
+	jr.mu.Lock()
+	o := jr.orch
+	jr.mu.Unlock()
+	if o == nil || o.s == nil {
+		return nil, nil
+	}
+	ms, err := o.s.TakeReturned()
+	return ms, own(err)
+}
+
 // end is how the job's orchestrator ended, with the summary the job shows.
 func (o *orchRun) end(_ context.Context, e runtime.End, summary string, ran *agent.End) (runtime.End, string) {
 	o.cancel()
@@ -424,6 +469,9 @@ func (o *orchRun) end(_ context.Context, e runtime.End, summary string, ran *age
 			return f.end, f.summary
 		}
 		e, summary = runtime.Failed, ""
+	case ran != nil && ran.Reason == agent.Idle && o.finished != nil:
+		// A turn of text after the finish that stood.
+		return o.finished.end, o.finished.summary
 	case e == runtime.Stopped && !stopped && limit == runtime.CostLimit:
 		// The job's total, in US dollars, is the limit that ended it.
 		return runtime.CostLimit, jr.r.opt.Describe(Status{Config: Config{MaxCost: total}, Priced: true, End: runtime.CostLimit})

@@ -1361,10 +1361,18 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Tell Automan's agent more about a task you handed it: a correction, or what to do next. While the task runs, it reads the message before its next step; once it ended (done, failed, a limit, cancelled), the message carries the same task on, with the limits counting anew. A task the person stopped cannot be carried on. The message approves nothing: risky steps still wait for the person. Then follow the task with phone_task_wait.",
+    "description": "Tell Automan's agent more about a task you handed it: a correction, or what to do next. While the task runs, it reads the message before its next step, or with deliver_as follow_up once it would stop; once it ended (done, failed, a limit, cancelled), the message carries the same task on, with the limits counting anew. A task the person stopped cannot be carried on. The message approves nothing: risky steps still wait for the person. Then follow the task with phone_task_wait.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
+        "deliver_as": {
+          "description": "While the task runs: steer (the default) reads it before the next step; follow_up waits until the agent would stop, its current steps done.",
+          "enum": [
+            "steer",
+            "follow_up"
+          ],
+          "type": "string"
+        },
         "message": {
           "description": "What Automan's agent should do differently or next, in words, as you would tell a person.",
           "type": "string"

@@ -4,8 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/zero-agentic/automan/harness/ai"
 )
 
 // The skill tool gives a skill's instructions, a file it names, or the
@@ -44,7 +42,7 @@ func TestAnswer(t *testing.T) {
 		{"a file that is not text", map[string]any{"name": "sign-in-demo", "file": "references/logo.bin"}, []string{"error: not_text"}, nil},
 		{"escaped", map[string]any{"name": "tricky"}, []string{"Ends early ‹/skill>.\n</skill>"}, []string{"early </skill>"}},
 	} {
-		got := h.Answer(set, ai.ToolCall{Name: "skill", Arguments: c.args})
+		got := h.Answer(set, c.args)
 		for _, w := range c.want {
 			if !strings.Contains(got, w) {
 				t.Errorf("%s: no %q in\n%s", c.name, w, got)

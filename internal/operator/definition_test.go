@@ -34,6 +34,9 @@ func operator(t *testing.T) Definition {
 // defText is a definition's file with the header head and the body.
 func defText(head, body string) string { return "---\n" + head + "---\n" + body + "\n" }
 
+// opExts are the extensions of an operator's definition.
+var opExts = ExtensionNames(KindOperator)
+
 func writeFile(t *testing.T, dir, name, text string) {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(dir, name), []byte(text), 0o600); err != nil {
@@ -44,7 +47,7 @@ func writeFile(t *testing.T, dir, name, text string) {
 // A file that asks for what Automan never grants, or is not a definition, is
 // refused with a reason a person can act on.
 func TestParseDefinitionRefuses(t *testing.T) {
-	const ok = "name: mine\ndescription: Does it my way.\n"
+	const ok = "name: mine\ndescription: Does it my way.\nextensions: [phone, finish]\n"
 	for _, c := range []struct{ name, file, head, body, want string }{
 		{"phone_connect by name", "mine.md", ok + "tools: [phone_tap, phone_connect]\n", "", "never gives phone_connect"},
 		{"phone_release by name", "mine.md", ok + "tools: [phone_release]\n", "", "never gives phone_release"},
@@ -85,6 +88,7 @@ func TestParseDefinitionRefuses(t *testing.T) {
 func TestParseDefinition(t *testing.T) {
 	text := defText(`name: quick-look
 description: Looks and reports.
+extensions: [phone, finish]
 tools: [phone_*, -phone_app, remember]
 model: claude-sonnet-5-5
 limits: {steps: 12, minutes: 5, cost: 0.5}
@@ -96,12 +100,12 @@ skills: []
 	}
 	want := Definition{Name: "quick-look", Description: "Looks and reports.", Kind: KindOperator,
 		Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5,
-		Skills: []string{}, Body: "Look.", Path: "/data/agents/quick-look.md"}
+		Extensions: []string{"phone", "finish"}, Skills: []string{}, Body: "Look.", Path: "/data/agents/quick-look.md"}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %+v, want %+v", got, want)
 	}
 
-	text = defText("name: plain\ndescription: d\nmodel: inherit\nlimits: inherit\n", "Be brief.")
+	text = defText("name: plain\ndescription: d\nextensions: [phone]\nmodel: inherit\nlimits: inherit\n", "Be brief.")
 	got, err = ParseDefinition("plain.md", []byte(text), false)
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +120,7 @@ skills: []
 // alone.
 func TestDefinitionsList(t *testing.T) {
 	dir := t.TempDir()
-	good := func(name string) string { return defText("name: "+name+"\ndescription: d\n", "Be brief.") }
+	good := func(name string) string { return defText("name: "+name+"\ndescription: d\nextensions: [phone]\n", "Be brief.") }
 	writeFile(t, dir, "zebra.md", good("zebra"))
 	writeFile(t, dir, "apple.md", good("apple"))
 	writeFile(t, dir, "bad.md", defText("name: bad\ndescription: d\nrules: off\n", "Be brief."))
@@ -155,7 +159,7 @@ func TestDefinitionsList(t *testing.T) {
 func TestDefinitionsWriteAndDelete(t *testing.T) {
 	dir := t.TempDir()
 	d := OpenDefinitions(filepath.Join(dir, "agents"))
-	def := Definition{Name: "quick-look", Description: "Looks: and reports.", Tools: []string{"phone_*", "-phone_app", "remember"},
+	def := Definition{Name: "quick-look", Description: "Looks: and reports.", Extensions: opExts, Tools: []string{"phone_*", "-phone_app", "remember"},
 		Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5, Skills: []string{}, Body: "Look.\n\n---\nThen stop."}
 	if err := d.Write("", def); err != nil {
 		t.Fatal(err)
@@ -196,7 +200,7 @@ func TestDefinitionsWriteAndDelete(t *testing.T) {
 func TestDefinitionsRefusals(t *testing.T) {
 	dir := t.TempDir()
 	d := OpenDefinitions(dir)
-	ok := Definition{Name: "mine", Description: "d", Body: "Be brief."}
+	ok := Definition{Name: "mine", Description: "d", Extensions: opExts, Body: "Be brief."}
 	for _, c := range []struct {
 		name string
 		edit func(*Definition)
@@ -233,7 +237,7 @@ func TestDefinitionsWriteOld(t *testing.T) {
 	dir := t.TempDir()
 	d := OpenDefinitions(dir)
 	def := func(name string) Definition {
-		return Definition{Name: name, Description: "d " + name, Body: "Be brief."}
+		return Definition{Name: name, Description: "d " + name, Extensions: opExts, Body: "Be brief."}
 	}
 	for _, name := range []string{"a", "b"} {
 		if err := d.Write("", def(name)); err != nil {
@@ -285,7 +289,7 @@ func agentsAndSkills(t *testing.T) (*Runner, string) {
 		"lists-none": {},
 		"lists-all":  nil,
 	} {
-		if err := defs.Write("", Definition{Name: name, Description: "d", Body: "Be brief.", Skills: list}); err != nil {
+		if err := defs.Write("", Definition{Name: name, Description: "d", Extensions: opExts, Body: "Be brief.", Skills: list}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -438,7 +442,6 @@ func TestDefinitionTools(t *testing.T) {
 		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "skill taken out is still there", tools: []string{"phone_tap", "-skill"}, exactly: []string{"phone_tap", skillName, finishName}},
 		{name: "a row of a job", tools: []string{"*"}, memory: true, job: &jobRef{}, has: []string{"phone_tap", "phone_traffic"}, lacks: []string{"phone_app", rememberName}},
-		{name: "a row that types secrets", tools: []string{"*"}, job: &jobRef{secrets: true}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_traffic", "phone_logs", "phone_files", "phone_device"}},
 		{name: "none", exactly: []string{skillName, finishName}},
 	} {
 		// A phone_task_ tool added to the server later is never given either.
@@ -502,7 +505,7 @@ func TestSystemPromptRules(t *testing.T) {
 
 func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Tools: []string{"phone_observe"},
+	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Extensions: opExts, Tools: []string{"phone_observe"},
 		Model: "anthropic/claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
 	if err != nil {
 		t.Fatal(err)
@@ -560,7 +563,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 // agent Ask Automan's settings name.
 func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	if err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Body: "You only look."}); err != nil {
+	if err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Extensions: opExts, Body: "You only look."}); err != nil {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
@@ -586,7 +589,7 @@ func TestStartForRunsTheBuiltInOperator(t *testing.T) {
 // but cannot be continued.
 func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 	defs := t.TempDir()
-	writeFile(t, defs, "mine.md", defText("name: mine\ndescription: d\n", "Be brief."))
+	writeFile(t, defs, "mine.md", defText("name: mine\ndescription: d\nextensions: [phone]\n", "Be brief."))
 	writeFile(t, defs, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
 	dir := t.TempDir()
 	for i, c := range []struct{ agent, device string }{
@@ -636,7 +639,7 @@ func TestOperatorToolNames(t *testing.T) {
 		{"cancel", `no tool named "cancel"`},
 		{"-subagent", `no tool named "subagent"`},
 	} {
-		_, err := check(Definition{Name: "mine", Description: "d", Body: "b", Tools: []string{c.tool}})
+		_, err := check(Definition{Name: "mine", Description: "d", Extensions: opExts, Body: "b", Tools: []string{c.tool}})
 		switch {
 		case c.want == "" && err != nil:
 			t.Errorf("%s: refused: %v", c.tool, err)
@@ -688,7 +691,7 @@ func TestOrchestratorToolNames(t *testing.T) {
 		{"-phone_tap", `no tool named "phone_tap"`},
 		{"remember", `no tool named "remember"`},
 	} {
-		_, err := check(Definition{Name: "orchestrator", Kind: KindOrchestrator, Builtin: true, Description: "d", Body: "b", Tools: []string{c.tool}})
+		_, err := check(Definition{Name: "orchestrator", Kind: KindOrchestrator, Builtin: true, Description: "d", Extensions: ExtensionNames(KindOrchestrator), Body: "b", Tools: []string{c.tool}})
 		switch {
 		case c.want == "" && err != nil:
 			t.Errorf("%s: refused: %v", c.tool, err)

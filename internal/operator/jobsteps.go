@@ -11,8 +11,6 @@ import (
 	"time"
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
-
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // A job that installs a file or clears an app's data does it as steps of the
@@ -146,37 +144,4 @@ func (ru *run) clearAfter(cs *sdk.ClientSession) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	ru.clearApp(ctx, cs, spec)
-}
-
-// scrub takes the secret values of the row's job out of text: the model's own
-// words, a summary, a note. It does nothing for a row of no job or a grant that
-// ended, whose values are zeroed.
-func (ru *run) scrub(text string) string {
-	j := ru.req.job
-	if j == nil || text == "" {
-		return text
-	}
-	return ru.r.scrubFor(j.id, text)
-}
-
-// scrubFor takes the secret values of a job's table out of text.
-func (r *Runner) scrubFor(job, text string) string {
-	masks := (jobGrants{r}).Masks(job)
-	values := make([]secret.Value, len(masks))
-	for i, m := range masks {
-		values[i] = m.Value
-	}
-	return secret.NewMasker(values).Replace(text)
-}
-
-// seedMasks gives the transcript the job's secret values, so that no entry
-// keeps one, whoever writes it.
-func (ru *run) seedMasks() {
-	j := ru.req.job
-	if j == nil {
-		return
-	}
-	for _, m := range (jobGrants{ru.r}).Masks(j.id) {
-		ru.red.addSecret(m.Value)
-	}
 }

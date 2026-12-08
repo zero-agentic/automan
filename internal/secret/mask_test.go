@@ -8,7 +8,7 @@ import (
 )
 
 func TestMask(t *testing.T) {
-	if got := Mask("API Token"); got != "🔒API Token" || got != NewValue("API Token", "x").Mask() {
+	if got := NewValue("API Token", "x").Mask(); got != "🔒API Token" {
 		t.Errorf("Mask = %q", got)
 	}
 }

@@ -135,17 +135,34 @@ class Attachments(
         val res = activity.resources
         if (uris.size > room) onError(res.getQuantityString(R.plurals.phone_pictures_max, Pictures.MAX, Pictures.MAX))
         if (room <= 0) return
-        reading = true
-        onChange()
         val app: Context = activity.applicationContext
         val thumb = look.dp(THUMB)
+        readOff(uris.take(room)) { Pictures.read(app, it, thumb) }
+    }
+
+    /** Adds what messages given back carried (Steering.into): their pictures, thumbnails made off the main thread, and the screen. */
+    fun back(added: List<Steering.Picture>, asksScreen: Boolean) {
+        screen = screen || asksScreen
+        if (added.isEmpty()) {
+            changed()
+            return
+        }
+        val thumb = look.dp(THUMB)
+        readOff(added) { Pictures.back(it, thumb) }
+    }
+
+    // Reads pictures off the main thread and adds those that fit.
+    private fun <T> readOff(items: List<T>, read: (T) -> Pictures.Read) {
+        reading = true
+        changed()
+        val res = activity.resources
         CoreClient.background {
             var failed = false
-            val read = uris.take(room).mapNotNull { u ->
+            val got = items.mapNotNull {
                 try {
-                    Pictures.read(app, u, thumb)
+                    read(it)
                 } catch (e: Exception) {
-                    Log.w(TAG, "could not read a picked picture", e)
+                    Log.w(TAG, "could not read a picture", e)
                     failed = true
                     null
                 }
@@ -153,7 +170,7 @@ class Attachments(
             activity.runOnUiThread {
                 if (activity.isDestroyed) return@runOnUiThread
                 reading = false
-                pictures += read.take(Pictures.MAX - pictures.size)
+                pictures += got.take(Pictures.MAX - pictures.size)
                 if (failed) onError(res.getString(R.string.phone_ask_picture_failed))
                 changed()
             }

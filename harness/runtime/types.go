@@ -5,7 +5,6 @@ import (
 	"errors"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
@@ -17,8 +16,34 @@ import (
 type Config struct {
 	Model    ai.Model
 	Thinking ai.ThinkingLevel
-	Limits   agent.Limits
+	Limits   Limits
 }
+
+// Limits are what a stretch may use; a zero field is no limit. The app's
+// limits extension keeps them.
+type Limits struct {
+	// Steps is how many calls to tools that are steps a stretch may make.
+	Steps int
+	// Time is how long a stretch may take, without the time it waited for
+	// the person.
+	Time time.Duration
+	// Cost is the budget of the model's requests: US dollars when the model
+	// is priced, else tokens at TokensPerDollar to the dollar.
+	Cost float64
+}
+
+// TokensPerDollar is the cost budget of a model whose prices ai does not
+// know: Limits.Cost then counts tokens, at this many to one unit of cost.
+const TokensPerDollar = 1_000_000
+
+// EndCause is the cause an extension aborts a stretch with
+// (extensions.Context.Abort) to say how it ends.
+type EndCause struct {
+	End     End
+	Summary string
+}
+
+func (c EndCause) Error() string { return "runtime: the stretch ends: " + string(c.End) }
 
 // End is how a stretch of a conversation ended.
 type End string
@@ -87,7 +112,7 @@ type Status[A any] struct {
 	// Met says whether the condition the conversation was given held, when
 	// it had one and the model answered.
 	Met *bool
-	// Steps counts the tool calls that are steps (agent.ToolStart). Cost is
+	// Steps counts the tool calls that are steps, as the app counts them. Cost is
 	// in US dollars, each request priced with the model it went to; one
 	// whose prices are unknown adds nothing. Tokens counts every token sent
 	// and received.
@@ -96,10 +121,13 @@ type Status[A any] struct {
 	Tokens int64
 	// Switches are the changes of the model, oldest first.
 	Switches []Switch
-	// Pending are the messages the model has not read yet, oldest first:
-	// they can still be edited or withdrawn. A conversation that ends keeps
-	// the ones it did not read, for Continue to send.
-	Pending []Message
+	// Steering and FollowUp are the messages queued that the model has not
+	// read yet, oldest first (Steer, FollowUp). Returned are the person's
+	// that a stretch that stopped gave back, until TakeReturned: no
+	// conversation that ended keeps messages queued.
+	Steering []Message
+	FollowUp []Message
+	Returned []Message
 	// Continues counts the times the conversation was continued.
 	Continues int
 	// Continuable says that it ended and Continue can carry it on.
@@ -164,8 +192,8 @@ type Switch struct {
 }
 
 // Message is what the person, or who started the conversation, told it
-// while it ran (Steer) or to continue it (Continue), which give it its ID
-// and At.
+// while it ran (Steer, FollowUp) or to continue it (Continue), which give
+// it its ID and At.
 type Message struct {
 	ID   string
 	Text string
@@ -189,8 +217,6 @@ var (
 	ErrNoModel        = errors.New("runtime: no model")
 	ErrEmpty          = errors.New("runtime: empty message")
 	ErrNotRunning     = errors.New("runtime: the conversation is not running")
-	ErrRead           = errors.New("runtime: the message was read")
-	ErrNoMessage      = errors.New("runtime: no such message")
 	ErrCannotContinue = errors.New("runtime: the conversation cannot be continued")
 	ErrBadLevel       = errors.New("runtime: no such thinking level")
 	// ErrTooLong: the conversation is too long for the model, which could

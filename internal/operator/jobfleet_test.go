@@ -20,7 +20,6 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 var anthropic = Config{Provider: providers.Anthropic}
@@ -288,36 +287,6 @@ func TestRowOutputs(t *testing.T) {
 	}
 }
 
-// A number or a yes/no that holds a secret value of the job's table stays
-// masked text, unsure, however the model gave it.
-func TestOutputsMaskSecrets(t *testing.T) {
-	r := New(Options{})
-	defer r.Close()
-	jr := newJobRun(r, Job{ID: "j0000000000000001"})
-	jr.grant = &grantRun{Grant: Grant{Expires: time.Now().Add(time.Hour)},
-		masks: []gateway.Mask{{Label: "PIN", Value: secret.NewValue("PIN", "4242424242")}, {Label: "Answer", Value: secret.NewValue("Answer", "true")}}}
-	r.jmu.Lock()
-	r.jobs[jr.job.ID] = jr
-	r.jmu.Unlock()
-	ru := &run{r: r, req: Request{job: &jobRef{id: jr.job.ID}}}
-	for _, c := range []struct {
-		field OutputField
-		raw   any
-	}{
-		{OutputField{"Code", FieldNumber}, 4242424242.0},
-		{OutputField{"Code", FieldNumber}, "4242424242"},
-		{OutputField{"Yes", FieldBool}, true},
-	} {
-		v, why := ru.value(c.field, c.raw)
-		if why != "" || v.Number != nil || v.Bool != nil || !v.Unsure || strings.Contains(v.Text, "4242") || strings.Contains(v.Text, "true") {
-			t.Errorf("%v: %+v, %q", c.raw, v, why)
-		}
-	}
-	if v, _ := ru.value(OutputField{"Price", FieldNumber}, 12.5); v.Number == nil || *v.Number != 12.5 || v.Unsure {
-		t.Errorf("a number that is no secret: %+v", v)
-	}
-}
-
 // The values go back into the dataset by row id, without what is unsure; a
 // column of the person's own is overwritten only when asked, the write can
 // be undone, and neither happens while another job runs over the dataset.
@@ -573,13 +542,13 @@ func TestPlannedJob(t *testing.T) {
 		t.Errorf("the orchestrator read %q", first)
 	}
 	o := g.orchOf(id)
-	if res, _ := o.subagent(t.Context(), toolCall(subagentName, subagentArgs("single", task("p1", "x")))); !res.IsError || !strings.Contains(res.Text, "not a phone of the plan") {
-		t.Errorf("a phone of the job outside the plan: %q", res.Text)
+	if res, _ := o.subagent(t.Context(), subagentArgs("single", task("p1", "x"))); !res.IsError || !strings.Contains(res.Text(), "not a phone of the plan") {
+		t.Errorf("a phone of the job outside the plan: %q", res.Text())
 	}
-	res, _ := o.subagent(t.Context(), toolCall(subagentName, subagentArgs("single", task("p3", "Search for sushi"))))
-	ids := idsIn(res.Text)
-	if res.IsError || len(ids) != 1 || !strings.Contains(res.Text, "waits for the phone") {
-		t.Fatalf("a busy phone: %q", res.Text)
+	res, _ := o.subagent(t.Context(), subagentArgs("single", task("p3", "Search for sushi")))
+	ids := idsIn(res.Text())
+	if res.IsError || len(ids) != 1 || !strings.Contains(res.Text(), "waits for the phone") {
+		t.Fatalf("a busy phone: %q", res.Text())
 	}
 	if s := g.sub(id, ids[0]); s.State != SubWaiting {
 		t.Errorf("the task is %s", s.State)
@@ -721,11 +690,11 @@ func TestEditInstructionReruns(t *testing.T) {
 	}
 }
 
-// A rerun of a job that ended and types secrets asks the person again, as a
-// retry does, and runs under the new grant.
+// A rerun of a job that ended and installs an app takes a new grant, as a
+// retry does, and runs under it.
 func TestEditInstructionRerunAsksForTheGrant(t *testing.T) {
-	sr := newSecretRig(t, 1, 2)
-	id, err := sr.r.StartJob(anthropic, sr.signIn("p1"))
+	sr := newSignInRig(t, 1, 2)
+	id, err := sr.r.StartJob(anthropic, sr.installing(sr.signIn("p1")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -744,28 +713,18 @@ func TestEditInstructionRerunAsksForTheGrant(t *testing.T) {
 			t.Errorf("row %d: %+v", row, s)
 		}
 	}
-	sr.mu.Lock()
-	defer sr.mu.Unlock()
-	if len(sr.asked) != 2 {
-		t.Errorf("the person was asked %d times: %q", len(sr.asked), sr.asked)
-	}
 }
 
-// A new version that would type a secret is refused to an unattended job, and
-// no version is added to a proposal or a job a restart cut off.
+// No version is added to a proposal or a job a restart cut off.
 func TestEditInstructionRefusals(t *testing.T) {
-	sr := newSecretRig(t, 1, 1)
+	sr := newSignInRig(t, 1, 1)
 	spec := sr.signIn("p1")
 	spec.Instructions = instr("Open the Demo App\nSign in as {{Email}}")
-	spec.Unattended = &Unattended{}
 	id, err := sr.r.StartJob(anthropic, spec)
 	if err != nil {
 		t.Fatal(err)
 	}
 	sr.settled(id)
-	if err := sr.r.EditInstruction(id, signInText, true); !errors.Is(err, ErrNotSchedulable) {
-		t.Errorf("a secret in an unattended job: %v", err)
-	}
 	for _, state := range []JobState{JobProposed, JobInterrupted} {
 		jr := sr.r.findJob(id)
 		jr.mu.Lock()

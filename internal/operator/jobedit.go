@@ -58,9 +58,7 @@ func (r *Runner) AddPhones(id string, devices []string) error {
 	}
 	var gr *grantRun
 	if j.needsGrant() && j.State != JobProposed {
-		if gr, err = r.regrantFor(j); err != nil {
-			return err
-		}
+		gr = r.regrantFor(j)
 	}
 	jr.mu.Lock()
 	if jr.removed {
@@ -136,9 +134,8 @@ func (r *Runner) Rejoin(id, device string) error {
 
 // AddRows appends rows, cells in the order of the job's columns, to a job
 // split by rows of pasted rows or of a dataset. A dataset gets them first,
-// and the job takes them with their ids and the dataset's new time; a job
-// that needs the person's authorization asks for it again. A job that ended
-// runs again for them.
+// and the job takes them with their ids and the dataset's new time. A job
+// that ended runs again for them.
 func (r *Runner) AddRows(id string, rows [][]string) error {
 	jr := r.findJob(id)
 	if jr == nil {
@@ -169,7 +166,7 @@ func (r *Runner) AddRows(id string, rows [][]string) error {
 	var at time.Time
 	if j.Spec.Source.Kind == SourceDataset {
 		var err error
-		if ids, at, err = r.addToDataset(jr, j, cells); err != nil {
+		if ids, at, err = r.addToDataset(j, cells); err != nil {
 			return err
 		}
 	}
@@ -184,40 +181,17 @@ func (r *Runner) AddRows(id string, rows [][]string) error {
 	jr.job.addRows(from, names)
 	jr.reopenLocked()
 	jr.rowsDirty = true
-	snap := cloneJob(jr.job)
 	jr.mu.Unlock()
-	var err error
-	if snap.needsGrant() {
-		// The dataset changed: the person authorizes the job again.
-		var gr *grantRun
-		if gr, err = r.regrantFor(snap); err == nil {
-			jr.mu.Lock()
-			old := jr.installGrantLocked(gr)
-			jr.revoked = false
-			jr.mu.Unlock()
-			old.end()
-		} else if cur := jr.currentGrant(); cur != nil {
-			jr.endGrant(cur)
-		} else {
-			// It waits for the person's authorization, which Resume asks for.
-			jr.mu.Lock()
-			if jr.job.State == JobRunning {
-				jr.job.State, jr.dirty = JobPaused, true
-			}
-			jr.mu.Unlock()
-		}
-	}
 	jr.save()
 	jr.startLoop()
 	jr.poke()
 	r.notify()
-	return err
+	return nil
 }
 
 // addToDataset appends the rows to the job's dataset, which must be as the
-// job saw it, and returns their ids and the dataset's new time. The job's
-// own grant does not end with the save (adding).
-func (r *Runner) addToDataset(jr *jobRun, j Job, cells [][]string) ([]string, time.Time, error) {
+// job saw it, and returns their ids and the dataset's new time.
+func (r *Runner) addToDataset(j Job, cells [][]string) ([]string, time.Time, error) {
 	store := r.opt.Datasets
 	ds := j.Spec.Source.Dataset
 	t, err := store.Get(ds)
@@ -226,17 +200,6 @@ func (r *Runner) addToDataset(jr *jobRun, j Job, cells [][]string) ([]string, ti
 		return nil, time.Time{}, err
 	case !t.Updated.Equal(j.DatasetAt):
 		return nil, time.Time{}, ErrDatasetChanged
-	}
-	if t.HasSecret() {
-		x, err := store.Unlock(r.ctx, ds, "add rows to the batch task “"+j.Spec.Heading()+"”")
-		if err != nil {
-			return nil, time.Time{}, err
-		}
-		defer x.Close()
-		if t, err = t.WithSecrets(x); err != nil {
-			return nil, time.Time{}, err
-		}
-		defer t.Close()
 	}
 	in := dataset.Table{Cells: cells}
 	for _, name := range j.Columns {
@@ -250,13 +213,7 @@ func (r *Runner) addToDataset(jr *jobRun, j Job, cells [][]string) ([]string, ti
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	jr.mu.Lock()
-	jr.adding = true
-	jr.mu.Unlock()
 	info, err := store.Save(merged)
-	jr.mu.Lock()
-	jr.adding = false
-	jr.mu.Unlock()
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -304,8 +261,7 @@ func (r *Runner) JobMode(id string) (policy.Mode, bool) {
 // that start from now on run; with rerun, the rows that ended run again on
 // it. It is for a job split by phones or rows that was neither stopped nor
 // cut off, and has been confirmed. The person authorizes the job again when
-// it ended and runs again, or when the new version types a secret the grant
-// does not cover.
+// it ended and runs again.
 func (r *Runner) EditInstruction(id, text string, rerun bool) error {
 	text = strings.TrimSpace(text)
 	if err := checkInstruction(text); err != nil {
@@ -325,31 +281,21 @@ func (r *Runner) EditInstruction(id, text string, rerun bool) error {
 	case j.Planned() || j.State == JobStopped || j.State == JobProposed || j.State == JobInterrupted || j.State.Live() && stopping:
 		return ErrJobState
 	}
-	if err := knownVariables(text, j.Columns, j.Secrets); err != nil {
+	if err := knownVariables(text, j.Columns); err != nil {
 		return err
 	}
 	in := Instruction{Version: j.Spec.Current().Version + 1, Text: text, At: time.Now(), Rerun: rerun}
 	next := cloneJob(j)
 	next.Spec.Instructions = append(next.Spec.Instructions, in)
-	if next.Spec.Unattended != nil && next.needsGrant() {
-		return ErrNotSchedulable
-	}
-	if _, err := planOf(next.Spec, Resolved{Phones: next.Spec.Target.Phones, Secrets: next.Secrets}); err != nil {
-		return err
-	}
 	ended := !j.State.Live()
 	if ended && rerun {
 		if _, err := r.phoneNames(next.Spec.Target.Phones); err != nil {
 			return err
 		}
 	}
-	widens := len(next.Spec.secretsUsed(next.Secrets)) > len(j.Spec.secretsUsed(j.Secrets))
 	var gr *grantRun
-	if next.needsGrant() && (ended && rerun || !ended && !j.NeedsGrant && widens) {
-		var err error
-		if gr, err = r.regrantFor(next); err != nil {
-			return err
-		}
+	if next.needsGrant() && ended && rerun {
+		gr = r.regrantFor(next)
 	}
 	jr.mu.Lock()
 	if jr.removed || jr.job.State.Live() == ended || jr.stopping {
@@ -377,9 +323,9 @@ func (r *Runner) EditInstruction(id, text string, rerun bool) error {
 
 // knownVariables refuses an instruction with a {{column}} the job's data has
 // not.
-func knownVariables(text string, columns, secrets []string) error {
+func knownVariables(text string, columns []string) error {
 	for _, m := range variable.FindAllStringSubmatch(text, -1) {
-		if name := strings.TrimSpace(m[1]); !slices.Contains(columns, name) && !slices.Contains(secrets, name) {
+		if name := strings.TrimSpace(m[1]); !slices.Contains(columns, name) {
 			return &UnknownVariableError{Name: name}
 		}
 	}

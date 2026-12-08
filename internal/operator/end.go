@@ -29,13 +29,13 @@ func (s *stretch) end(_ context.Context, end runtime.End, summary string, ran *a
 	if ran == nil {
 		return end, summary
 	}
+	if f := s.finished; f != nil {
+		// The finish that stood settled it.
+		return f.end, f.summary
+	}
 	switch ran.Reason {
 	case agent.Terminated:
-		// finish ended it with its outcome; a stopped phone tool, which
-		// ended it as well, left none.
-		if f := s.finished; f != nil {
-			return f.end, f.summary
-		}
+		// A finish whose release found the task stopped.
 		return ru.stoppedEnd()
 	case agent.Idle:
 		// It wrote to the person twice and did not go on.
@@ -61,14 +61,13 @@ func (ru *run) setCause(cause string) {
 }
 
 // refused ends a stretch whose connection was refused: a setup's cause.
-func (ru *run) refused(why string) (runtime.Reached, runtime.End, string) {
+func (ru *run) refused(why string) (string, runtime.End, string) {
 	ru.setCause(CauseSetup)
-	return runtime.Reached{}, runtime.Error, why
+	return "", runtime.Error, why
 }
 
 // end ends a task Automan stops itself, with its line in Activity.
 func (ru *run) end(cs *sdk.ClientSession, end runtime.End, summary string) (runtime.End, string) {
-	summary = ru.scrub(summary)
 	st := ru.status()
 	st.End, st.Summary = end, summary
 	ru.clearAfter(cs)

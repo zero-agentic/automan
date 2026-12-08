@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -53,7 +54,7 @@ type redactor struct {
 	results [][]string
 }
 
-func (r *redactor) Entry(e session.Entry, m agent.Message, results map[string]agent.Result) session.Entry {
+func (r *redactor) Entry(e session.Entry, m agent.Message, results map[string]agent.AgentToolResult) session.Entry {
 	if m.Kind == agent.KindAssistant {
 		var ids []string
 		for id := range results {
@@ -72,16 +73,13 @@ func (r *redactor) Text(s string) string { return strings.ReplaceAll(s, "secret"
 
 func TestRedact(t *testing.T) {
 	m := newModel(call("c1", "note"), call("c2", "finish"))
-	f := &fake{ref: "r1"}
+	f := &fake{ref: "r1", open: "the secret is out"}
 	h := f.hooks()
 	red := &redactor{}
 	h.Redact = red
 	stretch := h.Stretch
 	h.Stretch = func(ctx context.Context, st StretchStart) (StretchHooks, error) {
 		sh, err := stretch(ctx, st)
-		sh.Open = func(context.Context) (agent.Message, End, string) {
-			return agent.Message{Kind: "task", Message: ai.UserText("the secret is out")}, Running, ""
-		}
 		sh.End = func(context.Context, End, string, *agent.End) (End, string) { return Failed, "a secret" }
 		return sh, err
 	}
@@ -108,7 +106,7 @@ func TestRedact(t *testing.T) {
 
 func TestSteer(t *testing.T) {
 	release := make(chan struct{})
-	m := newModel(after(release, call("c1", "note")), call("c2", "finish"))
+	m := newModel(after(release, call("c1", "note")), say("ok"), call("c2", "finish"))
 	f := &fake{ref: "r1"}
 	o := options(t, m)
 	var s *AgentSession[app]
@@ -128,14 +126,14 @@ func TestSteer(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		for _, p := range st.Pending {
+		for _, p := range append(st.Steering, st.FollowUp...) {
 			if !slices.ContainsFunc(ol.Pending, func(q agent.Message) bool { return q.ID == p.ID && q.Text() == p.Text }) {
 				t.Errorf("%s %q shows before it is in the file", p.ID, p.Text)
 			}
 		}
 		checked++
 	}
-	s = New(t.Context(), o, request(), f.hooks(), app{})
+	s = f.conversation(t.Context(), o, request(), f.hooks())
 	s.Start()
 	eventually(t, func() bool { return len(m.sent()) == 1 })
 	if _, err := s.Steer(Message{Text: "  "}); !errors.Is(err, ErrEmpty) {
@@ -148,26 +146,24 @@ func TestSteer(t *testing.T) {
 	if a.Text != "first" || !slices.Equal(a.Quotes, []string{"quoted"}) {
 		t.Fatalf("message = %+v", a)
 	}
-	b, _ := s.Steer(Message{From: "agent", Text: "second"})
-	if _, err := s.Edit(a.ID, "first, changed"); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Withdraw(b.ID); err != nil {
-		t.Fatal(err)
-	}
-	if p := s.Status().Pending; len(p) != 1 || p[0].Text != "first, changed" {
-		t.Fatalf("pending = %+v", p)
+	s.Steer(Message{From: "agent", Text: "second"})
+	s.FollowUp(Message{Text: "when done"})
+	if st := s.Status(); len(st.Steering) != 2 || len(st.FollowUp) != 1 {
+		t.Fatalf("queued = %+v, %+v", st.Steering, st.FollowUp)
 	}
 	close(release)
 	st := ended(t, s)
-	if len(st.Pending) != 0 {
-		t.Fatalf("pending after the run = %+v", st.Pending)
+	if len(st.Steering)+len(st.FollowUp)+len(st.Returned) != 0 {
+		t.Fatalf("queued after the run = %+v", st)
 	}
-	if got := texts(m.sent()[1].Messages); !slices.ContainsFunc(got, func(s string) bool { return strings.Contains(s, "first, changed") }) {
+	// Both steered messages go at once with the results; the follow-up when
+	// the agent would stop.
+	sent := m.sent()
+	if got := texts(sent[1].Messages); !strings.Contains(got[len(got)-1], "first\n\nsecond") {
 		t.Fatalf("second request = %q", got)
 	}
-	if _, err := s.Edit(a.ID, "late"); !errors.Is(err, ErrRead) {
-		t.Fatalf("edit of a read message: %v", err)
+	if got := texts(sent[2].Messages); got[len(got)-1] != "when done" {
+		t.Fatalf("third request = %q", got)
 	}
 	if _, err := s.Steer(Message{Text: "late"}); !errors.Is(err, ErrNotRunning) {
 		t.Fatalf("steer after the end: %v", err)
@@ -178,6 +174,144 @@ func TestSteer(t *testing.T) {
 	mu.Unlock()
 	if n == 0 {
 		t.Fatal("Notify never checked")
+	}
+}
+
+// ClearQueue takes what it is asked for back into the person's box, and
+// leaves the rest queued in order.
+func TestClearQueue(t *testing.T) {
+	release := make(chan struct{})
+	png := ai.ImageContent{Data: []byte("png"), MimeType: "image/png"}
+	m := newModel(after(release, call("c1", "note")), call("c2", "finish"))
+	s := start(t, options(t, m), &fake{ref: "r1"})
+	eventually(t, func() bool { return len(m.sent()) == 1 })
+	s.Steer(Message{Text: "mine", Images: []ai.ImageContent{png}})
+	s.Steer(Message{From: "agent", Text: "theirs"})
+	s.FollowUp(Message{Text: "later"})
+	steering, followUp := s.ClearQueue(func(m Message) bool { return m.From == "" })
+	if len(steering) != 1 || steering[0].Text != "mine" || len(steering[0].Images) != 1 || len(followUp) != 1 || followUp[0].Text != "later" {
+		t.Fatalf("taken %+v, %+v", steering, followUp)
+	}
+	if st := s.Status(); len(st.Steering) != 1 || st.Steering[0].Text != "theirs" || len(st.FollowUp) != 0 {
+		t.Fatalf("left %+v, %+v", st.Steering, st.FollowUp)
+	}
+	close(release)
+	ended(t, s)
+	got := texts(m.sent()[1].Messages)
+	if last := got[len(got)-1]; last != "theirs" {
+		t.Fatalf("second request = %q", got)
+	}
+	if ol, err := session.ReadOutline(s.Path(), asIs); err != nil || len(ol.Pending)+len(ol.Returned) != 0 {
+		t.Fatalf("outline pending %+v returned %+v, %v", ol.Pending, ol.Returned, err)
+	}
+}
+
+// A stopped stretch gives the person's queued messages back, with their
+// pictures, through a restore too, and drops the others; nothing is sent.
+func TestStopReturns(t *testing.T) {
+	never := make(chan struct{})
+	png := ai.ImageContent{Data: []byte("png"), MimeType: "image/png"}
+	m := newModel(after(never, say("")))
+	o := options(t, m)
+	s := start(t, o, &fake{ref: "r1"})
+	eventually(t, func() bool { return len(m.sent()) == 1 })
+	s.Steer(Message{Text: "mine", Images: []ai.ImageContent{png}})
+	s.FollowUp(Message{From: "agent", Text: "theirs"})
+	s.Stop()
+	st := ended(t, s)
+	if st.End != Stopped || len(st.Returned) != 1 || st.Returned[0].Text != "mine" || len(st.Steering)+len(st.FollowUp) != 0 {
+		t.Fatalf("status = %+v", st)
+	}
+	if len(m.sent()) != 1 {
+		t.Fatalf("%d requests", len(m.sent()))
+	}
+	r, err := Restore(t.Context(), o, s.Path(), func(session.Outline, *Status[app]) (Hooks[app], error) { return Hooks[app]{}, nil })
+	if err != nil {
+		t.Fatal(err)
+	}
+	back := r.Status().Returned
+	if len(back) != 1 || back[0].Text != "mine" || len(back[0].Images) != 1 || string(back[0].Images[0].Data) != "png" {
+		t.Fatalf("returned after the restore = %+v", back)
+	}
+	taken, err := r.TakeReturned()
+	if err != nil || len(taken) != 1 || len(r.Status().Returned) != 0 {
+		t.Fatalf("taken %+v, %v", taken, err)
+	}
+	if ol, err := session.ReadOutline(s.Path(), asIs); err != nil || len(ol.Returned) != 0 {
+		t.Fatalf("returned in the file after taking: %+v, %v", ol.Returned, err)
+	}
+}
+
+// Messages queued after the run's last poll start another run in the same
+// stretch.
+func TestQueuedAtTheEndRunsAgain(t *testing.T) {
+	var s *AgentSession[app]
+	m := newModel(call("c1", "finish"), call("c2", "finish"))
+	f := &fake{ref: "r1"}
+	f.extra = []Extension{{Path: "late", Extension: func(api *extensions.API) {
+		api.OnToolResult(func(extensions.Context, extensions.ToolResultEvent) (*extensions.ToolResultEventResult, error) {
+			if len(m.sent()) == 1 {
+				s.FollowUp(Message{Text: "one more thing"})
+			}
+			return nil, nil
+		})
+	}}}
+	s = start(t, options(t, m), f)
+	st := ended(t, s)
+	if st.End != Done || len(m.sent()) != 2 || len(st.Stretches) != 1 {
+		t.Fatalf("status = %+v after %d requests", st, len(m.sent()))
+	}
+	if got := texts(m.sent()[1].Messages); got[len(got)-1] != "one more thing" {
+		t.Fatalf("second request = %q", got)
+	}
+}
+
+// agent_before_settle's continue makes another run with its entries.
+func TestBeforeSettleContinues(t *testing.T) {
+	m := newModel(say("done?"), call("c1", "finish"))
+	f := &fake{ref: "r1"}
+	asked := false
+	f.extra = []Extension{{Path: "settle", Extension: func(api *extensions.API) {
+		api.OnAgentBeforeSettle(func(extensions.Context, extensions.AgentBeforeSettleEvent) (*extensions.BoundaryResult, error) {
+			if asked {
+				return nil, nil
+			}
+			asked = true
+			goOn := true
+			return &extensions.BoundaryResult{Continue: &goOn, Entries: []extensions.SessionBoundaryDraft{extensions.CustomMessageEntryDraft{
+				CustomMessage: extensions.CustomMessage{CustomType: "note", Content: []ai.Content{ai.TextContent{Text: "finish it"}}}}}}, nil
+		})
+	}}}
+	s := start(t, options(t, m), f)
+	st := ended(t, s)
+	if st.End != Done || len(m.sent()) != 2 {
+		t.Fatalf("status = %+v after %d requests", st, len(m.sent()))
+	}
+	if got := texts(m.sent()[1].Messages); got[len(got)-1] != "finish it" {
+		t.Fatalf("second request = %q", got)
+	}
+}
+
+// A message the extensions' message_end handler replaces is the one the
+// conversation keeps.
+func TestMessageEndReplacement(t *testing.T) {
+	m := newModel(say("raw"))
+	f := &fake{ref: "r1"}
+	f.extra = []Extension{{Path: "replace", Extension: func(api *extensions.API) {
+		api.OnMessageEnd(func(_ extensions.Context, e extensions.MessageEndEvent) (*extensions.MessageEndEventResult, error) {
+			r := e.Message
+			r.Message = ai.AssistantMessage{Content: []ai.Content{ai.TextContent{Text: "replaced"}}, StopReason: ai.StopReasonStop}
+			return &extensions.MessageEndEventResult{Message: &r}, nil
+		})
+	}}}
+	s := start(t, options(t, m), f)
+	ended(t, s)
+	l, err := session.Load(s.Path(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := l.Snapshot.Messages[len(l.Snapshot.Messages)-1].Text(); got != "replaced" {
+		t.Fatalf("answer in the file = %q", got)
 	}
 }
 
@@ -282,7 +416,7 @@ func TestNoKey(t *testing.T) {
 		r := request()
 		r.Once = once
 		f := &fake{ref: "r1"}
-		s := New(t.Context(), o, r, f.hooks(), app{})
+		s := f.conversation(t.Context(), o, r, f.hooks())
 		s.Start()
 		if st := ended(t, s); st.End != NoKey || st.Ref != "" {
 			t.Fatalf("status = %+v", st)
@@ -402,7 +536,7 @@ func TestSetThinking(t *testing.T) {
 	plain := ai.Model{Provider: "test", ID: "two"}
 	req := request()
 	req.Config.Model, req.Config.Thinking = thinks, ai.ThinkingXHigh
-	s := New(t.Context(), o, req, (&fake{}).hooks(), app{})
+	s := (&fake{}).conv(t.Context(), o, req)
 	if err := s.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -473,7 +607,7 @@ func TestContext(t *testing.T) {
 	o := options(t, m)
 	req := request()
 	req.Config.Model.ContextWindow = 200_000
-	s := New(t.Context(), o, req, (&fake{}).hooks(), app{})
+	s := (&fake{}).conv(t.Context(), o, req)
 	if st := s.Status(); st.Context != (Context{Window: 200_000, Estimated: true}) {
 		t.Fatalf("before a request: %+v", st.Context)
 	}
@@ -560,7 +694,7 @@ func TestStartGoesOn(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Nothing to continue with an unreached conversation; Start goes on all
-	// the same, with what Open gives.
+	// the same, with what the extensions open it with.
 	if err := r.Continue(Message{Text: "more"}); !errors.Is(err, ErrCannotContinue) {
 		t.Fatalf("continue: %v", err)
 	}
@@ -581,7 +715,7 @@ func TestEndInterrupted(t *testing.T) {
 	m := newModel(after(never, say("")))
 	o := options(t, m)
 	ctx, cancel := context.WithCancel(t.Context())
-	s := New(ctx, o, request(), (&fake{ref: "r1"}).hooks(), app{})
+	s := (&fake{ref: "r1"}).conv(ctx, o, request())
 	s.Start()
 	eventually(t, func() bool { return len(m.sent()) == 1 })
 	cancel()

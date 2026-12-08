@@ -1,24 +1,31 @@
 package runtime
 
 import (
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
-// Steer gives the running conversation a message, from the person or from
-// another (m.From): its words, the passages of the model's words it quoted,
-// and the pictures and details that go with them. It needs words or
-// quotes. The model reads it with its next request; until then Edit and
-// Withdraw change it (Status.Pending). It is in the file before the status
-// shows it.
+// Steer queues a message for the running conversation, from the person or
+// from another (m.From): its words, the passages of the model's words it
+// quoted, and the pictures and details that go with them. It needs words or
+// quotes. The model reads it with its next request, after the calls of the
+// turn in flight (Status.Steering until then). It is in the file before the
+// status shows it.
 func (s *AgentSession[A]) Steer(m Message) (Message, error) {
+	return s.enqueue(m, session.QueueSteer)
+}
+
+// FollowUp queues a message as Steer does, for when the agent would stop:
+// no calls left and nothing steered (Status.FollowUp until then).
+func (s *AgentSession[A]) FollowUp(m Message) (Message, error) {
+	return s.enqueue(m, session.QueueFollowUp)
+}
+
+func (s *AgentSession[A]) enqueue(m Message, queue string) (Message, error) {
 	m.Text, m.Quotes = trimmed(m.Text, m.Quotes)
 	if m.Text == "" && len(m.Quotes) == 0 {
 		return Message{}, ErrEmpty
@@ -28,43 +35,49 @@ func (s *AgentSession[A]) Steer(m Message) (Message, error) {
 		s.mu.Unlock()
 		return Message{}, ErrNotRunning
 	}
-	m = s.addLocked(m)
+	m = s.queueLocked(m, queue)
 	s.mu.Unlock()
 	s.notify()
 	return m, nil
 }
 
-// Edit changes the words of a message the model has not read yet, which
-// keeps its quotes, pictures and details: ErrRead once it has. Empty text
-// withdraws it.
-func (s *AgentSession[A]) Edit(id, text string) (Message, error) {
-	text = strings.TrimSpace(text)
-	if err := s.change(id, text); err != nil || text == "" {
-		return Message{}, err
-	}
-	for _, m := range s.Status().Pending {
-		if m.ID == id {
-			return m, nil
-		}
-	}
-	return Message{}, ErrRead
-}
-
-// Withdraw takes back a message the model has not read yet: ErrRead once
-// it has. Both change only a conversation that runs (ErrNotRunning).
-func (s *AgentSession[A]) Withdraw(id string) error { return s.change(id, "") }
-
-func (s *AgentSession[A]) change(id, text string) error {
+// ClearQueue takes the queued messages take accepts out of their queues
+// and returns them, as pi's clearQueue does; the others stay queued, in
+// order. The file says they were taken.
+func (s *AgentSession[A]) ClearQueue(take func(Message) bool) (steering, followUp []Message) {
 	s.mu.Lock()
-	err := s.changePendingLocked(id, text)
-	if err == nil {
+	st, fu := s.takeLocked(func(m agent.Message) bool { return take(MessageOf(m)) })
+	if ids := idsOf(append(slices.Clone(st), fu...)); len(ids) > 0 {
+		s.writeChangeLocked(session.UnqueuedEntry(session.ReasonTaken, ids...))
 		s.changedLocked()
 	}
 	s.mu.Unlock()
-	if err == nil {
+	if len(st)+len(fu) > 0 {
 		s.notify()
 	}
-	return err
+	return messagesOf(st), messagesOf(fu)
+}
+
+// TakeReturned returns the person's messages a stretch that stopped gave
+// back (Status.Returned), with their pictures, and forgets them; the file
+// says they were taken. ErrBusy while a stretch opens or closes the file.
+func (s *AgentSession[A]) TakeReturned() ([]Message, error) {
+	var out []agent.Message
+	err := s.whenFree(func() error {
+		if len(s.returned) == 0 {
+			return nil
+		}
+		if s.fileBusyLocked() {
+			return ErrBusy
+		}
+		if err := s.writeChangeLocked(session.UnqueuedEntry(session.ReasonTaken, idsOf(s.returned)...)); err != nil {
+			return err
+		}
+		out, s.returned = s.returned, nil
+		s.changedLocked()
+		return nil
+	})
+	return messagesOf(out), err
 }
 
 // trimmed are a message's words and quotes trimmed, without the empty
@@ -80,97 +93,114 @@ func trimmed(text string, quotes []string) (string, []string) {
 }
 
 // takesMessagesLocked reports whether messages can go to the conversation
-// now: it runs, and its file, when it keeps one, is open to write them
-// before they show. As a stretch ends, its file closes before the status
-// says so. The caller holds s.mu.
+// now: it runs, it has not settled, and its file, when it keeps one, is
+// open to write them before they show. The caller holds s.mu.
 func (s *AgentSession[A]) takesMessagesLocked() bool {
-	return s.st.Running() && (s.path == "" || s.tr != nil)
+	return s.st.Running() && !s.closed && (s.path == "" || s.tr != nil)
 }
 
-// addLocked adds a message to those the model has not read, in the file
+// queueLocked queues a message in the agent and in the status, in the file
 // first. The caller holds s.mu.
-func (s *AgentSession[A]) addLocked(in Message) Message {
+func (s *AgentSession[A]) queueLocked(in Message, queue string) Message {
 	m := agent.Message{From: in.From, Quotes: in.Quotes, Details: in.Details, Message: ai.UserText(in.Text, in.Images...)}
-	if s.agent != nil {
-		m = s.agent.Steer(m)
+	if queue == session.QueueFollowUp {
+		m = s.agent.FollowUp(m)
+		s.followUp = append(s.followUp, m)
 	} else {
-		s.seq++
-		m.ID, m.Kind, m.At = fmt.Sprintf("m%d", s.seq), agent.KindSaid, time.Now()
-		s.early = append(s.early, m)
+		m = s.agent.Steer(m)
+		s.steering = append(s.steering, m)
 	}
-	s.writeLocked(session.QueuedEntry(m))
+	s.writeLocked(session.QueuedEntry(m, queue))
 	s.changedLocked()
 	return MessageOf(m)
 }
 
-// pendingLocked returns the messages the model has not read, oldest first:
-// nil when there are none. The caller holds s.mu.
-func (s *AgentSession[A]) pendingLocked() []Message {
-	var out []Message
-	if s.agent != nil {
-		for _, m := range s.agent.Pending() {
-			out = append(out, MessageOf(m))
-		}
+// taken says the model read the queued message id.
+func (s *AgentSession[A]) taken(id string) {
+	s.mu.Lock()
+	n := len(s.steering) + len(s.followUp)
+	is := func(m agent.Message) bool { return m.ID == id }
+	s.steering, s.followUp = slices.DeleteFunc(s.steering, is), slices.DeleteFunc(s.followUp, is)
+	changed := len(s.steering)+len(s.followUp) != n
+	if changed {
+		s.changedLocked()
 	}
-	for _, m := range s.early {
-		out = append(out, MessageOf(m))
+	s.mu.Unlock()
+	if changed {
+		s.notify()
 	}
-	return out
 }
 
-// changePendingLocked changes the text of the pending message id, or
-// withdraws it when text is empty, and writes so to the file: a message of a
-// conversation that no longer takes messages stays as it is
-// (ErrNotRunning). The caller holds s.mu.
-func (s *AgentSession[A]) changePendingLocked(id, text string) error {
-	var m agent.Message
-	i := slices.IndexFunc(s.early, func(m agent.Message) bool { return m.ID == id })
-	found := i >= 0
-	if found {
-		m = s.early[i]
-	} else if s.agent != nil {
-		for _, p := range s.agent.Pending() {
-			if p.ID == id {
-				m, found = p, true
+// takeLocked takes the queued messages of Steer and FollowUp that take
+// accepts out of the agent's queues; the agent's other messages stay
+// queued, in order. The caller holds s.mu.
+func (s *AgentSession[A]) takeLocked(take func(agent.Message) bool) (steering, followUp []agent.Message) {
+	split := func(list *[]agent.Message, queued []agent.Message, again func(agent.Message) agent.Message) []agent.Message {
+		var out []agent.Message
+		for _, m := range queued {
+			if slices.ContainsFunc(*list, func(l agent.Message) bool { return l.ID == m.ID }) && take(m) {
+				out = append(out, m)
+				continue
 			}
+			again(m)
 		}
+		*list = slices.DeleteFunc(*list, func(l agent.Message) bool {
+			return slices.ContainsFunc(out, func(m agent.Message) bool { return m.ID == l.ID })
+		})
+		return out
 	}
-	switch {
-	case found && !s.takesMessagesLocked():
-		return ErrNotRunning
-	case i >= 0 && text == "":
-		s.early = slices.Delete(s.early, i, i+1)
-	case i >= 0:
-		s.early[i].Message = ai.UserText(text, m.Images()...)
-	case s.agent == nil:
-		return ErrNoMessage
-	default:
-		var err error
-		if text == "" {
-			err = s.agent.Withdraw(id)
+	st, fu := s.agent.ClearAllQueues()
+	return split(&s.steering, st, s.agent.Steer), split(&s.followUp, fu, s.agent.FollowUp)
+}
+
+// unqueueLocked empties the queues of a stretch that settled: the person's
+// messages take accepts go back to them (Status.Returned), the others are
+// dropped. It reports whether any went. The caller holds s.mu.
+func (s *AgentSession[A]) unqueueLocked(take func(agent.Message) bool) bool {
+	st, fu := s.takeLocked(take)
+	var back, dropped []agent.Message
+	for _, m := range append(st, fu...) {
+		if m.From == "" {
+			back = append(back, m)
 		} else {
-			err = s.agent.Edit(id, text)
-		}
-		switch {
-		case errors.Is(err, agent.ErrRead):
-			return ErrRead
-		case errors.Is(err, agent.ErrNoMessage):
-			return ErrNoMessage
-		case err != nil:
-			return err
+			dropped = append(dropped, m)
 		}
 	}
-	if text == "" {
-		s.writeLocked(session.UnqueuedEntry(id))
-	} else {
-		// The file keeps the first entry's pictures and details.
-		m.Message, m.Details = ai.UserText(text), nil
-		s.writeLocked(session.QueuedEntry(m))
+	if len(back) > 0 {
+		s.writeChangeLocked(session.UnqueuedEntry(session.ReasonReturned, idsOf(back)...))
+		s.returned = append(s.returned, back...)
 	}
-	return nil
+	if len(dropped) > 0 {
+		s.writeChangeLocked(session.UnqueuedEntry(session.ReasonStopped, idsOf(dropped)...))
+	}
+	if len(back)+len(dropped) == 0 {
+		return false
+	}
+	s.changedLocked()
+	return true
+}
+
+func idsOf(ms []agent.Message) []string {
+	out := make([]string, len(ms))
+	for i, m := range ms {
+		out[i] = m.ID
+	}
+	return out
 }
 
 // MessageOf is a message of the agent as the status shows it.
 func MessageOf(m agent.Message) Message {
 	return Message{ID: m.ID, Text: m.Text(), At: m.At, From: m.From, Quotes: m.Quotes, Images: m.Images(), Details: m.Details}
+}
+
+// messagesOf are ms as the status shows them, nil for none.
+func messagesOf(ms []agent.Message) []Message {
+	if len(ms) == 0 {
+		return nil
+	}
+	out := make([]Message, len(ms))
+	for i, m := range ms {
+		out[i] = MessageOf(m)
+	}
+	return out
 }

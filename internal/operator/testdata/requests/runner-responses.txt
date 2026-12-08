@@ -638,11 +638,86 @@ Content-Type: application/json
       "call_id": "call_6",
       "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
     },
-    {"type": "function_call_output", "call_id": "call_6b", "output": "settled\nThe task ended here."},
+    {
+      "type": "function_call_output",
+      "call_id": "call_6b",
+      "output": "settled\nThe task ends with this outcome."
+    },
     {
       "type": "function_call_output",
       "call_id": "call_6c",
-      "output": "error: not_run\nThe task ended before this call finished, so it may not have run. Look at the screen before you do anything else."
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {
+          "type": "input_image",
+          "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
+        }
+      ]
+    }
+  ],
+  "instructions": "<system prompt>",
+  "model": "gpt-6.1-terra",
+  "store": false,
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": "<17 tools>"
+}
+
+=== request 8
+POST /v1/responses
+Authorization: Bearer <KEY>
+Content-Type: application/json
+
+{
+  "input": [
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwQF"},
+        {
+          "type": "input_text",
+          "text": "The person's task, in their words:\n\u003ctask\u003e\nOpen …<1216 bytes, sha256 e106e346b4cf>"
+        }
+      ]
+    },
+    {"encrypted_content": "enc-Open it.", "id": "rs_Open it.", "summary": [], "type": "reasoning"},
+    {
+      "type": "function_call",
+      "call_id": "call_1",
+      "name": "phone_launch",
+      "arguments": "{\"app\":\"Calculator\"}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_1",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": "Automan's guide to Calculator, from Automan's own files, no…<863 bytes, sha256 dbee1101ff78>"
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{"type": "output_text", "text": "Now look.", "annotations": []}],
+      "status": "completed"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_2",
+      "name": "phone_observe",
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_2",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
     },
     {
       "role": "user",
@@ -652,11 +727,122 @@ Content-Type: application/json
           "type": "input_image",
           "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
         },
+        {"type": "input_image", "image_url": "data:image/png;base64,iVBORwYH"},
         {
           "type": "input_text",
-          "text": "The task had ended. The person has continued it with the me…<990 bytes, sha256 10ef7538c3b4>"
+          "text": "The person asks about what their phone shows in their messa…<1124 bytes, sha256 8c6b3bfb93ff>"
         }
       ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3",
+      "name": "phone_observe",
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_3b",
+      "name": "phone_observe",
+      "arguments": "{\"screenshot\":false}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_3b",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {
+          "type": "input_image",
+          "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
+        }
+      ]
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "content": [{"type": "output_text", "text": "I am looking.", "annotations": []}],
+      "status": "completed"
+    },
+    {
+      "role": "user",
+      "content": "Nobody reads your text during a task, and the person cannot reply to it. Go on with the tools, ask the person with phone_request_approval or phone_handoff, or end the task with finish."
+    },
+    {
+      "role": "user",
+      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 883c31906d79>"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_6",
+      "name": "phone_observe",
+      "arguments": "{\"screenshot\":true}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_6b",
+      "name": "finish",
+      "arguments": "{\"outcome\":\"done\",\"summary\":\"Looked.\"}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_6c",
+      "name": "phone_observe",
+      "arguments": "{}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_6",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_6b",
+      "output": "settled\nThe task ends with this outcome."
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_6c",
+      "output": "settled · Pixel 9\nscreen 1080x2400 · app: Calculator (co…<312 bytes, sha256 f96d6d8c17c1>"
+    },
+    {
+      "role": "user",
+      "content": [
+        {"type": "input_text", "text": "The screenshot from the call above."},
+        {
+          "type": "input_image",
+          "image_url": "data:image/jpeg;base64,/9j/2wCEAAYEBQYFBAYGBQYHBwYIChAKCgkJ…<65541 bytes, sha256 dcfda4d7e106>"
+        }
+      ]
+    },
+    {
+      "type": "function_call",
+      "call_id": "call_7",
+      "name": "finish",
+      "arguments": "{\"outcome\":\"done\",\"summary\":\"Again.\"}",
+      "status": "completed"
+    },
+    {
+      "type": "function_call_output",
+      "call_id": "call_7",
+      "output": "settled\nThe task ends with this outcome."
+    },
+    {
+      "role": "user",
+      "content": "The task had ended. The person has continued it with the me…<990 bytes, sha256 10ef7538c3b4>"
     }
   ],
   "instructions": "<system prompt>",

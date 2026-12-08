@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,23 +14,14 @@ import (
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// saveDataset keeps the table of a CSV text; columns that look secret are
-// secret.
+// saveDataset keeps the table of a CSV text.
 func saveDataset(t *testing.T, fp *fakePilot, name, csv string) dataset.Info {
 	t.Helper()
 	tbl, err := dataset.ParseText(name+".csv", []byte(csv))
 	if err != nil {
 		t.Fatal(err)
-	}
-	for i, c := range tbl.Columns {
-		if dataset.LooksSecret(c.Name) {
-			if tbl, err = tbl.SetKind(i, dataset.KindSecret); err != nil {
-				t.Fatal(err)
-			}
-		}
 	}
 	info, err := fp.datasets.Save(tbl)
 	if err != nil {
@@ -59,32 +48,6 @@ func settle(ta *testApp, tt *mg.Tester) {
 		tt.Frame()
 		time.Sleep(10 * time.Millisecond)
 	}
-}
-
-// waitPrompt runs what the prompt's goroutine posted, without drawing: a
-// frame shows the toasts and lets go of them.
-func waitPrompt(ta *testApp) {
-	for i := 0; i < 5; i++ {
-		ta.sync()
-		time.Sleep(10 * time.Millisecond)
-	}
-}
-
-// secretOf is the text of a secret cell as the store keeps it.
-func secretOf(t *testing.T, fp *fakePilot, id string, row int, column string) string {
-	t.Helper()
-	x, err := fp.datasets.Unlock(context.Background(), id, "test")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer x.Close()
-	v, ok := x.Value(row, column)
-	if !ok {
-		t.Fatalf("no secret cell %d of %q", row, column)
-	}
-	var plain string
-	v.Open(func(p string) error { plain = p; return nil })
-	return plain
 }
 
 // openMenu clicks the menu button of that name.
@@ -156,9 +119,8 @@ func TestDatasetReadsAWriteBack(t *testing.T) {
 	}
 }
 
-// A file is shown before it is kept: its secret-looking column is secret, and
-// nothing is written until Keep, which never writes the password as text.
-func TestDatasetImportKeepsSecretsSealed(t *testing.T) {
+// A file is shown before it is kept, and nothing is written until Keep.
+func TestDatasetImportWritesOnKeep(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	file := filepath.Join(t.TempDir(), "accounts.csv")
 	writeFile(t, file, accountsCSV)
@@ -170,94 +132,17 @@ func TestDatasetImportKeepsSecretsSealed(t *testing.T) {
 			t.Fatalf("no %q in the import sheet: %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "Tr0ub4dor&3") {
-		t.Errorf("the sheet shows a password: %q", tt.Texts())
-	}
 	if list, _ := fp.datasets.List(); len(list) != 0 {
 		t.Fatalf("import wrote %v before Keep", list)
 	}
 	press(t, tt, locales.SettingsSkillsKeep())
 	settle(ta, tt)
 	list, _ := fp.datasets.List()
-	if len(list) != 1 || list[0].Name != "accounts" || list[0].Columns[1].Kind != dataset.KindSecret {
+	if len(list) != 1 || list[0].Name != "accounts" || len(list[0].Columns) != 3 {
 		t.Fatalf("after Keep: %+v", list)
 	}
-	raw, err := os.ReadFile(filepath.Join(fp.datasetsDir, list[0].ID+".json"))
-	if err != nil || strings.Contains(string(raw), "Tr0ub4dor") {
-		t.Errorf("the dataset's file holds the password (%v): %s", err, raw)
-	}
-	if got := secretOf(t, fp, list[0].ID, 1, "Password"); got != "Tr0ub4dor&3" {
-		t.Errorf("sealed password = %q", got)
-	}
-}
-
-// A file that is not kept leaves no secret cell in memory.
-func TestDatasetImportCancelZeroesSecrets(t *testing.T) {
-	ta, _, tt := newDatasetsApp(t)
-	file := filepath.Join(t.TempDir(), "accounts.csv")
-	writeFile(t, file, accountsCSV)
-	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
-	settle(ta, tt)
-	held := ta.ds.imp.table
-	if _, err := held.SetSecret(0, 1, "another-secret"); err != nil {
-		t.Fatalf("a table of the open sheet cannot be edited: %v", err)
-	}
-	press(t, tt, locales.SettingsCancel())
-	settle(ta, tt)
-	if _, err := held.SetSecret(0, 1, "another-secret"); !errors.Is(err, dataset.ErrLocked) {
-		t.Errorf("after Cancel the secret cells are still open: %v", err)
-	}
-}
-
-// A column that looks secret is asked about, never dropped unseen: with no
-// keychain it is left out until Keep text keeps it as text.
-func TestDatasetImportAsksAboutSecretColumns(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	fp.datasets = dataset.Open(filepath.Join(t.TempDir(), "datasets"), nil)
-	file := filepath.Join(t.TempDir(), "accounts.csv")
-	writeFile(t, file, accountsCSV)
-	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
-	settle(ta, tt)
-	if !hasText(tt, locales.DatasetsLooksSecret("Password")) {
-		t.Fatalf("no question about the column: %q", tt.Texts())
-	}
-	if got := len(ta.ds.imp.table.Columns); got != 2 {
-		t.Fatalf("with no keychain %d columns would be kept", got)
-	}
-	if err := tt.Click(locales.DatasetsMakeSecret()); err == nil {
-		tt.Frame()
-		if ta.ds.imp.looks["Password"] == choiceSecret {
-			t.Fatal("Make secret works with no keychain")
-		}
-	}
-	press(t, tt, locales.DatasetsKeepText())
-	press(t, tt, locales.SettingsSkillsKeep())
-	settle(ta, tt)
-	list, _ := fp.datasets.List()
-	if len(list) != 1 || len(list[0].Columns) != 3 || list[0].Columns[1].Kind != dataset.KindText {
-		t.Fatalf("kept %+v", list)
-	}
-}
-
-// Leave out takes a column that would be sealed out of the table.
-func TestDatasetImportLeaveOut(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	file := filepath.Join(t.TempDir(), "accounts.csv")
-	writeFile(t, file, accountsCSV)
-	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
-	settle(ta, tt)
-	if ta.ds.imp.table.Columns[1].Kind != dataset.KindSecret {
-		t.Fatalf("the column is not secret at first: %+v", ta.ds.imp.table.Columns)
-	}
-	press(t, tt, locales.DatasetsLeaveOut())
-	press(t, tt, locales.SettingsSkillsKeep())
-	settle(ta, tt)
-	list, _ := fp.datasets.List()
-	if len(list) != 1 || len(list[0].Columns) != 2 || list[0].Columns[1].Name != "Region" {
-		t.Fatalf("kept %+v", list)
+	if got, _ := fp.datasets.Get(list[0].ID); got.Cells[0][1] != "Tr0ub4dor&3" {
+		t.Errorf("kept %q", got.Cells)
 	}
 }
 
@@ -289,36 +174,6 @@ func TestDatasetImportKinds(t *testing.T) {
 	}
 }
 
-// A column made secret is not appended into a column of the dataset that
-// keeps text: the sheet says so and does not append.
-func TestDatasetImportAppendKeepsSecretsSealed(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	tbl, err := dataset.ParseText("Logins.csv", []byte("Email,Password\nli.na@corp-test.com,old-pass\n"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := fp.datasets.Save(tbl); err != nil {
-		t.Fatal(err)
-	}
-	ta.ds.read = time.Time{}
-	settle(ta, tt)
-	file := filepath.Join(t.TempDir(), "more.csv")
-	writeFile(t, file, "Email,Password\nzhang.min@corp-test.com,Tr0ub4dor&3\n")
-	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
-	settle(ta, tt)
-	press(t, tt, locales.DatasetsImportAppend())
-	if !hasText(tt, locales.DatasetsErrSecretInto("Password")) {
-		t.Fatalf("no reason: %q", tt.Texts())
-	}
-	if err := tt.Click(locales.DatasetsAppendRows(1)); err == nil {
-		settle(ta, tt)
-	}
-	if got, _ := fp.datasets.List(); got[0].Rows != 1 {
-		t.Errorf("appended: %+v", got)
-	}
-}
-
 // Append adds the rows to a dataset there is: a row whose key matches one
 // changes it, the others are added, and a new column comes at the end.
 func TestDatasetImportAppend(t *testing.T) {
@@ -347,15 +202,12 @@ func TestDatasetImportAppend(t *testing.T) {
 		t.Fatalf("append made another dataset: %+v", list)
 	}
 	want := [][]string{
-		{"li.na@corp-test.com", dataset.Filled, "East", ""},
-		{"wang.qiang@corp-test.com", dataset.Filled, "South", "Pro"},
+		{"li.na@corp-test.com", "Tr0ub4dor&3", "East", ""},
+		{"wang.qiang@corp-test.com", "Hunter2-Rocks", "South", "Pro"},
 		{"zhang.min@corp-test.com", "", "West", "Free"},
 	}
 	if fmt.Sprint(got.Cells) != fmt.Sprint(want) || got.Columns[3].Name != "Plan" {
 		t.Fatalf("after append: %+v %q", got.Columns, got.Cells)
-	}
-	if got := secretOf(t, fp, info.ID, 2, "Password"); got != "Hunter2-Rocks" {
-		t.Errorf("a secret cell changed: %q", got)
 	}
 }
 
@@ -453,9 +305,6 @@ func TestDatasetPasteSmartParse(t *testing.T) {
 	if !hasText(tt, locales.DatasetsRowsCount(dataset.SampleLines+2)) || !hasText(tt, locales.DatasetsTidyMissed(1, "14")) {
 		t.Fatalf("not read: %q", tt.Texts())
 	}
-	if ta.ds.imp.table.Columns[1].Kind != dataset.KindSecret {
-		t.Errorf("the passwords are kept as text")
-	}
 	press(t, tt, locales.DatasetsTidyRestore())
 	settle(ta, tt)
 	if ta.ds.imp.text != pasted || hasText(tt, locales.DatasetsTidyRestore()) {
@@ -491,153 +340,6 @@ func TestDatasetPasteRefused(t *testing.T) {
 	settle(ta, tt)
 	if !hasText(tt, locales.DatasetsErrFormat()) {
 		t.Fatalf("no reason: %q", tt.Texts())
-	}
-}
-
-// A secret cell is replaced in a masked field, the value is never drawn, and
-// the store holds it sealed. The edit opens the secrets once and closes them
-// when it is saved: Reveal asks the person again, and Hide covers the cells.
-func TestDatasetSecretCell(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	info := saveDataset(t, fp, "Accounts", accountsCSV)
-	ta.ds.read = time.Time{}
-	settle(ta, tt)
-	prompts := 0
-	fp.keys.Confirm = func(string) error { prompts++; return nil }
-
-	press(t, tt, locales.DatasetsSecretCell("Password", 1))
-	typeIn(t, tt, "Password", "new-pass-9")
-	press(t, tt, locales.SettingsSave())
-	settle(ta, tt)
-	if prompts != 1 {
-		t.Errorf("the edit asked the person %d times", prompts)
-	}
-	if ta.ds.held != nil || ta.ds.secrets != nil {
-		t.Errorf("the edit left the secrets open")
-	}
-	if _, err := ta.ds.table.SetSecret(0, 1, "another-secret"); !errors.Is(err, dataset.ErrLocked) {
-		t.Errorf("the table can still edit secrets: %v", err)
-	}
-	if hasText(tt, "new-pass-9") {
-		t.Errorf("the secret is drawn: %q", tt.Texts())
-	}
-	if got := secretOf(t, fp, info.ID, 1, "Password"); got != "new-pass-9" {
-		t.Fatalf("sealed password = %q", got)
-	}
-	if got := secretOf(t, fp, info.ID, 2, "Password"); got != "Hunter2-Rocks" {
-		t.Errorf("the other row changed: %q", got)
-	}
-
-	prompts = 0
-	press(t, tt, locales.DatasetsReveal())
-	settle(ta, tt)
-	if prompts != 1 || !hasText(tt, "new-pass-9") || !hasText(tt, "Hunter2-Rocks") {
-		t.Fatalf("Reveal after an edit asked %d times: %q", prompts, tt.Texts())
-	}
-	press(t, tt, locales.DatasetsHide())
-	settle(ta, tt)
-	if hasText(tt, "new-pass-9") || ta.ds.revealed() {
-		t.Errorf("Hide left the secret: %q", tt.Texts())
-	}
-}
-
-// Revealed cells close with the dataset: when another is chosen, when the
-// page is left and when it is deleted, the last one too.
-func TestDatasetRevealedClosesWithTheDataset(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	accounts := saveDataset(t, fp, "Accounts", accountsCSV)
-	stores := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\n")
-	ta.ds.read = time.Time{}
-	settle(ta, tt)
-	reveal := func() {
-		t.Helper()
-		ta.chooseDataset(accounts.ID)
-		tt.Frame()
-		press(t, tt, locales.DatasetsReveal())
-		settle(ta, tt)
-		if !ta.ds.revealed() {
-			t.Fatalf("not revealed: %q", tt.Texts())
-		}
-	}
-
-	reveal()
-	ta.chooseDataset(stores.ID)
-	if ta.ds.revealed() {
-		t.Error("another dataset was chosen, and the secrets stay open")
-	}
-
-	reveal()
-	ta.page = pageActivity
-	tt.Frame()
-	if ta.ds.revealed() {
-		t.Error("the page was left, and the secrets stay open")
-	}
-
-	ta.page = pageDatasets
-	if err := fp.datasets.Delete(stores.ID); err != nil {
-		t.Fatal(err)
-	}
-	ta.ds.read = time.Time{}
-	reveal()
-	press(t, tt, locales.SettingsDelete())
-	tt.Key(0, mg.KeyEnter)
-	settle(ta, tt)
-	if list, _ := fp.datasets.List(); len(list) != 0 {
-		t.Fatalf("not deleted: %v", list)
-	}
-	if ta.ds.revealed() || ta.ds.table.ID != "" {
-		t.Error("the last dataset was deleted, and its secrets stay open")
-	}
-}
-
-// A person who cancels the prompt reveals nothing, and is told nothing: no
-// toast, no red label, in Reveal, in a new row and in a secret cell.
-func TestDatasetCancelledPromptIsSilent(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	info := saveDataset(t, fp, "Accounts", accountsCSV)
-	ta.ds.read = time.Time{}
-	settle(ta, tt)
-	fp.keys.Confirm = func(string) error { return secret.ErrCancelled }
-
-	press(t, tt, locales.DatasetsReveal())
-	waitPrompt(ta)
-	if hasText(tt, "Hunter2-Rocks") || ta.ds.revealed() || len(ta.toasts) != 0 {
-		t.Errorf("cancelled, yet revealed (%v) or toasted (%q): %q", ta.ds.revealed(), ta.toasts, tt.Texts())
-	}
-
-	press(t, tt, locales.DatasetsAddRow())
-	waitPrompt(ta)
-	if len(ta.toasts) != 0 {
-		t.Errorf("a cancelled prompt of a row toasted: %q", ta.toasts)
-	}
-	press(t, tt, locales.DatasetsSecretCell("Password", 1))
-	typeIn(t, tt, "Password", "new-pass-9")
-	press(t, tt, locales.SettingsSave())
-	waitPrompt(ta)
-	if len(ta.toasts) != 0 || ta.ds.secret.err != "" || ta.ds.held != nil {
-		t.Errorf("a cancelled prompt said something: toasts %q, sheet %q", ta.toasts, ta.ds.secret.err)
-	}
-	fp.keys.Confirm = nil
-	if got := secretOf(t, fp, info.ID, 1, "Password"); got != "Tr0ub4dor&3" {
-		t.Errorf("a cancelled edit changed the cell: %q", got)
-	}
-}
-
-// A secret is at least four characters, which the sheet says in red.
-func TestDatasetSecretTooShort(t *testing.T) {
-	ta, fp, tt := newDatasetsApp(t)
-	info := saveDataset(t, fp, "Accounts", accountsCSV)
-	ta.ds.read = time.Time{}
-	settle(ta, tt)
-	press(t, tt, locales.DatasetsSecretCell("Password", 1))
-	typeIn(t, tt, "Password", "abc")
-	press(t, tt, locales.SettingsSave())
-	settle(ta, tt)
-	if !hasText(tt, locales.DatasetsErrSecretShort(dataset.MinSecret)) {
-		t.Fatalf("no reason: %q", tt.Texts())
-	}
-	if got := secretOf(t, fp, info.ID, 1, "Password"); got != "Tr0ub4dor&3" {
-		t.Errorf("a refused secret changed the cell: %q", got)
 	}
 }
 
@@ -703,15 +405,12 @@ func TestDatasetStructureEdits(t *testing.T) {
 	tt.Frame()
 
 	press(t, tt, locales.DatasetsColumnMenu("Town"))
-	if err := tt.ChooseMenuItem(locales.DatasetsKindSecret()); err != nil {
+	if err := tt.ChooseMenuItem(locales.DatasetsKindBool()); err != nil {
 		t.Fatal(err)
 	}
 	settle(ta, tt)
-	if got := get(); got.Columns[1].Kind != dataset.KindSecret || got.Cells[0][1] != dataset.Filled {
-		t.Fatalf("Secret: %+v %q", got.Columns, got.Cells)
-	}
-	if got := secretOf(t, fp, info.ID, 1, "Town"); got != "Qingdao" {
-		t.Errorf("the column's text went into the seal as %q", got)
+	if got := get(); got.Columns[1].Kind != dataset.KindText || got.Cells[0][1] != "Qingdao" {
+		t.Fatalf("a kind the cells do not take: %+v %q", got.Columns, got.Cells)
 	}
 
 	press(t, tt, locales.DatasetsRename())
@@ -742,7 +441,7 @@ func TestDatasetEditsAreKeptInOrder(t *testing.T) {
 	}
 }
 
-// Delete asks first; export writes a CSV without the secret columns.
+// Delete asks first; export writes a CSV of every column.
 func TestDatasetExportAndDelete(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	info := saveDataset(t, fp, "Accounts", accountsCSV)
@@ -753,13 +452,10 @@ func TestDatasetExportAndDelete(t *testing.T) {
 	press(t, tt, locales.DatasetsExport())
 	settle(ta, tt)
 	data, err := os.ReadFile(filepath.Join(dir, "Accounts.csv"))
-	if err != nil || strings.Contains(string(data), "Tr0ub4dor") || strings.Contains(string(data), "Password") || !strings.Contains(string(data), "East") {
+	if err != nil || !strings.Contains(string(data), "Tr0ub4dor") || !strings.Contains(string(data), "Password") || !strings.Contains(string(data), "East") {
 		t.Fatalf("export (%v): %q", err, data)
 	}
 
-	if len(fp.keys.withPrefix(secret.DatasetKeyAccount(info.ID))) == 0 {
-		t.Fatal("no key was kept for the secret cells")
-	}
 	press(t, tt, locales.SettingsDelete())
 	if _, err := fp.datasets.Get(info.ID); err != nil {
 		t.Fatal("deleted before the answer")
@@ -769,7 +465,7 @@ func TestDatasetExportAndDelete(t *testing.T) {
 	if _, err := fp.datasets.Get(info.ID); err == nil {
 		t.Fatal("not deleted")
 	}
-	if left := fp.keys.withPrefix(secret.DatasetKeyAccount(info.ID)); len(left) != 0 {
-		t.Errorf("keys of the secrets stayed in the keychain: %q", left)
+	if ta.ds.table.ID != "" {
+		t.Error("the grid still shows the deleted dataset")
 	}
 }

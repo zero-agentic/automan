@@ -173,7 +173,6 @@ type Runner struct {
 	jobs map[string]*jobRun
 
 	sweepMu sync.Mutex // one sweep at a time (resume.go)
-	unwatch func()     // stops the calls of Datasets.OnChange
 }
 
 // New returns a Runner.
@@ -197,7 +196,7 @@ func New(o Options) *Runner {
 		o.GrantLife = defaultGrantLife
 	}
 	if o.Datasets == nil {
-		o.Datasets = dataset.Open("", nil)
+		o.Datasets = dataset.Open("")
 	}
 	if o.Templates == nil {
 		o.Templates, _ = OpenTemplates("")
@@ -210,7 +209,6 @@ func New(o Options) *Runner {
 	if o.Phones != nil {
 		o.Phones.SetJobs(jobGrants{r})
 	}
-	r.unwatch = o.Datasets.OnChange(r.datasetChanged)
 	if (o.TranscriptDir != "" || o.JobsDir != "") && o.Tasks != nil {
 		r.wg.Add(1)
 		go r.sweeping()
@@ -315,7 +313,6 @@ func (r *Runner) Close() {
 	r.mu.Unlock()
 	r.cancel()
 	r.wg.Wait()
-	r.unwatch()
 	r.endGrants()
 	if r.opt.Phones != nil {
 		r.opt.Phones.SetJobs(nil)

@@ -220,7 +220,7 @@ Content-Type: application/json
       ],
       "reasoning_content": "Mine now."
     },
-    {"role": "tool", "content": "settled\nThe task ended here.", "tool_call_id": "call_3"},
+    {"role": "tool", "content": "settled\nThe task ends with this outcome.", "tool_call_id": "call_3"},
     {
       "role": "user",
       "content": "The task had ended. The person has continued it with the me…<947 bytes, sha256 9659872de2ae>"

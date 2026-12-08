@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"time"
 
@@ -26,9 +27,9 @@ func forbidden(name string) bool {
 // against Config.MaxTime.
 var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": true}
 
-// finishNotRun is the answer to a finish call that never ran, because a
-// call before it ended the task: it ended here.
-const finishNotRun = "settled\nThe task ended here."
+// finishText is the answer to a finish call: the outcome it gave ends the
+// task unless something follows it.
+const finishText = "settled\nThe task ends with this outcome."
 
 // finished is what the model's finish call said: how the task ended.
 type finished struct {
@@ -36,95 +37,94 @@ type finished struct {
 	summary string
 }
 
-// tools makes the agent's tools of specs: the phone's over the stretch's
-// MCP session, remember, skill and finish. Every one is Sequential: the
-// calls of a turn run in the model's order, so that a suggestion or a finish
-// after a tap sees what the tap did, and finish ends the task before the
-// calls after it.
-func (s *stretch) tools(specs []ai.Tool) []agent.Tool {
-	out := make([]agent.Tool, len(specs))
-	for i, spec := range specs {
-		switch spec.Name {
-		case finishName:
-			// Not a step, and the last word of the task.
-			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, NotRun: finishNotRun, Run: s.finish}
-		case rememberName:
-			// Not a step: it changes nothing on the phone.
-			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, Run: s.remember}
-		case skillName:
-			// Not a step either: it only reads.
-			out[i] = agent.Tool{Spec: spec, Sequential: true, Free: true, Run: s.skill}
-		default:
-			out[i] = agent.Tool{Spec: spec, Sequential: true, Run: s.phone}
-		}
+// phone calls the phone's tool name.
+func (s *stretch) phone(name string) func(context.Context, map[string]any) (agent.AgentToolResult, error) {
+	return func(ctx context.Context, args map[string]any) (agent.AgentToolResult, error) {
+		res := s.ru.call(ctx, s.cs, name, args)
+		r := agent.TextResult(res.text, res.images...)
+		r.IsError, r.Details = res.isError, res
+		return r, nil
 	}
-	return out
-}
-
-// phone calls a tool of the phone.
-func (s *stretch) phone(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
-	res := s.ru.call(ctx, s.cs, c.Name, c.Arguments)
-	return agent.Result{Text: res.text, Images: res.images, IsError: res.isError, Waited: res.waited,
-		// The person stopped the task: nothing more is done.
-		Terminate: res.status == "stopped", Details: res}, nil
 }
 
 // remember suggests a note.
-func (s *stretch) remember(_ context.Context, c ai.ToolCall) (agent.Result, error) {
-	r := s.ru.remember(c)
-	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+func (s *stretch) remember(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
+	return answerOf(s.ru.remember(args)), nil
 }
 
 // skill reads a skill.
-func (s *stretch) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) {
-	r := s.ru.skill(c)
-	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+func (s *stretch) skill(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
+	return answerOf(s.ru.skill(args)), nil
 }
 
-// finish ends the task with the model's own outcome and summary.
-func (s *stretch) finish(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
+// finishDetails are what a finish call said: the task's outcome, its
+// summary, whether a schedule's condition was met, and a row's values. The
+// finish extension settles them when the Run ends.
+type finishDetails struct {
+	Outcome runtime.End
+	Summary string
+	Met     *bool
+	Values  map[string]Value
+}
+
+// finish gives the model's own outcome and summary, which settle the task
+// if it stands when the Run ends.
+func (s *stretch) finish(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	ru := s.ru
-	outcome, _ := c.Arguments["outcome"].(string)
-	summary, _ := c.Arguments["summary"].(string)
-	summary = ru.scrub(strings.TrimSpace(summary))
-	end := runtime.Failed
+	outcome, _ := args["outcome"].(string)
+	summary, _ := args["summary"].(string)
+	d := finishDetails{Outcome: runtime.Failed, Summary: strings.TrimSpace(summary)}
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
-		end = runtime.Done
+		d.Outcome = runtime.Done
 	}
-	values, why := ru.outputs(c.Arguments)
+	values, why := ru.outputs(args)
 	if why != "" {
-		return agent.Result{Text: "error: invalid_argument\n" + why, IsError: true}, nil
+		return answerOf("error: invalid_argument\n" + why), nil
 	}
-	if values != nil {
-		ru.update(func(st *runtime.Status[taskState]) { st.App.Values = values })
-	}
+	d.Values = values
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
-		met, _ := c.Arguments[conditionMet].(bool)
-		ru.update(func(st *runtime.Status[taskState]) { st.Met = &met })
+		met, _ := args[conditionMet].(bool)
+		d.Met = &met
+	}
+	res := agent.TextResult(finishText)
+	res.Details, res.Terminate = d, true
+	return res, nil
+}
+
+// settle ends the task as the finish that stands said: its values and
+// whether the condition was met, and the app's data cleared after a row.
+// The phone is released when the session settles (phoneExtension).
+func (s *stretch) settle(ctx context.Context, d finishDetails) {
+	ru := s.ru
+	if d.Values != nil {
+		ru.update(func(st *runtime.Status[taskState]) { st.App.Values = d.Values })
+	}
+	if d.Met != nil {
+		ru.update(func(st *runtime.Status[taskState]) { st.Met = d.Met })
 	}
 	if ctx.Err() == nil {
 		ru.clearAfter(s.cs)
 	}
-	res := ru.call(ctx, s.cs, "phone_release", map[string]any{"outcome": string(end), "summary": summary})
-	if ctx.Err() == nil && res.status != "stopped" {
-		s.finished = &finished{end: end, summary: summary}
-	}
-	return agent.Result{Terminate: true}, nil
+	s.finished = &finished{end: d.Outcome, summary: d.Summary}
 }
 
-// after adds what follows a result that shows an app: its guide, and the
-// person's notes about it, each once a task. They are Automan's own text
-// after the results, not a tool's result, so they stay when old results
-// are cleared.
-func (s *stretch) after(_ context.Context, c ai.ToolCall, r *agent.Result) []agent.Message {
-	// What a skill says is not the screen.
-	if c.Name == rememberName || c.Name == skillName {
-		return nil
+// release lets go of the phone with the settled outcome. A task the person
+// stopped meanwhile ends as stopped; one a limit ended after the finish
+// that stood ends as the finish said.
+func (s *stretch) release(ctx context.Context) {
+	f := s.finished
+	if f == nil {
+		return
 	}
-	if g := s.ru.guideFor(r.Text); g != "" {
-		return []agent.Message{{Kind: kindGuide, Message: ai.UserText(g)}}
+	if _, limited := errors.AsType[runtime.EndCause](context.Cause(ctx)); ctx.Err() != nil && !limited {
+		s.finished = nil
+		return
 	}
-	return nil
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if res := s.ru.call(cctx, s.cs, "phone_release", map[string]any{"outcome": string(f.end), "summary": f.summary}); res.status == "stopped" {
+		s.finished = nil
+	}
 }
 
 // phoneResult is a tool's result as the model gets it, with its status.

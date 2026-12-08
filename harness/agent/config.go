@@ -11,14 +11,12 @@ import (
 // what the agent is for goes through it.
 type Config struct {
 	// Model, System and Tools are what every request carries (the model,
-	// ai.Context.SystemPrompt and Tools: the Spec of each Tool, in order).
-	// Model also decides how old results are cleared (ai.ClearOld) and
-	// whether Limits.Cost is dollars or tokens. It is the model the agent
-	// starts with: Agent.SetModel changes it.
+	// ai.Context.SystemPrompt and Tools: the ai.Tool of each, in order).
+	// Model also decides how old results are cleared (ai.ClearOld). It is
+	// the model the agent starts with: Agent.SetModel changes it.
 	Model  ai.Model
 	System string
-	Tools  []Tool
-	Limits Limits
+	Tools  []AgentTool
 	// Session is ai.Options.SessionID.
 	Session string
 	// Thinking is the thinking level the agent starts with
@@ -57,39 +55,94 @@ type Config struct {
 	// must not keep or change parts. Nil joins the Text of the parts with a
 	// blank line and adds their Images.
 	Compose func(parts []Message) ai.UserMessage
-	// AfterTool runs after a call that ran to its end and whose result the
-	// loop keeps: not for a call with bad arguments or an unknown tool, nor
-	// for one whose result is discarded (Terminate, or the context done).
-	// It may change *r, which is what is then added and sent, and returns
-	// messages (KindCustom when they name no kind) for the model's next send: they are
-	// added to the log after the turn's last result, and are not sent until
-	// the next send; if the Run ends first they wait for the next Run. Nil
-	// is none.
-	AfterTool func(ctx context.Context, c ai.ToolCall, r *Result) []Message
-	// BeforeSend runs as each send is composed, and returns messages
-	// (KindCustom when they name no kind) that join it: they are added to
-	// the log after the unsent tail, and are the send's parts after it and
-	// before the messages of Steer. Nil is none.
-	BeforeSend func(ctx context.Context) []Message
-	// FinishTurn runs when the model's turn has no calls and nothing waits
-	// in Steer. See Run, step 8. Nil is Decision{}.
-	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) Decision
+
+	// ToolExecution is how the calls of a turn run; empty is Parallel.
+	ToolExecution ExecutionMode
+	// SteeringMode and FollowUpMode are how the queues give their
+	// messages; empty is OneAtATime.
+	SteeringMode QueueMode
+	FollowUpMode QueueMode
+	// BeforeToolCall runs before a call, with its validated arguments, and
+	// may block it. An error blocks it with the error's text.
+	BeforeToolCall func(ctx context.Context, c BeforeToolCallContext) (*BeforeToolCallResult, error)
+	// AfterToolCall runs after a call ran, before ToolExecutionEnd, and may change its
+	// result. An error makes the result an error with the error's text.
+	AfterToolCall func(ctx context.Context, c AfterToolCallContext) (*AfterToolCallResult, error)
+	// FinishTurn runs after the model's answer and its results, before the
+	// queues are polled, also when the calls ended the Run. ActionEnd ends
+	// the Run (Idle); ActionContinue makes sure one more request goes, even
+	// with no calls and nothing queued.
+	FinishTurn func(ctx context.Context, t AgentTurnContext) *AgentTurnDecision
+	// PrepareRequest runs before every request, the first included, once
+	// the send is composed; what it returns replaces the context, the model
+	// and the thinking level for this request and the later ones. An error
+	// ends the Run (Failed).
+	PrepareRequest func(ctx context.Context, r PrepareRequestContext) (*AgentRequestUpdate, error)
+	// PrepareNextTurn runs after a turn when the loop goes on, before the
+	// next one; its Messages are added (MessageAdded) and sent with the next
+	// request. An error ends the Run (Failed).
+	PrepareNextTurn func(ctx context.Context, t AgentTurnContext) (*AgentLoopTurnUpdate, error)
+	// TransformContext changes the messages of each request, after
+	// ai.ClearOld; it must not change its argument. Nil sends them as they
+	// are.
+	TransformContext func(ctx context.Context, messages []ai.Message) []ai.Message
+
 	// Compact may compact the conversation: before each request
 	// (CompactThreshold), and once after a request the model could not
 	// read for its length (CompactOverflow), which then goes again. It
-	// returns the compaction to apply (ApplyCompaction), nil for none. A
-	// Compaction returned with an error is not applied, but its Usage
-	// counts against Limits.Cost as an applied one's does. Before a
-	// request an error is passed over, unless it is ai.ErrOverflow, which
-	// ends the Run Failed. Nil never compacts.
+	// returns the compaction to apply (ApplyCompaction), nil for none.
+	// Before a request an error is passed over, unless it is
+	// ai.ErrOverflow, which ends the Run Failed. Nil never compacts.
 	Compact func(ctx context.Context, r CompactRequest) (*Compaction, error)
 }
 
-// Decision is what FinishTurn says to do after a turn without calls.
-type Decision struct {
-	// FollowUp are added to the log (MessageAdded) and sent with the next
-	// request, as the parts of its user message, after the unsent tail.
-	FollowUp []Message
-	// Stop ends the Run with Idle. It wins over FollowUp.
-	Stop bool
+// TurnAction is what FinishTurn decides.
+type TurnAction string
+
+const (
+	// ActionEnd ends the Run without polling the queues.
+	ActionEnd TurnAction = "end"
+	// ActionContinue makes sure one more request goes.
+	ActionContinue TurnAction = "continue"
+)
+
+// AgentTurnDecision is FinishTurn's answer; nil keeps the loop's own
+// course.
+type AgentTurnDecision struct{ Action TurnAction }
+
+// AgentTurnContext is a turn that ended: the model's answer and its
+// results.
+type AgentTurnContext struct {
+	Message     ai.AssistantMessage
+	ToolResults []ai.ToolResultMessage
+	// Context is the context after the answer and its results.
+	Context AgentContext
+	// NewMessages are the messages this Run added to the log.
+	NewMessages []Message
+}
+
+// PrepareRequestContext is what PrepareRequest is told of the request to
+// make.
+type PrepareRequestContext struct {
+	Context       AgentContext
+	Model         ai.Model
+	ThinkingLevel ai.ThinkingLevel
+}
+
+// AgentRequestUpdate replaces what is set of the request about to go:
+// Context's system prompt and tools for the rest of the Run, its Messages
+// for this request.
+type AgentRequestUpdate struct {
+	Context       *AgentContext
+	Model         *ai.Model
+	ThinkingLevel *ai.ThinkingLevel
+}
+
+// AgentLoopTurnUpdate is AgentRequestUpdate for the next turn, with
+// messages to add before its request.
+type AgentLoopTurnUpdate struct {
+	Context       *AgentContext
+	Messages      []Message
+	Model         *ai.Model
+	ThinkingLevel *ai.ThinkingLevel
 }

@@ -3,7 +3,6 @@ package ui
 import (
 	"errors"
 	"slices"
-	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -115,10 +114,6 @@ func TestSendSpec(t *testing.T) {
 		t.Errorf("last result: %+v", s.Source)
 	}
 
-	f = sendForm{text: "x", dist: operator.DistRows, data: dataTable, table: table, looks: []string{"Phone"}}
-	if _, err := f.spec(one, "", nil); !errors.Is(err, errSecretAsk) {
-		t.Errorf("a pasted secret column: %v", err)
-	}
 	f = sendForm{text: "x", total: "a lot"}
 	if _, err := f.spec(one, "", nil); !errors.Is(err, operator.ErrLimits) {
 		t.Errorf("a total that is no number: %v", err)
@@ -187,40 +182,16 @@ func TestSendTaskJob(t *testing.T) {
 	}
 }
 
-// A pasted column that looks secret holds the task until the person keeps
-// it as text, or makes it secret: then the data is a dataset.
-func TestSendPastedSecret(t *testing.T) {
+// Pasted rows go to the task as they are, every column a variable.
+func TestSendPastedRows(t *testing.T) {
 	ta, fp, tt := sendApp(t)
 	ta.openSend()
-	ta.compose.text = "Sign in as {{Email}}"
+	ta.compose.text = "Sign in as {{Email}} with {{Password}}"
 	ta.compose.paste.text = "Email,Password\nli.na@corp-test.com,Tr0ub4dor&3\n"
 	ta.readPaste()
 	tt.Frame()
-	if ta.compose.dist != operator.DistRows || !hasText(tt, locales.SendLooksSecret("Password")) {
-		t.Fatalf("no question on the secret column: %q", tt.Texts())
-	}
-	press(t, tt, locales.AskStart())
-	if !hasText(tt, locales.SendErrSecret()) || len(fp.jobs) != 0 {
-		t.Fatalf("started with a secret column unanswered: %q", tt.Texts())
-	}
-
-	press(t, tt, locales.SendMakeSecret())
-	settle(ta, tt)
-	list, _ := fp.datasets.List()
-	if ta.compose.data != dataSet || len(list) != 1 {
-		t.Fatalf("data %d, datasets %+v", ta.compose.data, list)
-	}
-	info := list[0]
-	if i := slices.IndexFunc(info.Columns, func(c dataset.Column) bool { return c.Name == "Password" }); i < 0 || info.Columns[i].Kind != dataset.KindSecret {
-		t.Errorf("columns: %+v", info.Columns)
-	}
-
-	ta.compose.paste.text = "Email,Password\nli.na@corp-test.com,Tr0ub4dor&3\n"
-	ta.readPaste()
-	tt.Frame()
-	press(t, tt, locales.SendKeepText())
-	if hasText(tt, locales.SendLooksSecret("Password")) {
-		t.Fatalf("the question stays: %q", tt.Texts())
+	if ta.compose.dist != operator.DistRows || !slices.Equal(ta.compose.columns(), []string{"Email", "Password"}) {
+		t.Fatalf("split %q, columns %q", ta.compose.dist, ta.compose.columns())
 	}
 	press(t, tt, locales.AskStart())
 	settle(ta, tt)
@@ -265,28 +236,5 @@ func TestSendTemplateKeepsItsPhones(t *testing.T) {
 	tt.Frame()
 	if got := ta.target(); !slices.Equal(got.Phones, []string{"away-phone"}) {
 		t.Errorf("target %+v", got)
-	}
-}
-
-// Make secret keeps the data under a name no dataset has, and a value too
-// short to be a secret is refused.
-func TestSendMakeSecretNames(t *testing.T) {
-	ta, fp, tt := sendApp(t)
-	for range 2 {
-		ta.openSend()
-		ta.compose.paste.text = "Email,Password\nli.na@corp-test.com,Tr0ub4dor&3\n"
-		ta.readPaste()
-		ta.makeSecret()
-		settle(ta, tt)
-	}
-	list, _ := fp.datasets.List()
-	if len(list) != 2 || strings.EqualFold(list[0].Name, list[1].Name) {
-		t.Fatalf("datasets %+v", list)
-	}
-	ta.compose.paste.text = "Email,PIN\nli.na@corp-test.com,12\n"
-	ta.readPaste()
-	ta.makeSecret()
-	if ta.compose.err != locales.DatasetsErrSecretShort(dataset.MinSecret) {
-		t.Errorf("a short secret: %q", ta.compose.err)
 	}
 }

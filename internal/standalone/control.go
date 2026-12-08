@@ -37,8 +37,9 @@ import (
 //	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; ai.CheckResult)
 //	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
 //	{"cmd":"steer","text":"...","screen":true,"images":[...]} → {"ok":true,"id":"m1"}  (Steer: to the running task; screen and images optional)
-//	{"cmd":"steer","id":"m1","text":"..."}              → {"ok":true}  (EditMessage; empty text withdraws)
-//	{"cmd":"withdraw","id":"m1"}                        → {"ok":true}  (Withdraw)
+//	{"cmd":"steer","deliver_as":"follow_up",...}       → {"ok":true,"id":"m1"}  (FollowUp: when the agent would stop)
+//	{"cmd":"clear_queue"}                               → {"ok":true,"messages":[...]}  (ClearQueue: the person's queued messages, for the box)
+//	{"cmd":"take_returned"}                             → {"ok":true,"messages":[...]}  (TakeReturned: those a stopped task gave back)
 //	{"cmd":"continue","text":"...","key":"...","screen":true,"images":[...]} → {"ok":true}  (Continue the task that ended; screen and images optional)
 //	{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."} → {"ok":true}  (SetModel)
 //	{"cmd":"thinking","level":"high"}                   → {"ok":true}  (SetThinking)
@@ -50,10 +51,12 @@ import (
 //	{"cmd":"keep","index":0} / {"cmd":"drop","index":0} → {"ok":true}  (AgentState.Suggested)
 //	{"cmd":"schedule_…"} / {"cmd":"notice_seen"}        → the scheduled tasks (schedules.go)
 //
-// A message waits in the state's agent.pending until the model reads it;
-// steer with its id or withdraw then fail with the code read. Once a task
-// ended, agent.continuable says continue may go on with it; text may be
-// empty when messages wait. model and thinking change the task's model and
+// A message waits in the state's agent.steering or agent.follow_up until
+// the model reads it; clear_queue takes the person's back into the box
+// (Taken, steering first), as pi's editor does with Alt+Up. A task that
+// stops gives the person's back (agent.returned) for take_returned, and
+// keeps none queued. Once a task ended, agent.continuable says continue
+// may go on with it, with text. model and thinking change the task's model and
 // level, and task_mode its permission mode, while it runs, or once it
 // ended and before continue (agent.continuable); else they fail with the
 // code cannot_continue. start takes the conversation's mode as "mode", ""
@@ -88,9 +91,11 @@ type request struct {
 	Limit  int    `json:"limit"`
 	// steer and continue: the person's message to the agent; the
 	// notes' commands: a note's words. keep and drop: which suggestion
-	// they answer.
-	Text  string `json:"text"`
-	Index int    `json:"index"`
+	// they answer. DeliverAs is steer's queue, DeliverSteer (the default)
+	// or DeliverFollowUp.
+	Text      string `json:"text"`
+	Index     int    `json:"index"`
+	DeliverAs string `json:"deliver_as"`
 	// shell (display.go): what to do, Wireless debugging's port and the
 	// pairing code.
 	Op   string `json:"op"`
@@ -121,9 +126,11 @@ type reply struct {
 	Code    string     `json:"code,omitempty"`
 	State   *State     `json:"state,omitempty"`
 	History []PastTask `json:"history,omitempty"`
-	More    bool       `json:"more,omitempty"`  // older tasks follow
-	ID      string     `json:"id,omitempty"`    // steer: the new message's
-	Video   *videoInfo `json:"video,omitempty"` // video: the stream that follows
+	More    bool       `json:"more,omitempty"` // older tasks follow
+	ID      string     `json:"id,omitempty"`   // steer: the new message's
+	// Messages answers clear_queue and take_returned; an empty list is [].
+	Messages *[]Taken   `json:"messages,omitempty"`
+	Video    *videoInfo `json:"video,omitempty"` // video: the stream that follows
 	// Check is how a model answered the check command.
 	Check *ai.CheckResult `json:"check,omitempty"`
 	// Usage answers the usage command; an empty list is [].
@@ -135,6 +142,12 @@ type reply struct {
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]MemoryState `json:"memories,omitempty"`
 }
+
+// The queues of steer's deliver_as.
+const (
+	DeliverSteer    = "steer"
+	DeliverFollowUp = "follow_up"
+)
 
 // maxLine bounds a command: operator.MaxImages pictures in base64, and room
 // for the rest.
@@ -152,11 +165,9 @@ const (
 	CodeBusy     = "busy"      // a task already runs
 	CodeComputer = "computer"  // ErrComputer: Automan on a computer uses the phone
 	CodeGone     = "gone"      // ErrGone: the task is no longer in the history
-	// The person's messages to the agent (steer, withdraw, continue).
+	// The person's messages to the agent (steer, continue).
 	CodeEmpty          = "empty"           // no message
 	CodeNotRunning     = "not_running"     // no task runs to send it to
-	CodeRead           = "read"            // the model read it already: it can no longer change
-	CodeNoMessage      = "no_message"      // no such message: withdrawn already
 	CodeCannotContinue = "cannot_continue" // no task that ended can go on
 	CodeShared         = "shared"          // operator.ErrExtra: what was shared is too large or not a picture
 	CodeTooLong        = "too_long"        // operator.ErrTooLong: the model cannot read the task
@@ -191,10 +202,6 @@ func codeOf(err error) string {
 		return CodeEmpty
 	case errors.Is(err, operator.ErrNotRunning):
 		return CodeNotRunning
-	case errors.Is(err, operator.ErrRead):
-		return CodeRead
-	case errors.Is(err, operator.ErrNoMessage):
-		return CodeNoMessage
 	case errors.Is(err, operator.ErrCannotContinue):
 		return CodeCannotContinue
 	case errors.Is(err, operator.ErrTooLong):
@@ -294,17 +301,29 @@ func (c *Core) handle(r request) reply {
 	case "history":
 		return c.history(r)
 	case "steer":
-		if r.ID != "" {
-			err = c.EditMessage(r.ID, r.Text)
-			break
+		var m runtime.Message
+		switch r.DeliverAs {
+		case "", DeliverSteer:
+			m, err = c.Steer(r.Text, r.FollowUp())
+		case DeliverFollowUp:
+			m, err = c.FollowUp(r.Text, r.FollowUp())
+		default:
+			err = fmt.Errorf("unknown deliver_as %q", r.DeliverAs)
 		}
-		m, err := c.Steer(r.Text, r.FollowUp())
 		if err != nil {
 			return reply{Error: err.Error(), Code: codeOf(err)}
 		}
 		return reply{OK: true, ID: m.ID}
-	case "withdraw":
-		err = c.Withdraw(r.ID)
+	case "clear_queue":
+		ms := TakenOf(c.ClearQueue())
+		return reply{OK: true, Messages: &ms}
+	case "take_returned":
+		back, err := c.TakeReturned()
+		if err != nil {
+			return reply{Error: err.Error(), Code: codeOf(err)}
+		}
+		ms := TakenOf(back)
+		return reply{OK: true, Messages: &ms}
 	case "continue":
 		err = c.Continue(r.Text, r.Key, r.FollowUp())
 	case "model":

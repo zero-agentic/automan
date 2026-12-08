@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -110,11 +109,11 @@ func (c Config) Priced() bool { return c.LLM().Cost != nil }
 
 // TokenLimit is the cost limit in tokens, for a model whose prices Automan
 // does not know: US$1 a million.
-func (c Config) TokenLimit() int64 { return int64(c.MaxCost * agent.TokensPerDollar) }
+func (c Config) TokenLimit() int64 { return int64(c.MaxCost * runtime.TokensPerDollar) }
 
-// Limits are the limits of c as the agent takes them.
-func (c Config) Limits() agent.Limits {
-	return agent.Limits{Steps: c.MaxSteps, Time: c.MaxTime, Cost: c.MaxCost}
+// Limits are the limits of c as the limits extension takes them.
+func (c Config) Limits() runtime.Limits {
+	return runtime.Limits{Steps: c.MaxSteps, Time: c.MaxTime, Cost: c.MaxCost}
 }
 
 // Status is a conversation of Automan's own agent with the model about a
@@ -158,13 +157,16 @@ type Status struct {
 	// TaskID is the task's id in the gateway, its Activity and history,
 	// once Automan has connected to the phone for it.
 	TaskID string
-	// Pending are the messages the person sent during the task (Steer)
-	// or to continue it (Continue) that the model has not read yet,
-	// oldest first: they can still be edited or withdrawn. Automan gives
-	// them to the model with its next request, and they become steps of
-	// the task (gateway.PersonStep). A task that ends keeps the ones it
-	// did not read, for Continue to send.
-	Pending []runtime.Message
+	// Steering and FollowUp are the messages sent during the task (Steer,
+	// FollowUp) or to continue it (Continue) that the model has not read
+	// yet, oldest first: Automan gives steering with its next request and
+	// follow-ups when it would stop, and they become steps of the task
+	// (gateway.PersonStep). Returned are the person's own that the task
+	// gave back as it stopped, for the message box (TakeReturned). A task
+	// that ended keeps none queued.
+	Steering []runtime.Message
+	FollowUp []runtime.Message
+	Returned []runtime.Message
 	// Continues counts the times the task was continued.
 	Continues int
 	// Continuable says that the task ended and Continue can carry it on:
@@ -305,17 +307,13 @@ var (
 	ErrNotLoaded = errors.New("harness: the conversation is not open")
 )
 
-// Errors of Steer, Edit, Withdraw, Continue and SetModel.
+// Errors of Steer, FollowUp, Continue and SetModel.
 var (
 	// ErrEmpty: the message has no words.
 	ErrEmpty = wrapped("harness: empty message", runtime.ErrEmpty)
 	// ErrNotRunning: the conversation does not run; an ended one takes
 	// Continue.
 	ErrNotRunning = wrapped("harness: the task is not running", runtime.ErrNotRunning)
-	// ErrRead: the model has read the message, which can no longer change.
-	ErrRead = wrapped("harness: Automan has already read the message", runtime.ErrRead)
-	// ErrNoMessage: the task has no such message, or it was withdrawn.
-	ErrNoMessage = wrapped("harness: no such message", runtime.ErrNoMessage)
 	// ErrCannotContinue: the conversation cannot be carried on
 	// (Status.Continuable).
 	ErrCannotContinue = wrapped("harness: this task cannot be continued", runtime.ErrCannotContinue)
@@ -328,7 +326,7 @@ var (
 )
 
 // ownErrors are the errors above that are the runtime's in Automan's words.
-var ownErrors = []error{ErrNoModel, ErrBusy, ErrClosed, ErrEmpty, ErrNotRunning, ErrRead, ErrNoMessage, ErrCannotContinue, ErrNoKey, ErrTooLong}
+var ownErrors = []error{ErrNoModel, ErrBusy, ErrClosed, ErrEmpty, ErrNotRunning, ErrCannotContinue, ErrNoKey, ErrTooLong}
 
 // ownError is an error of the runtime's in Automan's words.
 type ownError struct {

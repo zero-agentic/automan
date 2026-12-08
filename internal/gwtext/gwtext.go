@@ -29,11 +29,10 @@ func re(s string) *regexp.Regexp { return regexp.MustCompile(s) }
 
 // An action as describe words it, in the past tense.
 var (
-	reTapLabel = re(`^(Tapped|Long-pressed) “(.*)”$`)
-	reTapAt    = re(`^(Tapped|Long-pressed) at (-?\d+),(-?\d+)$`)
-	reTapBare  = re(`^(Tapped|Long-pressed)$`)
-	// A column typed in a batch task is 🔒Column, where a text has its quotes.
-	reTyped      = re(`^Typed (?:“(.*?)”|🔒(.*?))(?: into “(.*)”)?( and submitted)?$`)
+	reTapLabel   = re(`^(Tapped|Long-pressed) “(.*)”$`)
+	reTapAt      = re(`^(Tapped|Long-pressed) at (-?\d+),(-?\d+)$`)
+	reTapBare    = re(`^(Tapped|Long-pressed)$`)
+	reTyped      = re(`^Typed “(.*?)”(?: into “(.*)”)?( and submitted)?$`)
 	reSwipeIn    = re(`^Swiped (\S+) in “(.*)”$`)
 	reSwipeFrom  = re(`^Swiped from (-?\d+),(-?\d+) to (-?\d+),(-?\d+)$`)
 	reSwipe      = re(`^Swiped (\S+)$`)
@@ -97,11 +96,7 @@ func parseAction(s string) (action, bool) {
 		return action{verb: tapVerb(m[1])}, true
 	}
 	if m := reTyped.FindStringSubmatch(s); m != nil {
-		text := m[1]
-		if m[2] != "" {
-			text = "🔒" + m[2]
-		}
-		return action{verb: "type", text: text, label: m[3], into: m[3] != "", submit: m[4] != ""}, true
+		return action{verb: "type", text: m[1], label: m[2], into: m[2] != "", submit: m[3] != ""}, true
 	}
 	if m := reSwipeIn.FindStringSubmatch(s); m != nil {
 		return action{verb: "swipe", dir: m[1], label: m[2], into: true}, true
@@ -295,13 +290,13 @@ func (a action) done() string {
 	case "type":
 		switch {
 		case a.into && a.submit:
-			return bareColumn(a, locales.GwDidTypeIntoSubmit(a.text, a.label))
+			return locales.GwDidTypeIntoSubmit(a.text, a.label)
 		case a.into:
-			return bareColumn(a, locales.GwDidTypeInto(a.text, a.label))
+			return locales.GwDidTypeInto(a.text, a.label)
 		case a.submit:
-			return bareColumn(a, locales.GwDidTypeSubmit(a.text))
+			return locales.GwDidTypeSubmit(a.text)
 		}
-		return bareColumn(a, locales.GwDidType(a.text))
+		return locales.GwDidType(a.text)
 	case "swipe":
 		if a.into {
 			return locales.GwDidSwipeIn(dirName(a.dir), a.label)
@@ -369,13 +364,13 @@ func (a action) ask() string {
 	case "type":
 		switch {
 		case a.into && a.submit:
-			return bareColumn(a, locales.GwDoTypeIntoSubmit(a.text, a.label))
+			return locales.GwDoTypeIntoSubmit(a.text, a.label)
 		case a.into:
-			return bareColumn(a, locales.GwDoTypeInto(a.text, a.label))
+			return locales.GwDoTypeInto(a.text, a.label)
 		case a.submit:
-			return bareColumn(a, locales.GwDoTypeSubmit(a.text))
+			return locales.GwDoTypeSubmit(a.text)
 		}
-		return bareColumn(a, locales.GwDoType(a.text))
+		return locales.GwDoType(a.text)
 	case "swipe":
 		if a.into {
 			return locales.GwDoSwipeIn(dirName(a.dir), a.label)
@@ -918,16 +913,6 @@ var askedVerbs = map[string]string{
 	"Zoom": "Zoomed", "Turn": "Turned", "Drag": "Dragged", "Press": "Pressed",
 }
 
-// bareColumn takes the quotes off a column a batch task types: "🔒Password"
-// names a column and is not text typed, so the language's quotes around it
-// say what it is not.
-func bareColumn(a action, said string) string {
-	if !strings.HasPrefix(a.text, "🔒") {
-		return said
-	}
-	return strings.Replace(said, "“"+a.text+"”", a.text, 1)
-}
-
 // parseQuestion reads an action as an approval's title asks for it,
 // without the question mark: in the imperative ("Tap at 540,1200", "Type
 // “hi” and submit"), which it turns into describe's past tense for
@@ -937,8 +922,6 @@ func parseQuestion(s string) (action, bool) {
 	if past, ok := askedVerbs[verb]; ok {
 		if typed, ok := strings.CutSuffix(rest, "” and submit"); ok && verb == "Type" {
 			rest = typed + "” and submitted"
-		} else if typed, ok := strings.CutSuffix(rest, " and submit"); ok && verb == "Type" && strings.HasPrefix(rest, "🔒") {
-			rest = typed + " and submitted"
 		}
 		s = strings.TrimSuffix(past+" "+rest, " ")
 	}

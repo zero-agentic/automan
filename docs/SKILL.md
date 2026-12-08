@@ -147,7 +147,7 @@ For a simple task where only the outcome matters (set an alarm, look something u
 - Write `task` as you would for a person: what to do, and what to report back. Automan's agent sees only those words and the screen.
 - Call `phone_task_wait` again while it returns `running`. `waiting_for_person` means it waits for an approval or a handoff that only the person can answer: wait, or tell them. You cannot approve anything for it.
 - The task works as you: your first connection asks the person, and your access and their rules apply. `stopped` means the person stopped it; do not start it again unless they ask. `phone_task_cancel` ends it.
-- To correct it or ask for more, `phone_task_steer { task_id, message }`: a running task reads it before its next step, an ended one carries on with it. Not after the person stopped it.
+- To correct it or ask for more, `phone_task_steer { task_id, message }`: a running task reads it before its next step (with `deliver_as: "follow_up"`, once it would stop), an ended one carries on with it. Not after the person stopped it.
 - Release a phone you hold before you hand Automan a task there. `phone_task_list` lists your tasks from the last day; you see only your own.
 - It works only while Automan's window is open and Ask Automan is on with a model and key; otherwise the call returns `unsupported` and you drive the phone with the tools above.
 

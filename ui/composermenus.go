@@ -122,9 +122,10 @@ func overButton(c *mg.Context, panel, anchor mg.Element, w float32) mg.Element {
 
 // The widths of the box's menus.
 const (
-	attachMenuW = 240
-	skillsMenuW = 320
-	modelMenuW  = 300
+	attachMenuW   = 240
+	skillsMenuW   = 320
+	modelMenuW    = 300
+	whenDoneMenuW = 220
 )
 
 // menuFoot is the foot of a menu of the box: a line over its rows.
@@ -205,7 +206,7 @@ func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disab
 // closeMenus closes the box's menus, and returns the state that toggles
 // the one that was open, for its button.
 func (st *askState) closeMenus(open bool) bool {
-	st.model, st.reason, st.mode, st.skills, st.attach, st.meter = false, false, false, false, false, false
+	st.model, st.reason, st.mode, st.skills, st.attach, st.meter, st.whenDone = false, false, false, false, false, false, false
 	return !open
 }
 

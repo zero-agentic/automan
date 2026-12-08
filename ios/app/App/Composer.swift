@@ -28,15 +28,13 @@ struct MessageBox: View {
     @State private var beforeVoice = ""
 
     private var agent: AgentState? { mode == .start ? nil : m.state?.agent }
-    private var pending: Int { agent?.pending?.count ?? 0 }
     private var can: Bool {
-        !sending && mode.canSend(text: text, x, pending: pending, computer: m.state?.computer != nil)
+        !sending && mode.canSend(text: text, x, computer: m.state?.computer != nil)
     }
 
     /// Nothing to send: the mic takes Send's place.
     private var empty: Bool {
         text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && x.isEmpty && x.loading == 0
-            && (mode != .continue || pending == 0)
     }
 
     var body: some View {
@@ -137,7 +135,8 @@ struct MessageBox: View {
             if dictation.listening || (mode != .send && empty && !sending && Dictation.available) {
                 micButton.fixedSize()
             } else {
-                SendButton(mode: mode, can: can, action: send).fixedSize()
+                SendButton(mode: mode, can: can) { send() }.fixedSize()
+                if mode == .send && can { whenDoneButton.fixedSize() }
             }
         }
     }
@@ -228,9 +227,23 @@ struct MessageBox: View {
         .accessibilityLabel(dictation.listening ? Text("Stop listening") : Text("Speak"))
     }
 
+    /// Send's menu while the task runs (ui/composer.go, whenDoneButton):
+    /// Send when done queues the message until the agent would stop.
+    private var whenDoneButton: some View {
+        Menu {
+            Button { send(whenDone: true) } label: { Label("Send when done", systemImage: "clock") }
+        } label: {
+            Image(systemName: "chevron.down").font(.system(size: 10, weight: .semibold))
+        }
+        .menuStyle(.button)
+        .buttonStyle(ToolStyle(width: 18))
+        .accessibilityLabel(Text("More ways to send"))
+    }
+
     // MARK: Sending
 
-    private func send() {
+    /// Sends what the box holds; while the task runs, now or when done.
+    private func send(whenDone: Bool = false) {
         guard can else { return }
         dictation.stop()
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -257,8 +270,8 @@ struct MessageBox: View {
                     problem = why
                 }
             case .send:
-                switch await m.steer(t, x) {
-                case .ok, .read, .gone:
+                switch await m.steer(t, x, whenDone: whenDone) {
+                case .ok:
                     break
                 case .ended:
                     // The task ended meanwhile: the text waits for Continue.
@@ -315,12 +328,13 @@ struct BoxButtonLook: ViewModifier {
 /// An icon button of the box's toolbar, 28 by 30. Its symbol is 14 pt: an SF
 /// Symbol fills more of its size than the desktop's 16 pt icons.
 struct ToolStyle: ButtonStyle {
+    var width: CGFloat = 28
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14))
-            .frame(width: 28, height: 30)
+            .frame(width: width, height: 30)
             .modifier(BoxButtonLook(on: enabled && configuration.isPressed))
             .opacity(enabled ? 1 : 0.4)
     }
@@ -342,7 +356,7 @@ struct ChipStyle: ButtonStyle {
 
 /// Send: 32 by 32 with a radius of 8, the accent with a white arrow up,
 /// boxFill while there is nothing to send (ui/composer.go, sendButton).
-/// It says what it does: Start, Send or Continue.
+/// It says what it does: Start, Send now or Continue.
 struct SendButton: View {
     let mode: BoxMode
     let can: Bool
@@ -366,7 +380,7 @@ struct SendButton: View {
     private var name: Text {
         switch mode {
         case .start: Text("Start")
-        case .send: Text("Send")
+        case .send: Text("Send now")
         case .continue: Text("Continue")
         }
     }

@@ -55,19 +55,13 @@ func (s *Store) undoPath(id string) string { return filepath.Join(s.folder(id), 
 // save, and keeps what they replaced for Undo. A column written gets the
 // write's kind and source, and every value must fit the kind; cells of rows
 // not in Values stay, but those the kind does not take, which are emptied.
-// A secret column is not written (ErrCellKind). The
-// dataset's secret cells need not be unlocked.
 func (s *Store) WriteColumns(id string, ws []Write) (Written, error) {
 	if s.dir == "" {
 		return Written{}, ErrNoFolder
 	}
 	s.mu.Lock()
-	w, err := s.writeColumns(id, ws)
-	s.mu.Unlock()
-	if err == nil {
-		s.changed(id)
-	}
-	return w, err
+	defer s.mu.Unlock()
+	return s.writeColumns(id, ws)
 }
 
 func (s *Store) writeColumns(id string, ws []Write) (Written, error) {
@@ -83,8 +77,6 @@ func (s *Store) writeColumns(id string, ws []Write) (Written, error) {
 		switch {
 		case !slices.Contains(kinds, w.Kind):
 			return Written{}, fmt.Errorf("%w: %q", ErrKind, w.Kind)
-		case w.Kind == KindSecret:
-			return Written{}, ErrCellKind
 		case checkColumnName(w.Column) != nil:
 			return Written{}, fmt.Errorf("%w: %q", ErrColumnName, w.Column)
 		case slices.ContainsFunc(ws[:i], func(o Write) bool { return strings.EqualFold(o.Column, w.Column) }):
@@ -93,8 +85,6 @@ func (s *Store) writeColumns(id string, ws []Write) (Written, error) {
 		c := indexFold(t.Columns, w.Column)
 		var was undoColumn
 		switch {
-		case c >= 0 && t.Columns[c].Kind == KindSecret:
-			return Written{}, ErrCellKind
 		case c >= 0:
 			was = undoColumn{Name: t.Columns[c].Name, Kind: t.Columns[c].Kind, Source: t.Columns[c].Source, Cells: map[string]string{}}
 		case len(t.Columns) >= MaxColumns:
@@ -179,12 +169,8 @@ func (s *Store) Undo(id string) error {
 		return ErrNoFolder
 	}
 	s.mu.Lock()
-	err := s.undo(id)
-	s.mu.Unlock()
-	if err == nil {
-		s.changed(id)
-	}
-	return err
+	defer s.mu.Unlock()
+	return s.undo(id)
 }
 
 func (s *Store) undo(id string) error {
@@ -205,7 +191,7 @@ func (s *Store) undo(id string) error {
 	for _, was := range slices.Backward(u.Columns) {
 		c := indexFold(t.Columns, was.Name)
 		switch {
-		case c < 0 || t.Columns[c].Kind == KindSecret:
+		case c < 0:
 			return fmt.Errorf("%w: no column %q", ErrNoUndo, was.Name)
 		case was.Created:
 			t.Columns = slices.Delete(t.Columns, c, c+1)

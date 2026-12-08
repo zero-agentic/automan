@@ -84,7 +84,7 @@ func TestCompactBeforeARequest(t *testing.T) {
 			a.Steer(Message{Message: ai.UserText("meanwhile")})
 		}
 	}
-	a = newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact})
+	a = newAgent(s, Config{Model: openAI, Tools: []AgentTool{tool("a", nil)}, Compact: c.compact})
 	ev := watch(a)
 	if end := a.Run(context.Background(), task("go")); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
@@ -146,7 +146,7 @@ func TestCompactFails(t *testing.T) {
 	t.Run("the request still goes", func(t *testing.T) {
 		s := newScript(call(cl("c1", "a")), say("done"))
 		c := &compactor{err: errors.New("the summary failed")}
-		a := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact})
+		a := newAgent(s, Config{Model: openAI, Tools: []AgentTool{tool("a", nil)}, Compact: c.compact})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Idle || len(s.requests()) != 2 {
 			t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
 		}
@@ -154,27 +154,8 @@ func TestCompactFails(t *testing.T) {
 	t.Run("too long", func(t *testing.T) {
 		s := newScript(call(cl("c1", "a")), say("done"))
 		c := &compactor{err: &ai.APIError{Kind: ai.ErrOverflow, Message: "still too long"}}
-		a := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact})
+		a := newAgent(s, Config{Model: openAI, Tools: []AgentTool{tool("a", nil)}, Compact: c.compact})
 		if end := a.Run(context.Background(), task("go")); end.Reason != Failed || len(s.requests()) != 1 {
-			t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
-		}
-	})
-}
-
-// What a summary used counts before the request it makes room for.
-func TestCompactCountsAgainstTheLimit(t *testing.T) {
-	s := newScript(call(cl("c1", "a")), say("done"))
-	c := &compactor{reasons: map[CompactReason]bool{CompactThreshold: true}}
-	a := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact, Limits: Limits{Cost: 0.000005}})
-	if end := a.Run(context.Background(), task("go")); end.Reason != Cost || len(s.requests()) != 1 {
-		t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
-	}
-	t.Run("after an overflow", func(t *testing.T) {
-		over := &ai.APIError{Kind: ai.ErrOverflow, Message: "prompt is too long"}
-		s := newScript(fail(over), say("done"))
-		c := &compactor{reasons: map[CompactReason]bool{CompactOverflow: true}}
-		a := newAgent(s, Config{Model: openAI, Compact: c.compact, Limits: Limits{Cost: 0.000005}})
-		if end := a.Run(context.Background(), task("go")); end.Reason != Cost || len(s.requests()) != 1 {
 			t.Fatalf("end = %+v after %d requests", end, len(s.requests()))
 		}
 	})
@@ -185,12 +166,18 @@ func TestCompactCountsAgainstTheLimit(t *testing.T) {
 func TestContinueAfterACompaction(t *testing.T) {
 	s := newScript(call(cl("c1", "a")), say("done"))
 	c := &compactor{reasons: map[CompactReason]bool{CompactThreshold: true}}
-	a := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Compact: c.compact, Limits: Limits{Cost: 0.000005}})
-	if end := a.Run(context.Background(), task("go")); end.Reason != Cost {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	stop := func(ctx context.Context, r CompactRequest) (*Compaction, error) {
+		defer cancel()
+		return c.compact(ctx, r)
+	}
+	a := newAgent(s, Config{Model: openAI, Tools: []AgentTool{tool("a", nil)}, Compact: stop})
+	if end := a.Run(ctx, task("go")); end.Reason != Aborted || len(s.requests()) != 1 {
 		t.Fatalf("end = %+v", end)
 	}
 	snap := a.Snapshot()
-	b := newAgent(s, Config{Model: openAI, Tools: []Tool{tool("a", nil)}, Snapshot: &snap})
+	b := newAgent(s, Config{Model: openAI, Tools: []AgentTool{tool("a", nil)}, Snapshot: &snap})
 	if end := b.Run(context.Background(), Message{Kind: KindSaid, Message: ai.UserText("more")}); end.Reason != Idle {
 		t.Fatalf("end = %+v", end)
 	}

@@ -56,7 +56,6 @@ func TestWallScreenshots(t *testing.T) {
 			ta.compose.text = w.task
 			ta.compose.paste.text = w.paste
 			ta.readPaste()
-			ta.keepText()
 			ta.compose.outputs = []operator.OutputField{{Name: "price", Type: operator.FieldNumber}, {Name: "rating", Type: operator.FieldNumber}}
 			ta.compose.gen++
 			tt.Frame()

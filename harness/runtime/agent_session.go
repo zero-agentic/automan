@@ -13,6 +13,8 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/compaction"
+	"github.com/zero-agentic/automan/harness/extensions"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -50,6 +52,10 @@ type Options struct {
 	// it begins and ends and, between, at most once every 50 ms, never
 	// under the conversation's lock; nil is not told.
 	Streamed func()
+	// Cwd is the extensions' working folder (extensions.Context.Cwd).
+	Cwd string
+	// Models is the extensions' model registry; nil is none.
+	Models *models.Store
 }
 
 // Request is a conversation to start.
@@ -101,36 +107,26 @@ type StretchStart struct {
 	By string
 }
 
-// StretchHooks are one stretch's hooks, in the order they run. Every field
-// is optional.
+// StretchHooks are one stretch's hooks. Every field is optional.
 type StretchHooks struct {
 	// Config, for the first stretch, replaces the conversation's; a model
 	// or a thinking level chosen meanwhile (SetModel, SetThinking) stays.
 	Config *Config
-	// Connect reaches what the conversation works on, after the API key was
-	// found: it gives the conversation's Ref, and the agent's system prompt
-	// and tools. An End other than Running ends the stretch.
-	Connect func(ctx context.Context) (Reached, End, string)
-	// Open gives the message the stretch begins with, after the file was
-	// made. An End other than Running ends the stretch.
-	Open func(ctx context.Context) (agent.Message, End, string)
-	// AfterTool, BeforeSend and FinishTurn are the agent's (agent.Config).
-	AfterTool  func(ctx context.Context, c ai.ToolCall, r *agent.Result) []agent.Message
-	BeforeSend func(ctx context.Context) []agent.Message
-	FinishTurn func(ctx context.Context, m *ai.AssistantMessage) agent.Decision
+	// Extensions are the stretch's, in order, loaded into a runner of the
+	// stretch's own: they reach what the conversation works on
+	// (session_start, SetRef), open the stretch (before_agent_start), and
+	// their tools are the agent's. An extension that aborts before the
+	// first request ends the stretch.
+	Extensions []Extension
+
+	// OnError is told the errors of the extensions' handlers.
+	OnError func(e extensions.ExtensionError)
 	// On is told the agent's events, after the file and the status.
 	On func(e agent.Event)
 	// End is called once as the stretch ends, whatever ended it, with the
-	// end so far and, when the agent ran, how its run ended. It returns the
-	// stretch's end.
+	// end so far and, when the agent ran, how its last run ended. It
+	// returns the stretch's end.
 	End func(ctx context.Context, end End, summary string, ran *agent.End) (End, string)
-}
-
-// Reached is what Connect gives.
-type Reached struct {
-	Ref    string
-	System string
-	Tools  []agent.Tool
 }
 
 // AgentSession is one conversation: its stretches, the messages it was sent,
@@ -156,13 +152,24 @@ type AgentSession[A any] struct {
 	key      string
 	switches int
 	levels   int
-	// agent is the last stretch's, which holds the conversation; restored
-	// says the conversation is in its file until a stretch loads it. early
-	// are the messages sent before the first agent, numbered by seq.
+	// agent holds the conversation for its life: made with it, or as a
+	// conversation read back from its file goes on, until when restored
+	// says the conversation is in its file. fresh says the next stretch's
+	// agent is new, and loaded are the messages it was loaded with. begun
+	// says a stretch began.
 	agent    *agent.Agent
 	restored bool
-	early    []agent.Message
-	seq      int
+	fresh    bool
+	loaded   []agent.Message
+	begun    bool
+	// steering and followUp are the messages of Steer and FollowUp the
+	// model has not read, as pi's session keeps them; returned are the
+	// person's that a stretch that stopped gave back. closed says the
+	// conversation takes no more messages until a stretch goes on.
+	steering []agent.Message
+	followUp []agent.Message
+	returned []agent.Message
+	closed   bool
 	// session is the API's session id; path the file, tr the file open for
 	// the stretch that runs.
 	session string
@@ -178,6 +185,10 @@ type AgentSession[A any] struct {
 	due        *time.Timer
 	// compactNext says the next stretch's agent compacts first (Compact).
 	compactNext bool
+	// host is the extension runner of the stretch that runs; nextTurn are
+	// the extensions' messages for the next stretch's first request.
+	host     *stretchHost[A]
+	nextTurn []agent.Message
 }
 
 // base is what the status counted as a stretch began.
@@ -195,6 +206,8 @@ func New[A any](ctx context.Context, o Options, r Request, h Hooks[A], app A) *A
 	s := newSession(ctx, o, r, h)
 	s.st = Status[A]{ID: r.ID, Task: r.Task, By: r.By, Config: r.Config, Priced: s.resolve(r.Config.Model).Cost != nil, Context: Context{Estimated: true},
 		Started: now, Resumed: now, Stretches: []Stretch{{Started: now, By: r.By, Opening: r.Task}}, App: app}
+	s.session = ai.NewSession()
+	s.agent, s.fresh = s.newAgent(&agent.Snapshot{}), true
 	return s
 }
 
@@ -247,7 +260,7 @@ func (s *AgentSession[A]) Status() Status[A] {
 
 func (s *AgentSession[A]) statusLocked() Status[A] {
 	st := s.st
-	st.Pending = s.pendingLocked()
+	st.Steering, st.FollowUp, st.Returned = messagesOf(s.steering), messagesOf(s.followUp), messagesOf(s.returned)
 	// Appends to the session's lists never show in a copy.
 	st.Stretches = st.Stretches[:len(st.Stretches):len(st.Stretches)]
 	st.Switches = st.Switches[:len(st.Switches):len(st.Switches)]
@@ -300,6 +313,22 @@ func (s *AgentSession[A]) Busy() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return s.st.Running() || s.claimed
+}
+
+// SetRef makes ref what the conversation works as outside its file
+// (Status.Ref): an extension sets it as it reaches that, at session_start.
+// The first stretch's file is made with it.
+func (s *AgentSession[A]) SetRef(ref string) {
+	s.mu.Lock()
+	changed := s.st.Ref != ref
+	if changed {
+		s.st.Ref = ref
+		s.changedLocked()
+	}
+	s.mu.Unlock()
+	if changed {
+		s.notify()
+	}
 }
 
 // Path returns the conversation's file, empty while it has none.
@@ -399,28 +428,23 @@ func (s *AgentSession[A]) resolve(m ai.Model) ai.Model {
 	return s.o.Resolve(m)
 }
 
-// stretch runs a stretch to its end.
+// stretch runs a stretch to its end: session_start, the file of a new
+// conversation, before_agent_start, then the agent's runs until the
+// session settles.
 func (s *AgentSession[A]) stretch(ctx context.Context) (End, string) {
 	s.mu.Lock()
-	first, fresh := s.agent == nil && !s.restored, s.agent == nil
-	by := s.st.Stretches[len(s.st.Stretches)-1].By
-	switches, levels, path := s.switches, s.levels, s.path
+	first := !s.begun
+	s.begun = true
+	fresh, loaded := s.fresh, s.loaded
+	s.fresh, s.loaded = false, nil
+	last := s.st.Stretches[len(s.st.Stretches)-1]
+	switches, levels := s.switches, s.levels
+	a := s.agent
 	s.mu.Unlock()
-	var loaded *session.Loaded
-	if fresh && !first {
-		var err error
-		if loaded, err = session.Load(path, s.o.Compose); err != nil {
-			return Error, err.Error()
-		}
-	}
 	var sh StretchHooks
 	if s.h.Stretch != nil {
-		start := StretchStart{First: first, Fresh: fresh, By: by}
-		if loaded != nil {
-			start.Loaded = loaded.Snapshot.Messages
-		}
 		var err error
-		if sh, err = s.h.Stretch(ctx, start); err != nil {
+		if sh, err = s.h.Stretch(ctx, StretchStart{First: first, Fresh: fresh, Loaded: loaded, By: last.By}); err != nil {
 			return Error, err.Error()
 		}
 	}
@@ -464,44 +488,130 @@ func (s *AgentSession[A]) stretch(ctx context.Context) (End, string) {
 	}
 	s.mu.Unlock()
 
-	var reached Reached
-	if sh.Connect != nil {
-		var e End
-		var summary string
-		if reached, e, summary = sh.Connect(ctx); e != Running {
-			return end(e, summary, nil)
-		}
-	}
+	rctx, abort := context.WithCancelCause(ctx)
+	defer abort(nil)
+	h := s.newHost(rctx, abort, sh)
 	s.mu.Lock()
-	changed := s.st.Ref != reached.Ref
-	if changed {
-		s.st.Ref = reached.Ref
-		s.changedLocked()
-	}
+	s.host = h
 	s.mu.Unlock()
-	if changed {
-		s.notify()
+	defer func() {
+		s.mu.Lock()
+		s.host = nil
+		s.mu.Unlock()
+	}()
+	reason := extensions.StartResume
+	if first {
+		reason = extensions.StartNew
+	}
+	h.r.Emit(extensions.SessionStartEvent{Reason: reason})
+	if e, summary, cut := cutShort(ctx, rctx); cut {
+		return end(e, summary, nil)
 	}
 	if first {
 		s.mu.Lock()
-		s.session = ai.NewSession()
+		ref := s.st.Ref
 		s.mu.Unlock()
-		s.create(reached.Ref)
+		s.create(ref)
 	}
-	var msgs []agent.Message
-	if sh.Open != nil {
-		m, e, summary := sh.Open(ctx)
-		if e != Running {
-			return end(e, summary, nil)
-		}
-		if m.Message != nil {
-			msgs = append(msgs, m)
-		}
+	defer s.subscribe(a, h, sh)()
+	before, err := h.start(last.Opening)
+	if err != nil {
+		return end(Error, err.Error(), nil)
 	}
-	a := s.agentFor(loaded, reached, sh)
-	ran := a.Run(ctx, msgs...)
+	if e, summary, cut := cutShort(ctx, rctx); cut {
+		return end(e, summary, nil)
+	}
+	s.mu.Lock()
+	next := s.nextTurn
+	s.nextTurn = nil
+	a.SetModel(s.resolve(s.st.Config.Model), s.key)
+	a.SetThinking(s.st.Config.Thinking)
+	s.mu.Unlock()
+	a.SetSystemPrompt(h.system)
+	a.SetTools(h.tools())
+	a.Append(next...)
+	ran := s.runs(rctx, h, a, before)
 	e, summary := s.endOf(ctx, ran)
+	h.r.Emit(extensions.AgentSettledEvent{Aborted: ran.Reason == agent.Aborted})
+	h.flushHeld()
 	return end(e, summary, &ran)
+}
+
+// cutShort is how the stretch ends when an extension aborted it, or Stop
+// did, before the agent ran.
+func cutShort(ctx, rctx context.Context) (End, string, bool) {
+	if rctx.Err() == nil {
+		return Running, "", false
+	}
+	if c, ok := errors.AsType[EndCause](context.Cause(rctx)); ok && ctx.Err() == nil {
+		return c.End, c.Summary, true
+	}
+	return Stopped, "", true
+}
+
+// runs runs the agent until the session settles, as pi's session does: a
+// run that ended normally with messages queued after its last poll goes on
+// with another, and so does one that agent_before_settle continues. After
+// an abort, a limit or an error nothing more runs. The last look at the
+// queues and the closing of the conversation to new messages happen under
+// one hold of the lock.
+func (s *AgentSession[A]) runs(ctx context.Context, h *stretchHost[A], a *agent.Agent, first []agent.Message) agent.End {
+	for {
+		h.added = nil
+		h.r.Emit(extensions.AgentStartEvent{})
+		ran := a.Run(ctx, first...)
+		first = nil
+		normal := ctx.Err() == nil && (ran.Reason == agent.Idle || ran.Reason == agent.Terminated)
+		s.mu.Lock()
+		more := normal && a.HasQueuedMessages()
+		if !more {
+			s.closed = true
+		}
+		s.mu.Unlock()
+		h.r.Emit(extensions.AgentEndEvent{Messages: h.added})
+		if more {
+			continue
+		}
+		if !normal {
+			return ran
+		}
+		goOn := h.settle()
+		if ctx.Err() != nil || !goOn && !a.HasQueuedMessages() {
+			return ran
+		}
+		if !a.CanContinue() {
+			if goOn {
+				h.r.EmitError(extensions.ExtensionError{ExtensionPath: "<boundary>", Event: "agent_before_settle",
+					Error: "agent_before_settle requested continuation without runnable model context"})
+			}
+			return ran
+		}
+		s.mu.Lock()
+		s.closed = false
+		s.mu.Unlock()
+	}
+}
+
+// subscribe subscribes the stretch to the agent's events: the file, the
+// status, the runner and the app, in that order. It returns what
+// unsubscribes them.
+func (s *AgentSession[A]) subscribe(a *agent.Agent, h *stretchHost[A], sh StretchHooks) func() {
+	s.mu.Lock()
+	tr := s.tr
+	s.mu.Unlock()
+	var cancels []func()
+	if tr != nil {
+		cancels = append(cancels, a.Subscribe(newRecorder(tr, s.h.Redact).on))
+	}
+	cancels = append(cancels, a.Subscribe(s.on), a.Subscribe(h.on))
+	if sh.On != nil {
+		cancels = append(cancels, a.Subscribe(sh.On))
+	}
+	return func() {
+		for _, c := range cancels {
+			c()
+		}
+	}
 }
 
 // keyFor returns the API key of m.
@@ -519,75 +629,80 @@ func (s *AgentSession[A]) stretchKey(context.Context) (string, error) {
 	return s.key, nil
 }
 
-// agentFor makes the agent of a stretch, and the conversation's from now
-// on. The first stretch's starts with an empty conversation; a later one goes
-// on from the last one's, or from the file's after Restore, with the
-// messages the model has not read. The agent counts its limits from the
-// start of its Run, so what has passed since the stretch began, but for what
-// it waited for the person, is taken off its time.
-func (s *AgentSession[A]) agentFor(loaded *session.Loaded, reached Reached, sh StretchHooks) *agent.Agent {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	limits := s.st.Config.Limits
-	if limits.Time > 0 {
-		limits.Time = max(limits.Time-(time.Since(s.st.Resumed)-(s.st.Waited-s.base.waited)), time.Nanosecond)
-	}
+// newAgent makes the conversation's agent, from snap. Its hooks are the
+// runner's of the stretch that runs, as pi's AgentSession installs them;
+// both queues give all their messages at once.
+func (s *AgentSession[A]) newAgent(snap *agent.Snapshot) *agent.Agent {
 	c := agent.Config{
-		Model:      s.resolve(s.st.Config.Model),
-		System:     reached.System,
-		Tools:      reached.Tools,
-		Limits:     limits,
-		Thinking:   s.st.Config.Thinking,
-		Learned:    s.o.Learned,
-		Key:        s.stretchKey,
-		Stream:     s.o.Stream,
-		Compose:    s.o.Compose,
-		AfterTool:  sh.AfterTool,
-		BeforeSend: sh.BeforeSend,
-		FinishTurn: sh.FinishTurn,
-		Compact:    s.compact,
+		Model:        s.resolve(s.st.Config.Model),
+		Thinking:     s.st.Config.Thinking,
+		Session:      s.session,
+		Learned:      s.o.Learned,
+		Snapshot:     snap,
+		Key:          s.stretchKey,
+		Stream:       s.o.Stream,
+		Compose:      s.o.Compose,
+		Compact:      s.compact,
+		SteeringMode: agent.All,
+		FollowUpMode: agent.All,
+		BeforeToolCall: func(ctx context.Context, c agent.BeforeToolCallContext) (*agent.BeforeToolCallResult, error) {
+			return s.running().beforeToolCall(ctx, c)
+		},
+		AfterToolCall: func(ctx context.Context, c agent.AfterToolCallContext) (*agent.AfterToolCallResult, error) {
+			return s.running().afterToolCall(ctx, c)
+		},
+		FinishTurn: func(ctx context.Context, t agent.AgentTurnContext) *agent.AgentTurnDecision {
+			return s.running().finishTurn(ctx, t)
+		},
+		PrepareNextTurn: func(ctx context.Context, t agent.AgentTurnContext) (*agent.AgentLoopTurnUpdate, error) {
+			return s.running().prepareNextTurn(ctx, t)
+		},
+		TransformContext: func(ctx context.Context, m []ai.Message) []ai.Message {
+			return s.running().transformContext(ctx, m)
+		},
 	}
-	pending := s.early
-	s.early = nil
-	switch last := s.agent; {
-	case loaded != nil:
-		snap := loaded.Snapshot
-		c.Snapshot = &snap
-		s.restored = false
-	case last != nil:
-		snap := last.Snapshot()
-		c.Snapshot = &snap
-		pending = append(last.Pending(), pending...)
-	default:
-		c.Session = s.session
-		c.Snapshot = &agent.Snapshot{}
-	}
-	// Ids go on from those the messages took before the agent, withdrawn
-	// ones too.
-	c.Snapshot.Seq = max(c.Snapshot.Seq, s.seq)
-	a := agent.New(c)
-	for _, m := range pending {
-		a.Steer(m)
-	}
-	if s.compactNext {
-		a.CompactNext()
-		s.compactNext = false
-	}
-	if s.tr != nil {
-		a.Subscribe(newRecorder(s.tr, s.h.Redact).on)
-	}
-	a.Subscribe(s.on)
-	if sh.On != nil {
-		a.Subscribe(sh.On)
-	}
-	s.agent = a
-	return a
+	return agent.New(c)
 }
 
-// on keeps the status in step with the agent: its steps and its usage,
-// and the answer that streams in.
+// running is the runner of the stretch that runs, which the agent's hooks
+// reach while it runs.
+func (s *AgentSession[A]) running() *stretchHost[A] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.host
+}
+
+// load makes the agent of a conversation read back from its file, as it
+// goes on.
+func (s *AgentSession[A]) load() error {
+	s.mu.Lock()
+	path, restored := s.path, s.restored
+	s.mu.Unlock()
+	if !restored {
+		return nil
+	}
+	l, err := session.Load(path, s.o.Compose)
+	if err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	snap := l.Snapshot
+	s.agent = s.newAgent(&snap)
+	s.restored, s.fresh, s.loaded = false, true, snap.Messages
+	if s.compactNext {
+		s.agent.CompactNext()
+		s.compactNext = false
+	}
+	return nil
+}
+
+// on keeps the status in step with the agent: its usage, the answer that
+// streams in, and the queued messages the model reads now.
 func (s *AgentSession[A]) on(e agent.Event) {
 	switch e := e.(type) {
+	case agent.MessageAdded:
+		s.taken(e.Message.ID)
 	case agent.MessageStart:
 		s.stream(&e.Partial, true)
 	case agent.MessageUpdate:
@@ -596,8 +711,6 @@ func (s *AgentSession[A]) on(e agent.Event) {
 		s.stream(nil, true)
 	case agent.Compacted:
 		s.compacted(e)
-	case agent.ToolStart:
-		s.Update(func(st *Status[A]) { st.Steps++ })
 	case agent.TurnEnd:
 		now := time.Now()
 		s.o.Usage.Add(now, e.Model, e.Message.Usage)
@@ -615,7 +728,8 @@ func (s *AgentSession[A]) on(e agent.Event) {
 }
 
 // endOf is how the stretch ends after the agent's run did. A Terminated run
-// is Done, and an Idle one Failed, for End to say more.
+// is Done, and an Idle one Failed, for End to say more. A run an extension
+// aborted with an EndCause ends as the cause says, unless Stop came first.
 func (s *AgentSession[A]) endOf(ctx context.Context, ran agent.End) (End, string) {
 	s.mu.Lock()
 	stopped := s.stopped
@@ -624,18 +738,15 @@ func (s *AgentSession[A]) endOf(ctx context.Context, ran agent.End) (End, string
 	case agent.Terminated:
 		return Done, ""
 	case agent.Aborted:
+		if c, ok := errors.AsType[EndCause](ran.Err); ok && ctx.Err() == nil {
+			return c.End, c.Summary
+		}
 		return Stopped, ""
 	}
 	if stopped {
 		return Stopped, ""
 	}
 	switch ran.Reason {
-	case agent.Steps:
-		return StepLimit, ""
-	case agent.Time:
-		return TimeLimit, ""
-	case agent.Cost:
-		return CostLimit, ""
 	case agent.Refused:
 		return Refused, ""
 	case agent.Idle:
@@ -655,7 +766,7 @@ func (s *AgentSession[A]) endOf(ctx context.Context, ran agent.End) (End, string
 func (s *AgentSession[A]) endStretchLocked(end End, summary string) {
 	now := time.Now()
 	s.st.End, s.st.Summary, s.st.Ended = end, summary, now
-	s.st.Continuable = (s.agent != nil || s.restored) && s.st.Ref != "" && !s.req.Once
+	s.st.Continuable = s.st.Ref != "" && !s.req.Once
 	// Status hands out copies: change a copy of the list.
 	ss := slices.Clone(s.st.Stretches)
 	if n := len(ss); n > 0 {
@@ -675,9 +786,9 @@ func (s *AgentSession[A]) endStretchLocked(end End, summary string) {
 // Continue carries on a conversation that ended (Status.Continuable) with a
 // message, from the person or from another (m.From), as Steer takes one:
 // the model goes on from its conversation so far, with its model and
-// limits, which count anew. The message may be empty, without pictures or
-// details, when messages the model did not read wait. The stretch and the
-// message are in the file before the status shows them.
+// limits, which count anew. A conversation read back from its file is
+// loaded first. The stretch and the message are in the file before the
+// status shows them.
 func (s *AgentSession[A]) Continue(m Message) error {
 	m.Text, m.Quotes = trimmed(m.Text, m.Quotes)
 	return s.carryOn(m, true)
@@ -700,17 +811,24 @@ func (s *AgentSession[A]) carryOn(m Message, asked bool) error {
 	case asked && (!s.st.Continuable || s.req.Once):
 		s.mu.Unlock()
 		return ErrCannotContinue
-	case asked && !says && (len(m.Images) > 0 || len(m.Details) > 0 || len(s.pendingLocked()) == 0):
+	case asked && !says:
 		s.mu.Unlock()
 		return ErrEmpty
 	}
 	s.claimed, s.stopped, s.started = true, false, true
 	s.mu.Unlock()
+	if err := s.load(); err != nil {
+		s.mu.Lock()
+		s.claimed = false
+		s.changedLocked()
+		s.mu.Unlock()
+		return err
+	}
 	s.reopen(m.From)
 	s.mu.Lock()
-	s.claimed = false
+	s.claimed, s.closed = false, false
 	if says {
-		s.addLocked(m)
+		s.queueLocked(m, session.QueueSteer)
 	}
 	ctx, cancel := context.WithCancel(s.ctx)
 	if s.stopped {

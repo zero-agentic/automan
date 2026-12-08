@@ -78,7 +78,12 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 			}})
 		},
 		func(string, *http.Request) any {
+			// finish then a call in one batch: it does not stand, and the
+			// task goes on.
 			return say(answer{calls: []acall{{id: "call_7", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Again."})}}})
+		},
+		func(string, *http.Request) any {
+			return say(answer{calls: []acall{{id: "call_8", name: finishName, args: args(map[string]any{"outcome": "done", "summary": "Once more."})}}})
 		},
 	}
 	if _, err := h.r.Start(cfg, Request{Device: "pixel", Task: "Open Calculator & look at it", Extra: Extra{Images: []Image{{Data: []byte{0x89, 'P', 'N', 'G', 4, 5}, MIME: "image/png"}}}}); err != nil {
@@ -97,7 +102,7 @@ func recordRunnerOn(t *testing.T, k runnerKind, h *harness) {
 	}
 
 	reqs := h.api.requests()
-	if len(reqs) != 7 {
+	if len(reqs) != 8 {
 		t.Fatalf("%d requests", len(reqs))
 	}
 	golden.Compare(t, "testdata/requests"+"/runner-"+k.name+".txt", recorded(t, reqs))

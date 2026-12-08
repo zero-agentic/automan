@@ -131,12 +131,7 @@ func (r *run) compact(reason CompactReason) (bool, error) {
 	req := CompactRequest{Reason: reason, Model: a.model, Options: a.options(), Wire: slices.Clone(a.wire), IDs: slices.Clone(a.ids),
 		Messages: slices.Clone(a.log), Sends: maps.Clone(a.sends), Previous: a.compaction}
 	a.mu.Unlock()
-	ctx, cancel := r.budget()
-	c, err := a.cfg.Compact(ctx, req)
-	cancel()
-	if c != nil {
-		r.count(c.Model, c.Usage)
-	}
+	c, err := a.cfg.Compact(r.ctx, req)
 	if err != nil || c == nil {
 		return false, err
 	}

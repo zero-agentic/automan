@@ -38,8 +38,6 @@ type draft struct {
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule
-	// editID is the pending message being edited, and edit its words.
-	editID, edit string
 	// gen is bumped when a field empties, to start it afresh, and focus
 	// moves the keyboard to the message's field once.
 	gen   int

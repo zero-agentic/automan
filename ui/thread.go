@@ -31,7 +31,6 @@ const (
 	itemReply                      // how a stretch ended, in the model's words
 	itemMemory                     // the notes the conversation suggests keeping
 	itemReceipt                    // the person's answer to a need of the task
-	itemPending                    // a message the model has not read
 	itemModel                      // the model the person switched to
 	itemCompaction                 // where the earlier steps were summarized
 )
@@ -213,11 +212,6 @@ func buildThread(in threadInput) []item {
 	for _, p := range out {
 		items = append(items, p.it)
 	}
-	if in.Conv != nil {
-		for _, m := range in.Conv.Pending {
-			items = append(items, item{ID: "p:" + m.ID, Kind: itemPending, At: m.At, Msg: &m, Pictures: len(m.Images), Screen: operator.AsksScreen(m)})
-		}
-	}
 	return withDays(items, in.Now)
 }
 
@@ -313,7 +307,7 @@ func withDays(items []item, now time.Time) []item {
 	out := make([]item, 0, len(items)+2)
 	var prev time.Time
 	for _, it := range items {
-		if !it.At.IsZero() && it.Kind != itemPending {
+		if !it.At.IsZero() {
 			if dayBreak(prev, it, now) {
 				out = append(out, item{ID: fmt.Sprintf("day:%d", it.At.Unix()), Kind: itemDay, At: it.At})
 			}

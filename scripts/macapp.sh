@@ -90,6 +90,7 @@ fi
 for f in COPYING.LGPLv2.1 BUILD.txt; do
 	cp "$ffmpeg/$f" "$contents/Resources/FFmpeg-$f"
 done
+cp NOTICE.txt "$contents/Resources/NOTICE.txt"
 
 helpers=$contents/Helpers
 rm -rf "$helpers" "$contents/Resources/adb-NOTICE.txt" "$contents/Resources/adb-BUILD.txt"

@@ -170,13 +170,17 @@ type Pilot interface {
 	Peek(id string) (operator.Status, bool)
 	ConversationOf(taskID string) (string, bool)
 	Unreached(device string) []operator.Status
-	// Steer, Edit and Withdraw are the person's messages to a conversation
-	// while it runs; Continue goes on with one that ended, with passages of
-	// Automan's reply the person quoted (text may be empty when quotes are
-	// not). Delete deletes one that does not run.
+	// Steer and FollowUp queue the person's messages to a conversation
+	// while it runs, for its next request or for when it would stop;
+	// ClearQueue takes their queued ones back for the box, and
+	// TakeReturned those a stopped conversation gave back. Continue goes on
+	// with one that ended, with passages of Automan's reply the person
+	// quoted (text may be empty when quotes are not). Delete deletes one
+	// that does not run.
 	Steer(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
-	Edit(id, msgID, text string) (hrt.Message, error)
-	Withdraw(id, msgID string) error
+	FollowUp(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
+	ClearQueue(id string) []hrt.Message
+	TakeReturned(id string) ([]hrt.Message, error)
 	Continue(id, text string, quotes []string, x operator.Extra) error
 	Delete(id string) error
 	// SetModel makes m the model of a conversation the runner holds, and

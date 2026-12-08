@@ -50,17 +50,18 @@
     <string name="phone_activity">Activity</string>
 
     <!-- The task screen: the person's messages to Automan while a task runs
-         (steer), and going on with a task that ended (continue). -->
+         (steer, now or when done; desktop: askSend, askSendWhenDone,
+         askSendMore, askQueued, askEditQueued), and going on with a task
+         that ended (continue). -->
     <string name="phone_steer_hint">Add or change instructions…</string>
-    <string name="phone_steer_send">Send</string>
-    <string name="phone_steer_pending">Automan reads this at its next step</string>
-    <string name="phone_steer_edit">Edit</string>
-    <string name="phone_steer_withdraw">Withdraw</string>
-    <string name="phone_steer_read">Automan has already read it.</string>
+    <string name="phone_send_now">Send now</string>
+    <string name="phone_send_when_done">Send when done</string>
+    <string name="phone_send_more">More ways to send</string>
+    <string name="phone_queued">Messages waiting for Automan</string>
+    <string name="phone_edit_queued">Edit queued</string>
     <string name="phone_continue_hint">Tell Automan what to do next…</string>
     <string name="phone_continue">Continue</string>
     <string name="phone_steer_failed">Couldn\'t send: %1$s</string>
-    <string name="phone_continue_unread">Automan didn\'t read these before the task ended. Continue to send them.</string>
 
     <!-- What goes with a message besides its words (desktop: composerAttach,
          composerPictures*, composerScreen, composerRemove, askPictures,

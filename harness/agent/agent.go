@@ -1,7 +1,6 @@
 // Package agent is the loop of an agent that talks to a model and calls its
 // tools: the model's turns, the tools' results, the person's messages that
-// arrive while it works, the limits, and the order in which these reach the
-// model. It knows nothing of phones, MCP, gateways or files: what makes an
+// arrive while it works, and the order in which these reach the model. It knows nothing of phones, MCP, gateways or files: what makes an
 // agent a phone operator (the system prompt, the tools, the guides) is the
 // caller's (internal/operator), and what is kept of a conversation is the
 // caller's too (harness/session, fed by Subscribe). It imports the
@@ -14,9 +13,6 @@
 // message that Config.Compose makes of everything sent with them. The
 // loop owns the wire, so that ai.ClearOld, which marks messages and never
 // takes a mark back, keeps working on one slice for the life of the agent.
-//
-// Per Run (a "stretch": the first one, or each Continue of a task) the
-// limits start anew.
 package agent
 
 import (
@@ -26,25 +22,12 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
-	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// TokensPerDollar is the cost budget of a model whose prices ai does not
-// know (ai.Model.Priced is false): Limits.Cost then counts tokens, at
-// this many to one unit of cost.
-const TokensPerDollar = 1_000_000
-
-var (
-	// ErrNoMessage: Edit or Withdraw named a message that is not there.
-	ErrNoMessage = errors.New("agent: no such message")
-	// ErrRead: Edit or Withdraw named a message the model has read
-	// already (it was taken for a request).
-	ErrRead = errors.New("agent: the model has already read the message")
-	// ErrRunning: Run was called while another Run of the agent is going.
-	ErrRunning = errors.New("agent: already running")
-)
+// ErrRunning: Run was called while another Run of the agent is going.
+var ErrRunning = errors.New("agent: already running")
 
 // Agent runs one conversation with one model. Its methods may be called
 // from any goroutine, except that two Runs must not overlap. Subscribers
@@ -80,13 +63,17 @@ type Agent struct {
 	// thinking is the level of the requests (Config.Thinking), until
 	// SetThinking changes it.
 	thinking ai.ThinkingLevel
-	// queue holds the messages of Steer, follow those of FollowUp, and tail
-	// the parts that wait for the next send: guides, notes and follow-ups
-	// that no send has carried yet.
-	queue  []Message
-	follow []Message
-	tail   []Message
-	subs   []*subscription
+	// system and tools are what the requests carry (Config.System and
+	// Tools), until a context update changes them.
+	system string
+	tools  []AgentTool
+	// steering and followUp are pi's queues; tail holds the parts that wait
+	// for the next send: guides, notes and follow-ups that no send has
+	// carried yet.
+	steering PendingMessageQueue
+	followUp PendingMessageQueue
+	tail     []Message
+	subs     []*subscription
 	// compaction is the latest compaction, whose summary is wire[0];
 	// compactNext says the next request compacts first (CompactNext).
 	compaction  *Compaction
@@ -104,7 +91,9 @@ func New(c Config) *Agent {
 	if c.Stream == nil {
 		panic("agent: Config.Stream is nil")
 	}
-	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model, thinking: c.Thinking}
+	a := &Agent{cfg: c, byID: map[string]int{}, sends: map[string][]string{}, session: c.Session, model: c.Model, thinking: c.Thinking,
+		system: c.System, tools: slices.Clone(c.Tools), steering: PendingMessageQueue{Mode: c.SteeringMode},
+		followUp: PendingMessageQueue{Mode: c.FollowUpMode}}
 	if s := c.Snapshot; s != nil {
 		a.wire = slices.Clone(s.Wire)
 		a.ids = slices.Clone(s.IDs)
@@ -134,63 +123,62 @@ func New(c Config) *Agent {
 // Run sends first, and whatever else waits to be sent, to the model and goes
 // on until the run ends (End). It blocks. The loop of a turn:
 //
-//  1. Limits are checked against this Run's own counters: steps, cost, and
-//     time from Run's start minus Result.Waited. A limit reached ends the
-//     Run with Steps, Time or Cost. Then Config.Compact may compact the
-//     conversation (CompactThreshold), and after a compaction the limits
-//     are checked again.
-//  2. The messages of Steer are taken, in arrival order, each with a
-//     MessageAdded, before the request.
-//  3. The send is composed: the results of the last turn's calls (one
+//  1. After the first turn, Config.PrepareNextTurn may change the context,
+//     the model and the level, and add messages to send.
+//  2. A done context ends the Run (Aborted, with the context's cause).
+//     Config.Compact may compact the conversation (CompactThreshold).
+//  3. The steering queue is polled (all of it, or one message, as its
+//     QueueMode says), each message with a MessageAdded, before the
+//     request.
+//  4. The send is composed: the results of the last turn's calls (one
 //     ai.ToolResultMessage each, in the model's order), then one
-//     ai.UserMessage, Compose of the parts: first (in the order
-//     given; first turn of the Run only), then the messages AfterTool and
-//     FinishTurn left unsent (in the order added; they may come from an
-//     earlier Run that ended before sending them), then those of
-//     BeforeSend, then the messages taken from Steer. A send with no parts
+//     ai.UserMessage, Compose of the parts: first (in the order given; first
+//     turn of the Run only), then the messages Append, PrepareNextTurn
+//     and the follow-up queue left unsent (in the order added; they may
+//     come from an earlier Run that ended before sending them), then the
+//     steering messages taken. A send with no parts
 //     still adds a user message (Compose of none).
-//  4. ai.ClearOld runs on a copy of the wire; its marks (Cleared, and the
-//     freed bytes of Images) are written back to the wire, and the ids
-//     newly cleared are announced (Cleared) before TurnStart.
-//  5. Stream is called with a context that ends when the time limit does,
-//     and read up to its ai.DoneEvent or ai.ErrorEvent: the answer. When
-//     the model could not read the conversation for its length,
-//     Config.Compact may compact it (CompactOverflow), and the request
-//     goes again, once, unless the summary reached a limit, which ends the
-//     Run.
-//  6. The answer's message is added to the log and the wire when the
-//     request worked, unless the model declined without a word. TurnEnd follows when the request
-//     worked or the message's Usage is not zero. Its tokens count towards
-//     Limits.Cost.
-//  7. If the parent context is alive and the time limit is now reached, the
-//     Run ends with Time. Otherwise, an error of the request ends it with
-//     Aborted (the parent context is done) or Failed. A turn that stopped
-//     with ai.StopReasonRefused ends it with Refused. Steps and Cost are not checked here, only at a call.
-//  8. A turn with no calls: if messages wait in Steer, the next turn takes
-//     them (the person's words are the answer; FinishTurn is not asked).
-//     Otherwise FinishTurn is asked: Stop ends the Run with Idle; its
-//     FollowUp messages are added, and the next turn sends them. When it
-//     returned neither, or Config.FinishTurn is nil, one message of
-//     FollowUp is taken if there is one; if not, the Run ends with Idle.
-//  9. A turn with calls: each call in the model's order. A call with
-//     ArgumentsError set gets an "error: invalid_argument\n<ArgumentsError>"
-//     result, and a call to
-//     a tool Config.Tools does not have "error: unknown_tool\nThere is no
-//     tool <name>."; neither counts as a step or is checked against a
-//     limit. A Free tool runs without a limit check and is not a step. For
-//     any other tool the limits are checked first (a limit reached ends the
-//     Run, and this call and the rest are not run), then ToolStart, Run,
-//     AfterTool, ToolEnd. If the context is done after a call, or the
-//     Result says Terminate, the Run ends (Aborted or Terminated), and the
-//     call's own result is discarded: that call and every call after it
-//     get their Tool.NotRun answer instead.
-//  10. Tools run one after the other in the model's order when any of the
-//     turn's calls is to a Sequential tool, and together otherwise. The
-//     results are added in the model's order either way.
-//  11. A Run that ends with calls unanswered still answers them: the
-//     results that ran, then the NotRun answers, all in the model's
-//     order, so that the next request is valid. The messages AfterTool and
-//     FinishTurn left unsent stay in the agent and go with the next Run.
+//  5. Config.PrepareRequest may change the request. ai.ClearOld runs on a
+//     copy of the wire; its marks (Cleared, and the freed bytes of Images)
+//     are written back to the wire, and the ids newly cleared are announced
+//     (Cleared) before TurnStart. Config.TransformContext may change the
+//     messages sent.
+//  6. Stream is called with the Run's context, and read up to its
+//     ai.DoneEvent or ai.ErrorEvent: the answer. When the model could not
+//     read the conversation for its length, Config.Compact may compact it
+//     (CompactOverflow), and the request goes again, once.
+//  7. The answer's message is added to the log and the wire when the
+//     request worked, unless the model declined without a word. TurnEnd
+//     follows when the request worked or the message's Usage is not zero.
+//  8. An error of the request ends the Run with Aborted (the context is
+//     done) or Failed. A turn that stopped with ai.StopReasonRefused ends
+//     it with Refused.
+//  9. The calls, in the model's order. A turn that stopped at its length
+//     (ai.StopReasonLength) runs none: each gets an error result. A call
+//     with ArgumentsError set gets "error: invalid_argument\n<ArgumentsError>",
+//     a call to a tool the agent does not have "error: unknown_tool\nTool
+//     <name> not found". The arguments are prepared (PrepareArguments) and
+//     validated, then Config.BeforeToolCall may block the call. Each call
+//     has a ToolExecutionStart first and a ToolExecutionEnd once its result
+//     is final. The tool runs, then Config.AfterToolCall. Every call gets
+//     its result: once the context is done, a call not yet run gets
+//     "error: aborted\nOperation aborted". A turn whose results all say
+//     Terminate makes no more requests for its calls: the Run ends
+//     Terminated unless messages wait.
+//  10. The calls are prepared, run and finished one after the other when
+//     Config.ToolExecution or the tool of any call of the turn is
+//     Sequential. Otherwise they are prepared one after the other, then run
+//     together, each finished as it returns. The results are added in the
+//     model's order either way.
+//  11. Config.FinishTurn is asked: ActionEnd ends the Run with Idle. The
+//     loop goes on when the turn had calls (unless they all said
+//     Terminate) or steering messages wait; otherwise the follow-up queue
+//     is polled, or a request goes once more for ActionContinue, or the Run
+//     ends.
+//  12. A done context ends the Run (Aborted) before the next request. A
+//     declined turn's calls get "error: no_result\nNo result provided", so
+//     that the next request is valid. The messages left unsent and those
+//     still queued stay in the agent and go with the next Run.
 //
 // Run reports the end through RunEnd as well. It returns End{Failed,
 // ErrRunning} at once when another Run is going.
@@ -201,8 +189,8 @@ func (a *Agent) Run(ctx context.Context, first ...Message) End {
 		return End{Reason: Failed, Err: ErrRunning}
 	}
 	a.running = true
+	r := &run{a: a, ctx: ctx, from: len(a.log)}
 	a.mu.Unlock()
-	r := &run{a: a, ctx: ctx, start: time.Now()}
 	end := r.loop(first)
 	a.emit(RunEnd{End: end})
 	a.mu.Lock()
@@ -211,68 +199,128 @@ func (a *Agent) Run(ctx context.Context, first ...Message) End {
 	return end
 }
 
-// Steer adds m to the messages the model reads with its next request and
-// returns it with its id ("m<n>", from the agent's own counter), Kind
-// KindSaid when it had none, and At now when it was zero. m.Text is what
-// the person wrote; Config.Compose makes the model's text of it. A message
-// stays pending until a turn takes it; taking it fires MessageAdded. Steer
-// does not fire an event itself, and may be called while no Run is going.
+// Steer queues m for the model's next request, after the calls of the
+// turn in flight, and returns it with its id ("m<n>", from the agent's own
+// counter), Kind KindSaid when it had none, and At now when it was zero.
+// m.Text is what the person wrote; Config.Compose makes the model's text of
+// it. It may be called while no Run is going: the next Run polls it at its
+// start. Taking it fires MessageAdded.
 func (a *Agent) Steer(m Message) Message {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	m = a.given(m)
-	if m.Kind == "" {
-		m.Kind = KindSaid
-	}
-	a.queue = append(a.queue, m)
+	m = a.queued(m)
+	a.steering.Enqueue(m)
 	return m
 }
 
-// FollowUp queues m (given an id as Steer does) for a turn that ends with no
-// calls and no steering: one message per such turn, in order, after
-// Config.FinishTurn had nothing to say. It fires MessageAdded when taken.
-func (a *Agent) FollowUp(m Message) {
+// FollowUp queues m (given an id as Steer does) for when the agent would
+// stop: no calls left and nothing steered. Taking it fires MessageAdded.
+func (a *Agent) FollowUp(m Message) Message {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	m = a.queued(m)
+	a.followUp.Enqueue(m)
+	return m
+}
+
+// queued is m as a queue keeps it. The caller holds a.mu.
+func (a *Agent) queued(m Message) Message {
 	m = a.given(m)
 	if m.Kind == "" {
 		m.Kind = KindSaid
 	}
-	a.follow = append(a.follow, m)
+	return m
 }
 
-// Pending returns the messages of Steer that no request has taken yet, in
-// arrival order. It never returns a message that was taken.
-func (a *Agent) Pending() []Message {
+// SetSteeringMode and SetFollowUpMode set how the queues give their
+// messages, from the next poll on.
+func (a *Agent) SetSteeringMode(mode QueueMode) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	return slices.Clone(a.queue)
+	a.steering.Mode = mode
 }
 
-// Edit replaces the text of the pending message id. ErrNoMessage when
-// there is no such message, ErrRead when it was taken already. An empty
-// text is the caller's to refuse: the agent stores whatever it is given.
-func (a *Agent) Edit(id, text string) error {
+func (a *Agent) SetFollowUpMode(mode QueueMode) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	i, err := a.pending(id)
-	if err != nil {
-		return err
+	a.followUp.Mode = mode
+}
+
+// ClearSteeringQueue removes the queued steering messages and returns
+// them.
+func (a *Agent) ClearSteeringQueue() []Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := a.steering.messages
+	a.steering.Clear()
+	return out
+}
+
+// ClearFollowUpQueue removes the queued follow-ups and returns them.
+func (a *Agent) ClearFollowUpQueue() []Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	out := a.followUp.messages
+	a.followUp.Clear()
+	return out
+}
+
+// ClearAllQueues removes the messages of both queues and returns them.
+func (a *Agent) ClearAllQueues() (steering, followUp []Message) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	steering, followUp = a.steering.messages, a.followUp.messages
+	a.steering.Clear()
+	a.followUp.Clear()
+	return steering, followUp
+}
+
+// HasQueuedMessages reports whether either queue holds a message.
+func (a *Agent) HasQueuedMessages() bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.steering.HasItems() || a.followUp.HasItems()
+}
+
+// PeekQueuedMessages returns what the next poll would take, without taking
+// it: steering first, else the follow-ups.
+func (a *Agent) PeekQueuedMessages() []Message {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if p := a.steering.Peek(); len(p) > 0 {
+		return p
 	}
-	a.queue[i].Message = ai.UserText(text, a.queue[i].Images()...)
-	return nil
+	return a.followUp.Peek()
 }
 
-// Withdraw removes the pending message id, with the same errors as Edit.
-func (a *Agent) Withdraw(id string) error {
+// CanContinue reports whether a Run with no first messages has something
+// to send: the wire does not end at an answer of the model, or messages
+// wait to be sent or in a queue.
+func (a *Agent) CanContinue() bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	i, err := a.pending(id)
-	if err != nil {
-		return err
+	if len(a.tail) > 0 || a.steering.HasItems() || a.followUp.HasItems() {
+		return true
 	}
-	a.queue = slices.Delete(a.queue, i, i+1)
-	return nil
+	if n := len(a.wire); n > 0 {
+		_, answer := a.wire[n-1].(ai.AssistantMessage)
+		return !answer
+	}
+	return false
+}
+
+// SetSystemPrompt makes s the system prompt from the next request on.
+func (a *Agent) SetSystemPrompt(s string) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.system = s
+}
+
+// SetTools makes t the tools from the next turn on.
+func (a *Agent) SetTools(t []AgentTool) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	a.tools = slices.Clone(t)
 }
 
 // SetModel makes m, with its API key, the model of the requests from the
@@ -298,6 +346,13 @@ func (a *Agent) SetThinking(l ai.ThinkingLevel) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.thinking = l
+}
+
+// thinkingLevel returns the thinking level of the next request.
+func (a *Agent) thinkingLevel() ai.ThinkingLevel {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.thinking
 }
 
 // Model returns the model of the next request.
@@ -343,19 +398,4 @@ func (a *Agent) Subscribe(f func(Event)) (cancel func()) {
 		a.subs = slices.DeleteFunc(a.subs, func(o *subscription) bool { return o == s })
 		a.mu.Unlock()
 	}
-}
-
-// Limits are what a Run may use; the first one reached ends it. A zero
-// field is no limit. The caller's defaults are its own business.
-type Limits struct {
-	// Steps is how many calls to tools that are not Free a Run may make.
-	Steps int
-	// Time is how long a Run may take, from the start of Run, without the
-	// time its tools report as Result.Waited.
-	Time time.Duration
-	// Cost is the budget for the tokens the model's turns used: US dollars
-	// when the model is priced (ai.Model.Cost), else tokens at
-	// TokensPerDollar to the dollar. Each turn is priced with the model it
-	// went to.
-	Cost float64
 }

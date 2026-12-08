@@ -51,11 +51,7 @@ func (v Value) Wipe() {
 }
 
 // Mask is what stands for the value wherever one is shown: 🔒 and its label.
-func (v Value) Mask() string { return Mask(v.label) }
-
-// Mask is the mask of a value labelled label, for text that names a secret
-// it does not hold.
-func Mask(label string) string { return "🔒" + label }
+func (v Value) Mask() string { return "🔒" + v.label }
 
 func (v Value) String() string   { return v.Mask() }
 func (v Value) GoString() string { return v.Mask() }
@@ -69,8 +65,3 @@ func (v Value) LogValue() slog.Value { return slog.StringValue(v.Mask()) }
 func (v Value) MarshalText() ([]byte, error) { return []byte(v.Mask()), nil }
 
 func (v Value) MarshalJSON() ([]byte, error) { return json.Marshal(v.Mask()) }
-
-// DatasetKeyAccount is the account the key of a dataset's secret cells is
-// saved under. Only Reveal reads it: Get refuses it, so no code reads a
-// dataset's key without the person.
-func DatasetKeyAccount(id string) string { return "dataset-key:" + id }

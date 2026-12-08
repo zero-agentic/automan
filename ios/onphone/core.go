@@ -19,9 +19,8 @@
 //	{"cmd":"history","before_ms":0,"limit":20} → {"ok":true,"history":[...],"more":true}  (standalone.PastTask, newest first)
 //	{"cmd":"history","id":"..."}             → {"ok":true,"history":[{...,"steps":[...]}]}, or the code gone
 //	{"cmd":"info"}                          → {"ok":true,"info":{...}}
-//	{"cmd":"steer","text":"..."}             → {"ok":true,"id":"m1"}  (a message to the running task)
-//	{"cmd":"steer","id":"m1","text":"..."}   → {"ok":true}  (edits it before Automan reads it; empty text withdraws)
-//	{"cmd":"withdraw","id":"m1"}             → {"ok":true}
+//	{"cmd":"steer","text":"..."}             → {"ok":true,"id":"m1"}  (a message to the running task; "deliver_as":"follow_up" for when it would stop)
+//	{"cmd":"clear_queue"} / {"cmd":"take_returned"} → {"ok":true,"messages":[...]}  (standalone.Taken: the person's messages back for the box)
 //	{"cmd":"continue","text":"...","key":"..."} → {"ok":true}  (carries on the task that ended); leaves Automan's app first
 //	{"cmd":"model","service":"...","model":"...","base_url":"...","key":"..."} → {"ok":true}  (the task's model: standalone.Core.SetModel)
 //	{"cmd":"thinking","level":"high"}        → {"ok":true}  (the task's thinking level: standalone.Core.SetThinking)
@@ -38,8 +37,7 @@
 // code, when set, is what Automan's screens put into words: no_device,
 // no_key, no_task, no_model, busy, computer (Automan on a computer uses the
 // phone: claims.go) or gone (the need was answered or expired), and for
-// the person's messages empty, not_running, read, no_message and
-// cannot_continue, for model too_long, and for the notes memory_sensitive,
+// the person's messages empty, not_running and cannot_continue, for model too_long, and for the notes memory_sensitive,
 // memory_long, memory_full, memory_empty or memory_gone (standalone's Code
 // constants).
 //
@@ -224,9 +222,10 @@ type request struct {
 	ID        string `json:"id"`
 	BeforeMS  int64  `json:"before_ms"`
 	Limit     int    `json:"limit"`
-	Text      string `json:"text"`  // steer and continue: the person's message; a note's words
-	Since     string `json:"since"` // usage: the first day, 2006-01-02
-	Index     int    `json:"index"` // keep, drop: which suggestion
+	Text      string `json:"text"`       // steer and continue: the person's message; a note's words
+	DeliverAs string `json:"deliver_as"` // steer: standalone.DeliverSteer or DeliverFollowUp
+	Since     string `json:"since"`      // usage: the first day, 2006-01-02
+	Index     int    `json:"index"`      // keep, drop: which suggestion
 	// thinking: the level to think at.
 	Level ai.ThinkingLevel `json:"level"`
 	standalone.StartRequest
@@ -243,8 +242,10 @@ type reply struct {
 	More    bool                  `json:"more,omitempty"`
 	Info    *Info                 `json:"info,omitempty"`
 	ID      string                `json:"id,omitempty"` // steer: the new message's
-	Check   *ai.CheckResult       `json:"check,omitempty"`
-	Usage   *[]runtime.UsageRow   `json:"usage,omitempty"`
+	// Messages answers clear_queue and take_returned, empty or not.
+	Messages *[]standalone.Taken `json:"messages,omitempty"`
+	Check    *ai.CheckResult     `json:"check,omitempty"`
+	Usage    *[]runtime.UsageRow `json:"usage,omitempty"`
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]standalone.MemoryState `json:"memories,omitempty"`
 }
@@ -307,22 +308,32 @@ func (c *Core) handle(r request) reply {
 	case "info":
 		return reply{OK: true, Info: c.info()}
 	case "steer":
-		if r.ID != "" {
-			if err := c.sc.EditMessage(r.ID, r.Text); err != nil {
-				return fail(standalone.Code(err), err)
-			}
-			break
+		queue := c.sc.Steer
+		switch r.DeliverAs {
+		case "", standalone.DeliverSteer:
+		case standalone.DeliverFollowUp:
+			queue = c.sc.FollowUp
+		default:
+			return fail("", fmt.Errorf("unknown deliver_as %q", r.DeliverAs))
 		}
-		m, err := c.sc.Steer(r.Text, r.FollowUp())
+		m, err := queue(r.Text, r.FollowUp())
 		if err != nil {
 			return fail(standalone.Code(err), err)
 		}
 		c.poke()
 		return reply{OK: true, ID: m.ID}
-	case "withdraw":
-		if err := c.sc.Withdraw(r.ID); err != nil {
+	case "clear_queue":
+		ms := standalone.TakenOf(c.sc.ClearQueue())
+		c.poke()
+		return reply{OK: true, Messages: &ms}
+	case "take_returned":
+		back, err := c.sc.TakeReturned()
+		if err != nil {
 			return fail(standalone.Code(err), err)
 		}
+		ms := standalone.TakenOf(back)
+		c.poke()
+		return reply{OK: true, Messages: &ms}
 	case "continue":
 		return c.continueTask(ctx, r.Text, r.Key, r.FollowUp())
 	case "model":
@@ -440,7 +451,7 @@ func (c *Core) continueTask(ctx context.Context, text, key string, x operator.Ex
 		return fail("busy", errBusy)
 	case st.Agent == nil || !st.Agent.Continuable:
 		return fail(standalone.CodeCannotContinue, operator.ErrCannotContinue)
-	case strings.TrimSpace(text) == "" && (len(st.Agent.Pending) == 0 || x.Screen || len(x.Images) > 0):
+	case strings.TrimSpace(text) == "":
 		return fail(standalone.CodeEmpty, operator.ErrEmpty)
 	case st.Computer != nil:
 		return fail(standalone.CodeComputer, standalone.ErrComputer)

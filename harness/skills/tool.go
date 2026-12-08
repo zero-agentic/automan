@@ -8,8 +8,6 @@ import (
 	"regexp"
 	"slices"
 	"strings"
-
-	"github.com/zero-agentic/automan/harness/ai"
 )
 
 var namePattern = regexp.MustCompile(`^[a-z0-9]+(-[a-z0-9]+)*$`)
@@ -36,11 +34,11 @@ func (h Hooks) Wrap(name, file, text string) string {
 	return "<skill " + attrs + ">\n" + text + "\n</skill>"
 }
 
-// Answer is the skill tool's reply to c from the skills of set: the text it
+// Answer is the skill tool's reply to args from the skills of set: the text it
 // asks for, or why not.
-func (h Hooks) Answer(set Set, c ai.ToolCall) string {
-	name, _ := c.Arguments["name"].(string)
-	file, _ := c.Arguments["file"].(string)
+func (h Hooks) Answer(set Set, args map[string]any) string {
+	name, _ := args["name"].(string)
+	file, _ := args["file"].(string)
 	name, file = strings.TrimSpace(name), strings.TrimSpace(file)
 	if name == "" {
 		return "error: invalid_argument\nname is required."

@@ -149,7 +149,8 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 }
 
 // SteerFor gives the task with the ID that agent handed Automan a message
-// from the agent: as Steer while it runs, and as Continue once it ended,
+// from the agent: while it runs as Steer, or as FollowUp when deliverAs is
+// mcp.DeliverFollowUp, and as Continue once it ended,
 // also after other tasks ran on the phone, unless the person stopped it
 // (ErrStoppedByPerson) or another task runs there now (ErrBusy). A stretch
 // the person continued takes the agent's messages only while the person
@@ -157,7 +158,7 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 // and while its mode is not looser than the agent's own (ErrLooserMode);
 // the rest of that stretch then runs in the agent's mode or a stricter one.
 // Like the person's, the message approves nothing.
-func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
+func (r *Runner) SteerFor(agent, id, text, deliverAs string) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return Status{}, ErrEmpty
@@ -188,7 +189,11 @@ func (r *Runner) SteerFor(agent, id, text string) (Status, error) {
 		}
 		ru.agentSpoke()
 	}
-	_, err := ru.s.Steer(m)
+	queue := ru.s.Steer
+	if deliverAs == mcp.DeliverFollowUp {
+		queue = ru.s.FollowUp
+	}
+	_, err := queue(m)
 	ru.setting.Unlock()
 	if errors.Is(err, runtime.ErrNotRunning) {
 		return ru.status(), r.continueRun(ru, m)
@@ -255,7 +260,7 @@ func (ru *run) logStep(c ai.ToolCall, res phoneResult) {
 	ru.mu.Lock()
 	note, thinking, answered, first := ru.note, ru.thinking, ru.answered, ru.first
 	ru.mu.Unlock()
-	note, thinking = noteOf(ru.scrub(ru.red.scrub(note))), thinkingCut(ru.scrub(ru.red.scrub(thinking)))
+	note, thinking = noteOf(ru.red.scrub(note)), thinkingCut(ru.red.scrub(thinking))
 	ru.update(func(st *runtime.Status[taskState]) {
 		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: res.status}
 		if first == 0 {
@@ -324,7 +329,7 @@ func noteOf(text string) string {
 // continuedBy is the agent whose message continues the task, "" when it
 // is the person's.
 func (ru *run) continuedBy() string {
-	if p := ru.s.Status().Pending; len(p) > 0 {
+	if p := ru.s.Status().Steering; len(p) > 0 {
 		return p[len(p)-1].From
 	}
 	return ""
@@ -411,12 +416,12 @@ func (a agentTasks) Cancel(agent, id string) (mcp.Task, error) {
 	return taskOf(s), err
 }
 
-func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
+func (a agentTasks) Steer(agent, id, text, deliverAs string) (mcp.Task, error) {
 	if _, on := a.config(); !on {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "The person turned Ask Automan off in Automan's Settings › Agents, so Automan's own agent takes no messages."}
 	}
-	s, err := a.r.SteerFor(agent, id, text)
+	s, err := a.r.SteerFor(agent, id, text, deliverAs)
 	switch {
 	case err == nil:
 		return taskOf(s), nil
@@ -451,7 +456,7 @@ func (a agentTasks) Steer(agent, id, text string) (mcp.Task, error) {
 func taskOf(s Status) mcp.Task {
 	t := mcp.Task{ID: s.ID, Device: s.Device, Task: s.Task, Model: s.Config.Model, Started: s.Started, Ended: s.Ended,
 		End: string(s.End), Summary: s.Summary, Steps: s.Steps, MaxSteps: s.Config.MaxSteps, MaxTime: s.Config.MaxTime,
-		Waited: s.Waited, Elapsed: s.Elapsed(time.Now()), Continues: s.Continues, Pending: len(s.Pending), Cost: s.Cost, MaxCost: s.Config.MaxCost, Tokens: s.Tokens, MaxTok: s.Config.TokenLimit(),
+		Waited: s.Waited, Elapsed: s.Elapsed(time.Now()), Continues: s.Continues, Pending: len(s.Steering) + len(s.FollowUp), Cost: s.Cost, MaxCost: s.Config.MaxCost, Tokens: s.Tokens, MaxTok: s.Config.TokenLimit(),
 		Priced: s.Priced, Waiting: s.Waiting, First: max(s.LogFirst, 1), Version: s.Version}
 	if !s.Running() && s.Summary == "" {
 		// Automan's own line for an end it made itself.

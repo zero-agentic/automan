@@ -57,11 +57,11 @@ func TestLoadedRequestEqualsLiveAfterCompaction(t *testing.T) {
 				return &agent.Compaction{Summary: fmt.Sprintf("## Goal\nTap, summary %d.", requests), FirstKept: r.IDs[i],
 					TokensBefore: 1000, Model: r.Model, Usage: ai.Usage{Input: 50, Output: 9}, Details: []byte(`{"n":1}`)}, nil
 			}
-			tap := agent.Tool{Spec: ai.Tool{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}},
-				Run: func(context.Context, ai.ToolCall) (agent.Result, error) {
-					return agent.Result{Text: "settled <ok>"}, nil
+			tap := agent.AgentTool{Tool: ai.Tool{Name: "phone_tap", Description: "tap", Parameters: map[string]any{"type": "object"}},
+				Execute: func(context.Context, string, map[string]any, func(agent.AgentToolResult)) (agent.AgentToolResult, error) {
+					return agent.TextResult("settled <ok>"), nil
 				}}
-			a := agent.New(agent.Config{Model: model, System: "sys", Tools: []agent.Tool{tap}, Session: "sess", Stream: stream, Compact: compact,
+			a := agent.New(agent.Config{Model: model, System: "sys", Tools: []agent.AgentTool{tap}, Session: "sess", Stream: stream, Compact: compact,
 				Key: func(context.Context) (string, error) { return "k", nil }})
 			tr, _ := create(t, testHeader())
 			a.Subscribe(func(e agent.Event) {
@@ -99,7 +99,7 @@ func TestLoadedRequestEqualsLiveAfterCompaction(t *testing.T) {
 				t.Errorf("loaded sends %v, live %v", l.Snapshot.Sends, live.Sends)
 			}
 			for _, snap := range []agent.Snapshot{live, l.Snapshot} {
-				b := agent.New(agent.Config{Model: model, System: "sys", Tools: []agent.Tool{tap}, Session: "sess", Stream: stream, Snapshot: &snap,
+				b := agent.New(agent.Config{Model: model, System: "sys", Tools: []agent.AgentTool{tap}, Session: "sess", Stream: stream, Snapshot: &snap,
 					Key: func(context.Context) (string, error) { return "k", nil }})
 				b.Run(t.Context(), agent.Message{Kind: agent.KindSaid, Message: ai.UserText("next")})
 			}

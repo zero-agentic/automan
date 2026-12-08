@@ -87,6 +87,10 @@ struct ContentView: View {
             .onAppear(perform: demoDraft)
             #endif
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
+            // What Stop gave back comes into the box.
+            .task(id: m.state?.agent?.returned ?? []) {
+                if !(m.state?.agent?.returned ?? []).isEmpty { await takeBack(queued: false) }
+            }
             .onChange(of: boxMode) { _, mode in
                 boxProblem = nil
                 if mode == .send { dictation.stop() }
@@ -220,8 +224,8 @@ struct ContentView: View {
     /// can go on, the strip that says the box continues it.
     private func bottom(_ mode: BoxMode) -> some View {
         VStack(spacing: 8) {
-            if mode != .start, let a = m.state?.agent, !(a.pending ?? []).isEmpty {
-                PendingCard(agent: a, most: third, problem: $boxProblem)
+            if mode == .send, let a = m.state?.agent, !(a.steering ?? []).isEmpty || !(a.follow_up ?? []).isEmpty {
+                QueuedCard(agent: a, most: third) { Task { await takeBack(queued: true) } }
             }
             if mode == .continue, let a = m.state?.agent { ContinueStrip(task: a.task) }
             MessageBox(mode: mode, text: $text, x: $attachments, shared: $shared, draftMode: $draftMode, problem: $boxProblem,
@@ -239,6 +243,20 @@ struct ContentView: View {
             }
             .ignoresSafeArea(edges: .bottom)
         }
+    }
+
+    /// Puts the person's messages back into the box, before what it holds:
+    /// those queued (Edit queued, which then focuses the field), or those
+    /// Stop gave back.
+    private func takeBack(queued: Bool) async {
+        let r = queued ? await m.takeQueued() : await m.takeReturned()
+        let out = Attachments.taking(r.messages, into: text, attachments)
+        if !r.messages.isEmpty {
+            text = out.text
+            attachments = out.x
+        }
+        if let p = r.problem ?? out.problem { boxProblem = p }
+        if queued && !r.messages.isEmpty { typing = true }
     }
 
     /// Puts a shortcut's task into the box (NewTaskIntent) once the box is

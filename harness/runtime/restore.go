@@ -13,7 +13,9 @@ import (
 // has it: Continue or Start carries it on from the file's conversation, with
 // its model and the limits it began with. A last stretch with no end was cut
 // off (Interrupted). open is given the outline and the status made of it,
-// whose App it fills in and which it may change, and returns the hooks.
+// whose App it fills in and which it may change, and returns the hooks. The
+// messages a stretch cut off left queued go back to the person (Returned),
+// and the file says so.
 func Restore[A any](ctx context.Context, o Options, path string, open func(ol session.Outline, st *Status[A]) (Hooks[A], error)) (*AgentSession[A], error) {
 	resolve := o.Resolve
 	if resolve == nil {
@@ -25,7 +27,7 @@ func Restore[A any](ctx context.Context, o Options, path string, open func(ol se
 	}
 	h := ol.Header
 	cfg := Config{Model: ol.Model.LLM(), Thinking: ol.Thinking,
-		Limits: agent.Limits{Steps: h.Limits.Steps, Time: time.Duration(h.Limits.TimeMS) * time.Millisecond, Cost: h.Limits.Cost}}
+		Limits: Limits{Steps: h.Limits.Steps, Time: time.Duration(h.Limits.TimeMS) * time.Millisecond, Cost: h.Limits.Cost}}
 	st := Status[A]{ID: h.ID, Task: h.Words, By: h.By, Ref: h.Ref, Config: cfg, Priced: resolve(cfg.Model).Cost != nil,
 		Started: h.Created, Continues: len(ol.Stretches) - 1, Context: Context{Tokens: ol.Context, Estimated: ol.Context == 0}}
 	for _, c := range ol.Compactions {
@@ -55,10 +57,27 @@ func Restore[A any](ctx context.Context, o Options, path string, open func(ol se
 		return nil, err
 	}
 	s := newSession(ctx, o, Request{ID: h.ID, FileID: h.ID, Agent: h.Agent, Task: h.Words, By: h.By, Config: cfg}, hooks)
-	s.st, s.started, s.restored, s.path = st, true, true, ol.Path
-	// The messages that wait go with the next stretch, numbered as they were;
-	// new ones are numbered above the file's own.
-	s.early, s.seq = ol.Pending, ol.Seq
+	s.st, s.started, s.begun, s.restored, s.path, s.closed = st, true, true, true, ol.Path, true
+	s.returned = ol.Returned
+	if len(ol.Pending) > 0 {
+		// It ran when the app closed: the person's messages go back to them,
+		// the others are dropped, as a stop gives them.
+		var back, dropped []string
+		for _, m := range ol.Pending {
+			if m.From == "" {
+				back, s.returned = append(back, m.ID), append(s.returned, m)
+			} else {
+				dropped = append(dropped, m.ID)
+			}
+		}
+		for _, e := range []session.Entry{session.UnqueuedEntry(session.ReasonReturned, back...), session.UnqueuedEntry(session.ReasonStopped, dropped...)} {
+			if len(e.IDs) > 0 {
+				if err := appendEntry(ol.Path, e); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
 	return s, nil
 }
 

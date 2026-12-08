@@ -8,8 +8,9 @@ import UIKit
 /// off: in the lite build, LocalDevVPN; -automanDemoTunnelIP 10.7.1.1 shows
 /// it on with another Tunnel IP), model (the last setup step), ready,
 /// running, asks, ended, computer, steer (running, with a message the model
-/// read, one it has not and one being typed), continue (stopped at a limit
-/// with a message left unread, so it can go on), live (the answer being
+/// read, one sent now and one when done that it has not, and one being
+/// typed), continue (stopped at a limit, so it can go on), returned
+/// (stopped, with two messages Stop gave back for the box), live (the answer being
 /// written, its thinking folded), summarizing, summarized and summaryfailed
 /// (the summaries of the earlier steps), pictures (running, with pictures
 /// on a message read, on one waiting and in the box), continuepictures
@@ -68,10 +69,11 @@ enum Demo {
                                mode: mode, mode_set: false)
         let said = Step(text: w("You said: “Use the calculator's history too”", "You said: “也看看计算器的历史记录”"),
                         status: "settled", ms: 0)
-        let unread = PendingMessage(id: "m2", text: w("Then copy the result", "然后把结果复制下来"), ms: now - 5000)
+        let unread = QueuedMessage(id: "m2", text: w("Then copy the result", "然后把结果复制下来"), ms: now - 5000)
+        let later = QueuedMessage(id: "m4", text: w("Then send me a summary", "然后给我发个总结"), ms: now - 4000)
         var saidWith = said
         saidWith.images = 2
-        let asked = PendingMessage(id: "m3", text: w("Which of these is the history?", "哪一个是历史记录？"), ms: now - 3000,
+        let asked = QueuedMessage(id: "m3", text: w("Which of these is the history?", "哪一个是历史记录？"), ms: now - 3000,
                                    images: 1)
         switch s {
         case "running":
@@ -104,11 +106,12 @@ enum Demo {
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(4)))
         case "steer":
-            agent.pending = [unread]
+            agent.steering = [unread]
+            agent.follow_up = [later]
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(2)) + [said] + steps.dropFirst(2))
         case "pictures":
-            agent.pending = [asked]
+            agent.steering = [asked]
             st.agent = agent
             st.task = TaskState(title: task, state: "working", steps: Array(steps.prefix(2)) + [saidWith] + steps.dropFirst(2))
         case "continuepictures":
@@ -122,10 +125,16 @@ enum Demo {
             agent.running = false
             agent.end = "steps"
             agent.max_steps = 5
-            agent.pending = [unread]
             agent.continuable = true
             st.agent = agent
             st.task = TaskState(title: task, state: "stopped", steps: Array(steps.prefix(2)) + [said] + steps.dropFirst(2))
+        case "returned":
+            agent.running = false
+            agent.end = "stopped"
+            agent.returned = [unread, asked]
+            agent.continuable = true
+            st.agent = agent
+            st.task = TaskState(title: task, state: "stopped", steps: Array(steps.prefix(4)))
         case "asks":
             let pay = w("Send the message to Mom", "给妈妈发送这条消息")
             agent.task = w("Tell Mom I'll be home by seven", "告诉妈妈我七点前到家")
@@ -212,9 +221,13 @@ enum Demo {
             let limit = req["limit"] as? Int ?? 20
             let list = history.filter { before == 0 || $0.started_ms < before }
             return CoreReply(ok: true, history: Array(list.prefix(limit)), more: list.count > limit)
-        case "steer" where req["id"] == nil:
+        case "steer":
             // The canned state does not change: the message shows nowhere.
             return CoreReply(ok: true, id: "demo-m")
+        case "clear_queue":
+            return CoreReply(ok: true, messages: taken((state?.agent?.steering ?? []) + (state?.agent?.follow_up ?? [])))
+        case "take_returned":
+            return CoreReply(ok: true, messages: taken(state?.agent?.returned ?? []))
         case "model":
             // A model whose window the task outgrew, as the core refuses it.
             let svc = ModelService.byID(req["service"] as? String ?? "")
@@ -230,6 +243,14 @@ enum Demo {
             ])
         default:
             return CoreReply(ok: true)
+        }
+    }
+
+    /// Messages as the core gives them back, with canned pictures.
+    private static func taken(_ ms: [QueuedMessage]) -> [Taken] {
+        ms.map { m in
+            Taken(text: m.text, screen: m.screen,
+                  images: pictures(m.images ?? 0).map { TakenImage(mime: $0.mime, data: $0.data.base64EncodedString()) })
         }
     }
 
@@ -251,6 +272,11 @@ enum Demo {
         }
         guard var a = st.agent else { return st }
         switch req["cmd"] as? String {
+        case "clear_queue":
+            a.steering = nil
+            a.follow_up = nil
+        case "take_returned":
+            a.returned = nil
         case "task_mode":
             let m = req["mode"] as? String ?? ""
             a.mode = m.isEmpty ? st.mode : m

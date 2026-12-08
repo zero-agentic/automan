@@ -91,10 +91,8 @@ type Job struct {
 	// Bound is, by row, the phone a row runs on (each, column, round robin);
 	// "" is any phone of the job.
 	Bound []string `json:"bound,omitempty"`
-	// Secrets are the dataset's secret columns by name, and DatasetAt is when
-	// the dataset was last saved: a job goes on only over a dataset that is as
-	// it was, for the secret cells are its rows'.
-	Secrets   []string  `json:"secrets,omitempty"`
+	// DatasetAt is when the dataset was last saved: AddRows adds to a
+	// dataset only as the job saw it.
 	DatasetAt time.Time `json:"dataset_at,omitzero"`
 	// Out are the phones the person took out of the job (RemovePhone, Stop
 	// on a row); only Rejoin brings one back.

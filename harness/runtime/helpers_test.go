@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -94,14 +95,27 @@ func after(ch <-chan struct{}, t turn) turn {
 // app is the fake app's part of the status.
 type app struct{ Note string }
 
+// tool is a definition of a tool of the fake app.
+func tool(name string, f func() agent.AgentToolResult) extensions.ToolDefinition {
+	return extensions.ToolDefinition{Name: name, Parameters: map[string]any{"type": "object"},
+		Execute: func(context.Context, string, map[string]any, func(agent.AgentToolResult), extensions.Context) (agent.AgentToolResult, error) {
+			return f(), nil
+		}}
+}
+
+// toolsExtension registers ts.
+func toolsExtension(ts ...extensions.ToolDefinition) Extension {
+	return Extension{Path: "tools", Extension: func(api *extensions.API) {
+		for _, t := range ts {
+			api.RegisterTool(t)
+		}
+	}}
+}
+
 // tools are the fake app's: note answers, finish ends the stretch.
-var tools = []agent.Tool{
-	{Spec: ai.Tool{Name: "note"}, Run: func(context.Context, ai.ToolCall) (agent.Result, error) {
-		return agent.Result{Text: "noted"}, nil
-	}},
-	{Spec: ai.Tool{Name: "finish"}, Run: func(context.Context, ai.ToolCall) (agent.Result, error) {
-		return agent.Result{Terminate: true}, nil
-	}},
+var tools = []extensions.ToolDefinition{
+	tool("note", func() agent.AgentToolResult { return agent.TextResult("noted") }),
+	tool("finish", func() agent.AgentToolResult { return agent.AgentToolResult{Terminate: true} }),
 }
 
 // fake is a fake app: it reaches ref, opens each stretch with a message of
@@ -113,6 +127,55 @@ type fake struct {
 	starts []StretchStart
 	briefs []session.Brief
 	ended  int
+	// s is the conversation, whose steps the fake counts; extra are
+	// extensions a test adds.
+	s     *AgentSession[app]
+	extra []Extension
+	// open replaces the opening's words.
+	open string
+}
+
+// opening reaches f.ref, and opens each stretch with a message of its own
+// and the prompt.
+func (f *fake) opening(st StretchStart) Extension {
+	return Extension{Path: "opening", Extension: func(api *extensions.API) {
+		api.OnSessionStart(func(extensions.Context, extensions.SessionStartEvent) error {
+			f.mu.Lock()
+			s := f.s
+			f.mu.Unlock()
+			if s != nil {
+				s.SetRef(f.ref)
+			}
+			return nil
+		})
+		api.OnBeforeAgentStart(func(extensions.Context, extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+			kind, text := "task", "Begin."
+			if !st.First {
+				kind, text = "resume", "Go on."
+			}
+			if f.open != "" {
+				text = f.open
+			}
+			system := "You help."
+			return &extensions.BeforeAgentStartResult{SystemPrompt: &system,
+				Message: &extensions.CustomMessage{CustomType: kind, Content: []ai.Content{ai.TextContent{Text: text}}}}, nil
+		})
+	}}
+}
+
+// steps counts each call that runs as a step of the conversation.
+func (f *fake) steps() Extension {
+	return Extension{Path: "steps", Extension: func(api *extensions.API) {
+		api.OnToolCall(func(extensions.Context, *extensions.ToolCallEvent) (*extensions.ToolCallEventResult, error) {
+			f.mu.Lock()
+			s := f.s
+			f.mu.Unlock()
+			if s != nil {
+				s.Update(func(st *Status[app]) { st.Steps++ })
+			}
+			return nil, nil
+		})
+	}}
 }
 
 func (f *fake) hooks() Hooks[app] {
@@ -122,16 +185,7 @@ func (f *fake) hooks() Hooks[app] {
 			f.starts = append(f.starts, st)
 			f.mu.Unlock()
 			return StretchHooks{
-				Connect: func(context.Context) (Reached, End, string) {
-					return Reached{Ref: f.ref, System: "You help.", Tools: tools}, Running, ""
-				},
-				Open: func(context.Context) (agent.Message, End, string) {
-					kind, text := agent.Kind("task"), "Begin."
-					if !st.First {
-						kind, text = "resume", "Go on."
-					}
-					return agent.Message{Kind: kind, Message: ai.UserText(text)}, Running, ""
-				},
+				Extensions: append([]Extension{f.opening(st), toolsExtension(tools...), f.steps()}, f.extra...),
 				End: func(_ context.Context, e End, summary string, ran *agent.End) (End, string) {
 					if ran != nil && ran.Reason == agent.Terminated {
 						return Done, "finished"
@@ -163,13 +217,27 @@ var testModel = ai.Model{Provider: "test", ID: "one"}
 
 func request() Request {
 	return Request{ID: "c1", Agent: "helper", Task: "Do it.",
-		Config: Config{Model: testModel, Limits: agent.Limits{Steps: 10, Time: time.Minute, Cost: 1}}}
+		Config: Config{Model: testModel, Limits: Limits{Steps: 10, Time: time.Minute, Cost: 1}}}
+}
+
+// conversation makes a conversation of f about r.
+func (f *fake) conversation(ctx context.Context, o Options, r Request, h Hooks[app]) *AgentSession[app] {
+	s := New(ctx, o, r, h, app{})
+	f.mu.Lock()
+	f.s = s
+	f.mu.Unlock()
+	return s
+}
+
+// conv makes a conversation of f about r, with f's hooks.
+func (f *fake) conv(ctx context.Context, o Options, r Request) *AgentSession[app] {
+	return f.conversation(ctx, o, r, f.hooks())
 }
 
 // start starts a conversation of f with m.
 func start(t *testing.T, o Options, f *fake) *AgentSession[app] {
 	t.Helper()
-	s := New(t.Context(), o, request(), f.hooks(), app{})
+	s := f.conversation(t.Context(), o, request(), f.hooks())
 	if err := s.Start(); err != nil {
 		t.Fatal(err)
 	}

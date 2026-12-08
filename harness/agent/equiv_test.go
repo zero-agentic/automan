@@ -49,7 +49,7 @@ func (c *refConv) send(key string, results []ai.Message, text string) (*answered
 // and what comes of them.
 type round struct {
 	calls   []ai.ToolCall
-	results []Result
+	results []ai.ToolResultMessage
 	// guides, per call, as Automan's own text after a result.
 	guides []string
 	// said is what the person writes while the turn is answered, with
@@ -76,17 +76,19 @@ func scenario(n int) *scen {
 		for j := range 1 + i%2 {
 			id := fmt.Sprintf("r%dc%d", i, j)
 			rd.calls = append(rd.calls, cl(id, "t"))
-			r := Result{Text: fmt.Sprintf("result %s", id)}
+			text := fmt.Sprintf("result %s", id)
+			var images []ai.ImageContent
+			isErr := false
 			if i%3 == 0 {
-				r.Text += strings.Repeat(".", 45_000)
+				text += strings.Repeat(".", 45_000)
 			}
 			if (i+j)%2 == 1 {
-				r.Images = []ai.ImageContent{png("shot " + id)}
+				images = []ai.ImageContent{png("shot " + id)}
 			}
 			if i == 4 && j == 0 {
-				r.IsError = true
+				isErr = true
 			}
-			rd.results = append(rd.results, r)
+			rd.results = append(rd.results, ai.ToolResult(id, "t", text, isErr, images...))
 			g := ""
 			if j == 0 && i%2 == 0 {
 				g = "guide " + id
@@ -104,7 +106,7 @@ func scenario(n int) *scen {
 	return sc
 }
 
-func (sc *scen) lookup(id string) (Result, string) {
+func (sc *scen) lookup(id string) (ai.ToolResultMessage, string) {
 	for _, rd := range sc.rounds {
 		for j, c := range rd.calls {
 			if c.ID == id {
@@ -112,21 +114,26 @@ func (sc *scen) lookup(id string) (Result, string) {
 			}
 		}
 	}
-	return Result{Text: "unknown " + id}, ""
+	return ai.ToolResult(id, "t", "unknown "+id, false), ""
 }
 
-func (sc *scen) tool() Tool {
-	return Tool{Spec: ai.Tool{Name: "t"}, Run: func(_ context.Context, c ai.ToolCall) (Result, error) {
+func (sc *scen) tool() AgentTool {
+	return tool("t", func(_ context.Context, c ai.ToolCall) (AgentToolResult, error) {
 		r, _ := sc.lookup(c.ID)
-		return r, nil
-	}}
+		return AgentToolResult{Content: r.Content, IsError: r.IsError}, nil
+	})
 }
 
-func (sc *scen) afterTool(_ context.Context, c ai.ToolCall, _ *Result) []Message {
-	if _, g := sc.lookup(c.ID); g != "" {
-		return []Message{{Kind: kindGuide, Message: ai.UserText(g)}}
+// guidesOf leaves the guides of a turn's results with *a.
+func (sc *scen) guidesOf(a **Agent) func(context.Context, AgentTurnContext) *AgentTurnDecision {
+	return func(_ context.Context, t AgentTurnContext) *AgentTurnDecision {
+		for _, r := range t.ToolResults {
+			if _, g := sc.lookup(r.ToolCallID); g != "" {
+				(*a).Append(Message{Kind: kindGuide, Message: ai.UserText(g)})
+			}
+		}
+		return nil
 	}
-	return nil
 }
 
 // steps are the model's answers: a turn for each round, a failure after
@@ -148,7 +155,7 @@ func (sc *scen) steps() []step {
 }
 
 func (sc *scen) config(model ai.Model) Config {
-	return Config{Model: model, System: "sys", Session: "sess", Tools: []Tool{sc.tool()}, AfterTool: sc.afterTool,
+	return Config{Model: model, System: "sys", Session: "sess", Tools: []AgentTool{sc.tool()}, FinishTurn: sc.guidesOf(&sc.ag),
 		Key: func(context.Context) (string, error) { return "k", nil }}
 }
 
@@ -184,7 +191,7 @@ func (sc *scen) playReference(model ai.Model) []request {
 		var guides []string
 		for _, c := range t.Message.ToolCalls() {
 			r, g := sc.lookup(c.ID)
-			results = append(results, ai.ToolResult(c.ID, c.Name, r.Text, r.IsError, r.Images...))
+			results = append(results, r)
 			if g != "" {
 				guides = append(guides, g)
 			}

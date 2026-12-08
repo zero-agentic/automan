@@ -40,9 +40,9 @@ func withOutputs(t ai.Tool, fields []OutputField) ai.Tool {
 		names[i] = f.Name
 		switch f.Type {
 		case FieldNumber:
-			values[f.Name] = map[string]any{"type": "number", "description": "A number."}
+			values[f.Name] = map[string]any{"type": []any{"number", "string"}, "description": "A number."}
 		case FieldBool:
-			values[f.Name] = map[string]any{"type": "boolean", "description": "Yes (true) or no (false)."}
+			values[f.Name] = map[string]any{"type": []any{"boolean", "string"}, "description": "Yes (true) or no (false)."}
 		case FieldImage:
 			values[f.Name] = map[string]any{"type": "string", "description": "The name of a screenshot you saved in this task (phone_screenshot with a path)."}
 		default:
@@ -93,18 +93,11 @@ func (ru *run) outputs(args map[string]any) (map[string]Value, string) {
 	return out, ""
 }
 
-// value is one field's value as the model gave it. A number or a yes/no
-// that holds a secret value stays its masked text, unsure.
+// value is one field's value as the model gave it.
 func (ru *run) value(f OutputField, raw any) (Value, string) {
 	text := strings.TrimSpace(fmt.Sprint(raw))
 	if n, ok := raw.(float64); ok {
 		text = strconv.FormatFloat(n, 'f', -1, 64)
-	}
-	if f.Type == FieldNumber || f.Type == FieldBool {
-		// A secret value is kept masked, and not read as a value.
-		if masked := ru.scrub(text); masked != text {
-			return Value{Text: cut(masked, MaxValueText), Unsure: true}, ""
-		}
 	}
 	switch f.Type {
 	case FieldNumber:
@@ -130,7 +123,7 @@ func (ru *run) value(f OutputField, raw any) (Value, string) {
 		}
 		return Value{File: file}, ""
 	}
-	return Value{Text: cut(ru.scrub(text), MaxValueText)}, ""
+	return Value{Text: cut(text, MaxValueText)}, ""
 }
 
 // savedFile is the path in the phone's folder of a file the row saved, from

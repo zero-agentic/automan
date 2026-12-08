@@ -64,36 +64,34 @@ func TestSteer(t *testing.T) {
 	var first runtime.Message
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
-			// The person writes while the model thinks: one message they
-			// edit, one they take back.
+			// The person writes while the model thinks, takes it back into
+			// the box with an agent's message left queued, and writes again.
+			id := convID(t, h.r, "pixel")
 			var err error
-			if first, err = h.r.Steer(convID(t, h.r, "pixel"), "Use the red one", nil, Extra{}); err != nil {
+			if first, err = h.r.Steer(id, "Use the red one", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), first.ID, "  Use the blue one  "); err != nil {
+			h.r.FollowUp(id, "Never mind", nil, Extra{})
+			if back := h.r.ClearQueue(id); len(back) != 2 || back[0].ID != first.ID || back[1].Text != "Never mind" {
+				t.Errorf("taken back: %+v", back)
+			}
+			if len(h.r.ClearQueue(id)) != 0 {
+				t.Error("taken back twice")
+			}
+			if _, err := h.r.Steer(id, "  Use the blue one  ", nil, Extra{}); err != nil {
 				t.Error(err)
 			}
-			second, _ := h.r.Steer(convID(t, h.r, "pixel"), "Never mind", nil, Extra{})
-			if err := h.r.Withdraw(convID(t, h.r, "pixel"), second.ID); err != nil {
-				t.Error(err)
-			}
-			if err := h.r.Withdraw(convID(t, h.r, "pixel"), second.ID); !errors.Is(err, ErrNoMessage) {
-				t.Errorf("withdrawn twice: %v", err)
-			}
-			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 1 || st.Pending[0].Text != "Use the blue one" {
-				t.Errorf("pending: %+v", st.Pending)
+			if st, _ := h.conv(t, "pixel"); len(st.Steering) != 1 || st.Steering[0].Text != "Use the blue one" || len(st.FollowUp) != 0 {
+				t.Errorf("queued: %+v, %+v", st.Steering, st.FollowUp)
 			}
 			return message("tool_use", 100, use("t1", "phone_observe", nil))
 		},
 		func(string, *http.Request) any {
-			if st, _ := h.conv(t, "pixel"); len(st.Pending) != 0 {
-				t.Errorf("still pending once read: %+v", st.Pending)
+			if st, _ := h.conv(t, "pixel"); len(st.Steering) != 0 {
+				t.Errorf("still queued once read: %+v", st.Steering)
 			}
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), first.ID, "Too late"); !errors.Is(err, ErrRead) {
-				t.Errorf("edit after reading: %v", err)
-			}
-			if err := h.r.Withdraw(convID(t, h.r, "pixel"), first.ID); !errors.Is(err, ErrRead) {
-				t.Errorf("withdraw after reading: %v", err)
+			if back := h.r.ClearQueue(convID(t, h.r, "pixel")); len(back) != 0 {
+				t.Errorf("taken back after reading: %+v", back)
 			}
 			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Picked blue."}))
 		},
@@ -132,10 +130,10 @@ func TestSteer(t *testing.T) {
 	}
 }
 
-// The messages that wait keep their ids and their order through edits and
-// withdrawals, before the model exists and while it thinks, and the model
-// reads them in that order.
-func TestPendingKeepsIDsAndOrder(t *testing.T) {
+// The queued messages keep their ids and their order, before the model
+// exists and while it thinks, and the model reads them in that order, all
+// at once; one taken back is not read.
+func TestQueuedKeepIDsAndOrder(t *testing.T) {
 	h := newHarness(t)
 	var early runtime.Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
@@ -148,25 +146,21 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 	ids := func() []string {
 		st, _ := h.conv(t, "pixel")
 		var out []string
-		for _, m := range st.Pending {
+		for _, m := range st.Steering {
 			out = append(out, m.ID+":"+m.Text)
 		}
 		return out
 	}
 	h.api.turns = []turn{
 		then(func() {
-			a, _ := h.r.Steer(convID(t, h.r, "pixel"), "Second", nil, Extra{})
-			b, _ := h.r.Steer(convID(t, h.r, "pixel"), "Third", nil, Extra{})
-			c, _ := h.r.Steer(convID(t, h.r, "pixel"), "Fourth", nil, Extra{})
-			if _, err := h.r.Edit(convID(t, h.r, "pixel"), b.ID, "Third, edited"); err != nil {
-				t.Error(err)
-			}
-			if err := h.r.Withdraw(convID(t, h.r, "pixel"), a.ID); err != nil {
-				t.Error(err)
-			}
-			want := []string{b.ID + ":Third, edited", c.ID + ":Fourth"}
+			id := convID(t, h.r, "pixel")
+			a, _ := h.r.Steer(id, "Second", nil, Extra{})
+			h.r.ClearQueue(id)
+			b, _ := h.r.Steer(id, "Third", nil, Extra{})
+			c, _ := h.r.Steer(id, "Fourth", nil, Extra{})
+			want := []string{b.ID + ":Third", c.ID + ":Fourth"}
 			if got := ids(); !slices.Equal(got, want) {
-				t.Errorf("pending %q, want %q", got, want)
+				t.Errorf("steering %q, want %q", got, want)
 			}
 			seen := map[string]bool{early.ID: true}
 			for _, m := range []runtime.Message{a, b, c} {
@@ -187,7 +181,7 @@ func TestPendingKeepsIDsAndOrder(t *testing.T) {
 		t.Fatalf("the early message is not in the first request: %s", first)
 	}
 	second := reqs[1].raw
-	i, j := strings.Index(second, "Third, edited"), strings.Index(second, "Fourth")
+	i, j := strings.Index(second, "Third"), strings.Index(second, "Fourth")
 	if i < 0 || j < i || strings.Contains(second, "Second") {
 		t.Fatalf("second request: %s", second)
 	}
@@ -346,14 +340,13 @@ func TestContinueQuoting(t *testing.T) {
 		finish("f2", "Wi-Fi is off to save power."),
 		finish("f3", "Turned Wi-Fi on."),
 	}
-	// What waits for the model as each stretch starts, which the person
-	// could still edit or withdraw.
+	// What waits for the model as each stretch starts.
 	var mu sync.Mutex
 	var pending []runtime.Message
 	h.r.opt.Key = func(context.Context, string) (string, error) {
 		st, _ := h.conv(t, "pixel")
 		mu.Lock()
-		pending = append(pending, st.Pending...)
+		pending = append(pending, st.Steering...)
 		mu.Unlock()
 		return testKey, nil
 	}
@@ -440,7 +433,7 @@ func TestContinueLimits(t *testing.T) {
 		t.Fatalf("status: %+v", st)
 	}
 	// Both calls are answered before the message: the first with its
-	// result, the one the limit cut off as not run.
+	// result, the one the limit blocked with the limit's words.
 	reqs := h.api.requests()
 	if len(reqs) != 2 {
 		t.Fatalf("%d requests", len(reqs))
@@ -449,7 +442,7 @@ func TestContinueLimits(t *testing.T) {
 	alternates(t, r)
 	blocks := lastUser(t, r)
 	if len(blocks) != 3 || blocks[0]["tool_use_id"] != "t1" || blocks[1]["tool_use_id"] != "t2" || blocks[2]["type"] != "text" ||
-		!strings.Contains(r.raw, "error: not_run") || blocks[1]["is_error"] != true {
+		!strings.Contains(r.raw, "error: blocked\\nThe task reached its limit of steps.") || blocks[1]["is_error"] != true {
 		t.Fatalf("blocks: %v", blocks)
 	}
 }
@@ -474,17 +467,22 @@ func TestContinueAfterStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-asked
-	// A message typed just before Stop waits for Continue.
+	// A message typed just before Stop comes back to the person, who sends
+	// it with Continue.
 	if _, err := h.r.Steer(convID(t, h.r, "pixel"), "Check the cart too", nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	h.g.Stop("pixel")
 	h.r.Stop("pixel")
 	st := h.wait(t)
-	if st.End != runtime.Stopped || !st.Continuable || len(st.Pending) != 1 {
+	if st.End != runtime.Stopped || !st.Continuable || len(st.Steering) != 0 || len(st.Returned) != 1 {
 		t.Fatalf("status: %+v", st)
 	}
-	if err := h.r.Continue(convID(t, h.r, "pixel"), "", nil, Extra{}); err != nil {
+	back, err := h.r.TakeReturned(st.ID)
+	if err != nil || len(back) != 1 {
+		t.Fatalf("taken %+v, %v", back, err)
+	}
+	if err := h.r.Continue(convID(t, h.r, "pixel"), back[0].Text, nil, Extra{}); err != nil {
 		t.Fatal(err)
 	}
 	if st = h.wait(t); st.End != runtime.Done {

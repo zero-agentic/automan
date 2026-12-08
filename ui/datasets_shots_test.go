@@ -50,8 +50,8 @@ func shotWriter(t *testing.T) func(tt *mg.Tester, name string) {
 	}
 }
 
-// TestDatasetsScreenshots writes the Datasets page, its import sheet and its
-// secret sheet, in each language and theme.
+// TestDatasetsScreenshots writes the Datasets page and its import sheet, in
+// each language and theme.
 func TestDatasetsScreenshots(t *testing.T) {
 	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
@@ -99,12 +99,6 @@ func TestDatasetsScreenshots(t *testing.T) {
 			settle(ta, tt)
 			shot(tt, name("paste-tidied"))
 			ta.ds.imp.open = false
-
-			ta.setSecret(1, 1)
-			tt.Frame()
-			tt.Frame()
-			shot(tt, name("secret"))
-			ta.ds.secret.open = false
 
 			tbl, err := fp.datasets.Get(stores.ID)
 			if err != nil {

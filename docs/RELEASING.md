@@ -63,6 +63,10 @@ Every package carries Automan's own adb, so that Android phones need no platform
 
 Automan prefers an adb the computer has (the Android SDK's, Homebrew's, PATH's) and runs its own from a copy in the user's cache folder, never from the app's folder: see [Automan's own adb](notes/android.md#automans-own-adb). The builds are kept by the hash of `scripts/adb.sh` and `scripts/adb/`: the release workflow restores them from the Actions cache ([below](#the-caches-of-ffmpeg-and-adb)), and this Mac keeps them in `~/Library/Caches/automan-release/adb` (`ADB_CACHE`). `AUTOMAN_ADB_APP=<an Automan.app, or the folder of an unpacked Windows or Linux package> go test -run TestPackagedADB ./internal/driver/android/adb/` starts a server with a package's adb on a port of its own, as the release workflow does before it publishes. `make adb` builds this Mac's into `build/adb`, which `make app` puts in the app.
 
+### Notices
+
+`NOTICE.txt` holds the licenses of the code Automan ported from others: pi (MIT) in `harness/`, jsdiff (BSD-3-Clause), minimatch (BlueOak-1.0.0), brace-expansion and balanced-match (MIT) in `harness/tools`. The code itself names none of them. Every package carries the file beside `adb-NOTICE.txt`: in `Contents/Resources` of Automan.app (`scripts/macapp.sh`), next to the executable in the Windows and Linux packages (`stage_notice` in `scripts/dist.sh`).
+
 ### The caches of FFmpeg and adb
 
 Building FFmpeg and adb takes most of a release's time on GitHub's runners (in November 2026 the Linux and Windows job took 10 to 17 minutes and the macOS one 13 to 15 when they built them, against 2 and 5 with both restored), so the release workflow restores them from GitHub's Actions cache: `build/ffmpeg-dist` under the keys `ffmpeg-windows-linux-<hash>` and `ffmpeg-macos-<hash>` (the hash of `scripts/ffmpeg.sh`), `build/adb-dist` under `adb-windows-linux-<hash>` and `adb-macos-<hash>` (the hash of `scripts/adb.sh` and `scripts/adb/`). A run that restores them builds nothing of them; one that does not builds them and saves them.

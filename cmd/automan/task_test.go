@@ -34,6 +34,7 @@ type fakeTasks struct {
 	// says Steer was called.
 	steerBlock chan struct{}
 	steering   atomic.Bool
+	deliverAs  string
 }
 
 func (f *fakeTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
@@ -86,13 +87,14 @@ func (f *fakeTasks) Cancel(_, _ string) (mcp.Task, error) {
 	return t, nil
 }
 
-func (f *fakeTasks) Steer(_, _, _ string) (mcp.Task, error) {
+func (f *fakeTasks) Steer(_, _, _, deliverAs string) (mcp.Task, error) {
 	if f.steerBlock != nil {
 		f.steering.Store(true)
 		<-f.steerBlock
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.deliverAs = deliverAs
 	return f.states[f.at], nil
 }
 
@@ -237,6 +239,27 @@ func TestTaskDetach(t *testing.T) {
 	}
 	if out.String() != "t0123456789ab\n" {
 		t.Errorf("stdout %q", out.String())
+	}
+}
+
+// TestTaskSteerFollowUp: steer -follow-up hands the message over as a
+// follow-up, and without it as the tool's default.
+func TestTaskSteerFollowUp(t *testing.T) {
+	for _, followUp := range []bool{false, true} {
+		tasks := &fakeTasks{states: taskStates("done", "")}
+		var buf taskBuffer
+		log := &stepLog{w: &buf}
+		cs := taskConnect(t, taskHarness(t, tasks), taskAgentName, log)
+		if err := task(context.Background(), cs, taskOptions{sub: "steer", id: "t0123456789ab", text: "Then open Wi-Fi", followUp: followUp}, &bytes.Buffer{}, log); err != nil {
+			t.Fatal(err)
+		}
+		want := mcp.DeliverSteer
+		if followUp {
+			want = mcp.DeliverFollowUp
+		}
+		if tasks.deliverAs != want {
+			t.Errorf("-follow-up %v delivered as %q", followUp, tasks.deliverAs)
+		}
 	}
 }
 

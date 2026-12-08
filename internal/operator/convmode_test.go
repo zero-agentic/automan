@@ -11,6 +11,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -294,13 +295,13 @@ func TestAgentCannotSteerALooserStretch(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-working
-	if _, err := h.r.SteerFor("Claude Code", st.ID, "Place the order"); !errors.Is(err, ErrLooserMode) {
+	if _, err := h.r.SteerFor("Claude Code", st.ID, "Place the order", mcp.DeliverSteer); !errors.Is(err, ErrLooserMode) {
 		t.Errorf("steering under Full access: %v", err)
 	}
 	if err := h.r.SetMode(st.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := h.r.SteerFor("Claude Code", st.ID, "Look again"); err != nil {
+	if _, err := h.r.SteerFor("Claude Code", st.ID, "Look again", mcp.DeliverSteer); err != nil {
 		t.Errorf("steering in the agent's mode: %v", err)
 	}
 	if err := h.r.SetMode(st.ID, policy.ModeFull); err != nil {

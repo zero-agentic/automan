@@ -119,9 +119,6 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 		if len(p.exempted) > 0 && (res.Status == StatusSettled || res.Status == StatusUncertain) {
 			st.Text += "\n" + exemptedLine(p)
 		}
-		if p.jobRule != "" && (res.Status == StatusSettled || res.Status == StatusUncertain) {
-			st.Text += "\n" + jobAllowedLine(p.jobRule, grantApp(p))
-		}
 		if p.rowRule != "" && (res.Status == StatusSettled || res.Status == StatusUncertain) {
 			st.Text += "\n" + rowAllowedLine(p.rowRule, grantApp(p))
 		}

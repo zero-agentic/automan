@@ -155,15 +155,16 @@ func (s step) tokens(n int64) step {
 }
 
 // tool is a tool that answers with its own name.
-func tool(name string, f func(ctx context.Context, c ai.ToolCall) (Result, error)) Tool {
+func tool(name string, f func(ctx context.Context, c ai.ToolCall) (AgentToolResult, error)) AgentTool {
 	if f == nil {
-		f = func(context.Context, ai.ToolCall) (Result, error) { return Result{Text: "ok " + name}, nil }
+		f = func(context.Context, ai.ToolCall) (AgentToolResult, error) { return TextResult("ok " + name), nil }
 	}
-	return Tool{Spec: ai.Tool{Name: name}, Run: f}
+	return AgentTool{Tool: ai.Tool{Name: name}, Execute: func(ctx context.Context, id string, params map[string]any, _ func(AgentToolResult)) (AgentToolResult, error) {
+		return f(ctx, ai.ToolCall{ID: id, Name: name, Arguments: params})
+	}}
 }
 
-func (t Tool) sequential() Tool { t.Sequential = true; return t }
-func (t Tool) free() Tool       { t.Free = true; return t }
+func (t AgentTool) sequential() AgentTool { t.ExecutionMode = Sequential; return t }
 
 func task(text string) Message { return Message{Kind: kindTask, Message: ai.UserText(text)} }
 
@@ -217,9 +218,11 @@ func (e *events) names() []string {
 			out = append(out, n)
 		case TurnStart:
 			out = append(out, "turnstart")
-		case ToolStart:
+		case ToolExecutionStart:
 			out = append(out, "toolstart:"+ev.Call.ID)
-		case ToolEnd:
+		case ToolExecutionUpdate:
+			out = append(out, "toolupdate:"+ev.Call.ID)
+		case ToolExecutionEnd:
 			out = append(out, "toolend:"+ev.Call.ID)
 		case TurnEnd:
 			out = append(out, "turnend")

@@ -33,7 +33,7 @@ const (
 //
 // The embedded ai.Message is the message as the model reads it, but
 // only for the kinds the loop makes whole: KindAssistant is the answer
-// as it came, KindToolResult is the Result as sent. For the
+// as it came, KindToolResult is the AgentToolResult as sent. For the
 // other kinds, which Compose turns into the user message of a send, it
 // is an ai.UserMessage of the text of this message alone and the
 // pictures that go with it; the user message the model is given is

@@ -8,8 +8,8 @@ import (
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// shotSteps are the steps of the sample batch task that types secrets, in each
-// language: the email, the password and the token are columns of shotAccounts.
+// shotSteps are the steps of the sample batch task, in each language: the
+// email, the password and the token are columns of shotAccounts.
 var shotSteps = map[string][]string{
 	"en": {"Open the Demo App and choose Sign in", "Sign in with {{Email}} and {{Password}}", "Paste {{API Token}} into the API Token field"},
 	"zh": {"打开 Demo App 并选择登录", "用 {{邮箱}} 和 {{密码}} 登录", "把 {{API Token}} 粘贴到 API Token 输入框"},
@@ -21,7 +21,6 @@ var shotSteps = map[string][]string{
 // and theme.
 func TestGrantScreenshots(t *testing.T) {
 	shot := shotWriter(t)
-	t.Cleanup(func(f func() bool) func() { return func() { ocrSupported = f } }(ocrSupported))
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -46,28 +45,18 @@ func TestGrantScreenshots(t *testing.T) {
 			ta.useDataset(info.ID)
 			f.assign, f.retry = operator.AssignRoundRobin, 1
 			f.install, f.clearData = &in, true
-			ta.settings.PhoneCredentials = true
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("card"))
 
-			ta.settings.PhoneCredentials = false
-			tt.Frame()
-			shot(tt, name("card-off"))
-
 			job := shotJob(device, langShort(lang), false)
 			fp.jobList = []operator.Job{job}
-			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Target.Phones, Apps: []string{in.App.ID}, Columns: []string{"Password", "API Token"}, Install: &in, Clear: true,
+			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Target.Phones, Install: &in, Clear: true,
 				Expires: time.Now().Add(7 * time.Hour)}}
 			ta.page, ta.set.sec = pageSettings, secSafety
 			refreshJobs(ta, tt)
 			tt.Frame()
 			shot(tt, name("safety"))
-
-			ocrSupported = func() bool { return false }
-			tt.Frame()
-			shot(tt, name("safety-no-ocr"))
-			ocrSupported = func() bool { return true }
 		}
 	}
 }

@@ -497,7 +497,7 @@ func TestTranscriptScrubsAutomansOwnMessages(t *testing.T) {
 		got[m.Kind] = m.Text()
 	}
 	for _, k := range kinds {
-		want := "the password is " + secret.Mask("Password")
+		want := "the password is " + "🔒Password"
 		if k == agent.KindSaid {
 			want = "the password is " + word
 		}
@@ -530,7 +530,7 @@ func TestRedactorKeepsCopiesOfItsSecrets(t *testing.T) {
 	if len(rec.secrets) != 1 {
 		t.Fatalf("%d secrets kept", len(rec.secrets))
 	}
-	if got := rec.scrub("it is hunter22 or ab"); got != "it is "+secret.Mask("Password")+" or ab" {
+	if got := rec.scrub("it is hunter22 or ab"); got != "it is "+"🔒Password"+" or ab" {
 		t.Errorf("scrubbed to %q", got)
 	}
 	if got := fmt.Sprintf("%v %s %+v", rec.secrets, rec.secrets, rec); strings.Contains(got, "hunter22") {
@@ -575,7 +575,7 @@ func TestRedactorMasksPerBlock(t *testing.T) {
 		got := keep(blocks...)
 		want := bare
 		if name == "secret in the text" {
-			want = ai.Contents{ai.TextContent{Text: "Typing " + secret.Mask("Password")}, bare[1]}
+			want = ai.Contents{ai.TextContent{Text: "Typing " + "🔒Password"}, bare[1]}
 		}
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("%s:\n%#v\nwant\n%#v", name, got, want)

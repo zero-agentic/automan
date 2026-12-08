@@ -102,9 +102,10 @@ type Tasks interface {
 	// ended.
 	Wait(ctx context.Context, agent, id string, version int) (Task, error)
 	Cancel(agent, id string) (Task, error)
-	// Steer gives the task a message from the agent: read with its next
-	// step while it runs, or carrying it on once it ended.
-	Steer(agent, id, text string) (Task, error)
+	// Steer gives the task a message from the agent: while it runs, read
+	// with its next step (DeliverSteer) or once it would stop
+	// (DeliverFollowUp); once it ended, carrying it on.
+	Steer(agent, id, text, deliverAs string) (Task, error)
 }
 
 // SetTasks lets agents hand tasks to Automan's own agent through t; nil, as
@@ -148,9 +149,16 @@ type taskWaitIn struct {
 type taskListIn struct{}
 
 type taskSteerIn struct {
-	TaskID  string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
-	Message string `json:"message" jsonschema:"What Automan's agent should do differently or next, in words, as you would tell a person."`
+	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
+	Message   string `json:"message" jsonschema:"What Automan's agent should do differently or next, in words, as you would tell a person."`
+	DeliverAs string `json:"deliver_as,omitempty" jsonschema:"While the task runs: steer (the default) reads it before the next step; follow_up waits until the agent would stop, its current steps done."`
 }
+
+// How phone_task_steer delivers a message while the task runs.
+const (
+	DeliverSteer    = "steer"
+	DeliverFollowUp = "follow_up"
+)
 
 // Defaults of phone_task_wait.
 const (
@@ -215,10 +223,10 @@ func (s *Server) addTaskTools(srv *sdk.Server, remote bool) {
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_task_steer", Title: "Steer a task",
 		Description: "Tell Automan's agent more about a task you handed it: a correction, or what to do next. " +
-			"While the task runs, it reads the message before its next step; once it ended (done, failed, a limit, cancelled), the message carries the same task on, with the limits counting anew. " +
+			"While the task runs, it reads the message before its next step, or with deliver_as follow_up once it would stop; once it ended (done, failed, a limit, cancelled), the message carries the same task on, with the limits counting anew. " +
 			"A task the person stopped cannot be carried on. The message approves nothing: risky steps still wait for the person. " +
 			"Then follow the task with phone_task_wait.",
-		InputSchema: schema[taskSteerIn](nil),
+		InputSchema: schema[taskSteerIn](func(p map[string]*jsonschema.Schema) { enum(p["deliver_as"], DeliverSteer, DeliverFollowUp) }),
 		Annotations: &sdk.ToolAnnotations{DestructiveHint: boolp(true), OpenWorldHint: boolp(true)}},
 		func(ctx context.Context, req *sdk.CallToolRequest, in taskSteerIn) (*sdk.CallToolResult, any, error) {
 			return s.taskSteer(req, remote, in), nil, nil
@@ -279,9 +287,17 @@ func (s *Server) taskSteer(req *sdk.CallToolRequest, remote bool, in taskSteerIn
 	if strings.TrimSpace(in.Message) == "" {
 		return render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: "message is required: what Automan's agent should do, in words."})
 	}
+	deliver := in.DeliverAs
+	switch deliver {
+	case "":
+		deliver = DeliverSteer
+	case DeliverSteer, DeliverFollowUp:
+	default:
+		return render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: "deliver_as is steer or follow_up."})
+	}
 	tr, agent, _ := s.taskAgent(req, remote)
 	running := t.Running()
-	t, err := tr.Steer(agent.Name, t.ID, in.Message)
+	t, err := tr.Steer(agent.Name, t.ID, in.Message, deliver)
 	if err != nil {
 		if te, ok := err.(*TaskError); ok {
 			return render(&gateway.Result{Error: te.Code, Message: te.Message})
@@ -289,7 +305,10 @@ func (s *Server) taskSteer(req *sdk.CallToolRequest, remote bool, in taskSteerIn
 		return render(&gateway.Result{Error: gateway.ErrInternal, Message: err.Error()})
 	}
 	lead := "Automan's agent reads your message before its next step. Follow the task with phone_task_wait."
-	if !running {
+	switch {
+	case running && deliver == DeliverFollowUp:
+		lead = "Automan's agent reads your message once it would stop, its current steps done. Follow the task with phone_task_wait."
+	case !running:
 		lead = "Automan's agent carries the task on with your message, within " + taskLimits(t) + " from now. Follow it with phone_task_wait."
 	}
 	return s.taskResult(t, len(t.Log)+t.First, lead)

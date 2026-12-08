@@ -41,7 +41,7 @@ func (rd *redactor) screen(shown, kept string) {
 }
 
 // Entry is the entry of m as the file keeps it.
-func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]agent.Result) session.Entry {
+func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]agent.AgentToolResult) session.Entry {
 	switch m.Kind {
 	case agent.KindAssistant:
 		am, _ := m.Message.(ai.AssistantMessage)
@@ -50,7 +50,7 @@ func (rd *redactor) Entry(e session.Entry, m agent.Message, results map[string]a
 		// The result the MCP session says to keep, when the model read that
 		// very result.
 		text := m.Text()
-		if r, ok := results[m.Message.(ai.ToolResultMessage).ToolCallID]; ok && r.Text == text {
+		if r, ok := results[m.Message.(ai.ToolResultMessage).ToolCallID]; ok && r.Text() == text {
 			if res, _ := r.Details.(phoneResult); res.kept != nil {
 				text = res.kept.Kept
 			}
@@ -195,7 +195,7 @@ func clone(v any) any {
 // out, as a signature cannot be masked. A turn with any block changed or
 // left out keeps no reasoning, fallback blocks or signatures at all: they
 // were the model's for the turn as it was.
-func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result) ai.Contents {
+func (rd *redactor) content(blocks []ai.Content, results map[string]agent.AgentToolResult) ai.Contents {
 	out := slices.Clone(blocks)
 	changed := false
 	for i, b := range out {
@@ -256,7 +256,7 @@ func (rd *redactor) content(blocks []ai.Content, results map[string]agent.Result
 
 // hidden are the arguments of a call with what a secret call typed masked,
 // and whether that changed them.
-func (rd *redactor) hidden(call ai.ToolCall, results map[string]agent.Result) (map[string]any, bool) {
+func (rd *redactor) hidden(call ai.ToolCall, results map[string]agent.AgentToolResult) (map[string]any, bool) {
 	args := clone(call.Arguments).(map[string]any)
 	if args == nil {
 		args = map[string]any{}

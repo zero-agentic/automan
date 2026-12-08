@@ -1330,10 +1330,6 @@
       }
     }
   },
-  "askCancel": "Cancel",
-  "@askCancel": {
-    "description": "Ask Automan: leaves the message as it was."
-  },
   "askContinue": "Continue",
   "@askContinue": {
     "description": "Ask Automan once its task ended: the name and tooltip of the box's send button, which continues the same task with the message typed. The limits count anew."
@@ -1389,10 +1385,6 @@
         "example": "2.00"
       }
     }
-  },
-  "askEdit": "Edit",
-  "@askEdit": {
-    "description": "Ask Automan: the button that edits a message Automan has not read yet."
   },
   "askEndDone": "Done",
   "@askEndDone": {
@@ -1546,10 +1538,6 @@
   "@askNoKey": {
     "description": "Why Ask Automan could not start a task."
   },
-  "askPendingNote": "Automan reads this at its next step",
-  "@askPendingNote": {
-    "description": "Ask Automan: under a message the person sent that Automan has not read yet; it can still be edited or withdrawn."
-  },
   "askPhone": "Phone",
   "@askPhone": {
     "description": "Ask Automan on All phones: the accessible name of the menu that chooses the phone for the task."
@@ -1588,21 +1576,29 @@
       }
     }
   },
-  "askRead": "Automan has already read it.",
-  "@askRead": {
-    "description": "Ask Automan, in red: the person tried to edit or withdraw a message that Automan read in the meantime."
-  },
   "askRefused": "The model declined this task.",
   "@askRefused": {
     "description": "Why Ask Automan could not finish a task."
   },
-  "askSave": "Save",
-  "@askSave": {
-    "description": "Ask Automan: saves the edited message."
-  },
-  "askSend": "Send",
+  "askSend": "Send now",
   "@askSend": {
-    "description": "Ask Automan while its task runs: the name and tooltip of the box's send button, which sends the message in askSteerField."
+    "description": "Ask Automan while its task runs: the name and tooltip of the box's send button, which Automan reads with its next request (after the step in flight); also the label of such a message as it waits above the box. In a job's page, the button that tells the orchestrator."
+  },
+  "askSendWhenDone": "Send when done",
+  "@askSendWhenDone": {
+    "description": "Ask Automan while its task runs: the item of the send button's menu that queues the message until Automan would stop (no steps left and nothing sent now); also the label of such a message as it waits above the box."
+  },
+  "askSendMore": "More ways to send",
+  "@askSendMore": {
+    "description": "Ask Automan while its task runs: the tooltip of the small button beside Send now, which opens a menu with Send when done."
+  },
+  "askQueued": "Messages waiting for Automan",
+  "@askQueued": {
+    "description": "Ask Automan while its task runs: the accessible name of the list above the box of messages Automan has not read yet."
+  },
+  "askEditQueued": "Edit queued",
+  "@askEditQueued": {
+    "description": "Ask Automan while its task runs: a link under the messages waiting above the box that takes the person's own back into the box to edit, as the keys shown before it do."
   },
   "askSetup": "Automan can do simple tasks on your phone by itself, with an AI model you choose.",
   "@askSetup": {
@@ -1679,14 +1675,6 @@
         "example": "1000000"
       }
     }
-  },
-  "askUnread": "Automan didn't read these before the task ended. Continue to send them.",
-  "@askUnread": {
-    "description": "Ask Automan once its task ended: above the messages the person sent that Automan never read; Continue sends them."
-  },
-  "askWithdraw": "Withdraw",
-  "@askWithdraw": {
-    "description": "Ask Automan: the button that takes back a message Automan has not read yet."
   },
   "askWorking": "Automan is working on it",
   "@askWorking": {
@@ -13430,9 +13418,9 @@
   "@datasetsEmpty": {
     "description": "Datasets: the empty state when the person has no dataset."
   },
-  "datasetsMeta": "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}{secrets, plural, =0 {} one { · # secret} other { · # secret}}",
+  "datasetsMeta": "{rows, plural, one {# row} other {# rows}} · {columns, plural, one {# column} other {# columns}}",
   "@datasetsMeta": {
-    "description": "Datasets: the line under a dataset's name in the list, as 20 rows · 4 columns · 2 secret; secrets is how many of its columns are secret, none shows nothing.",
+    "description": "Datasets: the line under a dataset's name in the list, as 20 rows · 4 columns.",
     "placeholders": {
       "rows": {
         "type": "int",
@@ -13441,10 +13429,6 @@
       "columns": {
         "type": "int",
         "example": "4"
-      },
-      "secrets": {
-        "type": "int",
-        "example": "2"
       }
     }
   },
@@ -13520,17 +13504,13 @@
   "@datasetsChoose": {
     "description": "Datasets: the button in the import sheet that chooses another file."
   },
-  "datasetsLocked": "Locked",
-  "@datasetsLocked": {
-    "description": "Datasets: the chip on a dataset whose secret cells cannot be opened, as the key that sealed them is gone from the keychain."
-  },
   "datasetsRename": "Rename",
   "@datasetsRename": {
     "description": "Datasets: the button that renames the dataset, and the title of its sheet."
   },
   "datasetsExport": "Export CSV",
   "@datasetsExport": {
-    "description": "Datasets: the button that writes the dataset to a CSV file, without its secret columns."
+    "description": "Datasets: the button that writes the dataset to a CSV file."
   },
   "datasetsExported": "Exported “{file}” to {folder}",
   "@datasetsExported": {
@@ -13553,14 +13533,6 @@
   "datasetsAddColumn": "Add column",
   "@datasetsAddColumn": {
     "description": "Datasets: the button that adds a column at the end of the grid, and the title of its sheet."
-  },
-  "datasetsReveal": "Reveal",
-  "@datasetsReveal": {
-    "description": "Datasets: the button that shows the secret cells as text after the system's prompt."
-  },
-  "datasetsHide": "Hide",
-  "@datasetsHide": {
-    "description": "Datasets: the button that covers the revealed secret cells again."
   },
   "datasetsRowLabel": "Row {number}",
   "@datasetsRowLabel": {
@@ -13592,20 +13564,6 @@
       }
     }
   },
-  "datasetsSecretCell": "{column}, row {row}, secret",
-  "@datasetsSecretCell": {
-    "description": "Datasets: the accessibility name of a secret cell, which opens the field that replaces it.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Password"
-      },
-      "row": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "datasetsRenameColumn": "Rename column",
   "@datasetsRenameColumn": {
     "description": "Datasets: the item of a column's menu that renames it, and the title of its sheet."
@@ -13630,30 +13588,6 @@
   "@datasetsDeleteRow": {
     "description": "Datasets: the item of a row's menu that deletes it."
   },
-  "datasetsSecretTitle": "{column}, row {row}",
-  "@datasetsSecretTitle": {
-    "description": "Datasets: the title of the sheet that replaces a secret cell, with a masked field.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Password"
-      },
-      "row": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
-  "datasetsUnlockReason": "open the secret cells of “{name}”",
-  "@datasetsUnlockReason": {
-    "description": "Datasets: what the system's prompt (Touch ID or the password) says Automan is asking for, in 'Automan is trying to …'.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Accounts"
-      }
-    }
-  },
   "datasetsColumns": "Columns",
   "@datasetsColumns": {
     "description": "Datasets: the heading of the import sheet's list of columns."
@@ -13671,10 +13605,6 @@
   "datasetsKindText": "Text",
   "@datasetsKindText": {
     "description": "Datasets: the kind of a column that holds plain text, in the import sheet's choice."
-  },
-  "datasetsKindSecret": "Secret",
-  "@datasetsKindSecret": {
-    "description": "Datasets: the kind of a column that holds secrets, in the import sheet's choice."
   },
   "datasetsErrNotFound": "That dataset is gone",
   "@datasetsErrNotFound": {
@@ -13752,43 +13682,9 @@
       }
     }
   },
-  "datasetsErrSecretShort": "A secret has at least {count} characters",
-  "@datasetsErrSecretShort": {
-    "description": "Datasets: why a secret cell's value was refused, in red.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
-      }
-    }
-  },
-  "datasetsErrNoKeychain": "This computer has no keychain to keep secrets in",
-  "@datasetsErrNoKeychain": {
-    "description": "Datasets: why a column cannot be secret, in red."
-  },
   "datasetsErrNoFolder": "This computer has no folder to keep datasets in",
   "@datasetsErrNoFolder": {
     "description": "Datasets: why a change was refused, in red or in a toast: the computer has no folder for the datasets."
-  },
-  "datasetsErrKeyGone": "The key of the secrets is gone from the keychain",
-  "@datasetsErrKeyGone": {
-    "description": "Datasets: why the secret cells cannot be opened, in red."
-  },
-  "datasetsErrLocked": "The secret cells are locked",
-  "@datasetsErrLocked": {
-    "description": "Datasets: why a change was refused: it needs the secret cells, which are not opened."
-  },
-  "datasetsErrSecrets": "Those secrets are not this dataset's",
-  "@datasetsErrSecrets": {
-    "description": "Datasets: why a change was refused: the secret cells that were opened do not match the dataset."
-  },
-  "datasetsErrNoSecrets": "The dataset has no secret column",
-  "@datasetsErrNoSecrets": {
-    "description": "Datasets: why opening the secret cells was refused: the dataset has no secret column."
-  },
-  "datasetsErrChanged": "The dataset changed while its secrets were being opened",
-  "@datasetsErrChanged": {
-    "description": "Datasets: why opening the secret cells was refused: the dataset was saved while the person was asked."
   },
   "datasetsErrIndex": "That row or column is gone",
   "@datasetsErrIndex": {
@@ -13801,14 +13697,6 @@
   "datasetsErrRowIDs": "This dataset's file is damaged: its rows lost their ids",
   "@datasetsErrRowIDs": {
     "description": "Datasets: why a dataset could not be read: the ids that tell its rows apart are missing or repeated in its file."
-  },
-  "datasetsErrCellKind": "That column's kind changed",
-  "@datasetsErrCellKind": {
-    "description": "Datasets: why a cell edit was refused: the column is secret now, or text, and the cell was edited as the other."
-  },
-  "datasetsErrBlob": "The secret cells are damaged",
-  "@datasetsErrBlob": {
-    "description": "Datasets: why the secret cells cannot be opened, in red."
   },
   "datasetsErrBinary": "Not a text file",
   "@datasetsErrBinary": {
@@ -14380,7 +14268,7 @@
   },
   "jobsErrDatasetChanged": "The dataset changed after the task started",
   "@jobsErrDatasetChanged": {
-    "description": "A batch task's page: why Resume could not authorize it again: its secret cells belong to the dataset as it was."
+    "description": "A batch task's page: why rows could not be added to its dataset: the dataset was saved since the task read it."
   },
   "jobsCallPause": "pause the task",
   "@jobsCallPause": {
@@ -14430,10 +14318,6 @@
   "@jobsErrNotAPK": {
     "description": "Send task: under the Phones card, when the file chosen under Install is no single .apk."
   },
-  "jobsErrNoGrantApps": "Choose the apps the secrets are typed in",
-  "@jobsErrNoGrantApps": {
-    "description": "Send task: under the Ask Automan card, when the steps use a secret column and the batch task names no app."
-  },
   "jobsGrantTitle": "Authorization",
   "@jobsGrantTitle": {
     "description": "Send task, the card beside the form: the title of what the person allows the batch task to do without asking again."
@@ -14455,30 +14339,6 @@
       "count": {
         "type": "int",
         "example": "4"
-      }
-    }
-  },
-  "jobsGrantType": "Type secrets in {apps}",
-  "@jobsGrantType": {
-    "description": "Send task, the authorization card: a line. apps are the apps, separated by commas.",
-    "placeholders": {
-      "apps": {
-        "type": "String",
-        "example": "Demo App"
-      }
-    }
-  },
-  "jobsGrantCells": "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}",
-  "@jobsGrantCells": {
-    "description": "Send task, the authorization card: at the end of the Type secrets line, how many secret values.",
-    "placeholders": {
-      "columns": {
-        "type": "int",
-        "example": "2"
-      },
-      "rows": {
-        "type": "int",
-        "example": "20"
       }
     }
   },
@@ -14508,17 +14368,9 @@
   "@jobsGrantUntilValue": {
     "description": "Send task, the authorization card: the value of Until: the authorization ends with the batch task, in 24 hours at most."
   },
-  "jobsGrantShots": "Screenshots",
-  "@jobsGrantShots": {
-    "description": "The authorization card and Settings › Safety: the label of the state that follows (jobsGrantShotsBest)."
-  },
-  "jobsGrantShotsBest": "Best effort",
-  "@jobsGrantShotsBest": {
-    "description": "The state of screenshots in a batch task with secrets, on a computer that cannot read text from pictures: Automan hides the secrets it reads, and not one an app draws as an image, so it is best effort."
-  },
   "jobsAuthorize": "Authorize and start",
   "@jobsAuthorize": {
-    "description": "Send task: the button that starts a batch task that needs the person's authorization (secrets, an app file, clearing data). The system asks for Touch ID or the computer's password."
+    "description": "Send task: the button that starts a batch task that needs the person's authorization (an app file, clearing data)."
   },
   "ruleClearApps": "Clearing app data",
   "@ruleClearApps": {
@@ -15880,9 +15732,9 @@
   "@datasetsErrCellFits": {
     "description": "Datasets: in red when a cell does not fit the kind of its column."
   },
-  "datasetsErrKey": "Choose a key column both tables have, not a secret one",
+  "datasetsErrKey": "Choose a key column both tables have",
   "@datasetsErrKey": {
-    "description": "Datasets, the import sheet: in red when the column that matches rows is missing from one table or is secret."
+    "description": "Datasets, the import sheet: in red when the column that matches rows is missing from one table."
   },
   "datasetsErrNoUndo": "Nothing to undo",
   "@datasetsErrNoUndo": {
@@ -15942,7 +15794,7 @@
   "@jobsErrWait": {
     "description": "The schedule of a template: in red when the time a row waits for the person is out of range."
   },
-  "jobsErrNotSchedulable": "A task with secret columns or an install can't run on a schedule",
+  "jobsErrNotSchedulable": "A task that installs an app can't run on a schedule",
   "@jobsErrNotSchedulable": {
     "description": "The schedule of a template: in red when the template's task needs the person's authorization."
   },
@@ -16480,28 +16332,6 @@
       }
     }
   },
-  "datasetsLooksSecret": "“{column}” looks secret",
-  "@datasetsLooksSecret": {
-    "description": "The import sheet: over a column whose header looks like a password, token or key, with the choice of what to do with it.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "API Token"
-      }
-    }
-  },
-  "datasetsMakeSecret": "Make secret",
-  "@datasetsMakeSecret": {
-    "description": "The import sheet: keeps a column that looks secret sealed, as secret cells."
-  },
-  "datasetsKeepText": "Keep text",
-  "@datasetsKeepText": {
-    "description": "The import sheet: keeps a column that looks secret as plain text."
-  },
-  "datasetsLeaveOut": "Leave out",
-  "@datasetsLeaveOut": {
-    "description": "The import sheet: does not import a column that looks secret."
-  },
   "datasetsImportNew": "New dataset",
   "@datasetsImportNew": {
     "description": "The import sheet: the choice to keep the table as a dataset of its own."
@@ -16902,32 +16732,6 @@
   "@sendSend": {
     "description": "Send task: the send button of the composer."
   },
-  "sendErrSecret": "Columns look secret",
-  "@sendErrSecret": {
-    "description": "Send task: why the task does not start while pasted columns look secret."
-  },
-  "sendLooksSecret": "Looks secret: {columns}",
-  "@sendLooksSecret": {
-    "description": "Send task, the data card: a pasted column that looks like a password or token.",
-    "placeholders": {
-      "columns": {
-        "type": "String",
-        "example": "token"
-      }
-    }
-  },
-  "sendMakeSecret": "Make secret",
-  "@sendMakeSecret": {
-    "description": "Send task, the data card: keeps the pasted data as a dataset, its secret columns sealed."
-  },
-  "sendKeepText": "Keep text",
-  "@sendKeepText": {
-    "description": "Send task, the data card: keeps a secret-looking column as text."
-  },
-  "sendNoKeychain": "No keychain",
-  "@sendNoKeychain": {
-    "description": "Send task, the data card: Make secret is off because this computer keeps no secrets."
-  },
   "sendAssignQueue": "Free phones pull",
   "@sendAssignQueue": {
     "description": "Send task, the data card: how rows go to phones, the next row to the next free phone."
@@ -17073,16 +16877,6 @@
   "datasetsErrStale": "The dataset changed elsewhere",
   "@datasetsErrStale": {
     "description": "Datasets: in red when an edit is refused because the dataset was saved since the grid read it (a task wrote back); the grid reads it again."
-  },
-  "datasetsErrSecretInto": "“{column}” is not secret in that dataset",
-  "@datasetsErrSecretInto": {
-    "description": "The import sheet, appending: a column made secret goes into a column of the dataset that is not secret, which would keep the values as plain text.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Password"
-      }
-    }
   },
   "webApprovalsPageLeftMinutes": "{minutes} min left",
   "@webApprovalsPageLeftMinutes": {

@@ -66,7 +66,6 @@ type fakePilot struct {
 	datasets    *dataset.Store
 	datasetsDir string
 	templates   *operator.Templates
-	keys        *accountKeys   // the keychain of the datasets' secret cells
 	jobs        []fakeJob      // the batch tasks StartJob accepted
 	jobList     []operator.Job // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
@@ -74,54 +73,15 @@ type fakePilot struct {
 	writeErr    error          // what WriteBack answers, when set
 	confirmErr  error          // what ConfirmJob answers, when set
 	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
-	// authorize is what the person answers to StartJob of a spec that needs
-	// the grant; nil is yes. grants are those that answer now, and revoked
-	// the jobs RevokeGrant was called for.
-	authorize func() error
-	grants    []operator.Grant
-	revoked   []string
+	// grants are those that answer now, and revoked the jobs RevokeGrant was
+	// called for.
+	grants  []operator.Grant
+	revoked []string
 	// rule and ruleRes are what TableRule answers; samples, what it was
 	// sent.
 	rule    dataset.Rule
 	ruleRes ai.CheckResult
 	samples []string
-}
-
-// accountKeys is the test keychain, which lists the accounts it keeps.
-type accountKeys struct {
-	secret.Memory
-	mu       sync.Mutex
-	accounts map[string]bool
-}
-
-func (k *accountKeys) Save(account, value string) error {
-	k.mu.Lock()
-	if k.accounts == nil {
-		k.accounts = map[string]bool{}
-	}
-	k.accounts[account] = true
-	k.mu.Unlock()
-	return k.Memory.Save(account, value)
-}
-
-func (k *accountKeys) Delete(account string) error {
-	k.mu.Lock()
-	delete(k.accounts, account)
-	k.mu.Unlock()
-	return k.Memory.Delete(account)
-}
-
-// withPrefix are the accounts kept whose name starts with prefix.
-func (k *accountKeys) withPrefix(prefix string) []string {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	var out []string
-	for a := range k.accounts {
-		if strings.HasPrefix(a, prefix) {
-			out = append(out, a)
-		}
-	}
-	return out
 }
 
 // fakeJob is a batch task StartJob accepted.
@@ -151,11 +111,10 @@ func newFakePilot(t testing.TB) *fakePilot {
 	if err != nil {
 		t.Fatal(err)
 	}
-	keys := &accountKeys{}
 	return &fakePilot{status: map[string]operator.Status{}, mem: mem,
 		skills: operator.OpenSkills(filepath.Join(dir, "skills")), defs: operator.OpenDefinitions(filepath.Join(dir, "agents")),
 		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),
-		datasets: dataset.Open(filepath.Join(dir, "datasets"), keys), datasetsDir: filepath.Join(dir, "datasets"), templates: templates, keys: keys}
+		datasets: dataset.Open(filepath.Join(dir, "datasets")), datasetsDir: filepath.Join(dir, "datasets"), templates: templates}
 }
 
 func (f *fakePilot) Memories() *operator.Memories { return f.mem }
@@ -194,14 +153,6 @@ func (f *fakePilot) StartJob(cfg operator.Config, spec operator.JobSpec) (string
 	plan, err := f.planLocked(spec)
 	if err != nil {
 		return "", err
-	}
-	if plan.Needed() && f.authorize != nil {
-		f.mu.Unlock()
-		err = f.authorize()
-		f.mu.Lock()
-		if err != nil {
-			return "", err
-		}
 	}
 	f.jobs = append(f.jobs, fakeJob{cfg, spec})
 	j := operator.Job{ID: fmt.Sprintf("job%d", len(f.jobs)), Spec: spec, Config: cfg, Columns: res.Columns, Rows: res.Rows,
@@ -455,6 +406,13 @@ func (f *fakePilot) Stop(device string) {
 	f.stopped = append(f.stopped, device)
 	if s, ok := f.status[device]; ok && s.Running() {
 		s.Ended, s.End, s.Continuable = time.Now(), runtime.Stopped, true
+		// The person's queued messages come back, as the runner gives them.
+		for _, m := range append(s.Steering, s.FollowUp...) {
+			if m.From == "" {
+				s.Returned = append(slices.Clone(s.Returned), m)
+			}
+		}
+		s.Steering, s.FollowUp = nil, nil
 		f.status[device] = closed(s)
 	}
 }
@@ -603,6 +561,14 @@ func (f *fakePilot) ConversationOf(taskID string) (string, bool) {
 }
 
 func (f *fakePilot) Steer(id, text string, _ []string, x operator.Extra) (runtime.Message, error) {
+	return f.queue(id, text, x, false)
+}
+
+func (f *fakePilot) FollowUp(id, text string, _ []string, x operator.Extra) (runtime.Message, error) {
+	return f.queue(id, text, x, true)
+}
+
+func (f *fakePilot) queue(id, text string, x operator.Extra, later bool) (runtime.Message, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	d, s, ok := f.byID(id)
@@ -618,34 +584,52 @@ func (f *fakePilot) Steer(id, text string, _ []string, x operator.Extra) (runtim
 	if x.Screen {
 		m.Details = json.RawMessage(`{"screen":true}`)
 	}
-	s.Pending = append(slices.Clone(s.Pending), m)
+	if later {
+		s.FollowUp = append(slices.Clone(s.FollowUp), m)
+	} else {
+		s.Steering = append(slices.Clone(s.Steering), m)
+	}
 	f.status[d] = s
 	return m, nil
 }
 
-func (f *fakePilot) Edit(id, msgID, text string) (runtime.Message, error) {
+// ClearQueue takes the person's queued messages, as the runner does.
+func (f *fakePilot) ClearQueue(id string) []runtime.Message {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	d, s, _ := f.byID(id)
-	for i, m := range s.Pending {
-		if m.ID == msgID {
-			s.Pending = slices.Clone(s.Pending)
-			if text == "" {
-				s.Pending = slices.Delete(s.Pending, i, i+1)
-			} else {
-				s.Pending[i].Text = text
-				m = s.Pending[i]
-			}
-			f.status[d] = s
-			return m, nil
-		}
+	d, s, ok := f.byID(id)
+	if !ok {
+		return nil
 	}
-	return runtime.Message{}, operator.ErrRead
+	var out []runtime.Message
+	take := func(ms []runtime.Message) []runtime.Message {
+		var kept []runtime.Message
+		for _, m := range ms {
+			if m.From == "" {
+				out = append(out, m)
+			} else {
+				kept = append(kept, m)
+			}
+		}
+		return kept
+	}
+	s.Steering = take(s.Steering)
+	s.FollowUp = take(s.FollowUp)
+	f.status[d] = s
+	return out
 }
 
-func (f *fakePilot) Withdraw(id, msgID string) error {
-	_, err := f.Edit(id, msgID, "")
-	return err
+func (f *fakePilot) TakeReturned(id string) ([]runtime.Message, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
+	if !ok {
+		return nil, nil
+	}
+	out := s.Returned
+	s.Returned = nil
+	f.status[d] = s
+	return out, nil
 }
 
 func (f *fakePilot) Continue(id, text string, quotes []string, x operator.Extra) error {
@@ -675,7 +659,7 @@ func (f *fakePilot) Continue(id, text string, quotes []string, x operator.Extra)
 	f.extras = append(f.extras, x)
 	f.quotes = append(f.quotes, slices.Clone(quotes))
 	now := time.Now()
-	s.Ended, s.End, s.Continuable, s.Pending, s.Resumed = time.Time{}, "", false, nil, now
+	s.Ended, s.End, s.Continuable, s.Resumed = time.Time{}, "", false, now
 	s.Stretches = append(slices.Clone(s.Stretches), runtime.Stretch{Started: now, Opening: text})
 	s.Continues++
 	f.status[d] = s
@@ -1111,44 +1095,63 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	}
 	frameUntil(t, ta, tt, "Automan is working")
 
-	// A message while it works waits, with Edit and Withdraw, until Automan
-	// reads it.
+	// A message while it works waits above the box, sent now or when done,
+	// until Automan reads it; ⌥↑ takes the person's back into the box.
 	if err := tt.Click("Message for Automan"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("Use the red one")
 	tt.Frame()
-	if err := tt.Click("Send"); err != nil {
+	if err := tt.Click("Send now"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Automan reads this at its next step")
-	if err := tt.Click("Edit"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	frameUntil(t, ta, tt, "Use the red one")
 	s, _ := fp.get(id)
-	ta.draftOf(s.ID).edit = "Use the blue one"
+	dr := ta.draftOf(s.ID)
+	if len(s.Steering) != 1 || s.Steering[0].Text != "Use the red one" || dr.text != "" {
+		t.Fatalf("steering: %+v, box %q", s.Steering, dr.text)
+	}
+	dr.text = "Then say which"
 	tt.Frame()
-	if err := tt.Click("Save"); err != nil {
-		t.Fatal(err)
-	}
-	frameUntil(t, ta, tt, "Use the blue one")
-	if s, _ := fp.get(id); len(s.Pending) != 1 || s.Pending[0].Text != "Use the blue one" {
-		t.Fatalf("pending: %+v", s.Pending)
-	}
-	if err := tt.Click("Withdraw"); err != nil {
+	if err := tt.Click("More ways to send"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if s, _ := fp.get(id); len(s.Pending) != 0 {
-		t.Fatalf("pending after Withdraw: %+v", s.Pending)
+	if err := tt.Click("Send when done"); err != nil {
+		t.Fatal(err)
 	}
+	frameUntil(t, ta, tt, "Edit queued")
+	if s, _ := fp.get(id); len(s.FollowUp) != 1 || s.FollowUp[0].Text != "Then say which" {
+		t.Fatalf("follow-up: %+v", s.FollowUp)
+	}
+	dr.text = "draft"
+	tt.Frame()
+	if err := tt.Click("Edit queued"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if s, _ := fp.get(id); len(s.Steering)+len(s.FollowUp) != 0 || dr.text != "Use the red one\n\nThen say which\n\ndraft" {
+		t.Fatalf("after Edit queued: %+v, box %q", s, dr.text)
+	}
+	dr.text = "Use the blue one"
+	tt.Frame()
+	if err := tt.Click("Send now"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 
-	// Once it stopped, Continue goes on with the same task.
+	// Stop gives the person's queued message back to the box.
 	if err := tt.Click("Stop Automan's task"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
+	ta.waitFor(t, "the message back in the box", func() bool { tt.Frame(); return dr.text == "Use the blue one" })
+	if s, _ := fp.get(id); len(s.Returned) != 0 {
+		t.Fatalf("returned after the box took them: %+v", s.Returned)
+	}
+	dr.text = ""
+
+	// Once it stopped, Continue goes on with the same task.
 	frameUntil(t, ta, tt, "Next message for Automan")
 	if err := tt.Click("Next message for Automan"); err != nil {
 		t.Fatal(err)

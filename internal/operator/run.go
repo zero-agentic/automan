@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -69,13 +70,19 @@ type run struct {
 	// skills the system prompt lists and those the model was told of since
 	// (skilltool.go); what the file keeps (redact.go); and, for a
 	// conversation read back from its file (Open), what it began with
-	// (resume.go).
-	specs    []ai.Tool
-	system   string
-	prompted []string
-	told     []string
-	red      *redactor
-	restored *restored
+	// (resume.go). free are the tools of the extensions beside the phone's
+	// (remember, skill, finish), which they register as they load.
+	specs  []ai.Tool
+	free   []ai.Tool
+	system string
+	// annotations are the phone tools' hints; exts the names of the
+	// task's extensions, of its definition.
+	annotations map[string]extensions.ToolAnnotations
+	exts        []string
+	prompted    []string
+	told        []string
+	red         *redactor
+	restored    *restored
 	// The app of the last screen, the latest apps it showed with their ids
 	// (noteApp), the guides it has had, and the person's notes that still
 	// wait for the first screen of their app (notesFor).
@@ -138,7 +145,7 @@ func statusOf(st runtime.Status[taskState]) Status {
 	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Context: st.Context,
 		Compacting: st.Compacting, Compactions: st.Compactions, CompactFailed: st.CompactFailed, CompactFailedAt: st.CompactFailedAt, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
-		Switches: st.Switches, TaskID: st.Ref, Pending: st.Pending, Continues: st.Continues, Continuable: st.Continuable,
+		Switches: st.Switches, TaskID: st.Ref, Steering: st.Steering, FollowUp: st.FollowUp, Returned: st.Returned, Continues: st.Continues, Continuable: st.Continuable,
 		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen, Pictures: a.Pictures,
 		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills, Mode: a.Mode,
 		// Appends to the run's log never show in a copy.

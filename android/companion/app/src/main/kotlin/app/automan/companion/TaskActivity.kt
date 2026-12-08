@@ -83,6 +83,7 @@ class TaskActivity : Activity() {
     private var mode = Steering.Mode.NONE // what the box is for, as last shown
     private lateinit var modelSheet: ModelSheet
     private var sending = false // a start, steer or continue on its way
+    private var taking = false // a clear_queue or take_returned on its way
     private var visible = false // between onStart and onStop
     private var hidden: CountDownLatch? = null // counted down once the screen went to the back (leaveFirst)
     private lateinit var suggestions: Suggestions
@@ -147,8 +148,8 @@ class TaskActivity : Activity() {
             override fun setLevel(level: String) = this@TaskActivity.setLevel(level)
             override fun setMode(mode: String) = this@TaskActivity.setMode(mode)
             override fun newTask() = dismiss()
-            override fun editMessage(m: Steering.Message) = this@TaskActivity.editMessage(m)
-            override fun withdrawMessage(m: Steering.Message) = this@TaskActivity.withdrawMessage(m)
+            override fun sendWhenDone() = this@TaskActivity.send(whenDone = true)
+            override fun editQueued() = takeBack("clear_queue")
         })
         composer.restore(savedInstanceState, lastNonConfigurationInstance)
         look.setScreen(col, composer.view)
@@ -311,6 +312,8 @@ class TaskActivity : Activity() {
         // on, Continue; else, once Automan is set up, a new task.
         mode = Steering.mode(running, Steering.continuable(agent), ready, setUp)
         composer.show(boxState(agent))
+        // What Stop gave back comes into the box.
+        if (mode != Steering.Mode.NONE && Steering.returned(agent)) takeBack("take_returned")
 
         val task = st?.optJSONObject("task")
         val taskSteps = task?.optJSONArray("steps") ?: JSONArray()
@@ -344,7 +347,7 @@ class TaskActivity : Activity() {
         return Composer.State(
             mode = mode,
             task = agent.optString("task"),
-            pending = Steering.pending(agent),
+            queued = Steering.queued(agent),
             model = svc?.modelLabel(m.model) ?: m.model,
             levels = m.levels,
             level = m.used,
@@ -368,15 +371,14 @@ class TaskActivity : Activity() {
 
     // What the box sends.
 
-    private fun send() {
+    private fun send(whenDone: Boolean = false) {
         val x = composer.attach.extra
-        val pending = Steering.pending(state?.optJSONObject("agent")).size
         val computer = state?.optJSONObject("computer") != null
-        if (!Steering.canSend(mode, composer.text, x, pending, sending || composer.attach.reading, computer)) return
+        if (!Steering.canSend(mode, composer.text, x, sending || composer.attach.reading, computer)) return
         val d = composer.draft ?: return
         when (mode) {
             Steering.Mode.NEW -> startTask(d, x)
-            Steering.Mode.STEER -> sendSteer(d, x)
+            Steering.Mode.STEER -> sendSteer(d, x, whenDone)
             Steering.Mode.CONTINUE -> continueTask(d, x)
             Steering.Mode.NONE -> {}
         }
@@ -497,11 +499,12 @@ class TaskActivity : Activity() {
 
     /**
      * Sends the box's message, with what goes with it, to the running
-     * task; the model reads it at its next step. A question about the
-     * screen leaves the task screen first, unless the task works on the
-     * background screen, whose screen the core reads then.
+     * task: now, which the model reads with its next request, or when done
+     * (a follow-up), which waits until the agent would stop. A question
+     * about the screen leaves the task screen first, unless the task works
+     * on the background screen, whose screen the core reads then.
      */
-    private fun sendSteer(d: Composer.Draft, x: Steering.Extra) {
+    private fun sendSteer(d: Composer.Draft, x: Steering.Extra, whenDone: Boolean) {
         val text = words(x)
         val leave = x.screen && state?.optBoolean("background") != true
         sending = true
@@ -510,7 +513,9 @@ class TaskActivity : Activity() {
         CoreClient.background {
             val failed = try {
                 if (leave) leaveFirst()
-                CoreClient.call(Steering.attach(CoreClient.cmd("steer", "text" to text), x))
+                val req = CoreClient.cmd("steer", "text" to text)
+                if (whenDone) req.put("deliver_as", "follow_up")
+                CoreClient.call(Steering.attach(req, x))
                 null
             } catch (e: Exception) {
                 e
@@ -530,39 +535,42 @@ class TaskActivity : Activity() {
         render()
     }
 
-    /** Changes the words of a message the model has not read, which keeps what goes with it; empty text withdraws it. */
-    private fun editMessage(m: Steering.Message) {
-        look.edit(
-            getString(R.string.phone_steer_edit), "", m.text, getString(R.string.phone_steer_hint), Look.Field.TEXT,
-        ) { text ->
-            messageCommand(CoreClient.cmd("steer", "id" to m.id, "text" to text.trim()))
-        }
-    }
-
-    private fun withdrawMessage(m: Steering.Message) {
-        messageCommand(CoreClient.cmd("withdraw", "id" to m.id))
-    }
-
-    private fun messageCommand(req: JSONObject) {
+    /**
+     * Takes the person's messages back into the box: those queued (cmd
+     * clear_queue, Edit queued), or those Stop gave back (take_returned).
+     * One at a time.
+     */
+    private fun takeBack(cmd: String) {
+        if (taking) return
+        taking = true
         composer.error("")
-        CoreClient.send(req) { err ->
-            if (err != null) main.post { composer.error(messageError(err)) }
+        CoreClient.background {
+            var failed: Exception? = null
+            val back = try {
+                Steering.taken(CoreClient.call(CoreClient.cmd(cmd)))
+            } catch (e: Exception) {
+                failed = e
+                emptyList()
+            }
+            val err = failed
+            main.post {
+                taking = false
+                if (err != null) composer.error(messageError(err)) else composer.takeBack(back, focus = cmd == "clear_queue")
+            }
         }
     }
 
-    /** What the screen says when steer, an edit or withdraw failed; "" for nothing. */
+    /** What the screen says when steer, clear_queue or take_returned failed; "" for nothing. */
     private fun messageError(e: Exception): String {
         if (e !is CoreClient.Refused) {
             Log.w(TAG, "could not send the message", e)
             return getString(R.string.phone_steer_failed, e.message ?: e.toString())
         }
         return when (Steering.refusal(e.code)) {
-            Steering.Refusal.READ -> getString(R.string.phone_steer_read)
             Steering.Refusal.EMPTY -> getString(R.string.phone_msg_empty)
             Steering.Refusal.SHARED -> getString(R.string.phone_msg_shared)
-            // Withdrawn already, or the task ended: the state shows what
-            // became of it.
-            Steering.Refusal.GONE, Steering.Refusal.ENDED -> ""
+            // The task ended: the state shows what became of it.
+            Steering.Refusal.ENDED -> ""
             Steering.Refusal.FAILED -> {
                 Log.w(TAG, "the core refused the message [${e.code}]: ${e.message}")
                 getString(R.string.phone_steer_failed, e.message.orEmpty())
@@ -571,8 +579,8 @@ class TaskActivity : Activity() {
     }
 
     /**
-     * Goes on with the task that ended, with the box's message, what goes
-     * with it, and the messages it did not read. Like Start, it hands the
+     * Goes on with the task that ended, with the box's message and what
+     * goes with it. Like Start, it hands the
      * core the key again. A question about the screen leaves the task
      * screen first: the task takes the phone's own screen as it connects.
      */

@@ -137,17 +137,12 @@ func unattendedRowPrompt(job *jobRef, full bool) string {
 	return b.String()
 }
 
-// secretJobLeftOut are the tools a row that types secrets goes without:
-// they read what the phone holds beyond its screen, typed text included.
-var secretJobLeftOut = map[string]bool{"phone_traffic": true, "phone_logs": true, "phone_files": true, "phone_device": true}
-
 // forbiddenFor reports whether a task's model never gets a tool: what
 // Automan never grants; phone_handoff for an unattended task or row;
-// phone_app for a row of a batch job, and secretJobLeftOut for a row that
-// types secrets.
+// phone_app for a row of a batch job.
 func forbiddenFor(s *Scheduled, job *jobRef, name string) bool {
 	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff" ||
-		job != nil && (name == "phone_app" || job.secrets && secretJobLeftOut[name] || job.unattended && name == "phone_handoff")
+		job != nil && (name == "phone_app" || job.unattended && name == "phone_handoff")
 }
 
 // attend makes a scheduled task the person continued (Continue) one

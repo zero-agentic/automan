@@ -14,6 +14,8 @@ struct CoreReply: Decodable {
     var id: String?
     /// The notes' commands answer with the notes as they are now.
     var memories: [Memory]?
+    /// clear_queue and take_returned: the person's messages, for the box.
+    var messages: [Taken]?
 }
 
 /// What Automan's screens show (internal/standalone.State).
@@ -70,9 +72,12 @@ struct AgentState: Decodable, Equatable {
     var max_cost: Double?
     var token_limit: Int?
     /// The person's messages the model has not read yet, oldest first:
-    /// while the task runs they can still be edited or withdrawn; once it
-    /// ended they wait for continue.
-    var pending: [PendingMessage]?
+    /// steering goes with the next request, follow-ups when the agent
+    /// would stop. Returned are those Stop gave back, for the box
+    /// (take_returned). A task that ended keeps none queued.
+    var steering: [QueuedMessage]?
+    var follow_up: [QueuedMessage]?
+    var returned: [QueuedMessage]?
     /// The task that ended can go on (continue), and how often it did.
     var continuable: Bool?
     var continues: Int?
@@ -165,13 +170,27 @@ struct LiveState: Decodable, Equatable {
 
 /// A message of the person's to Automan that the model has not read yet
 /// (standalone.Message).
-struct PendingMessage: Decodable, Equatable, Identifiable {
+struct QueuedMessage: Decodable, Equatable, Identifiable {
     var id: String
     var text: String
     var ms: Int64
     /// How many pictures go with it, and whether it asks about the screen.
     var images: Int?
     var screen: Bool?
+}
+
+/// A message given back to the box (standalone.Taken): its words, whether
+/// it asks about the screen, and its pictures as steer takes them.
+struct Taken: Decodable, Equatable {
+    var text: String
+    var screen: Bool?
+    var images: [TakenImage]?
+}
+
+struct TakenImage: Decodable, Equatable {
+    var mime: String
+    /// The picture's bytes in base64.
+    var data: String
 }
 
 /// A note Automan keeps on this iPhone, never shared with a computer or

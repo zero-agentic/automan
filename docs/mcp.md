@@ -635,14 +635,15 @@ Waits until the task ends or starts waiting for the person, then returns as `pho
 | --- | --- | --- |
 | `task_id` | string, required | From `phone_task_run` |
 | `message` | string, required | A correction, or what to do next |
+| `deliver_as` | `steer` (default) or `follow_up` | While the task runs: `steer` reads it before the next step, `follow_up` once the agent would stop, its current steps done |
 
-While the task runs, Automan's agent reads the message before its next step. Once it ended (`done`, `failed`, `cancelled`, `limit_reached`, …), the message carries the same task on under the same `task_id`: the same phone, the same conversation, its steps added to the task's, and the limits counting anew. Returns as `phone_task_status`; follow it with `phone_task_wait`.
+While the task runs, Automan's agent reads the message before its next step, or, with `deliver_as: follow_up`, when it would stop; messages wait in their queue until then, and the task's steps show them as read. Once it ended (`done`, `failed`, `cancelled`, `limit_reached`, …), the message carries the same task on under the same `task_id`: the same phone, the same conversation, its steps added to the task's, and the limits counting anew. Returns as `phone_task_status`; follow it with `phone_task_wait`.
 
 The model gets your message marked as the agent's, apart from the person's, and is told the person's words win where they differ. Activity shows it as "Claude Code said: “…”", and your task's steps as `your message: “…”`. It approves nothing: risky steps still wait for the person.
 
 The person can write to the task and continue it in Automan too, as their own. Either way it stays your task: it carries on as your session, with your scope and their rules, never as Automan's. Your task's steps show their messages as `the person's message in Automan: “…”`; when they quoted part of Automan's reply, as `the person's message in Automan, quoting Automan's reply: “…”`, or `the person's message in Automan: a quote of Automan's reply, with no words of their own` when they sent the quote alone. The steps never hold what they quoted.
 
-Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Automan can no longer carry on (it ended before it reached the phone or the model), and while Ask Automan is off; `not_found` for one Automan no longer keeps (a day after it ended, or after Automan restarted); `device_busy` while Automan's agent works on another task on that phone, yours or not; `scope_denied` while a stretch the person continued runs and they have not allowed your agent to use their phones, or no longer do, or it runs in a mode looser than your agent's; `invalid_argument` for an empty message.
+Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell them instead), for one Automan can no longer carry on (it ended before it reached the phone or the model), and while Ask Automan is off; `not_found` for one Automan no longer keeps (a day after it ended, or after Automan restarted); `device_busy` while Automan's agent works on another task on that phone, yours or not; `scope_denied` while a stretch the person continued runs and they have not allowed your agent to use their phones, or no longer do, or it runs in a mode looser than your agent's; `invalid_argument` for an empty message or another `deliver_as`.
 
 ### phone_task_cancel
 
@@ -663,7 +664,7 @@ No arguments. Lists the tasks this agent handed Automan in the last day, the new
 ```sh
 automanctl task run [-device phone] [-apps a,b] [-read-only] [-detach] [-as name] "<task>"
 automanctl task status <task_id>
-automanctl task steer <task_id> "<message>"
+automanctl task steer [-follow-up] <task_id> "<message>"
 automanctl task cancel <task_id>
 automanctl task list
 ```

@@ -3,8 +3,8 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
-	"sync"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
@@ -12,61 +12,23 @@ import (
 
 var errNoEnd = errors.New("agent: the answer ended without its last event")
 
-const notRunText = "error: not_run\nThe task ended before this call finished, so it may not have run. " +
-	"Look at the screen before you do anything else."
-
-// run is the state of one Run: its counters, which start anew with each.
+// run is the state of one Run.
 type run struct {
-	a      *Agent
-	ctx    context.Context
-	start  time.Time
-	steps  int
-	tokens int64
-	// dollars is the cost of the turns for a priced model.
-	dollars float64
-	waited  time.Duration
+	a   *Agent
+	ctx context.Context
+	// from is where the Run's messages begin in the log; results are the
+	// results of the turn's calls so far.
+	from    int
+	results []ai.ToolResultMessage
 }
 
-func (r *run) elapsed() time.Duration { return time.Since(r.start) - r.waited }
-
-// limit returns the limit the Run has reached, if any. Whether the cost
-// is dollars or tokens is the model's now.
-func (r *run) limit() Reason {
-	l := r.a.cfg.Limits
-	priced := r.a.Model().Cost != nil
-	switch {
-	case l.Steps > 0 && r.steps >= l.Steps:
-		return Steps
-	case l.Time > 0 && r.elapsed() >= l.Time:
-		return Time
-	case l.Cost > 0 && priced && r.dollars >= l.Cost,
-		l.Cost > 0 && !priced && float64(r.tokens) >= l.Cost*TokensPerDollar:
-		return Cost
-	}
-	return ""
-}
-
-// budget is r.ctx cut off when the time limit is reached.
-func (r *run) budget() (context.Context, context.CancelFunc) {
-	if r.a.cfg.Limits.Time <= 0 {
-		return context.WithCancel(r.ctx)
-	}
-	return context.WithTimeout(r.ctx, r.a.cfg.Limits.Time-r.elapsed())
-}
-
-// count counts what a request to m used.
-func (r *run) count(m ai.Model, u ai.Usage) {
-	r.tokens += u.Input + u.Output + u.CacheRead + u.CacheWrite
-	if cost, ok := ai.CalculateCost(m, time.Now(), u); ok {
-		r.dollars += cost
-	}
-}
-
-// tool returns the tool of Config.Tools called name.
-func (r *run) tool(name string) *Tool {
-	for i := range r.a.cfg.Tools {
-		if r.a.cfg.Tools[i].Spec.Name == name {
-			return &r.a.cfg.Tools[i]
+// tool returns the agent's tool called name.
+func (r *run) tool(name string) *AgentTool {
+	r.a.mu.Lock()
+	defer r.a.mu.Unlock()
+	for _, t := range r.a.tools {
+		if t.Name == name {
+			return &t
 		}
 	}
 	return nil
@@ -97,15 +59,12 @@ func (a *Agent) options() ai.Options {
 	return ai.Options{APIKey: a.key, SessionID: a.session, Learned: a.cfg.Learned, Thinking: a.thinking}
 }
 
-// check says how the Run ends before a request, nil to go on.
-func (r *run) check() *End {
-	if err := r.ctx.Err(); err != nil {
-		return &End{Reason: Aborted, Err: err}
+// aborted is the end of a Run whose context is done, nil while it is not.
+func (r *run) aborted() *End {
+	if r.ctx.Err() == nil {
+		return nil
 	}
-	if reason := r.limit(); reason != "" {
-		return &End{Reason: reason}
-	}
-	return nil
+	return &End{Reason: Aborted, Err: context.Cause(r.ctx)}
 }
 
 func (r *run) loop(first []Message) End {
@@ -113,88 +72,154 @@ func (r *run) loop(first []Message) End {
 	if err := a.keyFor(r.ctx); err != nil {
 		return End{Reason: Failed, Err: err}
 	}
+	var last *AgentTurnContext
+	// terminated says every result of the last turn said Terminate.
+	explicit, terminated := false, false
 	for {
-		if end := r.check(); end != nil {
-			return *end
-		}
-		reason := CompactThreshold
-		a.mu.Lock()
-		if a.compactNext {
-			reason, a.compactNext = CompactManual, false
-		}
-		a.mu.Unlock()
-		compacted, err := r.compact(reason)
-		if errors.Is(err, ai.ErrOverflow) {
-			return End{Reason: Failed, Err: err}
-		}
-		if end := r.check(); compacted && end != nil {
-			return *end
-		}
-		t, joined, err := r.send(first)
-		first = nil
-		if end := r.sendEnd(t, err); end != nil {
-			// The turn's calls, if it made any, still need an answer.
-			if joined {
-				r.answerRest(t.ToolCalls())
+		more := true
+		for more || r.queued() {
+			if last != nil && a.cfg.PrepareNextTurn != nil {
+				u, err := a.cfg.PrepareNextTurn(r.ctx, *last)
+				if err != nil {
+					return End{Reason: Failed, Err: err}
+				}
+				if u != nil {
+					a.update(u.Context, u.Model, u.ThinkingLevel)
+					r.addTail(u.Messages, KindCustom)
+				}
 			}
+			if end := r.aborted(); end != nil {
+				return *end
+			}
+			reason := CompactThreshold
+			a.mu.Lock()
+			if a.compactNext {
+				reason, a.compactNext = CompactManual, false
+			}
+			a.mu.Unlock()
+			if _, err := r.compact(reason); errors.Is(err, ai.ErrOverflow) {
+				return End{Reason: Failed, Err: err}
+			}
+			if end := r.aborted(); end != nil {
+				return *end
+			}
+			t, joined, err := r.send(first)
+			first = nil
+			if end := r.sendEnd(t, err); end != nil {
+				// The turn's calls, if it made any, still need an answer.
+				if joined {
+					for _, c := range t.ToolCalls() {
+						r.answer(c, toolResult("no_result", "No result provided"))
+					}
+				}
+				return *end
+			}
+			r.results = nil
+			more, terminated = false, false
+			if calls := t.ToolCalls(); len(calls) > 0 {
+				if t.StopReason == ai.StopReasonLength {
+					// The answer was cut off: no call may run on arguments
+					// that may be cut off too.
+					r.truncated(calls)
+					more = true
+				} else {
+					terminated = r.answerCalls(t, calls)
+					more = !terminated
+				}
+			}
+			last = &AgentTurnContext{Message: t, ToolResults: r.results, Context: a.context(), NewMessages: r.newMessages()}
+			var d *AgentTurnDecision
+			if a.cfg.FinishTurn != nil {
+				d = a.cfg.FinishTurn(r.ctx, *last)
+			}
+			if d != nil && d.Action == ActionEnd {
+				return End{Reason: Idle}
+			}
+			explicit = d != nil && d.Action == ActionContinue && !more && !r.queued()
+		}
+		// The agent would stop here.
+		if ms := r.takeFollowUps(); len(ms) > 0 {
+			r.addTail(ms, KindSaid)
+			explicit = false
+			continue
+		}
+		if explicit {
+			explicit = false
+			continue
+		}
+		if end := r.aborted(); end != nil {
 			return *end
 		}
-		if calls := t.ToolCalls(); len(calls) > 0 {
-			if end, stopped := r.answerCalls(calls); stopped {
-				return end
-			}
-			continue
-		}
-		// The model wrote to the person.
-		if r.queued() {
-			continue
-		}
-		var d Decision
-		if a.cfg.FinishTurn != nil {
-			d = a.cfg.FinishTurn(r.ctx, &t)
-		}
-		if d.Stop {
-			return End{Reason: Idle}
-		}
-		if len(d.FollowUp) > 0 {
-			r.addTail(d.FollowUp, KindCustom)
-			continue
-		}
-		if m, ok := r.takeFollow(); ok {
-			r.addTail([]Message{m}, KindSaid)
-			continue
+		if terminated {
+			return End{Reason: Terminated}
 		}
 		return End{Reason: Idle}
 	}
 }
 
-// queued reports whether messages of Steer wait.
+// newMessages are the messages the Run added to the log.
+func (r *run) newMessages() []Message {
+	r.a.mu.Lock()
+	defer r.a.mu.Unlock()
+	return slices.Clone(r.a.log[r.from:])
+}
+
+// context is the agent's context now. The caller does not hold a.mu.
+func (a *Agent) context() AgentContext {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return AgentContext{SystemPrompt: a.system, Messages: slices.Clone(a.wire), Tools: slices.Clone(a.tools)}
+}
+
+// update replaces what PrepareRequest or PrepareNextTurn set: the system
+// prompt and the tools of c, the model (with the key it has) and the
+// thinking level.
+func (a *Agent) update(c *AgentContext, m *ai.Model, l *ai.ThinkingLevel) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if c != nil {
+		a.system, a.tools = c.SystemPrompt, slices.Clone(c.Tools)
+	}
+	if m != nil {
+		a.model = *m
+	}
+	if l != nil {
+		a.thinking = *l
+	}
+}
+
+// queued reports whether steering messages wait.
 func (r *run) queued() bool {
 	r.a.mu.Lock()
 	defer r.a.mu.Unlock()
-	return len(r.a.queue) > 0
+	return r.a.steering.HasItems()
 }
 
-// takeFollow takes the first message of FollowUp; its MessageAdded fires
-// with addTail.
-func (r *run) takeFollow() (Message, bool) {
+// takeFollowUps polls the follow-up queue; their MessageAdded fires with
+// addTail.
+func (r *run) takeFollowUps() []Message {
 	r.a.mu.Lock()
 	defer r.a.mu.Unlock()
-	if len(r.a.follow) == 0 {
-		return Message{}, false
-	}
-	m := r.a.follow[0]
-	r.a.follow = r.a.follow[1:]
-	return m, true
+	return r.a.followUp.Drain()
 }
 
 // addTail adds messages to the log, to be sent with the next request; kind
 // is the Kind of those that have none.
-func (r *run) addTail(ms []Message, kind Kind) {
+func (r *run) addTail(ms []Message, kind Kind) { r.a.appendTail(ms, kind) }
+
+// Append adds messages to the log, each with a MessageAdded, to be sent
+// with the next request after those that wait already: during a Run, the
+// next request of the Run; else the first of the next Run, after its first
+// messages. Messages that name no kind are KindCustom. It returns them with
+// their ids.
+func (a *Agent) Append(ms ...Message) []Message { return a.appendTail(ms, KindCustom) }
+
+// appendTail adds messages to the log, to be sent with the next request;
+// kind is the Kind of those that have none.
+func (a *Agent) appendTail(ms []Message, kind Kind) []Message {
 	if len(ms) == 0 {
-		return
+		return nil
 	}
-	a := r.a
 	a.mu.Lock()
 	added := make([]Message, len(ms))
 	for i, m := range ms {
@@ -208,16 +233,13 @@ func (r *run) addTail(ms []Message, kind Kind) {
 	for _, m := range added {
 		a.emit(MessageAdded{Message: m})
 	}
+	return added
 }
 
 // send composes the next request, makes it and puts the model's turn in
-// the conversation (steps 2 to 6 of Run).
+// the conversation (steps 3 to 7 of Run).
 func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	a := r.a
-	var before []Message
-	if a.cfg.BeforeSend != nil {
-		before = a.cfg.BeforeSend(r.ctx)
-	}
 	a.mu.Lock()
 	var parts, added []Message
 	for _, m := range first {
@@ -230,18 +252,10 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	}
 	parts = append(parts, a.tail...)
 	a.tail = nil
-	for _, m := range before {
-		if m.Kind == "" {
-			m.Kind = KindCustom
-		}
+	for _, m := range a.steering.Drain() {
 		m = a.record(m)
 		parts, added = append(parts, m), append(added, m)
 	}
-	for _, m := range a.queue {
-		m = a.record(m)
-		parts, added = append(parts, m), append(added, m)
-	}
-	a.queue = nil
 	a.mu.Unlock()
 	for _, m := range added {
 		a.emit(MessageAdded{Message: m})
@@ -272,36 +286,53 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	a.wire = append(a.wire, user)
 	a.ids = append(a.ids, uid)
 	a.sends[uid] = ids
+	a.mu.Unlock()
+	var only []ai.Message
+	if a.cfg.PrepareRequest != nil {
+		u, err := a.cfg.PrepareRequest(r.ctx, PrepareRequestContext{Context: a.context(), Model: a.Model(), ThinkingLevel: a.thinkingLevel()})
+		if err != nil {
+			return ai.AssistantMessage{}, false, err
+		}
+		if u != nil {
+			a.update(u.Context, u.Model, u.ThinkingLevel)
+			if u.Context != nil {
+				only = u.Context.Messages
+			}
+		}
+	}
+	a.mu.Lock()
 	model := a.model
 	cleared := a.marked(func() { ai.ClearOld(model, a.wire, a.cfg.Learned) })
-	c := ai.Context{SystemPrompt: a.cfg.System, Messages: slices.Clone(a.wire)}
+	c := ai.Context{SystemPrompt: a.system, Messages: slices.Clone(a.wire)}
+	if only != nil {
+		c.Messages = slices.Clone(only)
+	}
 	o := a.options()
+	for _, t := range a.tools {
+		c.Tools = append(c.Tools, t.Tool)
+	}
 	a.mu.Unlock()
-	for _, t := range a.cfg.Tools {
-		c.Tools = append(c.Tools, t.Spec)
+	if a.cfg.TransformContext != nil {
+		c.Messages = a.cfg.TransformContext(r.ctx, c.Messages)
 	}
 	if len(cleared) > 0 {
 		a.emit(Cleared{IDs: cleared})
 	}
 	a.emit(TurnStart{ID: uid, Parts: ids})
 
-	ctx, cancel := r.budget()
-	e := r.stream(ctx, model, c, o)
-	cancel()
+	e := r.stream(r.ctx, model, c, o)
 	if overflowed(e, model) && r.ctx.Err() == nil {
 		// Once: the summary makes room, and the request goes again.
 		r.spent(model, e)
 		e.counted = true
-		if compacted, _ := r.compact(CompactOverflow); compacted {
-			if reason := r.limit(); reason != "" {
-				return e.msg, false, limitReached(reason)
-			}
+		if compacted, _ := r.compact(CompactOverflow); compacted && r.ctx.Err() == nil {
 			a.mu.Lock()
 			c.Messages = slices.Clone(a.wire)
 			a.mu.Unlock()
-			ctx, cancel := r.budget()
-			e = r.stream(ctx, model, c, o)
-			cancel()
+			if a.cfg.TransformContext != nil {
+				c.Messages = a.cfg.TransformContext(r.ctx, c.Messages)
+			}
+			e = r.stream(r.ctx, model, c, o)
 		}
 	}
 
@@ -321,13 +352,12 @@ func (r *run) send(first []Message) (ai.AssistantMessage, bool, error) {
 	return e.msg, hasTurn, e.err
 }
 
-// spent counts what a request to m used and says it ended (TurnEnd), when
-// it worked or used tokens.
+// spent says a request to m ended (TurnEnd), when it worked or used
+// tokens.
 func (r *run) spent(m ai.Model, e outcome) {
 	if e.err != nil && e.msg.Usage == (ai.Usage{}) {
 		return
 	}
-	r.count(m, e.msg.Usage)
 	r.a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: m})
 }
 
@@ -338,12 +368,6 @@ func overflowed(e outcome, m ai.Model) bool {
 	return errors.Is(e.err, ai.ErrOverflow) ||
 		ai.IsContextOverflow(e.msg, m.ContextWindow) && (e.err != nil || len(e.msg.Content) == 0)
 }
-
-// limitReached is the limit the summary of an overflow reached: the
-// request does not go again.
-type limitReached Reason
-
-func (l limitReached) Error() string { return "agent: limit reached: " + string(l) }
 
 // outcome is what the last event of an answer says; counted says spent
 // was told of it.
@@ -362,7 +386,7 @@ func joins(e outcome) bool {
 // stream makes the request and reads its answer, which MessageStart,
 // MessageUpdate and MessageEnd tell as it comes. An answer that broke off
 // after it began, with an error that may pass, is asked for again, twice
-// at most: what it said goes, and a TurnEnd counts what it used.
+// at most: what it said goes, and a TurnEnd tells what it used.
 func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options) outcome {
 	wait := retryWait
 	for try := 0; ; try++ {
@@ -371,7 +395,6 @@ func (r *run) stream(ctx context.Context, m ai.Model, c ai.Context, o ai.Options
 			return e
 		}
 		if e.msg.Usage != (ai.Usage{}) {
-			r.count(m, e.msg.Usage)
 			r.a.emit(TurnEnd{Message: e.msg, Err: e.err, Model: m})
 		}
 		select {
@@ -400,7 +423,9 @@ func (r *run) streamOnce(ctx context.Context, m ai.Model, c ai.Context, o ai.Opt
 		if !began {
 			a.emit(MessageStart{Partial: e.msg})
 		}
-		a.emit(MessageEnd{Message: e.msg})
+		msg := e.msg
+		a.emit(MessageEnd{Message: e.msg, replace: &msg})
+		e.msg = msg
 		return e, began
 	}
 	for ev := range a.cfg.Stream(ctx, m, c, o) {
@@ -419,16 +444,11 @@ func (r *run) streamOnce(ctx context.Context, m ai.Model, c ai.Context, o ai.Opt
 	return end(outcome{err: errNoEnd})
 }
 
-// sendEnd says how the Run ends after a send (step 7), nil to go on.
+// sendEnd says how the Run ends after a send (step 8), nil to go on.
 func (r *run) sendEnd(t ai.AssistantMessage, err error) *End {
-	var limited limitReached
 	switch {
-	case r.ctx.Err() == nil && r.limit() == Time:
-		return &End{Reason: Time}
 	case err != nil && r.ctx.Err() != nil:
-		return &End{Reason: Aborted, Err: r.ctx.Err()}
-	case errors.As(err, &limited):
-		return &End{Reason: Reason(limited)}
+		return r.aborted()
 	case err != nil:
 		return &End{Reason: Failed, Err: err}
 	case t.StopReason == ai.StopReasonRefused:
@@ -440,183 +460,232 @@ func (r *run) sendEnd(t ai.AssistantMessage, err error) *End {
 // pend is one call of a turn, on its way to its answer.
 type pend struct {
 	call ai.ToolCall
-	tool *Tool
-	// msg is the answer the loop gave by itself: bad arguments, an unknown
-	// tool.
-	msg *ai.ToolResultMessage
-	// ran says the tool is to run (or has).
-	ran bool
-	res Result
-	// cut says the context was done when the call returned.
-	cut bool
+	tool *AgentTool
+	args map[string]any
+	// done says the loop gave the result by itself, without running the
+	// tool: an unknown tool, bad arguments, a blocked call, a call after
+	// the context was done.
+	done bool
+	res  AgentToolResult
+}
+
+// toolResult is the error result of a call, in the form "error:
+// <code>\n<text>".
+func toolResult(code, text string) AgentToolResult {
+	r := TextResult("error: " + code + "\n" + text)
+	r.IsError = true
+	return r
 }
 
 // answerCalls runs the calls of the model's turn and adds their results to
-// the conversation, in the model's order. It reports how the Run ends when
-// it does; the calls it did not answer then get their NotRun answer
-// (steps 9 to 11 of Run).
-func (r *run) answerCalls(calls []ai.ToolCall) (End, bool) {
+// the conversation, in the model's order, every one of them. It reports
+// whether the batch ends the Run: every result said Terminate (steps 9 and
+// 10 of Run).
+func (r *run) answerCalls(t ai.AssistantMessage, calls []ai.ToolCall) bool {
 	ps := make([]pend, len(calls))
 	for i, c := range calls {
 		ps[i] = pend{call: c, tool: r.tool(c.Name)}
 	}
-	parallel := !slices.ContainsFunc(ps, func(p pend) bool { return p.tool != nil && p.tool.Sequential })
-	var guides []Message
-	var n int
-	var end End
-	var stopped bool
-	if parallel {
-		n, end, stopped = r.together(ps, &guides)
+	sequential := r.a.cfg.ToolExecution == Sequential ||
+		slices.ContainsFunc(ps, func(p pend) bool { return p.tool != nil && p.tool.ExecutionMode == Sequential })
+	if sequential {
+		r.inOrder(t, ps)
 	} else {
-		n, end, stopped = r.inOrder(ps, &guides)
+		r.together(t, ps)
 	}
-	for _, p := range ps[n:] {
-		r.notRun(p.call, p.tool)
-	}
-	r.addTail(guides, KindCustom)
-	return end, stopped
+	return !slices.ContainsFunc(ps, func(p pend) bool { return !p.res.Terminate })
 }
 
-// answerRest answers calls that no tool saw, after the Run ended.
-func (r *run) answerRest(calls []ai.ToolCall) {
+// truncated answers the calls of an answer cut off at its length, none of
+// which runs.
+func (r *run) truncated(calls []ai.ToolCall) {
 	for _, c := range calls {
-		r.notRun(c, r.tool(c.Name))
+		r.a.emit(ToolExecutionStart{Call: c})
+		res := toolResult("truncated", fmt.Sprintf("Tool call %q was not executed: the response hit the output token limit, "+
+			"so its arguments may be truncated. Re-issue the tool call with complete arguments.", c.Name))
+		r.a.emit(ToolExecutionEnd{Call: c, Result: res, IsError: true})
+		r.answer(c, res)
 	}
 }
 
-// inOrder runs the calls one after the other. It returns how many are
-// answered, and why the Run ends if it does.
-func (r *run) inOrder(ps []pend, guides *[]Message) (int, End, bool) {
+// inOrder prepares, runs, finishes and answers the calls one after the
+// other.
+func (r *run) inOrder(t ai.AssistantMessage, ps []pend) {
 	for i := range ps {
-		if err := r.ctx.Err(); err != nil {
-			return i, End{Reason: Aborted, Err: err}, true
+		p := &ps[i]
+		r.a.emit(ToolExecutionStart{Call: p.call})
+		r.prepare(t, p)
+		if !p.done {
+			r.execute(p, func(u AgentToolResult) { r.a.emit(ToolExecutionUpdate{Call: p.call, Partial: u}) })
+			r.finalize(t, p)
 		}
-		if reason := r.prepare(&ps[i]); reason != "" {
-			return i, End{Reason: reason}, true
-		}
-		if ps[i].ran {
-			r.execute(&ps[i])
-		}
-		if end, stopped := r.settle(&ps[i], guides); stopped {
-			return i, end, true
-		}
+		r.toolEnd(p)
+		r.answer(p.call, p.res)
 	}
-	return len(ps), End{}, false
 }
 
-// together runs the calls at the same time, on goroutines of their own;
-// everything else, the events and the hooks, stays on the loop's.
-func (r *run) together(ps []pend, guides *[]Message) (int, End, bool) {
-	upTo, limited := len(ps), End{}
+// update is a partial result of a call that runs on its own goroutine.
+type update struct {
+	p   *pend
+	res AgentToolResult
+}
+
+// together prepares the calls one after the other, then runs those that
+// may run at the same time, on goroutines of their own; each is finished as
+// it returns, and the results are added in the model's order. The hooks and
+// the events stay on the loop's goroutine.
+func (r *run) together(t ai.AssistantMessage, ps []pend) {
 	for i := range ps {
-		if err := r.ctx.Err(); err != nil {
-			upTo, limited = i, End{Reason: Aborted, Err: err}
-			break
-		}
-		if reason := r.prepare(&ps[i]); reason != "" {
-			upTo, limited = i, End{Reason: reason}
-			break
+		p := &ps[i]
+		r.a.emit(ToolExecutionStart{Call: p.call})
+		r.prepare(t, p)
+		if p.done {
+			r.toolEnd(p)
 		}
 	}
-	var wg sync.WaitGroup
-	for i := range ps[:upTo] {
-		if ps[i].ran {
-			wg.Add(1)
-			go func(p *pend) {
-				defer wg.Done()
-				r.execute(p)
-			}(&ps[i])
+	returned := make(chan *pend)
+	updates := make(chan update)
+	running := 0
+	for i := range ps {
+		p := &ps[i]
+		if p.done {
+			continue
+		}
+		if r.ctx.Err() != nil {
+			p.done, p.res = true, aborted()
+			r.toolEnd(p)
+			continue
+		}
+		running++
+		go func() {
+			r.execute(p, func(u AgentToolResult) { updates <- update{p, u} })
+			returned <- p
+		}()
+	}
+	for running > 0 {
+		select {
+		case u := <-updates:
+			r.a.emit(ToolExecutionUpdate{Call: u.p.call, Partial: u.res})
+		case p := <-returned:
+			running--
+			r.finalize(t, p)
+			r.toolEnd(p)
 		}
 	}
-	wg.Wait()
-	for i := range ps[:upTo] {
-		if end, stopped := r.settle(&ps[i], guides); stopped {
-			// The calls after it ran, but their results are discarded too.
-			for j := i + 1; j < upTo; j++ {
-				if ps[j].ran {
-					r.waited += ps[j].res.Waited
-					r.toolEnd(&ps[j])
-				}
-			}
-			return i, end, true
-		}
+	for i := range ps {
+		r.answer(ps[i].call, ps[i].res)
 	}
-	return upTo, limited, upTo < len(ps)
 }
 
-// prepare decides what becomes of a call before it runs: a reason when a
-// limit stops the Run here.
-func (r *run) prepare(p *pend) Reason {
-	switch {
-	case p.call.ArgumentsError != "":
-		m := ai.ToolResult(p.call.ID, p.call.Name, "error: invalid_argument\n"+p.call.ArgumentsError, true)
-		p.msg = &m
-	case p.tool == nil:
-		m := ai.ToolResult(p.call.ID, p.call.Name, "error: unknown_tool\nThere is no tool "+p.call.Name+".", true)
-		p.msg = &m
-	case p.tool.Free:
-		p.ran = true
-	default:
-		if reason := r.limit(); reason != "" {
-			return reason
-		}
-		r.steps++
-		r.a.emit(ToolStart{Call: p.call})
-		p.ran = true
-	}
-	return ""
-}
+// aborted is the result of a call taken up once the context was done.
+func aborted() AgentToolResult { return toolResult("aborted", "Operation aborted") }
 
-// execute runs the tool of p. It touches nothing but p.
-func (r *run) execute(p *pend) {
-	res, err := p.tool.Run(r.ctx, p.call)
+// prepare looks up the tool of a call and checks its arguments, then asks
+// BeforeToolCall; a call that may not run is done, with its result.
+func (r *run) prepare(t ai.AssistantMessage, p *pend) {
+	if r.ctx.Err() != nil {
+		p.done, p.res = true, aborted()
+		return
+	}
+	if p.tool == nil {
+		p.done, p.res = true, toolResult("unknown_tool", "Tool "+p.call.Name+" not found")
+		return
+	}
+	call := p.call
+	if p.tool.PrepareArguments != nil && call.ArgumentsError == "" {
+		call.Arguments = p.tool.PrepareArguments(call.Arguments)
+	}
+	v, err := ai.ValidateToolArguments(p.tool.Tool, call)
 	if err != nil {
-		res.Text, res.Images, res.IsError = "error: internal\n"+err.Error(), nil, true
+		p.done, p.res = true, toolResult("invalid_argument", err.Error())
+		return
 	}
-	p.res, p.cut = res, r.ctx.Err() != nil
+	args, _ := v.(map[string]any)
+	p.args = args
+	if r.a.cfg.BeforeToolCall == nil {
+		return
+	}
+	b, err := r.a.cfg.BeforeToolCall(r.ctx, BeforeToolCallContext{AssistantMessage: t, ToolCall: p.call, Args: args, Context: r.a.context()})
+	switch {
+	case err != nil:
+		p.done, p.res = true, toolResult("blocked", err.Error())
+	case b != nil && b.Block:
+		reason := b.Reason
+		if reason == "" {
+			reason = "Tool execution was blocked"
+		}
+		p.done, p.res = true, toolResult("blocked", reason)
+		p.res.Terminate = b.Terminate
+	}
+}
+
+// execute runs the tool of p, whose partial results go to onUpdate while it
+// runs. It touches nothing but p.
+func (r *run) execute(p *pend, onUpdate func(AgentToolResult)) {
+	done := make(chan struct{})
+	res, err := p.tool.Execute(r.ctx, p.call.ID, p.args, func(u AgentToolResult) {
+		select {
+		case <-done:
+		default:
+			onUpdate(u)
+		}
+	})
+	close(done)
+	if err != nil {
+		res = toolResult("internal", err.Error())
+	}
+	p.res = res
+}
+
+// finalize asks AfterToolCall about a call that ran.
+func (r *run) finalize(t ai.AssistantMessage, p *pend) {
+	f := r.a.cfg.AfterToolCall
+	if f == nil {
+		return
+	}
+	after, err := f(r.ctx, AfterToolCallContext{AssistantMessage: t, ToolCall: p.call, Args: p.args, Result: p.res, IsError: p.res.IsError,
+		Context: r.a.context()})
+	switch {
+	case err != nil:
+		p.res = toolResult("internal", err.Error())
+	case after != nil:
+		p.res = merged(p.res, *after)
+	}
+}
+
+// merged is res with what AfterToolCall set.
+func merged(res AgentToolResult, after AfterToolCallResult) AgentToolResult {
+	structured := after.StructuredContent
+	if structured == nil && after.Content == nil {
+		structured = res.StructuredContent
+	}
+	if after.Content != nil {
+		res.Content = after.Content
+	}
+	if after.Details != nil {
+		res.Details = after.Details
+	}
+	if after.Usage != nil {
+		res.Usage = after.Usage
+	}
+	if after.Terminate != nil {
+		res.Terminate = *after.Terminate
+	}
+	if after.IsError != nil {
+		res.IsError = *after.IsError
+	}
+	res.StructuredContent = structured
+	return res
 }
 
 func (r *run) toolEnd(p *pend) {
-	if p.tool != nil && !p.tool.Free {
-		r.a.emit(ToolEnd{Call: p.call, Result: p.res})
-	}
+	r.a.emit(ToolExecutionEnd{Call: p.call, Result: p.res, IsError: p.res.IsError})
 }
 
-// settle adds the result of a call that is done, or says that the Run ends
-// here and the call has none: the call's result is discarded.
-func (r *run) settle(p *pend, guides *[]Message) (End, bool) {
-	if p.msg != nil {
-		r.answer(*p.msg)
-		return End{}, false
-	}
-	r.waited += p.res.Waited
-	switch {
-	case p.cut:
-		r.toolEnd(p)
-		return End{Reason: Aborted, Err: r.ctx.Err()}, true
-	case p.res.Terminate:
-		r.toolEnd(p)
-		return End{Reason: Terminated}, true
-	}
-	if r.a.cfg.AfterTool != nil {
-		*guides = append(*guides, r.a.cfg.AfterTool(r.ctx, p.call, &p.res)...)
-	}
-	r.toolEnd(p)
-	r.answer(ai.ToolResult(p.call.ID, p.call.Name, p.res.Text, p.res.IsError, p.res.Images...))
-	return End{}, false
-}
-
-// notRun answers a call that never ran.
-func (r *run) notRun(c ai.ToolCall, t *Tool) {
-	if t != nil && t.NotRun != "" {
-		r.answer(ai.ToolResult(c.ID, c.Name, t.NotRun, false))
-		return
-	}
-	r.answer(ai.ToolResult(c.ID, c.Name, notRunText, true))
-}
-
-// answer adds a tool's result to the conversation.
-func (r *run) answer(m ai.ToolResultMessage) {
+// answer adds a call's result to the conversation.
+func (r *run) answer(c ai.ToolCall, res AgentToolResult) {
+	m := ai.ToolResultMessage{ToolCallID: c.ID, ToolName: c.Name, Content: res.Content, IsError: res.IsError}
+	r.results = append(r.results, m)
 	r.a.mu.Lock()
 	added := r.a.record(Message{Kind: KindToolResult, Message: m})
 	r.a.mu.Unlock()

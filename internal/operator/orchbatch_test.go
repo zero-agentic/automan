@@ -27,11 +27,11 @@ func dishes(dataset string, phones ...string) map[string]any {
 // propose proposes a batch and returns its id.
 func (g *goalRig) propose(o *orchRun, args map[string]any) string {
 	g.t.Helper()
-	res, _ := o.batch(context.Background(), toolCall(batchName, args))
+	res, _ := o.batch(context.Background(), args)
 	if res.IsError {
-		g.t.Fatalf("batch: %s", res.Text)
+		g.t.Fatalf("batch: %s", res.Text())
 	}
-	return batchIDRe.FindString(res.Text)
+	return batchIDRe.FindString(res.Text())
 }
 
 // A batch the orchestrator proposes starts nothing: it waits for the person,
@@ -50,13 +50,13 @@ func TestBatchIsProposedThenConfirmed(t *testing.T) {
 	if n := len(g.opRequests()); n != 0 {
 		t.Fatalf("%d requests of operators before the person agreed", n)
 	}
-	res, _ := o.phones(context.Background(), toolCall(phonesName, nil))
-	if strings.Count(res.Text, "idle") != 2 {
-		t.Errorf("a proposal holds phones: %q", res.Text)
+	res, _ := o.phones(context.Background(), nil)
+	if strings.Count(res.Text(), "idle") != 2 {
+		t.Errorf("a proposal holds phones: %q", res.Text())
 	}
-	res, _ = o.wait(context.Background(), toolCall(waitName, map[string]any{"ids": []any{batch}, "timeout_ms": 100}))
-	if !strings.Contains(res.Text, "Timed out") || !strings.Contains(res.Text, "proposed, waiting for the person to start it") {
-		t.Errorf("a wait for a proposal: %q", res.Text)
+	res, _ = o.wait(context.Background(), map[string]any{"ids": []any{batch}, "timeout_ms": 100})
+	if !strings.Contains(res.Text(), "Timed out") || !strings.Contains(res.Text(), "proposed, waiting for the person to start it") {
+		t.Errorf("a wait for a proposal: %q", res.Text())
 	}
 
 	hold := make(chan struct{})
@@ -65,8 +65,8 @@ func TestBatchIsProposedThenConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the batch runs", func() bool { j, _ := g.r.Job(batch); return running(j) == 2 })
-	if res, _ = o.phones(context.Background(), toolCall(phonesName, map[string]any{"filter": "p1"})); !strings.Contains(res.Text, "busy") {
-		t.Errorf("phones: %q", res.Text)
+	if res, _ = o.phones(context.Background(), map[string]any{"filter": "p1"}); !strings.Contains(res.Text(), "busy") {
+		t.Errorf("phones: %q", res.Text())
 	}
 	sushi := g.start(o, "single", task("p1", "Search for sushi"))
 	if s := g.sub(id, sushi[0]); s.State != SubWaiting {
@@ -77,10 +77,10 @@ func TestBatchIsProposedThenConfirmed(t *testing.T) {
 		t.Fatalf("the batch %s", j.State)
 	}
 	eventually(t, "the task runs once the phone is free", g.subIs(id, sushi[0], SubDone))
-	res, _ = o.wait(context.Background(), toolCall(waitName, map[string]any{"ids": []any{batch}}))
+	res, _ = o.wait(context.Background(), map[string]any{"ids": []any{batch}})
 	for _, want := range []string{"done", "2 of 2 rows done", `row 1 "pizza": done`, "<summary task=\"" + batch + "/1\">\nSearched pizza\n</summary>"} {
-		if !strings.Contains(res.Text, want) {
-			t.Errorf("wait lacks %q in %q", want, res.Text)
+		if !strings.Contains(res.Text(), want) {
+			t.Errorf("wait lacks %q in %q", want, res.Text())
 		}
 	}
 	if got := g.r.findJob(id).spent(); got <= 0 {
@@ -113,9 +113,9 @@ func TestBatchRefusals(t *testing.T) {
 		{"a file that is no apk", with("install", "/etc/hosts"), "install:"},
 		{"no phone", with("phones", []any{}), "needs a phone"},
 	} {
-		res, _ := o.batch(context.Background(), toolCall(batchName, c.args))
-		if !res.IsError || !strings.Contains(res.Text, c.want) {
-			t.Errorf("%s: %q", c.name, res.Text)
+		res, _ := o.batch(context.Background(), c.args)
+		if !res.IsError || !strings.Contains(res.Text(), c.want) {
+			t.Errorf("%s: %q", c.name, res.Text())
 		}
 	}
 	if jobs := g.r.Jobs(); len(jobs) != 1 {
@@ -126,8 +126,8 @@ func TestBatchRefusals(t *testing.T) {
 	jr.mu.Lock()
 	jr.job.Spec.Total, jr.job.Orch.Cost = 1, 2
 	jr.mu.Unlock()
-	if res, _ := o.batch(context.Background(), toolCall(batchName, dishes(ds, "p1"))); !res.IsError || !strings.Contains(res.Text, "total is reached") {
-		t.Errorf("a batch past the total: %q", res.Text)
+	if res, _ := o.batch(context.Background(), dishes(ds, "p1")); !res.IsError || !strings.Contains(res.Text(), "total is reached") {
+		t.Errorf("a batch past the total: %q", res.Text())
 	}
 }
 
@@ -206,17 +206,17 @@ func TestBatchesEndWithTheirJob(t *testing.T) {
 	g.model.setHold(hold)
 	defer close(hold)
 	a, b := g.propose(o, dishes(ds, "p1")), g.propose(o, dishes(ds, "p2"))
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": stranger})); !res.IsError || !strings.Contains(res.Text, "No task or batch") {
-		t.Errorf("another job's batch: %q", res.Text)
+	if res, _ := o.cancelTask(context.Background(), map[string]any{"id": stranger}); !res.IsError || !strings.Contains(res.Text(), "No task or batch") {
+		t.Errorf("another job's batch: %q", res.Text())
 	}
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": b})); res.IsError {
-		t.Errorf("%s", res.Text)
+	if res, _ := o.cancelTask(context.Background(), map[string]any{"id": b}); res.IsError {
+		t.Errorf("%s", res.Text())
 	}
 	if j, _ := g.r.Job(b); j.State != JobStopped {
 		t.Errorf("a proposal that was cancelled is %s", j.State)
 	}
-	if res, _ := o.cancelTask(context.Background(), toolCall(cancelName, map[string]any{"id": b})); !res.IsError || !strings.Contains(res.Text, "ended already") {
-		t.Errorf("cancelling it again: %q", res.Text)
+	if res, _ := o.cancelTask(context.Background(), map[string]any{"id": b}); !res.IsError || !strings.Contains(res.Text(), "ended already") {
+		t.Errorf("cancelling it again: %q", res.Text())
 	}
 	if err := g.r.ConfirmJob(a); err != nil {
 		t.Fatal(err)
@@ -311,12 +311,12 @@ func TestDeleteJobWithAGoalDeletesItsBatches(t *testing.T) {
 	}
 }
 
-// secretGoal is a secretRig of n phones with 2 accounts, whose model also
+// signInGoal is a signInRig of n phones with 2 accounts, whose model also
 // serves an orchestrator that waits, and the orchestrator of a job with a goal
 // over the phones, which may work in apps.
-func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orchRun) {
+func signInGoal(t *testing.T, n int, apps []string) (*signInRig, *goalRig, *orchRun) {
 	t.Helper()
-	sr := newSecretRig(t, n, 2)
+	sr := newSignInRig(t, n, 2)
 	g := &goalRig{jobRig: sr.jobRig, stop: make(chan struct{}), opsModel: sr.smodel}
 	t.Cleanup(func() { close(g.stop) })
 	sr.serve = g
@@ -331,18 +331,14 @@ func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orch
 	return sr, g, g.orchOf(id)
 }
 
-// A proposed batch that types a secret goes through the grant of a job the
-// person starts: the proposal asks for nothing, the confirmation asks once and
-// authorizes what the batch types, and the orchestrator never reads a value.
-func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
-	sr, g, o := secretGoal(t, 2, []string{demo.DemoApp})
-	args := map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1", "p2"}}
+// A proposed batch that installs goes through the grant of a job the person
+// starts: the proposal holds none, and the confirmation makes it.
+func TestProposedBatchThatInstallsIsGrantedOnConfirm(t *testing.T) {
+	sr, g, o := signInGoal(t, 2, []string{demo.DemoApp})
+	args := map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1", "p2"}, "install": apk(t)}
 	batch := g.propose(o, args)
-	sr.mu.Lock()
-	asked := len(sr.asked)
-	sr.mu.Unlock()
-	if j, _ := sr.r.Job(batch); asked != 0 || len(sr.r.Grants()) != 0 || !j.NeedsGrant || j.State != JobProposed {
-		t.Fatalf("the proposal asked %d times, %d grants, needs a grant %v, %s", asked, len(sr.r.Grants()), j.NeedsGrant, j.State)
+	if j, _ := sr.r.Job(batch); len(sr.r.Grants()) != 0 || !j.NeedsGrant || j.State != JobProposed {
+		t.Fatalf("%d grants, needs a grant %v, %s", len(sr.r.Grants()), j.NeedsGrant, j.State)
 	}
 
 	hold := make(chan struct{})
@@ -351,35 +347,24 @@ func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "rows run", func() bool { j, _ := sr.r.Job(batch); return running(j) == 2 })
-	if grants := sr.r.Grants(); len(grants) != 1 || grants[0].Job != batch || !slices.Equal(grants[0].Columns, []string{"Password", "API Token"}) {
+	if grants := sr.r.Grants(); len(grants) != 1 || grants[0].Job != batch || grants[0].Install == nil {
 		t.Errorf("grants %+v", grants)
 	}
 	close(hold)
 	if j := sr.settled(batch); j.State != JobDone {
 		t.Fatalf("the batch %s", j.State)
 	}
-	sr.mu.Lock()
-	asked = len(sr.asked)
-	sr.mu.Unlock()
-	if asked != 1 {
-		t.Errorf("the person was asked %d times", asked)
-	}
-	res, _ := o.wait(context.Background(), toolCall(waitName, map[string]any{"ids": []any{batch}}))
-	for _, v := range sr.accounts.values() {
-		if strings.Contains(res.Text, v) {
-			t.Errorf("the orchestrator was told a secret: %q", res.Text)
-		}
-	}
-	if !strings.Contains(res.Text, "2 of 2 rows done") {
-		t.Errorf("wait: %q", res.Text)
+	res, _ := o.wait(context.Background(), map[string]any{"ids": []any{batch}})
+	if !strings.Contains(res.Text(), "2 of 2 rows done") {
+		t.Errorf("wait: %q", res.Text())
 	}
 }
 
-// Two confirmations of one proposal ask the person once and start the batch
-// once; the one that loses leaves the grant of the one that won alone.
+// Two confirmations of one proposal start the batch once; the one that loses
+// leaves the grant of the one that won alone.
 func TestConfirmingTwiceStartsOnce(t *testing.T) {
-	sr, g, o := secretGoal(t, 1, []string{demo.DemoApp})
-	batch := g.propose(o, map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1"}})
+	sr, g, o := signInGoal(t, 1, []string{demo.DemoApp})
+	batch := g.propose(o, map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1"}, "install": apk(t)})
 	errs := make(chan error, 2)
 	for range 2 {
 		go func() { errs <- sr.r.ConfirmJob(batch) }()
@@ -390,37 +375,5 @@ func TestConfirmingTwiceStartsOnce(t *testing.T) {
 	}
 	if j := sr.settled(batch); j.State != JobDone || len(latest(j)) != 2 {
 		t.Fatalf("the batch %s: %+v", j.State, j.Subs)
-	}
-	sr.mu.Lock()
-	defer sr.mu.Unlock()
-	if len(sr.asked) != 1 {
-		t.Errorf("the person was asked %d times", len(sr.asked))
-	}
-}
-
-// The grant a proposal needs is the person's: a table that changed since it
-// was proposed, or secrets with no app to type them in, are refused.
-func TestProposedBatchWithSecretsRefusals(t *testing.T) {
-	sr, g, o := secretGoal(t, 1, nil)
-	table := sr.table()
-	args := map[string]any{"instruction": "Sign in as {{Email}} with the password {{Password}}", "dataset": table, "phones": []any{"p1"}}
-	if res, _ := o.batch(context.Background(), toolCall(batchName, args)); !res.IsError || !strings.Contains(res.Text, "names the apps it types them in") {
-		t.Errorf("secrets with no app: %q", res.Text)
-	}
-	args["apps"] = []any{demo.DemoApp}
-	batch := g.propose(o, args)
-	tb, err := sr.datasets.Get(table)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tb.Cells[0][0] = "other@example.test"
-	if _, err := sr.datasets.Save(tb); err != nil {
-		t.Fatal(err)
-	}
-	if err := sr.r.ConfirmJob(batch); !errors.Is(err, ErrDatasetChanged) {
-		t.Errorf("a table that changed: %v", err)
-	}
-	if j, _ := sr.r.Job(batch); j.State != JobProposed || len(sr.r.Grants()) != 0 {
-		t.Errorf("%s, %d grants", j.State, len(sr.r.Grants()))
 	}
 }

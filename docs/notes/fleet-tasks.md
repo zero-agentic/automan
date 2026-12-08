@@ -91,9 +91,9 @@ type Unattended struct {
 
   | Kind | What it is |
   | --- | --- |
-  | `rows` | Pasted text or a file (CSV, TSV, JSON, xlsx), kept in the job's rows file. No secret columns: a column that needs to be secret makes the person save the data as a dataset first. |
+  | `rows` | Pasted text or a file (CSV, TSV, JSON, xlsx), kept in the job's rows file. |
   | `ask` | Templates only: the run asks for the data. |
-  | `job` | Reads the results of an ended job. Its secret columns stay `🔒Name`, with no values. |
+  | `job` | Reads the results of an ended job. |
 
 - **`Dist each`:** one row per phone, with no data. A target of one phone, with no outputs and no Trial, starts an ordinary chat task on that phone, as All phones' box does today.
 - **`Dist plan`:** see [Planner](#planner).
@@ -125,12 +125,10 @@ type Value struct {
 - **Limits:** at most 20 fields, and a text value of at most 2,000 characters.
 - **Field names:**
   - A field may not be named like a source column, unless that column was written back from a field of the same type. A run over a dataset can then refresh it.
-  - A field may not be named like one of the dataset's secret columns.
 - **`finish`:** a row's finish tool gets `outputs`, an object with one typed property per field built from `Outputs`, and `unsure`, the names of the fields the model doubts.
   - The tool is assembled for job rows in `definition.go`, next to where finish is chosen today.
   - The operator checks the values: a number or bool that does not parse is kept as `Unsure` with its raw text.
   - An image value names a file the row saved. A path outside the row's folder is refused, and the model is told so.
-- **Masking:** values pass `run.scrub`, like summaries.
 - **Outcome:** finish `done` with any `Unsure` field ends the row `SubReview`. A field missing from `outputs` stays empty.
 
 ### Rows (SubTask)
@@ -173,7 +171,7 @@ Earlier attempts' values stay in the row's attempt history, and the results show
 | `AddPhones(id, devices)` | Adds phones. Install jobs check for Android, as at start. |
 | `RemovePhone(id, device)` | Stops the phone's row (no retry) and puts the phone in `Out`. |
 | `Rejoin(id, device)` | Takes a phone out of `Out`. |
-| `AddRows(id, rows)` | Appends rows (the `rows` and `dataset` sources). For a dataset source, the rows are added to the dataset first; then the job takes them by `RowID`, records the dataset's new time, and asks for the grant again when one is needed. |
+| `AddRows(id, rows)` | Appends rows (the `rows` and `dataset` sources). For a dataset source, the rows are added to the dataset first; then the job takes them by `RowID`, and records the dataset's new time. |
 | `SetConcurrency(id, n)` | Applies to the next row a phone starts. |
 | `SetJobMode(id, mode)` | Applies to the next row; a running row keeps its mode. |
 | `EditInstruction(id, text, rerun bool)` | D10: appends a version. With `rerun`, the ended rows are queued again on it. |
@@ -226,7 +224,7 @@ The approval itself keeps the gateway's 60 s deadline (remote-approvals.md, rule
    - On the desktop, the system notification (as `notifySchedule` does).
    - Held rows are also listed on the web approvals page (remote-approvals.md) when it is on. Answering there needs the passkey, as approvals do.
    - No push to a phone in phase 1 (owner's decision). Web Push comes later, on the same page (remote-approvals.md "Later").
-8. **Not schedulable:** a job with secret columns or an install (its grant needs the person's Touch ID, as today).
+8. **Not schedulable:** a job with an install (its grant is the person's).
 
 ### Approvals (D7)
 
@@ -272,19 +270,18 @@ CREATE TABLE IF NOT EXISTS device_tags (
 
 | Change | Detail |
 | --- | --- |
-| Column kinds | `text`, `number`, `bool`, `image`, `secret`.<br>• Kinds are checked on edit and import.<br>• Number and bool cells keep their text form.<br>• Image cells name a file in `datasets/<id>/files/`. |
+| Column kinds | `text`, `number`, `bool`, `image`. Every cell is plain text to the person, the jobs and the agent.<br>• Kinds are checked on edit and import.<br>• Number and bool cells keep their text form.<br>• Image cells name a file in `datasets/<id>/files/`. |
 | Row ids | `Table.RowIDs []string`: random, stable across edits, kept in the file. Job rows keep `RowID`. |
 | Written-back column | `Column.Source *Origin{Job, Title, At}`, shown in the header. |
 | Append import | `Merge(t, incoming, key)`: a row with the same key cell is updated, and the others are appended. New columns are added. Without a key, everything is appended. |
 | xlsx | The first sheet, with headers in the first row, read through `github.com/xuri/excelize/v2` (owner's decision). Export stays CSV and JSON. |
-| Secret suggestion | A column that looks secret is shown in a banner: Make secret or Keep text. Nothing is left out unlisted. With no keychain, the banner says so, and the column stays out until it is kept as text. |
-| Files | `datasets/<id>.json` and the seal, as today. New: `datasets/<id>/` holds `files/` and `undo.json`. `Delete` removes the folder, and the store's listing ignores it. |
+| Files | `datasets/<id>.json`, as today. New: `datasets/<id>/` holds `files/` and `undo.json`. `Delete` removes the folder, and the store's listing ignores it. |
 | Limits | 200 datasets (was 50), 10,000 rows (1,000), 50 columns (30), 2,000 characters a cell (unchanged), 20 MB a dataset file. |
 
 **Write-back (D3):** `Runner.WriteBack(id, fields)`.
 
 1. Only for an ended job whose source is a dataset.
-2. **Refused** while another job over that dataset is live, interrupted or proposed: saving would end its grant (`ErrDatasetChanged`). The message names the job.
+2. **Refused** while another job over that dataset is live, interrupted or proposed: that job adds rows only to the dataset as it saw it (`ErrDatasetChanged`). The message names the job.
 3. **Columns:** each field becomes a column of its kind. A column of the same name that this field wrote before is updated; any other column of that name asks first.
 4. **Matching:** by `RowID`. Rows deleted since are counted and skipped. Review rows are written once accepted. Unsure values are never written.
 5. **Image values** are copied into `datasets/<id>/files/` before the job's sweep can delete them.
@@ -298,7 +295,7 @@ CREATE TABLE IF NOT EXISTS device_tags (
 - **Schedules.** `schedule.Schedule` gets `Template string` and `Target{Phones []string, Group string}` (types of `schedule`'s own).
   - Validation: exactly one of `Task` and `Template`. A template schedule has a target, and a task schedule has `Device` (empty on the Android core, as today).
   - A template schedule's run calls `StartJob` with the template's spec, the schedule's target and `Unattended{Wait, Notify}`, set by the schedule form's "When it needs you" field.
-  - Refused when the template has secret columns or an install.
+  - Refused when the template has an install.
 - **Host.Run** returns as soon as the job starts, with the job's id in `Run.Job`. The run's end, summary and cost are recorded when the job ends (`Report`), so one held job never stalls the other schedules.
 - **Host.Check** for a template schedule only checks that the target resolves to at least one known phone. Busy phones queue (D4).
 - **Desktop only.** The Android core's schedules stay single tasks.
@@ -308,7 +305,7 @@ CREATE TABLE IF NOT EXISTS device_tags (
 | Screen | Code | Content |
 | --- | --- | --- |
 | Phone wall | `ui/view.go`, `ui/wall.go` | • Thumbnails in three sizes.<br>• Status and tag chips.<br>• Selection: click, Shift-click, marquee, ⌘A, Esc, a whole group.<br>• The selection heads the Send task composer: how many and which, Add to group, Add tag, Install app, and Deselect; in a box of its own where Send task does not show. Sync shows in phase 2.<br>• On each tile: the row it runs and "+N queued".<br>• Double-click opens the phone page.<br>• No right panel: the wall takes the room, and what waits for the person is a line over Send task (the first request, Deny and Allow where they answer it, how many more, View for Needs you).<br>All phones' message box becomes the Send task composer. |
-| Send task | `ui/sendtask.go` (replaces `newtask.go`, `newjob.go`, `jobtemplates.go`) | **Composer:** target chip (idle phones, the selection, a group), the instruction with variables, How to split, data chip, outputs chip, Trial, Send. Expand opens the full page.<br>**Full page:** the same state, plus the data preview, assign, secret banner, outputs editor, mode, limits and total, concurrency, retry, agent, apps, install and clearing, templates. The grant card sits beside it, as today. |
+| Send task | `ui/sendtask.go` (replaces `newtask.go`, `newjob.go`, `jobtemplates.go`) | **Composer:** target chip (idle phones, the selection, a group), the instruction with variables, How to split, data chip, outputs chip, Trial, Send. Expand opens the full page.<br>**Full page:** the same state, plus the data preview, assign, outputs editor, mode, limits and total, concurrency, retry, agent, apps, install and clearing, templates. The grant card sits beside it, as today. |
 | Run page | `ui/jobs.go` | • Needs strip.<br>• Screens / Table views.<br>• Row drawer: inputs, outputs, steps, Take over, Retry, Accept.<br>• Header: version chip, Edit instruction, concurrency, mode, Pause, Stop.<br>• Add phones, Add rows, Rejoin.<br>• Planner: the plan with Confirm, and `orchestra.go`'s pane. |
 | Results | `ui/jobs.go` | • Output columns in the accent color.<br>• Failures grouped by reason.<br>• Write-back banner with Undo.<br>• Retry failed, Run again, Save as template, Schedule.<br>• Export, outputs included, image values as paths. |
 | Needs you | `ui/needs.go` | • Sidebar entry with a count.<br>• Grouped by task, merged by key, with countdowns.<br>• Allow all and Deny all where allowed.<br>• Held rows and Review rows. |
@@ -370,18 +367,17 @@ Departures from the design above, each the conservative choice.
 | Area | As built |
 | --- | --- |
 | Source | `Source` carries pasted rows (`Columns`, `Rows`). A planned job cannot be a source (`ErrSource`). |
-| Rows | Review rows count as done when the job ends. Number outputs are kept as plain digits so masking matches them; a masked number or yes/no stays unsure text. |
+| Rows | Review rows count as done when the job ends. Number outputs are kept as plain digits. |
 | Planner | Planning and running are two transcripts; a plan cut off by a restart is made again. A planner cannot be scheduled (`ErrNotSchedulable`). Retrying an ended planned job runs its tasks without the orchestrator. |
 | Held rows | Allow ends the held attempt Failed and queues a new one; a row bound to a phone (Every phone, Column, Round robin) runs again on its phone. `Allowed` matches the app by name or id. |
-| Edit instruction | Refused on Proposed and Interrupted jobs; rerunning an ended job asks for the grant as Retry failed does, and fails with `ErrPhoneGone` when a phone is gone. Secret variables in an unattended job are refused. |
+| Edit instruction | Refused on Proposed and Interrupted jobs; rerunning an ended job asks for the grant as Retry failed does, and fails with `ErrPhoneGone` when a phone is gone. |
 | Write-back | Replacing a column of another kind empties the cells it cannot take; Undo restores them. |
-| AddRows | The dataset is saved without ending the job's own grant; the person is asked again, and a refusal pauses the job. |
 | Gateway | An unattended payment is refused as `approval_denied`. The row allowance never answers unblocking or the gateway's own asks (files, logs, traffic, settings, recordings). Unanswered is recorded for Ask actions and `phone_request_approval` only. Group names and tags ignore case. |
 | Wall | Large tiles by default; a click selects, a double click opens; offline phones cannot be selected. Target: the selection, else the group shown, else the idle phones. Install app opens Send task with Every phone. |
 | Send task | The page lives under Phones. Attaching data switches to By data; leaving By data drops the data. One phone with Every phone, no outputs, no Trial and default settings starts a chat task. Planning (`PlanJob`) and starting run off the main thread. |
 | Needs you | Allow all allows once. Deny all is offered on per-phone groups too. Accept on a card opens the drawer when a number or yes/no is unsure; `AcceptRow` refuses unparsed values. |
 | Web approvals | Held rows are listed next to approvals with Allow and Deny, each with its own passkey assertion (`internal/webapproval/held.go`, wired in `cmd/automan/webmirror.go`). |
 | Run page | Planned jobs hide Edit instruction, mode and Pause. |
-| Datasets | `Save` refuses a table older than the stored one; `Merge` refuses a secret going into a column of another kind. A secret-looking column on import defaults to Make secret, or Leave out without a keychain; the banner shows either way. |
-| Schedules | `Wait` in minutes and `Notify`; a task schedule sets neither, nor `Target`. The dialog refuses a template that installs or types secrets (`JobSpec.NeedsGrant`). The Android core's payment check is the gateway's. |
+| Datasets | `Save` refuses a table older than the stored one. |
+| Schedules | `Wait` in minutes and `Notify`; a task schedule sets neither, nor `Target`. The dialog refuses a template that installs (`JobSpec.NeedsGrant`). The Android core's payment check is the gateway's. |
 

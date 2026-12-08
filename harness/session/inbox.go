@@ -9,37 +9,46 @@ import (
 )
 
 // queue follows the messages sent to a conversation that the model has not
-// read: the queued ids, less those that have a message and those taken
-// back. These are sets, so the order of the entries does not matter: a
-// message may be read before or after its queued entry is written.
+// read: the queued ids, less those that have a message and those that left
+// their queue, and the messages returned to the person and not yet taken.
+// These are sets, so the order of the entries does not matter: a message
+// may be read before or after its queued entry is written.
 type queue struct {
 	order    []string
 	msgs     map[string]agent.Message
 	pictures map[string][]Picture
 	gone     map[string]bool
+	returned map[string]bool
 }
 
 func newQueue() *queue {
-	return &queue{msgs: map[string]agent.Message{}, pictures: map[string][]Picture{}, gone: map[string]bool{}}
+	return &queue{msgs: map[string]agent.Message{}, pictures: map[string][]Picture{}, gone: map[string]bool{}, returned: map[string]bool{}}
 }
 
-// queued adds the message of a TypeQueued entry, or edits its words.
+// queued adds the message of a TypeQueued entry.
 func (q *queue) queued(e Entry) {
-	m, ok := q.msgs[e.ID]
-	if !ok {
-		q.order = append(q.order, e.ID)
-		m = agent.Message{ID: e.ID, Kind: agent.KindSaid, At: e.At, Details: e.Details}
-		q.pictures[e.ID] = e.Images
+	if _, ok := q.msgs[e.ID]; ok {
+		return
 	}
-	m.From, m.Quotes = e.From, e.Quotes
-	m.Message = ai.UserText(e.Text)
-	q.msgs[e.ID] = m
+	q.order = append(q.order, e.ID)
+	q.msgs[e.ID] = agent.Message{ID: e.ID, Kind: agent.KindSaid, At: e.At, Details: e.Details, From: e.From, Quotes: e.Quotes,
+		Message: ai.UserText(e.Text)}
+	q.pictures[e.ID] = e.Images
 }
 
-// done says the messages ids were read or taken back.
+// unqueued follows a TypeUnqueued entry.
+func (q *queue) unqueued(e Entry) {
+	for _, id := range e.IDs {
+		q.gone[id] = true
+		q.returned[id] = e.Reason == ReasonReturned
+	}
+}
+
+// done says the messages ids were read.
 func (q *queue) done(ids ...string) {
 	for _, id := range ids {
 		q.gone[id] = true
+		q.returned[id] = false
 	}
 }
 
@@ -47,9 +56,19 @@ func (q *queue) done(ids ...string) {
 // queued, with their pictures read from the files folder: nil when none
 // wait.
 func (q *queue) pending(files string) ([]agent.Message, error) {
+	return q.list(files, func(id string) bool { return !q.gone[id] })
+}
+
+// returnedList returns the messages returned and not taken, as pending
+// does.
+func (q *queue) returnedList(files string) ([]agent.Message, error) {
+	return q.list(files, func(id string) bool { return q.returned[id] })
+}
+
+func (q *queue) list(files string, keep func(id string) bool) ([]agent.Message, error) {
 	var out []agent.Message
 	for _, id := range q.order {
-		if q.gone[id] {
+		if !keep(id) {
 			continue
 		}
 		m := q.msgs[id]

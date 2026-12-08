@@ -25,7 +25,7 @@ const (
 	modeSetupModel                     // no model is chosen
 	modeSetupKey                       // the model's provider has no key
 	modeNew                            // starts a conversation
-	modeSteer                          // a message the running conversation reads at its next step
+	modeRunning                        // a message the running conversation reads now or when done
 	modeContinue                       // carries the ended conversation on
 	modeNewOnly                        // the thread cannot go on: starts a conversation
 	modeBlocked                        // the phone is busy or away
@@ -56,7 +56,7 @@ func chooseMode(in composerIn) composerMode {
 	case !in.Pilot:
 		return modeNone
 	case in.Running:
-		return modeSteer
+		return modeRunning
 	case !in.Model:
 		return modeSetupModel
 	case !in.KeyKnown:
@@ -105,7 +105,7 @@ func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, d
 	in.Busy = why != ""
 	mode = chooseMode(in)
 	switch {
-	case mode == modeSteer || mode == modeContinue:
+	case mode == modeRunning || mode == modeContinue:
 		return mode, a.draftOf(th.conv.ID), ""
 	case mode == modeBlocked && in.Continuable:
 		return mode, a.draftOf(th.conv.ID), why
@@ -133,6 +133,10 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 			if mode == modeContinue {
 				a.send(mode, d, th, cd)
 			}
+		}
+		// What a stop gave back comes into the box.
+		if len(th.conv.Returned) > 0 {
+			a.takeReturned(th.conv.ID)
 		}
 	}
 	p := pal(c)
@@ -178,7 +182,7 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	}
 	// first: what the box sends starts a conversation, which alone takes a
 	// schedule.
-	first := mode != modeSteer && !cont && !back
+	first := mode != modeRunning && !cont && !back
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
 	case back:
@@ -187,7 +191,7 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		if mode == modeDone {
 			placeholder, action = locales.NeedsHandoffNotePlaceholder(), locales.NeedsDone()
 		}
-	case mode == modeSteer:
+	case mode == modeRunning:
 		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
 	case cont:
 		label, placeholder, action = locales.AskContinueField(), locales.AskContinuePlaceholder(), locales.AskContinue()
@@ -210,7 +214,7 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	attach := !blocked && !back && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
-	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter {
+	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter || a.ask.whenDone {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if attach {
@@ -225,6 +229,9 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		box.Background(p.bg2)
 	}
 	box.Children(func() {
+		if mode == modeRunning {
+			a.queuedRows(c, th, dr)
+		}
 		if !back {
 			a.composerChips(c, dr)
 		}
@@ -236,6 +243,9 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		if dr.focus {
 			area.Focus()
 			dr.focus = false
+		}
+		if mode == modeRunning && area.Shortcut(mg.Alt, mg.KeyUp) {
+			a.editQueued(th.conv.ID, dr)
 		}
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
 			if back {
@@ -275,9 +285,15 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 				a.ask.fit = fit
 				c.AnimationFrame()
 			}
-			can := !blocked && a.canSend(mode, dr, th)
+			can := !blocked && a.canSend(dr)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
 				a.send(mode, d, th, dr)
+			}
+			if !can {
+				a.ask.whenDone = false
+			}
+			if mode == modeRunning && can && (a.whenDoneButton(c) || area.Shortcut(mg.Cmd|mg.Alt, mg.KeyEnter)) {
+				a.queue(th, dr, a.opt.Pilot.FollowUp)
 			}
 		})
 	})
@@ -289,6 +305,24 @@ func sendKeys() string {
 		return "⌘↩"
 	}
 	return "Ctrl+Enter"
+}
+
+// whenDoneKeys are the keys that queue the box's message for when the
+// running conversation would stop.
+func whenDoneKeys() string {
+	if runtime.GOOS == "darwin" {
+		return "⌥⌘↩"
+	}
+	return "Ctrl+Alt+Enter"
+}
+
+// editQueuedKeys are the keys that take the queued messages back into the
+// box.
+func editQueuedKeys() string {
+	if runtime.GOOS == "darwin" {
+		return "⌥↑"
+	}
+	return "Alt+Up"
 }
 
 // boxFill is the fill of what sits on the box and of its buttons' hover:
@@ -342,6 +376,24 @@ func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
 	return b
 }
 
+// whenDoneButton is the send button's menu while a conversation runs and
+// the box holds something to send: it reports whether the person chose to
+// send the message when the agent is done.
+func (a *app) whenDoneButton(c *mg.Context) bool {
+	b := toolButton(c, "send-more", icChevD, locales.AskSendMore(), a.ask.whenDone, false, 0).Size(18, 32).Expanded(a.ask.whenDone)
+	if b.Clicked() {
+		a.ask.whenDone = a.ask.closeMenus(a.ask.whenDone)
+	}
+	chosen := false
+	mg.PopoverBase(c, b, &a.ask.whenDone, func(panel mg.Element) {
+		menuPanel(c, panel).AttachTo(b, mg.AnchorBottomRight, mg.AnchorTopRight).Top(-6).Width(whenDoneMenuW)
+		if menuRow(c, "when-done", icClock, locales.AskSendWhenDone(), whenDoneKeys(), false, false).Clicked() {
+			a.ask.whenDone, chosen = false, true
+		}
+	})
+	return chosen
+}
+
 // phoneIcon is a phone's icon by its platform.
 func phoneIcon(d gateway.DeviceView) *mg.SVG {
 	if d.Info.Platform == "ios" {
@@ -351,17 +403,13 @@ func phoneIcon(d gateway.DeviceView) *mg.SVG {
 }
 
 // canSend says whether the box holds something to send: words, quotes,
-// the screen or pictures, or for Continue the unread messages alone. A
-// schedule needs words.
-func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
+// the screen or pictures. A schedule needs words.
+func (a *app) canSend(dr *draft) bool {
 	words := strings.TrimSpace(dr.text) != ""
 	if dr.sched != nil {
 		return words
 	}
-	if words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0 {
-		return true
-	}
-	return mode == modeContinue && len(th.conv.Pending) > 0
+	return words || len(dr.quotes) > 0 || dr.screen || len(dr.pics) > 0
 }
 
 // send does what the box is for: starts a conversation or schedules it,
@@ -370,18 +418,8 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 	switch mode {
 	case modeHandBack, modeDone:
 		a.giveBack(d.Info.ID, a.controlAt(d))
-	case modeSteer:
-		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.words(), dr.quotes, dr.extra())
-		switch {
-		case err == nil:
-			dr.sent()
-		case errors.Is(err, operator.ErrNotRunning):
-			// The task ended meanwhile: the words wait for Continue.
-			dr.err = ""
-		case errors.Is(err, operator.ErrEmpty):
-		default:
-			dr.err = locales.AskErrSend(err.Error())
-		}
+	case modeRunning:
+		a.queue(th, dr, a.opt.Pilot.Steer)
 	case modeContinue:
 		err := a.opt.Pilot.Continue(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {
@@ -423,25 +461,124 @@ func (a *app) askStart(device string) {
 	}
 }
 
-// editPending changes a message Automan has not read; empty text withdraws
-// it.
-func (a *app) editPending(s operator.Status, id, text string) {
-	cd := a.draftOf(s.ID)
-	var err error
-	if strings.TrimSpace(text) == "" {
-		err = a.opt.Pilot.Withdraw(s.ID, id)
-	} else {
-		_, err = a.opt.Pilot.Edit(s.ID, id, text)
-	}
-	cd.editID, cd.edit = "", ""
+// queue sends the box's message to the running conversation, now (Steer)
+// or for when it would stop (FollowUp).
+func (a *app) queue(th thread, dr *draft, add func(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)) {
+	_, err := add(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 	switch {
-	case err == nil, errors.Is(err, operator.ErrNoMessage):
-		cd.err = ""
-	case errors.Is(err, operator.ErrRead):
-		cd.err = locales.AskRead()
+	case err == nil:
+		dr.sent()
+	case errors.Is(err, operator.ErrNotRunning):
+		// The task ended meanwhile: the words wait for Continue.
+		dr.err = ""
+	case errors.Is(err, operator.ErrEmpty):
 	default:
-		cd.err = locales.AskErrSend(err.Error())
+		dr.err = locales.AskErrSend(err.Error())
 	}
+}
+
+// queuedRows shows the messages that wait for the running conversation above
+// the box's words, one line each, as pi's editor shows them, and the link
+// that takes the person's own back into the box.
+func (a *app) queuedRows(c *mg.Context, th thread, dr *draft) {
+	s := th.conv
+	if len(s.Steering)+len(s.FollowUp) == 0 {
+		return
+	}
+	p := pal(c)
+	mine := false
+	mg.Column(c.Key("queued")).Gap(2).Padding(sp1, sp1, sp2, sp1).Role(mg.RoleList).Label(locales.AskQueued()).Children(func() {
+		for _, q := range []struct {
+			label string
+			ms    []hrt.Message
+		}{{locales.AskSend(), s.Steering}, {locales.AskSendWhenDone(), s.FollowUp}} {
+			for _, m := range q.ms {
+				mine = mine || m.From == ""
+				text := strings.Join(strings.Fields(m.Text), " ")
+				if m.From != "" {
+					text = m.From + ": " + text
+				}
+				mg.Row(c.Key("q-" + m.ID)).Gap(6).AlignItems(mg.Center).Role(mg.RoleListItem).Children(func() {
+					mg.Text(c, q.label).FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
+					mg.Text(c, "·").FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
+					mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink2).MaxLines(1).Grow(1).MinWidth(0)
+				})
+			}
+		}
+		if mine {
+			mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
+				mg.Text(c, "↳ "+editQueuedKeys()).FontSize(fsCaption).TextColor(p.ink3)
+				if quietLink(c, locales.AskEditQueued()).Clicked() {
+					a.editQueued(s.ID, dr)
+				}
+			})
+		}
+	})
+}
+
+// editQueued takes the person's queued messages back into the box, as
+// pi's Alt+Up does: their words, joined by blank lines, before what the box
+// holds, and their quotes, pictures and question about the screen with it.
+// Messages of others stay queued.
+func (a *app) editQueued(id string, dr *draft) {
+	a.intoBox(dr, a.opt.Pilot.ClearQueue(id))
+}
+
+// takeReturned takes what a stopped conversation gave back into its box,
+// off the main thread, once at a time.
+func (a *app) takeReturned(id string) {
+	if a.ask.taking == nil {
+		a.ask.taking = map[string]bool{}
+	}
+	if a.ask.taking[id] {
+		return
+	}
+	a.ask.taking[id] = true
+	pilot := a.opt.Pilot
+	go func() {
+		ms, err := pilot.TakeReturned(id)
+		a.post(func() {
+			a.ask.taking[id] = false
+			dr := a.draftOf(id)
+			if err != nil {
+				dr.err = locales.AskErrSend(err.Error())
+				return
+			}
+			a.intoBox(dr, ms)
+		})
+	}()
+}
+
+// intoBox puts messages back into a draft, before what it holds.
+func (a *app) intoBox(dr *draft, ms []hrt.Message) {
+	if len(ms) == 0 {
+		return
+	}
+	var texts []string
+	var pics []picture
+	why := ""
+	for _, m := range ms {
+		if t := strings.TrimSpace(m.Text); t != "" {
+			texts = append(texts, t)
+		}
+		for _, q := range m.Quotes {
+			dr.quote(q)
+		}
+		dr.screen = dr.screen || operator.AsksScreen(m)
+		for _, im := range m.Images {
+			if pic, bad := loadPicture(locales.ComposerPicture(len(pics)+1), im.Data); bad != "" {
+				why = bad
+			} else {
+				pics = append(pics, pic)
+			}
+		}
+	}
+	if t := strings.TrimSpace(dr.text); t != "" {
+		texts = append(texts, dr.text)
+	}
+	dr.text = strings.Join(texts, "\n\n")
+	dr.gen++
+	dr.addPictures(pics, why)
 }
 
 // recheckKey has the keychain asked again, once, after the thread's

@@ -743,7 +743,7 @@ func (a *app) jobButtons(c *mg.Context, j operator.Job, rows []jobRow) {
 	case operator.JobPaused, operator.JobInterrupted:
 		ic := icPlay
 		if j.NeedsGrant {
-			ic = icTouchID
+			ic = icShield
 		}
 		if button(c, locales.JobsResume(), btnOpt{small: true, kind: btnPrimary, icon: ic}).Disabled(st.busy).Clicked() {
 			a.resumeJob(j.ID)
@@ -1132,8 +1132,8 @@ func (a *app) runTile(c *mg.Context, j operator.Job, rows []jobRow, id string, w
 // --- the rows as a table ---
 
 // rowsTable is the job's rows that the chosen filter shows: the data's
-// columns, secret ones as 🔒, the phone, the state, the instruction's
-// version, the output fields in the accent color, the time.
+// columns, the phone, the state, the instruction's version, the output
+// fields in the accent color, the time.
 func (a *app) rowsTable(c *mg.Context, j operator.Job, rows []jobRow) {
 	p := pal(c)
 	st := &a.jobs
@@ -1159,11 +1159,6 @@ func (a *app) rowsTable(c *mg.Context, j operator.Job, rows []jobRow) {
 	for i, name := range j.Columns {
 		add(mg.TableColumn{Title: name, ID: "in:" + name, MinWidth: 110}, func(r jobRow) {
 			mg.Text(c, rowCell(j, r.n, i)).SingleLine()
-		})
-	}
-	for _, name := range j.Secrets {
-		add(mg.TableColumn{Title: "🔒 " + name, ID: "secret:" + name, Width: 110}, func(jobRow) {
-			mg.Text(c, dataset.Filled).TextColor(p.ink3).SingleLine()
 		})
 	}
 	add(mg.TableColumn{Title: locales.AskPhone(), ID: "phone", Width: 120}, func(r jobRow) {
@@ -1370,13 +1365,10 @@ func (a *app) rowDrawer(c *mg.Context, j operator.Job, rows []jobRow) {
 			if r.kind == rowHeld {
 				a.heldCard(c, j, r)
 			}
-			if len(j.Columns)+len(j.Secrets) > 0 {
+			if len(j.Columns) > 0 {
 				drawerSection(c, locales.JobsInputs(), func() {
 					for i, name := range j.Columns {
 						kv(c, name, rowCell(j, r.n, i), p.ink2)
-					}
-					for _, name := range j.Secrets {
-						kv(c, "🔒 "+name, dataset.Filled, p.ink2)
 					}
 				})
 			}

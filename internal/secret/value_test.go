@@ -2,7 +2,6 @@ package secret
 
 import (
 	"bytes"
-	"context"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -93,23 +92,4 @@ func TestValueIsACopyOfItsText(t *testing.T) {
 		}
 		return nil
 	})
-}
-
-// A dataset's key is read only through Reveal, which asks.
-func TestDatasetKeyIsRevealOnly(t *testing.T) {
-	asked := false
-	m := &Memory{Confirm: func(string) error { asked = true; return nil }}
-	acct := DatasetKeyAccount("d1")
-	if acct != "dataset-key:d1" {
-		t.Fatalf("account %q", acct)
-	}
-	if err := m.Save(acct, "k"); err != nil {
-		t.Fatal(err)
-	}
-	if got, err := Get(context.Background(), m, acct); !errors.Is(err, ErrNotModelKey) || got != "" {
-		t.Fatalf("Get = %q, %v", got, err)
-	}
-	if got, err := m.Reveal(context.Background(), acct, "start a job"); err != nil || got != "k" || !asked {
-		t.Fatalf("Reveal = %q, %v, asked %v", got, err, asked)
-	}
 }

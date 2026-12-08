@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"context"
-	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -11,20 +9,13 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // What a batch task asks the person to authorize, once, before it starts:
-// typing its secret columns into apps, installing a file on each phone and
-// clearing that app's data after each row. The card beside the form shows it,
-// Authorize and start waits for the person's answer (the system's prompt), and
-// Settings › Safety lists the authorizations that answer now, each with Revoke.
-
-// ocrSupported reports whether this computer reads text from pictures, which
-// is what hides a secret an app draws as an image from a screenshot.
-var ocrSupported = func() bool { return ocr.Supported() == nil }
+// installing a file on each phone and clearing that app's data after each
+// row. The card beside the form shows it, and Settings › Safety lists the
+// authorizations that answer now, each with Revoke.
 
 // jobPlan is what the card shows, kept for the spec it was read for: reading
 // it opens the dataset.
@@ -66,27 +57,9 @@ func (a *app) jobPlan(spec operator.JobSpec) (operator.Plan, error) {
 	return f.plan.plan, f.plan.err
 }
 
-// cancelled reports whether the person answered the authorization with Cancel.
-func cancelled(err error) bool {
-	return errors.Is(err, secret.ErrCancelled) || errors.Is(err, context.Canceled)
-}
-
 // installLabel is the app a batch task installs: its name and version.
 func installLabel(in operator.InstallSpec) string {
 	return strings.TrimSpace(in.App.Name + " " + in.Version)
-}
-
-// grantApps are the apps a grant types secrets in: the app it installs by its
-// name, the others as the person named them.
-func grantApps(g operator.Grant) string {
-	names := make([]string, len(g.Apps))
-	for i, app := range g.Apps {
-		names[i] = app
-		if g.Install != nil && app == g.Install.App.ID {
-			names[i] = g.Install.App.Name
-		}
-	}
-	return strings.Join(names, locales.ListSeparator())
 }
 
 // installFields are the file to install on each phone, and clearing its data
@@ -186,7 +159,7 @@ func grantState(c *mg.Context, label, value string, ink mg.Color, after func()) 
 
 // grantCard is what the batch task over phones asks to be authorized, as the
 // plan says.
-func (a *app) grantCard(c *mg.Context, plan operator.Plan, phones []string) {
+func (a *app) grantCard(c *mg.Context, plan operator.Plan) {
 	p := pal(c)
 	g := plan.Grant
 	mg.Column(c.Key("job-grant")).Gap(sp2).Padding(12).Radius(12).Background(p.panel).Border(1, p.line2).Label(locales.JobsGrantTitle()).Children(func() {
@@ -197,58 +170,20 @@ func (a *app) grantCard(c *mg.Context, plan operator.Plan, phones []string) {
 		if in := g.Install; in != nil {
 			grantLine(c, true, locales.JobsGrantInstall(installLabel(*in)), locales.JobsGrantPhones(len(g.Devices)))
 		}
-		if plan.Secrets {
-			grantLine(c, true, locales.JobsGrantType(grantApps(g)), locales.JobsGrantCells(len(g.Columns), plan.Rows))
-		}
 		if g.Clear {
 			grantLine(c, true, locales.JobsGrantClear(g.Install.App.Name), "")
 		}
 		grantLine(c, false, locales.JobsGrantAsk(), locales.JobsGrantAskEvery())
 		grantState(c, locales.JobsGrantUntil(), locales.JobsGrantUntilValue(), p.ink2, nil)
-		if plan.Secrets {
-			a.grantStates(c, phones)
-		}
 	})
 }
 
-// grantStates are what may keep the secrets from reaching the phones or from
-// staying hidden: passwords are not allowed on a kind of phone the batch task
-// uses, and screenshots on a computer that cannot read pictures.
-func (a *app) grantStates(c *mg.Context, phones []string) {
-	st := &a.settings
-	var real, virtual bool
-	for _, id := range phones {
-		if d := a.device(id); d != nil {
-			real = real || !d.Info.Virtual
-			virtual = virtual || d.Info.Virtual
-		}
-	}
-	off := func(label string) {
-		grantState(c, label, locales.SettingsSkillsOff(), pal(c).amber, func() {
-			if linkButton(c, locales.SettingsSectionSafety()).Clicked() {
-				a.page, a.set.sec = pageSettings, secSafety
-			}
-		})
-	}
-	if real && !st.PhoneCredentials {
-		off(locales.SettingsSafetyPhoneCredentials())
-	}
-	if virtual && !st.VirtualCredentials {
-		off(locales.SettingsSafetyVirtualCredentials())
-	}
-	if !ocrSupported() {
-		grantState(c, locales.JobsGrantShots(), locales.JobsGrantShotsBest(), pal(c).amber, nil)
-	}
-}
-
 // grantsGroup is Settings › Safety › Batch task authorizations: those that
-// answer now, with Revoke, and the state of screenshots where Automan cannot
-// read them. It is not there when it has nothing to say.
+// answer now, with Revoke. It is not there when there are none.
 func (a *app) grantsGroup(c *mg.Context) {
 	a.readJobs()
 	grants := a.jobs.grants
-	shots := !ocrSupported()
-	if len(grants) == 0 && !shots {
+	if len(grants) == 0 {
 		return
 	}
 	p := pal(c)
@@ -263,7 +198,7 @@ func (a *app) grantsGroup(c *mg.Context) {
 					title = j.Spec.Heading()
 				}
 				row := mg.Row(c.Key("grant-" + g.Job)).Gap(sp3).AlignItems(mg.Center)
-				groupRow(c, row, i == len(grants)-1 && !shots).Padding(sp2, sp3, sp2, sp4).Children(func() {
+				groupRow(c, row, i == len(grants)-1).Padding(sp2, sp3, sp2, sp4).Children(func() {
 					mg.Row(c).Size(28, 28).Radius(7).Center().Background(p.bg3).Children(func() {
 						mg.Icon(c, icTasks).FontSize(iconBody).TextColor(p.ink2)
 					})
@@ -277,13 +212,6 @@ func (a *app) grantsGroup(c *mg.Context) {
 					}
 				})
 			}
-			if shots {
-				row := mg.Row(c.Key("grant-shots")).Gap(sp3).AlignItems(mg.Center)
-				groupRow(c, row, true).Children(func() {
-					mg.Text(c, locales.JobsGrantShots()).FontWeight(fwMedium).Shrink(0)
-					mg.Text(c, locales.JobsGrantShotsBest()).FontSize(fsSmall).TextColor(p.amber).Grow(1).MinWidth(0).TextAlign(mg.End)
-				})
-			}
 		})
 	})
 }
@@ -293,9 +221,6 @@ func grantWords(g operator.Grant) string {
 	var parts []string
 	if g.Install != nil {
 		parts = append(parts, locales.JobsGrantInstall(installLabel(*g.Install)))
-	}
-	if len(g.Columns) > 0 {
-		parts = append(parts, locales.JobsGrantType(grantApps(g)))
 	}
 	if g.Clear {
 		parts = append(parts, locales.JobsGrantClear(g.Install.App.Name))

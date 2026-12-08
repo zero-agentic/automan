@@ -131,7 +131,7 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 		case TypeQueued:
 			queue.queued(e)
 		case TypeUnqueued:
-			queue.done(e.IDs...)
+			queue.unqueued(e)
 		}
 		return nil
 	})

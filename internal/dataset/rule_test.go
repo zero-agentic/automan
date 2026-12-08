@@ -28,19 +28,6 @@ func TestRuleApplyReadsBackAsTyped(t *testing.T) {
 	if got := grid(tbl); !reflect.DeepEqual(got, want) {
 		t.Errorf("table %q, want %q", got, want)
 	}
-	tbl = parseSecret(t, "", out)
-	defer tbl.Close()
-	if tbl.Columns[1].Kind != KindSecret {
-		t.Fatalf("password column is %q", tbl.Columns[1].Kind)
-	}
-	var got []string
-	for row := 1; row <= 2; row++ {
-		v, _ := tbl.secrets.Value(row, "密码")
-		v.Open(func(p string) error { got = append(got, p); return nil })
-	}
-	if want := []string{"ddND5859", `=a,"b"c`}; !reflect.DeepEqual(got, want) {
-		t.Errorf("passwords %q, want %q", got, want)
-	}
 }
 
 func TestRuleApplyRefuses(t *testing.T) {

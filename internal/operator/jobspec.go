@@ -13,7 +13,6 @@ import (
 
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Limits of a job's spec.
@@ -50,6 +49,7 @@ var (
 	ErrLimits          = errors.New("harness: a limit is not a number of at least 0")
 	ErrApp             = errors.New("harness: an app is named by its id")
 	ErrNoDataset       = errors.New("harness: the job's dataset is gone")
+	ErrDatasetChanged  = errors.New("harness: the job's dataset changed after the job started")
 	ErrEmptyDataset    = errors.New("harness: the job's data has no rows")
 	ErrNameColumn      = errors.New("harness: the column that names a row is not in the data")
 	ErrUnknownVariable = errors.New("harness: the instruction uses a variable that is no column")
@@ -58,9 +58,9 @@ var (
 	ErrOutputName      = fmt.Errorf("harness: an output field's name is 1 to %d characters, unique, with no {{ or }}", MaxFieldName)
 	ErrOutputType      = errors.New("harness: an output field is text, number, yes/no or image")
 	ErrWait            = errors.New("harness: an unattended job holds a row from a minute to a day")
-	// ErrNotSchedulable: a job that types secrets or installs an app needs
-	// the person's authorization, which nobody gives an unattended run.
-	ErrNotSchedulable = errors.New("harness: a job with secret columns or an install cannot run unattended")
+	// ErrNotSchedulable: a job that installs an app needs the person's
+	// authorization, which nobody gives an unattended run.
+	ErrNotSchedulable = errors.New("harness: a job with an install cannot run unattended")
 )
 
 // UnknownVariableError is a {{variable}} that is no column of the data; it
@@ -496,24 +496,18 @@ func checkOutputs(fields []OutputField) error {
 type Resolved struct {
 	// Phones are the target's phones, the group's members included.
 	Phones []string
-	// Columns and Rows are the data's text columns and their cells, and
-	// RowIDs the dataset's ids of the rows (none for other data).
+	// Columns and Rows are the data's columns and their cells, and RowIDs
+	// the dataset's ids of the rows (none for other data).
 	Columns []string
 	Rows    [][]string
 	RowIDs  []string
-	// Secrets are the dataset's secret columns, by name; their cells are
-	// sealed and no row holds them.
-	Secrets []string
-	// Updated is when the dataset was last saved, and Locked says its secret
-	// columns' key is gone.
+	// Updated is when the dataset was last saved.
 	Updated time.Time
-	Locked  bool
 }
 
 // Resolve checks the spec and returns what the job runs over, as the data is
 // now: the job keeps its own copy. A job split every phone has a row for each
-// phone and no columns. The instruction may use a secret column: it stands
-// for the column the row types.
+// phone and no columns.
 func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 	if err := s.Check(); err != nil {
 		return Resolved{}, err
@@ -565,16 +559,13 @@ func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 		for _, in := range s.Instructions {
 			for _, m := range variable.FindAllStringSubmatch(in.Text, -1) {
 				name := strings.TrimSpace(m[1])
-				if !slices.Contains(out.Columns, name) && !slices.Contains(out.Secrets, name) {
+				if !slices.Contains(out.Columns, name) {
 					return Resolved{}, &UnknownVariableError{Name: name}
 				}
 			}
 		}
 	}
 	for _, f := range s.Outputs {
-		if slices.ContainsFunc(out.Secrets, func(c string) bool { return strings.EqualFold(c, f.Name) }) {
-			return Resolved{}, &OutputTakenError{Name: f.Name}
-		}
 		i := slices.IndexFunc(out.Columns, func(c string) bool { return strings.EqualFold(c, f.Name) })
 		if i < 0 {
 			continue
@@ -623,33 +614,22 @@ func (r *Runner) resolveDataset(id string, out *Resolved) (map[string]dataset.Co
 	case len(t.Cells) == 0:
 		return nil, ErrEmptyDataset
 	}
-	out.Updated, out.Locked = t.Updated, t.Locked
+	out.Updated = t.Updated
 	cols := map[string]dataset.Column{}
-	// A secret column is not the job's text: its cells are sealed.
-	var keep []int
-	for i, c := range t.Columns {
+	for _, c := range t.Columns {
 		cols[c.Name] = c
-		if c.Kind == dataset.KindSecret {
-			out.Secrets = append(out.Secrets, c.Name)
-			continue
-		}
-		keep = append(keep, i)
 		out.Columns = append(out.Columns, c.Name)
 	}
 	out.Rows = make([][]string, len(t.Cells))
 	for r, row := range t.Cells {
-		out.Rows[r] = make([]string, len(keep))
-		for k, i := range keep {
-			out.Rows[r][k] = row[i]
-		}
+		out.Rows[r] = slices.Clone(row)
 	}
 	out.RowIDs = slices.Clone(t.RowIDs)
 	return cols, nil
 }
 
 // resolveJob reads the rows of an ended job into out: its columns, then its
-// outputs, from the latest attempt of each row. Its secret columns are
-// columns whose cells are the lock and the name, with no value.
+// outputs, from the latest attempt of each row.
 func (r *Runner) resolveJob(id string, out *Resolved) error {
 	j, ok := r.Job(id)
 	switch {
@@ -662,9 +642,6 @@ func (r *Runner) resolveJob(id string, out *Resolved) error {
 		return ErrSource
 	}
 	out.Columns = slices.Clone(j.Columns)
-	for _, c := range j.Secrets {
-		out.Columns = append(out.Columns, c)
-	}
 	for _, f := range j.Spec.Outputs {
 		if !slices.Contains(out.Columns, f.Name) {
 			out.Columns = append(out.Columns, f.Name)
@@ -673,9 +650,6 @@ func (r *Runner) resolveJob(id string, out *Resolved) error {
 	for i, s := range j.latestSubs() {
 		row := make([]string, len(out.Columns))
 		copy(row, j.Rows[i])
-		for k, c := range j.Secrets {
-			row[len(j.Columns)+k] = secret.Mask(c)
-		}
 		for _, f := range j.Spec.Outputs {
 			if v, ok := s.Values[f.Name]; ok && !v.Unsure {
 				row[slices.Index(out.Columns, f.Name)] = v.Cell()
@@ -699,36 +673,18 @@ func kindOf(t FieldType) dataset.Kind {
 	return dataset.KindText
 }
 
-// secretsUsed are the secret columns the instructions use, in the dataset's
-// order.
-func (s JobSpec) secretsUsed(secrets []string) []string {
-	var out []string
-	for _, c := range secrets {
-		if slices.ContainsFunc(s.Instructions, func(in Instruction) bool {
-			return slices.ContainsFunc(variable.FindAllStringSubmatch(in.Text, -1), func(m []string) bool { return strings.TrimSpace(m[1]) == c })
-		}) {
-			out = append(out, c)
-		}
-	}
-	return out
-}
-
 // variable matches {{column}} in an instruction.
 var variable = regexp.MustCompile(`\{\{([^{}\n]*)\}\}`)
 
 // expand is a row's words: the instruction with each {{column}} replaced by
-// the row's value, and each secret column by its mask, the lock and the
-// column's name, which the row types. A value goes in once and is not read
-// again, so one that holds {{x}} stays as it is. It is the person's data, not
-// their words: tags in it that could end the task's wrapper are made harmless
-// (defang) and a long one is cut at dataset.MaxCell characters.
-func expand(text string, columns, cells, secrets []string) (string, error) {
+// the row's value. A value goes in once and is not read again, so one that
+// holds {{x}} stays as it is. It is the person's data, not their words: tags
+// in it that could end the task's wrapper are made harmless (defang) and a
+// long one is cut at dataset.MaxCell characters.
+func expand(text string, columns, cells []string) (string, error) {
 	unknown, missing := "", false
 	out := variable.ReplaceAllStringFunc(strings.TrimSpace(text), func(m string) string {
 		name := strings.TrimSpace(m[2 : len(m)-2])
-		if slices.Contains(secrets, name) {
-			return secret.Mask(name)
-		}
 		c := slices.Index(columns, name)
 		if c < 0 || c >= len(cells) {
 			if !missing {

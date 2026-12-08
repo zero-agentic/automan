@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -24,8 +23,6 @@ var gatewaySteps = []string{
 	"Typed “no cilantro” into “Note”",
 	"Typed “chicken rice” and submitted",
 	"Typed “chicken rice” into “Search” and submitted",
-	"Typed 🔒Password",
-	"Typed 🔒Password into “Password” and submitted",
 	"Swiped up",
 	"Swiped down in “Messages”",
 	"Swiped from 540,1800 to 540,600",
@@ -143,41 +140,10 @@ func TestGatewayJobAllowedInChinese(t *testing.T) {
 	inLanguage(t, "zh-Hans")
 	zh := locales.In("zh-Hans")
 	task := gateway.TaskView{State: gateway.TaskDone, Steps: []gateway.StepView{
-		{Text: "Typed 🔒Password\nAllowed by the job's authorization: “credentials” in Dinely", Status: "settled", Tool: "phone_type"}}}
-	want := zh.GwStepJobAllowed(zh.RuleCredentials(), "Dinely")
+		{Text: "Tapped “Sign in”\nAllowed by the job's authorization: “Clearing app data” in Dinely", Status: "settled", Tool: "phone_app"}}}
+	want := zh.GwStepJobAllowed(zh.RuleClearApps(), "Dinely")
 	if _, sub, _ := stepDisplay(task, 0); sub != want {
 		t.Errorf("sub line = %q, want %q", sub, want)
-	}
-}
-
-// bare is a message with the typed column's quotes off.
-func bare(s string) string { return strings.ReplaceAll(s, "“🔒Password”", "🔒Password") }
-
-// A column a batch task types is named, not typed: no quotes around it in any
-// language, while the field keeps its own.
-func TestTypedColumnHasNoQuotes(t *testing.T) {
-	for _, lang := range testLanguages() {
-		inLanguage(t, lang)
-		l := locales.In(lang)
-		for in, said := range map[string]string{
-			"Typed 🔒Password":                           l.GwDidType("🔒Password"),
-			"Typed 🔒Password into “Note”":               l.GwDidTypeInto("🔒Password", "Note"),
-			"Typed 🔒Password and submitted":             l.GwDidTypeSubmit("🔒Password"),
-			"Typed 🔒Password into “Note” and submitted": l.GwDidTypeIntoSubmit("🔒Password", "Note"),
-		} {
-			want := bare(said)
-			if lang == locales.Catalog.Source() {
-				want = in
-			}
-			got := stepText(in)
-			if got != want || strings.Contains(got, "“🔒") || strings.Contains(got, "🔒Password”") {
-				t.Errorf("%s: stepText(%q) = %q, want %q", lang, in, got, want)
-			}
-		}
-		title := needTitle(gateway.NeedView{Kind: gateway.NeedApproval, Title: "Type 🔒Password into “Note” and submit?"})
-		if strings.Contains(title, "“🔒") || strings.Contains(title, "🔒Password”") || !strings.Contains(title, "🔒Password") {
-			t.Errorf("%s: approval title %q quotes the column", lang, title)
-		}
 	}
 }
 
@@ -193,8 +159,6 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Typed “no cilantro” into “Note”":                  zh.GwDidTypeInto("no cilantro", "Note"),
 		"Typed “chicken rice” and submitted":               zh.GwDidTypeSubmit("chicken rice"),
 		"Typed “chicken rice” into “Search” and submitted": zh.GwDidTypeIntoSubmit("chicken rice", "Search"),
-		"Typed 🔒Password":                                  bare(zh.GwDidType("🔒Password")),
-		"Typed 🔒Password into “Password” and submitted":    bare(zh.GwDidTypeIntoSubmit("🔒Password", "Password")),
 		"Swiped up":                                   zh.GwDidSwipe(zh.GwDirUp()),
 		"Swiped down in “Messages”":                   zh.GwDidSwipeIn(zh.GwDirDown(), "Messages"),
 		"Swiped from 540,1800 to 540,600":             zh.GwDidSwipeFromTo("540", "1800", "540", "600"),
@@ -293,32 +257,30 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		}
 	}
 	titles := map[string]string{
-		"Pay: “Place order · $12.80”?":                                            zh.GwAskPay("Place order · $12.80"),
-		"Send “See you at 3”?":                                                    zh.GwAskSend("See you at 3"),
-		"Send the message?":                                                       zh.GwAskSendMessage(),
-		"Open “https://example.com/menu” in Safari?":                              zh.GwAskOpenLink("https://example.com/menu", "Safari"),
-		"Open Northbank?":                                                         zh.GwAskOpen("Northbank"),
-		"Change “Wi-Fi”?":                                                         zh.GwAskChange("Wi-Fi"),
-		"Tap “Delete”?":                                                           zh.GwAskTap("Delete"),
-		"Type into “Message”?":                                                    zh.GwAskTypeInto("Message"),
-		"Press enter in “Message”?":                                               zh.GwAskPressIn(zh.GwKeyEnter(), "Message"),
-		"Tap at 540,1200?":                                                        zh.GwAskQuestion(zh.GwDoTapAt("540", "1200")),
-		"Let Codex use your phones?":                                              zh.GwAskAgent("Codex"),
-		"Copy “ticket.pdf” to Pixel 9?":                                           zh.GwAskQuestion(zh.GwDoCopyFile("ticket.pdf", "Pixel 9")),
-		"Copy 3 files to Pixel 9?":                                                zh.GwAskQuestion(zh.GwDoCopyFiles("3", "Pixel 9")),
-		"Zoom out on “Map”?":                                                      zh.GwAskQuestion(zh.GwDoZoomOutOn("Map")),
-		"Turn with two fingers?":                                                  zh.GwAskQuestion(zh.GwDoTurn()),
-		"Drag “Maps”?":                                                            zh.GwAskDrag("Maps"),
-		"Drag from 200,2000 to 1070,1200?":                                        zh.GwAskQuestion(zh.GwDoDragFromTo("200", "2000", "1070", "1200")),
-		"Install “Dinely” 1.3 (14) on Pixel 9?":                                   zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoInstallApp("Dinely", "1.3 (14)"), "Pixel 9")),
-		"Update “Dinely” to 1.4 (15) on Pixel 9?":                                 zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoUpdateApp("Dinely", "1.4 (15)"), "Pixel 9")),
-		"Uninstall “Dinely” from Pixel 9?":                                        zh.GwAskQuestion(zh.GwDoFromPhone(zh.GwDoUninstallApp("Dinely"), "Pixel 9")),
-		"Stop “Dinely” on Pixel 9?":                                               zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoStopApp("Dinely"), "Pixel 9")),
-		"Clear the data of “Dinely” on Pixel 9?":                                  zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoClearApp("Dinely"), "Pixel 9")),
-		"Type 🔒Password into “Password” and submit?":                              bare(zh.GwAskQuestion(zh.GwDoTypeIntoSubmit("🔒Password", "Password"))),
-		"Type 🔒Password and submit?":                                              bare(zh.GwAskQuestion(zh.GwDoTypeSubmit("🔒Password"))),
-		"Read the logs of Example?":                                               zh.GwAskQuestion(zh.GwDoReadLogs("Example")),
-		"Read the network traffic of Pixel 9?":                                    zh.GwAskQuestion(zh.GwDoReadTraffic("Pixel 9")),
+		"Pay: “Place order · $12.80”?":               zh.GwAskPay("Place order · $12.80"),
+		"Send “See you at 3”?":                       zh.GwAskSend("See you at 3"),
+		"Send the message?":                          zh.GwAskSendMessage(),
+		"Open “https://example.com/menu” in Safari?": zh.GwAskOpenLink("https://example.com/menu", "Safari"),
+		"Open Northbank?":                            zh.GwAskOpen("Northbank"),
+		"Change “Wi-Fi”?":                            zh.GwAskChange("Wi-Fi"),
+		"Tap “Delete”?":                              zh.GwAskTap("Delete"),
+		"Type into “Message”?":                       zh.GwAskTypeInto("Message"),
+		"Press enter in “Message”?":                  zh.GwAskPressIn(zh.GwKeyEnter(), "Message"),
+		"Tap at 540,1200?":                           zh.GwAskQuestion(zh.GwDoTapAt("540", "1200")),
+		"Let Codex use your phones?":                 zh.GwAskAgent("Codex"),
+		"Copy “ticket.pdf” to Pixel 9?":              zh.GwAskQuestion(zh.GwDoCopyFile("ticket.pdf", "Pixel 9")),
+		"Copy 3 files to Pixel 9?":                   zh.GwAskQuestion(zh.GwDoCopyFiles("3", "Pixel 9")),
+		"Zoom out on “Map”?":                         zh.GwAskQuestion(zh.GwDoZoomOutOn("Map")),
+		"Turn with two fingers?":                     zh.GwAskQuestion(zh.GwDoTurn()),
+		"Drag “Maps”?":                               zh.GwAskDrag("Maps"),
+		"Drag from 200,2000 to 1070,1200?":           zh.GwAskQuestion(zh.GwDoDragFromTo("200", "2000", "1070", "1200")),
+		"Install “Dinely” 1.3 (14) on Pixel 9?":      zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoInstallApp("Dinely", "1.3 (14)"), "Pixel 9")),
+		"Update “Dinely” to 1.4 (15) on Pixel 9?":    zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoUpdateApp("Dinely", "1.4 (15)"), "Pixel 9")),
+		"Uninstall “Dinely” from Pixel 9?":           zh.GwAskQuestion(zh.GwDoFromPhone(zh.GwDoUninstallApp("Dinely"), "Pixel 9")),
+		"Stop “Dinely” on Pixel 9?":                  zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoStopApp("Dinely"), "Pixel 9")),
+		"Clear the data of “Dinely” on Pixel 9?":     zh.GwAskQuestion(zh.GwDoOnPhone(zh.GwDoClearApp("Dinely"), "Pixel 9")),
+		"Read the logs of Example?":                  zh.GwAskQuestion(zh.GwDoReadLogs("Example")),
+		"Read the network traffic of Pixel 9?":       zh.GwAskQuestion(zh.GwDoReadTraffic("Pixel 9")),
 		"Read the network traffic of Pixel 9 with request and response bodies?":   zh.GwAskQuestion(zh.GwDoReadTrafficWithBodies("Pixel 9")),
 		"Read the request and response bodies in the network traffic of Pixel 9?": zh.GwAskQuestion(zh.GwDoReadTrafficBodies("Pixel 9")),
 		"Something the gateway never says":                                        "Something the gateway never says",

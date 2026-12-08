@@ -13,7 +13,6 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func exportedJob() Job {
@@ -141,11 +140,11 @@ func TestRetryRowsOfAStoppedJob(t *testing.T) {
 	}
 }
 
-// A retry of a job that needs a grant asks the person again, as Resume does.
+// A retry of a job that needs a grant takes a new one, as Resume does.
 func TestRetryRowsOfAJobThatNeedsAGrant(t *testing.T) {
-	sr := newSecretRig(t, 1, 3)
+	sr := newSignInRig(t, 1, 3)
 	sr.smodel.fails[sr.accounts.emails[1]] = 1
-	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, sr.signIn("p1"))
+	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, sr.installing(sr.signIn("p1")))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,30 +158,8 @@ func TestRetryRowsOfAJobThatNeedsAGrant(t *testing.T) {
 	if j = sr.settled(id); j.State != JobDone || latest(j)[2].Attempt != 2 {
 		t.Fatalf("%s: %+v", j.State, j.Subs)
 	}
-	sr.mu.Lock()
-	defer sr.mu.Unlock()
-	if len(sr.asked) != 2 {
-		t.Errorf("the person was asked %d times: %q", len(sr.asked), sr.asked)
-	}
 	if got := typed(sr.devs[0]); !slices.Contains(got, sr.accounts.passwords[1]) {
 		t.Errorf("the retried row typed %q", got)
-	}
-}
-
-// A retry the person denies leaves the job as it was, with no grant held.
-func TestRetryRowsDeniedLeavesTheJob(t *testing.T) {
-	sr := newSecretRig(t, 1, 2)
-	sr.smodel.fails[sr.accounts.emails[0]] = 1
-	id, _ := sr.r.StartJob(Config{Provider: providers.Anthropic}, sr.signIn("p1"))
-	if j := sr.settled(id); j.State != JobFailed {
-		t.Fatalf("%s", j.State)
-	}
-	sr.keys.Confirm = func(string) error { return secret.ErrCancelled }
-	if err := sr.r.RetryRows(id, []int{1}); !errors.Is(err, secret.ErrCancelled) {
-		t.Fatalf("error %v", err)
-	}
-	if j, _ := sr.r.Job(id); j.State != JobFailed || len(j.Subs) != 2 || len(sr.r.Grants()) != 0 {
-		t.Errorf("%s, %d attempts, %d grants", j.State, len(j.Subs), len(sr.r.Grants()))
 	}
 }
 

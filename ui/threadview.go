@@ -86,8 +86,6 @@ func (a *app) threadItem(c *mg.Context, d gateway.DeviceView, th thread, it item
 		daySeparator(c, it.At)
 	case itemPerson:
 		a.personBubble(c, th, it)
-	case itemPending:
-		a.pendingBubble(c, th, it)
 	case itemAgent:
 		agentBubble(c, it)
 	case itemRun:
@@ -284,55 +282,7 @@ func agentBubble(c *mg.Context, it item) {
 	})
 }
 
-// pendingBubble is a message the model has not read: while the
-// conversation runs it can be edited or withdrawn; once it ended, Continue
-// sends it.
-func (a *app) pendingBubble(c *mg.Context, th thread, it item) {
-	p := pal(c)
-	s := th.conv
-	m := it.Msg
-	cd := a.draftOf(s.ID)
-	if cd.editID == m.ID {
-		bubble(c, true, true).FillWidth().BorderStyle(mg.BorderDashed).BorderColor(p.accent).Children(func() {
-			in := mg.TextInput(c.Key("edit-"+m.ID), &cd.edit).Label(locales.AskSteerField()).AutoFocus()
-			mg.Row(c).Gap(sp2).Justify(mg.End).Children(func() {
-				if button(c, locales.AskCancel(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
-					cd.editID, cd.edit = "", ""
-				}
-				if button(c, locales.AskSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() || in.Submitted() {
-					a.editPending(*s, m.ID, cd.edit)
-				}
-			})
-		})
-		return
-	}
-	bubble(c, true, true).BorderStyle(mg.BorderDashed).BorderColor(p.accent).Children(func() {
-		messageChips(c, it)
-		for _, q := range m.Quotes {
-			quoteText(c, q, fsSmall, 3)
-		}
-		if m.Text != "" {
-			mg.Text(c, m.Text).FontSize(fsBody).LineHeight(1.45).Selectable()
-		}
-	})
-	if !s.Running() {
-		if s.Continuable && it.ID == "p:"+s.Pending[len(s.Pending)-1].ID {
-			mg.Text(c, locales.AskUnread()).FontSize(fsCaption).TextColor(p.ink3).AlignSelf(mg.End).TextAlign(mg.End).MaxWidthPercent(84).Margin(-sp2, 0, 0, 0)
-		}
-		return
-	}
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).AlignSelf(mg.End).Margin(-sp2, 0, 0, 0).Children(func() {
-		mg.Text(c, locales.AskPendingNote()).FontSize(fsCaption).TextColor(p.ink3)
-		if quietLink(c, locales.AskEdit()).Clicked() {
-			cd.editID, cd.edit, cd.err = m.ID, m.Text, ""
-		}
-		if quietLink(c, locales.AskWithdraw()).Clicked() {
-			a.editPending(*s, m.ID, "")
-		}
-	})
-}
-
-// quietLink is a small action in the meta line under a message.
+// quietLink is a small action in a line of captions.
 func quietLink(c *mg.Context, text string) mg.Element {
 	p := pal(c)
 	b := mg.ButtonBase(c).Label(text).Radius(rSmall)

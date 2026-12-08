@@ -281,6 +281,14 @@ stage_adb() {
 	adb_files "$target"
 }
 
+# stage_notice puts Automan's own notices (NOTICE.txt: the code it ported
+# from others) among MyGo's resources for a target, after stage_ffmpeg.
+stage_notice() {
+	dst=$resources/$1
+	mkdir -p "$dst"
+	cp "$root/NOTICE.txt" "$dst/NOTICE.txt"
+}
+
 # stage_ffmpeg puts the FFmpeg of a target (windows-amd64, linux-amd64)
 # among MyGo's resources for that platform, which every package of it
 # installs next to the executable, where internal/video looks before the
@@ -443,6 +451,7 @@ windows() {
 	fi
 	libs=$(stage_ffmpeg windows-amd64)
 	adbs=$(stage_adb windows-amd64)
+	stage_notice windows-amd64
 	# shellcheck disable=SC2086 # skip is one flag or none
 	build windows/amd64 $skip
 	dir=$stage/windows-amd64
@@ -478,6 +487,7 @@ windows() {
 linux() {
 	libs=$(stage_ffmpeg linux-amd64)
 	adbs=$(stage_adb linux-amd64)
+	stage_notice linux-amd64
 	build linux/amd64
 	dir=$stage/linux-amd64
 	for f in "automan-$version-linux-amd64.tar.gz" "automan_${version}_amd64.deb"; do

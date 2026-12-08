@@ -19,14 +19,9 @@ func screenHooks() Hooks[app] {
 	stretch := h.Stretch
 	h.Stretch = func(ctx context.Context, st StretchStart) (StretchHooks, error) {
 		sh, err := stretch(ctx, st)
-		connect := sh.Connect
-		sh.Connect = func(ctx context.Context) (Reached, End, string) {
-			r, e, s := connect(ctx)
-			r.Tools = append(r.Tools, agent.Tool{Spec: ai.Tool{Name: "screen"}, Run: func(context.Context, ai.ToolCall) (agent.Result, error) {
-				return agent.Result{Text: strings.Repeat("a screen ", 3_334)}, nil
-			}})
-			return r, e, s
-		}
+		sh.Extensions = append(sh.Extensions, toolsExtension(tool("screen", func() agent.AgentToolResult {
+			return agent.TextResult(strings.Repeat("a screen ", 3_334))
+		})))
 		return sh, err
 	}
 	return h
@@ -58,7 +53,7 @@ func compactingRequest() Request {
 	r := request()
 	r.Config.Model = ai.Model{Provider: "test", ID: "one", ContextWindow: 80_000,
 		Cost: &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: 1, Output: 1}}}
-	r.Config.Limits = agent.Limits{Steps: 100, Time: 5 * time.Minute, Cost: 10}
+	r.Config.Limits = Limits{Steps: 100, Time: 5 * time.Minute, Cost: 10}
 	return r
 }
 

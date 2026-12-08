@@ -12,8 +12,11 @@ import android.graphics.drawable.StateListDrawable
 import android.os.Bundle
 import android.text.Editable
 import android.text.InputType
+import android.text.SpannableString
+import android.text.Spanned
 import android.text.TextUtils
 import android.text.TextWatcher
+import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.KeyEvent
@@ -33,11 +36,12 @@ import android.widget.TextView
  * and colors (ui/composer.go, ui/composermenus.go, ui/composerreason.go,
  * ui/composermode.go, ui/contextmeter.go): one box to start a task, to
  * message the running task and to go on with the one that ended
- * (Steering.Mode). Above it the messages waiting for Automan and, while an
- * ended task can go on, a strip that says so, with New task; in it what
- * goes with the message (Attachments), the field, its error, and the
- * toolbar: Attach, Reasoning, the permission mode, the model chip, the
- * context meter, and the mic or Send.
+ * (Steering.Mode). Above it the messages queued for the running task,
+ * with Edit queued, and, while an ended task can go on, a strip that says
+ * so, with New task; in it what goes with the message (Attachments), the
+ * field, its error, and the toolbar: Attach, Reasoning, the permission
+ * mode, the model chip, the context meter, and the mic or Send (Send now
+ * while the task runs, with Send when done in the menu beside it).
  *
  * It keeps two drafts, a new task's and the task's (its messages and
  * Continue share one, so that a message the task ended under stays for
@@ -55,15 +59,15 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         fun setLevel(level: String)
         fun setMode(mode: String) // the task's permission mode; "" follows the default
         fun newTask()
-        fun editMessage(m: Steering.Message)
-        fun withdrawMessage(m: Steering.Message)
+        fun sendWhenDone()
+        fun editQueued()
     }
 
     /** What the box shows besides its drafts. */
     data class State(
         val mode: Steering.Mode = Steering.Mode.NONE,
         val task: String = "", // the task that ended, for the strip
-        val pending: List<Steering.Message> = emptyList(),
+        val queued: List<Steering.Message> = emptyList(), // the running task's
         val model: String = "", // the model's name
         val levels: List<String> = emptyList(), // its thinking levels, none when it does not reason
         val level: String = "", // the level its requests go at
@@ -131,23 +135,39 @@ class Composer(private val activity: Activity, private val look: Look, request: 
 
     private val errorLine = look.text("", 12f, look.red).apply { setPadding(look.dp(4), look.dp(2), look.dp(4), look.dp(2)) }
 
-    // The messages waiting, above the box.
-    private val pendingNote = look.text(res.getString(R.string.phone_continue_unread), Look.SMALL, look.ink2).apply {
-        setPadding(look.dp(16), look.dp(12), look.dp(16), 0)
+    // The messages queued, above the box, as pi shows them above its
+    // editor (desktop: queuedRows), and Edit queued.
+    private val queuedRows = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(look.dp(16), look.dp(10), look.dp(12), 0)
     }
-    private val pendingRows = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-    private val pendingCard = LinearLayout(activity).apply {
+    private val queuedCard = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         background = GradientDrawable().apply {
             cornerRadius = look.dp(16).toFloat()
             setColor(look.card)
             setStroke(look.dp(1), look.line2)
         }
-        addView(pendingNote, look.matchWrap())
-        addView(pendingRows, look.matchWrap())
+        addView(queuedRows, look.matchWrap())
+        addView(
+            look.text(res.getString(R.string.phone_edit_queued), Look.SMALL, look.accent, 600).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = look.dp(40)
+                setPadding(look.dp(8), 0, look.dp(8), 0)
+                look.tappable(this, Color.TRANSPARENT, 8) { host.editQueued() }
+            },
+            LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = look.dp(8)
+                bottomMargin = look.dp(2)
+            },
+        )
     }
-    private val pendingScroll = Capped(activity).apply { addView(pendingCard, look.matchWrap()) }
-    private var pendingShown: Pair<Steering.Mode, List<Steering.Message>>? = null
+    private val queuedScroll = Capped(activity).apply {
+        // Named as a pane, which keeps its rows readable one by one.
+        accessibilityPaneTitle = res.getString(R.string.phone_queued)
+        addView(queuedCard, look.matchWrap())
+    }
+    private var queuedShown: List<Steering.Message>? = null
 
     // The strip of a task that can go on, with New task.
     private val stripText = look.text("", Look.SMALL, look.ink2).apply {
@@ -253,6 +273,9 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         addView(sendFace, FrameLayout.LayoutParams(look.dp(32), look.dp(32), Gravity.CENTER))
         setOnClickListener { host.send() }
     }
+    // Beside Send while the task runs: its menu has Send when done
+    // (desktop: whenDoneButton).
+    private val more = toolButton(R.drawable.ic_expand, res.getString(R.string.phone_send_more), faceW = 18) { moreMenu() }
 
     private val box = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
@@ -291,6 +314,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
                 LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
             )
             addView(mic, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)).apply { marginEnd = -look.dp((TOOL_W - 28) / 2) })
+            addView(more, LinearLayout.LayoutParams(look.dp(22), look.dp(TOUCH)))
             addView(send, LinearLayout.LayoutParams(look.dp(40), look.dp(TOUCH)).apply { marginEnd = -look.dp(4) })
         }
         // Desktop's 6 above the toolbar and the box's 8 below it, less the
@@ -305,7 +329,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     val view: LinearLayout = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(look.dp(12 - RING), look.dp(6), look.dp(12 - RING), look.dp(8 - RING))
-        addView(pendingScroll, look.matchWrap().apply {
+        addView(queuedScroll, look.matchWrap().apply {
             setMargins(look.dp(RING), 0, look.dp(RING), look.dp(6))
         })
         addView(strip, look.matchWrap().apply {
@@ -356,14 +380,14 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         )
         send.contentDescription = res.getString(
             when (s.mode) {
-                Steering.Mode.STEER -> R.string.phone_steer_send
+                Steering.Mode.STEER -> R.string.phone_send_now
                 Steering.Mode.CONTINUE -> R.string.phone_continue
                 else -> R.string.phone_start
             },
         )
         send.tooltipText = send.contentDescription
 
-        showPending(s)
+        showQueued(s)
         strip.shown(s.mode == Steering.Mode.CONTINUE)
         stripText.say(res.getString(R.string.phone_continue_task, s.task.replace('\n', ' ')))
 
@@ -396,6 +420,23 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     /** Says why the box's message did not go (or nothing), under the field. */
     fun error(why: String) {
         errorLine.say(why)
+    }
+
+    /**
+     * Puts messages given back (Edit queued, or what Stop returned) into
+     * the box, before what it holds (Steering.into); focus puts the
+     * keyboard up for them.
+     */
+    fun takeBack(back: List<Steering.Taken>, focus: Boolean) {
+        if (back.isEmpty()) return
+        val into = Steering.into(input.text.toString(), attach.extra, back)
+        input.setText(into.text)
+        input.setSelection(input.text.length)
+        attach.back(into.added, into.screen)
+        if (into.dropped > 0) error(res.getQuantityString(R.plurals.phone_pictures_max, Pictures.MAX, Pictures.MAX))
+        if (focus && input.requestFocus()) {
+            activity.getSystemService(InputMethodManager::class.java)?.showSoftInput(input, 0)
+        }
     }
 
     /** Adds what the speech recognizer heard to the words. */
@@ -458,12 +499,12 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     // else Send, gray while it cannot send (desktop: sendButton).
     private fun update() {
         val s = state
-        val n = s.pending.size
         val x = attach.extra
-        val withMic = Steering.showsMic(s.mode, input.text, x, n, voice)
+        val withMic = Steering.showsMic(input.text, x, voice)
         mic.shown(withMic)
         send.shown(!withMic)
-        val can = Steering.canSend(s.mode, input.text, x, n, s.busy || attach.reading, s.computer)
+        val can = Steering.canSend(s.mode, input.text, x, s.busy || attach.reading, s.computer)
+        more.shown(s.mode == Steering.Mode.STEER && can)
         send.isEnabled = can
         sendFace.background = look.rounded(if (can) look.accentButton else look.boxFill, 8)
         sendIcon.setImageDrawable(look.icon(R.drawable.ic_arrow_up, if (can) Color.WHITE else look.ink3, 16))
@@ -489,58 +530,49 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         ).apply { setLayerInset(1, look.dp(RING), look.dp(RING), look.dp(RING), look.dp(RING)) }
     }
 
-    private fun showPending(s: State) {
-        val list = if (s.mode == Steering.Mode.STEER || s.mode == Steering.Mode.CONTINUE) s.pending else emptyList()
-        pendingScroll.shown(list.isNotEmpty())
-        val key = s.mode to list
-        if (pendingShown == key) return
-        pendingShown = key
-        val editable = s.mode == Steering.Mode.STEER
-        pendingNote.shown(!editable)
-        pendingRows.removeAllViews()
-        for (m in list) look.addRow(pendingRows, pendingRow(m, editable))
+    private fun showQueued(s: State) {
+        val list = if (s.mode == Steering.Mode.STEER) s.queued else emptyList()
+        queuedScroll.shown(list.isNotEmpty())
+        if (queuedShown == list) return
+        queuedShown = list
+        queuedRows.removeAllViews()
+        for (m in list) queuedRows.addView(queuedRow(m), look.matchWrap())
     }
 
-    // A message waiting, as the iPhone shows it: a bubble, its words, what
-    // goes with it, and while the task runs that Automan reads it at its
-    // next step, with Edit and Withdraw.
-    private fun pendingRow(m: Steering.Message, editable: Boolean): View {
-        val col = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(look.text(m.text, Look.BODY, look.ink), look.matchWrap())
-        messageTags(activity, look, m.tags)?.let {
-            col.addView(it, look.matchWrap().apply { topMargin = look.dp(4) })
-        }
-        if (editable) {
-            col.addView(
-                LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    addView(look.text(res.getString(R.string.phone_steer_pending), Look.SMALL, look.ink3), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-                    addView(pendingAction(R.string.phone_steer_edit, look.accent) { host.editMessage(m) })
-                    addView(pendingAction(R.string.phone_steer_withdraw, look.red) { host.withdrawMessage(m) })
+    // A queued message: which queue, its words dim, and what goes with it.
+    private fun queuedRow(m: Steering.Message): View {
+        val label = res.getString(if (m.whenDone) R.string.phone_send_when_done else R.string.phone_send_now)
+        return LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, look.dp(2), 0, look.dp(4))
+            addView(
+                look.text(SpannableString("$label · ${m.text.trim().replace(Regex("\\s+"), " ")}").apply {
+                    setSpan(ForegroundColorSpan(look.ink3), 0, label.length + 3, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }, Look.SMALL, look.ink2).apply {
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
                 },
                 look.matchWrap(),
             )
-        }
-        return LinearLayout(activity).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(look.dp(16), look.dp(12), look.dp(12), if (editable) look.dp(2) else look.dp(12))
-            addView(icon(R.drawable.ic_bubble, look.ink2), LinearLayout.LayoutParams(look.dp(18), look.dp(18)).apply {
-                topMargin = look.dp(2)
-                marginEnd = look.dp(12)
-            })
-            addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            messageTags(activity, look, m.tags)?.let {
+                addView(it, look.matchWrap().apply { topMargin = look.dp(4) })
+            }
         }
     }
 
-    // Edit or Withdraw under a waiting message: small words in color.
-    private fun pendingAction(text: Int, color: Int, onClick: () -> Unit): TextView =
-        look.text(res.getString(text), Look.SMALL, color).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minHeight = look.dp(40)
-            setPadding(look.dp(8), 0, look.dp(8), 0)
-            look.tappable(this, Color.TRANSPARENT, 8, onClick)
+    // Send when done, the one item of the menu beside Send.
+    private fun moreMenu() {
+        val col = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(look.dp(6), look.dp(6), look.dp(6), look.dp(6))
         }
+        col.addView(menuRow(R.drawable.ic_alarm, look.ink2, res.getString(R.string.phone_send_when_done), "", false) {
+            look.dismissDialog()
+            host.sendWhenDone()
+        }, look.matchWrap())
+        more.isActivated = true
+        look.popup(face(more), col, widthDp = WHEN_DONE_W) { more.isActivated = false }
+    }
 
     private fun openModels() {
         chip.isActivated = true
@@ -686,11 +718,13 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(look.text(title, Look.SMALL, look.ink, 600).apply { maxLines = 1 })
-                addView(look.text(about, 11f, look.ink3).apply {
-                    maxLines = 1
-                    ellipsize = TextUtils.TruncateAt.END
-                    setPadding(0, look.dp(1), 0, 0)
-                })
+                if (about.isNotEmpty()) {
+                    addView(look.text(about, 11f, look.ink3).apply {
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        setPadding(0, look.dp(1), 0, 0)
+                    })
+                }
             },
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
@@ -741,9 +775,9 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
-    // A tool button (desktop: toolButton): a 16 dp icon on a 28 × 30 face,
-    // in a touch area as tall as a finger needs.
-    private fun toolButton(id: Int, desc: String, onClick: () -> Unit): FrameLayout {
+    // A tool button (desktop: toolButton): a 16 dp icon on a 28 × 30 face
+    // (faceW wide), in a touch area as tall as a finger needs.
+    private fun toolButton(id: Int, desc: String, faceW: Int = 28, onClick: () -> Unit): FrameLayout {
         val img = ImageView(activity).apply {
             setImageDrawable(activity.getDrawable(id)?.mutate())
             imageTintList = toolInk
@@ -751,7 +785,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             setPadding(look.dp(6), look.dp(7), look.dp(6), look.dp(7))
             isDuplicateParentStateEnabled = true
         }
-        return faced(img, look.dp(28), onClick).apply {
+        if (faceW < 28) img.setPadding(look.dp(1), look.dp(7), look.dp(1), look.dp(7))
+        return faced(img, look.dp(faceW), onClick).apply {
             contentDescription = desc
             tooltipText = desc
         }
@@ -798,5 +833,6 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         private const val TOOL_W = 30 // and a tool button's width, its face 28, so faces sit side by side as on desktop
         private const val RING = 3 // the focus ring around the box
         private const val MENU_W = 300 // the width of the toolbar's menus
+        private const val WHEN_DONE_W = 220 // and of Send's
     }
 }

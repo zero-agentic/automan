@@ -15,7 +15,7 @@ import (
 
 // A message while the task runs, and one that continues it, carry
 // pictures and the screen question: the model reads the pictures with the
-// message, and the screen as it reads it; an edit keeps both.
+// message, and the screen as it reads it; taken back, they keep both.
 func TestFollowUpPicturesAndScreen(t *testing.T) {
 	h := newHarness(t)
 	red, blue := []byte("\x89PNG red"), []byte("\x89PNG blue")
@@ -23,21 +23,21 @@ func TestFollowUpPicturesAndScreen(t *testing.T) {
 	h.api.turns = []func(string, *http.Request) any{
 		func(string, *http.Request) any {
 			id := convID(t, h.r, "pixel")
-			m, err := h.r.Steer(id, "Which of these?", nil, pics)
-			if err != nil {
+			if _, err := h.r.Steer(id, "Which of these?", nil, pics); err != nil {
 				t.Error(err)
 			}
-			if _, err := h.r.Edit(id, m.ID, "Which of these is on the screen?"); err != nil {
-				t.Error(err)
+			h.r.Steer(id, "Not this", nil, Extra{Images: []Image{{Data: []byte("GIF89a"), MIME: "image/gif"}}})
+			back := h.r.ClearQueue(id)
+			if len(back) != 2 || len(back[0].Images) != 2 || !AsksScreen(back[0]) || len(back[1].Images) != 1 {
+				t.Errorf("taken back: %+v", back)
 			}
-			gone, _ := h.r.Steer(id, "Not this", nil, Extra{Images: []Image{{Data: []byte("GIF89a"), MIME: "image/gif"}}})
-			if err := h.r.Withdraw(id, gone.ID); err != nil {
+			if _, err := h.r.Steer(id, "Which of these is on the screen?", nil, Extra{Screen: AsksScreen(back[0]), Images: pics.Images}); err != nil {
 				t.Error(err)
 			}
 			st, _ := h.conv(t, "pixel")
-			if len(st.Pending) != 1 || len(st.Pending[0].Images) != 2 || !AsksScreen(st.Pending[0]) ||
-				st.Pending[0].Text != "Which of these is on the screen?" {
-				t.Errorf("pending: %+v", st.Pending)
+			if len(st.Steering) != 1 || len(st.Steering[0].Images) != 2 || !AsksScreen(st.Steering[0]) ||
+				st.Steering[0].Text != "Which of these is on the screen?" {
+				t.Errorf("steering: %+v", st.Steering)
 			}
 			return message("tool_use", 100, use("t1", "phone_launch", map[string]any{"app": "Calculator"}))
 		},

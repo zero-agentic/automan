@@ -47,8 +47,12 @@ type askState struct {
 	// fit is how much the toolbar gives up for the model's name to show
 	// whole (toolbarFit), and laid the level of the last frame.
 	fit, laid int
-	// picking says the system's picker of pictures shows.
-	picking bool
+	// picking says the system's picker of pictures shows; whenDone that
+	// the send button's menu does. taking are the conversations whose
+	// returned messages are being taken into their boxes.
+	picking  bool
+	whenDone bool
+	taking   map[string]bool
 }
 
 // modelName is a model as the person reads it: the name its provider

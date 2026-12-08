@@ -40,15 +40,14 @@
     <string name="phone_activity">アクティビティ</string>
 
     <string name="phone_steer_hint">指示を追加・変更…</string>
-    <string name="phone_steer_send">送信</string>
-    <string name="phone_steer_pending">Automan は次のステップで読みます</string>
-    <string name="phone_steer_edit">編集</string>
-    <string name="phone_steer_withdraw">取り消す</string>
-    <string name="phone_steer_read">Automan はもう読みました。</string>
+    <string name="phone_send_now">今すぐ送信</string>
+    <string name="phone_send_when_done">完了後に送信</string>
+    <string name="phone_send_more">その他の送信方法</string>
+    <string name="phone_queued">Automan が読むのを待っているメッセージ</string>
+    <string name="phone_edit_queued">送信待ちを編集</string>
     <string name="phone_continue_hint">次にやることを Automan に伝える…</string>
     <string name="phone_continue">続ける</string>
     <string name="phone_steer_failed">送信できませんでした：%1$s</string>
-    <string name="phone_continue_unread">タスクが終わる前に Automan はこれを読みませんでした。続けると送信されます。</string>
 
     <string name="phone_attach">添付</string>
     <string name="phone_pictures">画像</string>

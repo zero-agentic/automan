@@ -21,7 +21,7 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 - **Paused**: kept, but never due. Run now still works.
 - **Runs**: the last 10, newest first, each with how it ended, its summary, steps and cost. `LastMet` keeps the last run whose condition held even after it drops out of the 10.
 
-**A template schedule** (desktop only) runs a template of [Tasks on many phones](fleet-tasks.md) instead of one task: `Template` with `Target` (phones or a group, resolved at each run) instead of `Task` and `Device`, and "When it needs you" (`Wait` in minutes, 30 by default, and `Notify`). Its run starts the job unattended and returns at once with `Run.Job`; the run's end, summary and cost are recorded when the job ends (`Scheduler.Ended`), so a job that waits for the person holds up no other schedule. A template with secret columns, an install or a planner cannot be scheduled. The Android core's schedules stay single tasks.
+**A template schedule** (desktop only) runs a template of [Tasks on many phones](fleet-tasks.md) instead of one task: `Template` with `Target` (phones or a group, resolved at each run) instead of `Task` and `Device`, and "When it needs you" (`Wait` in minutes, 30 by default, and `Notify`). Its run starts the job unattended and returns at once with `Run.Job`; the run's end, summary and cost are recorded when the job ends (`Scheduler.Ended`), so a job that waits for the person holds up no other schedule. A template with an install or a planner cannot be scheduled. The Android core's schedules stay single tasks.
 
 Saving a schedule moves its cursor to now, so that an edit never runs a time that was due before it.
 

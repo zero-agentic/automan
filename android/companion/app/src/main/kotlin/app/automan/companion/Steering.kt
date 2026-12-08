@@ -6,13 +6,17 @@ import java.util.Base64
 
 /**
  * The person's messages to Automan's own agent (internal/standalone,
- * control.go): steer sends one to the running task, which the model reads
- * at its next step; until then it waits in the state's agent.pending and
- * can be edited or withdrawn. Once a task ended and agent.continuable says
- * so, continue goes on with it, sending a new message and those left
- * unread. Every message, a new task's too, may carry pictures and ask
- * about the screen (standalone-phone.md, "Pictures and the screen on every
- * message"). The task screen (TaskActivity) shows both.
+ * control.go), as pi's two queues: steer sends one to the running task
+ * now, which the model reads with its next request, or when done
+ * (deliver_as follow_up), which waits until the agent would stop. Until
+ * read they wait in the state's agent.steering and agent.follow_up;
+ * clear_queue (Edit queued) takes them back into the box, and so does
+ * take_returned with those Stop gave back (agent.returned). Once a task
+ * ended and agent.continuable says so, continue goes on with it with a
+ * new message. Every message, a new task's too, may carry pictures and ask
+ * about the screen (standalone-phone.md, "Queued messages" and "Pictures
+ * and the screen on every message"). The task screen (TaskActivity) shows
+ * both.
  */
 object Steering {
 
@@ -29,23 +33,63 @@ object Steering {
         val none: Boolean get() = images == 0 && !screen
     }
 
-    /** The tags of a waiting message (AgentState.Pending), or of the step of one the model read. */
+    /** The tags of a queued message (standalone.Message), or of the step of one the model read. */
     fun tags(o: JSONObject?): Tags = Tags(maxOf(0, o?.optInt("images") ?: 0), o?.optBoolean("screen") == true)
 
-    /** A message the model has not read yet (standalone.Message). */
-    data class Message(val id: String, val text: String, val ms: Long, val tags: Tags = Tags(0, false))
+    /** A message the model has not read yet (standalone.Message); whenDone: a follow-up, else steering. */
+    data class Message(val id: String, val text: String, val ms: Long, val tags: Tags = Tags(0, false), val whenDone: Boolean = false)
 
-    /** The messages waiting in an agent's state (AgentState.Pending), oldest first. */
-    fun pending(agent: JSONObject?): List<Message> {
-        val a = agent?.optJSONArray("pending") ?: return emptyList()
-        val out = ArrayList<Message>(a.length())
-        for (i in 0 until a.length()) {
-            val m = a.optJSONObject(i) ?: continue
-            val id = m.optString("id")
-            if (id.isEmpty()) continue
-            out += Message(id, m.optString("text"), m.optLong("ms"), tags(m))
+    /** The messages queued in an agent's state: steering, then follow-ups, each oldest first. */
+    fun queued(agent: JSONObject?): List<Message> {
+        val out = ArrayList<Message>()
+        for ((key, whenDone) in listOf("steering" to false, "follow_up" to true)) {
+            val a = agent?.optJSONArray(key) ?: continue
+            for (i in 0 until a.length()) {
+                val m = a.optJSONObject(i) ?: continue
+                val id = m.optString("id")
+                if (id.isEmpty()) continue
+                out += Message(id, m.optString("text"), m.optLong("ms"), tags(m), whenDone)
+            }
         }
         return out
+    }
+
+    /** Whether a stopped task gave the person's queued messages back (agent.returned), for take_returned. */
+    fun returned(agent: JSONObject?): Boolean = (agent?.optJSONArray("returned")?.length() ?: 0) > 0
+
+    /** A message given back for the box (standalone.Taken), by clear_queue or take_returned. */
+    class Taken(val text: String, val screen: Boolean = false, val pictures: List<Picture> = emptyList())
+
+    /** The messages of clear_queue's or take_returned's reply. */
+    fun taken(reply: JSONObject): List<Taken> {
+        val a = reply.optJSONArray("messages") ?: return emptyList()
+        val out = ArrayList<Taken>(a.length())
+        for (i in 0 until a.length()) {
+            val m = a.optJSONObject(i) ?: continue
+            val pics = ArrayList<Picture>()
+            val ims = m.optJSONArray("images")
+            for (j in 0 until (ims?.length() ?: 0)) {
+                val im = ims!!.optJSONObject(j) ?: continue
+                pics += Picture(im.optString("mime"), Base64.getDecoder().decode(im.optString("data")))
+            }
+            out += Taken(m.optString("text"), m.optBoolean("screen"), pics)
+        }
+        return out
+    }
+
+    /**
+     * The box once messages given back went into it, as pi's editor takes
+     * them (desktop: intoBox): their words, a blank line apart, before what
+     * the box holds; added, their pictures that fit after the box's
+     * (dropped: those that did not); the screen when any asks about it.
+     */
+    class Into(val text: String, val added: List<Picture>, val dropped: Int, val screen: Boolean)
+
+    fun into(text: String, x: Extra, back: List<Taken>): Into {
+        val words = back.map { it.text.trim() }.filter { it.isNotEmpty() } + listOfNotNull(text.trim().ifEmpty { null })
+        val pics = back.flatMap { it.pictures }
+        val room = maxOf(0, Pictures.MAX - x.pictures.size)
+        return Into(words.joinToString("\n\n"), pics.take(room), maxOf(0, pics.size - room), x.screen || back.any { it.screen })
     }
 
     /**
@@ -85,7 +129,7 @@ object Steering {
         /** Starts a task. */
         NEW,
 
-        /** A message the running task reads at its next step (steer). */
+        /** A message to the running task (steer): now, or when done. */
         STEER,
 
         /** Goes on with the task that ended (continue). */
@@ -105,13 +149,12 @@ object Steering {
     }
 
     /**
-     * Whether the box may send: words or something with them, or for
-     * Continue the messages waiting alone; not while a send is on its way
-     * (busy), nor, to start or go on, while Automan on a computer uses the
-     * phone.
+     * Whether the box may send: words or something with them; not while a
+     * send is on its way (busy), nor, to start or go on, while Automan on
+     * a computer uses the phone.
      */
-    fun canSend(mode: Mode, text: CharSequence, x: Extra, pending: Int, busy: Boolean, computer: Boolean): Boolean {
-        val something = text.isNotBlank() || !x.empty || mode == Mode.CONTINUE && pending > 0
+    fun canSend(mode: Mode, text: CharSequence, x: Extra, busy: Boolean, computer: Boolean): Boolean {
+        val something = text.isNotBlank() || !x.empty
         return when (mode) {
             Mode.NONE -> false
             Mode.STEER -> something && !busy
@@ -120,17 +163,10 @@ object Steering {
     }
 
     /** Whether the box ends with the mic rather than Send: voice input is there and the box has nothing to send. */
-    fun showsMic(mode: Mode, text: CharSequence, x: Extra, pending: Int, voice: Boolean): Boolean =
-        voice && text.isBlank() && x.empty && !(mode == Mode.CONTINUE && pending > 0)
+    fun showsMic(text: CharSequence, x: Extra, voice: Boolean): Boolean = voice && text.isBlank() && x.empty
 
-    /** What the screen does with the core's refusal of steer or withdraw. */
+    /** What the screen does with the core's refusal of steer. */
     enum class Refusal {
-        /** The model read the message already: say so. */
-        READ,
-
-        /** The message was withdrawn already: nothing to say. */
-        GONE,
-
         /** The task ended meanwhile: the message stays in the box, which now continues the task. */
         ENDED,
 
@@ -146,8 +182,6 @@ object Steering {
 
     /** The screen's answer to a refusal's code (control.go's Code constants). */
     fun refusal(code: String): Refusal = when (code) {
-        "read" -> Refusal.READ
-        "no_message" -> Refusal.GONE
         "not_running" -> Refusal.ENDED
         "empty" -> Refusal.EMPTY
         "shared" -> Refusal.SHARED

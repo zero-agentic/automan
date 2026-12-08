@@ -17,26 +17,22 @@ import (
 	"github.com/zero-agentic/automan/harness/session"
 )
 
-// Messages the model has not read survive a restart as they were last
-// edited, with their ids, pictures and screen question, and the next
-// Continue sends them once; a picture taken back is deleted.
-func TestQueuedMessagesSurviveARestart(t *testing.T) {
+// The person's messages the model has not read come back to them after a
+// restart, with their pictures and screen question, as a stop gives them
+// back; once taken they go with a Continue. A picture taken back is
+// deleted.
+func TestQueuedMessagesComeBackAfterARestart(t *testing.T) {
 	data, dir := t.TempDir(), t.TempDir()
 	pic := []byte("\x89PNG blue")
 	h1 := restartHarness(t, data, dir)
 	closed := make(chan struct{})
-	var kept runtime.Message
 	h1.api.turns = []turn{func(_ string, r *http.Request) any {
 		id := convID(t, h1.r, "pixel")
-		m, _ := h1.r.Steer(id, "Use the blue one", nil, Extra{Screen: true, Images: []Image{{Data: pic, MIME: "image/png"}}})
-		gone, _ := h1.r.Steer(id, "Not this", nil, Extra{Images: []Image{{Data: []byte("GIF89a"), MIME: "image/gif"}}})
-		if err := h1.r.Withdraw(id, gone.ID); err != nil {
-			t.Error(err)
+		h1.r.Steer(id, "Not this", nil, Extra{Images: []Image{{Data: []byte("GIF89a"), MIME: "image/gif"}}})
+		if back := h1.r.ClearQueue(id); len(back) != 1 {
+			t.Errorf("taken back %+v", back)
 		}
-		var err error
-		if kept, err = h1.r.Edit(id, m.ID, "Use the red one"); err != nil {
-			t.Error(err)
-		}
+		h1.r.Steer(id, "Use the red one", nil, Extra{Screen: true, Images: []Image{{Data: pic, MIME: "image/png"}}})
 		go func() {
 			h1.r.Close()
 			close(closed)
@@ -55,30 +51,40 @@ func TestQueuedMessagesSurviveARestart(t *testing.T) {
 
 	h2 := restartHarness(t, data, dir)
 	st, ok := h2.conv(t, "pixel")
-	if !ok || len(st.Pending) != 1 || st.Pending[0].ID != kept.ID || st.Pending[0].Text != "Use the red one" || !AsksScreen(st.Pending[0]) ||
-		len(st.Pending[0].Images) != 1 || !bytes.Equal(st.Pending[0].Images[0].Data, pic) {
-		t.Fatalf("pending after the restart: %+v, %v", st.Pending, ok)
+	if !ok || len(st.Returned) != 1 || st.Returned[0].Text != "Use the red one" || !AsksScreen(st.Returned[0]) ||
+		len(st.Returned[0].Images) != 1 || !bytes.Equal(st.Returned[0].Images[0].Data, pic) || len(st.Steering) != 0 {
+		t.Fatalf("after the restart: %+v, %v", st, ok)
+	}
+	back, err := h2.r.TakeReturned(st.ID)
+	if err != nil || len(back) != 1 {
+		t.Fatalf("taken %+v, %v", back, err)
+	}
+	if st, _ := h2.r.Conversation(st.ID); len(st.Returned) != 0 {
+		t.Fatalf("returned once taken: %+v", st.Returned)
+	}
+	if err := h2.r.Continue(st.ID, "", nil, Extra{}); !errors.Is(err, ErrEmpty) {
+		t.Fatalf("an empty continue: %v", err)
 	}
 	h2.api.turns = []turn{finishes("Red.")}
-	if err := h2.r.Continue(st.ID, "", nil, Extra{}); err != nil {
+	x := Extra{Screen: AsksScreen(back[0]), Images: []Image{{Data: back[0].Images[0].Data, MIME: back[0].Images[0].MimeType}}}
+	if err := h2.r.Continue(st.ID, back[0].Text, nil, x); err != nil {
 		t.Fatal(err)
 	}
-	if st = h2.wait(t); st.End != runtime.Done || len(st.Pending) != 0 {
+	if st = h2.wait(t); st.End != runtime.Done || len(st.Steering)+len(st.Returned) != 0 {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h2.api.requests()
-	if len(reqs) != 1 || strings.Count(reqs[0].raw, "Use the red one") != 1 ||
-		strings.Contains(reqs[0].raw, "Not this") || strings.Contains(reqs[0].raw, "Use the blue one") ||
+	if len(reqs) != 1 || strings.Count(reqs[0].raw, "Use the red one") != 1 || strings.Contains(reqs[0].raw, "Not this") ||
 		!strings.Contains(reqs[0].raw, base64.StdEncoding.EncodeToString(pic)) || strings.Contains(reqs[0].raw, base64.StdEncoding.EncodeToString([]byte("GIF89a"))) ||
 		!strings.Contains(reqs[0].raw, `screen=\"asked\"`) || !strings.Contains(reqs[0].raw, "is the one above.") {
 		t.Fatalf("requests: %+v", reqs)
 	}
 	path := onlyTranscript(t, dir).Path
 	o, err := session.ReadOutline(path, providers.Normalize)
-	if err != nil || len(o.Pending) != 0 || len(o.Said) != 1 || len(o.Said[0].Images()) != 1 || !asksScreen(o.Said[0].Details) {
+	if err != nil || len(o.Pending)+len(o.Returned) != 0 || len(o.Said) != 1 || len(o.Said[0].Images()) != 1 || !asksScreen(o.Said[0].Details) {
 		t.Fatalf("the transcript: %+v, %v", o, err)
 	}
-	// The picture taken back is gone, and the one read is kept once.
+	// The pictures taken back are gone, and the one read is kept once.
 	if files, _ := os.ReadDir(strings.TrimSuffix(path, ".jsonl") + ".files"); len(files) != 1 {
 		t.Fatalf("files: %v", files)
 	}
@@ -108,7 +114,8 @@ func TestAContinueThatFailsEarlyEndsItsStretch(t *testing.T) {
 	for _, l := range transcriptLines(t, dir) {
 		types = append(types, l["type"].(string))
 	}
-	if !slices.Equal(types[len(types)-3:], []string{session.TypeStretch, session.TypeQueued, session.TypeEnd}) {
+	// Its message goes back to the person.
+	if !slices.Equal(types[len(types)-4:], []string{session.TypeStretch, session.TypeQueued, session.TypeUnqueued, session.TypeEnd}) {
 		t.Errorf("entries %q", types)
 	}
 }
@@ -127,8 +134,8 @@ func TestNoMessageOnceTheTranscriptCloses(t *testing.T) {
 	if _, err := h.r.Steer(st.ID, "And the cart", nil, Extra{}); !errors.Is(err, ErrNotRunning) {
 		t.Errorf("steer: %v", err)
 	}
-	if st, _ := h.r.Conversation(st.ID); len(st.Pending) != 0 {
-		t.Errorf("pending %+v", st.Pending)
+	if st, _ := h.r.Conversation(st.ID); len(st.Steering) != 0 {
+		t.Errorf("steering %+v", st.Steering)
 	}
 }
 

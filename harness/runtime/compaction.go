@@ -38,10 +38,12 @@ type Compaction struct {
 func (s *AgentSession[A]) Compact() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.st.Running() && s.agent != nil {
+	if s.agent != nil {
 		s.agent.CompactNext()
 		return
 	}
+	// Read back from its file: the agent loaded for the next stretch
+	// compacts.
 	s.compactNext = true
 }
 

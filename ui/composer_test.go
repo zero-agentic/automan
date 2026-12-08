@@ -29,8 +29,8 @@ func TestChooseMode(t *testing.T) {
 		{"no key", with(func(in *composerIn) { in.Key = false }), modeSetupKey},
 		{"keychain not yet", with(func(in *composerIn) { in.KeyKnown, in.Key = false, false }), modeNone},
 		{"busy", with(func(in *composerIn) { in.Busy = true }), modeBlocked},
-		{"running", with(func(in *composerIn) { in.Thread, in.Running = true, true }), modeSteer},
-		{"running without a key", with(func(in *composerIn) { in.Thread, in.Running, in.Key, in.Model = true, true, false, false }), modeSteer},
+		{"running", with(func(in *composerIn) { in.Thread, in.Running = true, true }), modeRunning},
+		{"running without a key", with(func(in *composerIn) { in.Thread, in.Running, in.Key, in.Model = true, true, false, false }), modeRunning},
 		{"ended", with(func(in *composerIn) { in.Thread, in.Continuable = true, true }), modeContinue},
 		{"ended on a busy phone", with(func(in *composerIn) { in.Thread, in.Continuable, in.Busy = true, true, true }), modeBlocked},
 		{"cannot go on", with(func(in *composerIn) { in.Thread = true }), modeNewOnly},
@@ -335,8 +335,8 @@ func TestComposerInAConversation(t *testing.T) {
 
 // A message to a conversation that runs, and the next after it ended,
 // take a picture and the current screen: Steer and Continue get them, with
-// the default words when the box has none, and the waiting message shows
-// them.
+// the default words when the box has none. Stop gives the waiting one back
+// to the box with both.
 func TestComposerAttachOnFollowUps(t *testing.T) {
 	ta, fp, tt, id := newSchedApp(t)
 	path := filepath.Join(t.TempDir(), "a.png")
@@ -354,11 +354,10 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 	press(t, tt, "Attach")
 	press(t, tt, locales.ComposerScreen())
 	press(t, tt, locales.AskSend())
-	frameUntil(t, ta, tt, locales.AskPictures(1))
-	mustHave(t, tt, locales.AskScreen())
+	frameUntil(t, ta, tt, locales.AskEditQueued())
 	s, _ := fp.get(id)
-	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Pending) != 1 || s.Pending[0].Text != locales.AskScreenDefault() {
-		t.Fatalf("steered with %+v, pending %+v", fp.extras, s.Pending)
+	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Steering) != 1 || s.Steering[0].Text != locales.AskScreenDefault() {
+		t.Fatalf("steered with %+v, steering %+v", fp.extras, s.Steering)
 	}
 	if dr := ta.draftOf(s.ID); len(dr.pics) != 0 || dr.screen {
 		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics), dr.screen)
@@ -366,6 +365,13 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 
 	fp.Stop(id)
 	frameUntil(t, ta, tt, "Next message for Automan")
+	dr := ta.draftOf(s.ID)
+	ta.waitFor(t, "the message back in the box", func() bool { tt.Frame(); return dr.screen && len(dr.pics) == 1 })
+	if dr.text != locales.AskScreenDefault() {
+		t.Errorf("the box holds %q", dr.text)
+	}
+	dr.sent()
+	tt.Frame()
 	press(t, tt, "Attach")
 	press(t, tt, locales.ComposerScreen())
 	typeIn(t, tt, "Next message for Automan", "And now?")

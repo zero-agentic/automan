@@ -18,7 +18,7 @@ type Redactor interface {
 	// session.MessageEntry(m), and results are what the stretch's calls came
 	// to (agent.ToolEnd), by call id. A turn of the model's comes before the
 	// entries of its results.
-	Entry(e session.Entry, m agent.Message, results map[string]agent.Result) session.Entry
+	Entry(e session.Entry, m agent.Message, results map[string]agent.AgentToolResult) session.Entry
 	// Text is a stretch's summary, or a text of a compaction (its summary,
 	// each string of its details), as the file keeps it.
 	Text(s string) string
@@ -75,8 +75,17 @@ func (s *AgentSession[A]) create(ref string) {
 		e.At = time.Now()
 		s.writeLocked(e)
 	}
-	for _, m := range s.early {
-		s.writeLocked(session.QueuedEntry(m))
+	for _, m := range s.steering {
+		s.writeLocked(session.QueuedEntry(m, session.QueueSteer))
+	}
+	for _, m := range s.followUp {
+		s.writeLocked(session.QueuedEntry(m, session.QueueFollowUp))
+	}
+	if len(s.returned) > 0 {
+		for _, m := range s.returned {
+			s.writeLocked(session.QueuedEntry(m, session.QueueSteer))
+		}
+		s.writeLocked(session.UnqueuedEntry(session.ReasonReturned, idsOf(s.returned)...))
 	}
 	for _, e := range s.unfiled {
 		s.writeLocked(e)
@@ -132,14 +141,17 @@ func (s *AgentSession[A]) reopen(by string) {
 	}
 }
 
-// finish ends the stretch: in the file, when the stretch ended the
-// conversation, then in the status. A stretch cut off as the app closes has
+// finish ends the stretch: the queues empty (the person's messages go back
+// to them), in the file, when the stretch ended the conversation, then in
+// the status. A stretch cut off as the app closes has
 // no end in the file, which Restore reads as Interrupted. A conversation that
 // ended before it reached anything gets its file now, so that it is still
 // listed.
 func (s *AgentSession[A]) finish(end End, summary string) {
 	s.mu.Lock()
 	unreached := s.path == "" && s.st.Ref == "" && !s.req.Once && len(s.st.Stretches) == 1
+	s.closed = true
+	s.unqueueLocked(func(agent.Message) bool { return true })
 	s.mu.Unlock()
 	if unreached {
 		s.create("")
@@ -229,12 +241,12 @@ type recorder struct {
 	held    *agent.Message
 	ended   bool
 	results []agent.Message
-	seen    map[string]agent.Result
+	seen    map[string]agent.AgentToolResult
 	broken  bool
 }
 
 func newRecorder(tr *session.Transcript, redact Redactor) *recorder {
-	return &recorder{tr: tr, redact: redact, seen: map[string]agent.Result{}}
+	return &recorder{tr: tr, redact: redact, seen: map[string]agent.AgentToolResult{}}
 }
 
 // on is the agent's subscriber.
@@ -259,7 +271,7 @@ func (c *recorder) on(e agent.Event) {
 	case agent.TurnEnd:
 		c.ended = true
 		c.maybe()
-	case agent.ToolEnd:
+	case agent.ToolExecutionEnd:
 		c.seen[e.Call.ID] = e.Result
 	case agent.RunEnd:
 		c.force()

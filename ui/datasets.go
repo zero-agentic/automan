@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -17,9 +16,7 @@ import (
 // one chosen. A table is imported from a file or pasted, shown before it is
 // kept (datasetsimport.go), and edited in place: a cell, a row, a column, a
 // column's kind, the dataset's name. Every edit is one of dataset.Table's and
-// goes through Store.Save. A secret cell is never drawn as text: it shows
-// dots, is replaced in a masked field, and Reveal shows it after the
-// system's prompt (Store.Unlock).
+// goes through Store.Save.
 
 // datasetsState is the Datasets page.
 type datasetsState struct {
@@ -36,14 +33,6 @@ type datasetsState struct {
 	chosen int               // the row last chosen in grid, -1 for none
 	picked mg.Selection[int] // the rows chosen
 
-	// secrets are the secret cells Reveal opened, which the grid shows: closed
-	// on Hide, when another dataset is chosen, when the dataset is deleted and
-	// when the page is left. held are the ones an edit opened, closed when the
-	// edit's save is done; Reveal always asks again.
-	secrets *dataset.Secrets
-	held    *dataset.Secrets
-	busy    bool // an unlock waits for the person
-
 	// saves are the edits kept off the main thread, one at a time and in
 	// order; reread says a failure left the grid to be read again when they
 	// are done.
@@ -54,7 +43,6 @@ type datasetsState struct {
 	del     deleteAsk
 	delID   string // the dataset the question is about
 	name    nameForm
-	secret  secretForm
 	imp     datasetImport
 	picking bool
 
@@ -76,16 +64,6 @@ type nameForm struct {
 	gen   int
 	apply func(name string, done func(error))
 	say   func(error) string // why apply failed, in words; nil is errorText
-}
-
-// secretForm is the sheet that replaces a secret cell: a masked field that
-// starts empty, as the old value is never shown in it.
-type secretForm struct {
-	open     bool
-	row, col int
-	value    string
-	err      string
-	gen      int
 }
 
 // datasetRow is a row of the list: a dataset or a file that is not one.
@@ -120,15 +98,9 @@ func (st *datasetsState) rows() []datasetRow {
 	return rows
 }
 
-// meta is "20 rows · 4 columns · 2 secret" under a dataset's name.
+// meta is "20 rows · 4 columns" under a dataset's name.
 func datasetMeta(columns []dataset.Column, rows int) string {
-	secrets := 0
-	for _, c := range columns {
-		if c.Kind == dataset.KindSecret {
-			secrets++
-		}
-	}
-	return locales.DatasetsMeta(rows, len(columns), secrets)
+	return locales.DatasetsMeta(rows, len(columns))
 }
 
 // kindLabel is the name of a column's kind.
@@ -140,8 +112,6 @@ func kindLabel(k dataset.Kind) string {
 		return locales.DatasetsKindBool()
 	case dataset.KindImage:
 		return locales.DatasetsKindImage()
-	case dataset.KindSecret:
-		return locales.DatasetsKindSecret()
 	}
 	return locales.DatasetsKindText()
 }
@@ -153,19 +123,9 @@ type datasetSave struct {
 	done func(error)
 }
 
-// closeSecrets zeroes the secret cells Reveal opened, and stops showing them.
-func (st *datasetsState) closeSecrets() {
-	st.secrets.Close()
-	st.secrets = nil
-}
-
-// revealed reports whether the grid shows the secret cells.
-func (st *datasetsState) revealed() bool { return st.secrets != nil }
-
 // choose makes the dataset with that id the one the grid shows.
 func (a *app) chooseDataset(id string) {
 	st := &a.ds
-	st.closeSecrets()
 	st.sel, st.chosen, st.err, st.undoAt = id, -1, "", time.Time{}
 	st.table = dataset.Table{}
 	st.grid, st.picked = mg.ListState{}, mg.Selection[int]{}
@@ -190,10 +150,9 @@ func (a *app) datasetsPage(c *mg.Context) {
 		a.chooseDataset(rows[cur].key)
 	}
 	if cur < 0 && st.sel != "" {
-		st.closeSecrets()
 		st.sel, st.table = "", dataset.Table{}
 	}
-	if cur >= 0 && rows[cur].info != nil && st.err == "" && !st.saving && len(st.saves) == 0 && !st.busy &&
+	if cur >= 0 && rows[cur].info != nil && st.err == "" && !st.saving && len(st.saves) == 0 &&
 		!rows[cur].info.Updated.Equal(st.table.Updated) {
 		// Saved elsewhere since it was read: a task wrote back, or an import
 		// appended.
@@ -227,7 +186,6 @@ func (a *app) datasetsPage(c *mg.Context) {
 		})
 	})
 	if st.del.answered(c) {
-		st.closeSecrets()
 		st.sel, st.table = "", dataset.Table{}
 		if err := store.Delete(st.delID); err != nil {
 			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
@@ -266,12 +224,8 @@ func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
 		return
 	}
 	t := st.table
-	keychain := a.opt.Pilot.Datasets().Keychain()
 	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 		mg.Text(c, t.Name).FontSize(fsTitle2).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
-		if t.Locked {
-			chip(c, locales.DatasetsLocked(), icLock, false)
-		}
 		mg.Spacer(c)
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
 			if a.canUndoWrite(t) && button(c, locales.JobsUndo(), btnOpt{small: true, icon: icRetry}).Disabled(st.undoing).Clicked() {
@@ -295,16 +249,6 @@ func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
 		}
 		if button(c, locales.DatasetsAddColumn(), btnOpt{small: true, icon: icPlus}).Clicked() {
 			a.addColumn()
-		}
-		mg.Spacer(c)
-		if t.HasSecret() {
-			label, ic := locales.DatasetsReveal(), icEye
-			if st.revealed() {
-				label, ic = locales.DatasetsHide(), icEyeOff
-			}
-			if button(c, label, btnOpt{small: true, icon: ic}).Disabled(st.busy || t.Locked || !keychain).Clicked() {
-				a.revealDataset()
-			}
 		}
 	})
 	a.datasetGrid(c, t)
@@ -336,8 +280,6 @@ func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
 			case col > len(t.Columns):
 				more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsRowMenu(row + 1)}).Width(28).Padding(0)
 				more.PopoverMenuButton(func(m *mg.Menu) { a.rowMenu(m, t, row) })
-			case t.Columns[col-1].Kind == dataset.KindSecret:
-				a.secretCell(c, t, row, col-1)
 			default:
 				if mg.EditableText(c, &t.Cells[row][col-1]).FontSize(fsBody).Grow(1).MinHeight(22).Changed() {
 					text := t.Cells[row][col-1]
@@ -361,8 +303,6 @@ func (a *app) columnHeader(c *mg.Context, t dataset.Table, col int) {
 	}
 	mg.Spacer(c)
 	switch column.Kind {
-	case dataset.KindSecret:
-		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
 	case dataset.KindNumber, dataset.KindBool, dataset.KindImage:
 		mg.Text(c, kindLabel(column.Kind)).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Margin(0, sp1, 0, 0)
 	}
@@ -381,9 +321,8 @@ func (a *app) columnMenu(m *mg.Menu, t dataset.Table, col int) {
 		a.renameColumn(col)
 	}
 	m.Separator()
-	keychain := a.opt.Pilot.Datasets().Keychain()
 	for _, k := range importKinds {
-		if m.Item(kindLabel(k)).Checked(k == now).Disabled(k == dataset.KindSecret && !keychain).Chosen() && k != now {
+		if m.Item(kindLabel(k)).Checked(k == now).Chosen() && k != now {
 			a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetKind(col, k) }, nil)
 		}
 	}
@@ -410,58 +349,15 @@ func (a *app) rowMenu(m *mg.Menu, t dataset.Table, row int) {
 	}
 }
 
-// secretCell is a secret cell: dots when it has a value, a click to replace
-// it, and its text while the dataset is revealed.
-func (a *app) secretCell(c *mg.Context, t dataset.Table, row, col int) {
-	p := pal(c)
-	st := &a.ds
-	text := t.Cells[row][col]
-	if st.revealed() {
-		if v, ok := st.secrets.Value(row+1, t.Columns[col].Name); ok {
-			v.Open(func(plain string) error { text = plain; return nil })
-		}
-	}
-	b := mg.ButtonBase(c.Key(fmt.Sprintf("secret-%d-%d", row, col))).Grow(1).MinHeight(22).Justify(mg.Start).AlignItems(mg.Center).
-		Label(locales.DatasetsSecretCell(t.Columns[col].Name, row+1))
-	if b.Clicked() {
-		a.setSecret(row, col)
-	}
-	b.Children(func() {
-		line := mg.Text(c, text).FontSize(fsBody).SingleLine().TextColor(pickInk(st.picked.Has(row), p.ink2, p.ink3))
-		if st.revealed() {
-			line.Font("monospace").TextColor(p.ink)
-		}
-	})
-}
-
 // --- editing ---
 
 // editDataset applies op to the dataset chosen and keeps the result off the
-// main thread, in order, while the grid already shows it. An edit that needs
-// the secret cells asks the person first (the system's prompt) and closes
-// them when its save is done. done, when given, hears how it went, on the main
-// thread; without it a failure shows in a toast.
+// main thread, in order, while the grid already shows it. done, when given,
+// hears how it went, on the main thread; without it a failure shows in a
+// toast.
 func (a *app) editDataset(op func(dataset.Table) (dataset.Table, error), done func(error)) {
-	st := &a.ds
-	t, err := op(st.table)
-	if !errors.Is(err, dataset.ErrLocked) || st.busy {
-		a.keepEdit(t, err, done)
-		return
-	}
-	a.unlockCells(func(x *dataset.Secrets, err error) {
-		var t dataset.Table
-		if err == nil {
-			var locked dataset.Table
-			if locked, err = st.table.WithSecrets(x); err == nil {
-				st.held.Close()
-				st.held, st.table = x, locked
-				t, err = op(locked)
-			} else {
-				x.Close()
-			}
-		}
-		a.keepEdit(t, err, done)
-	})
+	t, err := op(a.ds.table)
+	a.keepEdit(t, err, done)
 }
 
 // keepEdit shows the table an edit made and queues it to be kept, or fails.
@@ -484,7 +380,7 @@ func (a *app) keepNext() {
 	st := &a.ds
 	if len(st.saves) == 0 {
 		st.saving = false
-		a.releaseHeld()
+		a.rereadDataset()
 		return
 	}
 	st.saving = true
@@ -527,11 +423,10 @@ func (a *app) editFailed(err error, done func(error)) {
 	st := &a.ds
 	st.reread = true
 	a.rereadDataset()
-	a.releaseHeld()
 	switch {
 	case done != nil:
 		done(err)
-	case !cancelled(err):
+	default:
 		a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 	}
 }
@@ -550,69 +445,7 @@ func (a *app) rereadDataset() {
 		st.err = a.errorText(err)
 		return
 	}
-	if st.secrets != nil {
-		if withSecrets, err := t.WithSecrets(st.secrets); err == nil {
-			t = withSecrets
-		}
-	}
 	st.table = t
-}
-
-// releaseHeld closes the secret cells edits opened, when none is waiting to
-// be kept.
-func (a *app) releaseHeld() {
-	st := &a.ds
-	if !st.saving && len(st.saves) == 0 {
-		st.held.Close()
-		st.held = nil
-		a.rereadDataset()
-	}
-}
-
-// unlockCells asks the person to open the secret cells of the dataset chosen (the
-// system's prompt, off the main thread) and calls then, on the main thread,
-// with how it went; then closes them. then is not called when another dataset
-// was chosen meanwhile.
-func (a *app) unlockCells(then func(*dataset.Secrets, error)) {
-	st := &a.ds
-	st.busy = true
-	store, id, name := a.opt.Pilot.Datasets(), st.table.ID, st.table.Name
-	go func() {
-		x, err := store.Unlock(a.ctx, id, locales.DatasetsUnlockReason(name))
-		a.post(func() {
-			st.busy = false
-			if err == nil && st.table.ID != id {
-				x.Close()
-				return
-			}
-			then(x, err)
-		})
-	}()
-}
-
-// revealDataset asks the person, and shows the secret cells as text; or hides
-// them again.
-func (a *app) revealDataset() {
-	st := &a.ds
-	if st.revealed() {
-		st.closeSecrets()
-		st.reread = true
-		a.rereadDataset()
-		return
-	}
-	a.unlockCells(func(x *dataset.Secrets, err error) {
-		if err == nil {
-			var t dataset.Table
-			if t, err = st.table.WithSecrets(x); err == nil {
-				st.secrets, st.table = x, t
-				return
-			}
-			x.Close()
-		}
-		if !cancelled(err) {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
-		}
-	})
 }
 
 // canUndoWrite reports whether the dataset has a task's write-back to undo,
@@ -674,14 +507,7 @@ func (a *app) addColumn() {
 		}}
 }
 
-// setSecret opens the sheet that replaces the secret cell at row and col.
-func (a *app) setSecret(row, col int) {
-	f := &a.ds.secret
-	*f = secretForm{open: true, row: row, col: col, gen: f.gen + 1}
-}
-
-// exportDataset writes the dataset as CSV, without its secret columns, into
-// the folder exports go to.
+// exportDataset writes the dataset as CSV into the folder exports go to.
 func (a *app) exportDataset() {
 	t := a.ds.table
 	data := t.CSV()
@@ -720,34 +546,9 @@ func freeFile(dir, stem, ext string) string {
 
 // --- sheets ---
 
-// datasetSheets shows the page's sheets: the name form, the secret cell's
-// field and the import.
+// datasetSheets shows the page's sheets: the name form and the import.
 func (a *app) datasetSheets(c *mg.Context) {
-	st := &a.ds
-	a.nameSheet(c, "ds-name", &st.name)
-	if f := &st.secret; !f.open {
-		f.value = "" // a value typed and not kept does not stay
-	} else if f.col >= len(st.table.Columns) {
-		f.open = false
-	} else {
-		name := st.table.Columns[f.col].Name
-		key := fmt.Sprintf("ds-secret-%d", f.gen)
-		sheet(c.Key("ds-secret"), &f.open, func() {
-			mg.Text(c, locales.DatasetsSecretTitle(name, f.row+1)).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Column(c).Width(420).Children(func() {
-				field(c, name, func() {
-					in := mg.TextInput(c.Key(key), &f.value).Label(name).Password().AutoFocus()
-					if in.Submitted() {
-						a.saveSecret()
-					}
-				})
-			})
-			redText(c, f.err)
-			if sheetActions(c, &f.open, locales.SettingsSave(), st.busy) {
-				a.saveSecret()
-			}
-		})
-	}
+	a.nameSheet(c, "ds-name", &a.ds.name)
 	a.datasetImportSheet(c)
 }
 
@@ -762,7 +563,6 @@ func (a *app) nameSheet(c *mg.Context, key string, f *nameForm) {
 			switch {
 			case err == nil:
 				f.open = false
-			case cancelled(err):
 			case f.say != nil:
 				f.err = f.say(err)
 			default:
@@ -782,22 +582,6 @@ func (a *app) nameSheet(c *mg.Context, key string, f *nameForm) {
 		redText(c, f.err)
 		if sheetActions(c, &f.open, locales.SettingsSave(), false) {
 			save()
-		}
-	})
-}
-
-// saveSecret replaces the secret cell the form names; the sheet closes when
-// the edit is kept, which may wait for the prompt.
-func (a *app) saveSecret() {
-	st := &a.ds
-	f := &st.secret
-	row, col, value := f.row, f.col, f.value
-	a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetSecret(row, col, value) }, func(err error) {
-		switch {
-		case err == nil:
-			f.open, f.value = false, ""
-		case !cancelled(err):
-			f.err = a.errorText(err)
 		}
 	})
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -58,7 +59,8 @@ type stretch struct {
 	res    phoneResult
 	// nudged says the model was asked once to go on or finish after it wrote
 	// to the person, who cannot answer; a message of theirs resets it.
-	nudged bool
+	// nudging says the next turn sends the nudge.
+	nudged, nudging bool
 	// idle is the model's last words when it wrote to the person twice.
 	idle string
 	// finished is how the model's finish call ended the task, once it did.
@@ -75,6 +77,10 @@ type stretch struct {
 	// modeTold is the mode the model was last told of in the stretch
 	// (modeNote).
 	modeTold policy.Mode
+	// started is when the stretch began, and waited0 how long the task had
+	// waited for the person by then: its limits count from there.
+	started time.Time
+	waited0 time.Duration
 }
 
 // hooks are Automan's part of the conversation.
@@ -92,7 +98,7 @@ func (ru *run) hooks() runtime.Hooks[taskState] {
 // stretch begins a stretch: a new task takes the model and limits of the
 // definition it runs as it is now, and a task made from its file keeps those
 // it started with.
-func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.StretchHooks, error) {
+func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtime.StretchHooks, err error) {
 	st := ru.s.Status()
 	ru.mu.Lock()
 	s := &stretch{ru: ru, first: start.First, fresh: start.Fresh, by: start.By, sch: st.App.Scheduled, attended: ru.attended,
@@ -109,12 +115,18 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 	}
 	ru.mu.Unlock()
 	s.told = skillsTold(start.Loaded)
-	sh := runtime.StretchHooks{Connect: s.connect, Open: s.open, AfterTool: s.after, BeforeSend: s.beforeSend, FinishTurn: s.finishTurn,
-		On: s.on, End: s.end}
+	s.started, s.waited0 = st.Resumed, st.Waited
+	cfg := configOf(st.Config, st.App)
+	s.memory = !cfg.NoMemory && ru.r.opt.Memories != nil
+	sh = runtime.StretchHooks{On: s.on, End: s.end, OnError: ru.extensionError}
+	defer func() {
+		if err == nil {
+			sh.Extensions = stretchExtensions(ru.exts, s.registry())
+		}
+	}()
 	if !s.fresh {
 		return sh, nil
 	}
-	cfg := configOf(st.Config, st.App)
 	def, err := ru.r.opt.Definitions.load(cfg.Agent)
 	if err != nil {
 		return sh, err
@@ -123,6 +135,8 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 		return sh, fmt.Errorf("agent %s does no task on a phone", def.Name)
 	}
 	s.def = def
+	ru.exts = def.Extensions
+	ru.free = def.tools(nil, s.specSched(), ru.req.job, s.memory)
 	if s.first {
 		if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
 			return sh, err
@@ -136,11 +150,20 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (runtime.S
 	return sh, nil
 }
 
+// specSched is the schedule the task's tools and system prompt are made
+// for: the task's as it began.
+func (s *stretch) specSched() *Scheduled {
+	if rs := s.ru.restored; rs != nil {
+		return rs.sched
+	}
+	return s.sch
+}
+
 // connect connects the stretch to the phone over an MCP session of its own,
 // which lives as long as the stretch, also after a Stop cancelled ctx, so
-// that it can still end the task. A session that continues the task takes
-// the gateway's task back.
-func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, string) {
+// that it can still end the task, and returns the gateway's task. A
+// session that continues the task takes the gateway's task back.
+func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 	ru := s.ru
 	st := ru.s.Status()
 	cfg, device, taskID := configOf(st.Config, st.App), st.App.Device, st.Ref
@@ -183,15 +206,16 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	}
 	s.cs = cs
 
-	s.memory = !cfg.NoMemory && ru.r.opt.Memories != nil
 	if s.fresh {
 		list, err := cs.ListTools(ctx, nil)
 		if err != nil {
 			end, summary := ru.failed(ctx, cs, err)
-			return runtime.Reached{}, end, summary
+			return "", end, summary
 		}
 		offered := make([]ai.Tool, 0, len(list.Tools))
+		ru.annotations = map[string]extensions.ToolAnnotations{}
 		for _, t := range list.Tools {
+			ru.annotations[t.Name] = annotationsOf(t.Annotations)
 			sc, _ := t.InputSchema.(map[string]any)
 			if sc == nil {
 				b, _ := json.Marshal(t.InputSchema)
@@ -202,10 +226,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		// The tools and system prompt are those of the task as it started:
 		// a task made from its file has its schedule as it began, and whether
 		// it uses the notes is decided as it starts.
-		specSch := s.sch
-		if rs := ru.restored; rs != nil {
-			specSch = rs.sched
-		}
+		specSch := s.specSched()
 		specs := s.def.tools(offered, specSch, ru.req.job, s.memory)
 		has := func(name string) bool {
 			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
@@ -268,7 +289,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	switch {
 	case ctx.Err() != nil || res.status == "stopped":
 		end, summary := ru.stoppedEnd()
-		return runtime.Reached{}, end, summary
+		return "", end, summary
 	case res.isError:
 		return ru.refused(res.message())
 	case res.status == "approval_denied":
@@ -283,8 +304,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	ru.red.shown, ru.red.kept = strings.TrimSpace(res.text), strings.TrimSpace(kept)
 	// The gateway's task: a new one for the first stretch, the same one for
 	// each continue (the gateway refuses a continue it cannot take back).
-	ref := ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name)
-	return runtime.Reached{Ref: ref, System: ru.system, Tools: s.tools(ru.specs)}, runtime.Running, ""
+	return ru.r.opt.Server.TaskOf(device, ru.req.Agent.Name), runtime.Running, ""
 }
 
 // open gives the stretch's first message. A row of a job installs its file
@@ -304,7 +324,6 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 		text = joinText(text, ru.guideFor(s.res.text))
 		return agent.Message{Kind: kindResume, Message: ai.UserText(text)}, runtime.Running, ""
 	}
-	ru.seedMasks()
 	if ru.req.job != nil {
 		if ctx.Err() != nil {
 			end, summary := ru.stoppedEnd()
@@ -403,18 +422,6 @@ func compose(parts []agent.Message) ai.UserMessage {
 	return ai.UserText(text, images...)
 }
 
-// finishTurn is what happens when the model wrote to the person, who cannot
-// answer: once, it is asked to go on or finish; after the second time, the
-// task fails with its words.
-func (s *stretch) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.Decision {
-	if s.nudged {
-		s.idle = strings.TrimSpace(m.Text())
-		return agent.Decision{Stop: true}
-	}
-	s.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(nudge)}}}
-}
-
 // on keeps the status in step with the agent: the steps it logs, and what
 // the person said that the model reads now.
 func (s *stretch) on(e agent.Event) {
@@ -432,10 +439,14 @@ func (s *stretch) on(e agent.Event) {
 		// The messages that told the model of the skills may be summarized
 		// away: it is told again from the system prompt's.
 		ru.told = ru.prompted
-	case agent.ToolEnd:
-		res, _ := e.Result.Details.(phoneResult)
+	case agent.ToolExecutionEnd:
+		// A phone's call that ran is a step of the task.
+		res, ok := e.Result.Details.(phoneResult)
+		if !ok {
+			return
+		}
 		// What the call typed is a secret from now on, as in the file.
-		ru.red.hidden(e.Call, map[string]agent.Result{e.Call.ID: e.Result})
+		ru.red.hidden(e.Call, map[string]agent.AgentToolResult{e.Call.ID: e.Result})
 		ru.logStep(e.Call, res)
 	case agent.TurnEnd:
 		if e.Err == nil {
@@ -466,17 +477,12 @@ func (ru *run) hear(m agent.Message) {
 	ru.logMessages([]runtime.Message{runtime.MessageOf(m)})
 }
 
-// beforeSend gives the request about to go what changed in the skills, and
-// the screen the person's messages it reads ask about.
-func (s *stretch) beforeSend(ctx context.Context) []agent.Message {
-	return append(append(s.modeNote(), s.skillsNote()...), s.screenNote(ctx)...)
-}
-
 // screenAsked reports whether a message of the person's that waits asks
 // about the screen, and marks those that do as given it.
 func (s *stretch) screenAsked() bool {
 	asked := false
-	for _, m := range s.ru.s.Status().Pending {
+	st := s.ru.s.Status()
+	for _, m := range append(st.Steering, st.FollowUp...) {
 		if m.From == "" && AsksScreen(m) {
 			asked = true
 			s.screened[m.ID] = true

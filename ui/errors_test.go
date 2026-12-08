@@ -35,8 +35,6 @@ var shownElsewhere = map[string]string{
 	"operator.ErrNotRunning":         "Ask Automan's box (composer.go)",
 	"operator.ErrNotLoaded":          "Continue goes on once the runner holds the conversation (composer.go)",
 	"operator.ErrNoKey":              "the box's model menu offers only providers with a key (composermenus.go)",
-	"operator.ErrRead":               "Ask Automan's box (composer.go)",
-	"operator.ErrNoMessage":          "Ask Automan's box (composer.go)",
 	"operator.ErrCannotContinue":     "Continue is offered only when it can (composer.go)",
 	"operator.ErrExtra":              "the box shares only the screen, within limits (composer.go)",
 	"operator.ErrNoSkill":            "a /skill: that names none (composer.go)",
@@ -203,13 +201,9 @@ func TestErrorText(t *testing.T) {
 		err  error
 		want string
 	}{
-		{dataset.ErrLocked, locales.DatasetsErrLocked()},
-		{fmt.Errorf("%w: row 2, column %q", dataset.ErrSecrets, "Password"), locales.DatasetsErrSecrets()},
-		{dataset.ErrChanged, locales.DatasetsErrChanged()},
-		{dataset.ErrNoFolder, locales.DatasetsErrNoFolder()},
+		{fmt.Errorf("saving: %w", dataset.ErrNoFolder), locales.DatasetsErrNoFolder()},
 		{dataset.ErrIndex, locales.DatasetsErrIndex()},
 		{dataset.ErrRagged, locales.DatasetsErrRagged()},
-		{dataset.ErrCellKind, locales.DatasetsErrCellKind()},
 		{&operator.NotAndroidError{Device: phone.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
 		{&operator.UnknownVariableError{Name: "Nope"}, locales.JobsErrUnknownVariable("Nope")},
 		{operator.ErrNoTemplate, locales.JobsErrNoTemplate()},

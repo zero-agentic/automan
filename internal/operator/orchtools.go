@@ -9,43 +9,66 @@ import (
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// tools makes the agent's tools of specs. Every one is Sequential: the calls
-// of a turn run in the model's order, so that a wait sees the tasks a
-// subagent before it started. finish and skill are not steps.
-func (o *orchRun) tools(specs []ai.Tool) []agent.Tool {
-	run := map[string]func(context.Context, ai.ToolCall) (agent.Result, error){
-		phonesName: o.phones, rowsName: o.rows, subagentName: o.subagent, batchName: o.batch,
-		waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, skillName: o.skill, finishName: o.finish, proposeName: o.propose,
-	}
-	out := make([]agent.Tool, len(specs))
-	for i, spec := range specs {
-		f := run[spec.Name]
-		t := agent.Tool{Spec: spec, Sequential: true, Run: func(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
-			res, err := f(ctx, c)
-			// Whatever the tool wrote, an answer is at most this long.
-			res.Text = cutBytes(res.Text, maxAnswerBytes)
-			o.jr.save()
-			return res, err
-		}}
-		switch spec.Name {
-		case finishName, proposeName:
-			t.Free, t.NotRun = true, finishNotRun
-		case skillName:
-			t.Free = true
+// extension is the orchestrator's: its tools of specs, the calls of a turn
+// in the model's order so that a wait sees the tasks a subagent before it
+// started, and specs the active tools in their order.
+func (o *orchRun) extension(specs []ai.Tool) extensions.Extension {
+	return func(api *extensions.API) {
+		run := map[string]func(context.Context, map[string]any) (agent.AgentToolResult, error){
+			phonesName: o.phones, rowsName: o.rows, subagentName: o.subagent, batchName: o.batch,
+			waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, proposeName: o.propose,
 		}
-		out[i] = t
+		for _, spec := range specs {
+			if f := run[spec.Name]; f != nil {
+				api.RegisterTool(definition(spec, o.saved(f)))
+			}
+		}
+		api.OnSessionStart(func(extensions.Context, extensions.SessionStartEvent) error {
+			names := make([]string, len(specs))
+			for i, t := range specs {
+				names[i] = t.Name
+			}
+			api.SetActiveTools(names)
+			return nil
+		})
 	}
-	return out
+}
+
+// saved is f, whose answer is cut to its longest, with the job saved after.
+func (o *orchRun) saved(f func(context.Context, map[string]any) (agent.AgentToolResult, error)) func(context.Context, map[string]any) (agent.AgentToolResult, error) {
+	return func(ctx context.Context, args map[string]any) (agent.AgentToolResult, error) {
+		res, err := f(ctx, args)
+		if text := res.Text(); len(text) > maxAnswerBytes {
+			res.Content = agent.TextResult(cutBytes(text, maxAnswerBytes)).Content
+		}
+		o.jr.save()
+		return res, err
+	}
+}
+
+// registerOf registers the tool name of specs, if specs has it, as the
+// orchestrator's (saved).
+func registerOf(api *extensions.API, specs []ai.Tool, name string, f func(context.Context, map[string]any) (agent.AgentToolResult, error)) {
+	if i := slices.IndexFunc(specs, func(t ai.Tool) bool { return t.Name == name }); i >= 0 {
+		api.RegisterTool(definition(specs[i], f))
+	}
 }
 
 // fail is a tool's error result, in the form the operators' tools use.
-func fail(code, message string) agent.Result {
-	return agent.Result{Text: "error: " + code + "\n" + message, IsError: true}
+func fail(code, message string) agent.AgentToolResult {
+	return answerOf("error: " + code + "\n" + message)
+}
+
+// answerOf is a result of text, an error when the text says so.
+func answerOf(text string) agent.AgentToolResult {
+	r := agent.TextResult(text)
+	r.IsError = strings.HasPrefix(text, "error: ")
+	return r
 }
 
 func argString(m map[string]any, key string) string {
@@ -86,33 +109,44 @@ func argInt(m map[string]any, key string, def int) int {
 }
 
 // skill reads a skill.
-func (o *orchRun) skill(_ context.Context, c ai.ToolCall) (agent.Result, error) {
-	r := skillHooks.Answer(o.skills, c)
-	return agent.Result{Text: r, IsError: strings.HasPrefix(r, "error: ")}, nil
+func (o *orchRun) skill(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
+	return answerOf(skillHooks.Answer(o.skills, args)), nil
 }
 
 // finish ends the job with the orchestrator's own outcome and summary.
-func (o *orchRun) finish(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) finish(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	end := runtime.Failed
-	if strings.EqualFold(argString(c.Arguments, "outcome"), "done") {
+	if strings.EqualFold(argString(args, "outcome"), "done") {
 		end = runtime.Done
 	}
-	summary := argString(c.Arguments, "summary")
-	o.finished = &finished{end: end, summary: summary}
-	o.note(OrchLine{Kind: OrchFinish, End: end, Text: summary})
-	return agent.Result{Terminate: true}, nil
+	res := agent.TextResult(finishText)
+	res.Details, res.Terminate = finishDetails{Outcome: end, Summary: argString(args, "summary")}, true
+	return res, nil
 }
 
+// settle ends the job as the finish that stands said.
+func (o *orchRun) settle(_ context.Context, d any) {
+	f, ok := d.(finishDetails)
+	if !ok {
+		return
+	}
+	o.finished = &finished{end: f.Outcome, summary: f.Summary}
+	o.note(OrchLine{Kind: OrchFinish, End: f.Outcome, Text: f.Summary})
+}
+
+// proposedText is the answer to propose.
+const proposedText = "settled\nThe plan waits for the person."
+
 // propose ends the planning with the plan, which the person confirms.
-func (o *orchRun) propose(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) propose(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
 	var p Proposal
-	list, _ := c.Arguments["tasks"].([]any)
+	list, _ := args["tasks"].([]any)
 	for _, v := range list {
 		m, _ := v.(map[string]any)
 		p.Tasks = append(p.Tasks, ProposedTask{Phones: uniqueStrings(argStrings(m, "phones")), Instruction: argString(m, "instruction")})
 	}
-	p.Note = cut(argString(c.Arguments, "note"), maxTaskText)
+	p.Note = cut(argString(args, "note"), maxTaskText)
 	jr.mu.Lock()
 	if err := checkProposal(p, jr.job); err != nil {
 		jr.mu.Unlock()
@@ -122,13 +156,15 @@ func (o *orchRun) propose(_ context.Context, c ai.ToolCall) (agent.Result, error
 	jr.mu.Unlock()
 	o.proposed = true
 	o.note(OrchLine{Kind: OrchPropose, Count: len(p.Tasks), Text: p.Note})
-	return agent.Result{Terminate: true}, nil
+	res := agent.TextResult(proposedText)
+	res.Terminate = true
+	return res, nil
 }
 
 // phones lists the job's phones and what each does.
-func (o *orchRun) phones(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) phones(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	jr := o.jr
-	filter := strings.ToLower(argString(c.Arguments, "filter"))
+	filter := strings.ToLower(argString(args, "filter"))
 	jr.mu.Lock()
 	devices := slices.Clone(jr.job.Spec.Target.Phones)
 	jr.mu.Unlock()
@@ -164,27 +200,26 @@ func (o *orchRun) phones(_ context.Context, c ai.ToolCall) (agent.Result, error)
 	}
 	jr.mu.Unlock()
 	if len(lines) == 0 {
-		return agent.Result{Text: "No phone matches."}, nil
+		return agent.TextResult("No phone matches."), nil
 	}
 	o.note(OrchLine{Kind: OrchPhones, Count: len(lines)})
-	return agent.Result{Text: "Phones of this job (device id · name · system · state):\n" + strings.Join(lines, "\n")}, nil
+	return agent.TextResult("Phones of this job (device id · name · system · state):\n" + strings.Join(lines, "\n")), nil
 }
 
-// rows lists the person's tables, or reads rows of one: a secret column is
-// its name with a lock, never its values.
-func (o *orchRun) rows(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+// rows lists the person's tables, or reads rows of one.
+func (o *orchRun) rows(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	store := o.jr.r.opt.Datasets
 	list, _ := store.List()
-	name := argString(c.Arguments, "dataset")
+	name := argString(args, "dataset")
 	if name == "" {
 		if len(list) == 0 {
-			return agent.Result{Text: "The person has no tables."}, nil
+			return agent.TextResult("The person has no tables."), nil
 		}
 		var lines []string
 		for _, in := range list {
 			lines = append(lines, fmt.Sprintf("- %s · %q · %d rows · columns: %s", in.ID, cut(oneLine(in.Name), 80), in.Rows, columnList(in.Columns)))
 		}
-		return agent.Result{Text: "Tables:\n" + strings.Join(lines, "\n")}, nil
+		return agent.TextResult("Tables:\n" + strings.Join(lines, "\n")), nil
 	}
 	found, ok := o.jr.r.tableNamed(name)
 	if !ok {
@@ -194,33 +229,25 @@ func (o *orchRun) rows(_ context.Context, c ai.ToolCall) (agent.Result, error) {
 	if err != nil {
 		return fail("internal", err.Error()), nil
 	}
-	from := max(argInt(c.Arguments, "from", 1), 1)
-	count := min(max(argInt(c.Arguments, "count", 20), 1), maxRowsAtOnce)
+	from := max(argInt(args, "from", 1), 1)
+	count := min(max(argInt(args, "count", 20), 1), maxRowsAtOnce)
 	var b strings.Builder
 	fmt.Fprintf(&b, "%q: %d rows, columns: %s\n", cut(oneLine(t.Name), 80), len(t.Cells), columnList(t.Columns))
 	if from > len(t.Cells) {
 		fmt.Fprintf(&b, "No row %d: the table has %d.", from, len(t.Cells))
-		return agent.Result{Text: b.String()}, nil
+		return agent.TextResult(b.String()), nil
 	}
 	to := min(from+count-1, len(t.Cells))
 	fmt.Fprintf(&b, "Rows %d to %d:", from, to)
 	for n := from; n <= to; n++ {
 		var cells []string
 		for k, col := range t.Columns {
-			cell := t.Cells[n-1][k]
-			if col.Kind == dataset.KindSecret {
-				if cell != "" {
-					cell = secret.Mask(col.Name)
-				}
-			} else {
-				cell = cut(oneLineAll(cell), 200)
-			}
-			cells = append(cells, fmt.Sprintf("%s=%q", col.Name, cell))
+			cells = append(cells, fmt.Sprintf("%s=%q", col.Name, cut(oneLineAll(t.Cells[n-1][k]), 200)))
 		}
 		fmt.Fprintf(&b, "\n%d: %s", n, strings.Join(cells, " | "))
 	}
 	o.note(OrchLine{Kind: OrchRows, Name: t.Name, From: from, To: to})
-	return agent.Result{Text: b.String()}, nil
+	return agent.TextResult(b.String()), nil
 }
 
 // tableNamed is the table with that id, or that name, which tables do not share.
@@ -233,14 +260,11 @@ func (r *Runner) tableNamed(name string) (dataset.Info, bool) {
 	return list[i], true
 }
 
-// columnList is a table's columns, a secret one with a lock.
+// columnList is a table's columns.
 func columnList(cols []dataset.Column) string {
 	names := make([]string, len(cols))
 	for i, c := range cols {
 		names[i] = c.Name
-		if c.Kind == dataset.KindSecret {
-			names[i] = secret.Mask(c.Name)
-		}
 	}
 	return strings.Join(names, ", ")
 }
@@ -264,11 +288,11 @@ func waitShare(n int) int {
 // wait follows tasks and batches until one ended or waits for the person, or
 // the time passed. Its time is not the orchestrator's: it does not count
 // against it.
-func (o *orchRun) wait(ctx context.Context, c ai.ToolCall) (agent.Result, error) {
+func (o *orchRun) wait(ctx context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	start := time.Now()
 	jr := o.jr
-	ids := uniqueStrings(argStrings(c.Arguments, "ids"))
-	timeout := time.Duration(min(max(argInt(c.Arguments, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
+	ids := uniqueStrings(argStrings(args, "ids"))
+	timeout := time.Duration(min(max(argInt(args, "timeout_ms", defaultWaitMS), minWaitMS), maxWaitMS)) * time.Millisecond
 	for _, id := range ids {
 		if !o.known(id) {
 			return fail("not_found", fmt.Sprintf("No task or batch with id %q.", id)), nil
@@ -278,7 +302,7 @@ func (o *orchRun) wait(ctx context.Context, c ai.ToolCall) (agent.Result, error)
 		ids = o.running()
 	}
 	if len(ids) == 0 {
-		return agent.Result{Text: "Nothing of yours runs or waits for its turn."}, nil
+		return agent.TextResult("Nothing of yours runs or waits for its turn."), nil
 	}
 	baseline := map[string]bool{}
 	for _, it := range o.look(ids) {
@@ -304,10 +328,12 @@ func (o *orchRun) wait(ctx context.Context, c ai.ToolCall) (agent.Result, error)
 		case <-timer.C:
 			timedOut = true
 		case <-ctx.Done():
-			return agent.Result{Waited: time.Since(start)}, ctx.Err()
+			o.waited.Add(int64(time.Since(start)))
+			return agent.AgentToolResult{}, ctx.Err()
 		}
 	}
-	res := agent.Result{Text: o.waitText(items, timedOut), Waited: time.Since(start)}
+	res := agent.TextResult(o.waitText(items, timedOut))
+	o.waited.Add(int64(time.Since(start)))
 	o.note(OrchLine{Kind: OrchWait, Count: len(ids), Seconds: int(time.Since(start).Round(time.Second) / time.Second)})
 	return res, nil
 }

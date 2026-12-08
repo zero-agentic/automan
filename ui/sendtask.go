@@ -25,8 +25,7 @@ import (
 // same state. Its phones are the wall's selection, else the group the wall
 // shows, else the idle phones. How to split it: Every phone, By data (free
 // phones pull rows) or Planner. Data is pasted, a file, a dataset or an
-// ended task's result; a pasted column that looks secret is made a dataset
-// first or kept as text. A task for one phone, split Every phone, with no
+// ended task's result. A task for one phone, split Every phone, with no
 // outputs and no trial is an ordinary chat task on that phone.
 
 // sendKey is the key of the apps and mode chosen for a task, for appsPicker
@@ -35,10 +34,6 @@ const sendKey = "send"
 
 // errNoApps: "Only the apps I choose" is on and none is chosen.
 var errNoApps = errors.New("ui: no app chosen")
-
-// errSecretAsk: a pasted column looks secret and the person has not said
-// whether to make it secret or keep it as text.
-var errSecretAsk = errors.New("ui: a column looks secret")
 
 // Where a task's data comes from.
 const (
@@ -67,7 +62,6 @@ type sendForm struct {
 
 	data  int
 	table dataset.Table // pasted or read, or the dataset chosen as it was
-	looks []string      // the pasted columns that look secret, not yet answered
 
 	// tpl is the target of the template the form was filled from, which
 	// holds while the wall shows what the template chose (tplSel, tplGroup):
@@ -136,7 +130,6 @@ func (a *app) openSend() {
 // resetSend empties the form, but where its phones come from.
 func (a *app) resetSend() {
 	f := &a.compose
-	f.table.Close()
 	*f = sendForm{gen: f.gen + 1, page: f.page, save: f.save}
 	a.agents.makeMaps()
 	a.agents.forget(sendKey)
@@ -187,22 +180,19 @@ func (a *app) targetLabel(t operator.Target) string {
 	return locales.SendIdle(len(t.Phones))
 }
 
-// textColumns are the data's columns a row's words can use, and its secret
-// ones.
-func (f *sendForm) columns() (text, secret []string) {
+// columns are the data's columns a row's words can use.
+func (f *sendForm) columns() []string {
 	switch f.data {
 	case dataJob:
-		return slices.Clone(f.cols), nil
+		return slices.Clone(f.cols)
 	case dataTable, dataSet:
+		var names []string
 		for _, c := range f.table.Columns {
-			if c.Kind == dataset.KindSecret {
-				secret = append(secret, c.Name)
-			} else {
-				text = append(text, c.Name)
-			}
+			names = append(names, c.Name)
 		}
+		return names
 	}
-	return text, secret
+	return nil
 }
 
 // rows is how many rows the data has.
@@ -212,15 +202,6 @@ func (f *sendForm) rows() int {
 		return len(f.table.Cells)
 	}
 	return 0
-}
-
-// secretAsk are the pasted columns that look secret, which the person makes
-// secret or keeps as text.
-func (f *sendForm) secretAsk() []string {
-	if f.data != dataTable {
-		return nil
-	}
-	return f.looks
 }
 
 // spec is the task the form describes for target, with the mode and the
@@ -249,9 +230,6 @@ func (f *sendForm) spec(target operator.Target, mode policy.Mode, apps []string)
 		}
 		switch f.data {
 		case dataTable:
-			if len(f.secretAsk()) > 0 {
-				return s, errSecretAsk
-			}
 			src := operator.Source{Kind: operator.SourceRows}
 			for _, c := range f.table.Columns {
 				src.Columns = append(src.Columns, c.Name)
@@ -357,16 +335,12 @@ func (a *app) sendStarted(id string, err error) {
 	a.jobs.read = time.Time{}
 }
 
-// sendFailed says why the task did not start. The person's Cancel of the
-// authorization is no reason to show.
+// sendFailed says why the task did not start.
 func (a *app) sendFailed(err error) {
 	f := &a.compose
 	switch {
-	case cancelled(err):
 	case errors.Is(err, operator.ErrNoModel):
 		a.openAskSettings()
-	case errors.Is(err, errSecretAsk):
-		f.err = locales.SendErrSecret()
 	default:
 		f.err = a.errorText(err)
 	}
@@ -377,14 +351,8 @@ func (a *app) sendFailed(err error) {
 // useTable makes a parsed table the task's data, split by data.
 func (a *app) useTable(t dataset.Table, file string) {
 	f := &a.compose
-	f.table.Close()
 	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataTable, t, file, "", "", nil, "", ""
-	f.dist, f.err, f.looks = operator.DistRows, "", nil
-	for _, c := range t.Columns {
-		if dataset.LooksSecret(c.Name) {
-			f.looks = append(f.looks, c.Name)
-		}
-	}
+	f.dist, f.err = operator.DistRows, ""
 }
 
 // useDataset makes a dataset the task's data.
@@ -395,7 +363,6 @@ func (a *app) useDataset(id string) {
 		f.err = a.errorText(err)
 		return
 	}
-	f.table.Close()
 	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataSet, t, "", id, "", nil, "", ""
 	f.dist, f.err = operator.DistRows, ""
 }
@@ -404,7 +371,6 @@ func (a *app) useDataset(id string) {
 // outputs.
 func (a *app) useJob(j operator.Job) {
 	f := &a.compose
-	f.table.Close()
 	cols := slices.Clone(j.Columns)
 	for _, o := range j.Spec.Outputs {
 		cols = append(cols, o.Name)
@@ -416,7 +382,6 @@ func (a *app) useJob(j operator.Job) {
 // dropData leaves the task without data.
 func (a *app) dropData() {
 	f := &a.compose
-	f.table.Close()
 	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataNone, dataset.Table{}, "", "", "", nil, "", ""
 	if f.dist == operator.DistRows {
 		f.dist = operator.DistEach
@@ -469,70 +434,6 @@ func (a *app) readFile() {
 			}
 		})
 	}()
-}
-
-// keepText keeps the pasted columns that look secret as text.
-func (a *app) keepText() {
-	a.compose.looks = nil
-}
-
-// makeSecret keeps the pasted data as a dataset, its columns that look
-// secret sealed, under a name no other dataset has, and makes it the task's
-// data: a job keeps no secret of its own. The sealed table is the save's
-// own, closed when it is done.
-func (a *app) makeSecret() {
-	f := &a.compose
-	t := f.table
-	for _, col := range f.looks {
-		next, err := t.SetKind(t.Index(col), dataset.KindSecret)
-		if err != nil {
-			t.Close()
-			f.err = a.errorText(err)
-			return
-		}
-		t = next
-	}
-	name := strings.TrimSuffix(f.file, filepath.Ext(f.file))
-	if name == "" {
-		name = locales.DatasetsPastedName()
-	}
-	store := a.opt.Pilot.Datasets()
-	list, _ := store.List()
-	t.Name, t.ID = freeDatasetName(name, list), ""
-	go func() {
-		info, err := store.Save(t)
-		t.Close()
-		a.post(func() {
-			if err != nil {
-				if !cancelled(err) {
-					f.err = a.errorText(err)
-				}
-				return
-			}
-			a.ds.reload(store)
-			a.useDataset(info.ID)
-		})
-	}()
-}
-
-// freeDatasetName is name, cut to what a dataset's name holds, or with a number
-// when another dataset has it.
-func freeDatasetName(name string, list []dataset.Info) string {
-	taken := func(n string) bool {
-		return slices.ContainsFunc(list, func(d dataset.Info) bool { return strings.EqualFold(d.Name, n) })
-	}
-	cut := func(n string, room int) string {
-		if r := []rune(n); len(r) > room {
-			return string(r[:room])
-		}
-		return n
-	}
-	out := cut(name, dataset.MaxName)
-	for i := 2; taken(out); i++ {
-		suffix := fmt.Sprintf(" %d", i)
-		out = cut(name, dataset.MaxName-len(suffix)) + suffix
-	}
-	return out
 }
 
 // endedJobs are the tasks whose results can be data, newest first.
@@ -634,8 +535,8 @@ func (a *app) insertVariable(name string) {
 
 // variablesButton inserts a column of the data as a variable.
 func (a *app) variablesButton(c *mg.Context, small bool) {
-	text, secret := a.compose.columns()
-	if len(text)+len(secret) == 0 {
+	names := a.compose.columns()
+	if len(names) == 0 {
 		return
 	}
 	var b mg.Element
@@ -645,14 +546,9 @@ func (a *app) variablesButton(c *mg.Context, small bool) {
 		b = button(c, locales.JobsInsertVariable(), btnOpt{small: true})
 	}
 	b.PopoverMenuButton(func(m *mg.Menu) {
-		for i, names := range [][]string{text, secret} {
-			if i == 1 && len(text) > 0 && len(secret) > 0 {
-				m.Separator()
-			}
-			for _, name := range names {
-				if m.Item(name).Chosen() {
-					a.insertVariable(name)
-				}
+		for _, name := range names {
+			if m.Item(name).Chosen() {
+				a.insertVariable(name)
 			}
 		}
 	})
@@ -1023,8 +919,8 @@ func assignLabel(as operator.Assign) string {
 	return locales.SendAssignQueue()
 }
 
-// dataCard is the data: where it comes from, the columns that look secret,
-// a few rows, and how rows go to the phones.
+// dataCard is the data: where it comes from, a few rows, and how rows go to
+// the phones.
 func (a *app) dataCard(c *mg.Context) {
 	f := &a.compose
 	p := pal(c)
@@ -1040,11 +936,10 @@ func (a *app) dataCard(c *mg.Context) {
 			mg.Text(c, locales.SendNoData()).FontSize(fsSmall).TextColor(p.ink3)
 			return
 		}
-		a.secretBanner(c)
 		if f.data != dataJob {
 			dataPreview(c, f.table)
 		}
-		text, _ := f.columns()
+		text := f.columns()
 		if f.data != dataJob {
 			sendField(c, locales.JobsRowName(), func() {
 				row := locales.JobsRowNumber()
@@ -1086,37 +981,10 @@ func (a *app) dataCard(c *mg.Context) {
 	})
 }
 
-// secretBanner asks about each pasted column that looks secret: make it
-// secret, which keeps the data as a dataset, or keep it as text.
-func (a *app) secretBanner(c *mg.Context) {
-	f := &a.compose
-	ask := f.secretAsk()
-	if len(ask) == 0 {
-		return
-	}
-	p := pal(c)
-	keychain := a.opt.Pilot.Datasets().Keychain()
-	words := locales.SendLooksSecret(strings.Join(ask, locales.ListSeparator()))
-	mg.Row(c.Key("send-secret")).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).
-		Role(mg.RoleGroup).Label(words).Children(func() {
-		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.amber)
-		mg.Text(c, words).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.amber).Grow(1).MinWidth(0)
-		if !keychain {
-			mg.Text(c, locales.SendNoKeychain()).FontSize(fsCaption).TextColor(p.ink3)
-		}
-		if button(c, locales.SendKeepText(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
-			a.keepText()
-		}
-		if button(c, locales.SendMakeSecret(), btnOpt{small: true}).Disabled(!keychain).Clicked() {
-			a.makeSecret()
-		}
-	})
-}
-
 // previewRows is how many rows of the data the page shows.
 const previewRows = 4
 
-// dataPreview is the first rows of a table; a secret cell is dots.
+// dataPreview is the first rows of a table.
 func dataPreview(c *mg.Context, t dataset.Table) {
 	p := pal(c)
 	line := func(i int, last bool, cell func(col int)) {
@@ -1141,18 +1009,11 @@ func dataPreview(c *mg.Context, t dataset.Table) {
 	more := len(t.Cells) - shown
 	mg.Column(c).Radius(rControl).Background(p.bg).Border(1, p.line).Clip().Children(func() {
 		line(-1, false, func(col int) {
-			if t.Columns[col].Kind == dataset.KindSecret {
-				mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
-			}
 			mg.Text(c, t.Columns[col].Name).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink3).SingleLine().MinWidth(0)
 		})
 		for i := 0; i < shown; i++ {
 			line(i, i == shown-1 && more == 0, func(col int) {
-				text, ink := t.Cells[i][col], p.ink
-				if t.Columns[col].Kind == dataset.KindSecret {
-					text, ink = dataset.Filled, p.ink3
-				}
-				mg.Text(c, text).FontSize(fsSmall).TextColor(ink).SingleLine().MinWidth(0)
+				mg.Text(c, t.Cells[i][col]).FontSize(fsSmall).TextColor(p.ink).SingleLine().MinWidth(0)
 			})
 		}
 		if more > 0 {
@@ -1297,7 +1158,7 @@ func (a *app) sendRail(c *mg.Context) {
 		if specErr == nil && !chatTask(spec) {
 			plan, err := a.jobPlan(spec)
 			if needed = err == nil && plan.Needed(); needed {
-				a.grantCard(c, plan, spec.Target.Phones)
+				a.grantCard(c, plan)
 			}
 		}
 		mg.Spacer(c)
@@ -1309,7 +1170,7 @@ func (a *app) sendRail(c *mg.Context) {
 		label, opt := locales.AskStart(), btnOpt{kind: btnPrimary}
 		switch {
 		case needed:
-			label, opt.icon = locales.JobsAuthorize(), icTouchID
+			label, opt.icon = locales.JobsAuthorize(), icShield
 		case f.trial:
 			label = locales.SendStartTrial()
 		}
@@ -1382,7 +1243,6 @@ func (a *app) useTemplate(tp operator.Template) {
 			t.Cells = append(t.Cells, cells)
 		}
 		a.useTable(t, tp.Name)
-		f.looks = nil
 	case operator.SourceJob:
 		if j, ok := a.opt.Pilot.Job(s.Source.Job); ok {
 			a.useJob(j)

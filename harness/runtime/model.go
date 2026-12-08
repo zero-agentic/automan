@@ -7,6 +7,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/compaction"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/session"
 )
 
@@ -19,7 +20,7 @@ import (
 // window so far that the model could not even read it to summarize it.
 func (s *AgentSession[A]) SetModel(m ai.Model) error {
 	s.mu.Lock()
-	same := sameModel(s.st.Config.Model, m)
+	same, prev := sameModel(s.st.Config.Model, m), s.st.Config.Model
 	s.mu.Unlock()
 	if same {
 		return nil
@@ -31,7 +32,21 @@ func (s *AgentSession[A]) SetModel(m ai.Model) error {
 	if err != nil {
 		return err
 	}
-	return s.whenFree(func() error { return s.setModelLocked(m, key) })
+	if err := s.whenFree(func() error { return s.setModelLocked(m, key) }); err != nil {
+		return err
+	}
+	s.emit(extensions.ModelSelectEvent{Model: m, PreviousModel: &prev, Source: extensions.SelectSet})
+	return nil
+}
+
+// emit tells the runner of the stretch that runs, if any, of e.
+func (s *AgentSession[A]) emit(e any) {
+	s.mu.Lock()
+	h := s.host
+	s.mu.Unlock()
+	if h != nil {
+		h.r.Emit(e)
+	}
 }
 
 // fits says whether the conversation can go on with m: its context leaves
@@ -74,12 +89,16 @@ func (s *AgentSession[A]) SetThinking(l ai.ThinkingLevel) error {
 		return ErrBadLevel
 	}
 	s.mu.Lock()
-	same := s.st.Config.Thinking == l
+	same, prev := s.st.Config.Thinking == l, s.st.Config.Thinking
 	s.mu.Unlock()
 	if same {
 		return nil
 	}
-	return s.whenFree(func() error { return s.setThinkingLocked(l) })
+	if err := s.whenFree(func() error { return s.setThinkingLocked(l) }); err != nil {
+		return err
+	}
+	s.emit(extensions.ThinkingLevelSelectEvent{Level: l, PreviousLevel: prev})
+	return nil
 }
 
 // whenFree runs f under the lock, again after each change of the status

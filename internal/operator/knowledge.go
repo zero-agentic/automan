@@ -62,11 +62,11 @@ func (s Suggestion) Decided() bool { return s.Kept != nil || s.Dropped }
 
 // remember answers the model's remember: a suggestion for the person, or
 // why not.
-func (ru *run) remember(c ai.ToolCall) string {
-	kind, _ := c.Arguments["kind"].(string)
-	text, _ := c.Arguments["text"].(string)
-	quote, _ := c.Arguments["quote"].(string)
-	app, _ := c.Arguments["app"].(string)
+func (ru *run) remember(args map[string]any) string {
+	kind, _ := args["kind"].(string)
+	text, _ := args["text"].(string)
+	quote, _ := args["quote"].(string)
+	app, _ := args["app"].(string)
 	refuse := func(why string) string { return "error: refused\n" + why + " Do not suggest it again." }
 	text, err := CheckMemory(text)
 	switch {

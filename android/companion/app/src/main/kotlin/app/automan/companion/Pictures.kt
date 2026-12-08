@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.ext.SdkExtensions
 import android.provider.MediaStore
 import java.io.ByteArrayOutputStream
+import java.nio.ByteBuffer
 import kotlin.math.max
 
 /**
@@ -46,14 +47,25 @@ object Pictures {
         bmp.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
         val bytes = out.toByteArray()
         require(bytes.size <= MAX_BYTES) { "the picture is too large" }
+        return Read(Steering.Picture("image/jpeg", bytes), thumb(bmp, thumbPx))
+    }
+
+    /** A picture given back from the core (Steering.Taken), as it is, with its thumbnail; off the main thread. */
+    fun back(p: Steering.Picture, thumbPx: Int): Read {
+        val bmp = ImageDecoder.decodeBitmap(ImageDecoder.createSource(ByteBuffer.wrap(p.data))) { d, _, _ ->
+            d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+        }
+        return Read(p, thumb(bmp, thumbPx))
+    }
+
+    private fun thumb(bmp: Bitmap, thumbPx: Int): Bitmap {
         val scale = thumbPx.toFloat() / minOf(bmp.width, bmp.height).coerceAtLeast(1)
-        val thumb = Bitmap.createScaledBitmap(
+        return Bitmap.createScaledBitmap(
             bmp,
             (bmp.width * scale).toInt().coerceAtLeast(1),
             (bmp.height * scale).toInt().coerceAtLeast(1),
             true,
         )
-        return Read(Steering.Picture("image/jpeg", bytes), thumb)
     }
 
     private fun onWhite(bmp: Bitmap): Bitmap {
