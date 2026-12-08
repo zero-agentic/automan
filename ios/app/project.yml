@@ -26,6 +26,13 @@ settings:
     # debug dylib, which iOS would refuse to load unsigned.
     ENABLE_DEBUG_DYLIB: NO
 
+# Apple's Markdown parser, for the model's replies (App/Reply.swift); the
+# app only. Package.resolved pins it and what it brings (build.sh).
+packages:
+  swift-markdown:
+    url: https://github.com/swiftlang/swift-markdown
+    from: 0.9.0
+
 targetTemplates:
   # Links the Go core (build/core/libautomancore.a).
   Core:
@@ -62,6 +69,9 @@ targetTemplates:
       - Activity/Palette.swift
       - path: build/Pairing.json
         buildPhase: resources
+    dependencies:
+      - package: swift-markdown
+        product: Markdown
   ActivityBase:
     type: app-extension
     platform: iOS

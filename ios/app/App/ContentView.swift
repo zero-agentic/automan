@@ -347,7 +347,9 @@ struct EndedCard: View {
                     .buttonStyle(.bordered)
             }
             VStack(alignment: .leading, spacing: 6) {
-                if !e.reason.isEmpty { Text(e.reason).font(.body) }
+                if !e.reason.isEmpty {
+                    if e.reply { ReplyText(e.reason).font(.body) } else { Text(e.reason).font(.body) }
+                }
                 Text(agent.task).font(.callout).foregroundStyle(.secondary).lineLimit(3)
                 Text(verbatim: L.usage(agent)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
             }

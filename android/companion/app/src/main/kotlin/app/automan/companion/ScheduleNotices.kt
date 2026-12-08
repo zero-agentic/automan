@@ -182,25 +182,18 @@ object ScheduleWords {
         n.optInt("missed"),
     )
 
-    /** How a run went, in a line: a schedule's run (schedule.Run) or a notice's. */
+    /** How a run went, in a line: a schedule's run (schedule.Run) or a notice's; the model's reply without its Markdown. */
     fun run(res: Resources, end: String, reason: String, summary: String, met: Boolean?, missed: Int): String {
-        val title: String
-        var why = summary
-        when {
-            end == "skipped" -> {
-                title = res.getString(R.string.phone_sched_skipped)
-                why = skip(res, reason, missed)
-            }
+        val (title, why) = when {
+            end == "skipped" -> res.getString(R.string.phone_sched_skipped) to skip(res, reason, missed)
             end == "running" -> return res.getString(R.string.phone_sched_running)
-            met == true -> title = res.getString(R.string.phone_sched_met)
-            met == false -> title = res.getString(R.string.phone_sched_not_met)
-            end == "done" -> title = res.getString(R.string.phone_end_done)
-            end in setOf("stopped", "steps", "time", "cost") -> title = res.getString(R.string.phone_end_stopped)
-            reason == "interrupted" -> {
-                title = res.getString(R.string.phone_end_failed)
-                why = res.getString(R.string.phone_sched_interrupted)
-            }
-            else -> title = res.getString(R.string.phone_end_failed)
+            met == true -> res.getString(R.string.phone_sched_met) to Markdown.line(summary)
+            met == false -> res.getString(R.string.phone_sched_not_met) to Markdown.line(summary)
+            end == "done" -> res.getString(R.string.phone_end_done) to Markdown.line(summary)
+            end in setOf("stopped", "steps", "time", "cost") -> res.getString(R.string.phone_end_stopped) to summary
+            reason == "interrupted" -> res.getString(R.string.phone_end_failed) to res.getString(R.string.phone_sched_interrupted)
+            end == "failed" -> res.getString(R.string.phone_end_failed) to Markdown.line(summary)
+            else -> res.getString(R.string.phone_end_failed) to summary
         }
         return if (why.isEmpty()) title else res.getString(R.string.phone_end_line, title, why)
     }

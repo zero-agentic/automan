@@ -86,6 +86,9 @@ class Look(private val activity: Activity) {
 
     fun dp(v: Int): Int = (v * density + 0.5f).toInt()
 
+    fun sp(v: Float): Int =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, v, activity.resources.displayMetrics).toInt()
+
     // The screen.
 
     /** The screen's column, which the caller fills before setScreen. */

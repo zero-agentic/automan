@@ -75,40 +75,48 @@ object Words {
         return parts.joinToString(" · ")
     }
 
-    /** How a task ended: a title, and why, which may be empty. */
-    fun end(res: Resources, agent: JSONObject): Pair<String, String> {
+    /** How a task ended: a title, why (may be empty), and whether why is the model's reply, in Markdown (done or failed), rather than Automan's words or an error. */
+    data class End(val title: String, val why: String, val reply: Boolean = false)
+
+    /** How a task ended. */
+    fun end(res: Resources, agent: JSONObject): End {
         val summary = agent.optString("summary")
         val stopped = res.getString(R.string.phone_end_stopped)
         val failed = res.getString(R.string.phone_end_failed)
         val notStarted = res.getString(R.string.phone_end_not_started)
         return when (agent.optString("end")) {
-            "done" -> res.getString(R.string.phone_end_done) to summary
-            "stopped" -> stopped to ""
+            "done" -> End(res.getString(R.string.phone_end_done), summary, reply = true)
+            "stopped" -> End(stopped, "")
             "steps" -> {
                 val n = agent.optInt("max_steps")
-                stopped to res.getQuantityString(R.plurals.phone_limit_steps, n, n)
+                End(stopped, res.getQuantityString(R.plurals.phone_limit_steps, n, n))
             }
             "time" -> {
                 val n = agent.optInt("max_minutes")
-                stopped to res.getQuantityString(R.plurals.phone_limit_minutes, n, n)
+                End(stopped, res.getQuantityString(R.plurals.phone_limit_minutes, n, n))
             }
-            "cost" -> stopped to if (agent.optBoolean("priced")) {
-                res.getString(R.string.phone_limit_cost, dollars(res, agent.optDouble("max_cost", 0.0)))
-            } else {
-                val n = agent.optLong("token_limit")
-                res.getQuantityString(R.plurals.phone_limit_tokens, count(n), number(n))
-            }
-            "refused" -> failed to res.getString(R.string.phone_refused)
-            "no_key" -> notStarted to res.getString(R.string.phone_no_key)
-            "bad_key" -> notStarted to res.getString(R.string.phone_bad_key)
-            else -> failed to summary
+            "cost" -> End(
+                stopped,
+                if (agent.optBoolean("priced")) {
+                    res.getString(R.string.phone_limit_cost, dollars(res, agent.optDouble("max_cost", 0.0)))
+                } else {
+                    val n = agent.optLong("token_limit")
+                    res.getQuantityString(R.plurals.phone_limit_tokens, count(n), number(n))
+                },
+            )
+            "refused" -> End(failed, res.getString(R.string.phone_refused))
+            "no_key" -> End(notStarted, res.getString(R.string.phone_no_key))
+            "bad_key" -> End(notStarted, res.getString(R.string.phone_bad_key))
+            "failed" -> End(failed, summary, reply = true)
+            else -> End(failed, summary)
         }
     }
 
-    /** How a task ended, in one line. */
+    /** How a task ended, in one line: the reply without its Markdown. */
     fun endLine(res: Resources, agent: JSONObject): String {
-        val (title, reason) = end(res, agent)
-        return if (reason.isEmpty()) title else res.getString(R.string.phone_end_line, title, reason)
+        val e = end(res, agent)
+        val why = if (e.reply) Markdown.line(e.why) else e.why
+        return if (why.isEmpty()) e.title else res.getString(R.string.phone_end_line, e.title, why)
     }
 
     /** How a task of the history ended, in a word (PastTask.Outcome). */

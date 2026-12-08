@@ -125,7 +125,9 @@ struct PastTaskView: View {
                     Label { Text(verbatim: e.title).font(.headline).foregroundStyle(e.tone.color) } icon: {
                         Image(systemName: e.tone.symbol).foregroundStyle(e.tone.color)
                     }
-                    if !e.reason.isEmpty { Text(e.reason) }
+                    if !e.reason.isEmpty {
+                        if e.reply { ReplyText(e.reason) } else { Text(e.reason) }
+                    }
                     Text(verbatim: L.usage(a)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
                 } else {
                     let tone = L.tone(outcome: t.outcome)

@@ -9,6 +9,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.text.TextUtils
+import android.text.method.LinkMovementMethod
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -300,6 +301,8 @@ class EndCard(private val activity: Activity, private val look: Look, private va
     private val reason = look.text("", Look.BODY, look.ink2).apply {
         setPadding(0, look.dp(6), 0, 0)
         setTextIsSelectable(true)
+        movementMethod = LinkMovementMethod.getInstance()
+        setLinkTextColor(look.accent)
     }
     // The task, on the task screen's card (a past task's page has it as its title).
     private val task = look.text("", 14f, look.ink2).apply {
@@ -327,13 +330,13 @@ class EndCard(private val activity: Activity, private val look: Look, private va
     /** Shows how the agent ended its task (AgentState), as the task screen says it. */
     fun show(agent: JSONObject) {
         val res = activity.resources
-        val (t, why) = Words.end(res, agent)
-        show(agent.optString("end"), t, why, Words.usage(res, agent))
+        val e = Words.end(res, agent)
+        show(agent.optString("end"), e.title, if (e.reply) Markdown.spans(look, e.why) else e.why, Words.usage(res, agent))
         task.say(if (onDismiss != null) agent.optString("task") else "")
     }
 
     /** Shows an end (a harness.End, or a past task's outcome) with its title, why it ended and what the task used. */
-    fun show(end: String, title: String, why: String, used: String) {
+    fun show(end: String, title: String, why: CharSequence, used: String) {
         mark.text = if (end == "done") "✓" else "●"
         mark.setTextColor(color(look, end))
         this.title.say(title)

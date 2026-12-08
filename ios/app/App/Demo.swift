@@ -155,7 +155,8 @@ enum Demo {
             agent.end = "done"
             agent.steps = 6
             agent.seconds = 31
-            agent.summary = w("128 × 46 = 5,888. Calculator shows the result.", "128 × 46 = 5888，计算器上显示了结果。")
+            agent.summary = w("**128 × 46 = 5,888.** Calculator shows the result.\n\n- Typed `128 × 46`, then tapped **=**\n- Checked: 128 × 40 + 128 × 6 = 5,120 + 768",
+                              "**128 × 46 = 5888**，计算器上显示了结果。\n\n- 输入 `128 × 46`，再点按 **=**\n- 验算：128 × 40 + 128 × 6 = 5120 + 768")
             agent.suggested = [
                 Suggestion(kind: "learned", text: w("Clear with AC before a new sum", "新算式前先按 AC 清零"), app: w("Calculator", "计算器")),
             ]
@@ -316,6 +317,53 @@ enum Demo {
         ]
     }
 
+    /// The latest past task's reply, with most of what Markdown has.
+    private static var pastReply: String {
+        w("""
+        ### 12 × 34 = 408
+
+        1. Opened **Calculator**
+        2. Typed `12 × 34`, then tapped *=*
+           - Cleared an old ~~56~~ first
+        3. Read *the result*
+
+        > The display shows 408.
+
+        ```
+        12 × 34 = 408
+        ```
+
+        | Key | Shows |
+        | --- | --- |
+        | 12 × 34 | 34 |
+        | = | 408 |
+
+        ---
+        More in [Calculator's guide](https://support.apple.com/guide/iphone/iph1ac0b5cc/ios). <b>HTML</b> stays text.
+        """, """
+        ### 12 × 34 = 408
+
+        1. 打开了**计算器**
+        2. 输入 `12 × 34`，再点按 *=*
+           - 先清掉了旧的 ~~56~~
+        3. 读出*结果*
+
+        > 屏幕上显示 408。
+
+        ```
+        12 × 34 = 408
+        ```
+
+        | 按键 | 显示 |
+        | --- | --- |
+        | 12 × 34 | 34 |
+        | = | 408 |
+
+        ---
+        详见[计算器使用手册](https://support.apple.com/zh-cn/guide/iphone/iph1ac0b5cc/ios)。<b>HTML</b> 显示为文字。
+        """)
+    }
+
     private static var history: [PastTask] {
         let rows: [(String, String, String, Int64, Int, Double, Int)] = [
             (w("Work out 12 × 34 in Calculator", "用计算器算 12 × 34"), "done", "done", 12, 6, 0.05, 19),
@@ -329,7 +377,7 @@ enum Demo {
         return rows.enumerated().map { i, r in
             let start = now - r.3 * minute
             let a = AgentState(task: r.0, model: "claude-opus-5-5", running: false, end: r.2,
-                               summary: nil, steps: r.4, cost: r.5, tokens: 0, seconds: r.6, priced: true,
+                               summary: i == 0 ? pastReply : nil, steps: r.4, cost: r.5, tokens: 0, seconds: r.6, priced: true,
                                max_steps: 100, max_minutes: 20, max_cost: 2, token_limit: 0)
             return PastTask(id: "demo-\(i)", title: r.0, state: r.1, outcome: r.2, started_ms: start,
                             ended_ms: start + Int64(r.6) * 1000, agent: a)

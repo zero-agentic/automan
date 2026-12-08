@@ -63,6 +63,14 @@ if [ "$what" != test ]; then
 fi
 [ "$what" = core ] && exit 0
 
+# generate <dir>: the Xcode project from project.yml, with the package
+# versions Package.resolved pins.
+generate() {
+	(cd "$1" && xcodegen generate --quiet)
+	mkdir -p "$1/Automan.xcodeproj/project.xcworkspace/xcshareddata/swiftpm"
+	cp "$1/Package.resolved" "$1/Automan.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/"
+}
+
 if [ "$what" = kit ]; then
 	dest=${1:?usage: $0 kit <out.tar.gz> [version]}
 	version=${2:-0.1}
@@ -71,12 +79,12 @@ if [ "$what" = kit ]; then
 	trap 'rm -rf "$stage"' EXIT
 	kit=$stage/automan-iphone
 	mkdir -p "$kit/build/core"
-	cp -R "$app/App" "$app/Shared" "$app/Activity" "$app/Tunnel" "$app/Tests" "$app/project.yml" "$kit/"
+	cp -R "$app/App" "$app/Shared" "$app/Activity" "$app/Tunnel" "$app/Tests" "$app/project.yml" "$app/Package.resolved" "$kit/"
 	cp "$out/core/libautomancore.a" "$out/core/libautomancore.h" "$kit/build/core/"
 	echo '{}' >"$kit/build/Pairing.json" # never a pairing of this Mac's
 	# The release's version, so the phone shows which Automan built it.
 	sed -i '' "s/^    MARKETING_VERSION: .*/    MARKETING_VERSION: \"$version\"/" "$kit/project.yml"
-	(cd "$kit" && xcodegen generate --quiet)
+	generate "$kit"
 	COPYFILE_DISABLE=1 tar -C "$stage" -czf "$dest" automan-iphone
 	echo "kit $dest"
 	exit 0
@@ -91,7 +99,7 @@ elif [ ! -f "$out/Pairing.json" ]; then
 fi
 
 echo "== Xcode project"
-(cd "$app" && xcodegen generate --quiet)
+generate "$app"
 
 if [ "$what" = test ]; then
 	sim=${AUTOMAN_SIMULATOR:-$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ { print $2; exit }')}

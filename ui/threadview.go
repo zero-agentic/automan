@@ -6,6 +6,7 @@ import (
 	"time"
 
 	mg "github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -538,7 +539,10 @@ func (a *app) replyItem(c *mg.Context, th thread, it item) {
 			})
 		}
 		box.Children(func() {
-			mg.Text(c, text).FontSize(fsBody).LineHeight(1.55)
+			if a.replyMD.Theme == nil {
+				a.replyMD.Theme, a.replyMD.ShareSelection = &markdown.Theme{FontSize: fsBody, LineHeight: 1.55}, true
+			}
+			markdown.View(c, text, &a.replyMD)
 		})
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Children(func() {
 			a.copyButton(c, th.ref.key()+"/"+it.ID, text)

@@ -213,6 +213,10 @@ androidComponents {
 }
 
 dependencies {
+    // Automan's replies in Markdown (Markdown.kt).
+    implementation("org.commonmark:commonmark:0.33.0")
+    implementation("org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0")
+    implementation("org.commonmark:commonmark-ext-gfm-tables:0.33.0")
     // Unit tests of the plain Kotlin rules (app/src/test): no phone needed.
     testImplementation("junit:junit:4.13.2")
     // org.json as Android has it, for the rules that read the core's JSON.

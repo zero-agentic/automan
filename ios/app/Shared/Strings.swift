@@ -228,32 +228,35 @@ enum L {
     /// How an ended task reads: green, grey or amber.
     enum Tone { case done, stopped, failed }
 
-    /// How a task ended (harness.End): a title, why (which may be empty), and
-    /// its tone.
-    static func end(_ a: AgentState) -> (title: String, reason: String, tone: Tone) {
+    /// How a task ended (harness.End): a title, why (which may be empty),
+    /// its tone, and whether why is the model's reply, in Markdown (done or
+    /// failed) rather than Automan's words or an error.
+    static func end(_ a: AgentState) -> (title: String, reason: String, tone: Tone, reply: Bool) {
         let summary = a.summary ?? ""
         switch a.end ?? "" {
         case "done":
-            return (outcome("done"), summary, .done)
+            return (outcome("done"), summary, .done, true)
+        case "failed":
+            return (outcome("failed"), summary, .failed, true)
         case "stopped":
-            return (outcome("stopped"), "", .stopped)
+            return (outcome("stopped"), "", .stopped, false)
         case "steps":
             let n = a.max_steps ?? 0
-            return (outcome("stopped"), String(localized: "Reached the limit of \(n) steps.", comment: "Why a task stopped"), .stopped)
+            return (outcome("stopped"), String(localized: "Reached the limit of \(n) steps.", comment: "Why a task stopped"), .stopped, false)
         case "time":
             let n = a.max_minutes ?? 0
-            return (outcome("stopped"), String(localized: "Reached the limit of \(n) minutes.", comment: "Why a task stopped"), .stopped)
+            return (outcome("stopped"), String(localized: "Reached the limit of \(n) minutes.", comment: "Why a task stopped"), .stopped, false)
         case "cost":
             let limit = costLimit(priced: a.priced == true, maxCost: a.max_cost ?? 0)
-            return (outcome("stopped"), String(localized: "Reached the limit of \(limit).", comment: "Why a task stopped: the cost limit, in dollars or tokens"), .stopped)
+            return (outcome("stopped"), String(localized: "Reached the limit of \(limit).", comment: "Why a task stopped: the cost limit, in dollars or tokens"), .stopped, false)
         case "refused":
-            return (outcome("failed"), String(localized: "The model declined this task.", comment: "Why a task did not finish"), .failed)
+            return (outcome("failed"), String(localized: "The model declined this task.", comment: "Why a task did not finish"), .failed, false)
         case "no_key":
-            return (outcome("not_started"), String(localized: "No API key is saved. Add one in Settings.", comment: "Why a task did not start"), .failed)
+            return (outcome("not_started"), String(localized: "No API key is saved. Add one in Settings.", comment: "Why a task did not start"), .failed, false)
         case "bad_key":
-            return (outcome("not_started"), String(localized: "The service didn't accept the API key. Check it in Settings.", comment: "Why a task did not start"), .failed)
+            return (outcome("not_started"), String(localized: "The service didn't accept the API key. Check it in Settings.", comment: "Why a task did not start"), .failed, false)
         default:
-            return (outcome("failed"), summary, .failed)
+            return (outcome("failed"), summary, .failed, false)
         }
     }
 

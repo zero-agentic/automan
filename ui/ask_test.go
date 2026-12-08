@@ -1610,17 +1610,21 @@ func TestAskAutomanInterrupted(t *testing.T) {
 	}
 }
 
-// Copy under Automan's reply copies it and says Copied for a moment.
+// Automan's reply reads as Markdown; Copy under it copies its source and
+// says Copied for a moment.
 func TestReplyCopy(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
 	id := ta.devices[0].Info.ID
 	frameUntil(t, ta, tt, "Start")
-	const reply = "Battery at 82%, charging."
+	const reply = "Battery at **82%**, charging."
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Check the battery level"}); err != nil {
 		t.Fatal(err)
 	}
 	fp.end(id, runtime.Done, reply)
-	frameUntil(t, ta, tt, reply)
+	frameUntil(t, ta, tt, "Battery at 82%, charging.")
+	if hasText(tt, reply) {
+		t.Errorf("the reply shows its Markdown: %q", tt.Texts())
+	}
 	press(t, tt, "Copy")
 	tt.Frame()
 	if _, ok := tt.AccessByRole(mg.RoleButton, "Copied"); !ok || tt.Clipboard() != reply {
