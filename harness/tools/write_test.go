@@ -33,6 +33,10 @@ func TestWriteThroughASymlink(t *testing.T) {
 	if err := os.Chmod(target, 0o751); err != nil {
 		t.Fatal(err)
 	}
+	before, err := os.Stat(target)
+	if err != nil {
+		t.Fatal(err)
+	}
 	link := filepath.Join(dir, "link.sh")
 	if err := os.Symlink(filepath.Join("real", "target.sh"), link); err != nil {
 		t.Fatal(err)
@@ -42,7 +46,7 @@ func TestWriteThroughASymlink(t *testing.T) {
 	if err != nil || info.Mode()&os.ModeSymlink == 0 {
 		t.Fatalf("the link: %v %v", info.Mode(), err)
 	}
-	if info, err := os.Stat(target); err != nil || info.Mode().Perm() != 0o751 || readString(t, target) != "new" {
+	if info, err := os.Stat(target); err != nil || info.Mode() != before.Mode() || readString(t, target) != "new" {
 		t.Errorf("the target: %v %v", info.Mode(), err)
 	}
 	// A link to a file that does not exist yet makes the file.

@@ -3,6 +3,7 @@ package tools
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 )
 
@@ -11,23 +12,33 @@ func TestExpandPath(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for in, want := range map[string]string{
-		"~":                      home,
-		"~/Documents/file.txt":   filepath.Join(home, "Documents", "file.txt"),
-		"@~/a.txt":               filepath.Join(home, "a.txt"),
-		"~draft.md":              "~draft.md",
-		"@~draft.md":             "~draft.md",
-		"file\u00A0name.txt":     "file name.txt",
-		"a\u3000b\u202Fc":        "a b c",
-		"file:///tmp/a%20b.txt":  "/tmp/a b.txt",
-		"file://localhost/tmp/x": "/tmp/x",
-	} {
+	cases := map[string]string{
+		"~":                    home,
+		"~/Documents/file.txt": filepath.Join(home, "Documents", "file.txt"),
+		"@~/a.txt":             filepath.Join(home, "a.txt"),
+		"~draft.md":            "~draft.md",
+		"@~draft.md":           "~draft.md",
+		"file\u00A0name.txt":   "file name.txt",
+		"a\u3000b\u202Fc":      "a b c",
+	}
+	invalid := []string{"file:///tmp/a%2Fb"}
+	if runtime.GOOS == "windows" {
+		cases["file:///C:/tmp/a%20b.txt"] = `C:\tmp\a b.txt`
+		cases["file://localhost/C:/tmp/x"] = `C:\tmp\x`
+		cases["file://host/share/x"] = `\\host\share\x`
+		invalid = append(invalid, "file:///tmp/x")
+	} else {
+		cases["file:///tmp/a%20b.txt"] = "/tmp/a b.txt"
+		cases["file://localhost/tmp/x"] = "/tmp/x"
+		invalid = append(invalid, "file://host/tmp/x")
+	}
+	for in, want := range cases {
 		got, err := ExpandPath(in)
 		if err != nil || got != want {
 			t.Errorf("%q: %q %v, want %q", in, got, err, want)
 		}
 	}
-	for _, in := range []string{"file://host/tmp/x", "file:///tmp/a%2Fb"} {
+	for _, in := range invalid {
 		if got, err := ExpandPath(in); err == nil {
 			t.Errorf("%q: %q, want an error", in, got)
 		}

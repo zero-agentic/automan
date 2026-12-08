@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -78,12 +79,15 @@ func TestEdit(t *testing.T) {
 			t.Fatal(err)
 		}
 		wantError(t, edit, map[string]any{"path": readonly, "edits": edits("hello", "world")}, "Could not edit file: "+readonly+". Error code: EACCES.")
-		unreadable := filepath.Join(dir, "unreadable.txt")
-		if err := os.Chmod(unreadable, 0o222); err != nil {
-			t.Fatal(err)
-		}
-		if _, err := ComputeEditsDiff(unreadable, []Edit{{"hello", "world"}}, dir); err == nil || err.Error() != "Could not edit file: "+unreadable+". Error code: EACCES." {
-			t.Errorf("a diff of an unreadable file: %v", err)
+		// Windows has no unreadable files.
+		if runtime.GOOS != "windows" {
+			unreadable := filepath.Join(dir, "unreadable.txt")
+			if err := os.Chmod(unreadable, 0o222); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := ComputeEditsDiff(unreadable, []Edit{{"hello", "world"}}, dir); err == nil || err.Error() != "Could not edit file: "+unreadable+". Error code: EACCES." {
+				t.Errorf("a diff of an unreadable file: %v", err)
+			}
 		}
 	}
 	broken := NewEditToolDefinition(dir, EditToolOptions{Operations: failingAccess{}})

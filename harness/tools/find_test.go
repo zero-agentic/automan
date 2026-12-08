@@ -115,7 +115,9 @@ func TestFindWithGlobOperations(t *testing.T) {
 	if !reflect.DeepEqual(limits, []int{3, 2}) {
 		t.Errorf("limits asked: %v", limits)
 	}
-	root := NewFindToolDefinition("/", FindToolOptions{Operations: listGlob{[]string{"/home/user/project/", "/home/user/project/file.txt"}, &limits}})
+	slash, _ := filepath.Abs("/")
+	project := filepath.Join(slash, "home", "user", "project")
+	root := NewFindToolDefinition(slash, FindToolOptions{Operations: listGlob{[]string{project + string(filepath.Separator), filepath.Join(project, "file.txt")}, &limits}})
 	if got := mustExecute(t, root, map[string]any{"pattern": "**"}).Text(); got != "home/user/project/\nhome/user/project/file.txt" {
 		t.Errorf("from the root: %q", got)
 	}
