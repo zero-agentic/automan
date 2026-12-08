@@ -12,60 +12,56 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/xuri/excelize/v2"
 )
 
-// Errors of Parse.
+// Errors of ParseText.
 var (
 	ErrBinary = errors.New("dataset: not a text file")
 	ErrEmpty  = errors.New("dataset: nothing to read")
 	ErrFormat = errors.New("dataset: not a table")
 )
 
-// Left is a column Parse did not import, and why.
-type Left struct {
-	Column string
-	Reason Reason
+// ParseText reads a table from a CSV, TSV, JSON or xlsx file, or from pasted
+// text with no name. The file's name picks the format: .json is JSON (an
+// array of objects, or an array of arrays under a header row); .xlsx is the
+// first sheet of a workbook, under the header in its first row; any other
+// name is delimited text, its delimiter the one that the first line uses
+// most. A text with no name that starts with [ is JSON. The table is named
+// after the file, and its rows get ids. Every column is text, those whose
+// header looks secret (LooksSecret) too, for the person to choose which to
+// make secret. It writes nothing. A file of more than MaxFileBytes is
+// refused.
+func ParseText(name string, data []byte) (Table, error) {
+	title, header, rows, err := read(name, data)
+	if err != nil {
+		return Table{}, err
+	}
+	return assemble(title, header, rows)
 }
 
-// Reason says why a column was left out.
-type Reason string
-
-const (
-	// ReasonSecret: the header looks like a password, token or key and the
-	// dataset cannot keep it sealed.
-	ReasonSecret Reason = "secret"
-	// ReasonShort: the header looks secret but a value has fewer than
-	// MinSecret characters.
-	ReasonShort Reason = "short"
-)
-
-// Parse reads a table from a CSV, TSV or JSON file, or from pasted text with
-// no name. The file's name picks the format: .json is JSON (an array of
-// objects, or an array of arrays under a header row); any other name is
-// delimited text, its delimiter the one that the first line uses most. A
-// text with no name that starts with [ is JSON. The table is named after the
-// file. It writes nothing. A column whose header looks secret (LooksSecret)
-// becomes a secret column, its cells in the table's secrets, when secrets is
-// true; otherwise, or when one of its values is too short to be a secret
-// cell, it is left out and named in left, so that no password is kept as
-// text.
-func Parse(name string, data []byte, secrets bool) (t Table, left []Left, err error) {
+// read reads the header and rows of a file, as ParseText says, and the
+// table's name.
+func read(name string, data []byte) (title string, header []string, rows [][]string, err error) {
+	if len(data) > MaxFileBytes {
+		return "", nil, nil, ErrTooBig
+	}
+	title, ext := splitName(name)
+	if ext == ".xlsx" {
+		header, rows, err = readXLSX(data)
+		return title, header, rows, err
+	}
 	data = bytes.TrimPrefix(data, []byte("\uFEFF"))
 	if bytes.IndexByte(data, 0) >= 0 || !utf8.Valid(data) {
-		return Table{}, nil, ErrBinary
+		return "", nil, nil, ErrBinary
 	}
-	var header []string
-	var rows [][]string
-	title, ext := splitName(name)
 	if ext == ".json" || ext == "" && bytes.HasPrefix(bytes.TrimSpace(data), []byte("[")) {
 		header, rows, err = readJSON(data)
 	} else {
 		header, rows, err = readDelimited(string(data))
 	}
-	if err != nil {
-		return Table{}, nil, err
-	}
-	return assemble(title, header, rows, secrets)
+	return title, header, rows, err
 }
 
 // splitName returns a file's name without its folders and extension, cut to
@@ -82,60 +78,29 @@ func splitName(name string) (title, ext string) {
 }
 
 // assemble makes the table of a header and rows, which may be ragged.
-func assemble(name string, header []string, rows [][]string, secrets bool) (Table, []Left, error) {
-	var keep, hidden []int
-	var left []Left
-	cols := make([]Column, 0, len(header))
+func assemble(name string, header []string, rows [][]string) (Table, error) {
+	cols := make([]Column, len(header))
 	for i, h := range header {
 		h = strings.TrimSpace(h)
 		if h == "" {
 			h = fmt.Sprintf("Column %d", i+1)
 		}
-		if LooksSecret(h) {
-			switch {
-			case !secrets:
-				left = append(left, Left{h, ReasonSecret})
-				continue
-			case tooShort(rows, i):
-				left = append(left, Left{h, ReasonShort})
-				continue
-			}
-			hidden = append(hidden, len(cols))
-		}
-		keep = append(keep, i)
-		cols = append(cols, Column{Name: h})
+		cols[i] = Column{Name: h}
 	}
 	if len(rows) > MaxRows {
-		return Table{}, left, ErrTooManyRows
+		return Table{}, ErrTooManyRows
 	}
 	cells := make([][]string, len(rows))
 	for r, row := range rows {
-		cells[r] = make([]string, len(keep))
-		for c, i := range keep {
-			if i < len(row) {
-				cells[r][c] = row[i]
-			}
-		}
+		cells[r] = make([]string, len(cols))
+		copy(cells[r], row)
 	}
 	t := Table{Info: Info{Name: name, Columns: cols, Rows: len(cells)}, Cells: cells}
+	t.withRowIDs()
 	if err := t.validateContent(); err != nil {
-		return Table{}, left, err
+		return Table{}, err
 	}
-	for _, c := range hidden {
-		var err error
-		if t, err = t.SetKind(c, KindSecret); err != nil {
-			return Table{}, left, err
-		}
-	}
-	return t, left, nil
-}
-
-// tooShort reports whether a cell of the column is not empty and has fewer
-// than MinSecret characters.
-func tooShort(rows [][]string, col int) bool {
-	return slices.ContainsFunc(rows, func(row []string) bool {
-		return col < len(row) && row[col] != "" && utf8.RuneCountInString(row[col]) < MinSecret
-	})
+	return t, nil
 }
 
 // readDelimited reads comma, tab or semicolon separated text.
@@ -171,6 +136,56 @@ func readDelimited(text string) (header []string, rows [][]string, err error) {
 		rows = append(rows, rec)
 	}
 	if header == nil {
+		return nil, nil, ErrEmpty
+	}
+	return header, rows, nil
+}
+
+// readXLSX reads the first sheet of a workbook, its cells as they are shown,
+// under the first row that has a cell filled. Like delimited text, a row may
+// be shorter than the header but not longer, and an empty row is skipped.
+func readXLSX(data []byte) (header []string, rows [][]string, err error) {
+	f, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: 10 * MaxFileBytes})
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
+	}
+	defer f.Close()
+	sheets := f.GetSheetList()
+	if len(sheets) == 0 {
+		return nil, nil, ErrEmpty
+	}
+	it, err := f.Rows(sheets[0])
+	if err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
+	}
+	defer it.Close()
+	for it.Next() {
+		rec, err := it.Columns()
+		if err != nil {
+			return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
+		}
+		for len(rec) > 0 && rec[len(rec)-1] == "" {
+			rec = rec[:len(rec)-1]
+		}
+		if len(header) == 0 {
+			header = rec
+			continue
+		}
+		if len(rec) == 0 {
+			continue
+		}
+		if len(rec) > len(header) {
+			return nil, nil, fmt.Errorf("%w: row %d", ErrRagged, len(rows)+1)
+		}
+		if len(rows) >= MaxRows {
+			return nil, nil, ErrTooManyRows
+		}
+		rows = append(rows, rec)
+	}
+	if err := it.Error(); err != nil {
+		return nil, nil, fmt.Errorf("%w: %v", ErrFormat, err)
+	}
+	if len(header) == 0 {
 		return nil, nil, ErrEmpty
 	}
 	return header, rows, nil
@@ -346,7 +361,7 @@ func scalar(v any) (string, error) {
 }
 
 // CSV is the table as comma separated text with a byte order mark, which
-// spreadsheets need to read other scripts as UTF-8; Parse reads it back. A
+// spreadsheets need to read other scripts as UTF-8; ParseText reads it back. A
 // secret column is left out. A cell a spreadsheet would run as a formula is
 // guarded (guardCell).
 func (t Table) CSV() []byte {

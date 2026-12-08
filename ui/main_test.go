@@ -35,6 +35,8 @@ func TestMain(m *testing.M) {
 	// The tests' clock stands still, so what arrives shows at once rather
 	// than halfway (withMotion turns the motion back on).
 	stillMotion = true
+	// The form's plan is read as soon as the test asks (planSettled).
+	planWait = 0
 	os.Exit(m.Run())
 }
 

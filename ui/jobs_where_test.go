@@ -48,7 +48,7 @@ func TestJobInActivityAndUpdate(t *testing.T) {
 // does not offer Continue.
 func TestJobRowCardOnThePhone(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
-	device := j.Spec.Phones[0]
+	device := j.Spec.Target.Phones[0]
 	fp.status[device] = operator.Status{Device: device, Job: "job1", Row: 3, Name: "East Dock", Started: time.Now(),
 		Ended: time.Now(), End: runtime.Failed, Summary: "Token rejected"}
 	ta.page, ta.sel = pagePhones, device

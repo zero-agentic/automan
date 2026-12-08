@@ -20,21 +20,15 @@ func TestRuleApplyReadsBackAsTyped(t *testing.T) {
 	if want := []int{5}; !reflect.DeepEqual(missed, want) {
 		t.Errorf("missed %v, want %v", missed, want)
 	}
-	tbl, left, err := Parse("", []byte(out), false)
+	tbl, err := ParseText("", []byte(out))
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := rows("账号", "cinnamon.1973@hotmail.com", "li@x.test")
+	want := rows("账号|密码", "cinnamon.1973@hotmail.com|ddND5859", `li@x.test|=a,"b"c`)
 	if got := grid(tbl); !reflect.DeepEqual(got, want) {
 		t.Errorf("table %q, want %q", got, want)
 	}
-	if len(left) != 1 || left[0].Column != "密码" {
-		t.Errorf("left %v, want the password column", left)
-	}
-	tbl, _, err = Parse("", []byte(out), true)
-	if err != nil {
-		t.Fatal(err)
-	}
+	tbl = parseSecret(t, "", out)
 	defer tbl.Close()
 	if tbl.Columns[1].Kind != KindSecret {
 		t.Fatalf("password column is %q", tbl.Columns[1].Kind)

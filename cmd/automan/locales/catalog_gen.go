@@ -221,18 +221,18 @@ func (msgs Messages) SchedDelete() string {
 	return Catalog.Format(msgs.locale, "schedDelete", nil)
 }
 
-// SchedDesktopNote says "Scheduled tasks run while Automan is open on this computer, also with its window closed. A time missed while Automan …"
+// SchedDesktopNote says "Runs while Automan is open, also with its window closed"
 // in the language the app shows.
 //
-// Scheduled task dialog: the note at the bottom on when scheduled tasks run
-// on this computer and what Automan does in a run nobody watches.
+// Scheduled task dialog: the note at the bottom on when scheduled tasks
+// run.
 func SchedDesktopNote() string { return In(i18n.Locale()).SchedDesktopNote() }
 
-// SchedDesktopNote says "Scheduled tasks run while Automan is open on this computer, also with its window closed. A time missed while Automan …"
+// SchedDesktopNote says "Runs while Automan is open, also with its window closed"
 // in the language of msgs.
 //
-// Scheduled task dialog: the note at the bottom on when scheduled tasks run
-// on this computer and what Automan does in a run nobody watches.
+// Scheduled task dialog: the note at the bottom on when scheduled tasks
+// run.
 func (msgs Messages) SchedDesktopNote() string {
 	return Catalog.Format(msgs.locale, "schedDesktopNote", nil)
 }
@@ -631,22 +631,6 @@ func SchedPaused() string { return In(i18n.Locale()).SchedPaused() }
 // does not run.
 func (msgs Messages) SchedPaused() string {
 	return Catalog.Format(msgs.locale, "schedPaused", nil)
-}
-
-// SchedPaymentDenied says "A scheduled task never pays: Automan denied this step by itself."
-// in the language the app shows.
-//
-// The note of an approval Automan denied by itself: a payment step in a
-// scheduled task nobody watched.
-func SchedPaymentDenied() string { return In(i18n.Locale()).SchedPaymentDenied() }
-
-// SchedPaymentDenied says "A scheduled task never pays: Automan denied this step by itself."
-// in the language of msgs.
-//
-// The note of an approval Automan denied by itself: a payment step in a
-// scheduled task nobody watched.
-func (msgs Messages) SchedPaymentDenied() string {
-	return Catalog.Format(msgs.locale, "schedPaymentDenied", nil)
 }
 
 // SchedRepeat says "Repeat"
@@ -16181,7 +16165,7 @@ func (msgs Messages) GwStepAlwaysAllowed(rule string, app string) string {
 	return Catalog.Format(msgs.locale, "gwStepAlwaysAllowed", map[string]any{"rule": rule, "app": app})
 }
 
-// GwStepJobAllowed says "Allowed by the job's authorization: “{rule}” in {app}"
+// GwStepJobAllowed says "Allowed by the task's authorization: “{rule}” in {app}"
 // in the language the app shows.
 //
 // The second line of a step that ran without asking the person, because the
@@ -16192,7 +16176,7 @@ func GwStepJobAllowed(rule string, app string) string {
 	return In(i18n.Locale()).GwStepJobAllowed(rule, app)
 }
 
-// GwStepJobAllowed says "Allowed by the job's authorization: “{rule}” in {app}"
+// GwStepJobAllowed says "Allowed by the task's authorization: “{rule}” in {app}"
 // in the language of msgs.
 //
 // The second line of a step that ran without asking the person, because the
@@ -16201,6 +16185,30 @@ func GwStepJobAllowed(rule string, app string) string {
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwStepJobAllowed(rule string, app string) string {
 	return Catalog.Format(msgs.locale, "gwStepJobAllowed", map[string]any{"rule": rule, "app": app})
+}
+
+// GwStepRowAllowed says "Allowed by the person for this row: “{rule}” in {app}"
+// in the language the app shows.
+//
+// The second line of a step that ran without asking, because the person
+// allowed that rule in that app for this row of a task when the row waited
+// for them. rule is the rule's name (rulePayments and the like); app is the
+// app's name. Shown only in other languages; in English the gateway's own
+// words show.
+func GwStepRowAllowed(rule string, app string) string {
+	return In(i18n.Locale()).GwStepRowAllowed(rule, app)
+}
+
+// GwStepRowAllowed says "Allowed by the person for this row: “{rule}” in {app}"
+// in the language of msgs.
+//
+// The second line of a step that ran without asking, because the person
+// allowed that rule in that app for this row of a task when the row waited
+// for them. rule is the rule's name (rulePayments and the like); app is the
+// app's name. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwStepRowAllowed(rule string, app string) string {
+	return Catalog.Format(msgs.locale, "gwStepRowAllowed", map[string]any{"rule": rule, "app": app})
 }
 
 // GwStepAskedTakeOver says "Asked you to take over: {reason}"
@@ -27475,6 +27483,36 @@ func (msgs Messages) SettingsPhonesNeedsSetup() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesNeedsSetup", nil)
 }
 
+// SettingsLiveIdle says "Live picture while idle"
+// in the language the app shows.
+//
+// Settings › Phones, an iPhone's switch: All phones and its page show its
+// live screen even when no task runs on it.
+func SettingsLiveIdle() string { return In(i18n.Locale()).SettingsLiveIdle() }
+
+// SettingsLiveIdle says "Live picture while idle"
+// in the language of msgs.
+//
+// Settings › Phones, an iPhone's switch: All phones and its page show its
+// live screen even when no task runs on it.
+func (msgs Messages) SettingsLiveIdle() string {
+	return Catalog.Format(msgs.locale, "settingsLiveIdle", nil)
+}
+
+// SettingsLiveIdleDesc says "All phones and its page show its live screen even when no task runs on it. While Automan shows it, the iPhone shows s…"
+// in the language the app shows.
+//
+// Settings › Phones, under Live picture while idle.
+func SettingsLiveIdleDesc() string { return In(i18n.Locale()).SettingsLiveIdleDesc() }
+
+// SettingsLiveIdleDesc says "All phones and its page show its live screen even when no task runs on it. While Automan shows it, the iPhone shows s…"
+// in the language of msgs.
+//
+// Settings › Phones, under Live picture while idle.
+func (msgs Messages) SettingsLiveIdleDesc() string {
+	return Catalog.Format(msgs.locale, "settingsLiveIdleDesc", nil)
+}
+
 // SettingsPhonesNone says "No phones yet."
 // in the language the app shows.
 //
@@ -29143,14 +29181,14 @@ func (msgs Messages) SettingsSafetyAlwaysRemove() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyAlwaysRemove", nil)
 }
 
-// SettingsSafetyGrants says "Batch task authorizations"
+// SettingsSafetyGrants says "Task authorizations"
 // in the language the app shows.
 //
 // Settings › Safety: the heading of the list of authorizations that batch
 // tasks hold now, each with Revoke.
 func SettingsSafetyGrants() string { return In(i18n.Locale()).SettingsSafetyGrants() }
 
-// SettingsSafetyGrants says "Batch task authorizations"
+// SettingsSafetyGrants says "Task authorizations"
 // in the language of msgs.
 //
 // Settings › Safety: the heading of the list of authorizations that batch
@@ -33391,14 +33429,14 @@ func (msgs Messages) UpdateBusyUnlocking(phone string) string {
 	return Catalog.Format(msgs.locale, "updateBusyUnlocking", map[string]any{"phone": phone})
 }
 
-// UpdateBusyJob says "the batch task “{title}”"
+// UpdateBusyJob says "the task “{title}”"
 // in the language the app shows.
 //
 // What a restart for an update would stop, in the list of
 // updateConfirmBusy: a batch task that runs, also between two of its rows.
 func UpdateBusyJob(title string) string { return In(i18n.Locale()).UpdateBusyJob(title) }
 
-// UpdateBusyJob says "the batch task “{title}”"
+// UpdateBusyJob says "the task “{title}”"
 // in the language of msgs.
 //
 // What a restart for an update would stop, in the list of
@@ -36807,13 +36845,13 @@ func (msgs Messages) SidebarDatasets() string {
 	return Catalog.Format(msgs.locale, "sidebarDatasets", nil)
 }
 
-// JobsEmpty says "No batch tasks"
+// JobsEmpty says "No tasks"
 // in the language the app shows.
 //
 // Tasks: the empty state when no batch task has run.
 func JobsEmpty() string { return In(i18n.Locale()).JobsEmpty() }
 
-// JobsEmpty says "No batch tasks"
+// JobsEmpty says "No tasks"
 // in the language of msgs.
 //
 // Tasks: the empty state when no batch task has run.
@@ -37299,22 +37337,6 @@ func (msgs Messages) DatasetsColumnName() string {
 	return Catalog.Format(msgs.locale, "datasetsColumnName", nil)
 }
 
-// DatasetsColumnSecret says "Secret"
-// in the language the app shows.
-//
-// Datasets: the checked item of a column's menu that makes the column
-// secret or text again.
-func DatasetsColumnSecret() string { return In(i18n.Locale()).DatasetsColumnSecret() }
-
-// DatasetsColumnSecret says "Secret"
-// in the language of msgs.
-//
-// Datasets: the checked item of a column's menu that makes the column
-// secret or text again.
-func (msgs Messages) DatasetsColumnSecret() string {
-	return Catalog.Format(msgs.locale, "datasetsColumnSecret", nil)
-}
-
 // DatasetsDeleteColumn says "Delete column"
 // in the language the app shows.
 //
@@ -37433,52 +37455,6 @@ func DatasetsRowsCount(count int) string { return In(i18n.Locale()).DatasetsRows
 // Columns heading.
 func (msgs Messages) DatasetsRowsCount(count int) string {
 	return Catalog.Format(msgs.locale, "datasetsRowsCount", map[string]any{"count": count})
-}
-
-// DatasetsNotImported says "Not imported"
-// in the language the app shows.
-//
-// Datasets: the label of a column the import left out, in front of why.
-func DatasetsNotImported() string { return In(i18n.Locale()).DatasetsNotImported() }
-
-// DatasetsNotImported says "Not imported"
-// in the language of msgs.
-//
-// Datasets: the label of a column the import left out, in front of why.
-func (msgs Messages) DatasetsNotImported() string {
-	return Catalog.Format(msgs.locale, "datasetsNotImported", nil)
-}
-
-// DatasetsLeftSecret says "Looks like a secret"
-// in the language the app shows.
-//
-// Datasets: why a column was left out of the import: its name says
-// password, token or key and this computer cannot keep secrets.
-func DatasetsLeftSecret() string { return In(i18n.Locale()).DatasetsLeftSecret() }
-
-// DatasetsLeftSecret says "Looks like a secret"
-// in the language of msgs.
-//
-// Datasets: why a column was left out of the import: its name says
-// password, token or key and this computer cannot keep secrets.
-func (msgs Messages) DatasetsLeftSecret() string {
-	return Catalog.Format(msgs.locale, "datasetsLeftSecret", nil)
-}
-
-// DatasetsLeftShort says "A value has fewer than {count} characters"
-// in the language the app shows.
-//
-// Datasets: why a column that looks secret was left out of the import: a
-// secret value has at least count characters.
-func DatasetsLeftShort(count int) string { return In(i18n.Locale()).DatasetsLeftShort(count) }
-
-// DatasetsLeftShort says "A value has fewer than {count} characters"
-// in the language of msgs.
-//
-// Datasets: why a column that looks secret was left out of the import: a
-// secret value has at least count characters.
-func (msgs Messages) DatasetsLeftShort(count int) string {
-	return Catalog.Format(msgs.locale, "datasetsLeftShort", map[string]any{"count": count})
 }
 
 // DatasetsKindText says "Text"
@@ -37809,6 +37785,22 @@ func (msgs Messages) DatasetsErrRagged() string {
 	return Catalog.Format(msgs.locale, "datasetsErrRagged", nil)
 }
 
+// DatasetsErrRowIDs says "This dataset's file is damaged: its rows lost their ids"
+// in the language the app shows.
+//
+// Datasets: why a dataset could not be read: the ids that tell its rows
+// apart are missing or repeated in its file.
+func DatasetsErrRowIDs() string { return In(i18n.Locale()).DatasetsErrRowIDs() }
+
+// DatasetsErrRowIDs says "This dataset's file is damaged: its rows lost their ids"
+// in the language of msgs.
+//
+// Datasets: why a dataset could not be read: the ids that tell its rows
+// apart are missing or repeated in its file.
+func (msgs Messages) DatasetsErrRowIDs() string {
+	return Catalog.Format(msgs.locale, "datasetsErrRowIDs", nil)
+}
+
 // DatasetsErrCellKind says "That column's kind changed"
 // in the language the app shows.
 //
@@ -37895,64 +37887,16 @@ func (msgs Messages) DatasetsErrTooBig(size int) string {
 	return Catalog.Format(msgs.locale, "datasetsErrTooBig", map[string]any{"size": size})
 }
 
-// JobsNew says "New batch task"
-// in the language the app shows.
-//
-// Tasks: the header button that opens the form for a batch task, and the
-// form's title.
-func JobsNew() string { return In(i18n.Locale()).JobsNew() }
-
-// JobsNew says "New batch task"
-// in the language of msgs.
-//
-// Tasks: the header button that opens the form for a batch task, and the
-// form's title.
-func (msgs Messages) JobsNew() string {
-	return Catalog.Format(msgs.locale, "jobsNew", nil)
-}
-
-// JobsNewTask says "New task"
-// in the language the app shows.
-//
-// Tasks: the button that opens the dialog of a task with a goal, which
-// Automan splits over the phones.
-func JobsNewTask() string { return In(i18n.Locale()).JobsNewTask() }
-
-// JobsNewTask says "New task"
-// in the language of msgs.
-//
-// Tasks: the button that opens the dialog of a task with a goal, which
-// Automan splits over the phones.
-func (msgs Messages) JobsNewTask() string {
-	return Catalog.Format(msgs.locale, "jobsNewTask", nil)
-}
-
-// JobsFromTemplate says "From template…"
-// in the language the app shows.
-//
-// Tasks: the header button that opens the list of saved templates to start
-// a form from.
-func JobsFromTemplate() string { return In(i18n.Locale()).JobsFromTemplate() }
-
-// JobsFromTemplate says "From template…"
-// in the language of msgs.
-//
-// Tasks: the header button that opens the list of saved templates to start
-// a form from.
-func (msgs Messages) JobsFromTemplate() string {
-	return Catalog.Format(msgs.locale, "jobsFromTemplate", nil)
-}
-
 // JobsSaveTemplate says "Save as template…"
 // in the language the app shows.
 //
-// New batch task: the header button that keeps the form as a template.
+// Send task: the header button that keeps the form as a template.
 func JobsSaveTemplate() string { return In(i18n.Locale()).JobsSaveTemplate() }
 
 // JobsSaveTemplate says "Save as template…"
 // in the language of msgs.
 //
-// New batch task: the header button that keeps the form as a template.
+// Send task: the header button that keeps the form as a template.
 func (msgs Messages) JobsSaveTemplate() string {
 	return Catalog.Format(msgs.locale, "jobsSaveTemplate", nil)
 }
@@ -38001,186 +37945,50 @@ func (msgs Messages) JobsDeleteTemplate(name string) string {
 	return Catalog.Format(msgs.locale, "jobsDeleteTemplate", map[string]any{"name": name})
 }
 
-// JobsStepsTitle says "Steps"
-// in the language the app shows.
-//
-// New batch task: the title of the card with the steps the agent does on
-// each row.
-func JobsStepsTitle() string { return In(i18n.Locale()).JobsStepsTitle() }
-
-// JobsStepsTitle says "Steps"
-// in the language of msgs.
-//
-// New batch task: the title of the card with the steps the agent does on
-// each row.
-func (msgs Messages) JobsStepsTitle() string {
-	return Catalog.Format(msgs.locale, "jobsStepsTitle", nil)
-}
-
-// JobsAddStep says "Add step"
-// in the language the app shows.
-//
-// New batch task: the button under the steps that adds one.
-func JobsAddStep() string { return In(i18n.Locale()).JobsAddStep() }
-
-// JobsAddStep says "Add step"
-// in the language of msgs.
-//
-// New batch task: the button under the steps that adds one.
-func (msgs Messages) JobsAddStep() string {
-	return Catalog.Format(msgs.locale, "jobsAddStep", nil)
-}
-
 // JobsInsertVariable says "Insert variable"
 // in the language the app shows.
 //
-// New batch task: the button that lists the dataset's text columns and puts
-// one, as {{column}}, in the step being written.
+// Send task: the button that lists the dataset's text columns and puts one,
+// as {{column}}, in the step being written.
 func JobsInsertVariable() string { return In(i18n.Locale()).JobsInsertVariable() }
 
 // JobsInsertVariable says "Insert variable"
 // in the language of msgs.
 //
-// New batch task: the button that lists the dataset's text columns and puts
-// one, as {{column}}, in the step being written.
+// Send task: the button that lists the dataset's text columns and puts one,
+// as {{column}}, in the step being written.
 func (msgs Messages) JobsInsertVariable() string {
 	return Catalog.Format(msgs.locale, "jobsInsertVariable", nil)
-}
-
-// JobsStepField says "Step {number}"
-// in the language the app shows.
-//
-// New batch task: the accessible name of the field of a step.
-func JobsStepField(number int) string { return In(i18n.Locale()).JobsStepField(number) }
-
-// JobsStepField says "Step {number}"
-// in the language of msgs.
-//
-// New batch task: the accessible name of the field of a step.
-func (msgs Messages) JobsStepField(number int) string {
-	return Catalog.Format(msgs.locale, "jobsStepField", map[string]any{"number": number})
-}
-
-// JobsStepMenu says "Step {number} menu"
-// in the language the app shows.
-//
-// New batch task: the accessible name of the button that opens the menu of
-// a step.
-func JobsStepMenu(number int) string { return In(i18n.Locale()).JobsStepMenu(number) }
-
-// JobsStepMenu says "Step {number} menu"
-// in the language of msgs.
-//
-// New batch task: the accessible name of the button that opens the menu of
-// a step.
-func (msgs Messages) JobsStepMenu(number int) string {
-	return Catalog.Format(msgs.locale, "jobsStepMenu", map[string]any{"number": number})
-}
-
-// JobsMoveUp says "Move up"
-// in the language the app shows.
-//
-// New batch task: the step menu's item that puts the step above the one
-// before it.
-func JobsMoveUp() string { return In(i18n.Locale()).JobsMoveUp() }
-
-// JobsMoveUp says "Move up"
-// in the language of msgs.
-//
-// New batch task: the step menu's item that puts the step above the one
-// before it.
-func (msgs Messages) JobsMoveUp() string {
-	return Catalog.Format(msgs.locale, "jobsMoveUp", nil)
-}
-
-// JobsMoveDown says "Move down"
-// in the language the app shows.
-//
-// New batch task: the step menu's item that puts the step below the one
-// after it.
-func JobsMoveDown() string { return In(i18n.Locale()).JobsMoveDown() }
-
-// JobsMoveDown says "Move down"
-// in the language of msgs.
-//
-// New batch task: the step menu's item that puts the step below the one
-// after it.
-func (msgs Messages) JobsMoveDown() string {
-	return Catalog.Format(msgs.locale, "jobsMoveDown", nil)
-}
-
-// JobsRemoveStep says "Remove step"
-// in the language the app shows.
-//
-// New batch task: the step menu's item that deletes the step.
-func JobsRemoveStep() string { return In(i18n.Locale()).JobsRemoveStep() }
-
-// JobsRemoveStep says "Remove step"
-// in the language of msgs.
-//
-// New batch task: the step menu's item that deletes the step.
-func (msgs Messages) JobsRemoveStep() string {
-	return Catalog.Format(msgs.locale, "jobsRemoveStep", nil)
-}
-
-// JobsDataTitle says "Data"
-// in the language the app shows.
-//
-// New batch task: the title of the card where the dataset is chosen.
-func JobsDataTitle() string { return In(i18n.Locale()).JobsDataTitle() }
-
-// JobsDataTitle says "Data"
-// in the language of msgs.
-//
-// New batch task: the title of the card where the dataset is chosen.
-func (msgs Messages) JobsDataTitle() string {
-	return Catalog.Format(msgs.locale, "jobsDataTitle", nil)
 }
 
 // JobsDataset says "Dataset"
 // in the language the app shows.
 //
-// New batch task: the label of the select of the dataset whose rows the
-// task runs over.
+// Send task: the label of the select of the dataset whose rows the task
+// runs over.
 func JobsDataset() string { return In(i18n.Locale()).JobsDataset() }
 
 // JobsDataset says "Dataset"
 // in the language of msgs.
 //
-// New batch task: the label of the select of the dataset whose rows the
-// task runs over.
+// Send task: the label of the select of the dataset whose rows the task
+// runs over.
 func (msgs Messages) JobsDataset() string {
 	return Catalog.Format(msgs.locale, "jobsDataset", nil)
-}
-
-// JobsNoDataset says "None"
-// in the language the app shows.
-//
-// New batch task: the dataset select's choice for no dataset, which means
-// one row for each phone.
-func JobsNoDataset() string { return In(i18n.Locale()).JobsNoDataset() }
-
-// JobsNoDataset says "None"
-// in the language of msgs.
-//
-// New batch task: the dataset select's choice for no dataset, which means
-// one row for each phone.
-func (msgs Messages) JobsNoDataset() string {
-	return Catalog.Format(msgs.locale, "jobsNoDataset", nil)
 }
 
 // JobsRowName says "Name"
 // in the language the app shows.
 //
-// New batch task: the label of the select of the column whose value names
-// each row in Activity, cards and notifications.
+// Send task: the label of the select of the column whose value names each
+// row in Activity, cards and notifications.
 func JobsRowName() string { return In(i18n.Locale()).JobsRowName() }
 
 // JobsRowName says "Name"
 // in the language of msgs.
 //
-// New batch task: the label of the select of the column whose value names
-// each row in Activity, cards and notifications.
+// Send task: the label of the select of the column whose value names each
+// row in Activity, cards and notifications.
 func (msgs Messages) JobsRowName() string {
 	return Catalog.Format(msgs.locale, "jobsRowName", nil)
 }
@@ -38188,14 +37996,14 @@ func (msgs Messages) JobsRowName() string {
 // JobsRowNumber says "Row N"
 // in the language the app shows.
 //
-// New batch task: the choice of the row-name select that names a row by its
+// Send task: the choice of the row-name select that names a row by its
 // number, such as Row 3.
 func JobsRowNumber() string { return In(i18n.Locale()).JobsRowNumber() }
 
 // JobsRowNumber says "Row N"
 // in the language of msgs.
 //
-// New batch task: the choice of the row-name select that names a row by its
+// Send task: the choice of the row-name select that names a row by its
 // number, such as Row 3.
 func (msgs Messages) JobsRowNumber() string {
 	return Catalog.Format(msgs.locale, "jobsRowNumber", nil)
@@ -38204,15 +38012,13 @@ func (msgs Messages) JobsRowNumber() string {
 // JobsMoreRows says "{count, plural, one {# more row} other {# more rows}}"
 // in the language the app shows.
 //
-// New batch task: under the preview of the dataset, how many rows are not
-// shown.
+// Send task: under the preview of the dataset, how many rows are not shown.
 func JobsMoreRows(count int) string { return In(i18n.Locale()).JobsMoreRows(count) }
 
 // JobsMoreRows says "{count, plural, one {# more row} other {# more rows}}"
 // in the language of msgs.
 //
-// New batch task: under the preview of the dataset, how many rows are not
-// shown.
+// Send task: under the preview of the dataset, how many rows are not shown.
 func (msgs Messages) JobsMoreRows(count int) string {
 	return Catalog.Format(msgs.locale, "jobsMoreRows", map[string]any{"count": count})
 }
@@ -38220,75 +38026,45 @@ func (msgs Messages) JobsMoreRows(count int) string {
 // JobsAssign says "Assign"
 // in the language the app shows.
 //
-// New batch task: the label of the choice between Queue and Round robin.
+// Send task: the label of the choice between Queue and Round robin.
 func JobsAssign() string { return In(i18n.Locale()).JobsAssign() }
 
 // JobsAssign says "Assign"
 // in the language of msgs.
 //
-// New batch task: the label of the choice between Queue and Round robin.
+// Send task: the label of the choice between Queue and Round robin.
 func (msgs Messages) JobsAssign() string {
 	return Catalog.Format(msgs.locale, "jobsAssign", nil)
-}
-
-// JobsQueue says "Queue"
-// in the language the app shows.
-//
-// New batch task: assign rows as a free phone takes the next row.
-func JobsQueue() string { return In(i18n.Locale()).JobsQueue() }
-
-// JobsQueue says "Queue"
-// in the language of msgs.
-//
-// New batch task: assign rows as a free phone takes the next row.
-func (msgs Messages) JobsQueue() string {
-	return Catalog.Format(msgs.locale, "jobsQueue", nil)
 }
 
 // JobsRoundRobin says "Round robin"
 // in the language the app shows.
 //
-// New batch task: assign row 1 to the first phone, row 2 to the second, and
-// so on around, for data that belongs to a phone.
+// Send task: assign row 1 to the first phone, row 2 to the second, and so
+// on around, for data that belongs to a phone.
 func JobsRoundRobin() string { return In(i18n.Locale()).JobsRoundRobin() }
 
 // JobsRoundRobin says "Round robin"
 // in the language of msgs.
 //
-// New batch task: assign row 1 to the first phone, row 2 to the second, and
-// so on around, for data that belongs to a phone.
+// Send task: assign row 1 to the first phone, row 2 to the second, and so
+// on around, for data that belongs to a phone.
 func (msgs Messages) JobsRoundRobin() string {
 	return Catalog.Format(msgs.locale, "jobsRoundRobin", nil)
-}
-
-// JobsRowsEach says "{count, plural, one {# row each} other {# rows each}}"
-// in the language the app shows.
-//
-// New batch task: beside Round robin, how many rows each phone gets (the
-// most, when they do not divide evenly).
-func JobsRowsEach(count int) string { return In(i18n.Locale()).JobsRowsEach(count) }
-
-// JobsRowsEach says "{count, plural, one {# row each} other {# rows each}}"
-// in the language of msgs.
-//
-// New batch task: beside Round robin, how many rows each phone gets (the
-// most, when they do not divide evenly).
-func (msgs Messages) JobsRowsEach(count int) string {
-	return Catalog.Format(msgs.locale, "jobsRowsEach", map[string]any{"count": count})
 }
 
 // JobsRunTitle says "Run"
 // in the language the app shows.
 //
-// New batch task: the title of the card with how the task runs: at once,
-// retry and limits.
+// Send task: the title of the card with how the task runs: at once, retry
+// and limits.
 func JobsRunTitle() string { return In(i18n.Locale()).JobsRunTitle() }
 
 // JobsRunTitle says "Run"
 // in the language of msgs.
 //
-// New batch task: the title of the card with how the task runs: at once,
-// retry and limits.
+// Send task: the title of the card with how the task runs: at once, retry
+// and limits.
 func (msgs Messages) JobsRunTitle() string {
 	return Catalog.Format(msgs.locale, "jobsRunTitle", nil)
 }
@@ -38296,45 +38072,31 @@ func (msgs Messages) JobsRunTitle() string {
 // JobsAtOnce says "At once"
 // in the language the app shows.
 //
-// New batch task: the label of the choice between all the phones working at
-// once and one at a time.
+// Send task: the label of the choice between all the phones working at once
+// and one at a time.
 func JobsAtOnce() string { return In(i18n.Locale()).JobsAtOnce() }
 
 // JobsAtOnce says "At once"
 // in the language of msgs.
 //
-// New batch task: the label of the choice between all the phones working at
-// once and one at a time.
+// Send task: the label of the choice between all the phones working at once
+// and one at a time.
 func (msgs Messages) JobsAtOnce() string {
 	return Catalog.Format(msgs.locale, "jobsAtOnce", nil)
-}
-
-// JobsOneAtATime says "One at a time"
-// in the language the app shows.
-//
-// New batch task: only one phone works at a time.
-func JobsOneAtATime() string { return In(i18n.Locale()).JobsOneAtATime() }
-
-// JobsOneAtATime says "One at a time"
-// in the language of msgs.
-//
-// New batch task: only one phone works at a time.
-func (msgs Messages) JobsOneAtATime() string {
-	return Catalog.Format(msgs.locale, "jobsOneAtATime", nil)
 }
 
 // JobsRetry says "Retry"
 // in the language the app shows.
 //
-// New batch task: the label of the choice of how many times a row that
-// fails runs again.
+// Send task: the label of the choice of how many times a row that fails
+// runs again.
 func JobsRetry() string { return In(i18n.Locale()).JobsRetry() }
 
 // JobsRetry says "Retry"
 // in the language of msgs.
 //
-// New batch task: the label of the choice of how many times a row that
-// fails runs again.
+// Send task: the label of the choice of how many times a row that fails
+// runs again.
 func (msgs Messages) JobsRetry() string {
 	return Catalog.Format(msgs.locale, "jobsRetry", nil)
 }
@@ -38342,13 +38104,13 @@ func (msgs Messages) JobsRetry() string {
 // JobsLimitSteps says "Steps per row"
 // in the language the app shows.
 //
-// New batch task: the label of the select of how many steps a row may take.
+// Send task: the label of the select of how many steps a row may take.
 func JobsLimitSteps() string { return In(i18n.Locale()).JobsLimitSteps() }
 
 // JobsLimitSteps says "Steps per row"
 // in the language of msgs.
 //
-// New batch task: the label of the select of how many steps a row may take.
+// Send task: the label of the select of how many steps a row may take.
 func (msgs Messages) JobsLimitSteps() string {
 	return Catalog.Format(msgs.locale, "jobsLimitSteps", nil)
 }
@@ -38356,13 +38118,13 @@ func (msgs Messages) JobsLimitSteps() string {
 // JobsLimitTime says "Time per row"
 // in the language the app shows.
 //
-// New batch task: the label of the select of how long a row may take.
+// Send task: the label of the select of how long a row may take.
 func JobsLimitTime() string { return In(i18n.Locale()).JobsLimitTime() }
 
 // JobsLimitTime says "Time per row"
 // in the language of msgs.
 //
-// New batch task: the label of the select of how long a row may take.
+// Send task: the label of the select of how long a row may take.
 func (msgs Messages) JobsLimitTime() string {
 	return Catalog.Format(msgs.locale, "jobsLimitTime", nil)
 }
@@ -38370,117 +38132,43 @@ func (msgs Messages) JobsLimitTime() string {
 // JobsLimitCost says "Cost per row"
 // in the language the app shows.
 //
-// New batch task: the label of the select of how much a row may cost.
+// Send task: the label of the select of how much a row may cost.
 func JobsLimitCost() string { return In(i18n.Locale()).JobsLimitCost() }
 
 // JobsLimitCost says "Cost per row"
 // in the language of msgs.
 //
-// New batch task: the label of the select of how much a row may cost.
+// Send task: the label of the select of how much a row may cost.
 func (msgs Messages) JobsLimitCost() string {
 	return Catalog.Format(msgs.locale, "jobsLimitCost", nil)
-}
-
-// JobsTaskSteps says "Steps per task"
-// in the language the app shows.
-//
-// New task: the label of the select for the most steps each task may take.
-func JobsTaskSteps() string { return In(i18n.Locale()).JobsTaskSteps() }
-
-// JobsTaskSteps says "Steps per task"
-// in the language of msgs.
-//
-// New task: the label of the select for the most steps each task may take.
-func (msgs Messages) JobsTaskSteps() string {
-	return Catalog.Format(msgs.locale, "jobsTaskSteps", nil)
-}
-
-// JobsTaskTime says "Time per task"
-// in the language the app shows.
-//
-// New task: the label of the select for the longest each task may take.
-func JobsTaskTime() string { return In(i18n.Locale()).JobsTaskTime() }
-
-// JobsTaskTime says "Time per task"
-// in the language of msgs.
-//
-// New task: the label of the select for the longest each task may take.
-func (msgs Messages) JobsTaskTime() string {
-	return Catalog.Format(msgs.locale, "jobsTaskTime", nil)
-}
-
-// JobsTaskCost says "Cost per task"
-// in the language the app shows.
-//
-// New task: the label of the select for the most each task may cost.
-func JobsTaskCost() string { return In(i18n.Locale()).JobsTaskCost() }
-
-// JobsTaskCost says "Cost per task"
-// in the language of msgs.
-//
-// New task: the label of the select for the most each task may cost.
-func (msgs Messages) JobsTaskCost() string {
-	return Catalog.Format(msgs.locale, "jobsTaskCost", nil)
 }
 
 // JobsTotal says "Total (US$)"
 // in the language the app shows.
 //
-// New batch task: the label of the field of the most the whole task may
-// cost, in US dollars.
+// Send task: the label of the field of the most the whole task may cost, in
+// US dollars.
 func JobsTotal() string { return In(i18n.Locale()).JobsTotal() }
 
 // JobsTotal says "Total (US$)"
 // in the language of msgs.
 //
-// New batch task: the label of the field of the most the whole task may
-// cost, in US dollars.
+// Send task: the label of the field of the most the whole task may cost, in
+// US dollars.
 func (msgs Messages) JobsTotal() string {
 	return Catalog.Format(msgs.locale, "jobsTotal", nil)
-}
-
-// JobsSplit says "Split"
-// in the language the app shows.
-//
-// New task: the label of the choice of how the goal is split over the
-// phones.
-func JobsSplit() string { return In(i18n.Locale()).JobsSplit() }
-
-// JobsSplit says "Split"
-// in the language of msgs.
-//
-// New task: the label of the choice of how the goal is split over the
-// phones.
-func (msgs Messages) JobsSplit() string {
-	return Catalog.Format(msgs.locale, "jobsSplit", nil)
-}
-
-// JobsSplitSame says "Same on every phone"
-// in the language the app shows.
-//
-// New task: the choice that gives every phone the goal as one and the same
-// task, with no orchestrator.
-func JobsSplitSame() string { return In(i18n.Locale()).JobsSplitSame() }
-
-// JobsSplitSame says "Same on every phone"
-// in the language of msgs.
-//
-// New task: the choice that gives every phone the goal as one and the same
-// task, with no orchestrator.
-func (msgs Messages) JobsSplitSame() string {
-	return Catalog.Format(msgs.locale, "jobsSplitSame", nil)
 }
 
 // JobsSumRows says "Rows"
 // in the language the app shows.
 //
-// New batch task: the summary's label of how many rows the task has.
+// Send task: the summary's label of how many rows the task has.
 func JobsSumRows() string { return In(i18n.Locale()).JobsSumRows() }
 
 // JobsSumRows says "Rows"
 // in the language of msgs.
 //
-// New batch task: the summary's label of how many rows the task has.
+// Send task: the summary's label of how many rows the task has.
 func (msgs Messages) JobsSumRows() string {
 	return Catalog.Format(msgs.locale, "jobsSumRows", nil)
 }
@@ -38488,13 +38176,13 @@ func (msgs Messages) JobsSumRows() string {
 // JobsSumPerRow says "Per row"
 // in the language the app shows.
 //
-// New batch task: the summary's label of the limits of a row.
+// Send task: the summary's label of the limits of a row.
 func JobsSumPerRow() string { return In(i18n.Locale()).JobsSumPerRow() }
 
 // JobsSumPerRow says "Per row"
 // in the language of msgs.
 //
-// New batch task: the summary's label of the limits of a row.
+// Send task: the summary's label of the limits of a row.
 func (msgs Messages) JobsSumPerRow() string {
 	return Catalog.Format(msgs.locale, "jobsSumPerRow", nil)
 }
@@ -38502,13 +38190,13 @@ func (msgs Messages) JobsSumPerRow() string {
 // JobsSumTotal says "Total"
 // in the language the app shows.
 //
-// New batch task: the summary's label of the most the whole task may cost.
+// Send task: the summary's label of the most the whole task may cost.
 func JobsSumTotal() string { return In(i18n.Locale()).JobsSumTotal() }
 
 // JobsSumTotal says "Total"
 // in the language of msgs.
 //
-// New batch task: the summary's label of the most the whole task may cost.
+// Send task: the summary's label of the most the whole task may cost.
 func (msgs Messages) JobsSumTotal() string {
 	return Catalog.Format(msgs.locale, "jobsSumTotal", nil)
 }
@@ -38516,100 +38204,72 @@ func (msgs Messages) JobsSumTotal() string {
 // JobsTitleField says "Title"
 // in the language the app shows.
 //
-// New batch task: the label of the field with the task's title; empty, the
-// first step is the title.
+// Send task: the label of the field with the task's title; empty, the first
+// step is the title.
 func JobsTitleField() string { return In(i18n.Locale()).JobsTitleField() }
 
 // JobsTitleField says "Title"
 // in the language of msgs.
 //
-// New batch task: the label of the field with the task's title; empty, the
-// first step is the title.
+// Send task: the label of the field with the task's title; empty, the first
+// step is the title.
 func (msgs Messages) JobsTitleField() string {
 	return Catalog.Format(msgs.locale, "jobsTitleField", nil)
 }
 
-// JobsErrNoSteps says "Add a step"
+// JobsErrNoInstruction says "Write an instruction"
 // in the language the app shows.
 //
-// New batch task: in red under the steps when there is none.
-func JobsErrNoSteps() string { return In(i18n.Locale()).JobsErrNoSteps() }
+// Send task: in red under the instruction when it is empty.
+func JobsErrNoInstruction() string { return In(i18n.Locale()).JobsErrNoInstruction() }
 
-// JobsErrNoSteps says "Add a step"
+// JobsErrNoInstruction says "Write an instruction"
 // in the language of msgs.
 //
-// New batch task: in red under the steps when there is none.
-func (msgs Messages) JobsErrNoSteps() string {
-	return Catalog.Format(msgs.locale, "jobsErrNoSteps", nil)
+// Send task: in red under the instruction when it is empty.
+func (msgs Messages) JobsErrNoInstruction() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoInstruction", nil)
 }
 
-// JobsErrNoGoal says "Write a goal"
+// JobsErrNoTask says "Write what to do"
 // in the language the app shows.
 //
-// New task: why Start did nothing, when the goal is empty.
-func JobsErrNoGoal() string { return In(i18n.Locale()).JobsErrNoGoal() }
+// Why a task did not start: it has nothing to do.
+func JobsErrNoTask() string { return In(i18n.Locale()).JobsErrNoTask() }
 
-// JobsErrNoGoal says "Write a goal"
+// JobsErrNoTask says "Write what to do"
 // in the language of msgs.
 //
-// New task: why Start did nothing, when the goal is empty.
-func (msgs Messages) JobsErrNoGoal() string {
-	return Catalog.Format(msgs.locale, "jobsErrNoGoal", nil)
+// Why a task did not start: it has nothing to do.
+func (msgs Messages) JobsErrNoTask() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoTask", nil)
 }
 
-// JobsErrTooManySteps says "At most {count} steps"
+// JobsErrInstructionText says "An instruction has 1 to {count} characters"
 // in the language the app shows.
 //
-// New batch task: in red under the steps when there are too many.
-func JobsErrTooManySteps(count int) string { return In(i18n.Locale()).JobsErrTooManySteps(count) }
+// Send task: in red under the instruction when it is too long.
+func JobsErrInstructionText(count int) string { return In(i18n.Locale()).JobsErrInstructionText(count) }
 
-// JobsErrTooManySteps says "At most {count} steps"
+// JobsErrInstructionText says "An instruction has 1 to {count} characters"
 // in the language of msgs.
 //
-// New batch task: in red under the steps when there are too many.
-func (msgs Messages) JobsErrTooManySteps(count int) string {
-	return Catalog.Format(msgs.locale, "jobsErrTooManySteps", map[string]any{"count": count})
-}
-
-// JobsErrStepText says "A step has 1 to {count} characters"
-// in the language the app shows.
-//
-// New batch task: in red under the steps when one is empty or too long.
-func JobsErrStepText(count int) string { return In(i18n.Locale()).JobsErrStepText(count) }
-
-// JobsErrStepText says "A step has 1 to {count} characters"
-// in the language of msgs.
-//
-// New batch task: in red under the steps when one is empty or too long.
-func (msgs Messages) JobsErrStepText(count int) string {
-	return Catalog.Format(msgs.locale, "jobsErrStepText", map[string]any{"count": count})
-}
-
-// JobsErrGoalText says "A goal has 1 to {count} characters"
-// in the language the app shows.
-//
-// New task: in red when the goal of Same on every phone is too long.
-func JobsErrGoalText(count int) string { return In(i18n.Locale()).JobsErrGoalText(count) }
-
-// JobsErrGoalText says "A goal has 1 to {count} characters"
-// in the language of msgs.
-//
-// New task: in red when the goal of Same on every phone is too long.
-func (msgs Messages) JobsErrGoalText(count int) string {
-	return Catalog.Format(msgs.locale, "jobsErrGoalText", map[string]any{"count": count})
+// Send task: in red under the instruction when it is too long.
+func (msgs Messages) JobsErrInstructionText(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrInstructionText", map[string]any{"count": count})
 }
 
 // JobsErrTitle says "A title has at most {count} characters, on one line"
 // in the language the app shows.
 //
-// New batch task: in red under the title when it is too long or has a line
+// Send task: in red under the title when it is too long or has a line
 // break.
 func JobsErrTitle(count int) string { return In(i18n.Locale()).JobsErrTitle(count) }
 
 // JobsErrTitle says "A title has at most {count} characters, on one line"
 // in the language of msgs.
 //
-// New batch task: in red under the title when it is too long or has a line
+// Send task: in red under the title when it is too long or has a line
 // break.
 func (msgs Messages) JobsErrTitle(count int) string {
 	return Catalog.Format(msgs.locale, "jobsErrTitle", map[string]any{"count": count})
@@ -38618,13 +38278,13 @@ func (msgs Messages) JobsErrTitle(count int) string {
 // JobsErrNoPhones says "Choose a phone"
 // in the language the app shows.
 //
-// New batch task: in red under the phones when none is chosen.
+// Send task: in red under the phones when none is chosen.
 func JobsErrNoPhones() string { return In(i18n.Locale()).JobsErrNoPhones() }
 
 // JobsErrNoPhones says "Choose a phone"
 // in the language of msgs.
 //
-// New batch task: in red under the phones when none is chosen.
+// Send task: in red under the phones when none is chosen.
 func (msgs Messages) JobsErrNoPhones() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoPhones", nil)
 }
@@ -38632,13 +38292,13 @@ func (msgs Messages) JobsErrNoPhones() string {
 // JobsErrPhoneGone says "A phone is not connected"
 // in the language the app shows.
 //
-// New batch task: in red under the phones when a phone chosen is gone.
+// Send task: in red under the phones when a phone chosen is gone.
 func JobsErrPhoneGone() string { return In(i18n.Locale()).JobsErrPhoneGone() }
 
 // JobsErrPhoneGone says "A phone is not connected"
 // in the language of msgs.
 //
-// New batch task: in red under the phones when a phone chosen is gone.
+// Send task: in red under the phones when a phone chosen is gone.
 func (msgs Messages) JobsErrPhoneGone() string {
 	return Catalog.Format(msgs.locale, "jobsErrPhoneGone", nil)
 }
@@ -38646,15 +38306,15 @@ func (msgs Messages) JobsErrPhoneGone() string {
 // JobsErrBusy says "A phone is busy with another task"
 // in the language the app shows.
 //
-// New batch task: in red under the phones when one of them is doing another
-// task of Automan's.
+// Send task: in red under the phones when one of them is doing another task
+// of Automan's.
 func JobsErrBusy() string { return In(i18n.Locale()).JobsErrBusy() }
 
 // JobsErrBusy says "A phone is busy with another task"
 // in the language of msgs.
 //
-// New batch task: in red under the phones when one of them is doing another
-// task of Automan's.
+// Send task: in red under the phones when one of them is doing another task
+// of Automan's.
 func (msgs Messages) JobsErrBusy() string {
 	return Catalog.Format(msgs.locale, "jobsErrBusy", nil)
 }
@@ -38662,14 +38322,14 @@ func (msgs Messages) JobsErrBusy() string {
 // JobsErrApp says "An app is named by its id"
 // in the language the app shows.
 //
-// New batch task: in red under the apps when one is not an app id, like
+// Send task: in red under the apps when one is not an app id, like
 // com.example.app.
 func JobsErrApp() string { return In(i18n.Locale()).JobsErrApp() }
 
 // JobsErrApp says "An app is named by its id"
 // in the language of msgs.
 //
-// New batch task: in red under the apps when one is not an app id, like
+// Send task: in red under the apps when one is not an app id, like
 // com.example.app.
 func (msgs Messages) JobsErrApp() string {
 	return Catalog.Format(msgs.locale, "jobsErrApp", nil)
@@ -38678,49 +38338,31 @@ func (msgs Messages) JobsErrApp() string {
 // JobsErrNotAndroid says "{name} is not an Android phone"
 // in the language the app shows.
 //
-// New batch task: in red under the phones when the batch task installs a
-// file or clears an app's data and one phone is not an Android; name is the
-// phone.
+// Send task: in red under the phones when the batch task installs a file or
+// clears an app's data and one phone is not an Android; name is the phone.
 func JobsErrNotAndroid(name string) string { return In(i18n.Locale()).JobsErrNotAndroid(name) }
 
 // JobsErrNotAndroid says "{name} is not an Android phone"
 // in the language of msgs.
 //
-// New batch task: in red under the phones when the batch task installs a
-// file or clears an app's data and one phone is not an Android; name is the
-// phone.
+// Send task: in red under the phones when the batch task installs a file or
+// clears an app's data and one phone is not an Android; name is the phone.
 func (msgs Messages) JobsErrNotAndroid(name string) string {
 	return Catalog.Format(msgs.locale, "jobsErrNotAndroid", map[string]any{"name": name})
-}
-
-// JobsErrPhoneInJob says "{name} is in another batch task"
-// in the language the app shows.
-//
-// New batch task: in red under the phones when a phone chosen already works
-// in a running batch task.
-func JobsErrPhoneInJob(name string) string { return In(i18n.Locale()).JobsErrPhoneInJob(name) }
-
-// JobsErrPhoneInJob says "{name} is in another batch task"
-// in the language of msgs.
-//
-// New batch task: in red under the phones when a phone chosen already works
-// in a running batch task.
-func (msgs Messages) JobsErrPhoneInJob(name string) string {
-	return Catalog.Format(msgs.locale, "jobsErrPhoneInJob", map[string]any{"name": name})
 }
 
 // JobsErrLimit says "A limit is a number, 0 or more"
 // in the language the app shows.
 //
-// New batch task: in red under the limits when the total is not a number of
-// at least 0.
+// Send task: in red under the limits when the total is not a number of at
+// least 0.
 func JobsErrLimit() string { return In(i18n.Locale()).JobsErrLimit() }
 
 // JobsErrLimit says "A limit is a number, 0 or more"
 // in the language of msgs.
 //
-// New batch task: in red under the limits when the total is not a number of
-// at least 0.
+// Send task: in red under the limits when the total is not a number of at
+// least 0.
 func (msgs Messages) JobsErrLimit() string {
 	return Catalog.Format(msgs.locale, "jobsErrLimit", nil)
 }
@@ -38728,30 +38370,30 @@ func (msgs Messages) JobsErrLimit() string {
 // JobsErrRetry says "Retry is 0 to {count}"
 // in the language the app shows.
 //
-// New batch task: in red under the run settings when a template holds a
-// retry count out of range.
+// Send task: in red under the run settings when a template holds a retry
+// count out of range.
 func JobsErrRetry(count int) string { return In(i18n.Locale()).JobsErrRetry(count) }
 
 // JobsErrRetry says "Retry is 0 to {count}"
 // in the language of msgs.
 //
-// New batch task: in red under the run settings when a template holds a
-// retry count out of range.
+// Send task: in red under the run settings when a template holds a retry
+// count out of range.
 func (msgs Messages) JobsErrRetry(count int) string {
 	return Catalog.Format(msgs.locale, "jobsErrRetry", map[string]any{"count": count})
 }
 
-// JobsErrConcurrency says "More phones at once than the batch task has"
+// JobsErrConcurrency says "More phones at once than the task has"
 // in the language the app shows.
 //
-// New batch task: in red under the run settings when a template holds more
+// Send task: in red under the run settings when a template holds more
 // phones at once than phones.
 func JobsErrConcurrency() string { return In(i18n.Locale()).JobsErrConcurrency() }
 
-// JobsErrConcurrency says "More phones at once than the batch task has"
+// JobsErrConcurrency says "More phones at once than the task has"
 // in the language of msgs.
 //
-// New batch task: in red under the run settings when a template holds more
+// Send task: in red under the run settings when a template holds more
 // phones at once than phones.
 func (msgs Messages) JobsErrConcurrency() string {
 	return Catalog.Format(msgs.locale, "jobsErrConcurrency", nil)
@@ -38760,13 +38402,13 @@ func (msgs Messages) JobsErrConcurrency() string {
 // JobsErrEmptyDataset says "The dataset has no rows"
 // in the language the app shows.
 //
-// New batch task: in red under the dataset when it has no rows.
+// Send task: in red under the dataset when it has no rows.
 func JobsErrEmptyDataset() string { return In(i18n.Locale()).JobsErrEmptyDataset() }
 
 // JobsErrEmptyDataset says "The dataset has no rows"
 // in the language of msgs.
 //
-// New batch task: in red under the dataset when it has no rows.
+// Send task: in red under the dataset when it has no rows.
 func (msgs Messages) JobsErrEmptyDataset() string {
 	return Catalog.Format(msgs.locale, "jobsErrEmptyDataset", nil)
 }
@@ -38774,8 +38416,8 @@ func (msgs Messages) JobsErrEmptyDataset() string {
 // JobsErrUnknownVariable says "No column “{name}”"
 // in the language the app shows.
 //
-// New batch task: in red under the steps when a step uses a {{variable}}
-// that is no text column of the dataset.
+// Send task: in red under the steps when a step uses a {{variable}} that is
+// no text column of the dataset.
 func JobsErrUnknownVariable(name string) string {
 	return In(i18n.Locale()).JobsErrUnknownVariable(name)
 }
@@ -38783,8 +38425,8 @@ func JobsErrUnknownVariable(name string) string {
 // JobsErrUnknownVariable says "No column “{name}”"
 // in the language of msgs.
 //
-// New batch task: in red under the steps when a step uses a {{variable}}
-// that is no text column of the dataset.
+// Send task: in red under the steps when a step uses a {{variable}} that is
+// no text column of the dataset.
 func (msgs Messages) JobsErrUnknownVariable(name string) string {
 	return Catalog.Format(msgs.locale, "jobsErrUnknownVariable", map[string]any{"name": name})
 }
@@ -38792,15 +38434,15 @@ func (msgs Messages) JobsErrUnknownVariable(name string) string {
 // JobsErrNameColumn says "That column is gone"
 // in the language the app shows.
 //
-// New batch task: in red under the dataset when the column chosen to name
-// rows is not in it.
+// Send task: in red under the dataset when the column chosen to name rows
+// is not in it.
 func JobsErrNameColumn() string { return In(i18n.Locale()).JobsErrNameColumn() }
 
 // JobsErrNameColumn says "That column is gone"
 // in the language of msgs.
 //
-// New batch task: in red under the dataset when the column chosen to name
-// rows is not in it.
+// Send task: in red under the dataset when the column chosen to name rows
+// is not in it.
 func (msgs Messages) JobsErrNameColumn() string {
 	return Catalog.Format(msgs.locale, "jobsErrNameColumn", nil)
 }
@@ -38808,15 +38450,15 @@ func (msgs Messages) JobsErrNameColumn() string {
 // JobsErrNoAgent says "That agent can't do a task on a phone"
 // in the language the app shows.
 //
-// New batch task: in red under the agent when its definition is not one
-// that works on a phone.
+// Send task: in red under the agent when its definition is not one that
+// works on a phone.
 func JobsErrNoAgent() string { return In(i18n.Locale()).JobsErrNoAgent() }
 
 // JobsErrNoAgent says "That agent can't do a task on a phone"
 // in the language of msgs.
 //
-// New batch task: in red under the agent when its definition is not one
-// that works on a phone.
+// Send task: in red under the agent when its definition is not one that
+// works on a phone.
 func (msgs Messages) JobsErrNoAgent() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoAgent", nil)
 }
@@ -38840,13 +38482,13 @@ func (msgs Messages) JobsErrNoTranscript() string {
 // JobsErrAgentGone says "That agent is gone"
 // in the language the app shows.
 //
-// New batch task: in red under the agent when the one chosen was deleted.
+// Send task: in red under the agent when the one chosen was deleted.
 func JobsErrAgentGone() string { return In(i18n.Locale()).JobsErrAgentGone() }
 
 // JobsErrAgentGone says "That agent is gone"
 // in the language of msgs.
 //
-// New batch task: in red under the agent when the one chosen was deleted.
+// Send task: in red under the agent when the one chosen was deleted.
 func (msgs Messages) JobsErrAgentGone() string {
 	return Catalog.Format(msgs.locale, "jobsErrAgentGone", nil)
 }
@@ -38915,14 +38557,14 @@ func (msgs Messages) JobsErrNoTemplate() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoTemplate", nil)
 }
 
-// JobsSearch says "Search batch tasks"
+// JobsSearch says "Search tasks"
 // in the language the app shows.
 //
 // Tasks: the placeholder and the accessible name of the search field over
 // the list of batch tasks.
 func JobsSearch() string { return In(i18n.Locale()).JobsSearch() }
 
-// JobsSearch says "Search batch tasks"
+// JobsSearch says "Search tasks"
 // in the language of msgs.
 //
 // Tasks: the placeholder and the accessible name of the search field over
@@ -39345,18 +38987,20 @@ func (msgs Messages) JobsNoTasks() string {
 	return Catalog.Format(msgs.locale, "jobsNoTasks", nil)
 }
 
-// JobsGoal says "Goal"
+// JobsInstruction says "Instruction"
 // in the language the app shows.
 //
-// The page of a task with a goal: the label of the goal the person wrote.
-func JobsGoal() string { return In(i18n.Locale()).JobsGoal() }
+// The page of a planned task: the label of the instruction the person
+// wrote.
+func JobsInstruction() string { return In(i18n.Locale()).JobsInstruction() }
 
-// JobsGoal says "Goal"
+// JobsInstruction says "Instruction"
 // in the language of msgs.
 //
-// The page of a task with a goal: the label of the goal the person wrote.
-func (msgs Messages) JobsGoal() string {
-	return Catalog.Format(msgs.locale, "jobsGoal", nil)
+// The page of a planned task: the label of the instruction the person
+// wrote.
+func (msgs Messages) JobsInstruction() string {
+	return Catalog.Format(msgs.locale, "jobsInstruction", nil)
 }
 
 // JobsPlan says "Plan"
@@ -39513,14 +39157,14 @@ func (msgs Messages) JobsLogChain(count int, ids string) string {
 	return Catalog.Format(msgs.locale, "jobsLogChain", map[string]any{"count": count, "ids": ids})
 }
 
-// JobsLogBatch says "Proposed the batch task “{name}”"
+// JobsLogBatch says "Proposed the task “{name}”"
 // in the language the app shows.
 //
 // The page of a task with a goal, the log: the orchestrator proposed a
 // batch task, which waits for the person to start it.
 func JobsLogBatch(name string) string { return In(i18n.Locale()).JobsLogBatch(name) }
 
-// JobsLogBatch says "Proposed the batch task “{name}”"
+// JobsLogBatch says "Proposed the task “{name}”"
 // in the language of msgs.
 //
 // The page of a task with a goal, the log: the orchestrator proposed a
@@ -39607,22 +39251,6 @@ func (msgs Messages) JobsDiscard() string {
 	return Catalog.Format(msgs.locale, "jobsDiscard", nil)
 }
 
-// JobsLeft says "{count} left"
-// in the language the app shows.
-//
-// A batch task's page: on a phone's card, how many rows are still to run on
-// it.
-func JobsLeft(count int) string { return In(i18n.Locale()).JobsLeft(count) }
-
-// JobsLeft says "{count} left"
-// in the language of msgs.
-//
-// A batch task's page: on a phone's card, how many rows are still to run on
-// it.
-func (msgs Messages) JobsLeft(count int) string {
-	return Catalog.Format(msgs.locale, "jobsLeft", map[string]any{"count": count})
-}
-
 // JobsStopTitle says "Stop “{title}”?"
 // in the language the app shows.
 //
@@ -39655,14 +39283,14 @@ func (msgs Messages) JobsErrState() string {
 	return Catalog.Format(msgs.locale, "jobsErrState", nil)
 }
 
-// JobsErrGone says "That batch task is gone"
+// JobsErrGone says "That task is gone"
 // in the language the app shows.
 //
 // A batch task's page: why a button did nothing: the batch task was
 // deleted.
 func JobsErrGone() string { return In(i18n.Locale()).JobsErrGone() }
 
-// JobsErrGone says "That batch task is gone"
+// JobsErrGone says "That task is gone"
 // in the language of msgs.
 //
 // A batch task's page: why a button did nothing: the batch task was
@@ -39685,14 +39313,14 @@ func (msgs Messages) JobsErrRows() string {
 	return Catalog.Format(msgs.locale, "jobsErrRows", nil)
 }
 
-// JobsErrDatasetChanged says "The dataset changed after the batch task started"
+// JobsErrDatasetChanged says "The dataset changed after the task started"
 // in the language the app shows.
 //
 // A batch task's page: why Resume could not authorize it again: its secret
 // cells belong to the dataset as it was.
 func JobsErrDatasetChanged() string { return In(i18n.Locale()).JobsErrDatasetChanged() }
 
-// JobsErrDatasetChanged says "The dataset changed after the batch task started"
+// JobsErrDatasetChanged says "The dataset changed after the task started"
 // in the language of msgs.
 //
 // A batch task's page: why Resume could not authorize it again: its secret
@@ -39701,14 +39329,14 @@ func (msgs Messages) JobsErrDatasetChanged() string {
 	return Catalog.Format(msgs.locale, "jobsErrDatasetChanged", nil)
 }
 
-// JobsCallPause says "pause the batch task"
+// JobsCallPause says "pause the task"
 // in the language the app shows.
 //
 // The action in "Couldn't {action}: {error}" when Pause of a batch task
 // fails.
 func JobsCallPause() string { return In(i18n.Locale()).JobsCallPause() }
 
-// JobsCallPause says "pause the batch task"
+// JobsCallPause says "pause the task"
 // in the language of msgs.
 //
 // The action in "Couldn't {action}: {error}" when Pause of a batch task
@@ -39717,14 +39345,14 @@ func (msgs Messages) JobsCallPause() string {
 	return Catalog.Format(msgs.locale, "jobsCallPause", nil)
 }
 
-// JobsCallResume says "resume the batch task"
+// JobsCallResume says "resume the task"
 // in the language the app shows.
 //
 // The action in "Couldn't {action}: {error}" when Resume of a batch task
 // fails.
 func JobsCallResume() string { return In(i18n.Locale()).JobsCallResume() }
 
-// JobsCallResume says "resume the batch task"
+// JobsCallResume says "resume the task"
 // in the language of msgs.
 //
 // The action in "Couldn't {action}: {error}" when Resume of a batch task
@@ -39733,14 +39361,14 @@ func (msgs Messages) JobsCallResume() string {
 	return Catalog.Format(msgs.locale, "jobsCallResume", nil)
 }
 
-// JobsCallStart says "start the batch task"
+// JobsCallStart says "start the task"
 // in the language the app shows.
 //
 // The action in "Couldn't {action}: {error}" when Start of a batch task an
 // orchestrator proposed fails.
 func JobsCallStart() string { return In(i18n.Locale()).JobsCallStart() }
 
-// JobsCallStart says "start the batch task"
+// JobsCallStart says "start the task"
 // in the language of msgs.
 //
 // The action in "Couldn't {action}: {error}" when Start of a batch task an
@@ -39749,14 +39377,14 @@ func (msgs Messages) JobsCallStart() string {
 	return Catalog.Format(msgs.locale, "jobsCallStart", nil)
 }
 
-// JobsCallStop says "stop the batch task"
+// JobsCallStop says "stop the task"
 // in the language the app shows.
 //
 // The action in "Couldn't {action}: {error}" when Stop of a batch task
 // fails.
 func JobsCallStop() string { return In(i18n.Locale()).JobsCallStop() }
 
-// JobsCallStop says "stop the batch task"
+// JobsCallStop says "stop the task"
 // in the language of msgs.
 //
 // The action in "Couldn't {action}: {error}" when Stop of a batch task
@@ -39779,14 +39407,14 @@ func (msgs Messages) JobsCallRetry() string {
 	return Catalog.Format(msgs.locale, "jobsCallRetry", nil)
 }
 
-// JobsCallDelete says "delete the batch task"
+// JobsCallDelete says "delete the task"
 // in the language the app shows.
 //
 // The action in "Couldn't {action}: {error}" when Delete of a batch task
 // fails.
 func JobsCallDelete() string { return In(i18n.Locale()).JobsCallDelete() }
 
-// JobsCallDelete says "delete the batch task"
+// JobsCallDelete says "delete the task"
 // in the language of msgs.
 //
 // The action in "Couldn't {action}: {error}" when Delete of a batch task
@@ -39798,15 +39426,15 @@ func (msgs Messages) JobsCallDelete() string {
 // JobsInstall says "Install"
 // in the language the app shows.
 //
-// New batch task, Phones card: the label of the app file that goes on each
-// phone before its first row.
+// Send task, Phones card: the label of the app file that goes on each phone
+// before its first row.
 func JobsInstall() string { return In(i18n.Locale()).JobsInstall() }
 
 // JobsInstall says "Install"
 // in the language of msgs.
 //
-// New batch task, Phones card: the label of the app file that goes on each
-// phone before its first row.
+// Send task, Phones card: the label of the app file that goes on each phone
+// before its first row.
 func (msgs Messages) JobsInstall() string {
 	return Catalog.Format(msgs.locale, "jobsInstall", nil)
 }
@@ -39814,15 +39442,15 @@ func (msgs Messages) JobsInstall() string {
 // JobsInstallChoose says "Choose .apk…"
 // in the language the app shows.
 //
-// New batch task, Phones card: the button that opens the file dialog for
-// the app file to install on each phone.
+// Send task, Phones card: the button that opens the file dialog for the app
+// file to install on each phone.
 func JobsInstallChoose() string { return In(i18n.Locale()).JobsInstallChoose() }
 
 // JobsInstallChoose says "Choose .apk…"
 // in the language of msgs.
 //
-// New batch task, Phones card: the button that opens the file dialog for
-// the app file to install on each phone.
+// Send task, Phones card: the button that opens the file dialog for the app
+// file to install on each phone.
 func (msgs Messages) JobsInstallChoose() string {
 	return Catalog.Format(msgs.locale, "jobsInstallChoose", nil)
 }
@@ -39844,15 +39472,13 @@ func (msgs Messages) JobsInstallTitle() string {
 // JobsInstallRemove says "Don't install"
 // in the language the app shows.
 //
-// New batch task, Phones card: the button that takes the chosen app file
-// away.
+// Send task, Phones card: the button that takes the chosen app file away.
 func JobsInstallRemove() string { return In(i18n.Locale()).JobsInstallRemove() }
 
 // JobsInstallRemove says "Don't install"
 // in the language of msgs.
 //
-// New batch task, Phones card: the button that takes the chosen app file
-// away.
+// Send task, Phones card: the button that takes the chosen app file away.
 func (msgs Messages) JobsInstallRemove() string {
 	return Catalog.Format(msgs.locale, "jobsInstallRemove", nil)
 }
@@ -39860,15 +39486,15 @@ func (msgs Messages) JobsInstallRemove() string {
 // JobsClearAfter says "Clear after each row"
 // in the language the app shows.
 //
-// New batch task, Phones card: a switch. Its data is the data of the app
-// that Install puts on the phone.
+// Send task, Phones card: a switch. Its data is the data of the app that
+// Install puts on the phone.
 func JobsClearAfter() string { return In(i18n.Locale()).JobsClearAfter() }
 
 // JobsClearAfter says "Clear after each row"
 // in the language of msgs.
 //
-// New batch task, Phones card: a switch. Its data is the data of the app
-// that Install puts on the phone.
+// Send task, Phones card: a switch. Its data is the data of the app that
+// Install puts on the phone.
 func (msgs Messages) JobsClearAfter() string {
 	return Catalog.Format(msgs.locale, "jobsClearAfter", nil)
 }
@@ -39876,15 +39502,15 @@ func (msgs Messages) JobsClearAfter() string {
 // JobsErrNotAPK says "That is not one .apk file"
 // in the language the app shows.
 //
-// New batch task: under the Phones card, when the file chosen under Install
-// is no single .apk.
+// Send task: under the Phones card, when the file chosen under Install is
+// no single .apk.
 func JobsErrNotAPK() string { return In(i18n.Locale()).JobsErrNotAPK() }
 
 // JobsErrNotAPK says "That is not one .apk file"
 // in the language of msgs.
 //
-// New batch task: under the Phones card, when the file chosen under Install
-// is no single .apk.
+// Send task: under the Phones card, when the file chosen under Install is
+// no single .apk.
 func (msgs Messages) JobsErrNotAPK() string {
 	return Catalog.Format(msgs.locale, "jobsErrNotAPK", nil)
 }
@@ -39892,15 +39518,15 @@ func (msgs Messages) JobsErrNotAPK() string {
 // JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
 // in the language the app shows.
 //
-// New batch task: under the Ask Automan card, when the steps use a secret
-// column and the batch task names no app.
+// Send task: under the Ask Automan card, when the steps use a secret column
+// and the batch task names no app.
 func JobsErrNoGrantApps() string { return In(i18n.Locale()).JobsErrNoGrantApps() }
 
 // JobsErrNoGrantApps says "Choose the apps the secrets are typed in"
 // in the language of msgs.
 //
-// New batch task: under the Ask Automan card, when the steps use a secret
-// column and the batch task names no app.
+// Send task: under the Ask Automan card, when the steps use a secret column
+// and the batch task names no app.
 func (msgs Messages) JobsErrNoGrantApps() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoGrantApps", nil)
 }
@@ -39908,15 +39534,15 @@ func (msgs Messages) JobsErrNoGrantApps() string {
 // JobsGrantTitle says "Authorization"
 // in the language the app shows.
 //
-// New batch task, the card beside the form: the title of what the person
-// allows the batch task to do without asking again.
+// Send task, the card beside the form: the title of what the person allows
+// the batch task to do without asking again.
 func JobsGrantTitle() string { return In(i18n.Locale()).JobsGrantTitle() }
 
 // JobsGrantTitle says "Authorization"
 // in the language of msgs.
 //
-// New batch task, the card beside the form: the title of what the person
-// allows the batch task to do without asking again.
+// Send task, the card beside the form: the title of what the person allows
+// the batch task to do without asking again.
 func (msgs Messages) JobsGrantTitle() string {
 	return Catalog.Format(msgs.locale, "jobsGrantTitle", nil)
 }
@@ -39924,14 +39550,14 @@ func (msgs Messages) JobsGrantTitle() string {
 // JobsGrantInstall says "Install {app}"
 // in the language the app shows.
 //
-// New batch task, the authorization card: a line. app is the app and its
+// Send task, the authorization card: a line. app is the app and its
 // version.
 func JobsGrantInstall(app string) string { return In(i18n.Locale()).JobsGrantInstall(app) }
 
 // JobsGrantInstall says "Install {app}"
 // in the language of msgs.
 //
-// New batch task, the authorization card: a line. app is the app and its
+// Send task, the authorization card: a line. app is the app and its
 // version.
 func (msgs Messages) JobsGrantInstall(app string) string {
 	return Catalog.Format(msgs.locale, "jobsGrantInstall", map[string]any{"app": app})
@@ -39940,15 +39566,15 @@ func (msgs Messages) JobsGrantInstall(app string) string {
 // JobsGrantPhones says "{count, plural, one {# phone} other {# phones}}"
 // in the language the app shows.
 //
-// New batch task, the authorization card: at the end of the Install line,
-// the phones it goes on.
+// Send task, the authorization card: at the end of the Install line, the
+// phones it goes on.
 func JobsGrantPhones(count int) string { return In(i18n.Locale()).JobsGrantPhones(count) }
 
 // JobsGrantPhones says "{count, plural, one {# phone} other {# phones}}"
 // in the language of msgs.
 //
-// New batch task, the authorization card: at the end of the Install line,
-// the phones it goes on.
+// Send task, the authorization card: at the end of the Install line, the
+// phones it goes on.
 func (msgs Messages) JobsGrantPhones(count int) string {
 	return Catalog.Format(msgs.locale, "jobsGrantPhones", map[string]any{"count": count})
 }
@@ -39956,15 +39582,15 @@ func (msgs Messages) JobsGrantPhones(count int) string {
 // JobsGrantType says "Type secrets in {apps}"
 // in the language the app shows.
 //
-// New batch task, the authorization card: a line. apps are the apps,
-// separated by commas.
+// Send task, the authorization card: a line. apps are the apps, separated
+// by commas.
 func JobsGrantType(apps string) string { return In(i18n.Locale()).JobsGrantType(apps) }
 
 // JobsGrantType says "Type secrets in {apps}"
 // in the language of msgs.
 //
-// New batch task, the authorization card: a line. apps are the apps,
-// separated by commas.
+// Send task, the authorization card: a line. apps are the apps, separated
+// by commas.
 func (msgs Messages) JobsGrantType(apps string) string {
 	return Catalog.Format(msgs.locale, "jobsGrantType", map[string]any{"apps": apps})
 }
@@ -39972,8 +39598,8 @@ func (msgs Messages) JobsGrantType(apps string) string {
 // JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
 // in the language the app shows.
 //
-// New batch task, the authorization card: at the end of the Type secrets
-// line, how many secret values.
+// Send task, the authorization card: at the end of the Type secrets line,
+// how many secret values.
 func JobsGrantCells(columns int, rows int) string {
 	return In(i18n.Locale()).JobsGrantCells(columns, rows)
 }
@@ -39981,8 +39607,8 @@ func JobsGrantCells(columns int, rows int) string {
 // JobsGrantCells says "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}"
 // in the language of msgs.
 //
-// New batch task, the authorization card: at the end of the Type secrets
-// line, how many secret values.
+// Send task, the authorization card: at the end of the Type secrets line,
+// how many secret values.
 func (msgs Messages) JobsGrantCells(columns int, rows int) string {
 	return Catalog.Format(msgs.locale, "jobsGrantCells", map[string]any{"columns": columns, "rows": rows})
 }
@@ -39990,13 +39616,13 @@ func (msgs Messages) JobsGrantCells(columns int, rows int) string {
 // JobsGrantClear says "Clear {app}'s data after each row"
 // in the language the app shows.
 //
-// New batch task, the authorization card: a line.
+// Send task, the authorization card: a line.
 func JobsGrantClear(app string) string { return In(i18n.Locale()).JobsGrantClear(app) }
 
 // JobsGrantClear says "Clear {app}'s data after each row"
 // in the language of msgs.
 //
-// New batch task, the authorization card: a line.
+// Send task, the authorization card: a line.
 func (msgs Messages) JobsGrantClear(app string) string {
 	return Catalog.Format(msgs.locale, "jobsGrantClear", map[string]any{"app": app})
 }
@@ -40004,15 +39630,15 @@ func (msgs Messages) JobsGrantClear(app string) string {
 // JobsGrantAsk says "Payments, messages"
 // in the language the app shows.
 //
-// New batch task, the authorization card: the last line, what the
-// authorization never covers.
+// Send task, the authorization card: the last line, what the authorization
+// never covers.
 func JobsGrantAsk() string { return In(i18n.Locale()).JobsGrantAsk() }
 
 // JobsGrantAsk says "Payments, messages"
 // in the language of msgs.
 //
-// New batch task, the authorization card: the last line, what the
-// authorization never covers.
+// Send task, the authorization card: the last line, what the authorization
+// never covers.
 func (msgs Messages) JobsGrantAsk() string {
 	return Catalog.Format(msgs.locale, "jobsGrantAsk", nil)
 }
@@ -40020,15 +39646,15 @@ func (msgs Messages) JobsGrantAsk() string {
 // JobsGrantAskEvery says "Ask every time"
 // in the language the app shows.
 //
-// New batch task, the authorization card: at the end of the Payments,
-// messages line.
+// Send task, the authorization card: at the end of the Payments, messages
+// line.
 func JobsGrantAskEvery() string { return In(i18n.Locale()).JobsGrantAskEvery() }
 
 // JobsGrantAskEvery says "Ask every time"
 // in the language of msgs.
 //
-// New batch task, the authorization card: at the end of the Payments,
-// messages line.
+// Send task, the authorization card: at the end of the Payments, messages
+// line.
 func (msgs Messages) JobsGrantAskEvery() string {
 	return Catalog.Format(msgs.locale, "jobsGrantAskEvery", nil)
 }
@@ -40036,15 +39662,15 @@ func (msgs Messages) JobsGrantAskEvery() string {
 // JobsGrantUntil says "Until"
 // in the language the app shows.
 //
-// New batch task, the authorization card: the label of when the
-// authorization ends (jobsGrantUntilValue).
+// Send task, the authorization card: the label of when the authorization
+// ends (jobsGrantUntilValue).
 func JobsGrantUntil() string { return In(i18n.Locale()).JobsGrantUntil() }
 
 // JobsGrantUntil says "Until"
 // in the language of msgs.
 //
-// New batch task, the authorization card: the label of when the
-// authorization ends (jobsGrantUntilValue).
+// Send task, the authorization card: the label of when the authorization
+// ends (jobsGrantUntilValue).
 func (msgs Messages) JobsGrantUntil() string {
 	return Catalog.Format(msgs.locale, "jobsGrantUntil", nil)
 }
@@ -40052,15 +39678,15 @@ func (msgs Messages) JobsGrantUntil() string {
 // JobsGrantUntilValue says "End of task · 24 h max"
 // in the language the app shows.
 //
-// New batch task, the authorization card: the value of Until: the
-// authorization ends with the batch task, in 24 hours at most.
+// Send task, the authorization card: the value of Until: the authorization
+// ends with the batch task, in 24 hours at most.
 func JobsGrantUntilValue() string { return In(i18n.Locale()).JobsGrantUntilValue() }
 
 // JobsGrantUntilValue says "End of task · 24 h max"
 // in the language of msgs.
 //
-// New batch task, the authorization card: the value of Until: the
-// authorization ends with the batch task, in 24 hours at most.
+// Send task, the authorization card: the value of Until: the authorization
+// ends with the batch task, in 24 hours at most.
 func (msgs Messages) JobsGrantUntilValue() string {
 	return Catalog.Format(msgs.locale, "jobsGrantUntilValue", nil)
 }
@@ -40102,17 +39728,17 @@ func (msgs Messages) JobsGrantShotsBest() string {
 // JobsAuthorize says "Authorize and start"
 // in the language the app shows.
 //
-// New batch task: the button that starts a batch task that needs the
-// person's authorization (secrets, an app file, clearing data). The system
-// asks for Touch ID or the computer's password.
+// Send task: the button that starts a batch task that needs the person's
+// authorization (secrets, an app file, clearing data). The system asks for
+// Touch ID or the computer's password.
 func JobsAuthorize() string { return In(i18n.Locale()).JobsAuthorize() }
 
 // JobsAuthorize says "Authorize and start"
 // in the language of msgs.
 //
-// New batch task: the button that starts a batch task that needs the
-// person's authorization (secrets, an app file, clearing data). The system
-// asks for Touch ID or the computer's password.
+// Send task: the button that starts a batch task that needs the person's
+// authorization (secrets, an app file, clearing data). The system asks for
+// Touch ID or the computer's password.
 func (msgs Messages) JobsAuthorize() string {
 	return Catalog.Format(msgs.locale, "jobsAuthorize", nil)
 }
@@ -41589,20 +41215,6 @@ func ThreadOthers(count int) string { return In(i18n.Locale()).ThreadOthers(coun
 // it opens on a row for each.
 func (msgs Messages) ThreadOthers(count int) string {
 	return Catalog.Format(msgs.locale, "threadOthers", map[string]any{"count": count})
-}
-
-// ThreadLatest says "Each phone's latest conversation"
-// in the language the app shows.
-//
-// Right panel on All phones: the heading of the rows, one for each phone.
-func ThreadLatest() string { return In(i18n.Locale()).ThreadLatest() }
-
-// ThreadLatest says "Each phone's latest conversation"
-// in the language of msgs.
-//
-// Right panel on All phones: the heading of the rows, one for each phone.
-func (msgs Messages) ThreadLatest() string {
-	return Catalog.Format(msgs.locale, "threadLatest", nil)
 }
 
 // DockWorking says "{agent} is working"
@@ -43167,6 +42779,26 @@ func (msgs Messages) GwStepModeWithdrawn(mode string) string {
 	return Catalog.Format(msgs.locale, "gwStepModeWithdrawn", map[string]any{"mode": mode})
 }
 
+// GwStepUnwatched says "Nobody watches: “{rule}” denied"
+// in the language the app shows.
+//
+// Second line of a step Automan denied at once, with no approval card,
+// because nobody watches the run (a scheduled or unattended task) and a
+// payment rule asks about it; rule is a rule's name (rulePayments). Shown
+// only in other languages; in English the gateway's own words show.
+func GwStepUnwatched(rule string) string { return In(i18n.Locale()).GwStepUnwatched(rule) }
+
+// GwStepUnwatched says "Nobody watches: “{rule}” denied"
+// in the language of msgs.
+//
+// Second line of a step Automan denied at once, with no approval card,
+// because nobody watches the run (a scheduled or unattended task) and a
+// payment rule asks about it; rule is a rule's name (rulePayments). Shown
+// only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnwatched(rule string) string {
+	return Catalog.Format(msgs.locale, "gwStepUnwatched", map[string]any{"rule": rule})
+}
+
 // ComposerMode says "Permission mode"
 // in the language the app shows.
 //
@@ -43455,4 +43087,3140 @@ func SettingsAgentsFullNote() string { return In(i18n.Locale()).SettingsAgentsFu
 // Automan.
 func (msgs Messages) SettingsAgentsFullNote() string {
 	return Catalog.Format(msgs.locale, "settingsAgentsFullNote", nil)
+}
+
+// DatasetsKindNumber says "Number"
+// in the language the app shows.
+//
+// Datasets: the kind of a column that holds numbers, in the column's
+// header, its menu and the import sheet.
+func DatasetsKindNumber() string { return In(i18n.Locale()).DatasetsKindNumber() }
+
+// DatasetsKindNumber says "Number"
+// in the language of msgs.
+//
+// Datasets: the kind of a column that holds numbers, in the column's
+// header, its menu and the import sheet.
+func (msgs Messages) DatasetsKindNumber() string {
+	return Catalog.Format(msgs.locale, "datasetsKindNumber", nil)
+}
+
+// DatasetsKindBool says "Yes/no"
+// in the language the app shows.
+//
+// Datasets: the kind of a column that holds yes or no, in the column's
+// header, its menu and the import sheet.
+func DatasetsKindBool() string { return In(i18n.Locale()).DatasetsKindBool() }
+
+// DatasetsKindBool says "Yes/no"
+// in the language of msgs.
+//
+// Datasets: the kind of a column that holds yes or no, in the column's
+// header, its menu and the import sheet.
+func (msgs Messages) DatasetsKindBool() string {
+	return Catalog.Format(msgs.locale, "datasetsKindBool", nil)
+}
+
+// DatasetsKindImage says "Image"
+// in the language the app shows.
+//
+// Datasets: the kind of a column that holds a picture file, in the column's
+// header, its menu and the import sheet.
+func DatasetsKindImage() string { return In(i18n.Locale()).DatasetsKindImage() }
+
+// DatasetsKindImage says "Image"
+// in the language of msgs.
+//
+// Datasets: the kind of a column that holds a picture file, in the column's
+// header, its menu and the import sheet.
+func (msgs Messages) DatasetsKindImage() string {
+	return Catalog.Format(msgs.locale, "datasetsKindImage", nil)
+}
+
+// DatasetsErrCellValue says "Row {row} of “{column}” is not {kind}"
+// in the language the app shows.
+//
+// Datasets: in red when a cell does not fit the kind of its column, as when
+// a column of words is made a number column. kind is datasetsKindNumber and
+// the like.
+func DatasetsErrCellValue(row int, column string, kind string) string {
+	return In(i18n.Locale()).DatasetsErrCellValue(row, column, kind)
+}
+
+// DatasetsErrCellValue says "Row {row} of “{column}” is not {kind}"
+// in the language of msgs.
+//
+// Datasets: in red when a cell does not fit the kind of its column, as when
+// a column of words is made a number column. kind is datasetsKindNumber and
+// the like.
+func (msgs Messages) DatasetsErrCellValue(row int, column string, kind string) string {
+	return Catalog.Format(msgs.locale, "datasetsErrCellValue", map[string]any{"row": row, "column": column, "kind": kind})
+}
+
+// DatasetsErrCellFits says "A cell doesn't fit its column's kind"
+// in the language the app shows.
+//
+// Datasets: in red when a cell does not fit the kind of its column.
+func DatasetsErrCellFits() string { return In(i18n.Locale()).DatasetsErrCellFits() }
+
+// DatasetsErrCellFits says "A cell doesn't fit its column's kind"
+// in the language of msgs.
+//
+// Datasets: in red when a cell does not fit the kind of its column.
+func (msgs Messages) DatasetsErrCellFits() string {
+	return Catalog.Format(msgs.locale, "datasetsErrCellFits", nil)
+}
+
+// DatasetsErrKey says "Choose a key column both tables have, not a secret one"
+// in the language the app shows.
+//
+// Datasets, the import sheet: in red when the column that matches rows is
+// missing from one table or is secret.
+func DatasetsErrKey() string { return In(i18n.Locale()).DatasetsErrKey() }
+
+// DatasetsErrKey says "Choose a key column both tables have, not a secret one"
+// in the language of msgs.
+//
+// Datasets, the import sheet: in red when the column that matches rows is
+// missing from one table or is secret.
+func (msgs Messages) DatasetsErrKey() string {
+	return Catalog.Format(msgs.locale, "datasetsErrKey", nil)
+}
+
+// DatasetsErrNoUndo says "Nothing to undo"
+// in the language the app shows.
+//
+// Datasets and a task's results: in red when Undo of a write-back finds
+// nothing to undo, because the dataset was edited since.
+func DatasetsErrNoUndo() string { return In(i18n.Locale()).DatasetsErrNoUndo() }
+
+// DatasetsErrNoUndo says "Nothing to undo"
+// in the language of msgs.
+//
+// Datasets and a task's results: in red when Undo of a write-back finds
+// nothing to undo, because the dataset was edited since.
+func (msgs Messages) DatasetsErrNoUndo() string {
+	return Catalog.Format(msgs.locale, "datasetsErrNoUndo", nil)
+}
+
+// JobsErrSource says "The task's data can't be used for that"
+// in the language the app shows.
+//
+// A task: in red when adding rows or writing back is refused because the
+// task's data is not a table or dataset.
+func JobsErrSource() string { return In(i18n.Locale()).JobsErrSource() }
+
+// JobsErrSource says "The task's data can't be used for that"
+// in the language of msgs.
+//
+// A task: in red when adding rows or writing back is refused because the
+// task's data is not a table or dataset.
+func (msgs Messages) JobsErrSource() string {
+	return Catalog.Format(msgs.locale, "jobsErrSource", nil)
+}
+
+// JobsErrNoSource says "Choose the data"
+// in the language the app shows.
+//
+// Send task: in red when a task split by data has no data.
+func JobsErrNoSource() string { return In(i18n.Locale()).JobsErrNoSource() }
+
+// JobsErrNoSource says "Choose the data"
+// in the language of msgs.
+//
+// Send task: in red when a task split by data has no data.
+func (msgs Messages) JobsErrNoSource() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoSource", nil)
+}
+
+// JobsErrPhoneColumn says "Choose the column that names the phones"
+// in the language the app shows.
+//
+// Send task: in red when rows go to the phone a column names and no such
+// column is chosen.
+func JobsErrPhoneColumn() string { return In(i18n.Locale()).JobsErrPhoneColumn() }
+
+// JobsErrPhoneColumn says "Choose the column that names the phones"
+// in the language of msgs.
+//
+// Send task: in red when rows go to the phone a column names and no such
+// column is chosen.
+func (msgs Messages) JobsErrPhoneColumn() string {
+	return Catalog.Format(msgs.locale, "jobsErrPhoneColumn", nil)
+}
+
+// JobsErrNoGroups says "Groups of phones aren't available here"
+// in the language the app shows.
+//
+// Send task: in red when a group of phones is the target and Automan keeps
+// no groups here.
+func JobsErrNoGroups() string { return In(i18n.Locale()).JobsErrNoGroups() }
+
+// JobsErrNoGroups says "Groups of phones aren't available here"
+// in the language of msgs.
+//
+// Send task: in red when a group of phones is the target and Automan keeps
+// no groups here.
+func (msgs Messages) JobsErrNoGroups() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoGroups", nil)
+}
+
+// JobsErrTooManyOutputs says "At most {count} fields"
+// in the language the app shows.
+//
+// Send task: in red under the output fields when there are too many.
+func JobsErrTooManyOutputs(count int) string { return In(i18n.Locale()).JobsErrTooManyOutputs(count) }
+
+// JobsErrTooManyOutputs says "At most {count} fields"
+// in the language of msgs.
+//
+// Send task: in red under the output fields when there are too many.
+func (msgs Messages) JobsErrTooManyOutputs(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrTooManyOutputs", map[string]any{"count": count})
+}
+
+// JobsErrOutputName says "A field's name has 1 to {count} characters, no braces, and is used once"
+// in the language the app shows.
+//
+// Send task: in red under the output fields when a name is empty, too long,
+// has braces or is used twice.
+func JobsErrOutputName(count int) string { return In(i18n.Locale()).JobsErrOutputName(count) }
+
+// JobsErrOutputName says "A field's name has 1 to {count} characters, no braces, and is used once"
+// in the language of msgs.
+//
+// Send task: in red under the output fields when a name is empty, too long,
+// has braces or is used twice.
+func (msgs Messages) JobsErrOutputName(count int) string {
+	return Catalog.Format(msgs.locale, "jobsErrOutputName", map[string]any{"count": count})
+}
+
+// JobsErrOutputTaken says "The data has a column named “{name}”"
+// in the language the app shows.
+//
+// Send task: in red under the output fields when a field is named like a
+// column of the data.
+func JobsErrOutputTaken(name string) string { return In(i18n.Locale()).JobsErrOutputTaken(name) }
+
+// JobsErrOutputTaken says "The data has a column named “{name}”"
+// in the language of msgs.
+//
+// Send task: in red under the output fields when a field is named like a
+// column of the data.
+func (msgs Messages) JobsErrOutputTaken(name string) string {
+	return Catalog.Format(msgs.locale, "jobsErrOutputTaken", map[string]any{"name": name})
+}
+
+// JobsErrOutputType says "A field is text, number, yes/no or image"
+// in the language the app shows.
+//
+// Send task: in red under the output fields when a field has no type.
+func JobsErrOutputType() string { return In(i18n.Locale()).JobsErrOutputType() }
+
+// JobsErrOutputType says "A field is text, number, yes/no or image"
+// in the language of msgs.
+//
+// Send task: in red under the output fields when a field has no type.
+func (msgs Messages) JobsErrOutputType() string {
+	return Catalog.Format(msgs.locale, "jobsErrOutputType", nil)
+}
+
+// JobsErrWait says "Wait 1 minute to 24 hours"
+// in the language the app shows.
+//
+// The schedule of a template: in red when the time a row waits for the
+// person is out of range.
+func JobsErrWait() string { return In(i18n.Locale()).JobsErrWait() }
+
+// JobsErrWait says "Wait 1 minute to 24 hours"
+// in the language of msgs.
+//
+// The schedule of a template: in red when the time a row waits for the
+// person is out of range.
+func (msgs Messages) JobsErrWait() string {
+	return Catalog.Format(msgs.locale, "jobsErrWait", nil)
+}
+
+// JobsErrNotSchedulable says "A task with secret columns or an install can't run on a schedule"
+// in the language the app shows.
+//
+// The schedule of a template: in red when the template's task needs the
+// person's authorization.
+func JobsErrNotSchedulable() string { return In(i18n.Locale()).JobsErrNotSchedulable() }
+
+// JobsErrNotSchedulable says "A task with secret columns or an install can't run on a schedule"
+// in the language of msgs.
+//
+// The schedule of a template: in red when the template's task needs the
+// person's authorization.
+func (msgs Messages) JobsErrNotSchedulable() string {
+	return Catalog.Format(msgs.locale, "jobsErrNotSchedulable", nil)
+}
+
+// JobsErrNotInJob says "That phone isn't in this task"
+// in the language the app shows.
+//
+// A task's page: in red when Rejoin or Remove finds the phone not in the
+// task.
+func JobsErrNotInJob() string { return In(i18n.Locale()).JobsErrNotInJob() }
+
+// JobsErrNotInJob says "That phone isn't in this task"
+// in the language of msgs.
+//
+// A task's page: in red when Rejoin or Remove finds the phone not in the
+// task.
+func (msgs Messages) JobsErrNotInJob() string {
+	return Catalog.Format(msgs.locale, "jobsErrNotInJob", nil)
+}
+
+// JobsErrProposal says "Each part of the plan needs words and a phone of the task"
+// in the language the app shows.
+//
+// A planned task's plan: in red when an edit of the plan leaves a part
+// without words or phones.
+func JobsErrProposal() string { return In(i18n.Locale()).JobsErrProposal() }
+
+// JobsErrProposal says "Each part of the plan needs words and a phone of the task"
+// in the language of msgs.
+//
+// A planned task's plan: in red when an edit of the plan leaves a part
+// without words or phones.
+func (msgs Messages) JobsErrProposal() string {
+	return Catalog.Format(msgs.locale, "jobsErrProposal", nil)
+}
+
+// JobsErrColumnTaken says "The dataset has columns of its own: {columns}"
+// in the language the app shows.
+//
+// A task's results: in red when writing back would overwrite columns the
+// person made; Replace writes over all of them.
+func JobsErrColumnTaken(columns string) string { return In(i18n.Locale()).JobsErrColumnTaken(columns) }
+
+// JobsErrColumnTaken says "The dataset has columns of its own: {columns}"
+// in the language of msgs.
+//
+// A task's results: in red when writing back would overwrite columns the
+// person made; Replace writes over all of them.
+func (msgs Messages) JobsErrColumnTaken(columns string) string {
+	return Catalog.Format(msgs.locale, "jobsErrColumnTaken", map[string]any{"columns": columns})
+}
+
+// JobsErrDatasetInUse says "“{title}” runs over this dataset"
+// in the language the app shows.
+//
+// A task's results and Datasets: in red when writing back or undoing is
+// refused while another task uses the dataset; title is that task's.
+func JobsErrDatasetInUse(title string) string { return In(i18n.Locale()).JobsErrDatasetInUse(title) }
+
+// JobsErrDatasetInUse says "“{title}” runs over this dataset"
+// in the language of msgs.
+//
+// A task's results and Datasets: in red when writing back or undoing is
+// refused while another task uses the dataset; title is that task's.
+func (msgs Messages) JobsErrDatasetInUse(title string) string {
+	return Catalog.Format(msgs.locale, "jobsErrDatasetInUse", map[string]any{"title": title})
+}
+
+// GroupsErrName says "A group's name has 1 to {count} characters"
+// in the language the app shows.
+//
+// A group of phones: in red when its name is empty or too long.
+func GroupsErrName(count int) string { return In(i18n.Locale()).GroupsErrName(count) }
+
+// GroupsErrName says "A group's name has 1 to {count} characters"
+// in the language of msgs.
+//
+// A group of phones: in red when its name is empty or too long.
+func (msgs Messages) GroupsErrName(count int) string {
+	return Catalog.Format(msgs.locale, "groupsErrName", map[string]any{"count": count})
+}
+
+// GroupsErrTaken says "Another group has that name"
+// in the language the app shows.
+//
+// A group of phones: in red when its name is taken.
+func GroupsErrTaken() string { return In(i18n.Locale()).GroupsErrTaken() }
+
+// GroupsErrTaken says "Another group has that name"
+// in the language of msgs.
+//
+// A group of phones: in red when its name is taken.
+func (msgs Messages) GroupsErrTaken() string {
+	return Catalog.Format(msgs.locale, "groupsErrTaken", nil)
+}
+
+// GroupsErrFull says "At most {count} groups"
+// in the language the app shows.
+//
+// A group of phones: in red when there are too many groups.
+func GroupsErrFull(count int) string { return In(i18n.Locale()).GroupsErrFull(count) }
+
+// GroupsErrFull says "At most {count} groups"
+// in the language of msgs.
+//
+// A group of phones: in red when there are too many groups.
+func (msgs Messages) GroupsErrFull(count int) string {
+	return Catalog.Format(msgs.locale, "groupsErrFull", map[string]any{"count": count})
+}
+
+// GroupsErrGone says "That group is gone"
+// in the language the app shows.
+//
+// A group of phones: in red when the group was deleted meanwhile.
+func GroupsErrGone() string { return In(i18n.Locale()).GroupsErrGone() }
+
+// GroupsErrGone says "That group is gone"
+// in the language of msgs.
+//
+// A group of phones: in red when the group was deleted meanwhile.
+func (msgs Messages) GroupsErrGone() string {
+	return Catalog.Format(msgs.locale, "groupsErrGone", nil)
+}
+
+// GroupsErrTag says "A tag has 1 to {count} characters"
+// in the language the app shows.
+//
+// A phone's tags: in red when a tag is empty or too long.
+func GroupsErrTag(count int) string { return In(i18n.Locale()).GroupsErrTag(count) }
+
+// GroupsErrTag says "A tag has 1 to {count} characters"
+// in the language of msgs.
+//
+// A phone's tags: in red when a tag is empty or too long.
+func (msgs Messages) GroupsErrTag(count int) string {
+	return Catalog.Format(msgs.locale, "groupsErrTag", map[string]any{"count": count})
+}
+
+// GroupsErrTooManyTags says "At most {count} tags on a phone"
+// in the language the app shows.
+//
+// A phone's tags: in red when the phone has too many tags.
+func GroupsErrTooManyTags(count int) string { return In(i18n.Locale()).GroupsErrTooManyTags(count) }
+
+// GroupsErrTooManyTags says "At most {count} tags on a phone"
+// in the language of msgs.
+//
+// A phone's tags: in red when the phone has too many tags.
+func (msgs Messages) GroupsErrTooManyTags(count int) string {
+	return Catalog.Format(msgs.locale, "groupsErrTooManyTags", map[string]any{"count": count})
+}
+
+// GroupsErrNoHistory says "Automan keeps no groups here"
+// in the language the app shows.
+//
+// Groups and tags of phones: in red when Automan has no history store to
+// keep them in.
+func GroupsErrNoHistory() string { return In(i18n.Locale()).GroupsErrNoHistory() }
+
+// GroupsErrNoHistory says "Automan keeps no groups here"
+// in the language of msgs.
+//
+// Groups and tags of phones: in red when Automan has no history store to
+// keep them in.
+func (msgs Messages) GroupsErrNoHistory() string {
+	return Catalog.Format(msgs.locale, "groupsErrNoHistory", nil)
+}
+
+// JobsStateWaiting says "Waiting for phone"
+// in the language the app shows.
+//
+// A task's row: its phone works for another task first.
+func JobsStateWaiting() string { return In(i18n.Locale()).JobsStateWaiting() }
+
+// JobsStateWaiting says "Waiting for phone"
+// in the language of msgs.
+//
+// A task's row: its phone works for another task first.
+func (msgs Messages) JobsStateWaiting() string {
+	return Catalog.Format(msgs.locale, "jobsStateWaiting", nil)
+}
+
+// JobsStateHeld says "Held"
+// in the language the app shows.
+//
+// A task's row: held off the phone until the person allows or denies what
+// it asked.
+func JobsStateHeld() string { return In(i18n.Locale()).JobsStateHeld() }
+
+// JobsStateHeld says "Held"
+// in the language of msgs.
+//
+// A task's row: held off the phone until the person allows or denies what
+// it asked.
+func (msgs Messages) JobsStateHeld() string {
+	return Catalog.Format(msgs.locale, "jobsStateHeld", nil)
+}
+
+// JobsStateReview says "Review"
+// in the language the app shows.
+//
+// A task's row: done, with a value the model was unsure of, waiting for the
+// person to accept it.
+func JobsStateReview() string { return In(i18n.Locale()).JobsStateReview() }
+
+// JobsStateReview says "Review"
+// in the language of msgs.
+//
+// A task's row: done, with a value the model was unsure of, waiting for the
+// person to accept it.
+func (msgs Messages) JobsStateReview() string {
+	return Catalog.Format(msgs.locale, "jobsStateReview", nil)
+}
+
+// JobsStateUnattended says "Unattended"
+// in the language the app shows.
+//
+// A task's row: held, and nobody answered in time.
+func JobsStateUnattended() string { return In(i18n.Locale()).JobsStateUnattended() }
+
+// JobsStateUnattended says "Unattended"
+// in the language of msgs.
+//
+// A task's row: held, and nobody answered in time.
+func (msgs Messages) JobsStateUnattended() string {
+	return Catalog.Format(msgs.locale, "jobsStateUnattended", nil)
+}
+
+// JobsViewScreens says "Screens"
+// in the language the app shows.
+//
+// A running task's page: the switch that shows its phones' live screens.
+func JobsViewScreens() string { return In(i18n.Locale()).JobsViewScreens() }
+
+// JobsViewScreens says "Screens"
+// in the language of msgs.
+//
+// A running task's page: the switch that shows its phones' live screens.
+func (msgs Messages) JobsViewScreens() string {
+	return Catalog.Format(msgs.locale, "jobsViewScreens", nil)
+}
+
+// JobsViewTable says "Table"
+// in the language the app shows.
+//
+// A running task's page: the switch that shows its rows as a table.
+func JobsViewTable() string { return In(i18n.Locale()).JobsViewTable() }
+
+// JobsViewTable says "Table"
+// in the language of msgs.
+//
+// A running task's page: the switch that shows its rows as a table.
+func (msgs Messages) JobsViewTable() string {
+	return Catalog.Format(msgs.locale, "jobsViewTable", nil)
+}
+
+// JobsVersion says "v{version}"
+// in the language the app shows.
+//
+// A task: the version of its instruction, in the header and the rows'
+// table.
+func JobsVersion(version int) string { return In(i18n.Locale()).JobsVersion(version) }
+
+// JobsVersion says "v{version}"
+// in the language of msgs.
+//
+// A task: the version of its instruction, in the header and the rows'
+// table.
+func (msgs Messages) JobsVersion(version int) string {
+	return Catalog.Format(msgs.locale, "jobsVersion", map[string]any{"version": version})
+}
+
+// JobsColVersion says "Version"
+// in the language the app shows.
+//
+// A task's rows: the column with the version of the instruction a row ran
+// on.
+func JobsColVersion() string { return In(i18n.Locale()).JobsColVersion() }
+
+// JobsColVersion says "Version"
+// in the language of msgs.
+//
+// A task's rows: the column with the version of the instruction a row ran
+// on.
+func (msgs Messages) JobsColVersion() string {
+	return Catalog.Format(msgs.locale, "jobsColVersion", nil)
+}
+
+// JobsEditInstruction says "Edit instruction"
+// in the language the app shows.
+//
+// A task's page: the button and sheet that give the task a new version of
+// its instruction.
+func JobsEditInstruction() string { return In(i18n.Locale()).JobsEditInstruction() }
+
+// JobsEditInstruction says "Edit instruction"
+// in the language of msgs.
+//
+// A task's page: the button and sheet that give the task a new version of
+// its instruction.
+func (msgs Messages) JobsEditInstruction() string {
+	return Catalog.Format(msgs.locale, "jobsEditInstruction", nil)
+}
+
+// JobsEditCounts says "Ended {ended} · Running {running} · Not started {left}"
+// in the language the app shows.
+//
+// Edit instruction: how many of the task's rows ended, run and have not
+// started.
+func JobsEditCounts(ended int, running int, left int) string {
+	return In(i18n.Locale()).JobsEditCounts(ended, running, left)
+}
+
+// JobsEditCounts says "Ended {ended} · Running {running} · Not started {left}"
+// in the language of msgs.
+//
+// Edit instruction: how many of the task's rows ended, run and have not
+// started.
+func (msgs Messages) JobsEditCounts(ended int, running int, left int) string {
+	return Catalog.Format(msgs.locale, "jobsEditCounts", map[string]any{"ended": ended, "running": running, "left": left})
+}
+
+// JobsEditLater says "{count, plural, one {Only the # row not started} other {Only the # rows not started}}"
+// in the language the app shows.
+//
+// Edit instruction: the choice (the default) to use the new version only
+// for the rows not started.
+func JobsEditLater(count int) string { return In(i18n.Locale()).JobsEditLater(count) }
+
+// JobsEditLater says "{count, plural, one {Only the # row not started} other {Only the # rows not started}}"
+// in the language of msgs.
+//
+// Edit instruction: the choice (the default) to use the new version only
+// for the rows not started.
+func (msgs Messages) JobsEditLater(count int) string {
+	return Catalog.Format(msgs.locale, "jobsEditLater", map[string]any{"count": count})
+}
+
+// JobsEditRerun says "{count, plural, one {Also run the # ended row again} other {Also run the # ended rows again}}"
+// in the language the app shows.
+//
+// Edit instruction: the choice to run the rows that ended again on the new
+// version.
+func JobsEditRerun(count int) string { return In(i18n.Locale()).JobsEditRerun(count) }
+
+// JobsEditRerun says "{count, plural, one {Also run the # ended row again} other {Also run the # ended rows again}}"
+// in the language of msgs.
+//
+// Edit instruction: the choice to run the rows that ended again on the new
+// version.
+func (msgs Messages) JobsEditRerun(count int) string {
+	return Catalog.Format(msgs.locale, "jobsEditRerun", map[string]any{"count": count})
+}
+
+// JobsEditRerunWarn says "Tasks that post or pay may do it twice"
+// in the language the app shows.
+//
+// Edit instruction: in amber under the choice to run ended rows again.
+func JobsEditRerunWarn() string { return In(i18n.Locale()).JobsEditRerunWarn() }
+
+// JobsEditRerunWarn says "Tasks that post or pay may do it twice"
+// in the language of msgs.
+//
+// Edit instruction: in amber under the choice to run ended rows again.
+func (msgs Messages) JobsEditRerunWarn() string {
+	return Catalog.Format(msgs.locale, "jobsEditRerunWarn", nil)
+}
+
+// JobsEditRunning says "{count, plural, one {# running row: v{version}} other {# running rows: v{version}}}"
+// in the language the app shows.
+//
+// Edit instruction: the rows that run keep the version they started on.
+func JobsEditRunning(count int, version int) string {
+	return In(i18n.Locale()).JobsEditRunning(count, version)
+}
+
+// JobsEditRunning says "{count, plural, one {# running row: v{version}} other {# running rows: v{version}}}"
+// in the language of msgs.
+//
+// Edit instruction: the rows that run keep the version they started on.
+func (msgs Messages) JobsEditRunning(count int, version int) string {
+	return Catalog.Format(msgs.locale, "jobsEditRunning", map[string]any{"count": count, "version": version})
+}
+
+// JobsEditSave says "Save as v{version}"
+// in the language the app shows.
+//
+// Edit instruction: the button that saves the new version.
+func JobsEditSave(version int) string { return In(i18n.Locale()).JobsEditSave(version) }
+
+// JobsEditSave says "Save as v{version}"
+// in the language of msgs.
+//
+// Edit instruction: the button that saves the new version.
+func (msgs Messages) JobsEditSave(version int) string {
+	return Catalog.Format(msgs.locale, "jobsEditSave", map[string]any{"version": version})
+}
+
+// JobsAddPhones says "Add phones"
+// in the language the app shows.
+//
+// A running task's page: the menu of phones to add to the task.
+func JobsAddPhones() string { return In(i18n.Locale()).JobsAddPhones() }
+
+// JobsAddPhones says "Add phones"
+// in the language of msgs.
+//
+// A running task's page: the menu of phones to add to the task.
+func (msgs Messages) JobsAddPhones() string {
+	return Catalog.Format(msgs.locale, "jobsAddPhones", nil)
+}
+
+// JobsAddRows says "Add rows"
+// in the language the app shows.
+//
+// A running task's page: the button and sheet that add rows to a task split
+// by data.
+func JobsAddRows() string { return In(i18n.Locale()).JobsAddRows() }
+
+// JobsAddRows says "Add rows"
+// in the language of msgs.
+//
+// A running task's page: the button and sheet that add rows to a task split
+// by data.
+func (msgs Messages) JobsAddRows() string {
+	return Catalog.Format(msgs.locale, "jobsAddRows", nil)
+}
+
+// JobsAddRowsCount says "{count, plural, one {Add # row} other {Add # rows}}"
+// in the language the app shows.
+//
+// Add rows: the button that adds the pasted rows.
+func JobsAddRowsCount(count int) string { return In(i18n.Locale()).JobsAddRowsCount(count) }
+
+// JobsAddRowsCount says "{count, plural, one {Add # row} other {Add # rows}}"
+// in the language of msgs.
+//
+// Add rows: the button that adds the pasted rows.
+func (msgs Messages) JobsAddRowsCount(count int) string {
+	return Catalog.Format(msgs.locale, "jobsAddRowsCount", map[string]any{"count": count})
+}
+
+// JobsRejoin says "Rejoin"
+// in the language the app shows.
+//
+// A task's phone taken out of it: the button that brings it back.
+func JobsRejoin() string { return In(i18n.Locale()).JobsRejoin() }
+
+// JobsRejoin says "Rejoin"
+// in the language of msgs.
+//
+// A task's phone taken out of it: the button that brings it back.
+func (msgs Messages) JobsRejoin() string {
+	return Catalog.Format(msgs.locale, "jobsRejoin", nil)
+}
+
+// JobsRemovePhone says "Remove from task"
+// in the language the app shows.
+//
+// A task's phone: the menu item that takes it out of the task.
+func JobsRemovePhone() string { return In(i18n.Locale()).JobsRemovePhone() }
+
+// JobsRemovePhone says "Remove from task"
+// in the language of msgs.
+//
+// A task's phone: the menu item that takes it out of the task.
+func (msgs Messages) JobsRemovePhone() string {
+	return Catalog.Format(msgs.locale, "jobsRemovePhone", nil)
+}
+
+// JobsRemoved says "Removed"
+// in the language the app shows.
+//
+// A task's phone that was taken out of the task.
+func JobsRemoved() string { return In(i18n.Locale()).JobsRemoved() }
+
+// JobsRemoved says "Removed"
+// in the language of msgs.
+//
+// A task's phone that was taken out of the task.
+func (msgs Messages) JobsRemoved() string {
+	return Catalog.Format(msgs.locale, "jobsRemoved", nil)
+}
+
+// JobsAway says "Away"
+// in the language the app shows.
+//
+// A task's phone that is not connected.
+func JobsAway() string { return In(i18n.Locale()).JobsAway() }
+
+// JobsAway says "Away"
+// in the language of msgs.
+//
+// A task's phone that is not connected.
+func (msgs Messages) JobsAway() string {
+	return Catalog.Format(msgs.locale, "jobsAway", nil)
+}
+
+// JobsIdle says "Idle"
+// in the language the app shows.
+//
+// A task's phone with no row at work.
+func JobsIdle() string { return In(i18n.Locale()).JobsIdle() }
+
+// JobsIdle says "Idle"
+// in the language of msgs.
+//
+// A task's phone with no row at work.
+func (msgs Messages) JobsIdle() string {
+	return Catalog.Format(msgs.locale, "jobsIdle", nil)
+}
+
+// JobsQueuedOn says "+{count} queued"
+// in the language the app shows.
+//
+// A task's phone: how many rows wait for it.
+func JobsQueuedOn(count int) string { return In(i18n.Locale()).JobsQueuedOn(count) }
+
+// JobsQueuedOn says "+{count} queued"
+// in the language of msgs.
+//
+// A task's phone: how many rows wait for it.
+func (msgs Messages) JobsQueuedOn(count int) string {
+	return Catalog.Format(msgs.locale, "jobsQueuedOn", map[string]any{"count": count})
+}
+
+// JobsTrial says "Trial"
+// in the language the app shows.
+//
+// A task that runs one row first: the chip over that row.
+func JobsTrial() string { return In(i18n.Locale()).JobsTrial() }
+
+// JobsTrial says "Trial"
+// in the language of msgs.
+//
+// A task that runs one row first: the chip over that row.
+func (msgs Messages) JobsTrial() string {
+	return Catalog.Format(msgs.locale, "jobsTrial", nil)
+}
+
+// JobsContinue says "{count, plural, one {Run the other row} other {Run the other # rows}}"
+// in the language the app shows.
+//
+// A trial: the button that runs the task's other rows.
+func JobsContinue(count int) string { return In(i18n.Locale()).JobsContinue(count) }
+
+// JobsContinue says "{count, plural, one {Run the other row} other {Run the other # rows}}"
+// in the language of msgs.
+//
+// A trial: the button that runs the task's other rows.
+func (msgs Messages) JobsContinue(count int) string {
+	return Catalog.Format(msgs.locale, "jobsContinue", map[string]any{"count": count})
+}
+
+// JobsInputs says "Inputs"
+// in the language the app shows.
+//
+// A row's drawer: the row's cells of the data.
+func JobsInputs() string { return In(i18n.Locale()).JobsInputs() }
+
+// JobsInputs says "Inputs"
+// in the language of msgs.
+//
+// A row's drawer: the row's cells of the data.
+func (msgs Messages) JobsInputs() string {
+	return Catalog.Format(msgs.locale, "jobsInputs", nil)
+}
+
+// JobsOutputs says "Brought back"
+// in the language the app shows.
+//
+// A row's drawer: the values the row brought back.
+func JobsOutputs() string { return In(i18n.Locale()).JobsOutputs() }
+
+// JobsOutputs says "Brought back"
+// in the language of msgs.
+//
+// A row's drawer: the values the row brought back.
+func (msgs Messages) JobsOutputs() string {
+	return Catalog.Format(msgs.locale, "jobsOutputs", nil)
+}
+
+// JobsDrawerSteps says "Steps"
+// in the language the app shows.
+//
+// A row's drawer: the steps of its task.
+func JobsDrawerSteps() string { return In(i18n.Locale()).JobsDrawerSteps() }
+
+// JobsDrawerSteps says "Steps"
+// in the language of msgs.
+//
+// A row's drawer: the steps of its task.
+func (msgs Messages) JobsDrawerSteps() string {
+	return Catalog.Format(msgs.locale, "jobsDrawerSteps", nil)
+}
+
+// JobsAccept says "Accept"
+// in the language the app shows.
+//
+// A row in review: the button that accepts its values.
+func JobsAccept() string { return In(i18n.Locale()).JobsAccept() }
+
+// JobsAccept says "Accept"
+// in the language of msgs.
+//
+// A row in review: the button that accepts its values.
+func (msgs Messages) JobsAccept() string {
+	return Catalog.Format(msgs.locale, "jobsAccept", nil)
+}
+
+// JobsHeldLeft says "{duration} left"
+// in the language the app shows.
+//
+// A held row: the time left to answer.
+func JobsHeldLeft(duration string) string { return In(i18n.Locale()).JobsHeldLeft(duration) }
+
+// JobsHeldLeft says "{duration} left"
+// in the language of msgs.
+//
+// A held row: the time left to answer.
+func (msgs Messages) JobsHeldLeft(duration string) string {
+	return Catalog.Format(msgs.locale, "jobsHeldLeft", map[string]any{"duration": duration})
+}
+
+// JobsRowNamed says "#{number} {name}"
+// in the language the app shows.
+//
+// A task's row: its number and its name.
+func JobsRowNamed(number int, name string) string {
+	return In(i18n.Locale()).JobsRowNamed(number, name)
+}
+
+// JobsRowNamed says "#{number} {name}"
+// in the language of msgs.
+//
+// A task's row: its number and its name.
+func (msgs Messages) JobsRowNamed(number int, name string) string {
+	return Catalog.Format(msgs.locale, "jobsRowNamed", map[string]any{"number": number, "name": name})
+}
+
+// JobsUnsureFields says "Unsure: {fields}"
+// in the language the app shows.
+//
+// A row in review: the fields the model was unsure of.
+func JobsUnsureFields(fields string) string { return In(i18n.Locale()).JobsUnsureFields(fields) }
+
+// JobsUnsureFields says "Unsure: {fields}"
+// in the language of msgs.
+//
+// A row in review: the fields the model was unsure of.
+func (msgs Messages) JobsUnsureFields(fields string) string {
+	return Catalog.Format(msgs.locale, "jobsUnsureFields", map[string]any{"fields": fields})
+}
+
+// JobsUnsure says "Unsure"
+// in the language the app shows.
+//
+// A value the model was unsure of, as its tooltip.
+func JobsUnsure() string { return In(i18n.Locale()).JobsUnsure() }
+
+// JobsUnsure says "Unsure"
+// in the language of msgs.
+//
+// A value the model was unsure of, as its tooltip.
+func (msgs Messages) JobsUnsure() string {
+	return Catalog.Format(msgs.locale, "jobsUnsure", nil)
+}
+
+// JobsYes says "Yes"
+// in the language the app shows.
+//
+// A yes/no value a row brought back.
+func JobsYes() string { return In(i18n.Locale()).JobsYes() }
+
+// JobsYes says "Yes"
+// in the language of msgs.
+//
+// A yes/no value a row brought back.
+func (msgs Messages) JobsYes() string {
+	return Catalog.Format(msgs.locale, "jobsYes", nil)
+}
+
+// JobsNo says "No"
+// in the language the app shows.
+//
+// A yes/no value a row brought back.
+func JobsNo() string { return In(i18n.Locale()).JobsNo() }
+
+// JobsNo says "No"
+// in the language of msgs.
+//
+// A yes/no value a row brought back.
+func (msgs Messages) JobsNo() string {
+	return Catalog.Format(msgs.locale, "jobsNo", nil)
+}
+
+// JobsErrFieldValue says "“{field}” is not {kind}"
+// in the language the app shows.
+//
+// A row in review: in red when a value typed does not fit its field. kind
+// is datasetsKindNumber and the like.
+func JobsErrFieldValue(field string, kind string) string {
+	return In(i18n.Locale()).JobsErrFieldValue(field, kind)
+}
+
+// JobsErrFieldValue says "“{field}” is not {kind}"
+// in the language of msgs.
+//
+// A row in review: in red when a value typed does not fit its field. kind
+// is datasetsKindNumber and the like.
+func (msgs Messages) JobsErrFieldValue(field string, kind string) string {
+	return Catalog.Format(msgs.locale, "jobsErrFieldValue", map[string]any{"field": field, "kind": kind})
+}
+
+// JobsOpenPhone says "Show phone"
+// in the language the app shows.
+//
+// A row's drawer: the button that shows the row's phone.
+func JobsOpenPhone() string { return In(i18n.Locale()).JobsOpenPhone() }
+
+// JobsOpenPhone says "Show phone"
+// in the language of msgs.
+//
+// A row's drawer: the button that shows the row's phone.
+func (msgs Messages) JobsOpenPhone() string {
+	return Catalog.Format(msgs.locale, "jobsOpenPhone", nil)
+}
+
+// JobsCallAccept says "accept the row"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: accepting a row in review.
+func JobsCallAccept() string { return In(i18n.Locale()).JobsCallAccept() }
+
+// JobsCallAccept says "accept the row"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: accepting a row in review.
+func (msgs Messages) JobsCallAccept() string {
+	return Catalog.Format(msgs.locale, "jobsCallAccept", nil)
+}
+
+// JobsCallAddPhones says "add the phone"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: adding a phone to a task.
+func JobsCallAddPhones() string { return In(i18n.Locale()).JobsCallAddPhones() }
+
+// JobsCallAddPhones says "add the phone"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: adding a phone to a task.
+func (msgs Messages) JobsCallAddPhones() string {
+	return Catalog.Format(msgs.locale, "jobsCallAddPhones", nil)
+}
+
+// JobsCallChange says "change the task"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: changing a task's mode or how
+// many phones work at once.
+func JobsCallChange() string { return In(i18n.Locale()).JobsCallChange() }
+
+// JobsCallChange says "change the task"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: changing a task's mode or how
+// many phones work at once.
+func (msgs Messages) JobsCallChange() string {
+	return Catalog.Format(msgs.locale, "jobsCallChange", nil)
+}
+
+// JobsCallContinue says "continue the task"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: running a trial's other rows.
+func JobsCallContinue() string { return In(i18n.Locale()).JobsCallContinue() }
+
+// JobsCallContinue says "continue the task"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: running a trial's other rows.
+func (msgs Messages) JobsCallContinue() string {
+	return Catalog.Format(msgs.locale, "jobsCallContinue", nil)
+}
+
+// JobsCallRejoin says "bring the phone back"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: a phone rejoining a task.
+func JobsCallRejoin() string { return In(i18n.Locale()).JobsCallRejoin() }
+
+// JobsCallRejoin says "bring the phone back"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: a phone rejoining a task.
+func (msgs Messages) JobsCallRejoin() string {
+	return Catalog.Format(msgs.locale, "jobsCallRejoin", nil)
+}
+
+// JobsCallRemove says "remove the phone"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: taking a phone out of a task.
+func JobsCallRemove() string { return In(i18n.Locale()).JobsCallRemove() }
+
+// JobsCallRemove says "remove the phone"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: taking a phone out of a task.
+func (msgs Messages) JobsCallRemove() string {
+	return Catalog.Format(msgs.locale, "jobsCallRemove", nil)
+}
+
+// NeedsSame says "{what} ×{count}"
+// in the language the app shows.
+//
+// A card of the same request on several phones of a task: what it is, and
+// on how many.
+func NeedsSame(what string, count int) string { return In(i18n.Locale()).NeedsSame(what, count) }
+
+// NeedsSame says "{what} ×{count}"
+// in the language of msgs.
+//
+// A card of the same request on several phones of a task: what it is, and
+// on how many.
+func (msgs Messages) NeedsSame(what string, count int) string {
+	return Catalog.Format(msgs.locale, "needsSame", map[string]any{"what": what, "count": count})
+}
+
+// NeedsAllowAll says "Allow all"
+// in the language the app shows.
+//
+// A card of the same request on several phones: allows each.
+func NeedsAllowAll() string { return In(i18n.Locale()).NeedsAllowAll() }
+
+// NeedsAllowAll says "Allow all"
+// in the language of msgs.
+//
+// A card of the same request on several phones: allows each.
+func (msgs Messages) NeedsAllowAll() string {
+	return Catalog.Format(msgs.locale, "needsAllowAll", nil)
+}
+
+// NeedsDenyAll says "Deny all"
+// in the language the app shows.
+//
+// A card of the same request on several phones: denies each.
+func NeedsDenyAll() string { return In(i18n.Locale()).NeedsDenyAll() }
+
+// NeedsDenyAll says "Deny all"
+// in the language of msgs.
+//
+// A card of the same request on several phones: denies each.
+func (msgs Messages) NeedsDenyAll() string {
+	return Catalog.Format(msgs.locale, "needsDenyAll", nil)
+}
+
+// JobsRunPlan says "Run the plan"
+// in the language the app shows.
+//
+// A planned task whose plan waits for the person: the button that confirms
+// the plan and runs it.
+func JobsRunPlan() string { return In(i18n.Locale()).JobsRunPlan() }
+
+// JobsRunPlan says "Run the plan"
+// in the language of msgs.
+//
+// A planned task whose plan waits for the person: the button that confirms
+// the plan and runs it.
+func (msgs Messages) JobsRunPlan() string {
+	return Catalog.Format(msgs.locale, "jobsRunPlan", nil)
+}
+
+// JobsEditPlan says "Edit plan"
+// in the language the app shows.
+//
+// A planned task whose plan waits for the person: the button that edits the
+// plan.
+func JobsEditPlan() string { return In(i18n.Locale()).JobsEditPlan() }
+
+// JobsEditPlan says "Edit plan"
+// in the language of msgs.
+//
+// A planned task whose plan waits for the person: the button that edits the
+// plan.
+func (msgs Messages) JobsEditPlan() string {
+	return Catalog.Format(msgs.locale, "jobsEditPlan", nil)
+}
+
+// JobsSavePlan says "Save plan"
+// in the language the app shows.
+//
+// Editing a plan: the button that saves it.
+func JobsSavePlan() string { return In(i18n.Locale()).JobsSavePlan() }
+
+// JobsSavePlan says "Save plan"
+// in the language of msgs.
+//
+// Editing a plan: the button that saves it.
+func (msgs Messages) JobsSavePlan() string {
+	return Catalog.Format(msgs.locale, "jobsSavePlan", nil)
+}
+
+// JobsPlanAdd says "Add a part"
+// in the language the app shows.
+//
+// Editing a plan: the button that adds a part (some phones and what they
+// do).
+func JobsPlanAdd() string { return In(i18n.Locale()).JobsPlanAdd() }
+
+// JobsPlanAdd says "Add a part"
+// in the language of msgs.
+//
+// Editing a plan: the button that adds a part (some phones and what they
+// do).
+func (msgs Messages) JobsPlanAdd() string {
+	return Catalog.Format(msgs.locale, "jobsPlanAdd", nil)
+}
+
+// JobsPlanRemove says "Remove part {number}"
+// in the language the app shows.
+//
+// Editing a plan: the button that removes a part, as its tooltip.
+func JobsPlanRemove(number int) string { return In(i18n.Locale()).JobsPlanRemove(number) }
+
+// JobsPlanRemove says "Remove part {number}"
+// in the language of msgs.
+//
+// Editing a plan: the button that removes a part, as its tooltip.
+func (msgs Messages) JobsPlanRemove(number int) string {
+	return Catalog.Format(msgs.locale, "jobsPlanRemove", map[string]any{"number": number})
+}
+
+// JobsPlanPart says "Part {number}"
+// in the language the app shows.
+//
+// A part of a plan: some phones and what they do, by its number.
+func JobsPlanPart(number int) string { return In(i18n.Locale()).JobsPlanPart(number) }
+
+// JobsPlanPart says "Part {number}"
+// in the language of msgs.
+//
+// A part of a plan: some phones and what they do, by its number.
+func (msgs Messages) JobsPlanPart(number int) string {
+	return Catalog.Format(msgs.locale, "jobsPlanPart", map[string]any{"number": number})
+}
+
+// JobsPlanPhones says "Phones"
+// in the language the app shows.
+//
+// Editing a plan: the menu of the phones a part runs on.
+func JobsPlanPhones() string { return In(i18n.Locale()).JobsPlanPhones() }
+
+// JobsPlanPhones says "Phones"
+// in the language of msgs.
+//
+// Editing a plan: the menu of the phones a part runs on.
+func (msgs Messages) JobsPlanPhones() string {
+	return Catalog.Format(msgs.locale, "jobsPlanPhones", nil)
+}
+
+// JobsCallRunPlan says "run the plan"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: confirming a plan.
+func JobsCallRunPlan() string { return In(i18n.Locale()).JobsCallRunPlan() }
+
+// JobsCallRunPlan says "run the plan"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: confirming a plan.
+func (msgs Messages) JobsCallRunPlan() string {
+	return Catalog.Format(msgs.locale, "jobsCallRunPlan", nil)
+}
+
+// JobsRunAgain says "Run again"
+// in the language the app shows.
+//
+// A task that ended: the button that starts it again with the same phones,
+// data and instruction.
+func JobsRunAgain() string { return In(i18n.Locale()).JobsRunAgain() }
+
+// JobsRunAgain says "Run again"
+// in the language of msgs.
+//
+// A task that ended: the button that starts it again with the same phones,
+// data and instruction.
+func (msgs Messages) JobsRunAgain() string {
+	return Catalog.Format(msgs.locale, "jobsRunAgain", nil)
+}
+
+// JobsCallRunAgain says "run the task again"
+// in the language the app shows.
+//
+// What could not be done, in toastCouldNot: starting an ended task again.
+func JobsCallRunAgain() string { return In(i18n.Locale()).JobsCallRunAgain() }
+
+// JobsCallRunAgain says "run the task again"
+// in the language of msgs.
+//
+// What could not be done, in toastCouldNot: starting an ended task again.
+func (msgs Messages) JobsCallRunAgain() string {
+	return Catalog.Format(msgs.locale, "jobsCallRunAgain", nil)
+}
+
+// JobsWriteBackTo says "Write back to “{dataset}”"
+// in the language the app shows.
+//
+// A task over a dataset that ended: the banner that writes the fields it
+// brought back into the dataset.
+func JobsWriteBackTo(dataset string) string { return In(i18n.Locale()).JobsWriteBackTo(dataset) }
+
+// JobsWriteBackTo says "Write back to “{dataset}”"
+// in the language of msgs.
+//
+// A task over a dataset that ended: the banner that writes the fields it
+// brought back into the dataset.
+func (msgs Messages) JobsWriteBackTo(dataset string) string {
+	return Catalog.Format(msgs.locale, "jobsWriteBackTo", map[string]any{"dataset": dataset})
+}
+
+// JobsWriteBack says "Write back"
+// in the language the app shows.
+//
+// The write-back banner: the button that writes the chosen fields into the
+// dataset.
+func JobsWriteBack() string { return In(i18n.Locale()).JobsWriteBack() }
+
+// JobsWriteBack says "Write back"
+// in the language of msgs.
+//
+// The write-back banner: the button that writes the chosen fields into the
+// dataset.
+func (msgs Messages) JobsWriteBack() string {
+	return Catalog.Format(msgs.locale, "jobsWriteBack", nil)
+}
+
+// JobsWriteReplace says "Replace"
+// in the language the app shows.
+//
+// The write-back banner: after the dataset was found to have a column of a
+// field's name, the button that writes over it.
+func JobsWriteReplace() string { return In(i18n.Locale()).JobsWriteReplace() }
+
+// JobsWriteReplace says "Replace"
+// in the language of msgs.
+//
+// The write-back banner: after the dataset was found to have a column of a
+// field's name, the button that writes over it.
+func (msgs Messages) JobsWriteReplace() string {
+	return Catalog.Format(msgs.locale, "jobsWriteReplace", nil)
+}
+
+// JobsWrittenBack says "Written back to “{dataset}”: {fields}"
+// in the language the app shows.
+//
+// The write-back banner, once the fields were written into the dataset.
+func JobsWrittenBack(dataset string, fields string) string {
+	return In(i18n.Locale()).JobsWrittenBack(dataset, fields)
+}
+
+// JobsWrittenBack says "Written back to “{dataset}”: {fields}"
+// in the language of msgs.
+//
+// The write-back banner, once the fields were written into the dataset.
+func (msgs Messages) JobsWrittenBack(dataset string, fields string) string {
+	return Catalog.Format(msgs.locale, "jobsWrittenBack", map[string]any{"dataset": dataset, "fields": fields})
+}
+
+// JobsOpenDataset says "Open dataset"
+// in the language the app shows.
+//
+// The write-back banner: the button that shows the dataset.
+func JobsOpenDataset() string { return In(i18n.Locale()).JobsOpenDataset() }
+
+// JobsOpenDataset says "Open dataset"
+// in the language of msgs.
+//
+// The write-back banner: the button that shows the dataset.
+func (msgs Messages) JobsOpenDataset() string {
+	return Catalog.Format(msgs.locale, "jobsOpenDataset", nil)
+}
+
+// JobsUndo says "Undo"
+// in the language the app shows.
+//
+// The write-back banner and Datasets: the button that puts back what the
+// last write-back replaced.
+func JobsUndo() string { return In(i18n.Locale()).JobsUndo() }
+
+// JobsUndo says "Undo"
+// in the language of msgs.
+//
+// The write-back banner and Datasets: the button that puts back what the
+// last write-back replaced.
+func (msgs Messages) JobsUndo() string {
+	return Catalog.Format(msgs.locale, "jobsUndo", nil)
+}
+
+// NeedsNothing says "Nothing needs you"
+// in the language the app shows.
+//
+// Needs you: the page when no task or phone waits for the person.
+func NeedsNothing() string { return In(i18n.Locale()).NeedsNothing() }
+
+// NeedsNothing says "Nothing needs you"
+// in the language of msgs.
+//
+// Needs you: the page when no task or phone waits for the person.
+func (msgs Messages) NeedsNothing() string {
+	return Catalog.Format(msgs.locale, "needsNothing", nil)
+}
+
+// NeedsOutsideTasks says "Phones"
+// in the language the app shows.
+//
+// Needs you: the heading of what phones ask outside tasks.
+func NeedsOutsideTasks() string { return In(i18n.Locale()).NeedsOutsideTasks() }
+
+// NeedsOutsideTasks says "Phones"
+// in the language of msgs.
+//
+// Needs you: the heading of what phones ask outside tasks.
+func (msgs Messages) NeedsOutsideTasks() string {
+	return Catalog.Format(msgs.locale, "needsOutsideTasks", nil)
+}
+
+// NeedsOpenTask says "Open task"
+// in the language the app shows.
+//
+// Needs you: the button that opens the page of the task a group of cards is
+// about.
+func NeedsOpenTask() string { return In(i18n.Locale()).NeedsOpenTask() }
+
+// NeedsOpenTask says "Open task"
+// in the language of msgs.
+//
+// Needs you: the button that opens the page of the task a group of cards is
+// about.
+func (msgs Messages) NeedsOpenTask() string {
+	return Catalog.Format(msgs.locale, "needsOpenTask", nil)
+}
+
+// TasksTemplates says "Templates"
+// in the language the app shows.
+//
+// Tasks: the tab of the saved templates.
+func TasksTemplates() string { return In(i18n.Locale()).TasksTemplates() }
+
+// TasksTemplates says "Templates"
+// in the language of msgs.
+//
+// Tasks: the tab of the saved templates.
+func (msgs Messages) TasksTemplates() string {
+	return Catalog.Format(msgs.locale, "tasksTemplates", nil)
+}
+
+// TasksSchedules says "Schedules"
+// in the language the app shows.
+//
+// Tasks: the tab of the templates' schedules.
+func TasksSchedules() string { return In(i18n.Locale()).TasksSchedules() }
+
+// TasksSchedules says "Schedules"
+// in the language of msgs.
+//
+// Tasks: the tab of the templates' schedules.
+func (msgs Messages) TasksSchedules() string {
+	return Catalog.Format(msgs.locale, "tasksSchedules", nil)
+}
+
+// TasksHistory says "History"
+// in the language the app shows.
+//
+// Tasks: the tab of the tasks that ended.
+func TasksHistory() string { return In(i18n.Locale()).TasksHistory() }
+
+// TasksHistory says "History"
+// in the language of msgs.
+//
+// Tasks: the tab of the tasks that ended.
+func (msgs Messages) TasksHistory() string {
+	return Catalog.Format(msgs.locale, "tasksHistory", nil)
+}
+
+// TasksNoTemplates says "No templates"
+// in the language the app shows.
+//
+// Tasks › Templates when there are none.
+func TasksNoTemplates() string { return In(i18n.Locale()).TasksNoTemplates() }
+
+// TasksNoTemplates says "No templates"
+// in the language of msgs.
+//
+// Tasks › Templates when there are none.
+func (msgs Messages) TasksNoTemplates() string {
+	return Catalog.Format(msgs.locale, "tasksNoTemplates", nil)
+}
+
+// TasksNoSchedules says "No schedules"
+// in the language the app shows.
+//
+// Tasks › Schedules when no template runs on a schedule.
+func TasksNoSchedules() string { return In(i18n.Locale()).TasksNoSchedules() }
+
+// TasksNoSchedules says "No schedules"
+// in the language of msgs.
+//
+// Tasks › Schedules when no template runs on a schedule.
+func (msgs Messages) TasksNoSchedules() string {
+	return Catalog.Format(msgs.locale, "tasksNoSchedules", nil)
+}
+
+// TasksNoHistory says "No ended tasks"
+// in the language the app shows.
+//
+// Tasks › History when no task ended.
+func TasksNoHistory() string { return In(i18n.Locale()).TasksNoHistory() }
+
+// TasksNoHistory says "No ended tasks"
+// in the language of msgs.
+//
+// Tasks › History when no task ended.
+func (msgs Messages) TasksNoHistory() string {
+	return Catalog.Format(msgs.locale, "tasksNoHistory", nil)
+}
+
+// TasksRunTemplate says "Run"
+// in the language the app shows.
+//
+// Tasks › Templates: the button that sends a template's task.
+func TasksRunTemplate() string { return In(i18n.Locale()).TasksRunTemplate() }
+
+// TasksRunTemplate says "Run"
+// in the language of msgs.
+//
+// Tasks › Templates: the button that sends a template's task.
+func (msgs Messages) TasksRunTemplate() string {
+	return Catalog.Format(msgs.locale, "tasksRunTemplate", nil)
+}
+
+// TasksEditTemplate says "Edit template"
+// in the language the app shows.
+//
+// Tasks › Templates: the sheet that changes a template's name and
+// instruction.
+func TasksEditTemplate() string { return In(i18n.Locale()).TasksEditTemplate() }
+
+// TasksEditTemplate says "Edit template"
+// in the language of msgs.
+//
+// Tasks › Templates: the sheet that changes a template's name and
+// instruction.
+func (msgs Messages) TasksEditTemplate() string {
+	return Catalog.Format(msgs.locale, "tasksEditTemplate", nil)
+}
+
+// TasksInstruction says "Instruction"
+// in the language the app shows.
+//
+// Edit template: the label of the field with the template's instruction.
+func TasksInstruction() string { return In(i18n.Locale()).TasksInstruction() }
+
+// TasksInstruction says "Instruction"
+// in the language of msgs.
+//
+// Edit template: the label of the field with the template's instruction.
+func (msgs Messages) TasksInstruction() string {
+	return Catalog.Format(msgs.locale, "tasksInstruction", nil)
+}
+
+// TasksTemplateGone says "Template deleted"
+// in the language the app shows.
+//
+// Tasks › Schedules: in place of the name of a template that was deleted.
+func TasksTemplateGone() string { return In(i18n.Locale()).TasksTemplateGone() }
+
+// TasksTemplateGone says "Template deleted"
+// in the language of msgs.
+//
+// Tasks › Schedules: in place of the name of a template that was deleted.
+func (msgs Messages) TasksTemplateGone() string {
+	return Catalog.Format(msgs.locale, "tasksTemplateGone", nil)
+}
+
+// JobsSchedule says "Schedule…"
+// in the language the app shows.
+//
+// A task that ended: the button that saves it as a template and goes to its
+// schedule.
+func JobsSchedule() string { return In(i18n.Locale()).JobsSchedule() }
+
+// JobsSchedule says "Schedule…"
+// in the language of msgs.
+//
+// A task that ended: the button that saves it as a template and goes to its
+// schedule.
+func (msgs Messages) JobsSchedule() string {
+	return Catalog.Format(msgs.locale, "jobsSchedule", nil)
+}
+
+// DatasetsFromTask says "Written back by “{title}”"
+// in the language the app shows.
+//
+// Datasets: the tooltip of the mark on the header of a column a task wrote
+// back.
+func DatasetsFromTask(title string) string { return In(i18n.Locale()).DatasetsFromTask(title) }
+
+// DatasetsFromTask says "Written back by “{title}”"
+// in the language of msgs.
+//
+// Datasets: the tooltip of the mark on the header of a column a task wrote
+// back.
+func (msgs Messages) DatasetsFromTask(title string) string {
+	return Catalog.Format(msgs.locale, "datasetsFromTask", map[string]any{"title": title})
+}
+
+// DatasetsLooksSecret says "“{column}” looks secret"
+// in the language the app shows.
+//
+// The import sheet: over a column whose header looks like a password, token
+// or key, with the choice of what to do with it.
+func DatasetsLooksSecret(column string) string { return In(i18n.Locale()).DatasetsLooksSecret(column) }
+
+// DatasetsLooksSecret says "“{column}” looks secret"
+// in the language of msgs.
+//
+// The import sheet: over a column whose header looks like a password, token
+// or key, with the choice of what to do with it.
+func (msgs Messages) DatasetsLooksSecret(column string) string {
+	return Catalog.Format(msgs.locale, "datasetsLooksSecret", map[string]any{"column": column})
+}
+
+// DatasetsMakeSecret says "Make secret"
+// in the language the app shows.
+//
+// The import sheet: keeps a column that looks secret sealed, as secret
+// cells.
+func DatasetsMakeSecret() string { return In(i18n.Locale()).DatasetsMakeSecret() }
+
+// DatasetsMakeSecret says "Make secret"
+// in the language of msgs.
+//
+// The import sheet: keeps a column that looks secret sealed, as secret
+// cells.
+func (msgs Messages) DatasetsMakeSecret() string {
+	return Catalog.Format(msgs.locale, "datasetsMakeSecret", nil)
+}
+
+// DatasetsKeepText says "Keep text"
+// in the language the app shows.
+//
+// The import sheet: keeps a column that looks secret as plain text.
+func DatasetsKeepText() string { return In(i18n.Locale()).DatasetsKeepText() }
+
+// DatasetsKeepText says "Keep text"
+// in the language of msgs.
+//
+// The import sheet: keeps a column that looks secret as plain text.
+func (msgs Messages) DatasetsKeepText() string {
+	return Catalog.Format(msgs.locale, "datasetsKeepText", nil)
+}
+
+// DatasetsLeaveOut says "Leave out"
+// in the language the app shows.
+//
+// The import sheet: does not import a column that looks secret.
+func DatasetsLeaveOut() string { return In(i18n.Locale()).DatasetsLeaveOut() }
+
+// DatasetsLeaveOut says "Leave out"
+// in the language of msgs.
+//
+// The import sheet: does not import a column that looks secret.
+func (msgs Messages) DatasetsLeaveOut() string {
+	return Catalog.Format(msgs.locale, "datasetsLeaveOut", nil)
+}
+
+// DatasetsImportNew says "New dataset"
+// in the language the app shows.
+//
+// The import sheet: the choice to keep the table as a dataset of its own.
+func DatasetsImportNew() string { return In(i18n.Locale()).DatasetsImportNew() }
+
+// DatasetsImportNew says "New dataset"
+// in the language of msgs.
+//
+// The import sheet: the choice to keep the table as a dataset of its own.
+func (msgs Messages) DatasetsImportNew() string {
+	return Catalog.Format(msgs.locale, "datasetsImportNew", nil)
+}
+
+// DatasetsImportAppend says "Append to"
+// in the language the app shows.
+//
+// The import sheet: the choice to add the table's rows to a dataset there
+// is.
+func DatasetsImportAppend() string { return In(i18n.Locale()).DatasetsImportAppend() }
+
+// DatasetsImportAppend says "Append to"
+// in the language of msgs.
+//
+// The import sheet: the choice to add the table's rows to a dataset there
+// is.
+func (msgs Messages) DatasetsImportAppend() string {
+	return Catalog.Format(msgs.locale, "datasetsImportAppend", nil)
+}
+
+// DatasetsImportKey says "Match rows by"
+// in the language the app shows.
+//
+// The import sheet, appending: the column whose value finds a row to update
+// rather than add.
+func DatasetsImportKey() string { return In(i18n.Locale()).DatasetsImportKey() }
+
+// DatasetsImportKey says "Match rows by"
+// in the language of msgs.
+//
+// The import sheet, appending: the column whose value finds a row to update
+// rather than add.
+func (msgs Messages) DatasetsImportKey() string {
+	return Catalog.Format(msgs.locale, "datasetsImportKey", nil)
+}
+
+// DatasetsImportNoKey says "None"
+// in the language the app shows.
+//
+// The import sheet, appending: no column matches rows, so every row is
+// added.
+func DatasetsImportNoKey() string { return In(i18n.Locale()).DatasetsImportNoKey() }
+
+// DatasetsImportNoKey says "None"
+// in the language of msgs.
+//
+// The import sheet, appending: no column matches rows, so every row is
+// added.
+func (msgs Messages) DatasetsImportNoKey() string {
+	return Catalog.Format(msgs.locale, "datasetsImportNoKey", nil)
+}
+
+// DatasetsAppendRows says "{count, plural, one {Append # row} other {Append # rows}}"
+// in the language the app shows.
+//
+// The import sheet, appending: the button that adds the rows.
+func DatasetsAppendRows(count int) string { return In(i18n.Locale()).DatasetsAppendRows(count) }
+
+// DatasetsAppendRows says "{count, plural, one {Append # row} other {Append # rows}}"
+// in the language of msgs.
+//
+// The import sheet, appending: the button that adds the rows.
+func (msgs Messages) DatasetsAppendRows(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsAppendRows", map[string]any{"count": count})
+}
+
+// WallGroupMenu says "{group} options"
+// in the language the app shows.
+//
+// All phones showing a group: the label of the header button whose menu
+// renames or deletes the group.
+func WallGroupMenu(group string) string { return In(i18n.Locale()).WallGroupMenu(group) }
+
+// WallGroupMenu says "{group} options"
+// in the language of msgs.
+//
+// All phones showing a group: the label of the header button whose menu
+// renames or deletes the group.
+func (msgs Messages) WallGroupMenu(group string) string {
+	return Catalog.Format(msgs.locale, "wallGroupMenu", map[string]any{"group": group})
+}
+
+// WallSize says "Tile size"
+// in the language the app shows.
+//
+// All phones header: the label of the segmented choice of tile sizes.
+func WallSize() string { return In(i18n.Locale()).WallSize() }
+
+// WallSize says "Tile size"
+// in the language of msgs.
+//
+// All phones header: the label of the segmented choice of tile sizes.
+func (msgs Messages) WallSize() string {
+	return Catalog.Format(msgs.locale, "wallSize", nil)
+}
+
+// WallSizeSmall says "S"
+// in the language the app shows.
+//
+// All phones header: small tiles, a segment.
+func WallSizeSmall() string { return In(i18n.Locale()).WallSizeSmall() }
+
+// WallSizeSmall says "S"
+// in the language of msgs.
+//
+// All phones header: small tiles, a segment.
+func (msgs Messages) WallSizeSmall() string {
+	return Catalog.Format(msgs.locale, "wallSizeSmall", nil)
+}
+
+// WallSizeMedium says "M"
+// in the language the app shows.
+//
+// All phones header: medium tiles, a segment.
+func WallSizeMedium() string { return In(i18n.Locale()).WallSizeMedium() }
+
+// WallSizeMedium says "M"
+// in the language of msgs.
+//
+// All phones header: medium tiles, a segment.
+func (msgs Messages) WallSizeMedium() string {
+	return Catalog.Format(msgs.locale, "wallSizeMedium", nil)
+}
+
+// WallSizeLarge says "L"
+// in the language the app shows.
+//
+// All phones header: large tiles, a segment.
+func WallSizeLarge() string { return In(i18n.Locale()).WallSizeLarge() }
+
+// WallSizeLarge says "L"
+// in the language of msgs.
+//
+// All phones header: large tiles, a segment.
+func (msgs Messages) WallSizeLarge() string {
+	return Catalog.Format(msgs.locale, "wallSizeLarge", nil)
+}
+
+// WallRenameGroup says "Rename…"
+// in the language the app shows.
+//
+// All phones showing a group, and a group in the sidebar: menu item that
+// renames the group.
+func WallRenameGroup() string { return In(i18n.Locale()).WallRenameGroup() }
+
+// WallRenameGroup says "Rename…"
+// in the language of msgs.
+//
+// All phones showing a group, and a group in the sidebar: menu item that
+// renames the group.
+func (msgs Messages) WallRenameGroup() string {
+	return Catalog.Format(msgs.locale, "wallRenameGroup", nil)
+}
+
+// WallDeleteGroup says "Delete group"
+// in the language the app shows.
+//
+// All phones showing a group, and a group in the sidebar: menu item that
+// deletes the group (its phones stay).
+func WallDeleteGroup() string { return In(i18n.Locale()).WallDeleteGroup() }
+
+// WallDeleteGroup says "Delete group"
+// in the language of msgs.
+//
+// All phones showing a group, and a group in the sidebar: menu item that
+// deletes the group (its phones stay).
+func (msgs Messages) WallDeleteGroup() string {
+	return Catalog.Format(msgs.locale, "wallDeleteGroup", nil)
+}
+
+// WallShowAll says "Show all phones, not just {group}"
+// in the language the app shows.
+//
+// All phones: the label of the chip of the group the wall shows; clicking
+// it shows every phone.
+func WallShowAll(group string) string { return In(i18n.Locale()).WallShowAll(group) }
+
+// WallShowAll says "Show all phones, not just {group}"
+// in the language of msgs.
+//
+// All phones: the label of the chip of the group the wall shows; clicking
+// it shows every phone.
+func (msgs Messages) WallShowAll(group string) string {
+	return Catalog.Format(msgs.locale, "wallShowAll", map[string]any{"group": group})
+}
+
+// WallSelectGroup says "Select group"
+// in the language the app shows.
+//
+// All phones filters: before the chips that select every phone of a group.
+func WallSelectGroup() string { return In(i18n.Locale()).WallSelectGroup() }
+
+// WallSelectGroup says "Select group"
+// in the language of msgs.
+//
+// All phones filters: before the chips that select every phone of a group.
+func (msgs Messages) WallSelectGroup() string {
+	return Catalog.Format(msgs.locale, "wallSelectGroup", nil)
+}
+
+// WallIdle says "Idle"
+// in the language the app shows.
+//
+// All phones filters: phones that are connected and do nothing.
+func WallIdle() string { return In(i18n.Locale()).WallIdle() }
+
+// WallIdle says "Idle"
+// in the language of msgs.
+//
+// All phones filters: phones that are connected and do nothing.
+func (msgs Messages) WallIdle() string {
+	return Catalog.Format(msgs.locale, "wallIdle", nil)
+}
+
+// WallRunning says "Running"
+// in the language the app shows.
+//
+// All phones filters: phones an agent works on.
+func WallRunning() string { return In(i18n.Locale()).WallRunning() }
+
+// WallRunning says "Running"
+// in the language of msgs.
+//
+// All phones filters: phones an agent works on.
+func (msgs Messages) WallRunning() string {
+	return Catalog.Format(msgs.locale, "wallRunning", nil)
+}
+
+// WallNeedsYou says "Needs you"
+// in the language the app shows.
+//
+// All phones filters: phones that wait for the person.
+func WallNeedsYou() string { return In(i18n.Locale()).WallNeedsYou() }
+
+// WallNeedsYou says "Needs you"
+// in the language of msgs.
+//
+// All phones filters: phones that wait for the person.
+func (msgs Messages) WallNeedsYou() string {
+	return Catalog.Format(msgs.locale, "wallNeedsYou", nil)
+}
+
+// WallOffline says "Offline"
+// in the language the app shows.
+//
+// All phones filters: phones that are not connected.
+func WallOffline() string { return In(i18n.Locale()).WallOffline() }
+
+// WallOffline says "Offline"
+// in the language of msgs.
+//
+// All phones filters: phones that are not connected.
+func (msgs Messages) WallOffline() string {
+	return Catalog.Format(msgs.locale, "wallOffline", nil)
+}
+
+// WallAll says "All"
+// in the language the app shows.
+//
+// All phones filters: every phone.
+func WallAll() string { return In(i18n.Locale()).WallAll() }
+
+// WallAll says "All"
+// in the language of msgs.
+//
+// All phones filters: every phone.
+func (msgs Messages) WallAll() string {
+	return Catalog.Format(msgs.locale, "wallAll", nil)
+}
+
+// WallNone says "No phones"
+// in the language the app shows.
+//
+// All phones: where the tiles would be when no phone matches the filters.
+func WallNone() string { return In(i18n.Locale()).WallNone() }
+
+// WallNone says "No phones"
+// in the language of msgs.
+//
+// All phones: where the tiles would be when no phone matches the filters.
+func (msgs Messages) WallNone() string {
+	return Catalog.Format(msgs.locale, "wallNone", nil)
+}
+
+// WallQueued says "+{count} queued"
+// in the language the app shows.
+//
+// A tile of All phones: how many rows of tasks wait for this phone after
+// the one it runs.
+func WallQueued(count int) string { return In(i18n.Locale()).WallQueued(count) }
+
+// WallQueued says "+{count} queued"
+// in the language of msgs.
+//
+// A tile of All phones: how many rows of tasks wait for this phone after
+// the one it runs.
+func (msgs Messages) WallQueued(count int) string {
+	return Catalog.Format(msgs.locale, "wallQueued", map[string]any{"count": count})
+}
+
+// WallRow says "{task} · row {row}"
+// in the language the app shows.
+//
+// A tile of All phones: the task the phone runs and the row of its data.
+func WallRow(task string, row int) string { return In(i18n.Locale()).WallRow(task, row) }
+
+// WallRow says "{task} · row {row}"
+// in the language of msgs.
+//
+// A tile of All phones: the task the phone runs and the row of its data.
+func (msgs Messages) WallRow(task string, row int) string {
+	return Catalog.Format(msgs.locale, "wallRow", map[string]any{"task": task, "row": row})
+}
+
+// WallSelected says "{count, plural, one {# phone selected} other {# phones selected}}"
+// in the language the app shows.
+//
+// All phones: the selection bar, how many phones are selected.
+func WallSelected(count int) string { return In(i18n.Locale()).WallSelected(count) }
+
+// WallSelected says "{count, plural, one {# phone selected} other {# phones selected}}"
+// in the language of msgs.
+//
+// All phones: the selection bar, how many phones are selected.
+func (msgs Messages) WallSelected(count int) string {
+	return Catalog.Format(msgs.locale, "wallSelected", map[string]any{"count": count})
+}
+
+// WallAddToGroup says "Add to group…"
+// in the language the app shows.
+//
+// All phones, the selection at the head of Send task: opens the sheet that
+// adds the selected phones to groups.
+func WallAddToGroup() string { return In(i18n.Locale()).WallAddToGroup() }
+
+// WallAddToGroup says "Add to group…"
+// in the language of msgs.
+//
+// All phones, the selection at the head of Send task: opens the sheet that
+// adds the selected phones to groups.
+func (msgs Messages) WallAddToGroup() string {
+	return Catalog.Format(msgs.locale, "wallAddToGroup", nil)
+}
+
+// WallAddTag says "Add tag…"
+// in the language the app shows.
+//
+// All phones, the selection at the head of Send task: opens the sheet that
+// tags the selected phones.
+func WallAddTag() string { return In(i18n.Locale()).WallAddTag() }
+
+// WallAddTag says "Add tag…"
+// in the language of msgs.
+//
+// All phones, the selection at the head of Send task: opens the sheet that
+// tags the selected phones.
+func (msgs Messages) WallAddTag() string {
+	return Catalog.Format(msgs.locale, "wallAddTag", nil)
+}
+
+// WallInstallApp says "Install app…"
+// in the language the app shows.
+//
+// All phones, the selection at the head of Send task: chooses an .apk to
+// install on the selected phones.
+func WallInstallApp() string { return In(i18n.Locale()).WallInstallApp() }
+
+// WallInstallApp says "Install app…"
+// in the language of msgs.
+//
+// All phones, the selection at the head of Send task: chooses an .apk to
+// install on the selected phones.
+func (msgs Messages) WallInstallApp() string {
+	return Catalog.Format(msgs.locale, "wallInstallApp", nil)
+}
+
+// WallClearSelection says "Deselect"
+// in the language the app shows.
+//
+// All phones, the selection at the head of Send task: clears the selection.
+func WallClearSelection() string { return In(i18n.Locale()).WallClearSelection() }
+
+// WallClearSelection says "Deselect"
+// in the language of msgs.
+//
+// All phones, the selection at the head of Send task: clears the selection.
+func (msgs Messages) WallClearSelection() string {
+	return Catalog.Format(msgs.locale, "wallClearSelection", nil)
+}
+
+// WallNeedsMore says "{count, plural, one {and # more} other {and # more}}"
+// in the language the app shows.
+//
+// All phones, the line over Send task with the first request that waits for
+// the person: how many more wait.
+func WallNeedsMore(count int) string { return In(i18n.Locale()).WallNeedsMore(count) }
+
+// WallNeedsMore says "{count, plural, one {and # more} other {and # more}}"
+// in the language of msgs.
+//
+// All phones, the line over Send task with the first request that waits for
+// the person: how many more wait.
+func (msgs Messages) WallNeedsMore(count int) string {
+	return Catalog.Format(msgs.locale, "wallNeedsMore", map[string]any{"count": count})
+}
+
+// WallJoinTitle says "{count, plural, one {Groups of # phone} other {Groups of # phones}}"
+// in the language the app shows.
+//
+// The Add to group sheet: its title.
+func WallJoinTitle(count int) string { return In(i18n.Locale()).WallJoinTitle(count) }
+
+// WallJoinTitle says "{count, plural, one {Groups of # phone} other {Groups of # phones}}"
+// in the language of msgs.
+//
+// The Add to group sheet: its title.
+func (msgs Messages) WallJoinTitle(count int) string {
+	return Catalog.Format(msgs.locale, "wallJoinTitle", map[string]any{"count": count})
+}
+
+// WallPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// The Add to group sheet: under a group, how many phones are in it.
+func WallPhones(count int) string { return In(i18n.Locale()).WallPhones(count) }
+
+// WallPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// The Add to group sheet: under a group, how many phones are in it.
+func (msgs Messages) WallPhones(count int) string {
+	return Catalog.Format(msgs.locale, "wallPhones", map[string]any{"count": count})
+}
+
+// WallNewGroup says "New group"
+// in the language the app shows.
+//
+// The Add to group sheet, the field that names a new group; and the sidebar
+// row that creates one.
+func WallNewGroup() string { return In(i18n.Locale()).WallNewGroup() }
+
+// WallNewGroup says "New group"
+// in the language of msgs.
+//
+// The Add to group sheet, the field that names a new group; and the sidebar
+// row that creates one.
+func (msgs Messages) WallNewGroup() string {
+	return Catalog.Format(msgs.locale, "wallNewGroup", nil)
+}
+
+// WallDone says "Done"
+// in the language the app shows.
+//
+// The Add to group and Add tag sheets: the button that applies them.
+func WallDone() string { return In(i18n.Locale()).WallDone() }
+
+// WallDone says "Done"
+// in the language of msgs.
+//
+// The Add to group and Add tag sheets: the button that applies them.
+func (msgs Messages) WallDone() string {
+	return Catalog.Format(msgs.locale, "wallDone", nil)
+}
+
+// WallTagsTitle says "{count, plural, one {Tags of # phone} other {Tags of # phones}}"
+// in the language the app shows.
+//
+// The Add tag sheet: its title.
+func WallTagsTitle(count int) string { return In(i18n.Locale()).WallTagsTitle(count) }
+
+// WallTagsTitle says "{count, plural, one {Tags of # phone} other {Tags of # phones}}"
+// in the language of msgs.
+//
+// The Add tag sheet: its title.
+func (msgs Messages) WallTagsTitle(count int) string {
+	return Catalog.Format(msgs.locale, "wallTagsTitle", map[string]any{"count": count})
+}
+
+// WallNewTag says "New tag"
+// in the language the app shows.
+//
+// The Add tag sheet: the field that names a new tag.
+func WallNewTag() string { return In(i18n.Locale()).WallNewTag() }
+
+// WallNewTag says "New tag"
+// in the language of msgs.
+//
+// The Add tag sheet: the field that names a new tag.
+func (msgs Messages) WallNewTag() string {
+	return Catalog.Format(msgs.locale, "wallNewTag", nil)
+}
+
+// WallNewGroupTitle says "New group"
+// in the language the app shows.
+//
+// The sheet that names a new group: its title.
+func WallNewGroupTitle() string { return In(i18n.Locale()).WallNewGroupTitle() }
+
+// WallNewGroupTitle says "New group"
+// in the language of msgs.
+//
+// The sheet that names a new group: its title.
+func (msgs Messages) WallNewGroupTitle() string {
+	return Catalog.Format(msgs.locale, "wallNewGroupTitle", nil)
+}
+
+// WallRenameGroupTitle says "Rename {group}"
+// in the language the app shows.
+//
+// The sheet that renames a group: its title.
+func WallRenameGroupTitle(group string) string { return In(i18n.Locale()).WallRenameGroupTitle(group) }
+
+// WallRenameGroupTitle says "Rename {group}"
+// in the language of msgs.
+//
+// The sheet that renames a group: its title.
+func (msgs Messages) WallRenameGroupTitle(group string) string {
+	return Catalog.Format(msgs.locale, "wallRenameGroupTitle", map[string]any{"group": group})
+}
+
+// SendTitle says "Send task"
+// in the language the app shows.
+//
+// Send task: the composer under All phones, its full page, and the button
+// of Tasks that opens it.
+func SendTitle() string { return In(i18n.Locale()).SendTitle() }
+
+// SendTitle says "Send task"
+// in the language of msgs.
+//
+// Send task: the composer under All phones, its full page, and the button
+// of Tasks that opens it.
+func (msgs Messages) SendTitle() string {
+	return Catalog.Format(msgs.locale, "sendTitle", nil)
+}
+
+// SendInstruction says "Instruction"
+// in the language the app shows.
+//
+// Send task: the field of what the phones do.
+func SendInstruction() string { return In(i18n.Locale()).SendInstruction() }
+
+// SendInstruction says "Instruction"
+// in the language of msgs.
+//
+// Send task: the field of what the phones do.
+func (msgs Messages) SendInstruction() string {
+	return Catalog.Format(msgs.locale, "sendInstruction", nil)
+}
+
+// SendPlaceholder says "What should the phones do?"
+// in the language the app shows.
+//
+// Send task: the placeholder of the instruction.
+func SendPlaceholder() string { return In(i18n.Locale()).SendPlaceholder() }
+
+// SendPlaceholder says "What should the phones do?"
+// in the language of msgs.
+//
+// Send task: the placeholder of the instruction.
+func (msgs Messages) SendPlaceholder() string {
+	return Catalog.Format(msgs.locale, "sendPlaceholder", nil)
+}
+
+// SendTarget says "Send to"
+// in the language the app shows.
+//
+// Send task: the label of the chip that chooses the phones.
+func SendTarget() string { return In(i18n.Locale()).SendTarget() }
+
+// SendTarget says "Send to"
+// in the language of msgs.
+//
+// Send task: the label of the chip that chooses the phones.
+func (msgs Messages) SendTarget() string {
+	return Catalog.Format(msgs.locale, "sendTarget", nil)
+}
+
+// SendIdle says "{count, plural, one {# idle phone} other {All # idle phones}}"
+// in the language the app shows.
+//
+// Send task, the phones: the idle phones, when none is selected.
+func SendIdle(count int) string { return In(i18n.Locale()).SendIdle(count) }
+
+// SendIdle says "{count, plural, one {# idle phone} other {All # idle phones}}"
+// in the language of msgs.
+//
+// Send task, the phones: the idle phones, when none is selected.
+func (msgs Messages) SendIdle(count int) string {
+	return Catalog.Format(msgs.locale, "sendIdle", map[string]any{"count": count})
+}
+
+// SendSelected says "{count, plural, one {# selected phone} other {# selected phones}}"
+// in the language the app shows.
+//
+// Send task, the phones: the phones selected on the wall.
+func SendSelected(count int) string { return In(i18n.Locale()).SendSelected(count) }
+
+// SendSelected says "{count, plural, one {# selected phone} other {# selected phones}}"
+// in the language of msgs.
+//
+// Send task, the phones: the phones selected on the wall.
+func (msgs Messages) SendSelected(count int) string {
+	return Catalog.Format(msgs.locale, "sendSelected", map[string]any{"count": count})
+}
+
+// SendGroup says "{group} · {count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// Send task, the phones: a group.
+func SendGroup(group string, count int) string { return In(i18n.Locale()).SendGroup(group, count) }
+
+// SendGroup says "{group} · {count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// Send task, the phones: a group.
+func (msgs Messages) SendGroup(group string, count int) string {
+	return Catalog.Format(msgs.locale, "sendGroup", map[string]any{"group": group, "count": count})
+}
+
+// SendSplit says "How to split"
+// in the language the app shows.
+//
+// Send task: the choice of how the task goes over its phones.
+func SendSplit() string { return In(i18n.Locale()).SendSplit() }
+
+// SendSplit says "How to split"
+// in the language of msgs.
+//
+// Send task: the choice of how the task goes over its phones.
+func (msgs Messages) SendSplit() string {
+	return Catalog.Format(msgs.locale, "sendSplit", nil)
+}
+
+// SendEveryPhone says "Every phone"
+// in the language the app shows.
+//
+// Send task, How to split: each phone does the whole task.
+func SendEveryPhone() string { return In(i18n.Locale()).SendEveryPhone() }
+
+// SendEveryPhone says "Every phone"
+// in the language of msgs.
+//
+// Send task, How to split: each phone does the whole task.
+func (msgs Messages) SendEveryPhone() string {
+	return Catalog.Format(msgs.locale, "sendEveryPhone", nil)
+}
+
+// SendByData says "By data"
+// in the language the app shows.
+//
+// Send task, How to split: a row of the data for each run.
+func SendByData() string { return In(i18n.Locale()).SendByData() }
+
+// SendByData says "By data"
+// in the language of msgs.
+//
+// Send task, How to split: a row of the data for each run.
+func (msgs Messages) SendByData() string {
+	return Catalog.Format(msgs.locale, "sendByData", nil)
+}
+
+// SendPlanner says "Planner"
+// in the language the app shows.
+//
+// Send task, How to split: an orchestrator splits the task.
+func SendPlanner() string { return In(i18n.Locale()).SendPlanner() }
+
+// SendPlanner says "Planner"
+// in the language of msgs.
+//
+// Send task, How to split: an orchestrator splits the task.
+func (msgs Messages) SendPlanner() string {
+	return Catalog.Format(msgs.locale, "sendPlanner", nil)
+}
+
+// SendData says "Data"
+// in the language the app shows.
+//
+// Send task: the button and card of the data.
+func SendData() string { return In(i18n.Locale()).SendData() }
+
+// SendData says "Data"
+// in the language of msgs.
+//
+// Send task: the button and card of the data.
+func (msgs Messages) SendData() string {
+	return Catalog.Format(msgs.locale, "sendData", nil)
+}
+
+// SendChooseData says "Choose data"
+// in the language the app shows.
+//
+// Send task page, the data card: the button that chooses the data, when
+// there is none.
+func SendChooseData() string { return In(i18n.Locale()).SendChooseData() }
+
+// SendChooseData says "Choose data"
+// in the language of msgs.
+//
+// Send task page, the data card: the button that chooses the data, when
+// there is none.
+func (msgs Messages) SendChooseData() string {
+	return Catalog.Format(msgs.locale, "sendChooseData", nil)
+}
+
+// SendNoData says "No data"
+// in the language the app shows.
+//
+// Send task: the menu item that drops the data, and the data card without
+// data.
+func SendNoData() string { return In(i18n.Locale()).SendNoData() }
+
+// SendNoData says "No data"
+// in the language of msgs.
+//
+// Send task: the menu item that drops the data, and the data card without
+// data.
+func (msgs Messages) SendNoData() string {
+	return Catalog.Format(msgs.locale, "sendNoData", nil)
+}
+
+// SendPaste says "Paste…"
+// in the language the app shows.
+//
+// Send task, the data menu: opens the sheet to paste a table.
+func SendPaste() string { return In(i18n.Locale()).SendPaste() }
+
+// SendPaste says "Paste…"
+// in the language of msgs.
+//
+// Send task, the data menu: opens the sheet to paste a table.
+func (msgs Messages) SendPaste() string {
+	return Catalog.Format(msgs.locale, "sendPaste", nil)
+}
+
+// SendPasteTitle says "Paste a table"
+// in the language the app shows.
+//
+// Send task: the title of the sheet that takes pasted data.
+func SendPasteTitle() string { return In(i18n.Locale()).SendPasteTitle() }
+
+// SendPasteTitle says "Paste a table"
+// in the language of msgs.
+//
+// Send task: the title of the sheet that takes pasted data.
+func (msgs Messages) SendPasteTitle() string {
+	return Catalog.Format(msgs.locale, "sendPasteTitle", nil)
+}
+
+// SendUse says "Use"
+// in the language the app shows.
+//
+// Send task, the paste sheet: the button that reads the pasted text.
+func SendUse() string { return In(i18n.Locale()).SendUse() }
+
+// SendUse says "Use"
+// in the language of msgs.
+//
+// Send task, the paste sheet: the button that reads the pasted text.
+func (msgs Messages) SendUse() string {
+	return Catalog.Format(msgs.locale, "sendUse", nil)
+}
+
+// SendFile says "File…"
+// in the language the app shows.
+//
+// Send task, the data menu: chooses a csv, tsv, json or xlsx file.
+func SendFile() string { return In(i18n.Locale()).SendFile() }
+
+// SendFile says "File…"
+// in the language of msgs.
+//
+// Send task, the data menu: chooses a csv, tsv, json or xlsx file.
+func (msgs Messages) SendFile() string {
+	return Catalog.Format(msgs.locale, "sendFile", nil)
+}
+
+// SendFileTitle says "Choose data"
+// in the language the app shows.
+//
+// Send task: the title of the file dialog for the data.
+func SendFileTitle() string { return In(i18n.Locale()).SendFileTitle() }
+
+// SendFileTitle says "Choose data"
+// in the language of msgs.
+//
+// Send task: the title of the file dialog for the data.
+func (msgs Messages) SendFileTitle() string {
+	return Catalog.Format(msgs.locale, "sendFileTitle", nil)
+}
+
+// SendFileFilter says "Tables"
+// in the language the app shows.
+//
+// Send task: the name of the file filter of the data dialog.
+func SendFileFilter() string { return In(i18n.Locale()).SendFileFilter() }
+
+// SendFileFilter says "Tables"
+// in the language of msgs.
+//
+// Send task: the name of the file filter of the data dialog.
+func (msgs Messages) SendFileFilter() string {
+	return Catalog.Format(msgs.locale, "sendFileFilter", nil)
+}
+
+// SendLastResult says "Last result"
+// in the language the app shows.
+//
+// Send task, the data menu: a submenu of the results of ended tasks.
+func SendLastResult() string { return In(i18n.Locale()).SendLastResult() }
+
+// SendLastResult says "Last result"
+// in the language of msgs.
+//
+// Send task, the data menu: a submenu of the results of ended tasks.
+func (msgs Messages) SendLastResult() string {
+	return Catalog.Format(msgs.locale, "sendLastResult", nil)
+}
+
+// SendPasted says "Pasted"
+// in the language the app shows.
+//
+// Send task: the name of pasted data in its chip.
+func SendPasted() string { return In(i18n.Locale()).SendPasted() }
+
+// SendPasted says "Pasted"
+// in the language of msgs.
+//
+// Send task: the name of pasted data in its chip.
+func (msgs Messages) SendPasted() string {
+	return Catalog.Format(msgs.locale, "sendPasted", nil)
+}
+
+// SendDataRows says "{name} · {count, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+//
+// Send task: the data chip, the data and its rows.
+func SendDataRows(name string, count int) string { return In(i18n.Locale()).SendDataRows(name, count) }
+
+// SendDataRows says "{name} · {count, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+//
+// Send task: the data chip, the data and its rows.
+func (msgs Messages) SendDataRows(name string, count int) string {
+	return Catalog.Format(msgs.locale, "sendDataRows", map[string]any{"name": name, "count": count})
+}
+
+// SendOutputs says "Outputs"
+// in the language the app shows.
+//
+// Send task: the fields each run brings back.
+func SendOutputs() string { return In(i18n.Locale()).SendOutputs() }
+
+// SendOutputs says "Outputs"
+// in the language of msgs.
+//
+// Send task: the fields each run brings back.
+func (msgs Messages) SendOutputs() string {
+	return Catalog.Format(msgs.locale, "sendOutputs", nil)
+}
+
+// SendOutputsChip says "Outputs: {fields}"
+// in the language the app shows.
+//
+// Send task: the chip of the outputs in the composer.
+func SendOutputsChip(fields string) string { return In(i18n.Locale()).SendOutputsChip(fields) }
+
+// SendOutputsChip says "Outputs: {fields}"
+// in the language of msgs.
+//
+// Send task: the chip of the outputs in the composer.
+func (msgs Messages) SendOutputsChip(fields string) string {
+	return Catalog.Format(msgs.locale, "sendOutputsChip", map[string]any{"fields": fields})
+}
+
+// SendOutputName says "Field"
+// in the language the app shows.
+//
+// Send task, Outputs: the field of a new output's name.
+func SendOutputName() string { return In(i18n.Locale()).SendOutputName() }
+
+// SendOutputName says "Field"
+// in the language of msgs.
+//
+// Send task, Outputs: the field of a new output's name.
+func (msgs Messages) SendOutputName() string {
+	return Catalog.Format(msgs.locale, "sendOutputName", nil)
+}
+
+// SendOutputType says "Type"
+// in the language the app shows.
+//
+// Send task, Outputs: the choice of a new output's type.
+func SendOutputType() string { return In(i18n.Locale()).SendOutputType() }
+
+// SendOutputType says "Type"
+// in the language of msgs.
+//
+// Send task, Outputs: the choice of a new output's type.
+func (msgs Messages) SendOutputType() string {
+	return Catalog.Format(msgs.locale, "sendOutputType", nil)
+}
+
+// SendAddOutput says "Add"
+// in the language the app shows.
+//
+// Send task, Outputs: the button that adds the field typed.
+func SendAddOutput() string { return In(i18n.Locale()).SendAddOutput() }
+
+// SendAddOutput says "Add"
+// in the language of msgs.
+//
+// Send task, Outputs: the button that adds the field typed.
+func (msgs Messages) SendAddOutput() string {
+	return Catalog.Format(msgs.locale, "sendAddOutput", nil)
+}
+
+// SendRemoveOutput says "Remove {field}"
+// in the language the app shows.
+//
+// Send task, Outputs: the label of the button that removes an output.
+func SendRemoveOutput(field string) string { return In(i18n.Locale()).SendRemoveOutput(field) }
+
+// SendRemoveOutput says "Remove {field}"
+// in the language of msgs.
+//
+// Send task, Outputs: the label of the button that removes an output.
+func (msgs Messages) SendRemoveOutput(field string) string {
+	return Catalog.Format(msgs.locale, "sendRemoveOutput", map[string]any{"field": field})
+}
+
+// SendTypeText says "Text"
+// in the language the app shows.
+//
+// Send task, an output's type.
+func SendTypeText() string { return In(i18n.Locale()).SendTypeText() }
+
+// SendTypeText says "Text"
+// in the language of msgs.
+//
+// Send task, an output's type.
+func (msgs Messages) SendTypeText() string {
+	return Catalog.Format(msgs.locale, "sendTypeText", nil)
+}
+
+// SendTypeNumber says "Number"
+// in the language the app shows.
+//
+// Send task, an output's type.
+func SendTypeNumber() string { return In(i18n.Locale()).SendTypeNumber() }
+
+// SendTypeNumber says "Number"
+// in the language of msgs.
+//
+// Send task, an output's type.
+func (msgs Messages) SendTypeNumber() string {
+	return Catalog.Format(msgs.locale, "sendTypeNumber", nil)
+}
+
+// SendTypeBool says "Yes/no"
+// in the language the app shows.
+//
+// Send task, an output's type.
+func SendTypeBool() string { return In(i18n.Locale()).SendTypeBool() }
+
+// SendTypeBool says "Yes/no"
+// in the language of msgs.
+//
+// Send task, an output's type.
+func (msgs Messages) SendTypeBool() string {
+	return Catalog.Format(msgs.locale, "sendTypeBool", nil)
+}
+
+// SendTypeImage says "Image"
+// in the language the app shows.
+//
+// Send task, an output's type: a screenshot.
+func SendTypeImage() string { return In(i18n.Locale()).SendTypeImage() }
+
+// SendTypeImage says "Image"
+// in the language of msgs.
+//
+// Send task, an output's type: a screenshot.
+func (msgs Messages) SendTypeImage() string {
+	return Catalog.Format(msgs.locale, "sendTypeImage", nil)
+}
+
+// SendTrial says "Trial"
+// in the language the app shows.
+//
+// Send task: the toggle that runs one row on one phone first.
+func SendTrial() string { return In(i18n.Locale()).SendTrial() }
+
+// SendTrial says "Trial"
+// in the language of msgs.
+//
+// Send task: the toggle that runs one row on one phone first.
+func (msgs Messages) SendTrial() string {
+	return Catalog.Format(msgs.locale, "sendTrial", nil)
+}
+
+// SendStartTrial says "Start trial"
+// in the language the app shows.
+//
+// Send task page: the start button when Trial is on.
+func SendStartTrial() string { return In(i18n.Locale()).SendStartTrial() }
+
+// SendStartTrial says "Start trial"
+// in the language of msgs.
+//
+// Send task page: the start button when Trial is on.
+func (msgs Messages) SendStartTrial() string {
+	return Catalog.Format(msgs.locale, "sendStartTrial", nil)
+}
+
+// SendExpand says "More settings"
+// in the language the app shows.
+//
+// Send task: the button that opens the full page.
+func SendExpand() string { return In(i18n.Locale()).SendExpand() }
+
+// SendExpand says "More settings"
+// in the language of msgs.
+//
+// Send task: the button that opens the full page.
+func (msgs Messages) SendExpand() string {
+	return Catalog.Format(msgs.locale, "sendExpand", nil)
+}
+
+// SendSend says "Send"
+// in the language the app shows.
+//
+// Send task: the send button of the composer.
+func SendSend() string { return In(i18n.Locale()).SendSend() }
+
+// SendSend says "Send"
+// in the language of msgs.
+//
+// Send task: the send button of the composer.
+func (msgs Messages) SendSend() string {
+	return Catalog.Format(msgs.locale, "sendSend", nil)
+}
+
+// SendErrSecret says "Columns look secret"
+// in the language the app shows.
+//
+// Send task: why the task does not start while pasted columns look secret.
+func SendErrSecret() string { return In(i18n.Locale()).SendErrSecret() }
+
+// SendErrSecret says "Columns look secret"
+// in the language of msgs.
+//
+// Send task: why the task does not start while pasted columns look secret.
+func (msgs Messages) SendErrSecret() string {
+	return Catalog.Format(msgs.locale, "sendErrSecret", nil)
+}
+
+// SendLooksSecret says "Looks secret: {columns}"
+// in the language the app shows.
+//
+// Send task, the data card: a pasted column that looks like a password or
+// token.
+func SendLooksSecret(columns string) string { return In(i18n.Locale()).SendLooksSecret(columns) }
+
+// SendLooksSecret says "Looks secret: {columns}"
+// in the language of msgs.
+//
+// Send task, the data card: a pasted column that looks like a password or
+// token.
+func (msgs Messages) SendLooksSecret(columns string) string {
+	return Catalog.Format(msgs.locale, "sendLooksSecret", map[string]any{"columns": columns})
+}
+
+// SendMakeSecret says "Make secret"
+// in the language the app shows.
+//
+// Send task, the data card: keeps the pasted data as a dataset, its secret
+// columns sealed.
+func SendMakeSecret() string { return In(i18n.Locale()).SendMakeSecret() }
+
+// SendMakeSecret says "Make secret"
+// in the language of msgs.
+//
+// Send task, the data card: keeps the pasted data as a dataset, its secret
+// columns sealed.
+func (msgs Messages) SendMakeSecret() string {
+	return Catalog.Format(msgs.locale, "sendMakeSecret", nil)
+}
+
+// SendKeepText says "Keep text"
+// in the language the app shows.
+//
+// Send task, the data card: keeps a secret-looking column as text.
+func SendKeepText() string { return In(i18n.Locale()).SendKeepText() }
+
+// SendKeepText says "Keep text"
+// in the language of msgs.
+//
+// Send task, the data card: keeps a secret-looking column as text.
+func (msgs Messages) SendKeepText() string {
+	return Catalog.Format(msgs.locale, "sendKeepText", nil)
+}
+
+// SendNoKeychain says "No keychain"
+// in the language the app shows.
+//
+// Send task, the data card: Make secret is off because this computer keeps
+// no secrets.
+func SendNoKeychain() string { return In(i18n.Locale()).SendNoKeychain() }
+
+// SendNoKeychain says "No keychain"
+// in the language of msgs.
+//
+// Send task, the data card: Make secret is off because this computer keeps
+// no secrets.
+func (msgs Messages) SendNoKeychain() string {
+	return Catalog.Format(msgs.locale, "sendNoKeychain", nil)
+}
+
+// SendAssignQueue says "Free phones pull"
+// in the language the app shows.
+//
+// Send task, the data card: how rows go to phones, the next row to the next
+// free phone.
+func SendAssignQueue() string { return In(i18n.Locale()).SendAssignQueue() }
+
+// SendAssignQueue says "Free phones pull"
+// in the language of msgs.
+//
+// Send task, the data card: how rows go to phones, the next row to the next
+// free phone.
+func (msgs Messages) SendAssignQueue() string {
+	return Catalog.Format(msgs.locale, "sendAssignQueue", nil)
+}
+
+// SendAssignColumn says "Phone column"
+// in the language the app shows.
+//
+// Send task, the data card: how rows go to phones, by a column naming the
+// phone.
+func SendAssignColumn() string { return In(i18n.Locale()).SendAssignColumn() }
+
+// SendAssignColumn says "Phone column"
+// in the language of msgs.
+//
+// Send task, the data card: how rows go to phones, by a column naming the
+// phone.
+func (msgs Messages) SendAssignColumn() string {
+	return Catalog.Format(msgs.locale, "sendAssignColumn", nil)
+}
+
+// SendPhoneColumn says "Phone column"
+// in the language the app shows.
+//
+// Send task, the data card: the column that names each row's phone.
+func SendPhoneColumn() string { return In(i18n.Locale()).SendPhoneColumn() }
+
+// SendPhoneColumn says "Phone column"
+// in the language of msgs.
+//
+// Send task, the data card: the column that names each row's phone.
+func (msgs Messages) SendPhoneColumn() string {
+	return Catalog.Format(msgs.locale, "sendPhoneColumn", nil)
+}
+
+// SendAllPhones says "All"
+// in the language the app shows.
+//
+// Send task page, At once: the placeholder when every phone runs at once.
+func SendAllPhones() string { return In(i18n.Locale()).SendAllPhones() }
+
+// SendAllPhones says "All"
+// in the language of msgs.
+//
+// Send task page, At once: the placeholder when every phone runs at once.
+func (msgs Messages) SendAllPhones() string {
+	return Catalog.Format(msgs.locale, "sendAllPhones", nil)
+}
+
+// RunCardRows says "Here: rows {rows}"
+// in the language the app shows.
+//
+// A phone's page, the card of a task over several phones: the rows of the
+// task on this phone.
+func RunCardRows(rows string) string { return In(i18n.Locale()).RunCardRows(rows) }
+
+// RunCardRows says "Here: rows {rows}"
+// in the language of msgs.
+//
+// A phone's page, the card of a task over several phones: the rows of the
+// task on this phone.
+func (msgs Messages) RunCardRows(rows string) string {
+	return Catalog.Format(msgs.locale, "runCardRows", map[string]any{"rows": rows})
+}
+
+// RunCardRunning says "row {row} running"
+// in the language the app shows.
+//
+// A phone's page, the card of a task over several phones: after the rows,
+// the one the phone runs now.
+func RunCardRunning(row int) string { return In(i18n.Locale()).RunCardRunning(row) }
+
+// RunCardRunning says "row {row} running"
+// in the language of msgs.
+//
+// A phone's page, the card of a task over several phones: after the rows,
+// the one the phone runs now.
+func (msgs Messages) RunCardRunning(row int) string {
+	return Catalog.Format(msgs.locale, "runCardRunning", map[string]any{"row": row})
+}
+
+// RunCardOpen says "Open task"
+// in the language the app shows.
+//
+// A phone's page, the card of a task over several phones: opens the task's
+// page.
+func RunCardOpen() string { return In(i18n.Locale()).RunCardOpen() }
+
+// RunCardOpen says "Open task"
+// in the language of msgs.
+//
+// A phone's page, the card of a task over several phones: opens the task's
+// page.
+func (msgs Messages) RunCardOpen() string {
+	return Catalog.Format(msgs.locale, "runCardOpen", nil)
+}
+
+// RunCardStop says "Stop this phone"
+// in the language the app shows.
+//
+// A phone's page, the card of a task over several phones: takes this phone
+// out of the task; its row stops.
+func RunCardStop() string { return In(i18n.Locale()).RunCardStop() }
+
+// RunCardStop says "Stop this phone"
+// in the language of msgs.
+//
+// A phone's page, the card of a task over several phones: takes this phone
+// out of the task; its row stops.
+func (msgs Messages) RunCardStop() string {
+	return Catalog.Format(msgs.locale, "runCardStop", nil)
+}
+
+// SchedRowsDone says "{done} of {total, plural, one {# row} other {# rows}} done"
+// in the language the app shows.
+//
+// A template schedule's run, how its task ended: rows done of all.
+func SchedRowsDone(done int, total int) string { return In(i18n.Locale()).SchedRowsDone(done, total) }
+
+// SchedRowsDone says "{done} of {total, plural, one {# row} other {# rows}} done"
+// in the language of msgs.
+//
+// A template schedule's run, how its task ended: rows done of all.
+func (msgs Messages) SchedRowsDone(done int, total int) string {
+	return Catalog.Format(msgs.locale, "schedRowsDone", map[string]any{"done": done, "total": total})
+}
+
+// SchedHeldTitle says "Needs you: {task}"
+// in the language the app shows.
+//
+// The notification of a row of a scheduled task over several phones that
+// waits for the person: its title.
+func SchedHeldTitle(task string) string { return In(i18n.Locale()).SchedHeldTitle(task) }
+
+// SchedHeldTitle says "Needs you: {task}"
+// in the language of msgs.
+//
+// The notification of a row of a scheduled task over several phones that
+// waits for the person: its title.
+func (msgs Messages) SchedHeldTitle(task string) string {
+	return Catalog.Format(msgs.locale, "schedHeldTitle", map[string]any{"task": task})
+}
+
+// SchedHeldRow says "Row {row}: {what}"
+// in the language the app shows.
+//
+// The notification of a row that waits for the person: the row and what it
+// asked.
+func SchedHeldRow(row int, what string) string { return In(i18n.Locale()).SchedHeldRow(row, what) }
+
+// SchedHeldRow says "Row {row}: {what}"
+// in the language of msgs.
+//
+// The notification of a row that waits for the person: the row and what it
+// asked.
+func (msgs Messages) SchedHeldRow(row int, what string) string {
+	return Catalog.Format(msgs.locale, "schedHeldRow", map[string]any{"row": row, "what": what})
+}
+
+// SchedNoTemplate says "Template deleted"
+// in the language the app shows.
+//
+// A template schedule whose template is gone: in place of its name.
+func SchedNoTemplate() string { return In(i18n.Locale()).SchedNoTemplate() }
+
+// SchedNoTemplate says "Template deleted"
+// in the language of msgs.
+//
+// A template schedule whose template is gone: in place of its name.
+func (msgs Messages) SchedNoTemplate() string {
+	return Catalog.Format(msgs.locale, "schedNoTemplate", nil)
+}
+
+// SchedNoGroup says "Group deleted"
+// in the language the app shows.
+//
+// A template schedule whose group is gone: in place of its name.
+func SchedNoGroup() string { return In(i18n.Locale()).SchedNoGroup() }
+
+// SchedNoGroup says "Group deleted"
+// in the language of msgs.
+//
+// A template schedule whose group is gone: in place of its name.
+func (msgs Messages) SchedNoGroup() string {
+	return Catalog.Format(msgs.locale, "schedNoGroup", nil)
+}
+
+// SchedErrWait says "Wait 1 to {max} minutes."
+// in the language the app shows.
+//
+// The schedule dialog: why a template schedule cannot be saved, its wait is
+// out of range.
+func SchedErrWait(max int) string { return In(i18n.Locale()).SchedErrWait(max) }
+
+// SchedErrWait says "Wait 1 to {max} minutes."
+// in the language of msgs.
+//
+// The schedule dialog: why a template schedule cannot be saved, its wait is
+// out of range.
+func (msgs Messages) SchedErrWait(max int) string {
+	return Catalog.Format(msgs.locale, "schedErrWait", map[string]any{"max": max})
+}
+
+// SchedTemplate says "Template"
+// in the language the app shows.
+//
+// The schedule dialog of a template schedule: the template it runs.
+func SchedTemplate() string { return In(i18n.Locale()).SchedTemplate() }
+
+// SchedTemplate says "Template"
+// in the language of msgs.
+//
+// The schedule dialog of a template schedule: the template it runs.
+func (msgs Messages) SchedTemplate() string {
+	return Catalog.Format(msgs.locale, "schedTemplate", nil)
+}
+
+// SchedAllPhones says "{count, plural, one {# phone} other {All # phones}}"
+// in the language the app shows.
+//
+// The schedule dialog of a template schedule: every phone, as a choice of
+// where it runs.
+func SchedAllPhones(count int) string { return In(i18n.Locale()).SchedAllPhones(count) }
+
+// SchedAllPhones says "{count, plural, one {# phone} other {All # phones}}"
+// in the language of msgs.
+//
+// The schedule dialog of a template schedule: every phone, as a choice of
+// where it runs.
+func (msgs Messages) SchedAllPhones(count int) string {
+	return Catalog.Format(msgs.locale, "schedAllPhones", map[string]any{"count": count})
+}
+
+// SchedNeedsYou says "When it needs you"
+// in the language the app shows.
+//
+// The schedule dialog of a template schedule: what a row that needs the
+// person does.
+func SchedNeedsYou() string { return In(i18n.Locale()).SchedNeedsYou() }
+
+// SchedNeedsYou says "When it needs you"
+// in the language of msgs.
+//
+// The schedule dialog of a template schedule: what a row that needs the
+// person does.
+func (msgs Messages) SchedNeedsYou() string {
+	return Catalog.Format(msgs.locale, "schedNeedsYou", nil)
+}
+
+// SchedWait says "{minutes, plural, one {Wait # minute} other {Wait # minutes}}"
+// in the language the app shows.
+//
+// The schedule dialog, When it needs you: how long a row waits for the
+// person, then it is skipped.
+func SchedWait(minutes int) string { return In(i18n.Locale()).SchedWait(minutes) }
+
+// SchedWait says "{minutes, plural, one {Wait # minute} other {Wait # minutes}}"
+// in the language of msgs.
+//
+// The schedule dialog, When it needs you: how long a row waits for the
+// person, then it is skipped.
+func (msgs Messages) SchedWait(minutes int) string {
+	return Catalog.Format(msgs.locale, "schedWait", map[string]any{"minutes": minutes})
+}
+
+// SchedNotify says "Notify"
+// in the language the app shows.
+//
+// The schedule dialog, When it needs you: tell the person of each row that
+// waits for them.
+func SchedNotify() string { return In(i18n.Locale()).SchedNotify() }
+
+// SchedNotify says "Notify"
+// in the language of msgs.
+//
+// The schedule dialog, When it needs you: tell the person of each row that
+// waits for them.
+func (msgs Messages) SchedNotify() string {
+	return Catalog.Format(msgs.locale, "schedNotify", nil)
+}
+
+// JobsScheduleTemplate says "Schedule {template}"
+// in the language the app shows.
+//
+// Send task, the list of templates: the label of the button that schedules
+// a template.
+func JobsScheduleTemplate(template string) string {
+	return In(i18n.Locale()).JobsScheduleTemplate(template)
+}
+
+// JobsScheduleTemplate says "Schedule {template}"
+// in the language of msgs.
+//
+// Send task, the list of templates: the label of the button that schedules
+// a template.
+func (msgs Messages) JobsScheduleTemplate(template string) string {
+	return Catalog.Format(msgs.locale, "jobsScheduleTemplate", map[string]any{"template": template})
+}
+
+// DatasetsErrStale says "The dataset changed elsewhere"
+// in the language the app shows.
+//
+// Datasets: in red when an edit is refused because the dataset was saved
+// since the grid read it (a task wrote back); the grid reads it again.
+func DatasetsErrStale() string { return In(i18n.Locale()).DatasetsErrStale() }
+
+// DatasetsErrStale says "The dataset changed elsewhere"
+// in the language of msgs.
+//
+// Datasets: in red when an edit is refused because the dataset was saved
+// since the grid read it (a task wrote back); the grid reads it again.
+func (msgs Messages) DatasetsErrStale() string {
+	return Catalog.Format(msgs.locale, "datasetsErrStale", nil)
+}
+
+// DatasetsErrSecretInto says "“{column}” is not secret in that dataset"
+// in the language the app shows.
+//
+// The import sheet, appending: a column made secret goes into a column of
+// the dataset that is not secret, which would keep the values as plain
+// text.
+func DatasetsErrSecretInto(column string) string {
+	return In(i18n.Locale()).DatasetsErrSecretInto(column)
+}
+
+// DatasetsErrSecretInto says "“{column}” is not secret in that dataset"
+// in the language of msgs.
+//
+// The import sheet, appending: a column made secret goes into a column of
+// the dataset that is not secret, which would keep the values as plain
+// text.
+func (msgs Messages) DatasetsErrSecretInto(column string) string {
+	return Catalog.Format(msgs.locale, "datasetsErrSecretInto", map[string]any{"column": column})
+}
+
+// WebApprovalsPageLeftMinutes says "{minutes} min left"
+// in the language the app shows.
+//
+// The approvals page: the time left to answer a held row of a task, in
+// minutes.
+func WebApprovalsPageLeftMinutes(minutes string) string {
+	return In(i18n.Locale()).WebApprovalsPageLeftMinutes(minutes)
+}
+
+// WebApprovalsPageLeftMinutes says "{minutes} min left"
+// in the language of msgs.
+//
+// The approvals page: the time left to answer a held row of a task, in
+// minutes.
+func (msgs Messages) WebApprovalsPageLeftMinutes(minutes string) string {
+	return Catalog.Format(msgs.locale, "webApprovalsPageLeftMinutes", map[string]any{"minutes": minutes})
 }

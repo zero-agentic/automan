@@ -8,6 +8,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/video"
@@ -45,6 +46,42 @@ func TestTileStill(t *testing.T) {
 	ta.needs = []gateway.NeedView{{ID: "n1", Kind: gateway.NeedHandoff, DeviceID: "iphone"}}
 	if ta.tileStill(iphone, nil) {
 		t.Error("an iPhone handed to the person shows a still")
+	}
+	ta.needs = nil
+	ta.settings.LiveIPhones = []string{"iphone"}
+	if ta.tileStill(iphone, nil) {
+		t.Error("an iPhone kept live in Settings shows a still")
+	}
+}
+
+// Settings › Phones keeps an iPhone live while idle; an Android phone has
+// no such switch.
+func TestLiveIdleSetting(t *testing.T) {
+	ta := newTestApp(t, fakeapi.ThreePhones)
+	ta.sync()
+	ta.page, ta.set.sec = pageSettings, secPhones
+	tt := mg.NewTester(ta.view, 1280, 2400)
+	tt.Frame()
+	n := 0
+	for _, d := range ta.devices {
+		if d.Info.Platform == driver.IOS {
+			n++
+		}
+	}
+	var switches []mg.AccessInfo
+	for _, x := range tt.AccessAll() {
+		if x.Role == mg.RoleSwitch && x.Name == locales.SettingsLiveIdle() {
+			switches = append(switches, x)
+		}
+	}
+	if n == 0 || len(switches) != n {
+		t.Fatalf("%d switches for %d iPhones", len(switches), n)
+	}
+	b := switches[0].Bounds
+	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.Frame()
+	if len(ta.settings.LiveIPhones) != 1 || ta.device(ta.settings.LiveIPhones[0]).Info.Platform != driver.IOS {
+		t.Errorf("kept live: %v", ta.settings.LiveIPhones)
 	}
 }
 
@@ -112,6 +149,23 @@ func TestAllPhonesIPhoneStill(t *testing.T) {
 	if m.state != "still" || streaming(iphone) {
 		t.Fatalf("iPhone 17's still opened its stream again: %s", m.state)
 	}
+
+	// The pointer on its tile makes it live, until pageLookFor after it
+	// left.
+	tile, _ := tt.Find(locales.PhoneShow("iPhone 17"))
+	tt.Move(tile.X+tile.W/2, tile.Y+tile.H/2)
+	ta.frameUntil(t, tt, "iPhone 17's tile live under the pointer", func() bool {
+		return m.state == "playing" && streaming(iphone)
+	})
+	tt.Move(5, 5)
+	tt.Frame()
+	if m.state != "playing" {
+		t.Fatalf("iPhone 17's tile right after the pointer left: %s", m.state)
+	}
+	ta.grid.looked[iphone] = time.Now().Add(-pageLookFor)
+	ta.frameUntil(t, tt, "iPhone 17's still after the look", func() bool {
+		return m.state == "still" && !streaming(iphone)
+	})
 
 	// Its own page is live again, and back on All phones it holds.
 	ta.selectPhone(iphone)

@@ -28,16 +28,20 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	}
 	jr.mu.Lock()
 	cfg, parent, perRow, total, mode := jr.job.Config, jr.job.ID, jr.job.Spec.PerRow, jr.job.Spec.Total, jr.job.Spec.Mode
-	phones, apps := slices.Clone(jr.job.Spec.Phones), slices.Clone(jr.job.Spec.Apps)
+	phones, apps := planPhones(jr.job.Proposal), slices.Clone(jr.job.Spec.Apps)
 	jr.mu.Unlock()
-	spec := JobSpec{Title: argString(c.Arguments, "title"), Steps: argStrings(c.Arguments, "steps"), Phones: argStrings(c.Arguments, "phones"),
-		Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0), Apps: argStrings(c.Arguments, "apps"), PerRow: perRow, Mode: mode}
+	spec := JobSpec{Title: argString(c.Arguments, "title"), Dist: DistRows, Instructions: []Instruction{{Text: argString(c.Arguments, "instruction")}},
+		Target: Target{Phones: argStrings(c.Arguments, "phones")}, Assign: Assign(argString(c.Arguments, "assign")), Retry: argInt(c.Arguments, "retry", 0),
+		Apps: argStrings(c.Arguments, "apps"), PerRow: perRow, Mode: mode}
+	if spec.Assign == "" {
+		spec.Assign = AssignQueue
+	}
 	if b, _ := c.Arguments["clear_after_row"].(bool); b {
 		spec.ClearAfterRow = true
 	}
 	switch {
-	case slices.ContainsFunc(spec.Phones, func(p string) bool { return !slices.Contains(phones, p) }):
-		return fail("invalid_argument", "A phone of the batch is not a phone of this job."), nil
+	case slices.ContainsFunc(spec.Target.Phones, func(p string) bool { return !slices.Contains(phones, p) }):
+		return fail("invalid_argument", "A phone of the batch is not a phone of the plan."), nil
 	case len(apps) > 0 && slices.ContainsFunc(spec.Apps, func(a string) bool { return !slices.Contains(apps, a) }):
 		return fail("invalid_argument", "An app of the batch is not one the job allows."), nil
 	}
@@ -52,7 +56,7 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	case !ok:
 		return fail("invalid_argument", fmt.Sprintf("No table %q. Call rows without dataset to list them.", name)), nil
 	}
-	spec.Dataset = table.ID
+	spec.Source = Source{Kind: SourceDataset, Dataset: table.ID}
 	if path := argString(c.Arguments, "install"); path != "" {
 		in, err := ReadInstall(path)
 		if err != nil {
@@ -71,12 +75,13 @@ func (o *orchRun) batch(_ context.Context, c ai.ToolCall) (agent.Result, error) 
 	o.note(OrchLine{Kind: OrchBatch, IDs: []string{job}, Name: spec.Heading()})
 	snap, _ := r.Job(job)
 	return agent.Result{Text: fmt.Sprintf("Proposed batch %s %q: %d rows on %d phones. It waits for the person to start it, and to authorize what it types, installs or clears. Follow it with wait.",
-		job, cut(spec.Heading(), 80), len(snap.Rows), len(spec.Phones))}, nil
+		job, cut(spec.Heading(), 80), len(snap.Rows), len(spec.Target.Phones))}, nil
 }
 
-// ConfirmJob starts a batch an orchestrator proposed, once the person agreed:
-// as StartJob does, it asks them to authorize what the batch types, installs
-// or clears, and waits for them.
+// ConfirmJob starts what waits for the person's agreement, as StartJob does:
+// a batch an orchestrator proposed, after asking them to authorize what it
+// types, installs or clears, which waits for them; or the plan of a planned
+// job, which its orchestrator then carries out.
 func (r *Runner) ConfirmJob(id string) error {
 	jr := r.findJob(id)
 	if jr == nil {
@@ -87,6 +92,9 @@ func (r *Runner) ConfirmJob(id string) error {
 	snap := jr.snapshot()
 	if snap.State != JobProposed {
 		return ErrJobState
+	}
+	if snap.Planned() {
+		return r.confirmPlan(jr)
 	}
 	gr, err := r.regrant(jr)
 	if err != nil {
@@ -101,26 +109,10 @@ func (r *Runner) ConfirmJob(id string) error {
 	return nil
 }
 
-// startProposed makes the proposed job run under gr, its grant if it has one,
-// when its phones are free.
+// startProposed makes the proposed job run under gr, its grant if it has one.
 func (r *Runner) startProposed(jr *jobRun, snap Job, gr *grantRun) error {
-	if _, err := r.phoneNames(snap.Spec.Phones); err != nil {
+	if _, err := r.phoneNames(snap.Spec.Target.Phones); err != nil {
 		return err
-	}
-	r.jmu.Lock()
-	defer r.jmu.Unlock()
-	if err := r.phonesFreeLocked(snap.Spec.Phones, snap.ID, snap.Parent); err != nil {
-		return err
-	}
-	if p := r.jobs[snap.Parent]; p != nil {
-		p.mu.Lock()
-		busy := slices.ContainsFunc(p.job.Subs, func(s SubTask) bool {
-			return (s.State == SubQueued || s.State == SubRunning) && slices.Contains(snap.Spec.Phones, s.Device)
-		})
-		p.mu.Unlock()
-		if busy {
-			return fmt.Errorf("%w: a task of the orchestrator is on one", ErrPhoneInJob)
-		}
 	}
 	jr.mu.Lock()
 	if jr.removed || jr.job.State != JobProposed {
@@ -160,22 +152,6 @@ func (r *Runner) childrenCost(parent string) float64 {
 	return sum
 }
 
-// childPhones are the phones that batches of a job with a goal, which run or
-// are paused, hold, by the batch's id.
-func (r *Runner) childPhones(parent string) map[string]string {
-	held := map[string]string{}
-	for _, c := range r.children(parent) {
-		c.mu.Lock()
-		if c.job.State.Live() {
-			for _, d := range c.job.Spec.Phones {
-				held[d] = c.job.ID
-			}
-		}
-		c.mu.Unlock()
-	}
-	return held
-}
-
 // stopChildren stops the batches of a job with a goal that run; with discard
 // the person's Stop also takes back those that wait for them to start.
 func (r *Runner) stopChildren(parent string, discard bool) {
@@ -208,9 +184,9 @@ func (o *orchRun) lookBatch(c *jobRun, share int) waitItem {
 	var done, failed int
 	for _, s := range latest {
 		switch s.State {
-		case SubDone:
+		case SubDone, SubReview:
 			done++
-		case SubFailed, SubSkipped, SubStopped, SubInterrupted:
+		case SubFailed, SubSkipped, SubStopped, SubInterrupted, SubUnattended:
 			failed++
 		}
 	}

@@ -46,11 +46,19 @@ var Intervals = []int{1, 2, 3, 4, 6, 8, 12}
 type Schedule struct {
 	ID string `json:"id"`
 	// Task is the person's words, as they would type them into Ask Automan.
-	Task string `json:"task"`
+	Task string `json:"task,omitempty"`
 	// Device is the phone it runs on, for desktop Automan; Automan on the
 	// phone leaves it empty.
 	Device string `json:"device,omitempty"`
-	Repeat string `json:"repeat"`
+	// Template is, in place of Task, the batch task template each run
+	// starts as a job on Target's phones, with nobody watching it: a row
+	// that needs the person waits for them Wait minutes (0 for the job's
+	// default), and they are told of it when Notify. Desktop only.
+	Template string `json:"template,omitempty"`
+	Target   Target `json:"target,omitzero"`
+	Wait     int    `json:"wait,omitempty"`
+	Notify   bool   `json:"notify,omitempty"`
+	Repeat   string `json:"repeat"`
 	// Date is Once's day, "2006-01-02".
 	Date string `json:"date,omitempty"`
 	// Times are the times of day, "15:04", sorted: Once's one, the times
@@ -90,6 +98,16 @@ type Schedule struct {
 	Notified time.Time `json:"notified,omitempty"`
 }
 
+// Target is the phones a template's schedule runs on: some phones, or a
+// group of them, resolved at each run.
+type Target struct {
+	Phones []string `json:"phones,omitempty"`
+	Group  string   `json:"group,omitempty"`
+}
+
+// IsZero reports whether the target names no phone.
+func (t Target) IsZero() bool { return len(t.Phones) == 0 && t.Group == "" }
+
 // Run is one time a schedule was due, or was run by hand.
 type Run struct {
 	// Due is when it was due; for Run now, when the person pressed it.
@@ -119,6 +137,8 @@ type Run struct {
 
 	// Conv is the conversation the task ran as, when the host keeps one.
 	Conv string `json:"conv,omitempty"`
+	// Job is the job a template's run started.
+	Job string `json:"job,omitempty"`
 }
 
 // Ends of a Run besides the harness's.
@@ -157,7 +177,17 @@ var (
 	ErrMode     = errors.New("schedule: unknown permission mode")
 	ErrNotFound = errors.New("schedule: no such schedule")
 	ErrRunning  = errors.New("schedule: a scheduled task is already running")
+	// ErrTaskAndTemplate: a schedule has a task or a template, not both.
+	ErrTaskAndTemplate = errors.New("schedule: a task and a template")
+	// ErrNoTarget: a template's schedule names its phones, as a target and
+	// not as a device.
+	ErrNoTarget = errors.New("schedule: a template's schedule has no phones")
+	// ErrWait: a held row waits 1 minute to MaxWait minutes.
+	ErrWait = errors.New("schedule: bad wait")
 )
+
+// MaxWait is the most minutes a template run's held row waits for the person.
+const MaxWait = 24 * 60
 
 // ParseTimes reads times of day as people type them: "8:00, 12:30 20:00",
 // "8" for 8:00. It returns them as "15:04", sorted, without repeats.
@@ -202,6 +232,8 @@ func clock(t string) (h, m int) {
 // and days sorted.
 func (s Schedule) Normalize() Schedule {
 	s.Task = strings.TrimSpace(s.Task)
+	s.Template = strings.TrimSpace(s.Template)
+	s.Target.Group = strings.TrimSpace(s.Target.Group)
 	s.Condition = strings.TrimSpace(s.Condition)
 	s.Zone = strings.TrimSpace(s.Zone)
 	s.Repeat = strings.TrimSpace(s.Repeat)
@@ -237,8 +269,17 @@ func (s Schedule) Normalize() Schedule {
 // Validate checks a schedule the person saves, at now, in local for an
 // empty Zone. A Once in the past is an error.
 func (s Schedule) Validate(now time.Time, local *time.Location) error {
-	if s.Task == "" {
+	switch {
+	case s.Task != "" && s.Template != "":
+		return ErrTaskAndTemplate
+	case s.Task == "" && s.Template == "":
 		return ErrNoTask
+	case s.Template != "" && (s.Target.IsZero() || s.Device != ""):
+		return ErrNoTarget
+	case s.Task != "" && (!s.Target.IsZero() || s.Wait != 0 || s.Notify):
+		return ErrTaskAndTemplate
+	case s.Wait < 0 || s.Wait > MaxWait:
+		return ErrWait
 	}
 	if len([]rune(s.Task)) > MaxTask || len([]rune(s.Condition)) > MaxTask {
 		return ErrLongTask
@@ -411,16 +452,4 @@ func (s Schedule) LastDone() *Run {
 		}
 	}
 	return nil
-}
-
-// IsPayment reports whether an approval's rule is about moving money: a
-// scheduled task nobody watches never pays (docs/notes/schedules.md).
-func IsPayment(rule string) bool {
-	r := strings.ToLower(rule)
-	for _, w := range []string{"payment", "pay ", "purchase", "money", "transfer", "支付", "付款", "购买", "转账", "支払", "購入", "送金"} {
-		if strings.Contains(r, w) {
-			return true
-		}
-	}
-	return r == "pay"
 }

@@ -27,16 +27,20 @@ import (
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// goalRig is a jobRig whose model plays the orchestrator from a script and
-// the operators as jobModel does: a request that offers the subagent tool is
-// the orchestrator's.
+// goalRig is a jobRig whose model plays the planner and the orchestrator
+// from scripts and the operators as jobModel does: a request that offers
+// propose is the planner's, one that offers subagent the orchestrator's.
 type goalRig struct {
 	*jobRig
 	mu     sync.Mutex
 	script []turn
-	orch   []request // the orchestrator's requests
-	ops    []request // the operators'
-	stop   chan struct{}
+	// planner plans; nil proposes the job's phones with its goal.
+	planner []turn
+	phones  []string  // of the job the rig planned last
+	plans   []request // the planner's requests
+	orch    []request // the orchestrator's requests
+	ops     []request // the operators'
+	stop    chan struct{}
 	// opsModel answers the operators; nil is the rig's jobModel.
 	opsModel http.Handler
 }
@@ -55,8 +59,24 @@ func (g *goalRig) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	body := decodeBody(data)
 	req := request{path: r.URL.Path, raw: string(data), body: body}
 	tools, _ := body["tools"].([]any)
-	isOrch := slices.ContainsFunc(tools, func(x any) bool { m, _ := x.(map[string]any); return m["name"] == subagentName })
-	if !isOrch {
+	has := func(name string) bool {
+		return slices.ContainsFunc(tools, func(x any) bool { m, _ := x.(map[string]any); return m["name"] == name })
+	}
+	if has(proposeName) {
+		g.mu.Lock()
+		n := len(g.plans)
+		g.plans = append(g.plans, req)
+		script, phones := g.planner, g.phones
+		g.mu.Unlock()
+		if script == nil {
+			script = []turn{proposes(phones, goalOf(body))}
+		}
+		if out := script[min(n, len(script)-1)](lastText(body), r); out != nil {
+			apitest.JSON(w, r, out)
+		}
+		return
+	}
+	if !has(subagentName) {
 		g.mu.Lock()
 		g.ops = append(g.ops, req)
 		g.mu.Unlock()
@@ -110,16 +130,96 @@ func (g *goalRig) opRequests() []request {
 	return slices.Clone(g.ops)
 }
 
-// held starts a job with a goal whose orchestrator never gets an answer, so
-// that a test calls its tools itself.
-func (g *goalRig) held(phones ...string) (string, *orchRun) {
+// proposes is a planner's turn that gives the instruction to the phones.
+func proposes(phones []string, instruction string) turn {
+	list := make([]any, len(phones))
+	for i, p := range phones {
+		list[i] = p
+	}
+	return calls(tool("p", proposeName, map[string]any{"tasks": []any{map[string]any{"phones": list, "instruction": instruction}}}))
+}
+
+var goalRe = regexp.MustCompile(`(?s)<task>\n(.*?)\n</task>`)
+
+// goalOf is the person's goal in a planner's request.
+func goalOf(body map[string]any) string {
+	var texts func(v any) string
+	texts = func(v any) string {
+		switch v := v.(type) {
+		case string:
+			return v + "\n"
+		case []any:
+			var b strings.Builder
+			for _, x := range v {
+				b.WriteString(texts(x))
+			}
+			return b.String()
+		case map[string]any:
+			var b strings.Builder
+			for _, x := range v {
+				b.WriteString(texts(x))
+			}
+			return b.String()
+		}
+		return ""
+	}
+	if m := goalRe.FindStringSubmatch(texts(body["messages"])); m != nil {
+		return m[1]
+	}
+	return "Look"
+}
+
+func planSpec(goal string, phones ...string) JobSpec {
+	return JobSpec{Dist: DistPlan, Instructions: instr(goal), Target: Target{Phones: phones}}
+}
+
+// plan starts a planned job, which the rig plans.
+func (g *goalRig) plan(cfg Config, spec JobSpec) string {
 	g.t.Helper()
-	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: phones})
+	g.mu.Lock()
+	g.phones = spec.Target.Phones
+	g.mu.Unlock()
+	id, err := g.r.StartJob(cfg, spec)
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	return id, g.r.findJob(id).orch
+	return id
+}
+
+// confirm confirms the plan of a job once it is proposed.
+func (g *goalRig) confirm(id string) {
+	g.t.Helper()
+	if j := g.settled(id); j.State != JobProposed {
+		g.t.Fatalf("the plan: %s %+v", j.State, j.Orch)
+	}
+	if err := g.r.ConfirmJob(id); err != nil {
+		g.t.Fatal(err)
+	}
+}
+
+// goal starts a planned job and confirms the plan the rig proposes.
+func (g *goalRig) goal(spec JobSpec) string {
+	g.t.Helper()
+	id := g.plan(Config{Provider: providers.Anthropic}, spec)
+	g.confirm(id)
+	return id
+}
+
+// orchOf is the orchestrator that runs the job.
+func (g *goalRig) orchOf(id string) *orchRun {
+	jr := g.r.findJob(id)
+	jr.mu.Lock()
+	defer jr.mu.Unlock()
+	return jr.orch
+}
+
+// held starts a planned job whose orchestrator never gets an answer, so that
+// a test calls its tools itself.
+func (g *goalRig) held(phones ...string) (string, *orchRun) {
+	g.t.Helper()
+	g.play(g.block())
+	id := g.goal(planSpec("Look up dinner", phones...))
+	return id, g.orchOf(id)
 }
 
 func toolCall(name string, args map[string]any) ai.ToolCall {
@@ -207,10 +307,7 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 		callsFrom(func(string) []call { return []call{tool("c4", waitName, map[string]any{"ids": []any{ids[1]}})} }),
 		finishes("Searched pizza and noodles"),
 	)
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Search two dishes", Phones: []string{"p1", "p2"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Search two dishes", "p1", "p2"))
 	j := g.settled(id)
 	if j.State != JobDone || j.Orch.End != runtime.Done || j.Orch.Summary != "Searched pizza and noodles" {
 		t.Fatalf("job %s, orchestrator %+v", j.State, j.Orch)
@@ -242,10 +339,10 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 			t.Errorf("an operator was told %q", first)
 		}
 	}
-	if len(j.Orch.Log) != 5 || j.Orch.Log[0].Kind != OrchPhones || j.Orch.Log[0].Count != 2 || j.Orch.Log[4].Kind != OrchFinish || j.Orch.Log[4].End != runtime.Done {
+	if len(j.Orch.Log) != 6 || j.Orch.Log[0].Kind != OrchPropose || j.Orch.Log[1].Kind != OrchPhones || j.Orch.Log[1].Count != 2 || j.Orch.Log[5].Kind != OrchFinish || j.Orch.Log[5].End != runtime.Done {
 		t.Errorf("log %+v", j.Orch.Log)
 	}
-	if sub := j.Orch.Log[1]; sub.Kind != OrchSubagent || sub.Mode != "parallel" || sub.Count != 2 || len(sub.IDs) != 2 {
+	if sub := j.Orch.Log[2]; sub.Kind != OrchSubagent || sub.Mode != "parallel" || sub.Count != 2 || len(sub.IDs) != 2 {
 		t.Errorf("the line of the subagent call: %+v", sub)
 	}
 	// A row's transcript has an id of its own: the attempts of a task share
@@ -267,13 +364,15 @@ func TestGoalRunsTasksOnPhones(t *testing.T) {
 
 // What a subagent call refuses is refused whole: no task of the call starts.
 func TestSubagentRefusals(t *testing.T) {
-	g := newGoalRig(t, 2)
+	g := newGoalRig(t, 3)
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := g.r.findJob(id).orch
+	spec := planSpec("Look up dinner", "p1", "p2", "p3")
+	spec.Apps = []string{"com.a"}
+	g.mu.Lock()
+	g.planner = []turn{proposes([]string{"p1", "p2"}, "Look up dinner")}
+	g.mu.Unlock()
+	id := g.goal(spec)
+	o := g.orchOf(id)
 	many := make([]map[string]any, maxSubagents+1)
 	for i := range many {
 		many[i] = task("p1", "x")
@@ -283,7 +382,8 @@ func TestSubagentRefusals(t *testing.T) {
 		args map[string]any
 		want string
 	}{
-		{"a phone of another job", subagentArgs("single", task("p9", "x")), "not a phone of this job"},
+		{"a phone of the job outside the plan", subagentArgs("single", task("p3", "x")), "not a phone of the plan"},
+		{"a phone of another job", subagentArgs("single", task("p9", "x")), "not a phone of the plan"},
 		{"no words", subagentArgs("single", task("p1", " ")), "no words"},
 		{"a mode that is none", subagentArgs("all", task("p1", "x")), "mode is"},
 		{"two tasks for single", subagentArgs("single", task("p1", "x"), task("p2", "y")), "single is one task"},
@@ -294,7 +394,7 @@ func TestSubagentRefusals(t *testing.T) {
 		{"an agent that is not an operator", subagentArgs("single", map[string]any{"phone": "p1", "task": "x", "agent": orchestratorName}), "no agent named"},
 		{"an app the job does not allow", subagentArgs("single", map[string]any{"phone": "p1", "task": "x", "apps": []any{"com.b"}}), "does not allow"},
 		{"words too long", subagentArgs("single", task("p1", strings.Repeat("x", maxTaskText+1))), "over 4000"},
-		{"a good task after a bad one", subagentArgs("parallel", task("p2", "x"), task("p9", "y")), "not a phone of this job"},
+		{"a good task after a bad one", subagentArgs("parallel", task("p2", "x"), task("p9", "y")), "not a phone of the plan"},
 	} {
 		res, _ := o.subagent(context.Background(), toolCall(subagentName, c.args))
 		if !res.IsError || !strings.Contains(res.Text, c.want) {
@@ -374,10 +474,7 @@ func TestWaitDefangsASummary(t *testing.T) {
 		}),
 		finishes("seen"),
 	)
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Search", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Search", "p1"))
 	if j := g.settled(id); j.State != JobDone {
 		t.Fatalf("job %s", j.State)
 	}
@@ -574,7 +671,7 @@ func TestRowsAnswerIsBounded(t *testing.T) {
 	for range maxRowsAtOnce {
 		b.WriteString(strings.Join(slices.Repeat([]string{cell}, len(cols)), ",") + "\n")
 	}
-	tbl, _, err := dataset.Parse("Wide.csv", []byte(b.String()), false)
+	tbl, err := dataset.ParseText("Wide.csv", []byte(b.String()))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -685,8 +782,8 @@ func TestStopCascades(t *testing.T) {
 				t.Error("the task still runs")
 			}
 			g.play(finishes("again"))
-			if _, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Again", Phones: []string{"p1"}}); err != nil {
-				t.Errorf("the phone is not free: %v", err)
+			if j := g.settled(g.goal(planSpec("Again", "p1"))); j.State != JobDone {
+				t.Errorf("the phone is not free: %s", j.State)
 			}
 		})
 	}
@@ -720,9 +817,14 @@ func TestGoalEndIsDescribed(t *testing.T) {
 			} else {
 				g.play(c.turn)
 			}
-			id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: c.total})
-			if err != nil {
-				t.Fatal(err)
+			spec := planSpec("Look", "p1")
+			spec.Total = c.total
+			if c.name == "the job's total" {
+				g.planner = []turn{c.turn}
+			}
+			id := g.plan(Config{Provider: providers.Anthropic}, spec)
+			if c.name == "its own words" {
+				g.confirm(id)
 			}
 			if j := g.settled(id); !strings.HasPrefix(j.Orch.Summary, c.want) {
 				t.Errorf("summary %q, want %q", j.Orch.Summary, c.want)
@@ -735,16 +837,16 @@ func TestGoalEndIsDescribed(t *testing.T) {
 // reached no task starts, and the orchestrator ends.
 func TestGoalTotal(t *testing.T) {
 	g := newGoalRig(t, 1)
-	g.play(calls(tool("c1", phonesName, nil)))
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, Total: 0.0001})
-	if err != nil {
-		t.Fatal(err)
-	}
+	g.planner = []turn{calls(tool("c1", phonesName, nil))}
+	spec := planSpec("Look", "p1")
+	spec.Total = 0.0001
+	id := g.plan(Config{Provider: providers.Anthropic}, spec)
 	j := g.settled(id)
 	if j.State != JobFailed || j.Orch.End != runtime.CostLimit || j.Orch.Cost <= 0 {
 		t.Errorf("job %s, orchestrator %+v", j.State, j.Orch)
 	}
 
+	g.planner = nil
 	id, o := g.held("p1")
 	jr := g.r.findJob(id)
 	jr.mu.Lock()
@@ -763,10 +865,7 @@ func TestSteerJob(t *testing.T) {
 	g := newGoalRig(t, 1)
 	steered := make(chan struct{})
 	g.play(then(func() { <-steered }, calls(tool("c1", phonesName, nil))), finishes("ok"))
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Look", "p1"))
 	m, err := g.r.SteerJob(id, " use p1 first ")
 	if err != nil || m.Text != "use p1 first" {
 		t.Fatalf("%+v, %v", m, err)
@@ -796,7 +895,7 @@ func TestSteerJob(t *testing.T) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	batch, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p1"}})
+	batch, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Instructions: instr("Open Dinely"), Target: Target{Phones: []string{"p1"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -805,31 +904,80 @@ func TestSteerJob(t *testing.T) {
 	}
 }
 
-// A job with a goal starts only with what the job needs; it cannot be paused.
-func TestStartGoalRefusals(t *testing.T) {
+// A planned job starts only with what the job needs.
+func TestStartPlanRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
-	id, _ := g.held("p1")
 	for _, c := range []struct {
-		name   string
-		goal   string
-		phones []string
-		perRow Limits
-		want   error
+		name string
+		edit func(*JobSpec)
+		want error
 	}{
-		{"no goal", " ", []string{"p2"}, Limits{}, ErrNoTask},
-		{"no phone", "x", nil, Limits{}, ErrNoPhones},
-		{"a phone twice", "x", []string{"p2", "p2"}, Limits{}, ErrPhone},
-		{"a phone that is gone", "x", []string{"p9"}, Limits{}, ErrPhoneGone},
-		{"a phone in a job", "x", []string{"p1"}, Limits{}, ErrPhoneInJob},
-		{"a limit that is no number", "x", []string{"p2"}, Limits{Steps: -1}, ErrLimits},
+		{"no goal", func(s *JobSpec) { s.Instructions = instr(" ") }, ErrInstructionText},
+		{"no phone", func(s *JobSpec) { s.Target.Phones = nil }, ErrNoPhones},
+		{"a phone twice", func(s *JobSpec) { s.Target.Phones = []string{"p2", "p2"} }, ErrPhone},
+		{"a phone that is gone", func(s *JobSpec) { s.Target.Phones = []string{"p9"} }, ErrPhoneGone},
+		{"a limit that is no number", func(s *JobSpec) { s.PerRow = Limits{Steps: -1} }, ErrLimits},
+		{"rows", func(s *JobSpec) { s.Source = Source{Kind: SourceRows, Columns: []string{"Q"}, Rows: [][]string{{"x"}}} }, ErrSource},
+		{"unattended", func(s *JobSpec) { s.Unattended = &Unattended{Wait: time.Hour} }, ErrNotSchedulable},
 	} {
-		if _, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: c.goal, Phones: c.phones, PerRow: c.perRow}); !errors.Is(err, c.want) {
+		spec := planSpec("x", "p2")
+		c.edit(&spec)
+		if _, err := g.r.StartJob(Config{Provider: providers.Anthropic}, spec); !errors.Is(err, c.want) {
 			t.Errorf("%s: %v", c.name, err)
 		}
 	}
-	if err := g.r.PauseJob(id); err != ErrJobState {
-		t.Errorf("pausing a job with a goal: %v", err)
+	if len(g.r.Jobs()) != 0 {
+		t.Errorf("%d jobs", len(g.r.Jobs()))
 	}
+}
+
+// A paused planned job starts no task until it resumes.
+func TestPausedPlanStartsNoTask(t *testing.T) {
+	g := newGoalRig(t, 1)
+	id, o := g.held("p1")
+	if err := g.r.PauseJob(id); err != nil {
+		t.Fatal(err)
+	}
+	ids := g.start(o, "single", task("p1", "Search for pizza"))
+	time.Sleep(100 * time.Millisecond)
+	if s := g.sub(id, ids[0]); s.State != SubQueued {
+		t.Fatalf("a task of a paused job is %s", s.State)
+	}
+	if err := g.r.ResumeJob(id); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the task runs", g.subIs(id, ids[0], SubDone))
+}
+
+// A task that waits for a busy phone leaves its queue while the job is
+// paused, so that others take the phone, and waits again once it goes on.
+func TestPausedPlanLeavesThePhonesQueue(t *testing.T) {
+	g := newGoalRig(t, 1)
+	id, o := g.held("p1")
+	g.r.mu.Lock()
+	g.r.claimLocked("p1", "other", false)
+	g.r.mu.Unlock()
+	ids := g.start(o, "single", task("p1", "Search for pizza"))
+	if s := g.sub(id, ids[0]); s.State != SubWaiting || g.r.Queued("p1") != 1 {
+		t.Fatalf("%s, %d queued", s.State, g.r.Queued("p1"))
+	}
+	if err := g.r.PauseJob(id); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the task leaves the queue", func() bool { return g.r.Queued("p1") == 0 })
+	g.r.release("p1", "other")
+	g.r.mu.Lock()
+	free := g.r.claimLocked("p1", "another", false)
+	g.r.mu.Unlock()
+	if !free {
+		t.Fatal("a paused job's task kept the phone")
+	}
+	if err := g.r.ResumeJob(id); err != nil {
+		t.Fatal(err)
+	}
+	eventually(t, "the task waits again", func() bool { return g.r.Queued("p1") == 1 })
+	g.r.release("p1", "another")
+	eventually(t, "the task runs", g.subIs(id, ids[0], SubDone))
 }
 
 // The orchestrator's conversation is a transcript that goes with the job: a
@@ -839,10 +987,7 @@ func TestGoalSurvivesARestart(t *testing.T) {
 	dir := t.TempDir()
 	g := newGoalRig(t, 1, withTranscripts(dir))
 	g.play(calls(tool("c1", phonesName, nil)), g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Look up dinner", "p1"))
 	eventually(t, "the second request", func() bool { return len(g.orchRequests()) == 2 })
 	j, _ := g.r.Job(id)
 	if j.Transcript == "" {
@@ -893,10 +1038,8 @@ func TestGoalKeepsAnUnreadMessageOverARestart(t *testing.T) {
 	dir := t.TempDir()
 	g := newGoalRig(t, 1, withTranscripts(dir))
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic, Model: "claude-sonnet-4-5"}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.plan(Config{Provider: providers.Anthropic, Model: "claude-sonnet-4-5"}, planSpec("Look up dinner", "p1"))
+	g.confirm(id)
 	eventually(t, "the first request", func() bool { return len(g.orchRequests()) == 1 })
 	if _, err := g.r.SteerJob(id, "use p1 first"); err != nil {
 		t.Fatal(err)
@@ -924,10 +1067,7 @@ func TestStoppedGoalEndsItsTranscript(t *testing.T) {
 	dir := t.TempDir()
 	g := newGoalRig(t, 1, withTranscripts(dir))
 	g.play(calls(tool("c1", phonesName, nil)), g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Look up dinner", "p1"))
 	eventually(t, "the second request", func() bool { return len(g.orchRequests()) == 2 })
 	g.r.StopJob(id)
 	j := g.settled(id)
@@ -984,10 +1124,7 @@ func TestFinishGoalWaitsForItsTasksToEnd(t *testing.T) {
 func TestResumeGoalNeedsItsTranscript(t *testing.T) {
 	g := newGoalRig(t, 1)
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Look", "p1"))
 	g.restart()
 	if err := g.r.ResumeJob(id); err != ErrNoTranscript {
 		t.Errorf("%v", err)
@@ -1034,7 +1171,7 @@ func TestSweepKeepsAnOrchestratorsTranscriptWithItsJob(t *testing.T) {
 	}
 	kept, orphan := write(job.ID), write(newJobID())
 	job.Transcript = kept
-	if err := (jobStore{jobs}).save(job); err != nil {
+	if err := (jobStore{jobs}).save(job, true); err != nil {
 		t.Fatal(err)
 	}
 	r := New(Options{TranscriptDir: dir, JobsDir: jobs, Tasks: &fakeTasks{}})
@@ -1084,7 +1221,7 @@ func TestRowsTool(t *testing.T) {
 	for i := 1; i <= 60; i++ {
 		fmt.Fprintf(&csv, "Ann%d,hunter%02dsecret\n", i, i)
 	}
-	tbl, _, err := dataset.Parse("Accounts.csv", []byte(csv.String()), true)
+	tbl, err := parseSecret("Accounts.csv", []byte(csv.String()))
 	if err != nil {
 		t.Fatal(err)
 	}

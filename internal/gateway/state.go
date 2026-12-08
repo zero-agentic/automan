@@ -357,6 +357,8 @@ type task struct {
 	// it comes from (ModeChanged); startMode the one the task started in.
 	mode, startMode policy.Mode
 	modeFrom        policy.ModeFrom
+	// unanswered is the last approval that timed out (Unanswered).
+	unanswered *Unanswered
 }
 
 // maxTaskSteps bounds the steps a running task keeps in memory; history

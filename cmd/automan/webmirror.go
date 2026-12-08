@@ -3,13 +3,17 @@ package main
 import (
 	"context"
 	"fmt"
+	"image"
+	"image/png"
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/tailnet"
 	"github.com/zero-agentic/automan/internal/webapproval"
 	"github.com/zero-agentic/automan/internal/webmirror"
@@ -93,6 +97,74 @@ func (w *webMirror) Tailnet(ctx context.Context) ui.RemoteTailnet {
 	return out
 }
 
+// webHeld is the held rows of the person's tasks, for the approvals page
+// (webapproval.Held): a row of a task nobody watches that waits for the
+// person until its own time.
+type webHeld struct {
+	r      *operator.Runner
+	phones interface{ FilesDir(device string) string }
+}
+
+func (h webHeld) HeldRows() []webapproval.HeldRow {
+	var out []webapproval.HeldRow
+	for _, j := range h.r.Jobs() {
+		if !j.State.Live() && j.State != operator.JobInterrupted {
+			continue
+		}
+		for _, s := range j.Subs {
+			if s.State != operator.SubHeld || s.Held == nil {
+				continue
+			}
+			row := webapproval.HeldRow{Job: j.ID, Row: s.Row, Task: j.Spec.Heading(), Name: s.Name, Phone: s.DeviceName,
+				Rule: s.Held.Rule, App: s.Held.App, Title: s.Held.Title, Until: s.Held.Until}
+			if f, err := h.open(s); err == nil {
+				if c, err := png.DecodeConfig(f); err == nil {
+					row.ShotSize = image.Pt(c.Width, c.Height)
+				}
+				f.Close()
+			}
+			out = append(out, row)
+		}
+	}
+	return out
+}
+
+func (h webHeld) HeldShot(job string, row int) image.Image {
+	j, ok := h.r.Job(job)
+	if !ok {
+		return nil
+	}
+	for _, s := range j.Subs {
+		if s.Row != row || s.State != operator.SubHeld || s.Held == nil {
+			continue
+		}
+		f, err := h.open(s)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		img, err := png.Decode(f)
+		if err != nil {
+			return nil
+		}
+		return img
+	}
+	return nil
+}
+
+// open opens the screen a held row saved, in its phone's folder.
+func (h webHeld) open(s operator.SubTask) (*os.File, error) {
+	dir := h.phones.FilesDir(s.Device)
+	if s.Held.Shot == "" || dir == "" {
+		return nil, os.ErrNotExist
+	}
+	return os.Open(filepath.Join(dir, filepath.FromSlash(s.Held.Shot)))
+}
+
+func (h webHeld) AnswerHeld(job string, row int, allow bool) error {
+	return h.r.AnswerHeld(job, row, allow)
+}
+
 // webMirrorText is the page's words in the language of the browser's
 // Accept-Language that suits best, as "zh-CN,zh;q=0.9,en;q=0.8".
 func webMirrorText(acceptLanguage string) (string, map[string]string) {
@@ -160,6 +232,7 @@ func webApprovalsText(acceptLanguage string) (string, map[string]string) {
 		"confirmDeny":   m.WebApprovalsPageConfirmDeny(),
 		"onComputer":    m.WebApprovalsPageOnComputer(),
 		"left":          m.WebApprovalsPageLeft("{seconds}"),
+		"leftMinutes":   m.WebApprovalsPageLeftMinutes("{minutes}"),
 		"timedOut":      m.WebApprovalsPageTimedOut(),
 		"already":       m.WebApprovalsPageAlready(),
 		"late":          m.WebApprovalsPageLate(),

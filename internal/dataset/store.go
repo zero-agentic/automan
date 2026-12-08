@@ -16,6 +16,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/secret"
 )
@@ -97,8 +99,9 @@ type file struct {
 	Rows    int       `json:"rows"`
 	Updated time.Time `json:"updated"`
 	// Seal names the sealed cells' blob and key; empty when there are none.
-	Seal  string     `json:"seal,omitempty"`
-	Cells [][]string `json:"cells"`
+	Seal   string     `json:"seal,omitempty"`
+	RowIDs []string   `json:"row_ids"`
+	Cells  [][]string `json:"cells"`
 }
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{16}$`)
@@ -249,9 +252,13 @@ func (s *Store) read(id string) (Table, error) {
 	return s.table(id, f)
 }
 
-// table is the dataset of a file; Locked asks the keychain.
+// table is the dataset of a file, which has an id for every row; Locked asks
+// the keychain.
 func (s *Store) table(id string, f file) (Table, error) {
-	t := Table{Info: Info{ID: id, Name: f.Name, Columns: f.Columns, Rows: len(f.Cells), Updated: f.Updated}, Cells: f.Cells}
+	t := Table{Info: Info{ID: id, Name: f.Name, Columns: f.Columns, Rows: len(f.Cells), Updated: f.Updated}, Cells: f.Cells, RowIDs: f.RowIDs}
+	if t.RowIDs == nil {
+		t.RowIDs = []string{}
+	}
 	if err := t.Validate(); err != nil {
 		return Table{}, fmt.Errorf("dataset: %s.json: %w", id, err)
 	}
@@ -265,19 +272,16 @@ func (s *Store) table(id string, f file) (Table, error) {
 // table's secrets; a table with none (a Get, not unlocked) keeps the cells as
 // they were, and is refused with ErrLocked when it changed their rows or
 // columns. A key is made for a dataset the first time its secrets are sealed
-// and kept after; secrets that were not opened with it get a new one.
+// and kept after; secrets that were not opened with it get a new one. Rows
+// with no ids get them, and a file of more than MaxFileBytes is refused. A
+// table read before the dataset was last saved (its Updated is not the
+// dataset's, and not zero) is refused with ErrStale.
 func (s *Store) Save(t Table) (Info, error) {
-	if s.dir == "" {
-		return Info{}, ErrNoFolder
-	}
-	if err := t.Validate(); err != nil {
+	if err := s.saveable(t); err != nil {
 		return Info{}, err
 	}
-	if t.HasSecret() && s.keys == nil {
-		return Info{}, ErrNoKeychain
-	}
 	s.mu.Lock()
-	info, err := s.save(t)
+	info, err := s.save(t, time.Now())
 	s.mu.Unlock()
 	if err == nil {
 		s.changed(info.ID)
@@ -285,7 +289,23 @@ func (s *Store) Save(t Table) (Info, error) {
 	return info, err
 }
 
-func (s *Store) save(t Table) (Info, error) {
+// saveable reports why the store cannot keep the table, before it looks at
+// the folder.
+func (s *Store) saveable(t Table) error {
+	if s.dir == "" {
+		return ErrNoFolder
+	}
+	if err := t.Validate(); err != nil {
+		return err
+	}
+	if t.HasSecret() && s.keys == nil {
+		return ErrNoKeychain
+	}
+	return nil
+}
+
+// save keeps a table that is saveable, updated at now.
+func (s *Store) save(t Table, now time.Time) (Info, error) {
 	others, _ := s.List()
 	created := t.ID == ""
 	if created {
@@ -297,18 +317,22 @@ func (s *Store) save(t Table) (Info, error) {
 	} else if _, err := os.Stat(s.path(t.ID)); !idPattern.MatchString(t.ID) || err != nil {
 		return Info{}, ErrNotFound
 	}
+	var stored file
+	if !created {
+		stored, _ = s.readFile(t.ID)
+		if !t.Updated.IsZero() && !t.Updated.Equal(stored.Updated) {
+			return Info{}, ErrStale
+		}
+	}
 	for _, o := range others {
 		if o.ID != t.ID && strings.EqualFold(o.Name, t.Name) {
 			return Info{}, ErrNameTaken
 		}
 	}
-	t.Rows, t.Updated = len(t.Cells), time.Now()
+	t.Rows, t.Updated = len(t.Cells), now
+	t.withRowIDs()
 	var blob, key []byte
 	var gen string
-	var stored file
-	if !created {
-		stored, _ = s.readFile(t.ID)
-	}
 	switch {
 	case !t.HasSecret():
 	case t.secrets.usable():
@@ -330,9 +354,12 @@ func (s *Store) save(t Table) (Info, error) {
 		}
 		gen = stored.Seal
 	}
-	data, err := json.Marshal(file{t.Name, t.Columns, t.Rows, t.Updated, gen, t.Cells})
+	data, err := json.Marshal(file{t.Name, t.Columns, t.Rows, t.Updated, gen, t.RowIDs, t.Cells})
 	if err != nil {
 		return Info{}, err
+	}
+	if len(data) > MaxFileBytes {
+		return Info{}, ErrTooBig
 	}
 	if blob != nil {
 		// The key and the blob go in under the new seal; the file that names it
@@ -359,7 +386,7 @@ func (s *Store) save(t Table) (Info, error) {
 	}
 	// The dataset is saved; what the old seals leave is cleaned up when it can be.
 	s.removeSeals(t.ID, gen, stored.Seal)
-	t.Columns = slices.Clone(t.Columns)
+	t.Columns = cloneColumns(t.Columns)
 	return t.Info, nil
 }
 
@@ -484,8 +511,8 @@ func (s *Store) Unlock(ctx context.Context, id, reason string) (*Secrets, error)
 	return x, nil
 }
 
-// Delete removes a dataset, its secret cells and their key; the key goes
-// whether or not the blob is there.
+// Delete removes a dataset, its folder, its secret cells and their key; the
+// key goes whether or not the blob is there.
 func (s *Store) Delete(id string) error {
 	if s.dir == "" {
 		return ErrNoFolder
@@ -505,9 +532,121 @@ func (s *Store) Delete(id string) error {
 		return err
 	}
 	err = s.removeSeals(id, "", stored.Seal)
+	if e := os.RemoveAll(s.folder(id)); e != nil && err == nil {
+		err = e
+	}
 	s.mu.Unlock()
 	s.changed(id)
 	return err
+}
+
+// folder is the dataset's folder of files and its undo.
+func (s *Store) folder(id string) string { return filepath.Join(s.dir, id) }
+
+// FilesDir is the folder an image cell names a file of; "" for a store with
+// no folder or an id that is not a dataset's. It may not be there yet.
+func (s *Store) FilesDir(id string) string {
+	if s.dir == "" || !idPattern.MatchString(id) {
+		return ""
+	}
+	return filepath.Join(s.folder(id), "files")
+}
+
+// AddFile copies the file at src into the dataset's files folder and returns
+// the name an image cell gives it: src's name, made plain, with a number
+// added when the folder has a file of that name. A file of more than
+// MaxFileBytes is refused.
+func (s *Store) AddFile(id, src string) (name string, err error) {
+	dir := s.FilesDir(id)
+	if dir == "" {
+		return "", ErrNotFound
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return "", err
+	}
+	defer in.Close()
+	fi, err := in.Stat()
+	switch {
+	case err != nil:
+		return "", err
+	case !fi.Mode().IsRegular():
+		return "", fmt.Errorf("dataset: %s is not a file", filepath.Base(src))
+	case fi.Size() > MaxFileBytes:
+		return "", ErrTooBig
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, err := os.Stat(s.path(id)); err != nil {
+		return "", ErrNotFound
+	}
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	base := plainName(filepath.Base(src))
+	ext := filepath.Ext(base)
+	stem := strings.TrimSuffix(base, ext)
+	var out *os.File
+	for n := 1; ; n++ {
+		name = base
+		if n > 1 {
+			name = fmt.Sprintf("%s-%d%s", stem, n, ext)
+		}
+		out, err = os.OpenFile(filepath.Join(dir, name), os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+		if !errors.Is(err, fs.ErrExist) {
+			break
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	n, err := io.Copy(out, io.LimitReader(in, MaxFileBytes+1))
+	if e := out.Close(); err == nil {
+		err = e
+	}
+	if err == nil && n > MaxFileBytes {
+		err = ErrTooBig
+	}
+	if err != nil {
+		os.Remove(out.Name())
+		return "", err
+	}
+	return name, nil
+}
+
+// plainName is a file's name as an image cell may hold it: no separator, no
+// .., no leading dot, and short enough to have a number added.
+func plainName(name string) string {
+	name = strings.ToValidUTF8(name, "_")
+	name = strings.Map(func(r rune) rune {
+		if r == '/' || r == '\\' || r == ':' || unicode.IsControl(r) {
+			return '_'
+		}
+		return r
+	}, name)
+	for strings.Contains(name, "..") {
+		name = strings.ReplaceAll(name, "..", ".")
+	}
+	ext := strings.TrimRight(filepath.Ext(name), ". ")
+	if len(ext) > 16 {
+		ext = ""
+	}
+	stem := strings.TrimSuffix(name, filepath.Ext(name))
+	if ext == "" {
+		stem = name
+	}
+	for len(stem) > 200 {
+		_, size := utf8.DecodeLastRuneInString(stem)
+		stem = stem[:len(stem)-size]
+	}
+	stem = strings.Trim(stem, ". ")
+	if stem == "" {
+		stem = "file"
+	}
+	if name = stem + ext; !validFileName(name) {
+		return "file"
+	}
+	return name
 }
 
 // writeFile writes a file through a temporary one, readable by the person

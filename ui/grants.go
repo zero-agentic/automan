@@ -32,16 +32,36 @@ type jobPlan struct {
 	key  string
 	plan operator.Plan
 	err  error
+	want string // the spec a read waits for, planWait after it last changed
 }
 
+// planWait is how long the form rests before its plan is read again.
+var planWait = 300 * time.Millisecond
+
 // jobPlan is the authorization the spec asks for, or why it cannot be read
-// yet: the form is not filled in.
+// yet: the form is not filled in. It is read off the main thread once the
+// form rests; until then it is the plan of the form as it was.
 func (a *app) jobPlan(spec operator.JobSpec) (operator.Plan, error) {
-	f := &a.nj
-	key := fmt.Sprintf("%q|%s|%v|%q|%q|%v|%+v", spec.Steps, spec.Dataset, f.table.Updated, spec.Phones, spec.Apps, spec.ClearAfterRow, spec.Install)
-	if f.plan.key != key {
-		plan, err := a.opt.Pilot.PlanJob(spec)
-		f.plan = jobPlan{key, plan, err}
+	f := &a.compose
+	key := fmt.Sprintf("%q|%s|%v|%q|%q|%q|%v|%+v|%d", spec.Current().Text, spec.Source.Dataset, f.table.Updated, spec.Target.Phones, spec.Target.Group, spec.Apps, spec.ClearAfterRow, spec.Install, len(spec.Source.Rows))
+	if f.plan.key != key && f.plan.want != key {
+		f.plan.want = key
+		go func() {
+			time.Sleep(planWait)
+			a.post(func() {
+				if f.plan.want != key {
+					return
+				}
+				go func() {
+					plan, err := a.opt.Pilot.PlanJob(spec)
+					a.post(func() {
+						if f.plan.want == key {
+							f.plan = jobPlan{key: key, plan: plan, err: err}
+						}
+					})
+				}()
+			})
+		}()
 	}
 	return f.plan.plan, f.plan.err
 }
@@ -70,13 +90,13 @@ func grantApps(g operator.Grant) string {
 }
 
 // installFields are the file to install on each phone, and clearing its data
-// after each row, in the Phones card.
+// after each row.
 func (a *app) installFields(c *mg.Context) {
-	f := &a.nj
-	jobField(c, locales.JobsInstall(), func() {
+	f := &a.compose
+	sendField(c, locales.JobsInstall(), func() {
 		if f.install == nil {
 			if button(c, locales.JobsInstallChoose(), btnOpt{small: true, icon: icImport}).Disabled(f.picking).Clicked() {
-				a.pickInstall()
+				a.pickInstall(nil)
 			}
 			return
 		}
@@ -86,13 +106,17 @@ func (a *app) installFields(c *mg.Context) {
 		}
 	})
 	if f.install != nil {
-		jobField(c, locales.JobsClearAfter(), func() { toggle(c, &f.clearData, locales.JobsClearAfter()) })
+		sendField(c, locales.JobsClearAfter(), func() { toggle(c, &f.clearData, locales.JobsClearAfter()) })
 	}
 }
 
-// pickInstall asks for the .apk, and reads it off the main thread.
-func (a *app) pickInstall() {
-	f := &a.nj
+// pickInstall asks for the .apk, and reads it off the main thread; then
+// follows when there is one.
+func (a *app) pickInstall(then func()) {
+	f := &a.compose
+	if f.picking {
+		return
+	}
 	f.picking = true
 	open := a.openDialog
 	if open == nil {
@@ -111,9 +135,12 @@ func (a *app) pickInstall() {
 			case derr != nil:
 				a.toasts = append(a.toasts, locales.SettingsErrChange(derr.Error()))
 			case err != nil:
-				f.errs.phones = locales.JobsErrNotAPK()
+				f.err = locales.JobsErrNotAPK()
 			case len(paths) > 0:
-				f.install, f.errs.phones = &in, ""
+				f.install, f.err = &in, ""
+				if then != nil {
+					then()
+				}
 			}
 		})
 	}()

@@ -68,6 +68,7 @@ func (g *Gateway) Devices() []DeviceView {
 			v.UnlockUntil = w.until
 		}
 		v.UnlockRefused = g.pinRefused[d.id]
+		v.Groups, v.Tags = g.groupsOfLocked(d.id), slices.Clone(g.tags[d.id])
 		out = append(out, v)
 	}
 	return out
@@ -236,7 +237,8 @@ func (g *Gateway) Needs() []NeedView {
 			App: info.App, Agent: info.Agent, TaskID: info.TaskID, Title: info.Title, Detail: info.Detail, Rule: info.Rule,
 			Created: info.Created, Deadline: info.Deadline, Screenshot: info.Screenshot, Target: info.Target,
 			Point: info.Point, To: info.To, Point2: info.Point2, To2: info.To2, Path: info.Path, AlwaysAllow: g.canAlwaysAllow(info), AllowTask: canAllowTask(info),
-			Unblock: isUnblock(info), ReadOnly: askedReadOnly(info), Apps: askedApps(info)})
+			Unblock: isUnblock(info), ReadOnly: askedReadOnly(info), Apps: askedApps(info),
+			Job: info.Job, Row: info.Row, Classes: info.Classes, Merge: mergeKey(info)})
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()

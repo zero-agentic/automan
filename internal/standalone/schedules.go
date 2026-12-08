@@ -8,7 +8,6 @@ import (
 
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
@@ -214,10 +213,8 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		}
 		return r
 	}
-	d, _ := c.device()
 	ch, done := c.subscribe()
 	defer done()
-	denied := map[string]bool{}
 	for {
 		st, ok := c.pilot.Conversation(id)
 		if !ok {
@@ -230,9 +227,6 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 			r.Steps, r.Cost, r.Tokens, r.Priced = st.Steps, st.Cost, st.Tokens, st.Priced
 			return r
 		}
-		if !r.Manual {
-			c.denyPayments(d.Info.ID, denied)
-		}
 		select {
 		case <-ctx.Done():
 			c.Stop()
@@ -240,21 +234,6 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 			return r
 		case <-ch:
 		case <-time.After(time.Second):
-		}
-	}
-}
-
-// denyPayments denies at once what a payment rule asks of a scheduled task
-// nobody watches: it never pays. Other approvals wait for the person, whom
-// the app notifies.
-func (c *Core) denyPayments(device string, denied map[string]bool) {
-	for _, n := range c.G.Needs() {
-		if n.DeviceID != device || n.Kind != gateway.NeedApproval || n.Agent != mcp.BuiltinName || denied[n.ID] || !schedule.IsPayment(n.Rule) {
-			continue
-		}
-		denied[n.ID] = true
-		if err := c.G.Decide(n.ID, gateway.Deny, "A scheduled task never pays: Automan denied this step by itself."); err != nil {
-			c.log.Warn("schedules: deny a payment", "need", n.ID, "err", err)
 		}
 	}
 }

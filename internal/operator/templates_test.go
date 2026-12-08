@@ -2,6 +2,7 @@ package operator
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -36,8 +37,8 @@ func TestTemplatesKeepTheirSpecs(t *testing.T) {
 		}
 	}
 	// A change to what Save returned, or to the spec it was given, leaves the template as it is.
-	saved.Spec.Steps[0], spec.Phones[0] = "changed", "changed"
-	if got, _ := ts.Get(saved.ID); got.Spec.Steps[0] == "changed" || got.Spec.Phones[0] == "changed" {
+	saved.Spec.Instructions[0].Text, spec.Target.Phones[0] = "changed", "changed"
+	if got, _ := ts.Get(saved.ID); got.Spec.Instructions[0].Text == "changed" || got.Spec.Target.Phones[0] == "changed" {
 		t.Error("a template shares its lists with the caller")
 	}
 	if err := ts.Delete(saved.ID); err != nil || len(ts.List()) != 0 {
@@ -58,9 +59,9 @@ func TestTemplatesSave(t *testing.T) {
 		t.Fatal(err)
 	}
 	noPhones := validSpec()
-	noPhones.Phones, noPhones.Concurrency = nil, 0
-	noSteps := validSpec()
-	noSteps.Steps = nil
+	noPhones.Target.Phones, noPhones.Concurrency = nil, 0
+	noInstruction := validSpec()
+	noInstruction.Instructions = nil
 	tests := []struct {
 		name string
 		tp   Template
@@ -70,13 +71,13 @@ func TestTemplatesSave(t *testing.T) {
 		{"a name on two lines", Template{Name: "a\nb", Spec: validSpec()}, ErrTemplateName},
 		{"a long name", Template{Name: strings.Repeat("x", MaxTemplateName+1), Spec: validSpec()}, ErrTemplateName},
 		{"a name another has, in another case", Template{Name: "WEEKLY", Spec: validSpec()}, ErrTemplateTaken},
-		{"a spec that cannot start", Template{Name: "Other", Spec: noSteps}, ErrNoSteps},
+		{"a spec that cannot start", Template{Name: "Other", Spec: noInstruction}, ErrNoInstruction},
 		{"an id that is not there", Template{ID: "nope", Name: "Other", Spec: validSpec()}, ErrNoTemplate},
 		{"a spec with no phones, for the person to pick", Template{Name: "No phones", Spec: noPhones}, nil},
 		{"a dataset and phones that are gone", Template{Name: "Gone", Spec: func() JobSpec {
 			s := validSpec()
-			s.Dataset = "gone"
-			s.Phones = []string{"unplugged"}
+			s.Source.Dataset = "gone"
+			s.Target.Phones = []string{"unplugged"}
 			s.Concurrency = 1
 			return s
 		}()}, nil},
@@ -99,10 +100,10 @@ func TestTemplatesSave(t *testing.T) {
 	}
 }
 
-func TestTemplatesKeepAtMostFifty(t *testing.T) {
+func TestTemplatesKeepAtMostTheirLimit(t *testing.T) {
 	ts, _ := OpenTemplates("")
 	for i := range MaxTemplates {
-		if _, err := ts.Save(Template{Name: strings.Repeat("t", i+1), Spec: validSpec()}); err != nil {
+		if _, err := ts.Save(Template{Name: fmt.Sprint("t", i), Spec: validSpec()}); err != nil {
 			t.Fatal(err)
 		}
 	}

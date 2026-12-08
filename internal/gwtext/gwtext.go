@@ -573,8 +573,10 @@ var (
 	reYourNote    = re(`^Your note: (.*)$`)
 	reAlways      = re(`^Always allowed: “(.*?)” in (.+)$`)
 	reJobAllowed  = re(`^Allowed by the job's authorization: “(.*?)” in (.+)$`)
+	reRowAllowed  = re(`^Allowed by the person for this row: “(.*?)” in (.+)$`)
 	reLifted      = re(`^(Read only|Rules|Auto|Full access): “(.*?)” not asked$`)
 	reModeOut     = re(`^The person changed the mode to (Read only|Rules|Auto|Full access)\.$`)
+	reUnwatched   = re(`^Nobody watches: “(.*?)” denied$`)
 )
 
 var outcomes = map[string]func() string{
@@ -774,9 +776,11 @@ func putBackText(s string) (string, bool) {
 // it: "Your note: “…”", "Always allowed: “Payments” in Dinely" under a
 // step that ran without asking because of the person's Always allow, or
 // "Allowed by the job's authorization: “credentials” in Dinely" under one the
-// job's grant allowed, "Full access: “Payments” not asked" under one its
-// mode let run without asking, and "The person changed the mode to Read
-// only." under an approval a mode change withdrew.
+// job's grant allowed, "Allowed by the person for this row: “Commits” in
+// Dinely" under one a row's allowance allowed, "Full access: “Payments” not asked" under one its
+// mode let run without asking, "The person changed the mode to Read
+// only." under an approval a mode change withdrew, and "Nobody watches:
+// “Payments” denied" under a payment an unattended run denied at once.
 func stepSub(s string) string {
 	if !translated() || s == "" {
 		return s
@@ -788,10 +792,14 @@ func stepSub(s string) string {
 		first = locales.GwStepAlwaysAllowed(ruleName(m[1]), m[2])
 	} else if m := reJobAllowed.FindStringSubmatch(first); m != nil {
 		first = locales.GwStepJobAllowed(ruleName(m[1]), m[2])
+	} else if m := reRowAllowed.FindStringSubmatch(first); m != nil {
+		first = locales.GwStepRowAllowed(ruleName(m[1]), m[2])
 	} else if m := reLifted.FindStringSubmatch(first); m != nil {
 		first = locales.GwStepLifted(modeName(m[1]), ruleName(m[2]))
 	} else if m := reModeOut.FindStringSubmatch(first); m != nil {
 		first = locales.GwStepModeWithdrawn(modeName(m[1]))
+	} else if m := reUnwatched.FindStringSubmatch(first); m != nil {
+		first = locales.GwStepUnwatched(ruleName(m[1]))
 	}
 	if more {
 		return first + "\n" + stepSub(rest)

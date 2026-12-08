@@ -32,7 +32,7 @@ func (f filesAPI) FilesDir(string) string { return f.dir }
 func demoJob(device string) operator.Job {
 	now := time.Now()
 	names := []string{"North Gate", "Old Port", "East Dock", "West Bay", "South Pier", "Hill Road"}
-	j := operator.Job{ID: "job1", Spec: operator.JobSpec{Title: "Check stores", Steps: []string{"Open the store"}, Phones: []string{device}},
+	j := operator.Job{ID: "job1", Spec: operator.JobSpec{Title: "Check stores", Dist: operator.DistEach, Instructions: []operator.Instruction{{Text: "Open the store"}}, Target: operator.Target{Phones: []string{device}}},
 		Columns: []string{"Name"}, State: operator.JobRunning, Created: now.Add(-20 * time.Minute), Started: now.Add(-12 * time.Minute)}
 	sub := func(row int, state operator.SubState, summary string) operator.SubTask {
 		return operator.SubTask{Name: names[row-1], Row: row, Attempt: 1, State: state, Summary: summary}
@@ -61,6 +61,7 @@ func newJobsApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester, operator.Job) {
 	j := demoJob(ta.devices[0].Info.ID)
 	fp.jobList = []operator.Job{j}
 	ta.page = pageTasks
+	ta.jobs.table = true // the rows, not the phones' screens
 	refreshJobs(ta, tt)
 	return ta, fp, tt, j
 }
@@ -160,13 +161,15 @@ func TestJobFilters(t *testing.T) {
 	}
 }
 
-// A row that failed runs again from its Retry, and Retry failed runs every
-// one that failed, was skipped or was stopped.
+// A row that failed runs again from its Retry, and Retry failed of a task
+// that ended runs every one that failed, was skipped or was stopped.
 func TestJobRetry(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
 	press(t, tt, "Check stores")
 	press(t, tt, locales.JobsRetry())
 	settle(ta, tt)
+	fp.setJob("job1", func(j *operator.Job) { j.State = operator.JobFailed })
+	refreshJobs(ta, tt)
 	press(t, tt, locales.JobsRetryFailed(1))
 	settle(ta, tt)
 	if got := strings.Join(fp.jobCalls, ","); got != "retry job1 [3],retry job1 [3]" {
@@ -311,7 +314,7 @@ func TestJobOpenPhoneAndCount(t *testing.T) {
 	press(t, tt, locales.SidebarTasks())
 	press(t, tt, "Check stores")
 	press(t, tt, locales.JobsOpen())
-	if ta.page != pagePhones || ta.sel != j.Spec.Phones[0] {
+	if ta.page != pagePhones || ta.sel != j.Spec.Target.Phones[0] {
 		t.Errorf("Open went to page %v, phone %q", ta.page, ta.sel)
 	}
 }

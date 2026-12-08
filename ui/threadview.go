@@ -33,6 +33,7 @@ func (a *app) threadPane(c *mg.Context, d gateway.DeviceView, th thread) {
 	if th.conv != nil && th.conv.Running() || th.task != nil && running(th.task.State) {
 		c.After(time.Second) // the run's time ticks
 	}
+	a.runCards(c, d)
 	mg.Scroll(c.Key("thread-"+d.Info.ID)).Grow(1).MinHeight(0).TrackScroll(&pp.scroll).Padding(sp4, sp4, sp3, sp4).Gap(sp3).
 		Label(locales.ThreadLabel()).Children(func() {
 		if d.Features.Companion {

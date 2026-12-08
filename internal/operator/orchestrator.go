@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"fmt"
 	"path"
 	"strings"
 
@@ -18,6 +19,7 @@ const (
 	waitName     = "wait"
 	steerName    = "steer"
 	cancelName   = "cancel"
+	proposeName  = "propose"
 )
 
 // orchestratorName is the built-in orchestrator's definition, and what its
@@ -102,7 +104,8 @@ var orchestratorSpecs = []ai.Tool{
 		Description: "Hand tasks to operators, each of which controls one phone and does its task there. It returns the tasks' ids at once; the tasks run in the background, so follow them with wait. " +
 			"single is one task. parallel is one task on each of several phones, started together (at most 8, one for each phone). " +
 			"chain is tasks in order, each starting when the one before ended done: {previous} in a task's words becomes the summary of the one before, as a report; a chain stops at the first task that does not end done. " +
-			"A task's words stand alone: the operator knows nothing of your goal or of the other tasks, and answers with a summary only. A phone that is busy with anything is refused.",
+			"A task's words stand alone: the operator knows nothing of your goal or of the other tasks, and answers with a summary only. " +
+			"Only the phones of the plan take tasks. A phone that is busy takes its task once it is free: wait shows when it started.",
 		Parameters: schemaObject(map[string]any{
 			"mode": schemaEnum("single, parallel or chain.", "single", "parallel", "chain"),
 			"tasks": map[string]any{"type": "array", "description": "The tasks, at most 8.", "items": schemaObject(map[string]any{
@@ -116,21 +119,21 @@ var orchestratorSpecs = []ai.Tool{
 	},
 	{
 		Name: batchName,
-		Description: "Propose the same steps for each row of one of the person's tables, done on several phones: for work over many rows (a few tasks are subagent). " +
+		Description: "Propose the same instruction for each row of one of the person's tables, done on several phones: for work over many rows (a few tasks are subagent). " +
 			"Nothing starts: the batch waits in Tasks for the person to start it, and to authorize what it types, installs or clears. It returns the batch's id, which wait follows. " +
-			"In a step, {{Column}} stands for the row's value; a secret column stands for its name with a lock, which the operator types without ever seeing it. " +
+			"In the instruction, {{Column}} stands for the row's value; a secret column stands for its name with a lock, which the operator types without ever seeing it. " +
 			"The limits and the total are the person's: you cannot change them.",
 		Parameters: schemaObject(map[string]any{
 			"title":           schemaString("A short name for the batch."),
-			"steps":           schemaStrings("The steps, one each, at most 20."),
+			"instruction":     schemaString("What the operator does for each row, in words, at most 8000 characters."),
 			"dataset":         schemaString("The table's id or name."),
-			"phones":          schemaStrings("The device ids of the phones that do the rows, among the job's."),
+			"phones":          schemaStrings("The device ids of the phones that do the rows, among the plan's."),
 			"assign":          schemaEnum("queue: a free phone takes the next row. round_robin: row i goes to phone i in turn. Default queue.", "queue", "round_robin"),
-			"retry":           schemaInteger("How many more times a row that fails runs again, 0 to 3."),
-			"apps":            schemaStrings("The ids of the apps it works in. Needed when a step types a secret column."),
+			"retry":           schemaInteger("How many more times a row whose phone or model failed runs again, 0 to 3."),
+			"apps":            schemaStrings("The ids of the apps it works in. Needed when the instruction types a secret column."),
 			"install":         schemaString("The path of an .apk to install on each phone before its first row."),
 			"clear_after_row": map[string]any{"type": "boolean", "description": "Clear the installed app's data after each row. Needs install."},
-		}, "steps", "dataset", "phones"),
+		}, "instruction", "dataset", "phones"),
 	},
 	{
 		Name: waitName,
@@ -177,4 +180,31 @@ func (d Definition) orchestratorTools() []ai.Tool {
 		}
 	}
 	return append(out, skillTool, finishTool)
+}
+
+// proposeTool ends the planning: the plan the person confirms.
+var proposeTool = ai.Tool{
+	Name: proposeName,
+	Description: "Propose your plan to the person, which ends the planning: what each phone of the job does. Nothing runs before they confirm it, and they may change it first. " +
+		"Once confirmed, you carry it out with subagent, batch and wait, on the plan's phones only.",
+	Parameters: schemaObject(map[string]any{
+		"tasks": map[string]any{"type": "array", "description": fmt.Sprintf("The plan's tasks, 1 to %d.", maxPlanTasks), "items": schemaObject(map[string]any{
+			"phones":      schemaStrings("The device ids of the phones that do it, from phones."),
+			"instruction": schemaString("What they do, in words."),
+		}, "phones", "instruction")},
+		"note": schemaString("What the person should know before they confirm: an assumption, a risk, a question."),
+	}, "tasks"),
+}
+
+// planningTools are the tools of an orchestrator of d while it plans: phones
+// and rows when its patterns pick them, then propose, which ends the
+// planning, and skill.
+func (d Definition) planningTools() []ai.Tool {
+	var out []ai.Tool
+	for _, t := range d.orchestratorTools() {
+		if t.Name == phonesName || t.Name == rowsName {
+			out = append(out, t)
+		}
+	}
+	return append(out, proposeTool, skillTool)
 }

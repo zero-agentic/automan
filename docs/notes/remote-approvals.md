@@ -58,6 +58,8 @@ Only an action's approval (an Ask action) and an agent's own question (`phone_re
 - handoffs, unlocking, phone setup,
 - Allow for this task, Always allow, Take over, Deny with a note.
 
+It also lists the held rows of tasks on many phones ([fleet-tasks.md](fleet-tasks.md#unattended-rows-d5)) with Allow and Deny: task, row, phone, rule, app, title, the held screenshot and the time left until the row's own end (not an approval's deadline). Each answer needs a fresh passkey assertion, the first answer wins, and a row past its time is neither listed nor answered (`held.go`).
+
 The page decides by the approval's kind (`NeedView.Approval`), not its rule's name. Those stay in Automan's window; the page lists them, without their screenshot, as "Answer this on the computer". Fewer choices remotely keep a hurried tap from granting more than one step.
 
 ### Residual risk

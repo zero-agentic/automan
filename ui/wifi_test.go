@@ -338,7 +338,11 @@ func TestLostOnWiFiCard(t *testing.T) {
 	if len(ta.approvals()) != 0 {
 		t.Errorf("the floating panel shows the card: %+v", ta.approvals())
 	}
-	ta.sel = allPhones
+	for _, d := range ta.devices {
+		if d.Info.ID != id {
+			ta.sel = d.Info.ID // the panel beside another phone
+		}
+	}
 	tt := mg.NewTester(ta.rightPanel, 320, 820)
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang, tt)

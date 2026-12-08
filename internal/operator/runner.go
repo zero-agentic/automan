@@ -27,6 +27,7 @@ package operator
 
 import (
 	"context"
+	"image"
 	"iter"
 	"net/http"
 	"sync"
@@ -112,6 +113,21 @@ type Options struct {
 	Phones Phones
 	// GrantLife is the longest a job's grant lasts; 0 is 24 hours.
 	GrantLife time.Duration
+	// ResolveGroup returns the phones of a group of phones, by device id,
+	// for a job's target (Target.Group); nil supports no groups.
+	ResolveGroup func(id string) ([]string, error)
+	// Unanswered reports the approval a task of the gateway's left with no
+	// answer, by the task's id (gateway.Gateway.Unanswered): an unattended
+	// row that ends on one is held for the person. Nil reports none.
+	Unanswered func(taskID string) (Unanswered, bool)
+}
+
+// Unanswered is an approval nobody answered in time, as the gateway
+// recorded it on its task.
+type Unanswered struct {
+	Rule, App, Title string
+	Screenshot       image.Image
+	At               time.Time
 }
 
 // Phones is what the Runner asks of the gateway about the phones.
@@ -139,9 +155,11 @@ type Runner struct {
 
 	mu sync.Mutex
 	// runs are the conversations the Runner holds, by Status.ID (held.go);
-	// active is, for each phone, the one that runs or starts on it.
+	// active is, for each phone, the one that runs or starts on it, and
+	// claims who has each phone and who waits for it (claims.go).
 	runs   map[string]*run
 	active map[string]string
+	claims map[string]*phoneClaim
 	// index is every conversation on disk (index.go), opening those Open
 	// reads back now, and openFailed why it could not read others.
 	index      *index
@@ -185,7 +203,7 @@ func New(o Options) *Runner {
 		o.Templates, _ = OpenTemplates("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, index: newIndex(), opening: map[string]bool{}, openFailed: map[string]error{},
+	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, claims: map[string]*phoneClaim{}, index: newIndex(), opening: map[string]bool{}, openFailed: map[string]error{},
 		jobs: map[string]*jobRun{}}
 	r.restore()
 	r.loadJobs()

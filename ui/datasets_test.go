@@ -23,9 +23,16 @@ import (
 // secret.
 func saveDataset(t *testing.T, fp *fakePilot, name, csv string) dataset.Info {
 	t.Helper()
-	tbl, _, err := dataset.Parse(name+".csv", []byte(csv), true)
+	tbl, err := dataset.ParseText(name+".csv", []byte(csv))
 	if err != nil {
 		t.Fatal(err)
+	}
+	for i, c := range tbl.Columns {
+		if dataset.LooksSecret(c.Name) {
+			if tbl, err = tbl.SetKind(i, dataset.KindSecret); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	info, err := fp.datasets.Save(tbl)
 	if err != nil {
@@ -80,6 +87,19 @@ func secretOf(t *testing.T, fp *fakePilot, id string, row int, column string) st
 	return plain
 }
 
+// openMenu clicks the menu button of that name.
+func openMenu(t *testing.T, tt *mg.Tester, name string) {
+	t.Helper()
+	for _, e := range tt.AccessAll() {
+		if e.Role == mg.RoleMenuButton && e.Name == name {
+			tt.ClickAt(e.Bounds.X+e.Bounds.W/2, e.Bounds.Y+e.Bounds.H/2)
+			tt.Frame()
+			return
+		}
+	}
+	t.Fatalf("no menu button %q", name)
+}
+
 // A cell is edited in place: a click chooses it, another opens its field,
 // and Enter keeps the text in the dataset's file.
 func TestDatasetEditsACell(t *testing.T) {
@@ -108,6 +128,31 @@ func TestDatasetEditsACell(t *testing.T) {
 	}
 	if got.Cells[0][2] != "Central" || got.Cells[1][2] != "North" {
 		t.Errorf("cells after the edit: %q", got.Cells)
+	}
+}
+
+// A write-back while the dataset shows is read into the grid, and an edit
+// after it keeps the written column.
+func TestDatasetReadsAWriteBack(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Stores", "Name\nNorth Gate\nOld Port\n")
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	tbl, _ := fp.datasets.Get(info.ID)
+	if _, err := fp.datasets.WriteColumns(info.ID, []dataset.Write{{Column: "Open", Kind: dataset.KindBool,
+		Values: map[string]string{tbl.RowIDs[0]: "true"}}}); err != nil {
+		t.Fatal(err)
+	}
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	if len(ta.ds.table.Columns) != 2 {
+		t.Fatalf("the grid has %+v", ta.ds.table.Columns)
+	}
+	ta.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetCell(1, 0, "Old Pier") }, nil)
+	settle(ta, tt)
+	got, _ := fp.datasets.Get(info.ID)
+	if len(got.Columns) != 2 || got.Cells[1][0] != "Old Pier" || got.Cells[0][1] != "true" {
+		t.Errorf("after the edit: %+v %q", got.Columns, got.Cells)
 	}
 }
 
@@ -165,8 +210,9 @@ func TestDatasetImportCancelZeroesSecrets(t *testing.T) {
 	}
 }
 
-// With no keychain a column that looks secret is left out, and named.
-func TestDatasetImportLeavesOutWhatItCannotSeal(t *testing.T) {
+// A column that looks secret is asked about, never dropped unseen: with no
+// keychain it is left out until Keep text keeps it as text.
+func TestDatasetImportAsksAboutSecretColumns(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	fp.datasets = dataset.Open(filepath.Join(t.TempDir(), "datasets"), nil)
 	file := filepath.Join(t.TempDir(), "accounts.csv")
@@ -174,14 +220,191 @@ func TestDatasetImportLeavesOutWhatItCannotSeal(t *testing.T) {
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
 	press(t, tt, locales.DatasetsImport())
 	settle(ta, tt)
-	if !hasText(tt, locales.DatasetsNotImported()+" · "+locales.DatasetsLeftSecret()) || !hasText(tt, "Password") {
-		t.Fatalf("the left-out column is not listed: %q", tt.Texts())
+	if !hasText(tt, locales.DatasetsLooksSecret("Password")) {
+		t.Fatalf("no question about the column: %q", tt.Texts())
+	}
+	if got := len(ta.ds.imp.table.Columns); got != 2 {
+		t.Fatalf("with no keychain %d columns would be kept", got)
+	}
+	if err := tt.Click(locales.DatasetsMakeSecret()); err == nil {
+		tt.Frame()
+		if ta.ds.imp.looks["Password"] == choiceSecret {
+			t.Fatal("Make secret works with no keychain")
+		}
+	}
+	press(t, tt, locales.DatasetsKeepText())
+	press(t, tt, locales.SettingsSkillsKeep())
+	settle(ta, tt)
+	list, _ := fp.datasets.List()
+	if len(list) != 1 || len(list[0].Columns) != 3 || list[0].Columns[1].Kind != dataset.KindText {
+		t.Fatalf("kept %+v", list)
+	}
+}
+
+// Leave out takes a column that would be sealed out of the table.
+func TestDatasetImportLeaveOut(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	file := filepath.Join(t.TempDir(), "accounts.csv")
+	writeFile(t, file, accountsCSV)
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
+	press(t, tt, locales.DatasetsImport())
+	settle(ta, tt)
+	if ta.ds.imp.table.Columns[1].Kind != dataset.KindSecret {
+		t.Fatalf("the column is not secret at first: %+v", ta.ds.imp.table.Columns)
+	}
+	press(t, tt, locales.DatasetsLeaveOut())
+	press(t, tt, locales.SettingsSkillsKeep())
+	settle(ta, tt)
+	list, _ := fp.datasets.List()
+	if len(list) != 1 || len(list[0].Columns) != 2 || list[0].Columns[1].Name != "Region" {
+		t.Fatalf("kept %+v", list)
+	}
+}
+
+// A column's kind is chosen before Keep, and one its cells do not take is
+// refused in red.
+func TestDatasetImportKinds(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	ta.pasteDataset()
+	tt.Frame()
+	typeIn(t, tt, locales.DatasetsPasteLabel(), "Store,Visits,Open\nNorth Gate,12,true\nOld Port,7,false\n")
+	openMenu(t, tt, "Visits")
+	if err := tt.ChooseMenuItem(locales.DatasetsKindNumber()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	openMenu(t, tt, "Store")
+	if err := tt.ChooseMenuItem(locales.DatasetsKindBool()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !hasText(tt, locales.DatasetsErrCellValue(1, "Store", locales.DatasetsKindBool())) {
+		t.Fatalf("no reason: %q", tt.Texts())
 	}
 	press(t, tt, locales.SettingsSkillsKeep())
 	settle(ta, tt)
 	list, _ := fp.datasets.List()
-	if len(list) != 1 || len(list[0].Columns) != 2 {
+	if len(list) != 1 || list[0].Columns[0].Kind != dataset.KindText || list[0].Columns[1].Kind != dataset.KindNumber {
 		t.Fatalf("kept %+v", list)
+	}
+}
+
+// A column made secret is not appended into a column of the dataset that
+// keeps text: the sheet says so and does not append.
+func TestDatasetImportAppendKeepsSecretsSealed(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	tbl, err := dataset.ParseText("Logins.csv", []byte("Email,Password\nli.na@corp-test.com,old-pass\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fp.datasets.Save(tbl); err != nil {
+		t.Fatal(err)
+	}
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	file := filepath.Join(t.TempDir(), "more.csv")
+	writeFile(t, file, "Email,Password\nzhang.min@corp-test.com,Tr0ub4dor&3\n")
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
+	press(t, tt, locales.DatasetsImport())
+	settle(ta, tt)
+	press(t, tt, locales.DatasetsImportAppend())
+	if !hasText(tt, locales.DatasetsErrSecretInto("Password")) {
+		t.Fatalf("no reason: %q", tt.Texts())
+	}
+	if err := tt.Click(locales.DatasetsAppendRows(1)); err == nil {
+		settle(ta, tt)
+	}
+	if got, _ := fp.datasets.List(); got[0].Rows != 1 {
+		t.Errorf("appended: %+v", got)
+	}
+}
+
+// Append adds the rows to a dataset there is: a row whose key matches one
+// changes it, the others are added, and a new column comes at the end.
+func TestDatasetImportAppend(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Accounts", accountsCSV)
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	file := filepath.Join(t.TempDir(), "more.csv")
+	writeFile(t, file, "Email,Region,Plan\nwang.qiang@corp-test.com,South,Pro\nzhang.min@corp-test.com,West,Free\n")
+	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
+	press(t, tt, locales.DatasetsImport())
+	settle(ta, tt)
+	press(t, tt, locales.DatasetsImportAppend())
+	openMenu(t, tt, locales.DatasetsImportKey())
+	if err := tt.ChooseMenuItem("Email"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	press(t, tt, locales.DatasetsAppendRows(2))
+	settle(ta, tt)
+	got, err := fp.datasets.Get(info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := fp.datasets.List(); len(list) != 1 {
+		t.Fatalf("append made another dataset: %+v", list)
+	}
+	want := [][]string{
+		{"li.na@corp-test.com", dataset.Filled, "East", ""},
+		{"wang.qiang@corp-test.com", dataset.Filled, "South", "Pro"},
+		{"zhang.min@corp-test.com", "", "West", "Free"},
+	}
+	if fmt.Sprint(got.Cells) != fmt.Sprint(want) || got.Columns[3].Name != "Plan" {
+		t.Fatalf("after append: %+v %q", got.Columns, got.Cells)
+	}
+	if got := secretOf(t, fp, info.ID, 2, "Password"); got != "Hunter2-Rocks" {
+		t.Errorf("a secret cell changed: %q", got)
+	}
+}
+
+// The grid draws the rows it shows, not the ten thousand it has.
+func TestDatasetGridDrawsVisibleRows(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	var b strings.Builder
+	b.WriteString("Name,City\n")
+	for i := range 10000 {
+		fmt.Fprintf(&b, "Store %d,City %d\n", i+1, i+1)
+	}
+	saveDataset(t, fp, "Stores", b.String())
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	first, last := ta.ds.grid.Visible()
+	if first != 0 || last < 5 || last > 100 {
+		t.Fatalf("rows drawn %d..%d", first, last)
+	}
+	if hasText(tt, "Store 500") {
+		t.Error("a row far below is drawn")
+	}
+}
+
+// Undo on the Datasets page puts back what a task's write-back replaced.
+func TestDatasetUndoWriteBack(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Stores", "Name\nNorth Gate\nOld Port\n")
+	tbl, err := fp.datasets.Get(info.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src := &dataset.Origin{Job: "job1", Title: "Check stores"}
+	if _, err := fp.datasets.WriteColumns(info.ID, []dataset.Write{{Column: "Open", Kind: dataset.KindBool, Source: src,
+		Values: map[string]string{tbl.RowIDs[0]: "true"}}}); err != nil {
+		t.Fatal(err)
+	}
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	if !hasText(tt, locales.DatasetsKindBool()) {
+		t.Fatalf("the written column shows no kind: %q", tt.Texts())
+	}
+	press(t, tt, locales.JobsUndo())
+	settle(ta, tt)
+	got, err := fp.datasets.Get(info.ID)
+	if err != nil || len(got.Columns) != 1 {
+		t.Fatalf("after Undo (%v): %+v", err, got.Columns)
+	}
+	if hasText(tt, locales.JobsUndo()) {
+		t.Error("Undo is still offered")
 	}
 }
 
@@ -480,7 +703,7 @@ func TestDatasetStructureEdits(t *testing.T) {
 	tt.Frame()
 
 	press(t, tt, locales.DatasetsColumnMenu("Town"))
-	if err := tt.ChooseMenuItem(locales.DatasetsColumnSecret()); err != nil {
+	if err := tt.ChooseMenuItem(locales.DatasetsKindSecret()); err != nil {
 		t.Fatal(err)
 	}
 	settle(ta, tt)

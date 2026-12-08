@@ -24,6 +24,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -75,6 +76,13 @@ type Request struct {
 	App     string // the app's display name
 	Agent   string
 	TaskID  string
+	// Job and Row are the batch job and row of the session that asked,
+	// "" and 0 outside a job.
+	Job string
+	Row int
+	// Classes holds the class of each rule that asked, in the order they
+	// asked; nil when no rule asked (an agent's own question, a handoff).
+	Classes []policy.AskClass
 	// DeviceName names the phone on the card.
 	DeviceName string
 	Screenshot image.Image
@@ -159,6 +167,9 @@ type Options struct {
 	// OnExpire runs, without locks held, when a decision expires because no
 	// call picked it up.
 	OnExpire func(Info)
+	// OnTimeout runs, without locks held, when an approval's deadline
+	// passed with no decision; not for one decided or withdrawn before.
+	OnTimeout func(Info)
 }
 
 // Center holds approvals.
@@ -248,7 +259,11 @@ func (c *Center) expire(id string) {
 	e.Note = "No answer in " + Human(e.Deadline.Sub(e.Created)) + "."
 	close(e.done)
 	c.keepLocked(e)
+	info := e.Info
 	c.mu.Unlock()
+	if c.opt.OnTimeout != nil {
+		c.opt.OnTimeout(info)
+	}
 	c.changed()
 }
 

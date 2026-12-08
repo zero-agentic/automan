@@ -82,17 +82,30 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, ErrBusy
 	}
 	id := newID()
+	if j := req.job; j != nil && j.task != "" {
+		id = j.task
+	}
+	// The phone is the conversation's: a job's row or a planner's task has
+	// claimed it for it, and any other task takes it when it is free.
+	from := ""
+	switch {
+	case req.job != nil:
+		from = req.job.claim
+	case req.Scheduled != nil:
+		from = req.Scheduled.Claim
+	}
+	if !r.takeLocked(req.Device, from, id) {
+		r.mu.Unlock()
+		return nil, ErrBusy
+	}
 	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
 		Skills: skillNames(set), Mode: req.Mode}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
 		a.Job, a.Row, a.Name = j.id, j.row, j.name
-		if j.task != "" {
-			id = j.task
-		}
 		// A row runs once, and each attempt of it has a transcript of its
 		// own under its task's id.
-		rr.ID, rr.FileID, rr.Once = id, session.NewID(), true
+		rr.FileID, rr.Once = session.NewID(), true
 	}
 	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor()}
 	ru.s = runtime.New(r.ctx, r.runtimeOptions(), rr, ru.hooks(), a)
@@ -103,6 +116,15 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	r.holdLocked(ru)
 	r.mu.Unlock()
 	if err := ru.s.Start(); err != nil {
+		r.mu.Lock()
+		if r.active[req.Device] == id && !ru.s.Busy() {
+			delete(r.active, req.Device)
+		}
+		freed := r.releaseLocked(req.Device, id)
+		r.mu.Unlock()
+		if freed {
+			r.pokeJobs()
+		}
 		return nil, own(err)
 	}
 	r.notify()
@@ -404,6 +426,10 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	case busy && other != ru.id:
 		r.mu.Unlock()
 		return ErrBusy
+	case !busy && !r.takeLocked(ru.req.Device, "", ru.id):
+		// A job's row is starting on it.
+		r.mu.Unlock()
+		return ErrBusy
 	}
 	r.active[ru.req.Device] = ru.id
 	ru.used = time.Now()
@@ -412,10 +438,15 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	err := ru.s.Continue(m)
 	r.mu.Lock()
 	ru.claims--
+	freed := false
 	if err != nil && r.active[ru.req.Device] == ru.id && !ru.s.Busy() {
 		delete(r.active, ru.req.Device)
+		freed = r.releaseLocked(ru.req.Device, ru.id)
 	}
 	r.mu.Unlock()
+	if freed {
+		r.pokeJobs()
+	}
 	return own(err)
 }
 

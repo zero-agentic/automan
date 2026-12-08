@@ -11,16 +11,13 @@ import (
 
 // panelHead is the head of the right panel: the phone and what its thread
 // is about, then its scheduled tasks, its conversations and a new one.
-func (a *app) panelHead(c *mg.Context, d *gateway.DeviceView, th thread) {
+func (a *app) panelHead(c *mg.Context, d gateway.DeviceView, th thread) {
 	p := pal(c)
 	pad := float32(10)
 	if bar := c.TitleBar(); bar.Right > 0 {
 		pad = bar.Right + sp2
 	}
-	name := locales.PhoneAllPhones()
-	if d != nil {
-		name = d.Info.Name
-	}
+	name := d.Info.Name
 	mg.Row(c).Height(headerHeight).Shrink(0).Padding(0, pad, 0, sp4).Gap(6).AlignItems(mg.Center).
 		BorderWidth(0, 0, 1, 0).BorderColor(p.line).DragWindow().Children(func() {
 		mg.Text(c, name).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().Shrink(0).MaxWidthPercent(60)
@@ -28,9 +25,6 @@ func (a *app) panelHead(c *mg.Context, d *gateway.DeviceView, th thread) {
 			mg.Text(c, "· "+title).FontSize(fsCaption).TextColor(p.ink3).SingleLine().MinWidth(0).Shrink(1)
 		}
 		mg.Spacer(c)
-		if d == nil {
-			return
-		}
 		pp := a.right.phone(d.Info.ID)
 		if a.schedOn() {
 			if headButton(c, icCalendar, locales.ThreadSchedules(), pp.sheet == sheetSchedules, len(a.schedulesOf(d.Info.ID))).Clicked() {
@@ -178,28 +172,5 @@ func (a *app) phoneRow(c *mg.Context, d gateway.DeviceView, title, word string, 
 		}
 		mg.RichText(c, spans...).Grow(1).MinWidth(0).SingleLine()
 		mg.Text(c, word).FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
-	})
-}
-
-// phoneRows is All phones' thread: each phone's latest task or
-// conversation, in a row that shows the phone.
-func (a *app) phoneRows(c *mg.Context) {
-	p := pal(c)
-	mg.Scroll(c.Key("rows")).Grow(1).MinHeight(0).Padding(sp4, sp4, sp3, sp4).Gap(sp2).Children(func() {
-		mg.Text(c, locales.ThreadLatest()).FontSize(fsCaption).TextColor(p.ink3)
-		for _, d := range a.devices {
-			th := a.glanceThread(d.Info.ID)
-			title, word, wait := threadTitle(th), "", false
-			switch {
-			case th.task != nil:
-				word = a.stepWord(*th.task, d)
-				wait = running(th.task.State) && (th.task.State == gateway.TaskWaiting || a.isLocked(d) || len(a.needsOf(d.Info.ID)) > 0)
-			case th.conv != nil && th.conv.Running():
-				word = locales.TasksRowStep(th.conv.Steps)
-			case th.conv != nil:
-				word, _ = pilotEnd(*th.conv)
-			}
-			a.phoneRow(c.Key("row-"+d.Info.ID), d, title, word, wait)
-		}
 	})
 }

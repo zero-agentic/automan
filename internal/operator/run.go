@@ -109,6 +109,10 @@ type taskState struct {
 	Agent     string
 	Skills    []string
 	Mode      policy.Mode
+	// Cause is why a row's attempt ended when a stretch knows it
+	// (SubTask.Cause), and Values what its finish brought back.
+	Cause  string
+	Values map[string]Value
 }
 
 // runtimeConfig is c as the runtime takes it.

@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -28,6 +29,9 @@ func (a *app) goalBody(c *mg.Context, j operator.Job, rows []jobRow, counts map[
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		a.orchPane(c, j, rows)
 		mg.Column(c).Grow(1).MinWidth(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
+			if j.State == operator.JobProposed && j.Proposal != nil {
+				mg.Scroll(c.Key("plan")).Shrink(1).MinHeight(120).Label(locales.JobsPlan()).Children(func() { a.planCard(c, j) })
+			}
 			if len(props) > 0 {
 				mg.Scroll(c.Key("proposed")).Shrink(0).MaxHeight(340).Label(locales.JobsStateProposed()).Children(func() {
 					mg.Column(c).Gap(sp3).Children(func() {
@@ -37,13 +41,16 @@ func (a *app) goalBody(c *mg.Context, j operator.Job, rows []jobRow, counts map[
 					})
 				})
 			}
+			if j.State.Live() || j.State == operator.JobInterrupted {
+				a.jobNeedCards(c, j, rows)
+			}
 			if len(rows) == 0 {
-				if len(props) == 0 {
+				if len(props) == 0 && j.Proposal == nil {
 					emptyWell(c, icTasks, locales.JobsNoTasks(), nil)
 				}
 				return
 			}
-			a.jobProgress(c, j, rows, counts, c.Now())
+			a.jobToolbar(c, j, rows, counts, c.Now())
 			a.rowsTable(c, j, rows)
 		})
 	})
@@ -58,11 +65,11 @@ func (a *app) orchPane(c *mg.Context, j operator.Job, rows []jobRow) {
 		o = &operator.Orchestrator{}
 	}
 	mg.Column(c.Key("orch")).Width(orchPaneW).Shrink(0).Background(p.group).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Children(func() {
-		mg.Scroll(c.Key("orch-top")).Grow(1).Basis(0).MinHeight(0).Padding(sp4, sp4, sp2, sp4).Label(locales.JobsGoal()).Children(func() {
+		mg.Scroll(c.Key("orch-top")).Grow(1).Basis(0).MinHeight(0).Padding(sp4, sp4, sp2, sp4).Label(locales.JobsInstruction()).Children(func() {
 			mg.Column(c).Gap(sp3).Children(func() {
 				mg.Column(c).Gap(6).Children(func() {
-					paneLabel(c, locales.JobsGoal(), "")
-					mg.Text(c, j.Goal).FontSize(fsSmall).LineHeight(1.5).Selectable().Padding(10, sp3).Radius(rControl).Background(p.panel).Border(1, p.line)
+					paneLabel(c, locales.JobsInstruction(), "")
+					mg.Text(c, j.Spec.Current().Text).FontSize(fsSmall).LineHeight(1.5).Selectable().Padding(10, sp3).Radius(rControl).Background(p.panel).Border(1, p.line)
 				})
 				mg.Column(c).Gap(6).Children(func() {
 					paneLabel(c, locales.SettingsDefsKindOrchestrator(), locales.AskSteps(o.Steps)+" · "+costWords(j.Config, o.Cost, o.Tokens))
@@ -70,12 +77,14 @@ func (a *app) orchPane(c *mg.Context, j operator.Job, rows []jobRow) {
 						mg.Text(c, o.Summary).FontSize(fsSmall).LineHeight(1.5).TextColor(p.ink2).Selectable()
 					}
 				})
-				mg.Column(c).Gap(6).Children(func() {
-					paneLabel(c, locales.JobsPlan(), "")
-					for _, r := range rows {
-						planRow(c, r)
-					}
-				})
+				if len(rows) > 0 {
+					mg.Column(c).Gap(6).Children(func() {
+						paneLabel(c, locales.JobsPlan(), "")
+						for _, r := range rows {
+							planRow(c, r)
+						}
+					})
+				}
 			})
 		})
 		mg.Column(c).Grow(1).Basis(0).MinHeight(0).Gap(6).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
@@ -231,10 +240,154 @@ func (a *app) proposedCard(c *mg.Context, j operator.Job) {
 			}
 		})
 		if needed {
-			a.grantCard(c, plan, j.Spec.Phones)
+			a.grantCard(c, plan, j.Spec.Target.Phones)
 		}
 		if err != nil {
 			redText(c, a.errorText(err))
 		}
 	})
+}
+
+// planEdit is a planned task's plan as the person edits it before it runs.
+type planEdit struct {
+	job   string // "" while no plan is edited
+	tasks []operator.ProposedTask
+	note  string
+	err   string
+	busy  bool
+	gen   int
+}
+
+// planCard is the plan of a planned task that waits for the person: its
+// parts, each some phones and what they do, with Stop, Edit plan and Run the
+// plan; while edited, a field and a menu of phones for each part.
+func (a *app) planCard(c *mg.Context, j operator.Job) {
+	p := pal(c)
+	st := &a.jobs
+	ed := &st.planEd
+	editing := ed.job == j.ID
+	card(c, mg.Column(c.Key("plan-"+j.ID)).Shrink(0)).Padding(sp4).Gap(sp3).Children(func() {
+		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
+			mg.Text(c, locales.JobsPlan()).FontSize(fsHeadline).FontWeight(fwSemibold).Role(mg.RoleHeading).Grow(1).MinWidth(0)
+			if editing {
+				if button(c, locales.SettingsCancel(), btnOpt{small: true}).Disabled(ed.busy).Clicked() {
+					*ed = planEdit{gen: ed.gen}
+				}
+				if button(c, locales.JobsSavePlan(), btnOpt{small: true, kind: btnPrimary}).Disabled(ed.busy).Clicked() {
+					a.savePlan()
+				}
+				return
+			}
+			if button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, icon: icStop}).Clicked() {
+				st.stopAsk = true
+			}
+			if button(c, locales.JobsEditPlan(), btnOpt{small: true}).Clicked() {
+				a.editPlan(j)
+			}
+			if button(c, locales.JobsRunPlan(), btnOpt{small: true, kind: btnPrimary, icon: icPlay}).Disabled(st.busy).Clicked() {
+				a.askingJob(locales.JobsCallRunPlan(), func() error { return a.opt.Pilot.ConfirmJob(j.ID) })
+			}
+		})
+		if !editing {
+			if note := strings.TrimSpace(j.Proposal.Note); note != "" {
+				mg.Text(c, note).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
+			}
+			for i, t := range j.Proposal.Tasks {
+				a.planPart(c, j, i, t)
+			}
+			return
+		}
+		for i := range ed.tasks {
+			a.planPartEdit(c, j, i)
+		}
+		if button(c, locales.JobsPlanAdd(), btnOpt{small: true, kind: btnQuiet, icon: icPlus}).AlignSelf(mg.Start).Clicked() {
+			ed.tasks = append(ed.tasks, operator.ProposedTask{})
+		}
+		redText(c, ed.err)
+	})
+}
+
+// planPart is a part of a plan: its number, its phones, what they do.
+func (a *app) planPart(c *mg.Context, j operator.Job, i int, t operator.ProposedTask) {
+	p := pal(c)
+	mg.Row(c.Key(fmt.Sprintf("part-%d", i))).Gap(sp3).AlignItems(mg.Start).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+		mg.Text(c, fmt.Sprint(i+1)).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).FontFeatures("tnum").Width(16).Shrink(0).Margin(2, 0, 0, 0)
+		mg.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			mg.Row(c).Gap(sp1).Wrap().Children(func() {
+				for _, d := range t.Phones {
+					chip(c, a.jobPhoneName(j, d), nil, false)
+				}
+			})
+			mg.Text(c, t.Instruction).FontSize(fsSmall).LineHeight(1.45).Selectable()
+		})
+	})
+}
+
+// planPartEdit is a part of a plan as the person edits it.
+func (a *app) planPartEdit(c *mg.Context, j operator.Job, i int) {
+	p := pal(c)
+	ed := &a.jobs.planEd
+	t := &ed.tasks[i]
+	mg.Row(c.Key(fmt.Sprintf("part-edit-%d", i))).Gap(sp3).AlignItems(mg.Start).Padding(sp3, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
+		mg.Text(c, fmt.Sprint(i+1)).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).FontFeatures("tnum").Width(16).Shrink(0).Margin(8, 0, 0, 0)
+		mg.Column(c).Grow(1).MinWidth(0).Gap(6).Children(func() {
+			mg.Row(c).Gap(sp1).Wrap().AlignItems(mg.Center).Children(func() {
+				for _, d := range t.Phones {
+					chip(c, a.jobPhoneName(j, d), nil, false)
+				}
+				b := button(c, locales.JobsPlanPhones(), btnOpt{small: true, kind: btnQuiet, icon: icPlus})
+				b.PopoverMenuButton(func(m *mg.Menu) {
+					for _, d := range j.Spec.Target.Phones {
+						if slices.Contains(j.Out, d) {
+							continue
+						}
+						on := slices.Contains(t.Phones, d)
+						if m.Item(a.jobPhoneName(j, d)).Checked(on).Chosen() {
+							if on {
+								t.Phones = slices.DeleteFunc(t.Phones, func(x string) bool { return x == d })
+							} else {
+								t.Phones = append(t.Phones, d)
+							}
+						}
+					}
+				})
+			})
+			mg.TextArea(c.Key(fmt.Sprintf("part-text-%d-%d", ed.gen, i)), &t.Instruction).Label(locales.JobsPlanPart(i+1)).Lines(2, 6)
+		})
+		if iconButton(c, icDelete, locales.JobsPlanRemove(i+1), locales.JobsPlanRemove(i+1), len(ed.tasks) < 2).Clicked() {
+			ed.tasks = slices.Delete(ed.tasks, i, i+1)
+			ed.gen++
+		}
+	})
+}
+
+// editPlan starts editing a copy of the task's plan.
+func (a *app) editPlan(j operator.Job) {
+	ed := &a.jobs.planEd
+	tasks := make([]operator.ProposedTask, len(j.Proposal.Tasks))
+	for i, t := range j.Proposal.Tasks {
+		tasks[i] = operator.ProposedTask{Phones: slices.Clone(t.Phones), Instruction: t.Instruction}
+	}
+	*ed = planEdit{job: j.ID, tasks: tasks, note: j.Proposal.Note, gen: ed.gen + 1}
+}
+
+// savePlan gives the runner the plan as edited; why it refused shows on the
+// card.
+func (a *app) savePlan() {
+	ed := &a.jobs.planEd
+	f := a.opt.Pilot
+	id, plan := ed.job, operator.Proposal{Tasks: slices.Clone(ed.tasks), Note: ed.note}
+	ed.busy, ed.err = true, ""
+	go func() {
+		err := f.EditProposal(id, plan)
+		a.post(func() {
+			ed.busy = false
+			a.jobs.read = time.Time{}
+			if err != nil {
+				ed.err = a.errorText(err)
+				return
+			}
+			*ed = planEdit{gen: ed.gen}
+		})
+	}()
 }

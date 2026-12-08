@@ -5,11 +5,8 @@ import (
 	"testing"
 	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // A conversation the runner does not hold is opened once; one that fails
@@ -131,38 +128,5 @@ func TestUnreachedConversationListed(t *testing.T) {
 	tt.Frame()
 	if got := ta.threadOf(id).ref; got != (threadRef{Conv: "c-nokey"}) {
 		t.Errorf("the thread shows %+v", got)
-	}
-}
-
-// All phones shows each phone's latest conversation as the runner knows it,
-// without opening it.
-func TestAllPhonesOpensNothing(t *testing.T) {
-	ta := newTestApp(t, fakeapi.ThreePhones)
-	fp := newFakePilot(t)
-	ta.app.opt.Pilot = fp
-	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
-	for _, d := range ta.devices {
-		if ta.taskOf(d.Info.ID) != nil {
-			continue
-		}
-		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: d.Info.ID, Task: "Open Clock on " + d.Info.Name})
-		if err != nil {
-			t.Fatal(err)
-		}
-		fp.end(d.Info.ID, runtime.Done, "Opened.")
-		fp.letGo(c, nil)
-	}
-	if fp.seq == 0 {
-		t.Fatal("no phone without a task")
-	}
-	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
-	frameUntil(t, ta, tt, "Open Clock on ")
-	for range 5 {
-		ta.sync()
-		tt.Frame()
-	}
-	if fp.opens != 0 {
-		t.Errorf("%d opens", fp.opens)
 	}
 }

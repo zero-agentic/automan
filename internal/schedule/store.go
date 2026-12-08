@@ -238,6 +238,18 @@ func (st *Store) begin(id string, r Run) error {
 	})
 }
 
+// started records the job of a running run (Host.Run).
+func (st *Store) started(id string, r Run) error {
+	return st.update(id, func(s *Schedule) {
+		for i := range s.Runs {
+			if s.Runs[i].End == Running && s.Runs[i].Due.Equal(r.Due) && s.Runs[i].Manual == r.Manual {
+				s.Runs[i].Job, s.Runs[i].Started = r.Job, r.Started
+				return
+			}
+		}
+	})
+}
+
 // finish records how a run ended, in place of the running one begin
 // recorded (or as a new one for a skipped time), and decides whether the
 // person is told of it (Run.Notify). It returns the run as recorded.
@@ -352,6 +364,7 @@ func (s Schedule) clone() Schedule {
 	s.Times = slices.Clone(s.Times)
 	s.Days = slices.Clone(s.Days)
 	s.Runs = slices.Clone(s.Runs)
+	s.Target.Phones = slices.Clone(s.Target.Phones)
 	if s.LastMet != nil {
 		m := *s.LastMet
 		s.LastMet = &m

@@ -107,6 +107,10 @@ type DeviceView struct {
 	// or a window opens again: the unlock card says so, as after a wrong
 	// PIN from the computer.
 	UnlockRefused bool
+	// Groups are the ids of the groups the phone is in, and Tags its tags
+	// (Gateway.Groups, Gateway.Tags).
+	Groups []string
+	Tags   []string
 }
 
 // Features are the optional driver capabilities the client has controls for.
@@ -262,6 +266,17 @@ type NeedView struct {
 	// the apps of its task (phone_connect apps), ids or names as it gave
 	// them: the client offers them first under "Only the apps I choose".
 	Apps []string
+	// Job and Row are the batch job and row of the session that asked, ""
+	// and 0 outside a job.
+	Job string `json:",omitempty"`
+	Row int    `json:",omitempty"`
+	// Classes holds the class of each rule that asked; nil when no rule
+	// did (an agent's own question, a handoff).
+	Classes []policy.AskClass `json:",omitempty"`
+	// Merge is the key under which the client merges a job's similar
+	// approvals of actions: the same job, rule, tool and title. Empty for
+	// every other approval, which is answered on its own.
+	Merge string `json:",omitempty"`
 }
 
 // Decision answers an approval.

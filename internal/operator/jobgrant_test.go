@@ -184,7 +184,7 @@ func TestAuthorizeAsksOnce(t *testing.T) {
 	})
 	t.Run("no secret column used", func(t *testing.T) {
 		sr := newSecretRig(t, 1, 2)
-		spec := JobSpec{Steps: []string{"Open Dinely", "Search for {{Email}}"}, Dataset: sr.table(), Phones: []string{"p1"}}
+		spec := JobSpec{Dist: DistRows, Instructions: instr("Open Dinely\nSearch for {{Email}}"), Source: Source{Kind: SourceDataset, Dataset: sr.table()}, Target: Target{Phones: []string{"p1"}}}
 		if plan, err := sr.r.PlanJob(spec); err != nil || plan.Needed() {
 			t.Errorf("plan %+v, %v", plan, err)
 		}
@@ -336,7 +336,7 @@ func TestDatasetChangeEndsTheGrant(t *testing.T) {
 				t.Fatal(err)
 			}
 			eventually(t, "a row runs", func() bool { j, _ := sr.r.Job(id); return running(j) == 1 })
-			c.change(sr, spec.Dataset)
+			c.change(sr, spec.Source.Dataset)
 			var j Job
 			eventually(t, "the job pauses", func() bool { j, _ = sr.r.Job(id); return j.State == JobPaused && running(j) == 0 })
 			if len(sr.r.Grants()) != 0 || !j.NeedsGrant {
@@ -454,7 +454,7 @@ func TestResumeWhileARevokeStillStopsARow(t *testing.T) {
 func TestPausedJobKeepsNoAwayClock(t *testing.T) {
 	r := New(Options{})
 	defer r.Close()
-	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Phones: []string{"ghost"}}, State: JobPaused, Rows: [][]string{{}},
+	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Target: Target{Phones: []string{"ghost"}}}, State: JobPaused, Rows: [][]string{{}},
 		Subs: []SubTask{{Row: 1, Attempt: 1, State: SubQueued}}})
 	jr.step()
 	if len(jr.away) != 0 {
@@ -477,7 +477,7 @@ func TestPausedJobKeepsNoAwayClock(t *testing.T) {
 func TestEndedJobHandsOverItsOwnGrant(t *testing.T) {
 	r := New(Options{})
 	defer r.Close()
-	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Phones: []string{"p1"}}, State: JobRunning, Rows: [][]string{{}},
+	jr := newJobRun(r, Job{ID: "j1", Spec: JobSpec{Target: Target{Phones: []string{"p1"}}}, State: JobRunning, Rows: [][]string{{}},
 		Subs: []SubTask{{Row: 1, Attempt: 1, State: SubDone}}})
 	live := func() *grantRun { return &grantRun{Grant: Grant{Expires: time.Now().Add(time.Hour)}} }
 	old := live()
@@ -506,12 +506,12 @@ func TestJobThatInstallsRefusesAPhoneThatIsNotAndroid(t *testing.T) {
 		{Info: driver.Info{ID: "i1", Name: "iPhone", Platform: driver.IOS}},
 	}}})
 	defer r.Close()
-	spec := JobSpec{Steps: []string{"Open it"}, Install: &in, ClearAfterRow: true}
-	spec.Phones = []string{"a1"}
+	spec := JobSpec{Dist: DistEach, Instructions: instr("Open it"), Install: &in, ClearAfterRow: true}
+	spec.Target.Phones = []string{"a1"}
 	if _, err := r.PlanJob(spec); err != nil {
 		t.Errorf("an Android phone: %v", err)
 	}
-	spec.Phones = []string{"a1", "i1"}
+	spec.Target.Phones = []string{"a1", "i1"}
 	for name, call := range map[string]func() error{
 		"plan":  func() error { _, err := r.PlanJob(spec); return err },
 		"start": func() error { _, err := r.StartJob(Config{Provider: providers.Anthropic}, spec); return err },

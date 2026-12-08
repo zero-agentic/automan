@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
@@ -63,8 +64,8 @@ func TestDatasetsScreenshots(t *testing.T) {
 			ta, fp, _ := newAskApp(t, true, true)
 			tt := shotTester(t, ta, lang, dark, 1280, 820)
 			text := shotAccounts[langShort(lang)]
-			saveDataset(t, fp, "Demo App accounts", text)
-			saveDataset(t, fp, "Store addresses", "Name,City\nNorth Gate,Shanghai\nOld Port,Qingdao\n")
+			accounts := saveDataset(t, fp, "Demo App accounts", text)
+			stores := saveDataset(t, fp, "Store addresses", "Name,City\nNorth Gate,Shanghai\nOld Port,Qingdao\n")
 			ta.page = pageDatasets
 			tt.Frame()
 			tt.Frame()
@@ -83,6 +84,11 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("paste"))
+			ta.ds.imp.into = accounts.ID
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("paste-append"))
+			ta.ds.imp.into = ""
 
 			fp.rule = dataset.Rule{Columns: []string{"Apple ID", "密码"}, Pattern: `App Store账号密码：\s*(\S+?)-+密码：\s*(\S+)`}
 			fp.ruleRes = ai.CheckResult{OK: true}
@@ -98,6 +104,27 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("secret"))
+			ta.ds.secret.open = false
+
+			tbl, err := fp.datasets.Get(stores.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			src := &dataset.Origin{Job: "job1", Title: "Check stores"}
+			ids := tbl.RowIDs
+			if _, err := fp.datasets.WriteColumns(stores.ID, []dataset.Write{
+				{Column: "Open", Kind: dataset.KindBool, Source: src, Values: map[string]string{ids[0]: "true", ids[1]: "false"}},
+				{Column: "Visits", Kind: dataset.KindNumber, Source: src, Values: map[string]string{ids[0]: "12", ids[1]: "7"}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			ta.ds.read = time.Time{}
+			ta.ds.sel = stores.ID
+			tt.Frame()
+			ta.chooseDataset(stores.ID)
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("written"))
 		}
 	}
 }

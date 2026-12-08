@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -17,19 +18,40 @@ import (
 )
 
 // The import sheet shows a table as it would be kept, from a file or from
-// pasted text: its name, its columns with their kind, a sample of each, and
-// the columns left out. Nothing is written before Keep.
+// pasted text: its name, its columns with their kind and a sample of each,
+// and for each column whose header looks secret the choice to make it
+// secret, keep it as text or leave it out. It keeps a dataset of its own, or
+// adds the rows to one there is, matching them by a key column. Nothing is
+// written before Keep.
+
+// secretChoice is what becomes of a column whose header looks secret.
+type secretChoice int
+
+const (
+	choiceSecret secretChoice = iota
+	choiceText
+	choiceOut
+)
 
 // datasetImport is the sheet.
 type datasetImport struct {
-	open    bool
-	paste   bool   // the text is typed, not read from src
-	src     string // the file's path
-	text    string // what is pasted
-	parsed  string // the text last read
-	name    string
-	table   dataset.Table
-	left    []dataset.Left
+	open   bool
+	paste  bool   // the text is typed, not read from src
+	src    string // the file's path
+	text   string // what is pasted
+	parsed string // the text last read
+	name   string
+	// base is the table as read, every column text; table is base with the
+	// kinds chosen (kinds) and what becomes of the columns that look secret
+	// (looks), by column name.
+	base  dataset.Table
+	table dataset.Table
+	looks map[string]secretChoice
+	kinds map[string]dataset.Kind
+	// into is the dataset the rows are added to, "" for one of their own;
+	// key is the column that finds the row a row updates.
+	into    string
+	key     string
 	err     string // why the text is not a table
 	fail    string // why it was not kept
 	keeping bool
@@ -52,6 +74,106 @@ func (im *datasetImport) set(next datasetImport) {
 	*im = next
 }
 
+// kind is the kind a column of base is kept as.
+func (im *datasetImport) kind(name string) dataset.Kind {
+	if ch, ok := im.looks[name]; ok {
+		if ch == choiceSecret {
+			return dataset.KindSecret
+		}
+		return dataset.KindText
+	}
+	if k := im.kinds[name]; k != "" {
+		return k
+	}
+	return dataset.KindText
+}
+
+// rebuild makes table again from base with the choices; a column whose kind
+// its cells do not take stays text, and failed says why, by column.
+func (im *datasetImport) rebuild() (failed map[string]error) {
+	im.table.Close()
+	t := im.base
+	for i := len(t.Columns) - 1; i >= 0; i-- {
+		if ch, ok := im.looks[t.Columns[i].Name]; ok && ch == choiceOut {
+			if len(t.Columns) == 1 {
+				im.table = dataset.Table{}
+				return nil
+			}
+			t, _ = t.DeleteColumn(i)
+		}
+	}
+	for i, col := range t.Columns {
+		kind := im.kind(col.Name)
+		if kind == dataset.KindText {
+			continue
+		}
+		nt, err := t.SetKind(i, kind)
+		if err != nil {
+			if failed == nil {
+				failed = map[string]error{}
+			}
+			failed[col.Name] = err
+			continue
+		}
+		t = nt
+	}
+	im.table = t
+	return failed
+}
+
+// importParsed shows a table just read. A column whose header looks secret
+// is made secret where the keychain can keep it and its values are long
+// enough, and left out where not, until the person chooses otherwise; the
+// choices made for columns of the same name stay.
+func (im *datasetImport) importParsed(t dataset.Table, keychain bool) {
+	im.base = t
+	looks := map[string]secretChoice{}
+	for _, col := range t.Columns {
+		if !dataset.LooksSecret(col.Name) {
+			continue
+		}
+		looks[col.Name] = choiceOut
+		if prev, ok := im.looks[col.Name]; ok {
+			looks[col.Name] = prev
+		} else if keychain {
+			looks[col.Name] = choiceSecret
+		}
+	}
+	im.looks = looks
+	if im.kinds == nil {
+		im.kinds = map[string]dataset.Kind{}
+	}
+	failed := im.rebuild()
+	for name := range failed {
+		if _, ok := im.looks[name]; ok {
+			im.looks[name] = choiceOut
+		} else {
+			delete(im.kinds, name)
+		}
+	}
+	if len(failed) > 0 {
+		im.rebuild()
+	}
+}
+
+// choose applies a choice for a column, or puts the last one back and says
+// why the cells do not take it.
+func (a *app) chooseImport(name string, change func(im *datasetImport)) {
+	im := &a.ds.imp
+	looks, looked := im.looks[name]
+	kinds := im.kinds[name]
+	change(im)
+	im.fail = ""
+	if err := im.rebuild()[name]; err != nil {
+		if looked {
+			im.looks[name] = looks
+		}
+		im.kinds[name] = kinds
+		im.rebuild()
+		im.fail = a.errorText(err)
+	}
+}
+
 // importDataset asks for a file and shows what keeping it would do. The
 // picker, the reading and the parsing are off the main thread.
 func (a *app) importDataset() {
@@ -68,12 +190,11 @@ func (a *app) importDataset() {
 	go func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.DatasetsImportTitle()})
 		var t dataset.Table
-		var left []dataset.Left
 		var perr error
 		if err == nil && len(paths) > 0 {
 			var data []byte
 			if data, perr = readImport(paths[0]); perr == nil {
-				t, left, perr = dataset.Parse(filepath.Base(paths[0]), data, keychain)
+				t, perr = dataset.ParseText(filepath.Base(paths[0]), data)
 			}
 		}
 		a.post(func() {
@@ -83,10 +204,12 @@ func (a *app) importDataset() {
 				a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
 			case len(paths) > 0:
 				im := &st.imp
-				im.set(datasetImport{open: true, src: paths[0], table: t, left: left, name: t.Name, gen: im.gen + 1})
+				im.set(datasetImport{open: true, src: paths[0], name: t.Name, into: im.into, key: im.key, gen: im.gen + 1})
 				if perr != nil {
 					im.err = a.errorText(perr)
+					return
 				}
+				im.importParsed(t, keychain)
 			}
 		})
 	}()
@@ -94,8 +217,8 @@ func (a *app) importDataset() {
 
 // readImport reads a file, unless it is more than import takes.
 func readImport(path string) ([]byte, error) {
-	if fi, err := os.Stat(path); err == nil && fi.Size() > maxImport {
-		return nil, errTooBig
+	if fi, err := os.Stat(path); err == nil && fi.Size() > dataset.MaxFileBytes {
+		return nil, dataset.ErrTooBig
 	}
 	return os.ReadFile(path)
 }
@@ -114,16 +237,16 @@ func (a *app) readPasted() {
 	}
 	im.parsed = im.text
 	im.table.Close()
-	im.table, im.left, im.err, im.fail, im.tidyErr = dataset.Table{}, nil, "", "", ""
+	im.base, im.table, im.err, im.fail, im.tidyErr = dataset.Table{}, dataset.Table{}, "", "", ""
 	if strings.TrimSpace(im.text) == "" {
 		return
 	}
-	t, left, err := dataset.Parse("", []byte(im.text), a.opt.Pilot.Datasets().Keychain())
+	t, err := dataset.ParseText("", []byte(im.text))
 	if err != nil {
 		im.err = a.errorText(err)
 		return
 	}
-	im.table, im.left = t, left
+	im.importParsed(t, a.opt.Pilot.Datasets().Keychain())
 }
 
 // tidyButton is Smart parse, or what it is doing while the model works.
@@ -236,12 +359,49 @@ func tidyProblem(r ai.CheckResult) string {
 	return checkText(r)
 }
 
-// leftWhy says why Parse left a column out.
-func leftWhy(l dataset.Left) string {
-	if l.Reason == dataset.ReasonShort {
-		return locales.DatasetsLeftShort(dataset.MinSecret)
+// importTarget is the dataset the rows are added to, when there is one.
+func (a *app) importTarget() *dataset.Info {
+	for i, d := range a.ds.list {
+		if d.ID == a.ds.imp.into {
+			return &a.ds.list[i]
+		}
 	}
-	return locales.DatasetsLeftSecret()
+	return nil
+}
+
+// importKeys are the columns that can match rows: those the table and the
+// dataset both have, neither secret.
+func importKeys(in []dataset.Column, into *dataset.Info) []string {
+	var keys []string
+	for _, c := range in {
+		if c.Kind == dataset.KindSecret {
+			continue
+		}
+		for _, d := range into.Columns {
+			if strings.EqualFold(c.Name, d.Name) && d.Kind != dataset.KindSecret {
+				keys = append(keys, c.Name)
+				break
+			}
+		}
+	}
+	return keys
+}
+
+// secretInto are the secret columns of the table that the dataset has as
+// columns that are not secret, where appending would keep them in the clear.
+func secretInto(in []dataset.Column, into *dataset.Info) []string {
+	var out []string
+	for _, c := range in {
+		if c.Kind != dataset.KindSecret {
+			continue
+		}
+		for _, d := range into.Columns {
+			if strings.EqualFold(c.Name, d.Name) && d.Kind != dataset.KindSecret {
+				out = append(out, c.Name)
+			}
+		}
+	}
+	return out
 }
 
 // datasetImportSheet is the sheet.
@@ -251,8 +411,8 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 	if !im.open {
 		// What was pasted or read does not stay once the sheet is closed
 		// and its table is kept.
-		if (im.text != "" || len(im.table.Columns) > 0) && !im.keeping {
-			im.set(datasetImport{gen: im.gen})
+		if (im.text != "" || len(im.base.Columns) > 0) && !im.keeping {
+			im.set(datasetImport{gen: im.gen, into: im.into})
 		}
 		return
 	}
@@ -264,6 +424,10 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 	title := locales.DatasetsImportTitle()
 	if im.paste {
 		title = locales.DatasetsPasteTitle()
+	}
+	into := a.importTarget()
+	if into == nil {
+		im.into = ""
 	}
 	var replaces bool
 	for _, d := range st.list {
@@ -287,29 +451,148 @@ func (a *app) datasetImportSheet(c *mg.Context) {
 			if im.paste {
 				a.tidyNote(c)
 			}
-			if len(im.table.Columns) == 0 {
+			if len(im.base.Columns) == 0 {
 				return
 			}
-			field(c, locales.SettingsName(), func() { mg.TextInput(c, &im.name).Label(locales.SettingsName()) })
-			a.importColumns(c, store.Keychain())
+			a.importWhere(c, into)
+			a.secretBanners(c, store.Keychain())
+			if len(im.table.Columns) > 0 {
+				a.importColumns(c, store.Keychain())
+			}
 		})
+		var plain []string
+		if into != nil {
+			plain = secretInto(im.table.Columns, into)
+		}
+		for _, col := range plain {
+			redText(c, locales.DatasetsErrSecretInto(col))
+		}
 		redText(c, im.fail)
 		keep := locales.SettingsSkillsKeep()
-		if replaces {
+		switch {
+		case into != nil:
+			keep = locales.DatasetsAppendRows(len(im.table.Cells))
+		case replaces:
 			keep = locales.SettingsSkillsReplace()
 		}
 		var lead func()
 		if _, ok := a.opt.Pilot.(PilotTables); ok && im.paste {
 			lead = func() { a.tidyButton(c) }
 		}
-		if sheetActionsAfter(c, &im.open, keep, len(im.table.Columns) == 0 || im.keeping || im.tidying, lead) {
+		if sheetActionsAfter(c, &im.open, keep, len(im.table.Columns) == 0 || len(plain) > 0 || im.keeping || im.tidying, lead) {
 			a.keepDataset()
 		}
 	})
 }
 
+// importWhere is where the table goes: a dataset of its own and its name,
+// or the dataset its rows are added to and the column that matches them.
+func (a *app) importWhere(c *mg.Context, into *dataset.Info) {
+	st := &a.ds
+	im := &st.imp
+	if len(st.list) > 0 {
+		mode := 0
+		if into != nil {
+			mode = 1
+		}
+		changed := false
+		mg.Row(c).Children(func() {
+			changed = segmented(c.Key("import-mode"), &mode, locales.DatasetsImportNew(), locales.DatasetsImportAppend()).Changed()
+		})
+		if changed {
+			im.into, im.key = "", ""
+			if mode == 1 {
+				im.into = st.list[0].ID
+				for _, d := range st.list {
+					if d.ID == st.sel {
+						im.into = d.ID
+					}
+				}
+			}
+			into = a.importTarget()
+		}
+	}
+	if into == nil {
+		field(c, locales.SettingsName(), func() { mg.TextInput(c, &im.name).Label(locales.SettingsName()) })
+		return
+	}
+	keys := importKeys(im.table.Columns, into)
+	if !slices.Contains(keys, im.key) {
+		im.key = ""
+	}
+	mg.Row(c).Gap(sp4).Children(func() {
+		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			field(c, locales.DatasetsImportAppend(), func() {
+				b := button(c, into.Name, btnOpt{icon: icDatasets, shrink: true}).Label(locales.DatasetsImportAppend())
+				b.PopoverMenuButton(func(m *mg.Menu) {
+					for _, d := range st.list {
+						if m.Item(d.Name).Checked(d.ID == into.ID).Chosen() && d.ID != into.ID {
+							im.into, im.key = d.ID, ""
+						}
+					}
+				})
+			})
+		})
+		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			field(c, locales.DatasetsImportKey(), func() {
+				shown := im.key
+				if shown == "" {
+					shown = locales.DatasetsImportNoKey()
+				}
+				b := button(c, shown, btnOpt{shrink: true}).Label(locales.DatasetsImportKey()).Disabled(len(keys) == 0)
+				b.PopoverMenuButton(func(m *mg.Menu) {
+					if m.Item(locales.DatasetsImportNoKey()).Checked(im.key == "").Chosen() {
+						im.key = ""
+					}
+					for _, k := range keys {
+						if m.Item(k).Checked(k == im.key).Chosen() {
+							im.key = k
+						}
+					}
+				})
+			})
+		})
+	})
+}
+
+// secretBanners asks, for each column whose header looks secret, what to do
+// with it: make it secret, keep it as text, or leave it out.
+func (a *app) secretBanners(c *mg.Context, keychain bool) {
+	p := pal(c)
+	im := &a.ds.imp
+	for i, col := range im.base.Columns {
+		cur, ok := im.looks[col.Name]
+		if !ok {
+			continue
+		}
+		name := col.Name
+		box := mg.Row(c.Key(fmt.Sprintf("looks-%d", i))).Gap(sp2).AlignItems(mg.Center).Padding(sp2, sp2, sp2, sp3).Radius(rControl).
+			Background(p.amberTint).Border(1, p.amberLine).Role(mg.RoleGroup).Label(locales.DatasetsLooksSecret(name))
+		box.Children(func() {
+			mg.Icon(c, icLock).FontSize(iconBody).TextColor(p.amber)
+			mg.Text(c, locales.DatasetsLooksSecret(name)).FontWeight(fwMedium).Grow(1).MinWidth(0)
+			for _, o := range []struct {
+				choice secretChoice
+				label  string
+				off    bool
+			}{{choiceSecret, locales.DatasetsMakeSecret(), !keychain}, {choiceText, locales.DatasetsKeepText(), false}, {choiceOut, locales.DatasetsLeaveOut(), false}} {
+				kind := btnDefault
+				if o.choice == cur {
+					kind = btnPrimary
+				}
+				if button(c, o.label, btnOpt{small: true, kind: kind}).Disabled(o.off).Clicked() && o.choice != cur {
+					a.chooseImport(name, func(im *datasetImport) { im.looks[name] = o.choice })
+				}
+			}
+		})
+	}
+}
+
+// importKinds are the kinds a column can be imported as.
+var importKinds = []dataset.Kind{dataset.KindText, dataset.KindNumber, dataset.KindBool, dataset.KindSecret}
+
 // importColumns lists the table's columns with a sample and the kind each
-// has, and the columns left out.
+// is kept as, which a menu changes.
 func (a *app) importColumns(c *mg.Context, keychain bool) {
 	p := pal(c)
 	im := &a.ds.imp
@@ -317,9 +600,8 @@ func (a *app) importColumns(c *mg.Context, keychain bool) {
 	paneLabel(c, locales.DatasetsColumns(), locales.DatasetsRowsCount(len(t.Cells)))
 	mg.Scroll(c.Key("cols")).MaxHeight(260).Radius(rControl).Background(p.bg).Border(1, p.line).Children(func() {
 		for i, col := range t.Columns {
-			last := i == len(t.Columns)-1 && len(im.left) == 0
 			row := mg.Row(c.Key(fmt.Sprintf("col-%d", i))).Gap(sp3).Padding(6, sp3).AlignItems(mg.Center)
-			if !last {
+			if i < len(t.Columns)-1 {
 				row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
 					pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.line, 0)
 				})
@@ -331,40 +613,42 @@ func (a *app) importColumns(c *mg.Context, keychain bool) {
 					sample = t.Cells[0][i]
 				}
 				mg.Text(c, sample).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Grow(1).MinWidth(0)
-				kind := 0
-				if col.Kind == dataset.KindSecret {
-					kind = 1
-				}
-				seg := segmented(c.Key(fmt.Sprintf("kind-%d", i)), &kind, locales.DatasetsKindText(), locales.DatasetsKindSecret()).Label(col.Name)
-				seg.Disabled(!keychain)
-				if seg.Changed() {
-					to := dataset.KindText
-					if kind == 1 {
-						to = dataset.KindSecret
+				name := col.Name
+				b := button(c.Key(fmt.Sprintf("kind-%d", i)), kindLabel(col.Kind), btnOpt{small: true}).Label(name)
+				b.PopoverMenuButton(func(m *mg.Menu) {
+					for _, k := range importKinds {
+						item := m.Item(kindLabel(k)).Checked(k == col.Kind).Disabled(k == dataset.KindSecret && !keychain)
+						if !item.Chosen() || k == col.Kind {
+							continue
+						}
+						a.chooseImport(name, func(im *datasetImport) {
+							if _, ok := im.looks[name]; ok && (k == dataset.KindSecret || k == dataset.KindText) {
+								im.looks[name] = choiceText
+								if k == dataset.KindSecret {
+									im.looks[name] = choiceSecret
+								}
+								return
+							}
+							delete(im.looks, name)
+							im.kinds[name] = k
+						})
 					}
-					if nt, err := im.table.SetKind(i, to); err != nil {
-						im.fail = a.errorText(err)
-					} else {
-						im.table, im.fail = nt, ""
-					}
-				}
-			})
-		}
-		for i, l := range im.left {
-			row := mg.Row(c.Key(fmt.Sprintf("left-%d", i))).Gap(sp3).Padding(6, sp3).AlignItems(mg.Center)
-			row.Children(func() {
-				mg.Text(c, l.Column).FontWeight(fwMedium).SingleLine().Width(140).Shrink(0).TruncateMiddle().TextColor(p.ink2)
-				mg.Text(c, locales.DatasetsNotImported()+" · "+leftWhy(l)).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Grow(1).MinWidth(0)
+				})
 			})
 		}
 	})
 }
 
 // keepDataset saves the table the sheet shows, off the main thread: a new
-// dataset, or the one of that name, replaced.
+// dataset, the one of that name replaced, or its rows added to the dataset
+// chosen.
 func (a *app) keepDataset() {
 	st := &a.ds
 	im := &st.imp
+	if im.into != "" {
+		a.appendDataset()
+		return
+	}
 	t, err := im.table.Rename(im.name)
 	if err != nil {
 		im.fail = a.errorText(err)
@@ -379,19 +663,63 @@ func (a *app) keepDataset() {
 	store := a.opt.Pilot.Datasets()
 	go func() {
 		info, err := store.Save(t)
-		a.post(func() {
-			im.keeping = false
-			if err != nil {
-				im.fail = a.errorText(err)
-				return
-			}
-			im.open = false
-			st.reload(store)
-			if a.nj.open {
-				a.chooseJobDataset(info.ID)
-				return
-			}
-			a.chooseDataset(info.ID)
-		})
+		a.post(func() { a.kept(info, err) })
 	}()
+}
+
+// appendDataset adds the sheet's rows to the dataset chosen, off the main
+// thread, rows whose key matches one there changing it. A dataset with
+// secret cells asks the person first (the system's prompt).
+func (a *app) appendDataset() {
+	st := &a.ds
+	im := &st.imp
+	into := a.importTarget()
+	if into == nil {
+		return
+	}
+	im.keeping, im.fail = true, ""
+	store := a.opt.Pilot.Datasets()
+	in, key, id, name := im.table, im.key, into.ID, into.Name
+	go func() {
+		info, err := func() (dataset.Info, error) {
+			t, err := store.Get(id)
+			if err != nil {
+				return dataset.Info{}, err
+			}
+			if t.HasSecret() {
+				x, err := store.Unlock(a.ctx, id, locales.DatasetsUnlockReason(name))
+				if err != nil {
+					return dataset.Info{}, err
+				}
+				defer x.Close()
+				if t, err = t.WithSecrets(x); err != nil {
+					return dataset.Info{}, err
+				}
+			}
+			merged, err := dataset.Merge(t, in, key)
+			if err != nil {
+				return dataset.Info{}, err
+			}
+			defer merged.Close()
+			return store.Save(merged)
+		}()
+		a.post(func() { a.kept(info, err) })
+	}()
+}
+
+// kept closes the sheet when its table was kept, and shows the dataset.
+func (a *app) kept(info dataset.Info, err error) {
+	st := &a.ds
+	im := &st.imp
+	im.keeping = false
+	switch {
+	case cancelled(err):
+		return
+	case err != nil:
+		im.fail = a.errorText(err)
+		return
+	}
+	im.open = false
+	st.reload(a.opt.Pilot.Datasets())
+	a.chooseDataset(info.ID)
 }

@@ -43,9 +43,9 @@ func shotGoalJob(device, lang string) operator.Job {
 	at := func(m int) time.Time { return now.Add(-time.Duration(m) * time.Minute) }
 	phones := []string{device, "p2", "p3", "p4"}
 	names := []string{"Pixel 9", "iPhone 17", "Galaxy S25", "Xiaomi 15"}
-	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: w.goal, Phones: phones, Total: 6},
+	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: w.goal, Dist: operator.DistPlan, Instructions: []operator.Instruction{{Text: w.goal}}, Target: operator.Target{Phones: phones}, Total: 6},
 		Config: operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
-		Goal:   w.goal, State: operator.JobRunning, Created: at(9), Started: at(8)}
+		State:  operator.JobRunning, Created: at(9), Started: at(8)}
 	for i, name := range w.tasks {
 		s := operator.SubTask{ID: fmt.Sprintf("s%d", i), Name: name, Row: i + 1, Attempt: 1, Device: phones[i], DeviceName: names[i],
 			State: operator.SubRunning, Started: at(7), TaskID: fmt.Sprintf("task-%d", i), Steps: 9, Cost: 0.11}
@@ -87,12 +87,15 @@ func TestGoalScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("list"))
 
-			ta.openGoalForm()
-			ta.goal.text, ta.goal.phones = shotGoalWords[langShort(lang)].goal, []string{device}
+			ta.grid.sel = []string{device}
+			ta.openSend()
+			ta.compose.text, ta.compose.dist = shotGoalWords[langShort(lang)].goal, operator.DistPlan
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("new"))
-			ta.goal.open = false
+			ta.resetSend()
+			ta.compose.page = false
+			ta.page = pageTasks
 
 			ta.openJob("goal1")
 			fp.status["p3"] = operator.Status{Device: "p3", Job: "goal1", Row: 3, Waiting: operator.WaitHandoff}
@@ -109,7 +112,7 @@ func TestGoalScreenshots(t *testing.T) {
 			w := shotGoalWords[langShort(lang)]
 			batch := proposeBatch(t, fp)
 			fp.setJob(batch.ID, func(b *operator.Job) {
-				b.Spec.Title, b.Spec.Phones = w.batch, slices.Clone(job.Spec.Phones)
+				b.Spec.Title, b.Spec.Target.Phones = w.batch, slices.Clone(job.Spec.Target.Phones)
 			})
 			delete(fp.status, "p3")
 			refreshJobs(ta, tt)
@@ -131,6 +134,19 @@ func TestGoalScreenshots(t *testing.T) {
 			refreshJobs(ta, tt)
 			tt.Frame()
 			shot(tt, name("interrupted"))
+
+			fp.setJob("goal1", func(j *operator.Job) {
+				j.Proposal = &operator.Proposal{Note: w.reports[0], Tasks: []operator.ProposedTask{
+					{Phones: j.Spec.Target.Phones[:2], Instruction: j.Subs[0].Name}, {Phones: j.Spec.Target.Phones[2:], Instruction: j.Subs[2].Name}}}
+				j.State, j.Subs, j.Orch.End = operator.JobProposed, nil, ""
+			})
+			refreshJobs(ta, tt)
+			tt.Frame()
+			shot(tt, name("plan"))
+			j, _ := fp.Job("goal1")
+			ta.editPlan(j)
+			tt.Frame()
+			shot(tt, name("plan-edit"))
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/xuri/excelize/v2"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -52,9 +53,9 @@ func TestParse(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, left, err := Parse(tc.file, []byte(tc.in), true)
-			if err != nil || len(left) != 0 {
-				t.Fatalf("%v, left %v", err, left)
+			got, err := ParseText(tc.file, []byte(tc.in))
+			if err != nil {
+				t.Fatal(err)
 			}
 			if !reflect.DeepEqual(grid(got), tc.want) || got.Rows != len(tc.want)-1 || got.Name != tc.title {
 				t.Errorf("got %q (%d rows) named %q, want %q named %q", grid(got), got.Rows, got.Name, tc.want, tc.title)
@@ -97,7 +98,7 @@ func TestParseRefuses(t *testing.T) {
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got, _, err := Parse(tc.file, []byte(tc.in), true)
+			got, err := ParseText(tc.file, []byte(tc.in))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("error %v, want %v", err, tc.want)
 			}
@@ -109,85 +110,73 @@ func TestParseRefuses(t *testing.T) {
 }
 
 func TestParseTakesTheLimits(t *testing.T) {
-	got, _, err := Parse("a.csv", []byte("A\n"+strings.Repeat("1\n", MaxRows)), true)
+	got, err := ParseText("a.csv", []byte("A\n"+strings.Repeat("1\n", MaxRows)))
 	if err != nil || got.Rows != MaxRows {
 		t.Errorf("%d rows, %v", got.Rows, err)
 	}
-	got, _, err = Parse("a.csv", []byte("A\n"+strings.Repeat("x", MaxCell)+"\n"), true)
+	got, err = ParseText("a.csv", []byte("A\n"+strings.Repeat("x", MaxCell)+"\n"))
 	if err != nil || len([]rune(got.Cells[0][0])) != MaxCell {
 		t.Errorf("a cell at the limit: %v", err)
 	}
+	if _, err := ParseText("a.csv", make([]byte, MaxFileBytes+1)); !errors.Is(err, ErrTooBig) {
+		t.Errorf("a file too big: %v", err)
+	}
 }
 
-// Where the dataset cannot seal a secret, a column that looks secret is not
-// imported, so that no password is kept as text.
-func TestParseLeavesOutSecretColumnsWithoutAKeychain(t *testing.T) {
-	tests := []struct{ name, file, in string }{
-		{"csv", "a.csv", "Email,Password,API Token\nli@x.test,hunter2,sk-123\n"},
-		{"json", "a.json", `[{"Email":"li@x.test","Password":"hunter2","API Token":"sk-123"}]`},
+// An xlsx file is its first sheet, under the header in its first row.
+func TestParseXLSX(t *testing.T) {
+	f := excelize.NewFile()
+	defer f.Close()
+	for i, row := range [][]any{{"Email", "Age", "API Token"}, {"li@x.test", 30, "tok-123"}, nil, {"bo@x.test"}} {
+		if row != nil {
+			f.SetSheetRow("Sheet1", fmt.Sprintf("A%d", i+1), &row)
+		}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got, left, err := Parse(tc.file, []byte(tc.in), false)
-			if err != nil {
+	f.NewSheet("Other")
+	f.SetCellValue("Other", "A1", "not this")
+	buf, err := f.WriteToBuffer()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := ParseText("People.xlsx", buf.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := rows("Email|Age|API Token", "li@x.test|30|tok-123", "bo@x.test||"); !reflect.DeepEqual(grid(got), want) || got.Name != "People" || len(got.RowIDs) != 2 {
+		t.Errorf("got %q named %q, ids %q", grid(got), got.Name, got.RowIDs)
+	}
+	if _, err := ParseText("a.xlsx", []byte("A,B\n1,2\n")); !errors.Is(err, ErrFormat) {
+		t.Errorf("text named xlsx: %v", err)
+	}
+}
+
+// A column whose header looks secret is read as text, short values and all.
+func TestParseKeepsSecretLookingColumnsAsText(t *testing.T) {
+	got, err := ParseText("accounts.csv", []byte("Email,API Token,PIN\nli@x.test,abc,123\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := rows("Email|API Token|PIN", "li@x.test|abc|123"); !reflect.DeepEqual(grid(got), want) || got.HasSecret() {
+		t.Errorf("table %q %+v", grid(got), got.Columns)
+	}
+}
+
+// parseSecret is ParseText with the columns whose header looks secret made
+// secret.
+func parseSecret(t *testing.T, name, in string) Table {
+	t.Helper()
+	tb, err := ParseText(name, []byte(in))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range tb.Columns {
+		if LooksSecret(c.Name) {
+			if tb, err = tb.SetKind(i, KindSecret); err != nil {
 				t.Fatal(err)
 			}
-			if want := rows("Email", "li@x.test"); !reflect.DeepEqual(grid(got), want) {
-				t.Errorf("table %q", grid(got))
-			}
-			if want := []Left{{"Password", ReasonSecret}, {"API Token", ReasonSecret}}; !reflect.DeepEqual(left, want) {
-				t.Errorf("left %v", left)
-			}
-		})
+		}
 	}
-	t.Run("all of them", func(t *testing.T) {
-		_, left, err := Parse("a.csv", []byte("Password,Token\nx,y\n"), false)
-		if !errors.Is(err, ErrNoColumns) || len(left) != 2 {
-			t.Errorf("%v, left %v", err, left)
-		}
-	})
-}
-
-// A column that looks secret becomes a secret column: its cells are in the
-// table's secrets and Cells shows them filled.
-func TestParseMakesSecretColumns(t *testing.T) {
-	for _, file := range []string{"a.csv", "a.json"} {
-		in := "Email,Password,Note,API Token\nli@x.test,hunter2,,sk-123\nbo@x.test,,hi,sk-456\n"
-		if file == "a.json" {
-			in = `[{"Email":"li@x.test","Password":"hunter2","Note":"","API Token":"sk-123"},{"Email":"bo@x.test","Password":"","Note":"hi","API Token":"sk-456"}]`
-		}
-		t.Run(file, func(t *testing.T) {
-			got, left, err := Parse(file, []byte(in), true)
-			if err != nil || len(left) != 0 {
-				t.Fatalf("%v, left %v", err, left)
-			}
-			if want := rows("Email|Password|Note|API Token", "li@x.test|"+Filled+"||"+Filled, "bo@x.test||hi|"+Filled); !reflect.DeepEqual(grid(got), want) {
-				t.Errorf("cells %q", grid(got))
-			}
-			if got.Columns[1].Kind != KindSecret || got.Columns[2].Kind != KindText || got.Columns[3].Kind != KindSecret {
-				t.Errorf("kinds %+v", got.Columns)
-			}
-			x := got.secrets
-			if v, ok := x.Value(1, "Password"); !ok || !opens(v, "hunter2") {
-				t.Errorf("password of row 1: %v, %v", v, ok)
-			}
-			if v, ok := x.Value(2, "Password"); !ok || v.Len() != 0 {
-				t.Errorf("an empty password: %v, %v", v, ok)
-			}
-			if v, ok := x.Value(2, "API Token"); !ok || !opens(v, "sk-456") {
-				t.Errorf("token of row 2: %v, %v", v, ok)
-			}
-			if _, ok := x.Value(1, "Email"); ok {
-				t.Error("a text column has a secret")
-			}
-		})
-	}
-	t.Run("a value too short to be one", func(t *testing.T) {
-		got, left, err := Parse("a.csv", []byte("Email,PIN\nli@x.test,123\n"), true)
-		if err != nil || !reflect.DeepEqual(left, []Left{{"PIN", ReasonShort}}) || got.HasSecret() {
-			t.Errorf("%v, left %v, %+v", err, left, got.Columns)
-		}
-	})
+	return tb
 }
 
 // opens reports whether the value's text is text.
@@ -216,9 +205,9 @@ func TestCSVParsesBack(t *testing.T) {
 	tb := Table{Info: Info{Name: "x", Columns: []Column{{Name: "A"}, {Name: "B, with comma"}, {Name: "C"}}},
 		Cells: rows("a|b\"q\"|c", "line\nbreak||日本語", "  spaced  |;|\t")}
 	tb.Rows = len(tb.Cells)
-	got, left, err := Parse("x.csv", tb.CSV(), true)
-	if err != nil || len(left) != 0 {
-		t.Fatalf("%v, left %v", err, left)
+	got, err := ParseText("x.csv", tb.CSV())
+	if err != nil {
+		t.Fatal(err)
 	}
 	if !reflect.DeepEqual(grid(got), grid(tb)) {
 		t.Errorf("got %q, want %q", grid(got), grid(tb))
@@ -226,7 +215,7 @@ func TestCSVParsesBack(t *testing.T) {
 }
 
 // A cell a spreadsheet would run as a formula is written with an apostrophe
-// before it, and Parse takes off that one apostrophe and no other.
+// before it, and ParseText takes off that one apostrophe and no other.
 func TestCSVGuardsFormulas(t *testing.T) {
 	cells := []string{"=SUM(A1)", "+1", "-5", "@user", "\tx", "\rx", "'=x", "''-1", "'quoted", "it's", "a=b", "x-y", "-", ""}
 	tb := Table{Info: Info{Name: "x", Columns: []Column{{Name: "=Total"}, {Name: "B"}}}}
@@ -250,7 +239,7 @@ func TestCSVGuardsFormulas(t *testing.T) {
 			t.Errorf("%s is changed in:\n%s", plain, out)
 		}
 	}
-	got, _, err := Parse("x.csv", tb.CSV(), true)
+	got, err := ParseText("x.csv", tb.CSV())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +247,7 @@ func TestCSVGuardsFormulas(t *testing.T) {
 		t.Errorf("got %q, want %q", grid(got), grid(tb))
 	}
 	// A file from elsewhere with an apostrophe before a formula loses it.
-	if got, _, _ := Parse("x.tsv", []byte("A\n'=1\n'2\n"), true); !reflect.DeepEqual(got.Cells, rows("=1", "'2")) {
+	if got, _ := ParseText("x.tsv", []byte("A\n'=1\n'2\n")); !reflect.DeepEqual(got.Cells, rows("=1", "'2")) {
 		t.Errorf("tsv: %q", got.Cells)
 	}
 }

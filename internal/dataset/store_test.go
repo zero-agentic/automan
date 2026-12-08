@@ -1,11 +1,15 @@
 package dataset
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -60,6 +64,24 @@ func TestSaveReplaces(t *testing.T) {
 	}
 }
 
+// A table read before the dataset's last save is refused, so that it does
+// not save over what was written since.
+func TestSaveRefusesAStaleTable(t *testing.T) {
+	s := Open(t.TempDir(), nil)
+	tb := saved(t, s, "Leads")
+	first, _ := tb.SetCell(0, 1, "Paris")
+	if _, err := s.Save(first); err != nil {
+		t.Fatal(err)
+	}
+	second, _ := tb.SetCell(1, 1, "Rome")
+	if _, err := s.Save(second); !errors.Is(err, ErrStale) {
+		t.Fatalf("a stale table: %v", err)
+	}
+	if got, _ := s.Get(tb.ID); got.Cells[0][1] != "Paris" {
+		t.Errorf("cells %q", got.Cells)
+	}
+}
+
 func TestSaveRefuses(t *testing.T) {
 	s := Open(t.TempDir(), nil)
 	first := saved(t, s, "Leads")
@@ -95,10 +117,10 @@ func TestSaveRefuses(t *testing.T) {
 	}
 }
 
-func TestSaveKeepsAtMostFiftyDatasets(t *testing.T) {
+func TestSaveKeepsAtMostMaxDatasets(t *testing.T) {
 	s := Open(t.TempDir(), nil)
 	for i := range MaxDatasets {
-		saved(t, s, strings.Repeat("d", i+1))
+		saved(t, s, fmt.Sprintf("d%d", i))
 	}
 	extra := sample()
 	extra.Name = "one more"
@@ -188,5 +210,105 @@ func TestStoreWithNoFolderKeepsNothing(t *testing.T) {
 	}
 	if _, err := s.Get("0123456789abcdef"); !errors.Is(err, ErrNotFound) {
 		t.Errorf("get: %v", err)
+	}
+	if s.FilesDir("0123456789abcdef") != "" || s.CanUndo("0123456789abcdef") {
+		t.Error("a folder of files with no folder")
+	}
+}
+
+// A table made by hand gets row ids when it is saved, and they stay through
+// edits and saves; a file without them is not a dataset.
+func TestRowIDsAreKept(t *testing.T) {
+	s := Open(t.TempDir(), nil)
+	hand := sample()
+	hand.RowIDs = nil
+	info, err := s.Save(hand)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tb, _ := s.Get(info.ID)
+	if len(tb.RowIDs) != 2 || tb.RowIDs[0] == tb.RowIDs[1] {
+		t.Fatalf("ids %q", tb.RowIDs)
+	}
+	ids := tb.RowIDs
+	tb, _ = tb.InsertRow(0)
+	tb, _ = tb.DeleteRow(1)
+	if _, err := s.Save(tb); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := s.Get(tb.ID); !slices.Equal(got.RowIDs, tb.RowIDs) || got.RowIDs[1] != ids[1] {
+		t.Errorf("ids %q, saved %q", got.RowIDs, tb.RowIDs)
+	}
+	f, _ := s.readFile(tb.ID)
+	f.RowIDs = nil
+	data, _ := json.Marshal(f)
+	os.WriteFile(s.path(tb.ID), data, 0o600)
+	if _, err := s.Get(tb.ID); !errors.Is(err, ErrRowIDs) {
+		t.Errorf("a file without ids: %v", err)
+	}
+}
+
+func TestSaveRefusesAFileTooBig(t *testing.T) {
+	s := Open(t.TempDir(), nil)
+	tb := sample()
+	tb.RowIDs = nil
+	cell := strings.Repeat("x", MaxCell)
+	for range MaxFileBytes / (2 * MaxCell) {
+		tb.Cells = append(tb.Cells, []string{cell, cell})
+	}
+	if _, err := s.Save(tb); !errors.Is(err, ErrTooBig) {
+		t.Errorf("error %v", err)
+	}
+	if list, _ := s.List(); len(list) != 0 {
+		t.Errorf("list %+v", list)
+	}
+}
+
+// The dataset's folder keeps the files of its image cells; the listing
+// passes over it, and Delete removes it.
+func TestTheDatasetsFolder(t *testing.T) {
+	s := Open(t.TempDir(), nil)
+	tb := saved(t, s, "Leads")
+	src := filepath.Join(t.TempDir(), "shot.png")
+	os.WriteFile(src, []byte("png"), 0o600)
+	var names []string
+	for range 2 {
+		name, err := s.AddFile(tb.ID, src)
+		if err != nil {
+			t.Fatal(err)
+		}
+		names = append(names, name)
+	}
+	if !slices.Equal(names, []string{"shot.png", "shot-2.png"}) {
+		t.Errorf("names %q", names)
+	}
+	if data, _ := os.ReadFile(filepath.Join(s.FilesDir(tb.ID), "shot-2.png")); string(data) != "png" {
+		t.Errorf("the copy holds %q", data)
+	}
+	odd := filepath.Join(t.TempDir(), "..a..b:c.png")
+	os.WriteFile(odd, nil, 0o600)
+	if name, err := s.AddFile(tb.ID, odd); err != nil || !validFileName(name) {
+		t.Errorf("%q, %v", name, err)
+	}
+	big := filepath.Join(t.TempDir(), "big.png")
+	os.WriteFile(big, nil, 0o600)
+	os.Truncate(big, MaxFileBytes+1)
+	if _, err := s.AddFile(tb.ID, big); !errors.Is(err, ErrTooBig) {
+		t.Errorf("a big file: %v", err)
+	}
+	if _, err := s.AddFile("0123456789abcdef", src); !errors.Is(err, ErrNotFound) {
+		t.Errorf("no dataset: %v", err)
+	}
+	if list, problems := s.List(); len(list) != 1 || len(problems) != 0 {
+		t.Errorf("list %+v, problems %v", list, problems)
+	}
+	if err := s.Delete(tb.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(s.dir, tb.ID)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the folder stays: %v", err)
+	}
+	if s.FilesDir("../x") != "" {
+		t.Error("a folder for a path")
 	}
 }

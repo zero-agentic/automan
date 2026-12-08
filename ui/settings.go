@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"runtime"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -71,6 +72,7 @@ func (a *app) changed() {
 // clone returns s with a list of blocked apps, and maps, of its own.
 func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
+	s.LiveIPhones = slices.Clone(s.LiveIPhones)
 	return s
 }
 
@@ -459,6 +461,7 @@ func (a *app) settingsPhones(c *mg.Context) {
 					})
 				}
 				a.windowSettingsRow(c, d)
+				a.liveRow(c, d)
 				if d.Features.Background {
 					a.backgroundRow(c, d, false)
 				}
@@ -1096,4 +1099,21 @@ func (a *app) settingsAdvanced(c *mg.Context) {
 	a.settingsProxy(c)
 	a.settingsUpdates(c)
 	_ = p
+}
+
+// liveRow keeps an iPhone's picture live while nothing runs on it, in All
+// phones and on its page (tileStill).
+func (a *app) liveRow(c *mg.Context, d gateway.DeviceView) {
+	if d.Info.Platform != driver.IOS {
+		return
+	}
+	id := d.Info.ID
+	on := slices.Contains(a.settings.LiveIPhones, id)
+	if a.toggleRowFor(c, "live-"+id, locales.SettingsLiveIdle(), locales.SettingsLiveIdleDesc(), false, &on) {
+		a.settings.LiveIPhones = slices.DeleteFunc(a.settings.LiveIPhones, func(x string) bool { return x == id })
+		if on {
+			a.settings.LiveIPhones = append(a.settings.LiveIPhones, id)
+		}
+		a.changed()
+	}
 }

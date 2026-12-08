@@ -43,7 +43,7 @@ func Sample(text string) string {
 }
 
 // Apply reads text with the rule and writes the rows it finds as a CSV
-// under a header of the rule's columns, as Parse reads it. missed are the
+// under a header of the rule's columns, as ParseText reads it. missed are the
 // lines, from 1, that are not blank, not skipped and do not fit.
 func (r Rule) Apply(text string) (out string, missed []int, err error) {
 	if err := r.check(); err != nil {

@@ -71,6 +71,7 @@ type fakePilot struct {
 	jobList     []operator.Job // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
 	resumeErr   error          // what ResumeJob answers, when set
+	writeErr    error          // what WriteBack answers, when set
 	confirmErr  error          // what ConfirmJob answers, when set
 	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
 	// authorize is what the person answers to StartJob of a spec that needs
@@ -129,10 +130,10 @@ type fakeJob struct {
 	spec operator.JobSpec
 }
 
-// fakeGoal is a job with a goal StartGoal accepted.
+// fakeGoal is a planned job StartJob accepted.
 type fakeGoal struct {
 	cfg  operator.Config
-	spec operator.GoalSpec
+	spec operator.JobSpec
 }
 
 type fakeStart struct {
@@ -181,7 +182,12 @@ func (f *fakePilot) StartJob(cfg operator.Config, spec operator.JobSpec) (string
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	res, err := spec.Resolve(f.datasets)
+	if spec.Dist == operator.DistPlan {
+		return f.startGoalLocked(cfg, spec)
+	}
+	r := operator.New(operator.Options{Datasets: f.datasets})
+	res, err := r.Resolve(spec)
+	r.Close()
 	if err != nil {
 		return "", err
 	}
@@ -292,22 +298,20 @@ func (f *fakePilot) StopJob(id string) {
 	f.setJob(id, func(j *operator.Job) { j.State = operator.JobStopped })
 }
 
-// StartGoal accepts a goal and phones, as the runner does.
-func (f *fakePilot) StartGoal(cfg operator.Config, g operator.GoalSpec) (string, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	if f.startErr != nil {
-		return "", f.startErr
-	}
+// startGoalLocked accepts a planned job, as the runner does.
+func (f *fakePilot) startGoalLocked(cfg operator.Config, spec operator.JobSpec) (string, error) {
 	switch {
-	case strings.TrimSpace(g.Goal) == "":
-		return "", operator.ErrNoTask
-	case len(g.Phones) == 0:
+	case strings.TrimSpace(spec.Current().Text) == "":
+		return "", operator.ErrNoInstruction
+	case len(spec.Target.Phones) == 0:
 		return "", operator.ErrNoPhones
 	}
-	f.goals = append(f.goals, fakeGoal{cfg, g})
-	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: operator.JobSpec{Title: g.Goal, Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total, Mode: g.Mode},
-		Config: cfg, Goal: g.Goal, Orch: &operator.Orchestrator{}, State: operator.JobRunning, Created: time.Now(), Started: time.Now()}
+	if err := spec.Check(); err != nil {
+		return "", err
+	}
+	f.goals = append(f.goals, fakeGoal{cfg, spec})
+	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: spec, Config: cfg, Orch: &operator.Orchestrator{}, State: operator.JobRunning,
+		Created: time.Now(), Started: time.Now()}
 	f.jobList = slices.Insert(f.jobList, 0, j)
 	return j.ID, nil
 }
@@ -319,7 +323,7 @@ func (f *fakePilot) SteerJob(id, text string) (runtime.Message, error) {
 	f.jobCalls = append(f.jobCalls, "steer "+id+" "+text)
 	f.mu.Unlock()
 	job, ok := f.Job(id)
-	if !ok || job.Goal == "" || job.State != operator.JobRunning {
+	if !ok || !job.Planned() || job.State != operator.JobRunning {
 		return runtime.Message{}, operator.ErrJobState
 	}
 	f.setJob(id, func(j *operator.Job) {
@@ -1090,48 +1094,6 @@ func TestCheckText(t *testing.T) {
 		if got := checkDetail(c.r); got != c.detail {
 			t.Errorf("%+v: detail %q", c.r, got)
 		}
-	}
-}
-
-// The box's phone on All phones is the one chosen in it.
-func TestAskAutomanAllPhones(t *testing.T) {
-	ta := newTestApp(t, fakeapi.ThreePhones)
-	fp := newFakePilot(t)
-	ta.app.opt.Pilot = fp
-	saveTestKey(t, ta, providers.Anthropic)
-	useModel(ta, providers.Anthropic, providers.DefaultModel)
-	ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 3 })
-	if err := ta.api.StopAll(); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the demo tasks to stop", func() bool {
-		for _, tk := range ta.tasks {
-			if running(tk.State) {
-				return false
-			}
-		}
-		return true
-	})
-	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
-	frameUntil(t, ta, tt, "Start")
-	if _, ok := tt.Access("Phone"); !ok {
-		t.Fatalf("no phone menu on All phones: %q", tt.Texts())
-	}
-	var second string
-	for _, d := range ta.devices[1:] {
-		if d.Status != gateway.DeviceOffline {
-			second = d.Info.ID
-		}
-	}
-	ta.ask.device = second
-	ta.draftOf(newDraft(second)).text = "Open Clock"
-	tt.Frame()
-	if err := tt.Click("Start"); err != nil {
-		t.Fatal(err)
-	}
-	if len(fp.started) != 1 || fp.started[0].device != second {
-		t.Errorf("started %+v, want on %s", fp.started, second)
 	}
 }
 

@@ -21,7 +21,7 @@ import (
 func (h *harness) connectJob(t *testing.T, job string, row int) (*sdk.ClientSession, error) {
 	t.Helper()
 	st, ct := sdk.NewInMemoryTransports()
-	if err := h.srv.ConnectJob(context.Background(), st, job, row, nil); err != nil {
+	if err := h.srv.ConnectJob(context.Background(), st, job, row, false, nil); err != nil {
 		return nil, err
 	}
 	cs, err := sdk.NewClient(&sdk.Implementation{Name: "automan", Version: "1.0"}, nil).Connect(context.Background(), ct, nil)
@@ -97,8 +97,9 @@ func (c *cellJobs) Secret(job string, row int, column, _ string, app screen.App)
 	c.calls++
 	return secret.NewValue(column, jobEmail), job == "j1" && row == 2 && column == "Email" && app.ID == demo.Dinely
 }
-func (c *cellJobs) Masks(string) []gateway.Mask             { return nil }
-func (c *cellJobs) Covers(string, string, gateway.Ask) bool { return false }
+func (c *cellJobs) Masks(string) []gateway.Mask                   { return nil }
+func (c *cellJobs) Covers(string, string, gateway.Ask) bool       { return false }
+func (c *cellJobs) Allowed(string, int, string, gateway.Ask) bool { return false }
 
 // column exists on a job's server and nowhere else: its tools list it, and
 // a session of any other agent that passes it is refused before anything is

@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -15,7 +16,7 @@ var shotSteps = map[string][]string{
 	"ja": {"Demo App を開いてログインを選ぶ", "{{メール}} と {{パスワード}} でログインする", "{{API Token}} を API Token の欄に貼り付ける"},
 }
 
-// TestGrantScreenshots writes New batch task with the authorization card, and
+// TestGrantScreenshots writes Send task's page with the authorization card, and
 // Settings › Safety with the authorizations that answer now, in each language
 // and theme.
 func TestGrantScreenshots(t *testing.T) {
@@ -37,15 +38,13 @@ func TestGrantScreenshots(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			ta.page = pageTasks
+			ta.grid.sel = []string{device}
+			ta.openSend()
 			tt.Frame()
-			ta.openJobForm()
-			tt.Frame()
-			f := &ta.nj
-			f.steps, f.focus, f.title = shotSteps[langShort(lang)], -1, ""
-			ta.chooseJobDataset(info.ID)
-			f.phones = []string{device, "p2", "p3", "p4"}
-			f.robin, f.retry = true, 1
+			f := &ta.compose
+			f.text = strings.Join(shotSteps[langShort(lang)], "\n")
+			ta.useDataset(info.ID)
+			f.assign, f.retry = operator.AssignRoundRobin, 1
 			f.install, f.clearData = &in, true
 			ta.settings.PhoneCredentials = true
 			tt.Frame()
@@ -58,7 +57,7 @@ func TestGrantScreenshots(t *testing.T) {
 
 			job := shotJob(device, langShort(lang), false)
 			fp.jobList = []operator.Job{job}
-			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Phones, Apps: []string{in.App.ID}, Columns: []string{"Password", "API Token"}, Install: &in, Clear: true,
+			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Target.Phones, Apps: []string{in.App.ID}, Columns: []string{"Password", "API Token"}, Install: &in, Clear: true,
 				Expires: time.Now().Add(7 * time.Hour)}}
 			ta.page, ta.set.sec = pageSettings, secSafety
 			refreshJobs(ta, tt)

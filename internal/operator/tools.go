@@ -91,6 +91,13 @@ func (s *stretch) finish(ctx context.Context, c ai.ToolCall) (agent.Result, erro
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
 		end = runtime.Done
 	}
+	values, why := ru.outputs(c.Arguments)
+	if why != "" {
+		return agent.Result{Text: "error: invalid_argument\n" + why, IsError: true}, nil
+	}
+	if values != nil {
+		ru.update(func(st *runtime.Status[taskState]) { st.App.Values = values })
+	}
 	if sch := ru.status().Scheduled; sch != nil && sch.Condition != "" {
 		met, _ := c.Arguments[conditionMet].(bool)
 		ru.update(func(st *runtime.Status[taskState]) { st.Met = &met })

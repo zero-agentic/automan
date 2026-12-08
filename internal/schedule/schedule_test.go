@@ -153,6 +153,11 @@ func TestValidate(t *testing.T) {
 		{func(s *Schedule) { s.Repeat, s.Date = Once, "2026-11-13" }, ErrPast},
 		{func(s *Schedule) { s.Repeat, s.Date = Once, "13/11/2026" }, ErrDate},
 		{func(s *Schedule) { s.Cooldown = -1 }, ErrCooldown},
+		{func(s *Schedule) { s.Template = "t1" }, ErrTaskAndTemplate},
+		{func(s *Schedule) { s.Target.Phones = []string{"p1"} }, ErrTaskAndTemplate},
+		{func(s *Schedule) { s.Task, s.Template = "", "t1" }, ErrNoTarget},
+		{func(s *Schedule) { s.Task, s.Template, s.Device, s.Target.Group = "", "t1", "p1", "g1" }, ErrNoTarget},
+		{func(s *Schedule) { s.Task, s.Template, s.Target.Group, s.Wait = "", "t1", "g1", MaxWait+1 }, ErrWait},
 	}
 	for i, c := range cases {
 		s := ok
@@ -161,18 +166,64 @@ func TestValidate(t *testing.T) {
 			t.Errorf("case %d: Validate = %v, want %v", i, err, c.want)
 		}
 	}
+	tmpl := Schedule{Template: "t1", Target: Target{Group: "g1"}, Wait: 30, Notify: true, Repeat: Daily, Times: []string{"08:00"}}
+	if err := tmpl.Validate(now, shanghai); err != nil {
+		t.Errorf("a template's schedule: %v", err)
+	}
 }
 
-func TestIsPayment(t *testing.T) {
-	for _, r := range []string{"Payments", "支付", "Purchases"} {
-		if !IsPayment(r) {
-			t.Errorf("IsPayment(%q) = false", r)
+// A template's run that left its job running holds up no other schedule,
+// and is recorded with its job's end when the host reports it.
+func TestTemplateRunEndsWithItsJob(t *testing.T) {
+	st := newStore(t)
+	sc := New(st)
+	defer sc.Close()
+	h := newHost()
+	h.run = func(s Schedule, r Run) Run {
+		if s.Template != "" {
+			r.Job, r.End = "j1", Running
+			return r
 		}
+		r.End = "done"
+		return r
 	}
-	for _, r := range []string{"Commits", "Send messages", "Every action", ""} {
-		if IsPayment(r) {
-			t.Errorf("IsPayment(%q) = true", r)
+	now := at(shanghai, "2026-11-13 07:00")
+	tmpl, err := st.Save(Schedule{Template: "t1", Target: Target{Phones: []string{"p1"}}, Repeat: Daily, Times: []string{"08:00"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task, err := st.Save(Schedule{Task: "Check the weather", Repeat: Daily, Times: []string{"08:00"}}, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sc.RunNow(tmpl.ID, now, h); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		if _, busy := sc.Running(); !busy {
+			break
 		}
+		if time.Now().After(deadline) {
+			t.Fatal("the template's run holds the scheduler")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	got, _ := st.Get(tmpl.ID)
+	if r := got.Runs[0]; r.End != Running || r.Job != "j1" {
+		t.Fatalf("while its job runs: %+v", r)
+	}
+	if err := sc.RunNow(task.ID, now, h); err != nil {
+		t.Fatalf("another schedule waits for the job: %v", err)
+	}
+	h.wait(t)
+	r := got.Runs[0]
+	r.End, r.Summary = "done", "All rows done."
+	sc.Ended(h, tmpl.ID, r)
+	h.wait(t)
+	got, _ = st.Get(tmpl.ID)
+	if r := got.Runs[0]; r.End != "done" || r.Job != "j1" || r.Summary != "All rows done." || len(got.Runs) != 1 {
+		t.Errorf("after its job: %+v", got.Runs)
 	}
 }
 

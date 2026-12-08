@@ -14,16 +14,17 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // shownElsewhere are the exported errors of internal/dataset,
-// internal/operator and harness/skills that errorTable has no label for, each
-// with why: the page that says it in its own way, or why the person cannot
-// meet it.
+// internal/operator, internal/schedule and harness/skills that errorTable has
+// no label for, each with why: the page that says it in its own way, or why
+// the person cannot meet it.
 var shownElsewhere = map[string]string{
-	"dataset.ErrKind": "the grid offers the two kinds of column there are",
+	"dataset.ErrKind": "the grid and the import offer the kinds there are",
 
 	"operator.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
 	"operator.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
@@ -50,9 +51,28 @@ var shownElsewhere = map[string]string{
 	"operator.ErrSkillFull":          "Settings › Skills (skills.go)",
 	"operator.ErrNoSkillsDir":        "Settings › Skills (skills.go)",
 	"operator.ErrUnknownVariable":    "only as *UnknownVariableError, which the table has",
-	"operator.ErrAssign":             "the form offers Queue and Round robin",
+	"operator.ErrAssign":             "the form offers the ways to assign there are",
 	"operator.ErrClearNeedsFile":     "the form offers Clear only with a file to install",
 	"operator.ErrBadMode":            "the mode menus offer only the modes there are",
+	"operator.ErrDist":               "the forms offer the ways to split there are",
+
+	"schedule.ErrNoTask":          "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrLongTask":        "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrRepeat":          "the dialog offers the repeats there are",
+	"schedule.ErrNoTime":          "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrTime":            "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrTooMany":         "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrDate":            "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrPast":            "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrNoDays":          "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrInterval":        "the dialog offers the intervals there are",
+	"schedule.ErrZone":            "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrCooldown":        "the dialog offers the cooldowns there are",
+	"schedule.ErrNoPhone":         "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrMode":            "the mode menus offer only the modes there are",
+	"schedule.ErrNotFound":        "a schedule deleted already: the dialog closes",
+	"schedule.ErrRunning":         "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrTaskAndTemplate": "the dialog sets a task or a template, never both",
 
 	"skills.ErrInvalid":      "Settings › Skills (skills.go)",
 	"skills.ErrFull":         "read as operator.ErrSkillFull",
@@ -63,6 +83,14 @@ var shownElsewhere = map[string]string{
 	"skills.ErrFileNotFound": "Settings › Skills (skills.go)",
 	"skills.ErrPath":         "Settings › Skills (skills.go)",
 	"skills.ErrNotText":      "Settings › Skills (skills.go)",
+}
+
+// gatewayErrors are the gateway's errors of groups, tags and phones that the
+// pages of tasks meet, which errorTable labels; the gateway's others are said
+// where they happen.
+var gatewayErrors = []string{
+	"gateway.ErrGroupName", "gateway.ErrGroupTaken", "gateway.ErrTooManyGroups", "gateway.ErrUnknownGroup",
+	"gateway.ErrTag", "gateway.ErrTooManyTags", "gateway.ErrNoHistory", "gateway.ErrUnknownDevice",
 }
 
 // exportedErrors are the exported error variables and error types of the Go
@@ -123,7 +151,7 @@ func tabled(t *testing.T) map[string]bool {
 	names := map[string]bool{}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if sel, ok := n.(*ast.SelectorExpr); ok {
-			if id, ok := sel.X.(*ast.Ident); ok && (id.Name == "dataset" || id.Name == "operator") {
+			if id, ok := sel.X.(*ast.Ident); ok && slices.Contains([]string{"dataset", "operator", "schedule", "gateway"}, id.Name) {
 				names[id.Name+"."+sel.Sel.Name] = true
 			}
 		}
@@ -132,14 +160,23 @@ func tabled(t *testing.T) map[string]bool {
 	return names
 }
 
-// Every exported error of internal/dataset, internal/operator and
-// harness/skills is in errorTable with a label, or is listed with the reason
-// it has none.
+// Every exported error of internal/dataset, internal/operator,
+// internal/schedule and harness/skills, and the gateway's of groups and
+// phones, is in errorTable with a label, or is listed with the reason it has
+// none.
 func TestEveryErrorHasALabel(t *testing.T) {
 	var all []string
 	all = append(all, exportedErrors(t, "dataset", "../internal/dataset")...)
 	all = append(all, exportedErrors(t, "operator", "../internal/operator")...)
+	all = append(all, exportedErrors(t, "schedule", "../internal/schedule")...)
 	all = append(all, exportedErrors(t, "skills", "../harness/skills")...)
+	gw := exportedErrors(t, "gateway", "../internal/gateway")
+	for _, name := range gatewayErrors {
+		if !slices.Contains(gw, name) {
+			t.Errorf("gatewayErrors lists %s, which is no exported error", name)
+		}
+	}
+	all = append(all, gatewayErrors...)
 	in := tabled(t)
 	for _, name := range all {
 		_, elsewhere := shownElsewhere[name]
@@ -173,10 +210,12 @@ func TestErrorText(t *testing.T) {
 		{dataset.ErrIndex, locales.DatasetsErrIndex()},
 		{dataset.ErrRagged, locales.DatasetsErrRagged()},
 		{dataset.ErrCellKind, locales.DatasetsErrCellKind()},
-		{fmt.Errorf("%w: %s", operator.ErrPhoneInJob, phone.ID), locales.JobsErrPhoneInJob(phone.Name)},
 		{&operator.NotAndroidError{Device: phone.ID, Name: "iPhone 13 mini"}, locales.JobsErrNotAndroid("iPhone 13 mini")},
 		{&operator.UnknownVariableError{Name: "Nope"}, locales.JobsErrUnknownVariable("Nope")},
 		{operator.ErrNoTemplate, locales.JobsErrNoTemplate()},
+		{&operator.DatasetInUseError{Job: "j1", Title: "Check stores"}, locales.JobsErrDatasetInUse("Check stores")},
+		{&dataset.CellValueError{Row: 3, Column: "Price", Kind: dataset.KindNumber}, locales.DatasetsErrCellValue(3, "Price", locales.DatasetsKindNumber())},
+		{fmt.Errorf("adding: %w", gateway.ErrUnknownGroup), locales.GroupsErrGone()},
 		{fmt.Errorf("saving: %w", secret.ErrCancelled), ""},
 		{context.Canceled, ""},
 	} {

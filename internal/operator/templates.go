@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"log"
 	"os"
 	"slices"
 	"strings"
@@ -14,7 +15,7 @@ import (
 )
 
 // MaxTemplates is how many templates the person keeps.
-const MaxTemplates = 50
+const MaxTemplates = 200
 
 // MaxTemplateName is the length of a template's name, in characters.
 const MaxTemplateName = 80
@@ -27,9 +28,11 @@ var (
 	ErrNoTemplate    = errors.New("harness: no such template")
 )
 
-// Template is a saved batch task: its spec, named. It keeps no grant. The
-// dataset and the phones it names may be gone when it starts, which then
-// refuses (JobSpec.Resolve).
+// Template is a saved task: its whole spec, named: target, data, outputs,
+// install and clearing. It keeps no grant, and is never unattended: a
+// schedule's run is. The dataset and the phones it names may be gone when it
+// starts, which then refuses (Runner.Resolve); data it asks for (SourceAsk)
+// and an empty target are given when it starts.
 type Template struct {
 	ID   string  `json:"id"`
 	Name string  `json:"name"`
@@ -62,6 +65,14 @@ func OpenTemplates(path string) (*Templates, error) {
 	var f templateFile
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("harness: %s: %w", path, err)
+	}
+	if slices.ContainsFunc(f.Templates, func(tp Template) bool { return tp.Spec.Dist == "" || len(tp.Spec.Instructions) == 0 }) {
+		// Templates of an earlier build: this one drops them.
+		log.Printf("harness: deleting the templates of an earlier build in %s", path)
+		if err := os.Remove(path); err != nil {
+			return nil, err
+		}
+		return t, nil
 	}
 	t.items = f.Templates
 	return t, nil
@@ -96,14 +107,15 @@ func (t *Templates) Get(id string) (Template, bool) {
 }
 
 // Save keeps a template: a new one when its ID is empty, else the one of that
-// ID, which it replaces. The spec must be one a job could start with, but the
-// phones, which the person may pick when they start it.
+// ID, which it replaces. The spec must be one a job could start with, but
+// the target and the data, which the person may give when they start it.
 func (t *Templates) Save(tp Template) (Template, error) {
 	tp.Name = strings.TrimSpace(tp.Name)
 	if n := utf8.RuneCountInString(tp.Name); n == 0 || n > MaxTemplateName || strings.ContainsFunc(tp.Name, unicode.IsControl) {
 		return Template{}, ErrTemplateName
 	}
-	if err := tp.Spec.check(false); err != nil {
+	tp.Spec.Unattended = nil
+	if err := tp.Spec.check(true); err != nil {
 		return Template{}, err
 	}
 	tp = tp.clone()
@@ -171,14 +183,4 @@ func (t *Templates) saveLocked() error {
 func (tp Template) clone() Template {
 	tp.Spec = tp.Spec.clone()
 	return tp
-}
-
-// clone is s with lists of its own.
-func (s JobSpec) clone() JobSpec {
-	s.Steps, s.Phones, s.Apps = slices.Clone(s.Steps), slices.Clone(s.Phones), slices.Clone(s.Apps)
-	if s.Install != nil {
-		i := *s.Install
-		s.Install = &i
-	}
-	return s
 }

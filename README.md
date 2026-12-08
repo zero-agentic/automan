@@ -129,9 +129,9 @@ No agent of your own? Add a provider and its API key in **Settings › Providers
 - **Scheduled tasks:** run a task at set times, or only tell you when a condition holds (on the computer and on Android).
 - **From your agent or a script:** `phone_task_run` hands Automan a whole task; `automanctl task run "Set an alarm for 7:00"` does it from a shell ([details](docs/mcp.md#from-a-shell-automanctl-task)).
 
-### Batch tasks
+### Tasks on many phones
 
-**Tasks › New batch task** runs the same steps on several phones, once for each row of a table in **Datasets** (CSV, TSV or JSON). Secret columns are sealed on your computer and never shown to the model. Jobs pause, resume, retry the failed rows and export their results.
+**All phones** is a live wall: select phones, put them in groups and tags, and **Send task** to many at once: **Every phone**, **By data** (one row of a table each, from **Datasets**, a pasted table or a CSV, TSV, JSON or xlsx file) or **Planner** (Automan splits the work and you confirm the plan). Tasks can bring back typed results and write them back to the dataset. A phone in several tasks takes their rows in turn. **Needs you** gathers what every phone waits on, with matching approvals merged. Templates run on a schedule on chosen phones or a group. Secret columns are sealed on your computer and never shown to the model.
 
 ### Phones away from home
 

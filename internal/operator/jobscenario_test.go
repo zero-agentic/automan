@@ -70,7 +70,7 @@ func TestScenarioTwentyRowsOnFourPhones(t *testing.T) {
 	})
 	sr.bare()
 	retried := sr.accounts.emails[4]
-	sr.smodel.fails[retried] = 1
+	sr.smodel.errs[retried] = 1
 	spec := sr.installing(sr.signIn("p1", "p2", "p3", "p4"))
 	spec.Retry = 1
 	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, spec)
@@ -126,7 +126,7 @@ func TestScenarioTwentyRowsOnFourPhones(t *testing.T) {
 	src := sr.sources(t, transcripts, j)
 	src.requests = sr.smodel.requests()
 	src.texts["log"] = logs.String()
-	table, err := sr.datasets.Get(spec.Dataset)
+	table, err := sr.datasets.Get(spec.Source.Dataset)
 	if err != nil {
 		t.Fatal(err)
 	}

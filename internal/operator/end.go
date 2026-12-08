@@ -55,6 +55,17 @@ func (ru *run) failed(ctx context.Context, cs *sdk.ClientSession, err error) (ru
 	return ru.end(cs, runtime.Error, err.Error())
 }
 
+// setCause records why a row's attempt ends (SubTask.Cause).
+func (ru *run) setCause(cause string) {
+	ru.update(func(st *runtime.Status[taskState]) { st.App.Cause = cause })
+}
+
+// refused ends a stretch whose connection was refused: a setup's cause.
+func (ru *run) refused(why string) (runtime.Reached, runtime.End, string) {
+	ru.setCause(CauseSetup)
+	return runtime.Reached{}, runtime.Error, why
+}
+
 // end ends a task Automan stops itself, with its line in Activity.
 func (ru *run) end(cs *sdk.ClientSession, end runtime.End, summary string) (runtime.End, string) {
 	summary = ru.scrub(summary)

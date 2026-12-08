@@ -62,6 +62,9 @@ type appTarget struct {
 	// jobRule is the rule a job's grant answered for it in place of the
 	// person (askApp); its step says so (jobAllowedLine).
 	jobRule string
+	// rowRule is the rule the row's allowance answered for it (askApp);
+	// its step says so (rowAllowedLine).
+	rowRule string
 	// lifted is the settled verdict when its mode lifted the ask
 	// (liftedLine).
 	lifted policy.Verdict
@@ -155,7 +158,7 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 		g.recordApp(l, args, appRefused(t, res), res, start)
 		return g.finish(l, res)
 	case policy.Ask:
-		if res := g.askApp(ctx, l, req, t, v, raw, args, &t.jobRule); res != nil {
+		if res := g.askApp(ctx, l, req, t, v, raw, args, &t.jobRule, &t.rowRule); res != nil {
 			return g.finish(l, res)
 		}
 	}
@@ -398,8 +401,9 @@ func installStanding(l *lease, t appTarget, v policy.Verdict) *standingAsk {
 // askApp asks the person about v, settled from raw, unless they allowed
 // the same for the task.
 // It returns nil once allowed, and then sets byJob to the rule the job's grant
-// answered when it, not the person, allowed it.
-func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, raw openAsk, args string, byJob *string) *Result {
+// answered when it, not the person, allowed it, or byRow to the rule the
+// row's allowance answered.
+func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTarget, v policy.Verdict, raw openAsk, args string, byJob, byRow *string) *Result {
 	key := appGrantKey(t)
 	g.mu.Lock()
 	granted := l.appGrants[key]
@@ -409,8 +413,13 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 	}
 	st := installStanding(l, t, v)
 	// A job's grant answers an install of its file and a clear of its app.
-	if g.jobCoversAll(l, v.Asks, Ask{Op: t.op, App: t.app, Signer: t.pkg.SignerKey, FileHash: t.hash}) {
+	ask := Ask{Op: t.op, App: t.app, Signer: t.pkg.SignerKey, FileHash: t.hash}
+	if g.jobCoversAll(l, v.Asks, ask) {
 		*byJob = v.Asks[0]
+		return nil
+	}
+	if g.rowAllows(l, v.Asks, v.AskClasses, ask) {
+		*byRow = v.Asks[0]
 		return nil
 	}
 	s := l.session
@@ -428,9 +437,9 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 	var info approval.Info
 	if id == "" {
 		title := appTitle(t, l.dev.name())
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
+		info = g.openApproval(l, approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
 			Detail: appDetail(s.agent.Name, req.Intent, t), App: t.name, Agent: s.agent.Name, TaskID: l.task.id,
-			DeviceName: l.dev.name(), Data: &appAsk{op: t.op, key: key, standing: st}})
+			DeviceName: l.dev.name(), Data: &appAsk{op: t.op, key: key, standing: st}}, v)
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
@@ -543,6 +552,9 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 	done = withLifted(done, t.lifted)
 	if t.jobRule != "" {
 		done += "\n" + jobAllowedLine(t.jobRule, t.app)
+	}
+	if t.rowRule != "" {
+		done += "\n" + rowAllowedLine(t.rowRule, t.app)
 	}
 	g.recordApp(l, args, done, res, start)
 	if t.op == policy.OpStop {

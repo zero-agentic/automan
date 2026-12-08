@@ -894,7 +894,7 @@ func TestLoopScheduledUnattended(t *testing.T) {
 	if text := automanText(t, reqs[1]); !strings.Contains(text, "<message>\nBe careful with the order\n</message>") {
 		t.Fatalf("the message: %s", text)
 	}
-	if st.Waited <= 0 || st.Waited > 5*time.Second {
+	if st.Waited != 0 { // the gateway denies an unattended payment at once
 		t.Fatalf("waited %v", st.Waited)
 	}
 	tv := h.task(t)

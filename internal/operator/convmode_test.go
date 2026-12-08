@@ -186,11 +186,10 @@ func TestSubtasksRunInTheJobsMode(t *testing.T) {
 			g := newGoalRig(t, 1)
 			ds := g.dataset("pizza")
 			g.play(g.block())
-			id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1"}, Mode: c.job})
-			if err != nil {
-				t.Fatal(err)
-			}
-			o := g.r.findJob(id).orch
+			spec := planSpec("Look up dinner", "p1")
+			spec.Mode = c.job
+			id := g.goal(spec)
+			o := g.orchOf(id)
 			tk := task("p1", "Search for pizza")
 			if c.readOnly {
 				tk["read_only"] = true

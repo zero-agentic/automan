@@ -30,6 +30,9 @@ type fakeJobs struct {
 	apps  map[string]bool   // app ids the grant covers
 	asks  func(job, device string, ask Ask) bool
 	seen  []Ask // what Covers was asked
+	// allows answers Allowed; allowedAsked is what it was asked.
+	allows       func(row int, ask Ask) bool
+	allowedAsked []Ask
 	// left is how many times Secret answers before the grant ends; negative
 	// is for ever.
 	left int
@@ -79,6 +82,13 @@ func (f *fakeJobs) Covers(job, device string, ask Ask) bool {
 	defer f.mu.Unlock()
 	f.seen = append(f.seen, ask)
 	return job == f.job && f.asks != nil && f.asks(job, device, ask)
+}
+
+func (f *fakeJobs) Allowed(job string, row int, device string, ask Ask) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.allowedAsked = append(f.allowedAsked, ask)
+	return job == f.job && f.allows != nil && f.allows(row, ask)
 }
 
 // jobSession is a session of one row of a job, on a gateway whose Dinely

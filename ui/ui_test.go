@@ -227,8 +227,10 @@ func TestThreePhonesAndAllPhones(t *testing.T) {
 	if !hasText(tt, "2 connected · 1 offline") {
 		t.Errorf("All phones header: %q", tt.Texts())
 	}
-	if err := tt.Click("Show Galaxy S25"); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := tt.Click("Show Galaxy S25"); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if !hasText(tt, "Galaxy S25 is offline") || !hasText(tt, "Last seen 2 days ago.") {
 		t.Errorf("offline phone: %q", tt.Texts())

@@ -155,7 +155,7 @@ func TestJobRoundRobin(t *testing.T) {
 // Without a dataset a job is one row for each phone, named after it.
 func TestJobWithoutADataset(t *testing.T) {
 	rig := newJobRig(t, 2)
-	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely", "Search for noodles"}, Phones: []string{"p1", "p2"}})
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Instructions: instr("Open Dinely\nSearch for noodles"), Target: Target{Phones: []string{"p1", "p2"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,9 +165,10 @@ func TestJobWithoutADataset(t *testing.T) {
 	}
 }
 
+// A row the model service failed runs again, on another phone.
 func TestJobRetriesOnAnotherPhone(t *testing.T) {
 	rig := newJobRig(t, 2)
-	rig.model.fails["q3"] = 1
+	rig.model.errs["q3"] = 1
 	spec := rig.spec(rig.dataset(queries(4)...), "p1", "p2")
 	spec.Retry = 1
 	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
@@ -187,7 +188,7 @@ func TestJobRetriesOnAnotherPhone(t *testing.T) {
 			second = s
 		}
 	}
-	if first.State != SubFailed || first.Summary != "Could not search q3" || second.State != SubDone || second.Device == first.Device {
+	if first.State != SubFailed || first.Cause != CauseSystem || second.State != SubDone || second.Device == first.Device {
 		t.Errorf("attempt 1 %+v\nattempt 2 %+v", first, second)
 	}
 	rig.model.mu.Lock()
@@ -203,15 +204,29 @@ func TestJobRetriesOnAnotherPhone(t *testing.T) {
 	}
 }
 
+// A row that failed of itself is the person's to retry.
+func TestJobDoesNotRetryAFailedTask(t *testing.T) {
+	rig := newJobRig(t, 2)
+	rig.model.fails["q2"] = 1
+	spec := rig.spec(rig.dataset(queries(3)...), "p1", "p2")
+	spec.Retry = 3
+	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
+	j := rig.settled(id)
+	l := latest(j)
+	if j.State != JobFailed || len(j.Subs) != 3 || l[2].State != SubFailed || l[2].Cause != CauseTask || l[2].Summary != "Could not search q2" {
+		t.Errorf("%s: %+v", j.State, j.Subs)
+	}
+}
+
 func TestJobFailsWhenTheRetriesRunOut(t *testing.T) {
 	rig := newJobRig(t, 2)
-	rig.model.fails["q2"] = 5
+	rig.model.errs["q2"] = 5
 	spec := rig.spec(rig.dataset(queries(3)...), "p1", "p2")
 	spec.Retry = 1
 	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	j := rig.settled(id)
 	l := latest(j)
-	if j.State != JobFailed || l[2].State != SubFailed || l[2].Attempt != 2 || l[1].State != SubDone || l[3].State != SubDone {
+	if j.State != JobFailed || l[2].State != SubFailed || l[2].Attempt != 2 || l[2].Cause != CauseSystem || l[1].State != SubDone || l[3].State != SubDone {
 		t.Errorf("%s: %+v", j.State, j.Subs)
 	}
 }
@@ -230,7 +245,7 @@ func TestJobWaitsForAPhoneThatIsBusy(t *testing.T) {
 		t.Fatal(err)
 	}
 	time.Sleep(150 * time.Millisecond)
-	if j, _ := rig.r.Job(id); j.Subs[0].State != SubQueued {
+	if j, _ := rig.r.Job(id); j.Subs[0].State != SubWaiting || j.Subs[0].TaskID != "" {
 		t.Fatalf("the row started on a busy phone: %+v", j.Subs[0])
 	}
 	close(hold)
@@ -439,9 +454,6 @@ func TestJobsOnOtherPhonesRunBesideEachOther(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("a"), "p2", "p3")); !errors.Is(err, ErrPhoneInJob) {
-		t.Fatalf("a phone of a running job: %v", err)
-	}
 	second, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("a", "b"), "p3", "p4"))
 	if err != nil {
 		t.Fatal(err)
@@ -475,7 +487,7 @@ func TestStartJobRefuses(t *testing.T) {
 	}{
 		{"a phone that is gone", Config{Provider: providers.Anthropic}, rig.spec(set, "p1", "nope"), ErrPhoneGone, ""},
 		{"no model", Config{Provider: providers.CustomOpenAI}, rig.spec(set, "p1"), ErrNoModel, ""},
-		{"a spec that cannot start", Config{Provider: providers.Anthropic}, JobSpec{Phones: []string{"p1"}}, ErrNoSteps, ""},
+		{"a spec that cannot start", Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Target: Target{Phones: []string{"p1"}}}, ErrNoInstruction, ""},
 		{"a dataset that is gone", Config{Provider: providers.Anthropic}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
 		{"an agent that is not there", Config{Provider: providers.Anthropic}, withAgent("ghost"), nil, `no agent named "ghost"`},
 		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(orchestratorName), ErrNoAgent, ""},
@@ -545,7 +557,7 @@ func TestSweepKeepsAJobThatRuns(t *testing.T) {
 	rig.model.hold = make(chan struct{})
 	id, _ := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("q1"), "p1"))
 	eventually(t, "the row runs", func() bool { j, _ := rig.r.Job(id); return running(j) == 1 && j.Subs[0].TaskID != "" })
-	if err := (jobStore{rig.jobs}).save(mustJob(t, rig, id)); err != nil {
+	if err := (jobStore{rig.jobs}).save(mustJob(t, rig, id), true); err != nil {
 		t.Fatal(err)
 	}
 	old := time.Now().Add(-48 * time.Hour)

@@ -214,8 +214,19 @@ func runApp(args []string) error {
 			_, blocked := rg.Policy.Blocked(a)
 			return blocked
 		},
+		// A job's group of phones, and what a row nobody watched left
+		// unanswered.
+		ResolveGroup: rg.G.ResolveGroup,
+		Unanswered: func(taskID string) (operator.Unanswered, bool) {
+			u, ok := rg.G.Unanswered(taskID)
+			return operator.Unanswered(u), ok
+		},
 	})
 	defer ask.Close()
+	// Held rows of the person's tasks show on the approvals page too.
+	if rg.Mirror != nil {
+		rg.Mirror.Approvals.SetHeld(webHeld{r: ask, phones: rg.G})
+	}
 	// Agents may hand Automan's own agent a whole task (phone_task_run),
 	// with the model and limits of Ask Automan, while this window is open
 	// for the person to follow it.

@@ -4,20 +4,22 @@ import (
 	"cmp"
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/history"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Why a dataset, a batch task or a template was refused, in the app's words.
-// errorTable is the one place that maps the typed errors of internal/dataset
-// and internal/operator that reach these pages to their labels, and, for the
-// form of a batch task, to the part of it they are about (errors_test.go
-// fails for an exported error that is in neither the table nor its list of
-// those shown elsewhere).
+// Why a dataset, a task, a template, a schedule or a group was refused, in
+// the app's words. errorTable is the one place that maps the typed errors of
+// internal/dataset, internal/operator, internal/schedule and the gateway's
+// groups to their labels, and, for the form of a task, to the part of it they
+// are about (errors_test.go fails for an exported error that is in neither
+// the table nor its list of those shown elsewhere).
 
 // errPlace is the part of the batch task form a reason is shown under.
 type errPlace int
@@ -60,12 +62,6 @@ func label(f func() string) func(*app, error) string { return func(*app, error) 
 // silent is the label of what the person chose, or what the caller answers.
 func silent(*app, error) string { return "" }
 
-// after is what follows a sentinel's own text in err: "harness: a phone of
-// the job is in another job: <device>".
-func after(err, target error) string {
-	return strings.TrimPrefix(err.Error(), target.Error()+": ")
-}
-
 var errorTable = []errEntry{
 	sentinel(secret.ErrCancelled, placeStart, silent),
 	sentinel(context.Canceled, placeStart, silent),
@@ -100,20 +96,25 @@ var errorTable = []errEntry{
 	sentinel(dataset.ErrFormat, placeData, label(locales.DatasetsErrFormat)),
 	sentinel(dataset.ErrRule, placeData, label(locales.DatasetsErrRule)),
 	sentinel(dataset.ErrNoMatch, placeData, label(locales.DatasetsErrNoMatch)),
-	sentinel(errTooBig, placeData, label(func() string { return locales.DatasetsErrTooBig(maxImport >> 20) })),
+	sentinel(dataset.ErrTooBig, placeData, label(func() string { return locales.DatasetsErrTooBig(dataset.MaxFileBytes >> 20) })),
+	sentinel(dataset.ErrRowIDs, placeData, label(locales.DatasetsErrRowIDs)),
+	typed(placeData, func(_ *app, e *dataset.CellValueError) string {
+		return locales.DatasetsErrCellValue(e.Row, e.Column, kindLabel(e.Kind))
+	}),
+	sentinel(dataset.ErrCellValue, placeData, label(locales.DatasetsErrCellFits)),
+	sentinel(dataset.ErrKey, placeData, label(locales.DatasetsErrKey)),
+	sentinel(dataset.ErrStale, placeData, label(locales.DatasetsErrStale)),
+	typed(placeData, func(_ *app, e *dataset.SecretIntoError) string { return locales.DatasetsErrSecretInto(e.Column) }),
+	sentinel(dataset.ErrNoUndo, placeData, label(locales.DatasetsErrNoUndo)),
 
 	// the form of a batch task
-	sentinel(operator.ErrNoSteps, placeSteps, label(locales.JobsErrNoSteps)),
-	sentinel(operator.ErrTooManySteps, placeSteps, label(func() string { return locales.JobsErrTooManySteps(operator.MaxSpecSteps) })),
-	sentinel(operator.ErrStepText, placeSteps, label(func() string { return locales.JobsErrStepText(operator.MaxStepText) })),
+	sentinel(operator.ErrNoInstruction, placeSteps, label(locales.JobsErrNoInstruction)),
+	sentinel(operator.ErrInstructionText, placeSteps, label(func() string { return locales.JobsErrInstructionText(operator.MaxInstruction) })),
 	typed(placeSteps, func(_ *app, e *operator.UnknownVariableError) string { return locales.JobsErrUnknownVariable(e.Name) }),
 	sentinel(operator.ErrTitle, placeTitle, label(func() string { return locales.JobsErrTitle(operator.MaxTitle) })),
 	sentinel(operator.ErrNoPhones, placePhones, label(locales.JobsErrNoPhones)),
 	sentinel(operator.ErrPhone, placePhones, label(locales.JobsErrPhoneGone)),
 	sentinel(operator.ErrPhoneGone, placePhones, label(locales.JobsErrPhoneGone)),
-	sentinel(operator.ErrPhoneInJob, placePhones, func(a *app, err error) string {
-		return locales.JobsErrPhoneInJob(a.phoneName(after(err, operator.ErrPhoneInJob)))
-	}),
 	sentinel(operator.ErrBusy, placePhones, label(locales.JobsErrBusy)),
 	typed(placePhones, func(a *app, e *operator.NotAndroidError) string {
 		return locales.JobsErrNotAndroid(cmp.Or(e.Name, a.phoneName(e.Device)))
@@ -131,7 +132,18 @@ var errorTable = []errEntry{
 	sentinel(operator.ErrApp, placeAgent, label(locales.JobsErrApp)),
 	sentinel(errNoApps, placeAgent, label(locales.NeedsApproveNoApps)),
 	sentinel(operator.ErrNotAPK, placePhones, label(locales.JobsErrNotAPK)),
-	sentinel(operator.ErrNoTask, placeSteps, label(locales.JobsErrNoGoal)),
+	sentinel(operator.ErrNoTask, placeSteps, label(locales.JobsErrNoTask)),
+	sentinel(operator.ErrSource, placeData, label(locales.JobsErrSource)),
+	sentinel(operator.ErrNoSource, placeData, label(locales.JobsErrNoSource)),
+	sentinel(operator.ErrSourceAsk, placeData, label(locales.JobsErrNoSource)),
+	sentinel(operator.ErrPhoneColumn, placeData, label(locales.JobsErrPhoneColumn)),
+	sentinel(operator.ErrNoGroups, placePhones, label(locales.JobsErrNoGroups)),
+	sentinel(operator.ErrTooManyOutputs, placeData, label(func() string { return locales.JobsErrTooManyOutputs(operator.MaxOutputs) })),
+	typed(placeData, func(_ *app, e *operator.OutputTakenError) string { return locales.JobsErrOutputTaken(e.Name) }),
+	sentinel(operator.ErrOutputName, placeData, label(func() string { return locales.JobsErrOutputName(operator.MaxFieldName) })),
+	sentinel(operator.ErrOutputType, placeData, label(locales.JobsErrOutputType)),
+	sentinel(operator.ErrWait, placeRun, label(locales.JobsErrWait)),
+	sentinel(operator.ErrNotSchedulable, placeStart, label(locales.JobsErrNotSchedulable)),
 
 	// templates
 	sentinel(operator.ErrTemplateName, placeStart, label(func() string { return locales.JobsErrTemplateName(operator.MaxTemplateName) })),
@@ -144,6 +156,33 @@ var errorTable = []errEntry{
 	sentinel(operator.ErrJobState, placeStart, label(locales.JobsErrState)),
 	sentinel(operator.ErrRowState, placeStart, label(locales.JobsErrRows)),
 	sentinel(operator.ErrNoTranscript, placeStart, label(locales.JobsErrNoTranscript)),
+	sentinel(operator.ErrNotInJob, placeStart, label(locales.JobsErrNotInJob)),
+	sentinel(operator.ErrProposal, placeStart, label(locales.JobsErrProposal)),
+	typed(placeStart, func(_ *app, e *operator.ColumnTakenError) string {
+		return locales.JobsErrColumnTaken(joinList(e.Columns))
+	}),
+	typed(placeStart, func(_ *app, e *operator.FieldValueError) string {
+		kind := locales.DatasetsKindNumber()
+		if e.Type == operator.FieldBool {
+			kind = locales.DatasetsKindBool()
+		}
+		return locales.JobsErrFieldValue(e.Field, kind)
+	}),
+	typed(placeStart, func(_ *app, e *operator.DatasetInUseError) string { return locales.JobsErrDatasetInUse(e.Title) }),
+
+	// template schedules
+	sentinel(schedule.ErrNoTarget, placePhones, label(locales.JobsErrNoPhones)),
+	sentinel(schedule.ErrWait, placeRun, label(locales.JobsErrWait)),
+
+	// groups and tags of phones
+	sentinel(gateway.ErrGroupName, placeStart, label(func() string { return locales.GroupsErrName(history.MaxGroupName) })),
+	sentinel(gateway.ErrGroupTaken, placeStart, label(locales.GroupsErrTaken)),
+	sentinel(gateway.ErrTooManyGroups, placeStart, label(func() string { return locales.GroupsErrFull(history.MaxGroups) })),
+	sentinel(gateway.ErrUnknownGroup, placePhones, label(locales.GroupsErrGone)),
+	sentinel(gateway.ErrTag, placeStart, label(func() string { return locales.GroupsErrTag(history.MaxTag) })),
+	sentinel(gateway.ErrTooManyTags, placeStart, label(func() string { return locales.GroupsErrTooManyTags(history.MaxTags) })),
+	sentinel(gateway.ErrNoHistory, placeStart, label(locales.GroupsErrNoHistory)),
+	sentinel(gateway.ErrUnknownDevice, placePhones, label(locales.JobsErrPhoneGone)),
 }
 
 // entryOf is the entry of the first error in the table that err matches.

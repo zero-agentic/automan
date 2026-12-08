@@ -202,13 +202,14 @@ func (s *Server) ConnectUnattended(ctx context.Context, t sdk.Transport, task st
 // ConnectJob is ConnectBuiltin for a row of a batch job: the gateway
 // session carries the job's id and the row's number from 1
 // (gateway.AgentInfo.Job), and the session's phone_type and phone_batch
-// take a column (jobtools.go). Nothing else sets them.
-func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int, modeOf func() policy.Mode) error {
+// take a column (jobtools.go). Nothing else sets them. unattended: nobody
+// watches the job (gateway.AgentInfo.Unattended).
+func (s *Server) ConnectJob(ctx context.Context, t sdk.Transport, job string, row int, unattended bool, modeOf func() policy.Mode) error {
 	if job == "" || row < 1 {
 		return errors.New("mcp: a job's session needs the job's id and a row from 1")
 	}
 	agent := s.builtinAgent()
-	agent.Job, agent.Row, agent.ModeOf = job, row, modeOf
+	agent.Job, agent.Row, agent.Unattended, agent.ModeOf = job, row, unattended, modeOf
 	return s.connectBuiltin(ctx, s.jobSrv, t, &agent, "")
 }
 

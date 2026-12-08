@@ -623,7 +623,7 @@ func TestSweepKeepsARowsTranscriptByItsTasks(t *testing.T) {
 	dir, jobs := t.TempDir(), t.TempDir()
 	old := time.Now().Add(-time.Hour)
 	job := sampleJob(newJobID(), JobDone, old, "t_alive", "t_gone")
-	if err := (jobStore{jobs}).save(job); err != nil {
+	if err := (jobStore{jobs}).save(job, true); err != nil {
 		t.Fatal(err)
 	}
 	write := func(row int, task string) string {

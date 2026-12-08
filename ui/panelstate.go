@@ -253,21 +253,6 @@ func (a *app) threadOf(device string) thread {
 	return th
 }
 
-// glanceThread is the thread a phone shows as far as the runner and the
-// gateway know it without reading anything, for All phones' rows.
-func (a *app) glanceThread(device string) thread {
-	th := thread{ref: a.threadRefOf(device)}
-	if ref := th.ref; ref.Conv != "" {
-		if s, ok := a.opt.Pilot.Peek(ref.Conv); ok {
-			th.conv = &s
-			th.task = a.liveTask(s.TaskID)
-		}
-	} else if ref.Task != "" {
-		th.task = a.liveTask(ref.Task)
-	}
-	return th
-}
-
 // liveTask is a task the gateway shows now, nil for one it does not.
 func (a *app) liveTask(id string) *gateway.TaskView {
 	for i := range a.tasks {

@@ -205,6 +205,21 @@ func TestPhonesThatNeedSetup(t *testing.T) {
 			t.Errorf("the sidebar for the unplugged %s: %q", d.Name, tt.Texts())
 		}
 	}
+
+	// Reconnect opens the steps for the phone's kind, not the choice of
+	// kind; an iPhone's follow it.
+	for _, tc := range []struct {
+		d     driver.Info
+		step  string
+		focus string
+	}{{pixel, "android", ""}, {iphone, "iphone", iphone.ID}} {
+		ga.page = pagePhones
+		ga.selectPhone(tc.d.ID)
+		tt.Frame()
+		if err := tt.Click(locales.PhoneReconnect()); err != nil || ga.page != pageAddPhone || ga.add.step != tc.step || ga.add.focus != tc.focus {
+			t.Errorf("Reconnect %s: %v, page %v, step %q, following %q", tc.d.Name, err, ga.page, ga.add.step, ga.add.focus)
+		}
+	}
 }
 
 // TestIPhonePasscodeStep: while iOS asks for its passcode before the
@@ -458,6 +473,7 @@ func TestPasscodeStepCard(t *testing.T) {
 	if len(ta.approvals()) != 0 {
 		t.Errorf("the floating panel shows the step: %+v", ta.approvals())
 	}
+	ta.sel = "pixel-9"
 	tt := mg.NewTester(ta.rightPanel, 320, 820)
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang, tt)

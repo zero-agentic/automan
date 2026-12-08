@@ -393,9 +393,9 @@ func (g *Gateway) askSettingsOf(ctx context.Context, l *lease, req DeviceRequest
 		if c := strings.TrimSpace(req.Intent); c != "" {
 			detail = s.agent.Name + " · " + c
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: settingsRule, Title: title,
+		info = g.openApproval(l, approval.Request{Kind: approval.KindAction, Binding: b, Rule: settingsRule, Title: title,
 			Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name(),
-			Data: &standingAsk{rule: settingsRule, agent: s.agent.Name, device: l.dev.id, deviceName: l.dev.name()}})
+			Data: &standingAsk{rule: settingsRule, agent: s.agent.Name, device: l.dev.id, deviceName: l.dev.name()}}, raw.v)
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}

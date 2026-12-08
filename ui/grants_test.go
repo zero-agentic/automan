@@ -17,25 +17,38 @@ import (
 // testAPK is a signed app file: "Automan Test" 1.0 (1), app.automan.testapp.
 const testAPK = "../internal/apppkg/testdata/automan-test-1.apk"
 
-// newAccountsForm is the form over a dataset of accounts whose steps type a
-// secret column, with the phone ticked.
+// newAccountsForm is Send task's page over a dataset of accounts, whose
+// instruction types a secret column, for the phone selected on the wall.
 func newAccountsForm(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := mg.NewTester(ta.view, 1280, 1800)
-	saveDataset(t, fp, "Accounts", accountsCSV)
-	ta.page = pageTasks
+	info := saveDataset(t, fp, "Accounts", accountsCSV)
+	ta.grid.sel = []string{ta.devices[0].Info.ID}
+	ta.openSend()
 	tt.Frame()
-	press(t, tt, locales.JobsNew())
-	typeIn(t, tt, locales.JobsStepField(1), "Sign in as {{Email}}")
-	chooseOption(t, tt, locales.JobsDataset(), "Accounts")
+	typeIn(t, tt, locales.SendInstruction(), "Sign in as {{Email}}")
+	ta.useDataset(info.ID)
+	tt.Frame()
 	press(t, tt, locales.JobsInsertVariable())
 	if err := tt.ChooseMenuItem("Password"); err != nil {
 		t.Fatalf("the secret column is not offered: %v", err)
 	}
-	tt.Frame()
-	tick(t, tt, ta.devices[0].Info.Name)
+	planSettled(ta, tt)
 	return ta, fp, tt
+}
+
+// planSettled draws the form until its plan is read for what it has.
+func planSettled(ta *testApp, tt *mg.Tester) {
+	for i := 0; i < 200; i++ {
+		ta.sync()
+		tt.Frame()
+		if pl := ta.compose.plan; pl.want != "" && pl.key == pl.want {
+			tt.Frame()
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
 }
 
 // chooseInstall picks the test file under Install.
@@ -44,6 +57,7 @@ func chooseInstall(t *testing.T, ta *testApp, tt *mg.Tester) {
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{testAPK}, nil }
 	press(t, tt, locales.JobsInstallChoose())
 	settle(ta, tt)
+	planSettled(ta, tt)
 }
 
 // A batch task that types a secret needs the apps it types in: the app it
@@ -56,12 +70,11 @@ func TestNewJobAuthorizes(t *testing.T) {
 		t.Fatalf("a card shows with no app to type in: %q", tt.Texts())
 	}
 	press(t, tt, locales.AskStart())
-	if !hasText(tt, locales.JobsErrNoGrantApps()) {
-		t.Fatalf("no reason for the missing apps: %q", tt.Texts())
-	}
+	frameUntil(t, ta, tt, locales.JobsErrNoGrantApps())
 
 	chooseInstall(t, ta, tt)
 	pickRole(t, tt, mg.RoleSwitch, locales.JobsClearAfter())
+	planSettled(ta, tt)
 	app := "Automan Test 1.0 (1)"
 	for _, want := range []string{
 		locales.JobsGrantTitle(), locales.JobsGrantInstall(app), locales.JobsGrantPhones(1),
@@ -80,24 +93,24 @@ func TestNewJobAuthorizes(t *testing.T) {
 	ask := make(chan error)
 	fp.authorize = func() error { return <-ask }
 	press(t, tt, locales.JobsAuthorize())
-	if ta.nj.starting == nil {
+	if ta.compose.starting == nil {
 		t.Fatal("the form does not wait for the person")
 	}
 	ask <- secret.ErrCancelled
-	ta.waitFor(t, "the cancel", func() bool { return ta.nj.starting == nil })
+	ta.waitFor(t, "the cancel", func() bool { return ta.compose.starting == nil })
 	tt.Frame()
-	if !ta.nj.open || ta.nj.errs != (jobErrs{}) || len(fp.jobs) != 0 || len(ta.toasts) != 0 {
-		t.Errorf("a cancel left open %v, errors %+v, %d batch tasks, toasts %q", ta.nj.open, ta.nj.errs, len(fp.jobs), ta.toasts)
+	if !ta.compose.page || ta.compose.err != "" || len(fp.jobs) != 0 || len(ta.toasts) != 0 {
+		t.Errorf("a cancel left the page %v, error %q, %d batch tasks, toasts %q", ta.compose.page, ta.compose.err, len(fp.jobs), ta.toasts)
 	}
 
 	press(t, tt, locales.JobsAuthorize())
 	ask <- nil
-	ta.waitFor(t, "the batch task", func() bool { return !ta.nj.open })
+	ta.waitFor(t, "the batch task", func() bool { return !ta.compose.page })
 	if len(fp.jobs) != 1 {
 		t.Fatalf("started %d batch tasks", len(fp.jobs))
 	}
 	s := fp.jobs[0].spec
-	if s.Install == nil || s.Install.App.ID != "app.automan.testapp" || !s.ClearAfterRow || !slices.Equal(s.Steps, []string{"Sign in as {{Email}} {{Password}}"}) {
+	if s.Install == nil || s.Install.App.ID != "app.automan.testapp" || !s.ClearAfterRow || s.Current().Text != "Sign in as {{Email}} {{Password}}" {
 		t.Errorf("spec: %+v", s)
 	}
 	if g := fp.Grants(); len(g) != 1 || !slices.Equal(g[0].Columns, []string{"Password"}) {
@@ -115,13 +128,14 @@ func TestNewJobInstallComesAndGoes(t *testing.T) {
 	}
 	pickRole(t, tt, mg.RoleSwitch, locales.JobsClearAfter())
 	press(t, tt, locales.JobsInstallRemove())
-	if hasText(tt, locales.JobsClearAfter()) || hasText(tt, locales.JobsGrantInstall("Automan Test 1.0 (1)")) || ta.nj.clearData {
+	planSettled(ta, tt)
+	if hasText(tt, locales.JobsClearAfter()) || hasText(tt, locales.JobsGrantInstall("Automan Test 1.0 (1)")) || ta.compose.clearData {
 		t.Errorf("the file left something behind: %q", tt.Texts())
 	}
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{"../go.mod"}, nil }
 	press(t, tt, locales.JobsInstallChoose())
 	settle(ta, tt)
-	if !hasText(tt, locales.JobsErrNotAPK()) || ta.nj.install != nil {
+	if !hasText(tt, locales.JobsErrNotAPK()) || ta.compose.install != nil {
 		t.Errorf("a file that is no .apk was taken: %q", tt.Texts())
 	}
 }
@@ -170,7 +184,7 @@ func TestSettingsSafetyGrants(t *testing.T) {
 	tt := mg.NewTester(ta.view, 1280, 1600)
 	j := demoJob(ta.devices[0].Info.ID)
 	fp.jobList = []operator.Job{j}
-	fp.grants = []operator.Grant{{Job: "job1", Devices: j.Spec.Phones, Apps: []string{"app.automan.testapp"}, Columns: []string{"Password"},
+	fp.grants = []operator.Grant{{Job: "job1", Devices: j.Spec.Target.Phones, Apps: []string{"app.automan.testapp"}, Columns: []string{"Password"},
 		Install: &operator.InstallSpec{App: screen.App{ID: "app.automan.testapp", Name: "Automan Test"}, Version: "1.0 (1)"}, Expires: time.Now().Add(2 * time.Hour)}}
 	ta.page, ta.set.sec = pageSettings, secSafety
 	refreshJobs(ta, tt)

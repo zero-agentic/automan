@@ -129,8 +129,8 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 | Part | Always | Only with 2+ phones |
 | --- | --- | --- |
 | Sidebar | One row per phone with a status dot and a plain status line; "+ Add phone" under the rows; Activity, Settings and Stop all at the bottom | An "All phones" row at the top |
-| Center | The selected phone's mirror, showing state only (the target, an amber outline, locked, you're in control) and never approval buttons | All phones shows live tiles at lower resolution; clicking one selects it |
-| Right panel | "Needs you": approval and unlock cards, each naming its phone. "Tasks": the selected phone's task, expanded, with Take over and Stop | Other phones' tasks, collapsed to one row each |
+| Center | The selected phone's mirror, showing state only (the target, an amber outline, locked, you're in control) and never approval buttons | All phones shows live tiles at lower resolution across the window, without the right panel; clicking one selects it, and what waits for the person is a line over the composer |
+| Right panel | On a phone's page. "Needs you": approval and unlock cards, each naming its phone. "Tasks": the selected phone's task, expanded, with Take over and Stop | Other phones' tasks, collapsed to one row each |
 
 | Screen | Purpose |
 | --- | --- |

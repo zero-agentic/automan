@@ -39,14 +39,11 @@ func sealOf(t *testing.T, s *Store, id string) string {
 // keyOf is the account of the dataset's key.
 func keyOf(t *testing.T, s *Store, id string) string { return keyAccount(id, sealOf(t, s, id)) }
 
-// imported is the table Parse makes of csvWithSecrets, named Leads.
+// imported is csvWithSecrets, named Leads, its columns that look secret
+// secret.
 func imported(t *testing.T) Table {
 	t.Helper()
-	tb, left, err := Parse("Leads.csv", []byte(csvWithSecrets), true)
-	if err != nil || len(left) != 0 {
-		t.Fatalf("%v, left %v", err, left)
-	}
-	return tb
+	return parseSecret(t, "Leads.csv", csvWithSecrets)
 }
 
 // savedSecrets keeps imported(t) and returns it as the store has it.
@@ -488,7 +485,7 @@ func TestLockedWhenTheKeyIsGone(t *testing.T) {
 	}
 	// An import over the dataset brings the cells back.
 	fresh := imported(t)
-	fresh.Info = tb.Info
+	fresh.ID = tb.ID
 	if _, err := s.Save(fresh); err != nil {
 		t.Fatal(err)
 	}
@@ -570,5 +567,56 @@ func TestCSVLeavesOutSecretColumns(t *testing.T) {
 	out := string(imported(t).CSV())
 	if want := "\uFEFFEmail,Note\nli@x.test,a\nbo@x.test,b\n"; out != want {
 		t.Errorf("%q, want %q", out, want)
+	}
+}
+
+// Merge moves secret cells between the tables' secrets, and only when they
+// are unlocked.
+func TestMergeSecrets(t *testing.T) {
+	s, _ := keyed(t)
+	id := savedSecrets(t, s).ID
+	in := parseSecret(t, "more.csv", "Email,Password,PIN\nbo@x.test,newpass1,1234\ncy@x.test,cypass12,\n")
+	got, err := Merge(unlocked(t, s, id), in, "Email")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Save(got); err != nil {
+		t.Fatal(err)
+	}
+	if got := values(t, s, id, "Password"); !slices.Equal(got, []string{"hunter2", "newpass1", "cypass12"}) {
+		t.Errorf("Password %q", got)
+	}
+	if got := values(t, s, id, "PIN"); !slices.Equal(got, []string{"", "1234", ""}) {
+		t.Errorf("PIN %q", got)
+	}
+	locked, _ := s.Get(id)
+	if _, err := Merge(locked, in, "Email"); !errors.Is(err, ErrLocked) {
+		t.Errorf("into a locked table: %v", err)
+	}
+	text := Table{Info: Info{Columns: []Column{{Name: "Email"}, {Name: "Note"}}}, Cells: rows("li@x.test|met", "dee@x.test|new")}
+	if _, err := Merge(locked, text, "Email"); !errors.Is(err, ErrLocked) {
+		t.Errorf("a row added to a locked table: %v", err)
+	}
+	text.Cells = text.Cells[:1]
+	got, err = Merge(locked, text, "Email")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Save(got); err != nil {
+		t.Errorf("a text cell changed in a locked table: %v", err)
+	}
+}
+
+// A secret column goes only into a secret column, never into text.
+func TestMergeKeepsSecretsOutOfText(t *testing.T) {
+	into, err := ParseText("a.csv", []byte("Email,Password\nli@x.test,old\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	in := parseSecret(t, "b.csv", "Email,Password\nbo@x.test,newpass1\n")
+	defer in.Close()
+	var e *SecretIntoError
+	if _, err := Merge(into, in, "Email"); !errors.As(err, &e) || e.Column != "Password" {
+		t.Errorf("a secret into text: %v", err)
 	}
 }

@@ -206,8 +206,8 @@ func (g *Gateway) askRecordingsOf(ctx context.Context, s *Session, ls []*lease, 
 		if len(ls) > 1 {
 			title = fmt.Sprintf("Give %s the screen recordings of %d tasks?", s.agent.Name, len(ls))
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: recordingsRule, Title: title,
-			Detail: recordingsDetail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()})
+		info = g.openApproval(l, approval.Request{Kind: approval.KindAction, Binding: b, Rule: recordingsRule, Title: title,
+			Detail: recordingsDetail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()}, raw.v)
 		g.mu.Lock()
 		ended, by := l.ended, l.endedBy
 		g.mu.Unlock()

@@ -159,7 +159,7 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 	if j := ru.req.job; j != nil {
 		// A row is the person's own, in a session that carries its job.
 		connect = func(ctx context.Context, t sdk.Transport) error {
-			return ru.r.opt.Server.ConnectJob(ctx, t, j.id, j.row, ru.chosen)
+			return ru.r.opt.Server.ConnectJob(ctx, t, j.id, j.row, j.unattended, ru.chosen)
 		}
 	}
 	if ru.req.Agent.Name != "" {
@@ -174,12 +174,12 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		}
 	}
 	if err := connect(sctx, srv); err != nil {
-		return runtime.Reached{}, runtime.Error, err.Error()
+		return ru.refused(err.Error())
 	}
 	cl := sdk.NewClient(&sdk.Implementation{Name: "automan-agent", Title: mcp.BuiltinName, Version: ru.r.opt.Version}, nil)
 	cs, err := cl.Connect(sctx, cli, nil)
 	if err != nil {
-		return runtime.Reached{}, runtime.Error, err.Error()
+		return ru.refused(err.Error())
 	}
 	s.cs = cs
 
@@ -221,7 +221,8 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 			began = rs.skills
 		}
 		set := ru.skillsOf(began)
-		ru.specs, ru.system = specs, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)
+		mode, _ := ru.modeNow(false)
+		ru.specs, ru.system = specs, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)+unattendedRowPrompt(ru.req.job, mode == policy.ModeFull)
 		ru.prompted, ru.told = skillNames(set), skillNames(set)
 		if s.told != nil {
 			ru.told = *s.told
@@ -269,10 +270,10 @@ func (s *stretch) connect(ctx context.Context) (runtime.Reached, runtime.End, st
 		end, summary := ru.stoppedEnd()
 		return runtime.Reached{}, end, summary
 	case res.isError:
-		return runtime.Reached{}, runtime.Error, res.message()
+		return ru.refused(res.message())
 	case res.status == "approval_denied":
 		// An agent's first connection the person did not allow.
-		return runtime.Reached{}, runtime.Error, res.message()
+		return ru.refused(res.message())
 	}
 	s.res = res
 	kept := res.text
@@ -314,6 +315,7 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 				end, summary := ru.stoppedEnd()
 				return agent.Message{}, end, summary
 			}
+			ru.setCause(CauseSetup)
 			end, summary := ru.end(s.cs, runtime.Error, why)
 			return agent.Message{}, end, summary
 		}
@@ -557,7 +559,11 @@ func (ru *run) ended(show func()) {
 	if r.active[ru.req.Device] == ru.id {
 		delete(r.active, ru.req.Device)
 	}
+	freed := r.releaseLocked(ru.req.Device, ru.id)
 	ru.used = time.Now()
 	r.trimLocked()
 	r.mu.Unlock()
+	if freed {
+		r.pokeJobs()
+	}
 }

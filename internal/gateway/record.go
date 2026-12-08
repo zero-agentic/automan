@@ -92,7 +92,7 @@ func (g *Gateway) saveStepLocked(t *task, st StepView, intent, screenText string
 // action that ran, or may have, without asking because of the person's
 // Always allow says so on a second line (exemptedLine), and so do one
 // that its mode let run without asking (liftedLine) and one that a job's
-// grant allowed (jobAllowedLine).
+// grant allowed (jobAllowedLine) or the row's allowance (rowAllowedLine).
 func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res *Result, start time.Time, before, after, screenText string) int {
 	status := string(res.Status)
 	if res.Error != "" {
@@ -121,6 +121,9 @@ func (g *Gateway) recordStep(l *lease, step int, a Action, c Call, p *prep, res 
 		}
 		if p.jobRule != "" && (res.Status == StatusSettled || res.Status == StatusUncertain) {
 			st.Text += "\n" + jobAllowedLine(p.jobRule, grantApp(p))
+		}
+		if p.rowRule != "" && (res.Status == StatusSettled || res.Status == StatusUncertain) {
+			st.Text += "\n" + rowAllowedLine(p.rowRule, grantApp(p))
 		}
 	}
 	if l.session.agent.Pilot {
@@ -152,6 +155,9 @@ func (g *Gateway) recordRefusal(l *lease, c Call, a Action, p *prep, res *Result
 		text = "Outside the scope: " + text
 	case res.Error != "":
 		text = "Failed: " + text
+	}
+	if p.unwatched != "" {
+		text += "\n" + unwatchedLine(p.unwatched)
 	}
 	status := string(res.Status)
 	if res.Error != "" {

@@ -372,8 +372,8 @@ func (g *Gateway) askToPushOf(ctx context.Context, l *lease, req FilesRequest, w
 		if c := strings.TrimSpace(req.Intent); c != "" {
 			detail = s.agent.Name + " · " + c
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindAction, Binding: b, Rule: filesRule, Title: title,
-			Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()})
+		info = g.openApproval(l, approval.Request{Kind: approval.KindAction, Binding: b, Rule: filesRule, Title: title,
+			Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name()}, raw.v)
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}

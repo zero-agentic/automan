@@ -21,20 +21,22 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 - **Paused**: kept, but never due. Run now still works.
 - **Runs**: the last 10, newest first, each with how it ended, its summary, steps and cost. `LastMet` keeps the last run whose condition held even after it drops out of the 10.
 
+**A template schedule** (desktop only) runs a template of [Tasks on many phones](fleet-tasks.md) instead of one task: `Template` with `Target` (phones or a group, resolved at each run) instead of `Task` and `Device`, and "When it needs you" (`Wait` in minutes, 30 by default, and `Notify`). Its run starts the job unattended and returns at once with `Run.Job`; the run's end, summary and cost are recorded when the job ends (`Scheduler.Ended`), so a job that waits for the person holds up no other schedule. A template with secret columns, an install or a planner cannot be scheduled. The Android core's schedules stay single tasks.
+
 Saving a schedule moves its cursor to now, so that an edit never runs a time that was due before it.
 
 ## Limits
 
-A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`operator.Config`), and ends at the first it reaches. One task at a time per phone: a time due while the phone runs another waits (below).
+A scheduled task is a task like any other: it runs with the person's settings for steps, minutes and cost (`operator.Config`), and ends at the first it reaches. A single task waits for a busy phone (below), ahead of the rows of tasks on many phones; a template's rows queue on each phone like any task's.
 
 ## When nobody watches
 
 A run started by a schedule is **unattended**; Run now is not (the person pressed it and sees it). For an unattended run:
 
-- **Payments are never made.** The prompt forbids paying, buying, ordering, subscribing, tipping, donating or moving money, and the agent finishes saying it skipped that step. Behind the prompt, the host denies at once any approval whose rule is about money (`schedule.IsPayment`: "payment", "pay", "purchase", "money", "transfer" and their Chinese and Japanese words), so the step never runs even if the agent tries.
-- **Other approvals** reach the person as a notification, as for any task (desktop: Automan's approval notification; Android: a high-priority notification while the task is unattended, which opens the task screen). They wait for the gateway's deadline (60 s from when the card opens); no answer is a denial, and the agent finishes saying which step it skipped.
+- **Payments are not made, except in Full access.** The prompt forbids paying, buying, ordering, subscribing, tipping, donating or moving money, and the agent finishes saying it skipped that step; in Full access the prompt leaves this out and payments run as in any task. Behind the prompt, the gateway denies at once any payment-class approval of a session nobody watches (`ConnectUnattended`), unless the run's mode lifts it, so the step never runs even if the agent tries.
+- **Other approvals** reach the person as a notification, as for any task (desktop: Automan's approval notification; Android: a high-priority notification while the task is unattended, which opens the task screen). They wait for the gateway's deadline (60 s from when the card opens); no answer is a denial, and the agent finishes saying which step it skipped. In a template's run the row is then held for `Wait`: the person allows or denies it in Needs you (or the web approvals page), and a held row with no answer ends Unattended ([fleet-tasks.md](fleet-tasks.md#unattended-rows-d5)).
 - **No handoff.** `phone_handoff` is left out of the agent's tools. When the phone needs the person (a sign-in, a code, a choice only they can make), the agent finishes with failed and says what it needed.
-- **The phone must be free.** Before a time runs, the host checks the phone (`Host.Check`):
+- **The phone must be free.** Before a single task's time runs, the host checks the phone (`Host.Check`); a template schedule only checks that its target resolves to a known phone, and its rows queue for busy phones:
 
   | Reason | Desktop | Android | What happens |
   | --- | --- | --- | --- |
@@ -123,6 +125,6 @@ A scheduled task on the iPhone alone would be skipped almost every time, so Auto
 
 - `internal/schedule`: next times across repeats, zones and daylight saving; validation; the scheduler's grace, waits and skips; notify with conditions and cooldowns; the last runs.
 - `internal/operator`: the unattended prompt, no `phone_handoff`, `condition_met`, and Continue of an unattended run (`TestScheduledContinue`). Not tried: continuing a scheduled run after a restart (its header keeps `unattended` and `condition`; no test restores one).
-- `ui`: the desktop host with a fake model: a run, a skipped time, payments denied.
+- `ui`: the desktop host with a fake model: a run, a skipped time, a template's run with its held row and its end.
 - `internal/standalone`: the phone's commands with a fake model: a run with its notice, locked, in use, off, a payment denied, run now (not told), pause, delete; when the background screen counts as ready (`TestScheduleBackgroundReady`, without a phone that has background displays).
 - Android: unit tests of the rules (`ScheduleRulesTest`) and a debug build. Not yet tried on a real phone with a real model.

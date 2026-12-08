@@ -20,8 +20,6 @@ import (
 // own agent a task (Options.Pilot, composer.go), and its part of Settings ›
 // Agents. What the person writes is in the drafts (drafts.go).
 type askState struct {
-	device string // the phone the box gives a task to on All phones
-
 	// keys says which services have an API key saved, by the name it is
 	// saved under (operator.Config.KeyName), once looked up off the main
 	// thread.
@@ -42,11 +40,10 @@ type askState struct {
 	usageBusy bool
 
 	// The box's menus: its model, its reasoning, its permission mode, its
-	// skills, what can go with the message, the context meter's details,
-	// and on All phones its phone; mq and sq are the searches of the
-	// models and the skills.
-	model, reason, mode, skills, attach, meter, phones bool
-	mq, sq                                             string
+	// skills, what can go with the message and the context meter's
+	// details; mq and sq are the searches of the models and the skills.
+	model, reason, mode, skills, attach, meter bool
+	mq, sq                                     string
 	// fit is how much the toolbar gives up for the model's name to show
 	// whole (toolbarFit), and laid the level of the last frame.
 	fit, laid int

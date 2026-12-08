@@ -205,6 +205,11 @@ type Gateway struct {
 	windows     map[string]*unlockWindow
 	pinRefused  map[string]bool
 	windowEpoch uint64
+	// groups and tags are the store's groups of phones and their tags
+	// (groups.go); groupsMu makes their changes take turns.
+	groups   []history.Group
+	tags     map[string][]string
+	groupsMu sync.Mutex
 
 	cap captureState // Automan's traffic proxy (capture.go)
 
@@ -293,11 +298,15 @@ func New(o Options) (*Gateway, error) {
 		g.loadRemoved()
 		g.loadKnown()
 		g.loadPaused()
+		if err := g.loadGroups(context.Background()); err != nil {
+			g.log.Warn("history: groups and tags", "err", err)
+		}
 	}
 	g.approvals = approval.New(approval.Options{
-		Timeout:  o.ApprovalTimeout,
-		OnChange: func() { g.emit(Event{Kind: EventNeeds}); g.emit(Event{Kind: EventDevices}) },
-		OnExpire: g.approvalExpired,
+		Timeout:   o.ApprovalTimeout,
+		OnChange:  func() { g.emit(Event{Kind: EventNeeds}); g.emit(Event{Kind: EventDevices}) },
+		OnExpire:  g.approvalExpired,
+		OnTimeout: g.noteUnanswered,
 	})
 	g.rec = newRecorder(g.log)
 	g.initCapture()

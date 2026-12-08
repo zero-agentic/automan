@@ -28,6 +28,9 @@ type Scheduled struct {
 	// Zone is the person's time zone, for the time the agent is told; nil
 	// is the computer's. Go on Android knows no local zone.
 	Zone *time.Location
+	// Claim is who asked for the phone for the run (Runner.AskPhone), which
+	// the run takes the phone from; empty asked for none.
+	Claim string
 }
 
 // Earlier is an earlier run of a scheduled task.
@@ -41,8 +44,11 @@ type Earlier struct {
 const conditionMet = "condition_met"
 
 // finishFor is the finish tool of a task: with condition_met when it has a
-// condition.
-func finishFor(s *Scheduled) ai.Tool {
+// condition, and with outputs when it is a row with output fields.
+func finishFor(s *Scheduled, job *jobRef) ai.Tool {
+	if job != nil {
+		return withOutputs(finishTool, job.outputs)
+	}
 	if s == nil || s.Condition == "" {
 		return finishTool
 	}
@@ -112,16 +118,36 @@ func zone(s *Scheduled) *time.Location {
 	return time.Local
 }
 
+// unattendedRowPrompt is what the system prompt adds for a row of a job
+// nobody watches; full: the row runs in Full access, which pays without
+// asking.
+func unattendedRowPrompt(job *jobRef, full bool) string {
+	if job == nil || !job.unattended {
+		return ""
+	}
+	var b strings.Builder
+	b.WriteString("\n\nThis task is a row of a batch task nobody is watching: the person is likely away from the phone and the computer, and reads finish's summary later.")
+	if !full {
+		b.WriteString("\n- Never pay, buy, order, subscribe, tip, donate or move money, and never confirm a payment, even when the task seems to ask for it. If the task needs one of these, finish with failed and say in the summary that you skipped that step and why.")
+	}
+	b.WriteString(`
+- You cannot hand the phone to the person (there is no phone_handoff). When the phone needs them (a sign-in, an unlock, a code, a choice only they can make), finish with failed and say what it needs.
+- When Automan asks the person before a step, they may not answer in time. Then finish with failed and say which step waits for them: the row waits for their answer, and runs again once they allow it.
+- Leave the phone as you found it where you can: do not leave a half-written message or an open form.`)
+	return b.String()
+}
+
 // secretJobLeftOut are the tools a row that types secrets goes without:
 // they read what the phone holds beyond its screen, typed text included.
 var secretJobLeftOut = map[string]bool{"phone_traffic": true, "phone_logs": true, "phone_files": true, "phone_device": true}
 
 // forbiddenFor reports whether a task's model never gets a tool: what
-// Automan never grants; phone_handoff for an unattended task; phone_app for
-// a row of a batch job, and secretJobLeftOut for a row that types secrets.
+// Automan never grants; phone_handoff for an unattended task or row;
+// phone_app for a row of a batch job, and secretJobLeftOut for a row that
+// types secrets.
 func forbiddenFor(s *Scheduled, job *jobRef, name string) bool {
 	return forbidden(name) || s != nil && s.Unattended && name == "phone_handoff" ||
-		job != nil && (name == "phone_app" || job.secrets && secretJobLeftOut[name])
+		job != nil && (name == "phone_app" || job.secrets && secretJobLeftOut[name] || job.unattended && name == "phone_handoff")
 }
 
 // attend makes a scheduled task the person continued (Continue) one

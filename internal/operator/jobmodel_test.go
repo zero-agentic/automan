@@ -26,10 +26,12 @@ import (
 // jobModel is a model that answers from what a request holds, so that rows
 // on several phones can be served at once: it reads the query out of the
 // row's words, opens Dinely, types the query into its search field, and
-// finishes. A query listed in fails fails that many attempts first.
+// finishes. A query listed in fails fails that many attempts first, one in
+// errs meets that many errors of the model service.
 type jobModel struct {
 	mu       sync.Mutex
 	fails    map[string]int
+	errs     map[string]int
 	firsts   []string // the first message of each row, as it came
 	tools    []string // the tools of the first request
 	requests int
@@ -62,11 +64,16 @@ func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			m.tools = q.toolNames()
 		}
 	}
-	fail := attempt <= m.fails[query]
+	fail, broken := attempt <= m.fails[query], attempt <= m.errs[query]
 	hold := m.hold
 	m.mu.Unlock()
 	var out map[string]any
 	switch {
+	case assistant == 0 && broken:
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"type":"error","error":{"type":"invalid_request_error","message":"overloaded"}}`))
+		return
 	case assistant == 0 && fail:
 		out = message("tool_use", 100, use("c0", finishName, map[string]any{"outcome": "failed", "summary": "Could not search " + query}))
 	case assistant == 0:
@@ -145,7 +152,7 @@ func newJobRig(t *testing.T, n int, ropts ...func(*Options)) *jobRig {
 
 func newJobRigIn(t *testing.T, n int, data, jobs, sets string, ropts ...func(*Options)) *jobRig {
 	t.Helper()
-	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets, nil)}
+	rig := &jobRig{t: t, model: &jobModel{fails: map[string]int{}, errs: map[string]int{}}, data: data, jobs: jobs, datasets: dataset.Open(sets, nil)}
 	for i := 1; i <= n; i++ {
 		rig.devs = append(rig.devs, demo.NewDevice("p"+strconv.Itoa(i), "Phone "+strconv.Itoa(i), driver.Android))
 	}
@@ -214,8 +221,12 @@ func (rig *jobRig) dataset(queries ...string) string {
 }
 
 func (rig *jobRig) spec(datasetID string, phones ...string) JobSpec {
-	return JobSpec{Steps: []string{"Open Dinely", "Search for {{Query}}"}, Dataset: datasetID, Phones: phones}
+	return JobSpec{Dist: DistRows, Instructions: []Instruction{{Text: "Open Dinely\nSearch for {{Query}}"}},
+		Source: Source{Kind: SourceDataset, Dataset: datasetID}, Target: Target{Phones: phones}}
 }
+
+// instr is an instruction of one version.
+func instr(text string) []Instruction { return []Instruction{{Text: text}} }
 
 // settled waits for the job to leave running and paused.
 func (rig *jobRig) settled(id string) Job {

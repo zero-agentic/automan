@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"fmt"
 	"image"
 	"image/png"
 	"math"
@@ -40,7 +39,7 @@ func near(a, b float32) bool { return math.Abs(float64(a-b)) < 0.5 }
 
 // TestAllPhonesGrid: the tiles of All phones sit in columns, the last
 // row's from the first column on, and the columns are centered in the
-// room between the sidebar and the right panel, at any window width. The
+// room right of the sidebar, at any window width. The
 // window is tall enough to show them all: Find gives what shows.
 func TestAllPhonesGrid(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
@@ -56,7 +55,7 @@ func TestAllPhonesGrid(t *testing.T) {
 				cols++
 			}
 		}
-		want := map[int]int{1040: 1, 1280: 2, 1500: 4, 1920: 5}[w]
+		want := map[int]int{1040: 3, 1280: 4, 1500: 5, 1920: 7}[w]
 		if cols != want {
 			t.Errorf("width %d: %d columns, want %d", w, cols, want)
 		}
@@ -85,7 +84,7 @@ func TestAllPhonesGrid(t *testing.T) {
 	var rs []mg.Rect
 	for _, name := range manyPhones[:3] {
 		r, _ := tt.Find(locales.PhoneShow(name))
-		if !near(r.Y, headerHeight+gridTop+1) || !near(r.W, tileMaxWidth-2) {
+		if len(rs) > 0 && !near(r.Y, rs[0].Y) || !near(r.W, tileMaxWidth-2) {
 			t.Errorf("three phones: %s's tile at %v", name, r)
 		}
 		rs = append(rs, r)
@@ -94,11 +93,11 @@ func TestAllPhonesGrid(t *testing.T) {
 }
 
 // centered checks that the tiles from first to last, a row, are centered
-// between the sidebar and the right panel of a window w wide.
+// right of the sidebar of a window w wide.
 func centered(t *testing.T, w int, first, last mg.Rect) {
 	t.Helper()
 	left := first.X - sidebarWidth
-	right := float32(w) - rightPanelWidth - (last.X + last.W)
+	right := float32(w) - (last.X + last.W)
 	if math.Abs(float64(left-right)) > 1 {
 		t.Errorf("width %d: %v to the left of the tiles, %v to the right", w, left, right)
 	}
@@ -111,7 +110,7 @@ func TestAllPhonesScrolls(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := mg.NewTester(ta.view, 1040, 820) // three columns, the third row out of view
 	tt.Frame()
 	line := locales.PhoneConnected(6) + " · " + locales.PhoneOfflineCount(2)
 	head, ok := tt.Find(line)
@@ -135,16 +134,18 @@ func TestAllPhonesScrolls(t *testing.T) {
 	if h, _ := tt.Find(line); h != head {
 		t.Errorf("the header moved with the tiles: %v, was %v", h, head)
 	}
-	if err := tt.Click(last); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := tt.Click(last); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if ta.sel != "moto-g" {
-		t.Errorf("clicking Moto G's tile selected %q", ta.sel)
+		t.Errorf("a double click on Moto G's tile selected %q", ta.sel)
 	}
 
 	// Tab reaches the last tile, and brings it into view.
 	ta.selectPhone(allPhones)
-	tt = mg.NewTester(ta.view, 1280, 820)
+	tt = mg.NewTester(ta.view, 1040, 820)
 	tt.Frame()
 	for i := 0; i < 80 && !tt.Focused(last); i++ {
 		tt.Key(0, mg.KeyTab)
@@ -163,17 +164,11 @@ func TestAllPhonesScrolls(t *testing.T) {
 // view.
 func TestSidebarScrolls(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
-	for i := range 4 {
-		ta.api.ConnectPhoneAs(fmt.Sprintf("Phone %d", i+1), nil)
-	}
 	ta.sync()
-	if len(ta.devices) != 12 {
-		t.Fatalf("%d phones", len(ta.devices))
-	}
-	tt := mg.NewTester(ta.view, 1040, 620)
+	tt := mg.NewTester(ta.view, 1040, 560)
 	tt.Frame()
 	for _, s := range []string{locales.SidebarAddPhone(), locales.SidebarActivity(), locales.SidebarSettings(), locales.SidebarStopAll()} {
-		if r, ok := tt.Find(s); !ok || r.H == 0 || r.Y+r.H > 620 {
+		if r, ok := tt.Find(s); !ok || r.H == 0 || r.Y+r.H > 560 {
 			t.Errorf("%s at %v, out of the window", s, r)
 		}
 	}
@@ -194,7 +189,7 @@ func TestSidebarScrolls(t *testing.T) {
 	if ta.sel != d.Info.ID {
 		t.Errorf("clicking %s's row selected %q", d.Info.Name, ta.sel)
 	}
-	if r, ok := tt.Find(locales.SidebarStopAll()); !ok || r.H == 0 || r.Y+r.H > 620 {
+	if r, ok := tt.Find(locales.SidebarStopAll()); !ok || r.H == 0 || r.Y+r.H > 560 {
 		t.Errorf("Stop all at %v after scrolling, out of the window", r)
 	}
 }
@@ -230,7 +225,7 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	ta.app.videoErr = nil
 	t.Cleanup(ta.closeMirrors)
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := mg.NewTester(ta.view, 1040, 820) // three columns, the third row out of view
 	tt.Frame()
 
 	// The first row plays; iPhone 15 Pro's tile, in the third, does not
@@ -261,9 +256,12 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	if !near(tile.H, first.H) {
 		t.Fatalf("iPhone 15 Pro's tile after scrolling: %v", tile)
 	}
-	// The picture, as Contain fits it in the screen: the mini phone is
-	// 168 by 352 at the top of the tile's padding, its screen 5 inside.
-	screen := mg.Rect{X: tile.X + (tile.W-168)/2 + 5, Y: tile.Y + 14 + 5, W: 158, H: 342}
+	// The picture, as Contain fits it in the screen: the mini phone fills
+	// the tile's slot, its screen a rim inside.
+	spec := tileSpecs[sizeLarge]
+	slotW, slotH := spec.slot(tile.W + 2)
+	pw0, ph0, sw, sh := fitBezel(bezelIPhone.defaultAspect(), slotW, slotH, spec.rim)
+	screen := mg.Rect{X: tile.X + spec.inset + (slotW-pw0)/2 + spec.rim, Y: tile.Y + spec.inset + (slotH-ph0)/2 + spec.rim, W: sw, H: sh}
 	pw := screen.H * float32(bars.Width) / float32(bars.Height)
 	pic := image.Rect(int(screen.X+(screen.W-pw)/2), int(screen.Y), int(screen.X+(screen.W+pw)/2), int(screen.Y+screen.H))
 	tt.Frame()
@@ -284,12 +282,9 @@ func TestAllPhonesLivePictures(t *testing.T) {
 // sidebar's view, as by its tile in All phones, scrolls the row into view.
 func TestSidebarFollowsSelection(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
-	for i := range 4 {
-		ta.api.ConnectPhoneAs(fmt.Sprintf("Phone %d", i+1), nil)
-	}
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 620)
+	tt := mg.NewTester(ta.view, 1040, 560)
 	tt.Frame()
 	d := ta.devices[len(ta.devices)-1]
 	row := locales.SidebarPhoneRow(d.Info.Name, statusLine(d))
@@ -301,8 +296,10 @@ func TestSidebarFollowsSelection(t *testing.T) {
 	first, _ := tt.Find(locales.PhoneShow(ta.devices[0].Info.Name))
 	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 1e5)
 	tt.Frame()
-	if err := tt.Click(tile); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := tt.Click(tile); err != nil {
+			t.Fatal(err)
+		}
 	}
 	tt.Frame()
 	tt.Frame()
@@ -323,8 +320,8 @@ func TestSidebarFollowsSelection(t *testing.T) {
 
 // TestAllPhonesScreenshots draws All phones with eight phones into
 // $AUTOMAN_SCREENSHOTS, for the notes: at the top and scrolled to the end, in
-// each of the client's languages, light and dark, and the sidebar of twelve
-// phones in the smallest window, scrolled to its end. The fake's phones show
+// each of the client's languages, light and dark, and the sidebar of eight
+// phones in a short window, scrolled to its end. The fake's phones show
 // no picture.
 func TestAllPhonesScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
@@ -370,12 +367,9 @@ func TestAllPhonesScreenshots(t *testing.T) {
 		}
 	}
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
-	for i := range 4 {
-		ta.api.ConnectPhoneAs(fmt.Sprintf("Phone %d", i+1), nil)
-	}
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 620)
+	tt := mg.NewTester(ta.view, 1040, 560)
 	inLanguage(t, "en", tt)
 	tt.SetScale(2)
 	tt.Frame()

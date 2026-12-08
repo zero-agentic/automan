@@ -156,6 +156,7 @@ type Server struct {
 	pairs      map[string]*pairing   // by the page's secret
 	phones     map[[32]byte]*phone   // by the session token's hash
 	challenges map[string]*challenge // by the challenge, base64url
+	held       Held                  // nil: no held rows (SetHeld)
 }
 
 type pairState int
@@ -829,6 +830,10 @@ type needView struct {
 	Target     *screen.Rect   `json:"target,omitempty"`
 	Points     []screen.Point `json:"points,omitempty"` // the finger's: Point, the path, To
 	Points2    []screen.Point `json:"points2,omitempty"`
+	// A held row's (held.go): its task's title and its name.
+	Held bool   `json:"held,omitempty"`
+	Task string `json:"task,omitempty"`
+	Row  string `json:"row,omitempty"`
 }
 
 type shotView struct {
@@ -868,6 +873,7 @@ func (s *Server) needs(w http.ResponseWriter, r *http.Request, _ [32]byte, p *ph
 		}
 		out.Needs = append(out.Needs, v)
 	}
+	out.Needs = append(out.Needs, s.heldViews()...)
 	writeJSON(w, http.StatusOK, out)
 }
 
@@ -899,6 +905,10 @@ func (s *Server) shot(w http.ResponseWriter, r *http.Request, _ [32]byte, p *pho
 	}
 	if s.busy(p) {
 		apiError(w, http.StatusForbidden, "busy")
+		return
+	}
+	if _, _, held := parseHeld(req.ID); held {
+		s.heldShot(w, req.ID)
 		return
 	}
 	n, ok := s.need(req.ID)
@@ -960,14 +970,25 @@ func (s *Server) challenge(w http.ResponseWriter, r *http.Request, hash [32]byte
 		apiError(w, http.StatusBadRequest, "bad_request")
 		return
 	}
-	n, ok := s.need(req.ID)
-	if !ok {
-		apiError(w, http.StatusNotFound, "gone")
-		return
-	}
-	if !Answerable(n) {
-		apiError(w, http.StatusForbidden, "computer")
-		return
+	var deadline time.Time
+	if _, _, held := parseHeld(req.ID); held {
+		r, ok := s.heldRow(req.ID)
+		if !ok {
+			apiError(w, http.StatusNotFound, "gone")
+			return
+		}
+		deadline = r.Until
+	} else {
+		n, ok := s.need(req.ID)
+		if !ok {
+			apiError(w, http.StatusNotFound, "gone")
+			return
+		}
+		if !Answerable(n) {
+			apiError(w, http.StatusForbidden, "computer")
+			return
+		}
+		deadline = n.Deadline
 	}
 	gen, busy := s.lease(p)
 	if busy {
@@ -976,8 +997,8 @@ func (s *Server) challenge(w http.ResponseWriter, r *http.Request, hash [32]byte
 	}
 	now := time.Now()
 	exp := now.Add(challengeLife)
-	if n.Deadline.Before(exp) {
-		exp = n.Deadline
+	if deadline.Before(exp) {
+		exp = deadline
 	}
 	v := random(32)
 	k := b64.EncodeToString(v)
@@ -1001,7 +1022,7 @@ func (s *Server) challenge(w http.ResponseWriter, r *http.Request, hash [32]byte
 	if mine >= maxChallenges {
 		delete(s.challenges, oldest)
 	}
-	s.challenges[k] = &challenge{phone: hash, need: n.ID, decision: d, lease: gen, value: v, expires: exp, deadline: n.Deadline}
+	s.challenges[k] = &challenge{phone: hash, need: req.ID, decision: d, lease: gen, value: v, expires: exp, deadline: deadline}
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, challengeResp{Challenge: k, CredentialID: b64.EncodeToString(p.credID), RPID: p.rpID,
 		Expires: exp.UnixMilli()})
@@ -1087,6 +1108,10 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request, hash [32]byte, p
 	// under one lock with it: a task that starts in between did not tap.
 	if gen, busy := s.lease(p); busy || gen != c.lease {
 		apiError(w, http.StatusForbidden, "busy")
+		return
+	}
+	if _, _, held := parseHeld(c.need); held {
+		s.decideHeld(w, c, p)
 		return
 	}
 	// Check again what the approval is: the same id stays the same

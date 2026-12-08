@@ -55,7 +55,7 @@ func (r *Runner) androidOnly(spec JobSpec) error {
 		return nil
 	}
 	for _, d := range r.opt.Phones.Devices() {
-		if d.Info.Platform != "android" && slices.Contains(spec.Phones, d.Info.ID) {
+		if d.Info.Platform != "android" && slices.Contains(spec.Target.Phones, d.Info.ID) {
 			return &NotAndroidError{Device: d.Info.ID, Name: d.Info.Name}
 		}
 	}
@@ -134,18 +134,19 @@ func (p Plan) Needed() bool { return p.Secrets || p.Grant.Install != nil || p.Gr
 // PlanJob is what the grant for the spec would be, and nothing done: no
 // dataset is opened, no phone touched. It is the card's content.
 func (r *Runner) PlanJob(spec JobSpec) (Plan, error) {
-	if err := r.androidOnly(spec); err != nil {
+	res, err := r.Resolve(spec)
+	if err != nil {
 		return Plan{}, err
 	}
-	res, err := spec.Resolve(r.opt.Datasets)
-	if err != nil {
+	spec.Target.Phones = res.Phones
+	if err := r.androidOnly(spec); err != nil {
 		return Plan{}, err
 	}
 	return planOf(spec, res)
 }
 
 func planOf(spec JobSpec, res Resolved) (Plan, error) {
-	g := Grant{Devices: slices.Clone(spec.Phones), Columns: spec.secretsUsed(res.Secrets), Clear: spec.ClearAfterRow}
+	g := Grant{Devices: slices.Clone(res.Phones), Columns: spec.secretsUsed(res.Secrets), Clear: spec.ClearAfterRow}
 	g.Apps = slices.Clone(spec.Apps)
 	if spec.Install != nil {
 		i := *spec.Install
@@ -164,8 +165,13 @@ func planOf(spec JobSpec, res Resolved) (Plan, error) {
 }
 
 // needsGrant reports whether the job cannot run without a grant.
-func (j Job) needsGrant() bool {
-	return j.Spec.Install != nil || j.Spec.ClearAfterRow || len(j.Spec.secretsUsed(j.Secrets)) > 0
+func (j Job) needsGrant() bool { return j.Spec.NeedsGrant(j.Secrets) }
+
+// NeedsGrant reports whether the spec cannot run without a grant, with its
+// data's secret columns: it installs a file, clears an app's data or types a
+// secret. A schedule cannot start such a job.
+func (s JobSpec) NeedsGrant(secrets []string) bool {
+	return s.Install != nil || s.ClearAfterRow || len(s.secretsUsed(secrets)) > 0
 }
 
 // grantRun is a grant in memory, with the values it holds.
@@ -211,7 +217,7 @@ func (r *Runner) authorize(job string, spec JobSpec, plan Plan, res Resolved) (*
 	gr.Job = job
 	gr.Expires = time.Now().Add(r.opt.GrantLife)
 	if plan.Secrets {
-		x, err := r.opt.Datasets.Unlock(r.ctx, spec.Dataset, "authorize the batch task “"+spec.Heading()+"”")
+		x, err := r.opt.Datasets.Unlock(r.ctx, spec.Source.Dataset, "authorize the batch task “"+spec.Heading()+"”")
 		if err != nil {
 			return nil, err
 		}
@@ -295,7 +301,7 @@ func (r *Runner) endGrant(gr *grantRun) {
 func (r *Runner) datasetChanged(id string) {
 	for _, jr := range r.allJobs() {
 		jr.mu.Lock()
-		hit := jr.job.Spec.Dataset == id
+		hit := jr.job.Spec.Source.Kind == SourceDataset && jr.job.Spec.Source.Dataset == id && !jr.adding
 		jr.mu.Unlock()
 		if hit {
 			jr.endGrant(jr.currentGrant())
@@ -360,20 +366,32 @@ func (r *Runner) regrant(jr *jobRun) (*grantRun, error) {
 		return nil, nil
 	}
 	jr.mu.Lock()
-	spec, at, id := jr.job.Spec.clone(), jr.job.DatasetAt, jr.job.ID
+	j := cloneJob(jr.job)
 	jr.mu.Unlock()
-	res, err := spec.Resolve(r.opt.Datasets)
+	return r.regrantFor(j)
+}
+
+// regrantFor makes the grant for the job j, its phones and rows as they are
+// now, and its dataset as the job saw it.
+func (r *Runner) regrantFor(j Job) (*grantRun, error) {
+	res := Resolved{Phones: j.Spec.Target.Phones, Columns: j.Columns, Rows: j.Rows, RowIDs: j.RowIDs, Secrets: j.Secrets}
+	if j.Spec.Source.Kind == SourceDataset {
+		t, err := r.opt.Datasets.Get(j.Spec.Source.Dataset)
+		switch {
+		case errors.Is(err, dataset.ErrNotFound):
+			return nil, ErrNoDataset
+		case err != nil:
+			return nil, err
+		case !t.Updated.Equal(j.DatasetAt):
+			return nil, ErrDatasetChanged
+		}
+		res.Updated, res.Locked = t.Updated, t.Locked
+	}
+	plan, err := planOf(j.Spec, res)
 	if err != nil {
 		return nil, err
 	}
-	if spec.Dataset != "" && !res.Updated.Equal(at) {
-		return nil, ErrDatasetChanged
-	}
-	plan, err := planOf(spec, res)
-	if err != nil {
-		return nil, err
-	}
-	return r.authorize(id, spec, plan, res)
+	return r.authorize(j.ID, j.Spec, plan, res)
 }
 
 // installGrantLocked makes gr the job's grant, when there is one, and returns

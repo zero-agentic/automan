@@ -47,6 +47,8 @@ func (a *app) view(c *mg.Context) {
 					a.tasksPage(c)
 				case pageDatasets:
 					a.datasetsPage(c)
+				case pageNeeds:
+					a.needsPage(c)
 				default:
 					a.phonesPage(c)
 				}
@@ -128,10 +130,11 @@ func (a *app) sidebar(c *mg.Context) {
 		a.updateCards(c)
 		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
 			if a.batch() {
+				footRow(c, icInbox, icInbox, locales.NeedsSection(), a.needsCount(), a.page == pageNeeds, func() { a.page = pageNeeds })
 				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), len(a.runningJobs()), a.page == pageTasks, func() {
 					// The row of the page that shows leads back to the list.
 					if a.page == pageTasks {
-						a.jobs.open, a.nj.open = "", false
+						a.jobs.open = ""
 					}
 					a.page = pageTasks
 				})
@@ -167,7 +170,8 @@ func (a *app) sidebar(c *mg.Context) {
 }
 
 // sidebarPhones are the sidebar's rows of phones, after All phones when
-// there are two or more. They scroll when there are more than the window
+// there are two or more; with more than fleetPhones, All phones and the
+// groups (sidebarGroups). They scroll when there are more than the window
 // shows, between the brand and Add phone, which stay in view with
 // Activity, Settings and Stop all. The selected phone's row comes into
 // view when the selection changes, as by a tile of All phones.
@@ -185,11 +189,15 @@ func (a *app) sidebarPhones(c *mg.Context) {
 	ring := float32(3)
 	list := mg.Scroll(c).MinHeight(0).Margin(-ring, -8).Padding(ring, 8).Gap(2).Label(locales.SidebarPhones())
 	list.Children(func() {
+		if a.fleetGroups() {
+			a.sidebarGroups(c)
+			return
+		}
 		if len(a.devices) >= 2 {
 			on := phones && a.sel == allPhones
 			row := phoneRow(c, on)
 			if row.Clicked() {
-				a.selectPhone(allPhones)
+				a.showGroup("")
 			}
 			if on {
 				reveal(row, allPhones)

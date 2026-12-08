@@ -16,7 +16,7 @@ import (
 
 // Secrets are the secret cells of a dataset in memory, a secret.Value each:
 // cells[row][k] for the k-th secret column. A Table holds them while it is
-// edited. They come from Parse, from Store.Unlock (which asks the person) and
+// edited. They come from SetKind, from Store.Unlock (which asks the person) and
 // from the edits, which give a copy each; Close zeroes every value any of the
 // copies ever held.
 type Secrets struct {

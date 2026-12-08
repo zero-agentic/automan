@@ -25,12 +25,14 @@ import (
 // secretModel is a model that signs in to the Demo App and saves a developer
 // token for the row it is given, from the row's words alone: it is told the
 // email and the secret columns by name, and never holds a value. A row whose
-// email is in fails fails that many attempts first. Every request it gets
+// email is in fails fails that many attempts first, one in errs meets that
+// many errors of the model service. Every request it gets
 // is kept, as the bytes that came.
 type secretModel struct {
 	mu       sync.Mutex
 	bodies   [][]byte
 	fails    map[string]int
+	errs     map[string]int
 	tools    []string
 	firsts   []string
 	finishes []string // the summaries it finished with
@@ -106,7 +108,7 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			m.tools = q.toolNames()
 		}
 	}
-	fail := attempt <= m.fails[email]
+	fail, broken := attempt <= m.fails[email], attempt <= m.errs[email]
 	hold, says, thinks, idle, reasons := m.hold, m.says, m.thinks, m.idle, m.reasons
 	m.mu.Unlock()
 	if assistant == 1 && hold != nil {
@@ -121,6 +123,12 @@ func (m *secretModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	column := func(id, label, column string) map[string]any {
 		return use(id, "phone_type", map[string]any{"ref": refFor(body, label), "column": column})
+	}
+	if assistant == 0 && broken {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusBadRequest)
+		w.Write([]byte(`{"type":"error","error":{"type":"invalid_request_error","message":"overloaded"}}`))
+		return
 	}
 	var out map[string]any
 	switch {
@@ -235,7 +243,7 @@ type secretRig struct {
 // confirms every unlock.
 func newSecretRig(t *testing.T, n, rows int, ropts ...func(*Options)) *secretRig {
 	t.Helper()
-	sr := &secretRig{keys: &secret.Memory{}, smodel: &secretModel{fails: map[string]int{}}, accounts: newAccounts(rows)}
+	sr := &secretRig{keys: &secret.Memory{}, smodel: &secretModel{fails: map[string]int{}, errs: map[string]int{}}, accounts: newAccounts(rows)}
 	sr.keys.Confirm = func(reason string) error {
 		sr.mu.Lock()
 		sr.asked = append(sr.asked, reason)
@@ -264,7 +272,7 @@ func (sr *secretRig) table() string {
 	if sr.tableID != "" {
 		return sr.tableID
 	}
-	t, _, err := dataset.Parse("Accounts.csv", sr.accounts.csv(), true)
+	t, err := parseSecret("Accounts.csv", sr.accounts.csv())
 	if err != nil {
 		sr.t.Fatal(err)
 	}
@@ -279,12 +287,12 @@ func (sr *secretRig) table() string {
 // signIn is the job: sign in to the Demo App, which the phones have, and save
 // its token, with the grant for the Demo App.
 func (sr *secretRig) signIn(phones ...string) JobSpec {
-	return JobSpec{Title: "Sign in", Steps: []string{
-		"Open the Demo App",
-		"Sign in as {{Email}} with the password {{Password}}",
-		"Open Developer, set the token {{API Token}} in region {{Region}} and Save",
-	}, Dataset: sr.table(), Phones: phones, Apps: []string{demo.DemoApp}, Concurrency: len(phones)}
+	return JobSpec{Title: "Sign in", Dist: DistRows, Instructions: instr(signInText), Source: Source{Kind: SourceDataset, Dataset: sr.table()},
+		Target: Target{Phones: phones}, Apps: []string{demo.DemoApp}, Concurrency: len(phones)}
 }
+
+// signInText is signIn's instruction.
+const signInText = "Open the Demo App\nSign in as {{Email}} with the password {{Password}}\nOpen Developer, set the token {{API Token}} in region {{Region}} and Save"
 
 // installing is spec for phones that do not have the Demo App: the job
 // installs it from its file, and clears its data after each row.
@@ -327,7 +335,7 @@ func (sr *secretRig) sources(t *testing.T, transcripts string, jobs ...Job) leak
 			t.Fatal(err)
 		}
 		src.texts["job "+j.ID] = string(whole)
-		if j.Goal == "" {
+		if !j.Planned() {
 			src.texts["export csv "+j.ID] = string(j.CSV())
 			src.texts["export json "+j.ID] = string(mustExport(t, j))
 		}
@@ -375,4 +383,21 @@ func looked(arts []artifact) map[string]int {
 		kinds[a.kind]++
 	}
 	return kinds
+}
+
+// parseSecret is dataset.ParseText with the columns whose header looks
+// secret made secret.
+func parseSecret(name string, data []byte) (dataset.Table, error) {
+	t, err := dataset.ParseText(name, data)
+	if err != nil {
+		return t, err
+	}
+	for i, c := range t.Columns {
+		if dataset.LooksSecret(c.Name) {
+			if t, err = t.SetKind(i, dataset.KindSecret); err != nil {
+				return t, err
+			}
+		}
+	}
+	return t, nil
 }

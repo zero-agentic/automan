@@ -210,16 +210,6 @@ func TestRetryRowsRefuses(t *testing.T) {
 			}
 		})
 	}
-	// A phone that another job holds.
-	rig.model.setHold(make(chan struct{}))
-	other, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, rig.spec(rig.dataset("z"), "p2"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := rig.r.RetryRows(id, []int{2}); !errors.Is(err, ErrPhoneInJob) {
-		t.Errorf("a phone in another job: %v", err)
-	}
-	rig.r.StopJob(other)
 }
 
 // A retry on a job that runs queues the row beside the others.

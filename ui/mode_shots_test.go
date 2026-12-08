@@ -69,10 +69,8 @@ func TestModeScreenshots(t *testing.T) {
 			shot(tt, name("agents-new"))
 			ta.setNeeds(nil)
 
-			ta.page = pageTasks
-			tt.Frame()
-			ta.openJobForm()
-			ta.agents.modes[appsKey] = policy.ModeReadOnly
+			ta.openSend()
+			ta.agents.modes[sendKey] = policy.ModeReadOnly
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("job"))

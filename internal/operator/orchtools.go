@@ -20,7 +20,7 @@ import (
 func (o *orchRun) tools(specs []ai.Tool) []agent.Tool {
 	run := map[string]func(context.Context, ai.ToolCall) (agent.Result, error){
 		phonesName: o.phones, rowsName: o.rows, subagentName: o.subagent, batchName: o.batch,
-		waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, skillName: o.skill, finishName: o.finish,
+		waitName: o.wait, steerName: o.steer, cancelName: o.cancelTask, skillName: o.skill, finishName: o.finish, proposeName: o.propose,
 	}
 	out := make([]agent.Tool, len(specs))
 	for i, spec := range specs {
@@ -33,7 +33,7 @@ func (o *orchRun) tools(specs []ai.Tool) []agent.Tool {
 			return res, err
 		}}
 		switch spec.Name {
-		case finishName:
+		case finishName, proposeName:
 			t.Free, t.NotRun = true, finishNotRun
 		case skillName:
 			t.Free = true
@@ -103,15 +103,36 @@ func (o *orchRun) finish(_ context.Context, c ai.ToolCall) (agent.Result, error)
 	return agent.Result{Terminate: true}, nil
 }
 
+// propose ends the planning with the plan, which the person confirms.
+func (o *orchRun) propose(_ context.Context, c ai.ToolCall) (agent.Result, error) {
+	jr := o.jr
+	var p Proposal
+	list, _ := c.Arguments["tasks"].([]any)
+	for _, v := range list {
+		m, _ := v.(map[string]any)
+		p.Tasks = append(p.Tasks, ProposedTask{Phones: uniqueStrings(argStrings(m, "phones")), Instruction: argString(m, "instruction")})
+	}
+	p.Note = cut(argString(c.Arguments, "note"), maxTaskText)
+	jr.mu.Lock()
+	if err := checkProposal(p, jr.job); err != nil {
+		jr.mu.Unlock()
+		return fail("invalid_argument", fmt.Sprintf("Give 1 to %d tasks, each with words of at most %d characters and phones of this job, from phones.", maxPlanTasks, maxTaskText)), nil
+	}
+	jr.job.Proposal, jr.dirty = &p, true
+	jr.mu.Unlock()
+	o.proposed = true
+	o.note(OrchLine{Kind: OrchPropose, Count: len(p.Tasks), Text: p.Note})
+	return agent.Result{Terminate: true}, nil
+}
+
 // phones lists the job's phones and what each does.
 func (o *orchRun) phones(_ context.Context, c ai.ToolCall) (agent.Result, error) {
 	jr := o.jr
 	filter := strings.ToLower(argString(c.Arguments, "filter"))
 	jr.mu.Lock()
-	devices := slices.Clone(jr.job.Spec.Phones)
+	devices := slices.Clone(jr.job.Spec.Target.Phones)
 	jr.mu.Unlock()
-	views := jr.r.phoneViews(devices)
-	held := jr.r.childPhones(jr.job.ID)
+	views := jr.r.phoneViews(devices, "")
 	systems := map[string]string{}
 	if jr.r.opt.Phones != nil {
 		for _, d := range jr.r.opt.Phones.Devices() {
@@ -122,15 +143,15 @@ func (o *orchRun) phones(_ context.Context, c ai.ToolCall) (agent.Result, error)
 	var lines []string
 	for _, d := range devices {
 		v := views[d]
-		i := slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.Device == d && (s.State == SubQueued || s.State == SubRunning) })
-		state := "busy"
+		i := slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.Device == d && (s.State.pending() || s.State == SubRunning) })
+		state := "busy: it takes a task once it is free"
 		switch {
-		case jr.out[d]:
+		case jr.job.isOut(d):
 			state = "left"
-		case i >= 0:
+		case i >= 0 && jr.job.Subs[i].State == SubRunning:
 			state = "working on task " + jr.job.Subs[i].ID
-		case held[d] != "":
-			state = "in batch " + held[d]
+		case i >= 0:
+			state = "task " + jr.job.Subs[i].ID + " waits for it"
 		case v.away:
 			state = "away: offline, paused or needs setup"
 		case v.ready:
@@ -307,7 +328,7 @@ func (o *orchRun) running() []string {
 	var ids []string
 	jr.mu.Lock()
 	for _, s := range jr.job.Subs {
-		if s.State == SubQueued || s.State == SubRunning {
+		if s.State.pending() || s.State == SubRunning {
 			ids = append(ids, s.ID)
 		}
 	}
@@ -367,7 +388,7 @@ func (jr *jobRun) subItemLocked(i int) waitItem {
 			parts = append(parts, "waiting for the person: "+w)
 		}
 	}
-	it.ended = s.State != SubQueued && s.State != SubRunning
+	it.ended = !s.State.pending() && s.State != SubRunning
 	if it.ended {
 		it.summary = s.Summary
 	}

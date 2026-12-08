@@ -84,8 +84,8 @@ const (
 	AskPerson
 )
 
-// lifts reports whether mode m lifts an ask of class c.
-func (m Mode) lifts(c AskClass) bool {
+// Lifts reports whether mode m lifts an ask of class c.
+func (m Mode) Lifts(c AskClass) bool {
 	switch m {
 	case ModeFull:
 		return true
@@ -123,7 +123,7 @@ func (e *Engine) Settle(v Verdict, in Input, g Grant) Verdict {
 	}
 	var rest, lifted []string
 	for _, r := range v.Asks {
-		if in.Mode.lifts(v.AskClasses[r]) {
+		if in.Mode.Lifts(v.AskClasses[r]) {
 			lifted = append(lifted, r)
 		} else {
 			rest = append(rest, r)

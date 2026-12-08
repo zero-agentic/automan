@@ -13,30 +13,22 @@ import (
 // rightPanel is the phone's thread with Automan and the agents, beside
 // the phone: its head, the other phones' tasks, the thread under the
 // sheets the head opens, what waits for the person, and the composer.
+// All phones has none: the wall takes the room (wall.go).
 func (a *app) rightPanel(c *mg.Context) {
 	p := pal(c)
 	d := a.device(a.sel)
-	if a.sel == allPhones {
-		d = nil
+	if d == nil {
+		return
 	}
-	var th thread
-	if d != nil {
-		th = a.threadOf(d.Info.ID)
-	}
+	th := a.threadOf(d.Info.ID)
 	mg.Column(c).Width(rightPanelWidth).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Background(p.wing).
 		Label(locales.NeedsAndTasksLabel()).Children(func() {
-		a.panelHead(c, d, th)
-		if d == nil {
-			a.phoneRows(c)
-		} else {
-			a.othersStrip(c, d.Info.ID)
-			a.threadPane(c, *d, th)
-		}
-		a.dock(c, d, th)
-		a.composer(c, d, th)
-		if d != nil {
-			a.sheet(c, *d)
-		}
+		a.panelHead(c, *d, th)
+		a.othersStrip(c, d.Info.ID)
+		a.threadPane(c, *d, th)
+		a.dock(c, *d)
+		a.composer(c, *d, th)
+		a.sheet(c, *d)
 	})
 }
 

@@ -175,6 +175,22 @@ CREATE TABLE IF NOT EXISTS traffic_routes (
 	port      INTEGER NOT NULL DEFAULT 0,
 	routed_at INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS device_groups (
+	id      TEXT PRIMARY KEY,
+	name    TEXT NOT NULL UNIQUE,
+	created INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS device_group_members (
+	group_id  TEXT NOT NULL,
+	device_id TEXT NOT NULL,
+	PRIMARY KEY (group_id, device_id)
+);
+CREATE TABLE IF NOT EXISTS device_tags (
+	device_id TEXT NOT NULL,
+	tag       TEXT NOT NULL,
+	PRIMARY KEY (device_id, tag)
+);
 `
 
 // Store is the history database and its media and recordings folders.

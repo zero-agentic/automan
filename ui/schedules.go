@@ -15,8 +15,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -24,8 +24,9 @@ import (
 
 // Scheduled tasks for Ask Automan (internal/schedule): a task the person sets
 // to run on a phone at set times, once or again and again, optionally
-// telling them only when a condition holds. They run while Automan runs on
-// this computer; a time missed while it was not running is reported, not
+// telling them only when a condition holds; or a template, whose runs
+// start it as a job on some phones or a group with nobody watching. They
+// run while Automan runs on this computer; a time missed while it was not running is reported, not
 // run late (docs/notes/schedules.md). The right panel's Schedules sheet
 // lists a phone's, the composer's clock makes one, and a dialog edits one,
 // with its next times and last runs.
@@ -33,6 +34,7 @@ import (
 // schedPilot is the Pilot that runs scheduled tasks (operator.Runner).
 type schedPilot interface {
 	StartScheduled(cfg operator.Config, req operator.Request, s operator.Scheduled) (string, error)
+	WaitJob(ctx context.Context, id string) (operator.Job, error)
 }
 
 // schedState is the scheduled tasks': the scheduler, the schedules as the
@@ -55,6 +57,13 @@ type schedState struct {
 	zone     string
 	paused   bool
 	mode     policy.Mode // the mode its runs have, kept as it was saved
+	// template is the template a template's schedule starts, target its
+	// phones; wait is how many minutes a row that needs the person waits,
+	// and notify tells them of it.
+	template string
+	target   schedule.Target
+	wait     int
+	notify   bool
 	err      string
 	gen      int
 	// draft is the key of the box's draft whose time the dialog sets, for
@@ -119,6 +128,9 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	if !on {
 		return schedule.SkipOff
 	}
+	if s.Template != "" {
+		return h.checkTarget(s.Target)
+	}
 	var d *gateway.DeviceView
 	devs := a.api.Devices()
 	for i := range devs {
@@ -144,6 +156,28 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	return ""
 }
 
+// checkTarget says whether a template's phones are there: a group that
+// still is, or a phone of those listed. Busy phones take their rows later.
+func (h schedHost) checkTarget(t schedule.Target) string {
+	a := h.a
+	if t.Group != "" {
+		g, ok := a.api.(grouper)
+		if !ok {
+			return schedule.SkipNoPhone
+		}
+		if _, err := g.ResolveGroup(t.Group); err != nil {
+			return schedule.SkipNoPhone
+		}
+		return ""
+	}
+	for _, d := range a.api.Devices() {
+		if slices.Contains(t.Phones, d.Info.ID) {
+			return ""
+		}
+	}
+	return schedule.SkipNoPhone
+}
+
 // schedPoll is how often a scheduled task's run is looked at.
 var schedPoll = 500 * time.Millisecond
 
@@ -153,6 +187,9 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	if !a.onMain(ctx, func() { cfg = a.pilotConfig() }) {
 		r.End = string(runtime.Stopped)
 		return r
+	}
+	if s.Template != "" {
+		return h.runTemplate(ctx, cfg, s, r)
 	}
 	loc, _ := s.Location(time.Local)
 	ps := operator.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
@@ -170,12 +207,11 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		case errors.Is(err, operator.ErrNoModel):
 			r.End = string(runtime.NoKey)
 		default:
-			r.End, r.Summary = string(runtime.Error), err.Error()
+			r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
 		}
 		return r
 	}
 	r.Conv = id
-	denied := map[string]bool{}
 	t := time.NewTicker(schedPoll)
 	defer t.Stop()
 	for {
@@ -190,9 +226,6 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 			r.Steps, r.Cost, r.Tokens, r.Priced = st.Steps, st.Cost, st.Tokens, st.Priced
 			return r
 		}
-		if !r.Manual {
-			h.denyPayments(s.Device, denied)
-		}
 		select {
 		case <-ctx.Done():
 			a.opt.Pilot.Stop(s.Device)
@@ -203,20 +236,120 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	}
 }
 
-// denyPayments denies at once what a payment rule asks of a scheduled task
-// nobody watches: it never pays (docs/notes/schedules.md). Other approvals
-// wait for the person, as always, and no answer is a denial.
-func (h schedHost) denyPayments(device string, denied map[string]bool) {
+// runTemplate starts the template as a job on the schedule's phones, with
+// nobody watching unless the person pressed Run now. It returns once the
+// job started; watchJob reports its end.
+func (h schedHost) runTemplate(ctx context.Context, cfg operator.Config, s schedule.Schedule, r schedule.Run) schedule.Run {
 	a := h.a
-	for _, n := range a.api.Needs() {
-		if n.DeviceID != device || n.Kind != gateway.NeedApproval || n.Agent != mcp.BuiltinName || denied[n.ID] || !schedule.IsPayment(n.Rule) {
-			continue
+	tp, ok := a.opt.Pilot.Templates().Get(s.Template)
+	if !ok {
+		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoTemplate)
+		return r
+	}
+	spec := templateSpec(tp.Spec, s, r.Manual)
+	id, err := a.opt.Pilot.StartJob(cfg, spec)
+	if err != nil {
+		r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
+		if errors.Is(err, operator.ErrNoModel) {
+			r.End = string(runtime.NoKey)
 		}
-		denied[n.ID] = true
-		if err := a.api.Decide(n.ID, gateway.Deny, locales.SchedPaymentDenied()); err != nil {
-			log.Printf("automan: scheduled task: deny %s: %v", n.ID, err)
+		return r
+	}
+	r.Job, r.End = id, schedule.Running
+	go h.watchJob(s, r)
+	return r
+}
+
+// errText is why a run did not start, in the app's words, for its summary.
+func (h schedHost) errText(ctx context.Context, err error) string {
+	ch := make(chan string, 1)
+	if h.a.onMain(ctx, func() { ch <- h.a.errorText(err) }) {
+		return <-ch
+	}
+	return err.Error()
+}
+
+// templateSpec is the job a template's schedule starts: the template on
+// the schedule's phones, unattended when the schedule, not the person,
+// starts it.
+func templateSpec(spec operator.JobSpec, s schedule.Schedule, manual bool) operator.JobSpec {
+	spec.Target = operator.Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group}
+	spec.Unattended = nil
+	if !manual {
+		spec.Unattended = &operator.Unattended{Wait: time.Duration(s.Wait) * time.Minute, Notify: s.Notify}
+	}
+	return spec
+}
+
+// watchJob waits for a template run's job to end and records how it went;
+// meanwhile, when the schedule says so, it tells the person of each row
+// that waits for them.
+func (h schedHost) watchJob(s schedule.Schedule, r schedule.Run) {
+	a := h.a
+	sp := a.opt.Pilot.(schedPilot)
+	ended := make(chan operator.Job, 1)
+	go func() {
+		if j, err := sp.WaitJob(a.ctx, r.Job); err == nil {
+			ended <- j
+		}
+		close(ended)
+	}()
+	told := map[int]bool{}
+	t := time.NewTicker(schedPoll)
+	defer t.Stop()
+	for {
+		select {
+		case j, ok := <-ended:
+			if !ok {
+				return // Automan quits: the store marks the run interrupted
+			}
+			a.sched.sc.Ended(h, s.ID, jobRun(r, j))
+			return
+		case <-t.C:
+			if !s.Notify || r.Manual {
+				continue
+			}
+			j, ok := a.opt.Pilot.Job(r.Job)
+			if !ok {
+				continue
+			}
+			for _, sub := range j.Subs {
+				if sub.State == operator.SubHeld && sub.Held != nil && !told[sub.Row*1000+sub.Attempt] {
+					told[sub.Row*1000+sub.Attempt] = true
+					a.post(func() { a.notifyHeld(s, j, sub) })
+				}
+			}
 		}
 	}
+}
+
+// jobRun is the run as its job ended: how, how many rows were done, and
+// what it cost.
+func jobRun(r schedule.Run, j operator.Job) schedule.Run {
+	switch j.State {
+	case operator.JobDone:
+		r.End = string(runtime.Done)
+	case operator.JobFailed:
+		r.End = string(runtime.Failed)
+	case operator.JobStopped:
+		r.End = string(runtime.Stopped)
+	default:
+		r.End, r.Reason = string(runtime.Error), schedule.Interrupted
+	}
+	done, rows := 0, map[int]bool{}
+	for _, sub := range j.Subs {
+		rows[sub.Row] = true
+		if sub.State == operator.SubDone || sub.State == operator.SubReview {
+			done++
+		}
+		r.Steps += int(sub.Steps)
+		r.Tokens += sub.Tokens
+		r.Cost += sub.Cost
+	}
+	r.Priced = r.Cost > 0
+	r.Summary = locales.SchedRowsDone(done, len(rows))
+	r.Ended = j.Ended
+	return r
 }
 
 func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
@@ -226,27 +359,49 @@ func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
 }
 
 // notifySchedule tells the person how a scheduled task went: a system
-// notification, which opens the run's conversation, or a toast while
-// Automan's window is in front.
+// notification, which opens the run's conversation or its job, or a toast
+// while Automan's window is in front.
 func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 	title, detail := a.runText(s, r)
-	head := locales.SchedNotifyTitle(clipTask(s.Task))
-	if a.focused || a.main == nil || !mygo.NotificationsSupported() {
-		a.toasts = append(a.toasts, head+" · "+title)
-		return
-	}
 	body := title
 	if detail != "" {
 		body = detail
 	}
-	nt := mygo.NewNotification(mygo.NotificationOptions{ID: fmt.Sprintf("schedule-%s-%d", s.ID, r.Due.Unix()),
-		Group: "schedules", Title: head, Subtitle: a.phoneName(s.Device), Body: body})
-	nt.OnClick(func() {
-		if r.Conv != "" && a.device(s.Device) != nil {
+	a.desktopNotify(fmt.Sprintf("schedule-%s-%d", s.ID, r.Due.Unix()), locales.SchedNotifyTitle(a.schedName(s)), a.schedWhere(s), title, body, func() {
+		switch {
+		case r.Job != "":
+			a.showJob(r.Job)
+		case r.Conv != "" && a.device(s.Device) != nil:
 			a.openRun(s.Device, r.Conv)
-		} else {
+		default:
 			a.openSchedule(s.ID)
 		}
+	})
+}
+
+// notifyHeld tells the person that a row of a template's run waits for
+// them, the same way, and opens the job.
+func (a *app) notifyHeld(s schedule.Schedule, j operator.Job, sub operator.SubTask) {
+	what := sub.Held.Rule
+	if sub.Held.Title != "" {
+		what = sub.Held.Title
+	}
+	line := locales.SchedHeldRow(sub.Row, what)
+	a.desktopNotify(fmt.Sprintf("held-%s-%d-%d", j.ID, sub.Row, sub.Attempt), locales.SchedHeldTitle(a.schedName(s)), a.phoneName(sub.Device), line, line,
+		func() { a.showJob(j.ID) })
+}
+
+// desktopNotify is a system notification that click follows, or a toast of head
+// and toast while Automan's window is in front.
+func (a *app) desktopNotify(id, head, subtitle, toast, body string, click func()) {
+	if a.focused || a.main == nil || !mygo.NotificationsSupported() {
+		a.toasts = append(a.toasts, head+" · "+toast)
+		return
+	}
+	nt := mygo.NewNotification(mygo.NotificationOptions{ID: id, Group: "schedules", Title: head, Subtitle: subtitle, Body: body})
+	nt.OnClick(func() {
+		a.sched.open = false
+		click()
 		a.showMain()
 		nt.Close()
 	})
@@ -255,6 +410,43 @@ func (a *app) notifySchedule(s schedule.Schedule, r schedule.Run) {
 			log.Printf("automan: notification: %v", err)
 		}
 	}()
+}
+
+// showJob opens a job's page.
+func (a *app) showJob(id string) {
+	a.page = pageTasks
+	a.openJob(id)
+	a.jobs.read = time.Time{}
+}
+
+// schedName is what a schedule runs: its task, or its template's name.
+func (a *app) schedName(s schedule.Schedule) string {
+	if s.Template == "" {
+		return clipTask(s.Task)
+	}
+	if a.opt.Pilot != nil && a.opt.Pilot.Templates() != nil {
+		if tp, ok := a.opt.Pilot.Templates().Get(s.Template); ok {
+			return clipTask(tp.Name)
+		}
+	}
+	return locales.SchedNoTemplate()
+}
+
+// schedWhere is where a schedule runs: its phone, its group, or how many
+// phones.
+func (a *app) schedWhere(s schedule.Schedule) string {
+	switch {
+	case s.Template == "":
+		return a.phoneName(s.Device)
+	case s.Target.Group != "":
+		if g, ok := a.groupNamed(s.Target.Group); ok {
+			return g.Name
+		}
+		return locales.SchedNoGroup()
+	case len(s.Target.Phones) == 1:
+		return a.phoneName(s.Target.Phones[0])
+	}
+	return locales.WallPhones(len(s.Target.Phones))
 }
 
 // clipTask is a task short enough for a title.
@@ -276,7 +468,7 @@ func (a *app) phoneName(id string) string {
 // runText is how a run went, in the language shown: a title and, when
 // there is more to say, what.
 func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string) {
-	phone := a.phoneName(s.Device)
+	phone := a.schedWhere(s)
 	switch {
 	case r.End == schedule.Running:
 		return locales.AskWorking(), ""
@@ -314,11 +506,20 @@ func (a *app) runText(s schedule.Schedule, r schedule.Run) (title, detail string
 func (a *app) schedulesOf(device string) []schedule.Schedule {
 	var list []schedule.Schedule
 	for _, s := range a.sched.list {
-		if s.Device == device {
+		if s.Device == device || a.targets(s.Target, device) {
 			list = append(list, s)
 		}
 	}
 	return list
+}
+
+// targets reports whether a template's schedule runs on the phone.
+func (a *app) targets(t schedule.Target, device string) bool {
+	if t.Group != "" {
+		g, ok := a.groupNamed(t.Group)
+		return ok && slices.Contains(g.Members, device)
+	}
+	return slices.Contains(t.Phones, device)
 }
 
 // schedulesSheet lists a phone's schedules, over its thread.
@@ -336,7 +537,7 @@ func (a *app) schedulesSheet(c *mg.Context, d gateway.DeviceView) {
 func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 	p := pal(c)
 	row := mg.ButtonBase(c).Padding(sp2, 10).Radius(10).Border(1, p.line).Background(p.card).Gap(10).
-		AlignItems(mg.Start).Justify(mg.Start).Label(locales.SchedOpen(clipTask(s.Task)))
+		AlignItems(mg.Start).Justify(mg.Start).Label(locales.SchedOpen(a.schedName(s)))
 	if row.Hovered() {
 		row.Background(p.bg3)
 	}
@@ -356,10 +557,10 @@ func (a *app) schedRow(c *mg.Context, s schedule.Schedule) {
 			}
 		})
 		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, clipTask(s.Task)).FontSize(fsSmall).SingleLine()
+			mg.Text(c, a.schedName(s)).FontSize(fsSmall).SingleLine()
 			parts := []string{a.nextText(s)}
-			if a.sel == allPhones || a.device(a.sel) == nil {
-				parts = append([]string{a.phoneName(s.Device)}, parts...)
+			if s.Template != "" || a.sel == allPhones || a.device(a.sel) == nil {
+				parts = append([]string{a.schedWhere(s)}, parts...)
 			}
 			switch {
 			case running:
@@ -392,16 +593,27 @@ func (a *app) nextText(s schedule.Schedule) string {
 
 // newSchedule opens the dialog for a new schedule on a phone, with a task.
 func (a *app) newSchedule(device, task string) {
-	if a.device(device) == nil {
-		if d, ok := a.askPhone(); ok {
-			device = d.Info.ID
-		}
+	if a.device(device) == nil && len(a.devices) > 0 {
+		device = a.devices[0].Info.ID
 	}
 	st := &a.sched
 	*st = schedState{sc: st.sc, list: st.list, gen: st.gen + 1, open: true,
 		task: task, device: device, repeat: schedule.Daily, times: "08:00", every: 4,
 		date: time.Now().AddDate(0, 0, 1).Format(time.DateOnly)}
 }
+
+// newTemplateSchedule opens the dialog for a new schedule of a template, on
+// its phones.
+func (a *app) newTemplateSchedule(tp operator.Template) {
+	a.newSchedule("", "")
+	st := &a.sched
+	st.device, st.template, st.wait, st.notify = "", tp.ID, defaultWait, true
+	st.target = schedule.Target{Phones: slices.Clone(tp.Spec.Target.Phones), Group: tp.Spec.Target.Group}
+}
+
+// defaultWait is how many minutes a held row waits for the person, as a
+// new template schedule has it.
+const defaultWait = 30
 
 // scheduleDraft opens the dialog on when the box's task runs: the time it
 // has, or a new one.
@@ -474,14 +686,15 @@ func (a *app) openSchedule(id string) {
 	st := &a.sched
 	*st = schedState{sc: st.sc, list: st.list, gen: st.gen + 1, open: true, id: s.ID,
 		task: s.Task, device: s.Device, repeat: s.Repeat, date: s.Date, times: strings.Join(s.Times, ", "),
-		days: slices.Clone(s.Days), every: s.Every, cond: s.Condition, cooldown: s.Cooldown, zone: s.Zone, paused: s.Paused, mode: s.Mode}
+		days: slices.Clone(s.Days), every: s.Every, cond: s.Condition, cooldown: s.Cooldown, zone: s.Zone, paused: s.Paused, mode: s.Mode,
+		template: s.Template, target: s.Target, wait: s.Wait, notify: s.Notify}
 	if st.every == 0 {
 		st.every = 4
 	}
 	if st.date == "" {
 		st.date = time.Now().AddDate(0, 0, 1).Format(time.DateOnly)
 	}
-	if a.device(s.Device) != nil && a.sel != allPhones {
+	if s.Template == "" && a.device(s.Device) != nil && a.sel != allPhones {
 		a.selectPhone(s.Device)
 	}
 }
@@ -489,9 +702,14 @@ func (a *app) openSchedule(id string) {
 // schedDraft is the schedule as the dialog has it.
 func (a *app) schedDraft() schedule.Schedule {
 	st := &a.sched
-	return schedule.Schedule{ID: st.id, Task: st.task, Device: st.device, Repeat: st.repeat, Date: strings.TrimSpace(st.date),
+	s := schedule.Schedule{ID: st.id, Task: st.task, Device: st.device, Repeat: st.repeat, Date: strings.TrimSpace(st.date),
 		Times: []string{st.times}, Days: st.days, Every: st.every, Zone: st.zone, Condition: st.cond,
-		Cooldown: st.cooldown, Paused: st.paused, Mode: st.mode}.Normalize()
+		Cooldown: st.cooldown, Paused: st.paused, Mode: st.mode}
+	if st.template != "" {
+		s.Task, s.Device, s.Condition, s.Cooldown = "", "", "", 0
+		s.Template, s.Target, s.Wait, s.Notify = st.template, st.target, st.wait, st.notify
+	}
+	return s.Normalize()
 }
 
 // schedErr says why a schedule cannot be saved.
@@ -517,8 +735,10 @@ func schedErr(err error) string {
 		return locales.SchedErrZone()
 	case errors.Is(err, schedule.ErrRunning):
 		return locales.SchedErrRunning()
-	case errors.Is(err, schedule.ErrNoPhone):
+	case errors.Is(err, schedule.ErrNoPhone), errors.Is(err, schedule.ErrNoTarget):
 		return locales.SchedErrNoPhone()
+	case errors.Is(err, schedule.ErrWait):
+		return locales.SchedErrWait(schedule.MaxWait)
 	}
 	return locales.SchedErrOther(err.Error())
 }
@@ -590,7 +810,10 @@ func (a *app) schedDialog(c *mg.Context) {
 		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
 		mg.Scroll(c).Width(520).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
 			// For the box's task, the box has the words and the phone.
-			if st.draft == "" {
+			switch {
+			case st.template != "":
+				a.schedTemplateFields(c, key)
+			case st.draft == "":
 				field(c, locales.SchedTask(), func() {
 					mg.TextArea(key("task"), &st.task).Label(locales.SchedTask()).
 						Placeholder(locales.AskPlaceholder(a.phoneName(st.device))).Lines(2, 5).AutoFocus()
@@ -612,28 +835,10 @@ func (a *app) schedDialog(c *mg.Context) {
 				}
 			})
 			a.schedWhenFields(c, key)
-			field(c, locales.SchedCondition(), func() {
-				mg.TextInput(key("cond"), &st.cond).Label(locales.SchedCondition()).Placeholder(locales.SchedConditionHint())
-				mg.Text(c, locales.SchedConditionDesc()).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3)
-			})
-			if strings.TrimSpace(st.cond) != "" {
-				field(c, locales.SchedCooldown(), func() {
-					labels := make([]string, len(schedCooldowns))
-					for i, m := range schedCooldowns {
-						labels[i] = cooldownLabel(m)
-					}
-					cur := cooldownLabel(st.cooldown)
-					if !slices.Contains(schedCooldowns, st.cooldown) {
-						labels = append(labels, cur)
-					}
-					if mg.Select(key("cooldown"), &cur, labels).Label(locales.SchedCooldown()).Changed() {
-						for i, l := range labels {
-							if i < len(schedCooldowns) && l == cur {
-								st.cooldown = schedCooldowns[i]
-							}
-						}
-					}
-				})
+			if st.template != "" {
+				a.schedNeedsYou(c, key)
+			} else {
+				a.schedCondition(c, key)
 			}
 			field(c, locales.SchedZone(), func() {
 				mg.TextInput(key("zone"), &st.zone).Label(locales.SchedZone()).Placeholder(localZoneName()).MaxWidth(260)
@@ -651,6 +856,171 @@ func (a *app) schedDialog(c *mg.Context) {
 	})
 }
 
+// schedCondition is when a task's schedule tells the person: its condition,
+// and how often.
+func (a *app) schedCondition(c *mg.Context, key func(string) *mg.Context) {
+	st := &a.sched
+	p := pal(c)
+	field(c, locales.SchedCondition(), func() {
+		mg.TextInput(key("cond"), &st.cond).Label(locales.SchedCondition()).Placeholder(locales.SchedConditionHint())
+		mg.Text(c, locales.SchedConditionDesc()).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3)
+	})
+	if strings.TrimSpace(st.cond) != "" {
+		field(c, locales.SchedCooldown(), func() {
+			labels := make([]string, len(schedCooldowns))
+			for i, m := range schedCooldowns {
+				labels[i] = cooldownLabel(m)
+			}
+			cur := cooldownLabel(st.cooldown)
+			if !slices.Contains(schedCooldowns, st.cooldown) {
+				labels = append(labels, cur)
+			}
+			if mg.Select(key("cooldown"), &cur, labels).Label(locales.SchedCooldown()).Changed() {
+				for i, l := range labels {
+					if i < len(schedCooldowns) && l == cur {
+						st.cooldown = schedCooldowns[i]
+					}
+				}
+			}
+		})
+	}
+}
+
+// schedTemplateFields are a template's schedule's: the template, and the
+// phones or the group it runs on.
+func (a *app) schedTemplateFields(c *mg.Context, key func(string) *mg.Context) {
+	st := &a.sched
+	list := a.opt.Pilot.Templates().List()
+	names, ids := []string{}, []string{}
+	for _, tp := range list {
+		names, ids = append(names, tp.Name), append(ids, tp.ID)
+	}
+	if !slices.Contains(ids, st.template) {
+		names, ids = append(names, locales.SchedNoTemplate()), append(ids, st.template)
+	}
+	field(c, locales.SchedTemplate(), func() {
+		cur := names[slices.Index(ids, st.template)]
+		if mg.Select(key("template"), &cur, names).Label(locales.SchedTemplate()).Changed() {
+			st.template = ids[slices.Index(names, cur)]
+		}
+		if !a.schedulable(st.template) {
+			redText(c, locales.JobsErrNotSchedulable())
+		}
+	})
+	// The phones: a group, every phone, or one phone; and what the
+	// schedule has, as it is.
+	type option struct {
+		label string
+		t     schedule.Target
+	}
+	var opts []option
+	for _, g := range a.groups() {
+		opts = append(opts, option{locales.SendGroup(g.Name, len(g.Members)), schedule.Target{Group: g.ID}})
+	}
+	var all []string
+	for _, d := range a.devices {
+		all = append(all, d.Info.ID)
+	}
+	if len(all) > 1 {
+		opts = append(opts, option{locales.SchedAllPhones(len(all)), schedule.Target{Phones: all}})
+	}
+	for _, d := range a.devices {
+		opts = append(opts, option{d.Info.Name, schedule.Target{Phones: []string{d.Info.ID}}})
+	}
+	same := func(x, y schedule.Target) bool {
+		return x.Group == y.Group && slices.Equal(slices.Sorted(slices.Values(x.Phones)), slices.Sorted(slices.Values(y.Phones)))
+	}
+	i := slices.IndexFunc(opts, func(o option) bool { return same(o.t, st.target) })
+	if i < 0 && !st.target.IsZero() {
+		opts = append(opts, option{a.schedWhere(schedule.Schedule{Template: "-", Target: st.target}), st.target})
+		i = len(opts) - 1
+	}
+	labels := make([]string, len(opts))
+	for j, o := range opts {
+		labels[j] = o.label
+	}
+	labels = uniqueLabels(labels)
+	field(c, locales.SendTarget(), func() {
+		cur := ""
+		if i >= 0 {
+			cur = labels[i]
+		}
+		if mg.Select(key("target"), &cur, labels).Label(locales.SendTarget()).Placeholder(locales.SendTarget()).Changed() {
+			st.target = opts[slices.Index(labels, cur)].t
+		}
+	})
+}
+
+// schedulable reports whether a schedule can start the template: it
+// installs nothing and types no secret, which needs the person.
+func (a *app) schedulable(id string) bool {
+	tp, ok := a.opt.Pilot.Templates().Get(id)
+	if !ok {
+		return true
+	}
+	var secrets []string
+	if tp.Spec.Source.Kind == operator.SourceDataset {
+		a.readDatasets()
+		for _, d := range a.ds.list {
+			if d.ID != tp.Spec.Source.Dataset {
+				continue
+			}
+			for _, col := range d.Columns {
+				if col.Kind == dataset.KindSecret {
+					secrets = append(secrets, col.Name)
+				}
+			}
+		}
+	}
+	return !tp.Spec.NeedsGrant(secrets)
+}
+
+// waitChoices are the minutes a held row waits for the person.
+var waitChoices = []int{5, 15, 30, 60, 120, 240, 480}
+
+// schedNeedsYou is what a template's run does when a row needs the person:
+// how long it waits for them, and whether they are told.
+func (a *app) schedNeedsYou(c *mg.Context, key func(string) *mg.Context) {
+	st := &a.sched
+	field(c, locales.SchedNeedsYou(), func() {
+		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
+			choices := slices.Clone(waitChoices)
+			if st.wait == 0 {
+				st.wait = defaultWait
+			}
+			if !slices.Contains(choices, st.wait) {
+				choices = append(choices, st.wait)
+				slices.Sort(choices)
+			}
+			labels := make([]string, len(choices))
+			for i, m := range choices {
+				labels[i] = locales.SchedWait(m)
+			}
+			cur := locales.SchedWait(st.wait)
+			if mg.Select(key("wait"), &cur, labels).Label(locales.SchedNeedsYou()).MinWidth(200).Changed() {
+				st.wait = choices[slices.Index(labels, cur)]
+			}
+			mg.Checkbox(key("notify"), &st.notify, locales.SchedNotify())
+		})
+	})
+}
+
+// uniqueLabels are a menu's labels with a number after each one another
+// label before it has, as two phones may have one name and the menu tells
+// its options by their label.
+func uniqueLabels(labels []string) []string {
+	out := make([]string, len(labels))
+	seen := map[string]int{}
+	for i, l := range labels {
+		seen[l]++
+		out[i] = l
+		for n := seen[l]; slices.Contains(out[:i], out[i]); n++ {
+			out[i] = fmt.Sprintf("%s (%d)", l, n)
+		}
+	}
+	return out
+}
+
 // schedPhoneField chooses the phone the schedule runs on.
 func (a *app) schedPhoneField(c *mg.Context) {
 	st := &a.sched
@@ -665,6 +1035,7 @@ func (a *app) schedPhoneField(c *mg.Context) {
 	if len(ids) < 2 {
 		return
 	}
+	labels = uniqueLabels(labels)
 	cur := ""
 	for i, id := range ids {
 		if id == st.device {
@@ -747,7 +1118,7 @@ func (a *app) schedPreview(c *mg.Context) {
 	p := pal(c)
 	s := a.schedDraft()
 	local := a.opt.Schedules.Local()
-	if s.Task == "" {
+	if s.Task == "" && s.Template == "" {
 		s.Task = "-" // the times show before the task is typed
 	}
 	field(c, locales.SchedNext(), func() {
@@ -798,7 +1169,7 @@ func (a *app) schedRuns(c *mg.Context) {
 				}
 			}
 			conv := a.runConv(s, r)
-			if conv == "" {
+			if conv == "" && r.Job == "" {
 				mg.Column(c).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.bg2).Children(func() { body(true) })
 				continue
 			}
@@ -808,7 +1179,12 @@ func (a *app) schedRuns(c *mg.Context) {
 				row.Background(p.bg3)
 			}
 			if row.Clicked() {
-				a.openRun(s.Device, conv)
+				if r.Job != "" {
+					a.sched.open = false
+					a.showJob(r.Job)
+				} else {
+					a.openRun(s.Device, conv)
+				}
 			}
 			row.Children(func() { body(false) })
 		}
@@ -862,12 +1238,12 @@ func (a *app) schedButtons(c *mg.Context) {
 					st.paused = !st.paused
 				}
 			}
-			if button(c, locales.SchedRunNow(), btnOpt{small: true}).Clicked() {
+			if button(c, locales.SchedRunNow(), btnOpt{small: true}).Disabled(st.template != "" && !a.schedulable(st.template)).Clicked() {
 				if err := st.sc.RunNow(st.id, time.Now(), schedHost{a}); err != nil {
 					st.err = schedErr(err)
 				} else {
 					st.open = false
-					if a.device(st.device) != nil {
+					if st.template == "" && a.device(st.device) != nil {
 						a.selectPhone(st.device)
 					}
 				}
@@ -883,8 +1259,9 @@ func (a *app) schedButtons(c *mg.Context) {
 			}
 			return
 		}
-		if button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-			if st.device == "" {
+		blocked := st.template != "" && !a.schedulable(st.template)
+		if button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(blocked).Clicked() {
+			if st.device == "" && st.template == "" {
 				st.err = schedErr(schedule.ErrNoPhone)
 				return
 			}

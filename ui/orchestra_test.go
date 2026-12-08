@@ -17,9 +17,10 @@ import (
 // serve: one done, one failed and one at work, with its log.
 func demoGoalJob(device string) operator.Job {
 	now := time.Now()
-	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: "Compare lunch prices", Phones: []string{device}},
-		Config: operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
-		Goal:   "Compare the lunch prices of the Dinely and Chatter apps", State: operator.JobRunning,
+	j := operator.Job{ID: "goal1", Spec: operator.JobSpec{Title: "Compare lunch prices", Dist: operator.DistPlan,
+		Instructions: []operator.Instruction{{Text: "Compare the lunch prices of the Dinely and Chatter apps"}}, Target: operator.Target{Phones: []string{device}}},
+		Config:  operator.Config{Provider: "anthropic", Model: "claude-sonnet-5-5"}.Normalize(),
+		State:   operator.JobRunning,
 		Created: now.Add(-9 * time.Minute), Started: now.Add(-8 * time.Minute)}
 	task := func(row int, name string, state operator.SubState) operator.SubTask {
 		return operator.SubTask{ID: name, Name: name, Row: row, Attempt: 1, Device: device, DeviceName: "Pixel 9", State: state,
@@ -192,7 +193,7 @@ func proposeBatch(t *testing.T, fp *fakePilot) operator.Job {
 		t.Fatal(err)
 	}
 	j := operator.Job{ID: "batch1", Parent: "goal1", State: operator.JobProposed, Created: time.Now(),
-		Spec:   operator.JobSpec{Title: "Check stores", Steps: []string{"Open {{Name}}"}, Dataset: info.ID, Phones: []string{fp.jobList[0].Spec.Phones[0]}, Install: &in},
+		Spec:   operator.JobSpec{Title: "Check stores", Dist: operator.DistRows, Instructions: []operator.Instruction{{Text: "Open {{Name}}"}}, Source: operator.Source{Kind: operator.SourceDataset, Dataset: info.ID}, Target: operator.Target{Phones: []string{fp.jobList[0].Spec.Target.Phones[0]}}, Install: &in},
 		Config: fp.jobList[0].Config, Columns: []string{"Name", "City"}, Rows: [][]string{{"North Gate", "Shanghai"}, {"Old Port", "Qingdao"}}}
 	j.NeedsGrant = true
 	fp.jobList = slices.Insert(fp.jobList, 0, j)
@@ -266,4 +267,29 @@ func TestProposedBatchPage(t *testing.T) {
 			t.Errorf("a proposed batch offers %q", no)
 		}
 	}
+}
+
+// A plan that waits shows its parts; Edit plan gives the runner the parts as
+// edited, and Run the plan confirms it.
+func TestPlanEditAndRun(t *testing.T) {
+	ta, fp, tt := newGoalApp(t)
+	device := ta.devices[0].Info.ID
+	fp.setJob("goal1", func(j *operator.Job) {
+		j.State, j.Subs = operator.JobProposed, nil
+		j.Proposal = &operator.Proposal{Tasks: []operator.ProposedTask{{Phones: []string{device}, Instruction: "Read the Dinely menu"}}}
+	})
+	f := fp
+	ta.opt.Pilot = f
+	refreshJobs(ta, tt)
+	if !hasText(tt, "Read the Dinely menu") {
+		t.Fatalf("no plan: %q", tt.Texts())
+	}
+	press(t, tt, locales.JobsEditPlan())
+	typeIn(t, tt, locales.JobsPlanPart(1), "Read the Chatter menu")
+	press(t, tt, locales.JobsSavePlan())
+	waitCalls(t, ta, f, "proposal goal1 ["+device+"]:Read the Chatter menu")
+	ta.waitFor(t, "the plan to be saved", func() bool { return ta.jobs.planEd.job == "" })
+	tt.Frame()
+	press(t, tt, locales.JobsRunPlan())
+	waitCalls(t, ta, f, "proposal goal1 ["+device+"]:Read the Chatter menu,confirm goal1")
 }

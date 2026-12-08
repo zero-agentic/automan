@@ -133,6 +133,36 @@ func withLifted(text string, v policy.Verdict) string {
 	return text + "\n" + liftedLine(v)
 }
 
+// unwatchedPayment is the payment rule that still asks about an action of
+// an unattended session (AgentInfo.Unattended) once its mode settled v, ""
+// when none does. Nobody would answer, so such an ask is denied at once,
+// with no card; only Full access lifts it, and then the payment runs.
+func unwatchedPayment(l *lease, v policy.Verdict) string {
+	if !l.session.agent.Unattended {
+		return ""
+	}
+	for _, r := range v.Asks {
+		if v.AskClasses[r] == policy.AskPayment {
+			return r
+		}
+	}
+	return ""
+}
+
+// unwatchedRefusal is the result of an action unwatchedPayment denied.
+func unwatchedRefusal(rule string) *Result {
+	return &Result{Status: StatusDenied, Rule: rule, Message: fmt.Sprintf(
+		"Nobody watches this run, so Automan denied this step at once: “%s” asks the person, and only Full access lets a payment run without them. "+
+			"Nothing was done. Do not pay; finish without this step and say in your summary that it needs the person.", rule)}
+}
+
+// unwatchedLine is the second line of the step unwatchedPayment denied:
+// "Nobody watches: “Payments” denied". The client reads it back by its
+// pattern (internal/gwtext).
+func unwatchedLine(rule string) string {
+	return fmt.Sprintf("Nobody watches: “%s” denied", rule)
+}
+
 // modeStepText is the step of a mode change: "Changed the mode to Auto".
 func modeStepText(m policy.Mode) string { return "Changed the mode to " + m.Name() }
 

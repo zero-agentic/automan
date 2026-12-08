@@ -244,7 +244,7 @@ function makeCard(n) {
   const node = el("div", "card");
   const head = el("div", "head");
   const meta = el("div", "meta");
-  meta.append(el("span", "", [n.agent, n.phone, n.app].filter(Boolean).join(" · ")));
+  meta.append(el("span", "", [n.task, n.row, n.agent, n.phone, n.app].filter(Boolean).join(" · ")));
   c.left = el("span", "left");
   meta.append(c.left);
   head.append(meta, el("h3", "", n.title));
@@ -373,7 +373,8 @@ function tick() {
   for (const c of cards.values()) {
     if (c.final) continue;
     const s = Math.max(0, Math.ceil((c.need.deadline - now) / 1000));
-    c.left.textContent = T.left.replace("{seconds}", s);
+    // A held row waits minutes, an approval seconds.
+    c.left.textContent = s > 120 ? T.leftMinutes.replace("{minutes}", Math.ceil(s / 60)) : T.left.replace("{seconds}", s);
     c.left.classList.toggle("soon", s <= 10);
     for (const d of ["allow", "deny"]) {
       const ch = c.ch[d];

@@ -3,6 +3,7 @@ package ui
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,11 +13,8 @@ import (
 
 	"github.com/zero-agentic/automan/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
-	"github.com/zero-agentic/automan/ui/fakeapi"
 )
 
 // schedFakePilot is fakePilot with scheduled tasks.
@@ -24,6 +22,20 @@ type schedFakePilot struct {
 	*fakePilot
 	smu       sync.Mutex
 	scheduled []operator.Scheduled
+}
+
+// WaitJob waits for the job to end, as the runner does.
+func (f *schedFakePilot) WaitJob(ctx context.Context, id string) (operator.Job, error) {
+	for {
+		if j, ok := f.Job(id); ok && !j.State.Live() {
+			return j, nil
+		}
+		select {
+		case <-ctx.Done():
+			return operator.Job{}, ctx.Err()
+		case <-time.After(5 * time.Millisecond):
+		}
+	}
 }
 
 func (f *schedFakePilot) StartScheduled(cfg operator.Config, req operator.Request, s operator.Scheduled) (string, error) {
@@ -255,48 +267,121 @@ func TestScheduleRun(t *testing.T) {
 	}
 }
 
-// payAPI is the fake with one approval Automan's own agent asks for.
-type payAPI struct {
-	*fakeapi.API
-	mu      sync.Mutex
-	needs   []gateway.NeedView
-	decided map[string]string
-}
-
-func (p *payAPI) Needs() []gateway.NeedView {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	var out []gateway.NeedView
-	for _, n := range p.needs {
-		if _, ok := p.decided[n.ID]; !ok {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
-func (p *payAPI) Decide(id string, d gateway.Decision, note string) error {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	p.decided[id] = string(d) + ":" + note
-	return nil
-}
-
-// A run nobody watches never pays: a payment approval is denied at once,
-// others wait for the person.
-func TestSchedulePayment(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	pa := &payAPI{API: ta.api, decided: map[string]string{}, needs: []gateway.NeedView{
-		{ID: "pay", Kind: gateway.NeedApproval, Agent: mcp.BuiltinName, DeviceID: "p1", Rule: "Payments"},
-		{ID: "send", Kind: gateway.NeedApproval, Agent: mcp.BuiltinName, DeviceID: "p1", Rule: "Send messages"},
-		{ID: "other", Kind: gateway.NeedApproval, Agent: "Claude Code", DeviceID: "p1", Rule: "Payments"},
-	}}
-	ta.app.api = pa
+// A template's schedule starts the template as a job on its phones with
+// nobody watching, returns as it started, tells the person of a row that
+// waits for them, and records the run when the job ends.
+func TestScheduleTemplate(t *testing.T) {
+	ta, sp, _, id := newSchedApp(t)
 	h := schedHost{ta.app}
-	denied := map[string]bool{}
-	h.denyPayments("p1", denied)
-	h.denyPayments("p1", denied)
-	if len(pa.decided) != 1 || pa.decided["pay"] != string(gateway.Deny)+":"+locales.SchedPaymentDenied() {
-		t.Errorf("decided %v", pa.decided)
+	tp, err := sp.templates.Save(operator.Template{Name: "Store prices", Spec: operator.JobSpec{Dist: operator.DistEach,
+		Instructions: []operator.Instruction{{Text: "Read the prices"}}, Target: operator.Target{Phones: []string{"gone"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := ta.opt.Schedules.Save(schedule.Schedule{Template: tp.ID, Target: schedule.Target{Phones: []string{id}}, Wait: 10, Notify: true,
+		Repeat: schedule.Daily, Times: []string{"08:00"}}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The host asks the main thread, which waitFor stands in for.
+	host := func(fn func()) {
+		done := make(chan struct{})
+		go func() { fn(); close(done) }()
+		ta.waitFor(t, "the host", func() bool {
+			select {
+			case <-done:
+				return true
+			default:
+				return false
+			}
+		})
+	}
+	var check, gone string
+	host(func() {
+		check = h.Check(s)
+		gone = h.Check(schedule.Schedule{Template: tp.ID, Target: schedule.Target{Phones: []string{"gone"}}})
+	})
+	if check != "" || gone != schedule.SkipNoPhone {
+		t.Fatalf("check: %q, without its phone: %q", check, gone)
+	}
+
+	var r schedule.Run
+	host(func() { r = h.Run(context.Background(), s, schedule.Run{Due: time.Now(), End: schedule.Running}) })
+	if r.End != schedule.Running || r.Job != "job1" || len(sp.jobs) != 1 {
+		t.Fatalf("run: %+v, jobs %d", r, len(sp.jobs))
+	}
+	spec := sp.jobs[0].spec
+	if u := spec.Unattended; u == nil || u.Wait != 10*time.Minute || !u.Notify || !slices.Equal(spec.Target.Phones, []string{id}) {
+		t.Errorf("spec: %+v, unattended %+v", spec, spec.Unattended)
+	}
+	if m := templateSpec(spec, s, true); m.Unattended != nil {
+		t.Error("Run now is unattended")
+	}
+
+	ta.focused = true
+	sp.setJob("job1", func(j *operator.Job) {
+		j.Subs = []operator.SubTask{{Row: 1, Attempt: 1, Device: id, State: operator.SubHeld, Held: &operator.Held{Rule: "Payments"}}}
+	})
+	ta.waitFor(t, "the held row's toast", func() bool {
+		return slices.ContainsFunc(ta.toasts, func(m string) bool { return strings.Contains(m, locales.SchedHeldTitle("Store prices")) })
+	})
+
+	sp.setJob("job1", func(j *operator.Job) {
+		j.Subs[0].State, j.State, j.Ended = operator.SubDone, operator.JobDone, time.Now()
+	})
+	ta.waitFor(t, "the run's end", func() bool {
+		got, _ := ta.opt.Schedules.Get(s.ID)
+		return len(got.Runs) > 0 && got.Runs[0].End == string(runtime.Done)
+	})
+	got, _ := ta.opt.Schedules.Get(s.ID)
+	if r := got.Runs[0]; r.Job != "job1" || r.Summary != locales.SchedRowsDone(1, 1) {
+		t.Errorf("recorded %+v", r)
+	}
+}
+
+// A template's schedule is made from the template: the dialog has the
+// template, its phones and what a row that needs the person does, and Save
+// keeps them.
+func TestScheduleTemplateDialog(t *testing.T) {
+	ta, sp, tt, id := newSchedApp(t)
+	tp, err := sp.templates.Save(operator.Template{Name: "Store prices", Spec: operator.JobSpec{Dist: operator.DistEach,
+		Instructions: []operator.Instruction{{Text: "Read the prices"}}, Target: operator.Target{Phones: []string{id}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ta.newTemplateSchedule(tp)
+	frameUntil(t, ta, tt, locales.SchedNeedsYou())
+	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || hasText(tt, locales.SchedCondition()) {
+		t.Errorf("a task's fields: %q", tt.Texts())
+	}
+	chooseOption(t, tt, locales.SchedNeedsYou(), locales.SchedWait(60))
+	if err := tt.Click(locales.SettingsSave()); err != nil {
+		t.Fatal(err)
+	}
+	list := ta.opt.Schedules.List()
+	if len(list) != 1 || ta.sched.open {
+		t.Fatalf("saved %+v, err %q", list, ta.sched.err)
+	}
+	if s := list[0]; s.Template != tp.ID || !slices.Equal(s.Target.Phones, []string{id}) || s.Wait != 60 || !s.Notify || s.Device != "" || s.Task != "" {
+		t.Errorf("saved %+v", s)
+	}
+	ta.sync()
+	if got := ta.schedulesOf(id); len(got) != 1 {
+		t.Errorf("the phone's schedules: %+v", got)
+	}
+}
+
+func TestScheduleTemplateThatInstalls(t *testing.T) {
+	ta, sp, tt, id := newSchedApp(t)
+	tp, err := sp.templates.Save(operator.Template{Name: "Fresh sign-in", Spec: operator.JobSpec{Dist: operator.DistEach,
+		Instructions: []operator.Instruction{{Text: "Sign in"}}, Target: operator.Target{Phones: []string{id}},
+		Install: &operator.InstallSpec{File: filepath.Join(t.TempDir(), "app.apk")}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ta.newTemplateSchedule(tp)
+	frameUntil(t, ta, tt, locales.JobsErrNotSchedulable())
+	if b, ok := tt.AccessByRole(mg.RoleButton, locales.SettingsSave()); !ok || !b.Disabled {
+		t.Errorf("Save: %+v", b)
 	}
 }

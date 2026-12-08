@@ -193,7 +193,10 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			if !ok {
 				t.Fatalf("no tile: %q", tg.Texts())
 			}
-			slot := image.Rect(int(tr.X)+14, int(tr.Y)+14, int(tr.X+tr.W)-14, int(tr.Y)+14+tileSlotHeight)
+			spec := tileSpecs[sizeLarge]
+			_, slotH := spec.slot(tr.W + 2)
+			in := int(spec.inset)
+			slot := image.Rect(int(tr.X)+in, int(tr.Y)+in, int(tr.X+tr.W)-in, int(tr.Y)+in+int(slotH))
 			box := darkBox(tg.Image(), slot)
 			sw, sh := float64(box.Dx()-10), float64(box.Dy()-10)
 			if box.Empty() || sh <= 0 {

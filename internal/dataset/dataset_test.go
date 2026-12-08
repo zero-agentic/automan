@@ -2,13 +2,16 @@ package dataset
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
 
 func sample() Table {
-	t := Table{Info: Info{Name: "Leads", Columns: []Column{{Name: "Email"}, {Name: "City"}}}, Cells: rows("li@x.test|Oslo", "bo@x.test|Rome")}
+	t := Table{Info: Info{Name: "Leads", Columns: []Column{{Name: "Email"}, {Name: "City"}}}, Cells: rows("li@x.test|Oslo", "bo@x.test|Rome"),
+		RowIDs: []string{"00000000000000a1", "00000000000000a2"}}
 	t.Rows = len(t.Cells)
 	return t
 }
@@ -62,13 +65,13 @@ func TestEditsRefuse(t *testing.T) {
 		for len(t.Cells) < MaxRows {
 			t.Cells = append(t.Cells, []string{"", ""})
 		}
-		t.Rows = len(t.Cells)
+		t.Rows, t.RowIDs = len(t.Cells), nil
 		return t
 	}
 	wide := func() Table {
 		t := sample()
 		for len(t.Columns) < MaxColumns {
-			t, _ = t.InsertColumn(len(t.Columns), strings.Repeat("c", len(t.Columns)+1))
+			t, _ = t.InsertColumn(len(t.Columns), fmt.Sprintf("c%d", len(t.Columns)))
 		}
 		return t
 	}
@@ -92,7 +95,19 @@ func TestEditsRefuse(t *testing.T) {
 		{"delete the last column", func() (Table, error) { t, _ := sample().DeleteColumn(0); return t.DeleteColumn(0) }, ErrNoColumns},
 		{"rename onto another column", func() (Table, error) { return sample().RenameColumn(1, "Email") }, ErrDuplicateColumn},
 		{"rename a missing column", func() (Table, error) { return sample().RenameColumn(2, "x") }, ErrIndex},
-		{"a kind that does not exist", func() (Table, error) { return sample().SetKind(0, "number") }, ErrKind},
+		{"a kind that does not exist", func() (Table, error) { return sample().SetKind(0, "date") }, ErrKind},
+		{"a number column of text", func() (Table, error) { return sample().SetKind(1, KindNumber) }, ErrCellValue},
+		{"a bool column of text", func() (Table, error) { return sample().SetKind(1, KindBool) }, ErrCellValue},
+		{"an image column that names a path", func() (Table, error) {
+			t, _ := sample().SetCell(0, 1, "../x.png")
+			return t.SetKind(1, KindImage)
+		}, ErrCellValue},
+		{"text in a number cell", func() (Table, error) {
+			t, _ := sample().SetCell(0, 1, "4.5")
+			t, _ = t.SetCell(1, 1, "")
+			t, _ = t.SetKind(1, KindNumber)
+			return t.SetCell(1, 1, "four")
+		}, ErrCellValue},
 		{"a dataset with no name", func() (Table, error) { return sample().Rename(" ") }, ErrName},
 		{"a dataset name over the limit", func() (Table, error) { return sample().Rename(strings.Repeat("x", MaxName+1)) }, ErrName},
 		{"a dataset name on two lines", func() (Table, error) { return sample().Rename("a\nb") }, ErrName},
@@ -115,7 +130,12 @@ func TestValidate(t *testing.T) {
 		{"a table that is fine", func(*Table) {}, nil},
 		{"a ragged row", func(t *Table) { t.Cells[1] = []string{"x"} }, ErrRagged},
 		{"no columns", func(t *Table) { t.Columns, t.Cells = nil, nil }, ErrNoColumns},
-		{"a kind that does not exist", func(t *Table) { t.Columns[0].Kind = "number" }, ErrKind},
+		{"a kind that does not exist", func(t *Table) { t.Columns[0].Kind = "date" }, ErrKind},
+		{"a cell that does not fit its kind", func(t *Table) { t.Columns[1].Kind = KindBool }, ErrCellValue},
+		{"a row with no id", func(t *Table) { t.RowIDs = t.RowIDs[:1] }, ErrRowIDs},
+		{"two rows of one id", func(t *Table) { t.RowIDs[1] = t.RowIDs[0] }, ErrRowIDs},
+		{"an id that is not one", func(t *Table) { t.RowIDs[1] = "row 2" }, ErrRowIDs},
+		{"a table made by hand, with no ids", func(t *Table) { t.RowIDs = nil }, nil},
 		{"two columns of one name", func(t *Table) { t.Columns[1].Name = "EMAIL" }, ErrDuplicateColumn},
 		{"no name", func(t *Table) { t.Name = "" }, ErrName},
 		{"a name with a space at its end", func(t *Table) { t.Name = "Leads " }, ErrName},
@@ -135,5 +155,124 @@ func TestIndex(t *testing.T) {
 	tb := sample()
 	if tb.Index("City") != 1 || tb.Index("city") != -1 || tb.Index("Zip") != -1 {
 		t.Errorf("%d %d %d", tb.Index("City"), tb.Index("city"), tb.Index("Zip"))
+	}
+}
+
+func TestCellKinds(t *testing.T) {
+	for _, tc := range []struct {
+		kind Kind
+		ok   []string
+		bad  []string
+	}{
+		{KindNumber, []string{"", "42", " -3.5 ", "1e3", "0.1"}, []string{"four", "1,5", "NaN", "Inf", "1e999"}},
+		{KindBool, []string{"", "true", "FALSE", "Yes", "no", "是", "否", "はい", "いいえ"}, []string{"1", "y", "maybe"}},
+		{KindImage, []string{"", "shot.png", "a b-2.jpg"}, []string{"../x.png", "a/b.png", `a\b.png`, ".hidden", "a..png", " x.png"}},
+	} {
+		for _, s := range tc.ok {
+			if !fits(tc.kind, s) {
+				t.Errorf("%s %q: refused", tc.kind, s)
+			}
+		}
+		for _, s := range tc.bad {
+			if fits(tc.kind, s) {
+				t.Errorf("%s %q: taken", tc.kind, s)
+			}
+		}
+	}
+	if f, ok := ParseNumber(FormatNumber(1234.5)); !ok || f != 1234.5 || FormatNumber(1e21) != "1000000000000000000000" {
+		t.Errorf("a number back: %v %v %s", f, ok, FormatNumber(1e21))
+	}
+	if b, ok := ParseBool(FormatBool(false)); !ok || b {
+		t.Errorf("a bool back: %v %v", b, ok)
+	}
+	_, err := sample().SetKind(0, KindNumber)
+	var ce *CellValueError
+	if !errors.As(err, &ce) || *ce != (CellValueError{1, "Email", KindNumber}) {
+		t.Errorf("error %v", err)
+	}
+}
+
+// A row keeps its id through every edit, and a new row gets one of its own.
+func TestRowIDsStayWithTheirRows(t *testing.T) {
+	tb := sample()
+	ids := tb.RowIDs
+	tb, _ = tb.SetCell(1, 0, "cy@x.test")
+	tb, _ = tb.InsertRow(1)
+	tb, _ = tb.InsertColumn(0, "Name")
+	tb, _ = tb.RenameColumn(0, "Who")
+	tb, _ = tb.DeleteColumn(0)
+	tb, _ = tb.SetKind(1, KindText)
+	if len(tb.RowIDs) != 3 || tb.RowIDs[0] != ids[0] || tb.RowIDs[2] != ids[1] || slices.Contains(ids, tb.RowIDs[1]) {
+		t.Fatalf("ids %q, were %q", tb.RowIDs, ids)
+	}
+	tb, _ = tb.DeleteRow(0)
+	if tb.RowIDs[1] != ids[1] || tb.Cells[1][0] != "cy@x.test" {
+		t.Errorf("after a delete: %q %q", tb.RowIDs, grid(tb))
+	}
+	if err := tb.Validate(); err != nil {
+		t.Error(err)
+	}
+	// A table made by hand has none, and edits leave it so.
+	hand := sample()
+	hand.RowIDs = nil
+	if hand, _ = hand.InsertRow(0); hand.RowIDs != nil {
+		t.Errorf("ids %q", hand.RowIDs)
+	}
+}
+
+func TestMerge(t *testing.T) {
+	in := Table{Info: Info{Columns: []Column{{Name: "email"}, {Name: "Zip"}}}, Cells: rows("bo@x.test|0150", "cy@x.test|", "|9000")}
+	tests := []struct {
+		name string
+		key  string
+		want [][]string
+	}{
+		{"by key", "Email", rows("Email|City|Zip", "li@x.test|Oslo|", "bo@x.test|Rome|0150", "cy@x.test||", "||9000")},
+		{"with no key", "", rows("Email|City|Zip", "li@x.test|Oslo|", "bo@x.test|Rome|", "bo@x.test||0150", "cy@x.test||", "||9000")},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := Merge(sample(), in, tc.key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !reflect.DeepEqual(grid(got), tc.want) || got.Rows != len(tc.want)-1 {
+				t.Errorf("got %q", grid(got))
+			}
+			if !slices.Equal(got.RowIDs[:2], sample().RowIDs) || got.Validate() != nil {
+				t.Errorf("ids %q: %v", got.RowIDs, got.Validate())
+			}
+		})
+	}
+	t.Run("a column of another kind", func(t *testing.T) {
+		tb, _ := sample().SetCell(0, 1, "")
+		tb, _ = tb.SetCell(1, 1, "")
+		tb, _ = tb.SetKind(1, KindNumber)
+		in := Table{Info: Info{Columns: []Column{{Name: "Email"}, {Name: "City"}}}, Cells: rows("li@x.test|Oslo")}
+		if _, err := Merge(tb, in, "Email"); !errors.Is(err, ErrCellValue) {
+			t.Errorf("error %v", err)
+		}
+	})
+	for _, tc := range []struct {
+		name string
+		key  string
+		t    func() Table
+		want error
+	}{
+		{"a key one table lacks", "Zip", sample, ErrKey},
+		{"rows over the limit", "", func() Table {
+			tb := sample()
+			for len(tb.Cells) < MaxRows {
+				tb.Cells = append(tb.Cells, []string{"", ""})
+			}
+			tb.RowIDs = nil
+			return tb
+		}, ErrTooManyRows},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := Merge(tc.t(), in, tc.key); !errors.Is(err, tc.want) {
+				t.Errorf("error %v, want %v", err, tc.want)
+			}
+		})
 	}
 }

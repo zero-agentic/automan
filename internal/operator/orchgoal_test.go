@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -56,11 +55,6 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 
 	var tasks []string
 	var batch string
-	signIn := sr.signIn("p1", "p2", "p3")
-	steps := make([]any, len(signIn.Steps))
-	for i, s := range signIn.Steps {
-		steps[i] = s
-	}
 	waitFor := func(i int) turn {
 		return callsFrom(func(last string) []call {
 			if tasks == nil {
@@ -75,16 +69,15 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 		calls(tool("c3", rowsName, map[string]any{"dataset": table})),
 		calls(tool("c4", subagentName, subagentArgs("parallel", task("p1", "Search for pizza"), task("p2", "Search for noodles"), task("p3", "Search for sushi")))),
 		waitFor(0), waitFor(1), waitFor(2),
-		calls(tool("c5", batchName, map[string]any{"title": "Sign in", "steps": steps, "dataset": table, "phones": []any{"p1", "p2", "p3"}, "apps": []any{demo.DemoApp}})),
+		calls(tool("c5", batchName, map[string]any{"title": "Sign in", "instruction": signInText, "dataset": table, "phones": []any{"p1", "p2", "p3"}, "apps": []any{demo.DemoApp}})),
 		callsFrom(func(last string) []call {
 			return []call{tool("c6", waitName, map[string]any{"ids": []any{batchIDRe.FindString(last)}})}
 		}),
 		finishes("Searched three dishes and signed the three accounts in."),
 	)
-	id, err := sr.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up a dish on each phone, then sign the team's three accounts in", Phones: []string{"p1", "p2", "p3"}, Apps: []string{demo.Dinely, demo.DemoApp}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	spec := planSpec("Look up a dish on each phone, then sign the team's three accounts in", "p1", "p2", "p3")
+	spec.Apps = []string{demo.Dinely, demo.DemoApp}
+	id := g.goal(spec)
 	// The batch waits for the person; they agree when they see it.
 	eventually(t, "the batch is proposed", func() bool {
 		kids := sr.r.children(id)
@@ -163,20 +156,20 @@ func TestScenarioGoalOnThreePhones(t *testing.T) {
 
 	// What Automan wrote, sent and showed.
 	var requests [][]byte
-	for _, r := range append(reqs, g.opRequests()...) {
+	for _, r := range append(append(reqs, g.opRequests()...), g.plans...) {
 		requests = append(requests, []byte(r.raw))
 	}
 	src := sr.sources(t, transcripts, sr.r.Jobs()...)
 	src.requests = requests
 	src.texts["log"] = logs.String()
-	// The orchestrator's ten requests, the operators', the orchestrator's
-	// transcript and those of the three tasks and the three rows.
+	// The orchestrator's ten requests, the operators', the transcripts of
+	// the planner, the orchestrator, the three tasks and the three rows.
 	history, err := sr.g.History(context.Background(), gateway.HistoryQuery{Limit: 1000})
 	if err != nil {
 		t.Fatal(err)
 	}
 	kinds := looked(sr.noLeaks(t, src))
-	if kinds["model request"] < len(reqs)+3*3+3*8 || kinds["transcript"] != 7 || kinds["job file"] < 2 || kinds["dataset file"] < 2 ||
+	if kinds["model request"] < len(reqs)+3*3+3*8 || kinds["transcript"] != 8 || kinds["job file"] < 2 || kinds["dataset file"] < 2 ||
 		kinds["gateway data"] == 0 || len(logs.String()) == 0 || len(history) != 6 {
 		t.Fatalf("what was looked at: %v, %d history rows, %d bytes of log", kinds, len(history), len(logs.String()))
 	}

@@ -512,7 +512,7 @@ func (d Definition) tools(server []ai.Tool, sch *Scheduled, job *jobRef, memory 
 	if memory && job == nil && picked[rememberName] {
 		out = append(out, rememberTool)
 	}
-	return append(out, skillTool, finishFor(sch))
+	return append(out, skillTool, finishFor(sch, job))
 }
 
 // resolveModel is the model ref names, if model knows it.

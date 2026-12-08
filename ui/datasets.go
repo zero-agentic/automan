@@ -57,6 +57,12 @@ type datasetsState struct {
 	secret  secretForm
 	imp     datasetImport
 	picking bool
+
+	// undo says whether the table, as saved at undoAt, has a task's
+	// write-back to undo; undoing is the undo at work.
+	undo    bool
+	undoAt  time.Time
+	undoing bool
 }
 
 // nameForm is the sheet that names something: a dataset, a column, a new
@@ -89,11 +95,6 @@ type datasetRow struct {
 	info    *dataset.Info
 	problem *dataset.Problem
 }
-
-// maxImport is the largest file import reads, in bytes.
-const maxImport = 16 << 20
-
-var errTooBig = errors.New("datasets: file too big")
 
 func (st *datasetsState) reload(store *dataset.Store) {
 	st.list, st.problems = store.List()
@@ -130,6 +131,21 @@ func datasetMeta(columns []dataset.Column, rows int) string {
 	return locales.DatasetsMeta(rows, len(columns), secrets)
 }
 
+// kindLabel is the name of a column's kind.
+func kindLabel(k dataset.Kind) string {
+	switch k {
+	case dataset.KindNumber:
+		return locales.DatasetsKindNumber()
+	case dataset.KindBool:
+		return locales.DatasetsKindBool()
+	case dataset.KindImage:
+		return locales.DatasetsKindImage()
+	case dataset.KindSecret:
+		return locales.DatasetsKindSecret()
+	}
+	return locales.DatasetsKindText()
+}
+
 // datasetSave is an edit waiting to be kept: the table, and whom to tell when
 // it is.
 type datasetSave struct {
@@ -150,7 +166,7 @@ func (st *datasetsState) revealed() bool { return st.secrets != nil }
 func (a *app) chooseDataset(id string) {
 	st := &a.ds
 	st.closeSecrets()
-	st.sel, st.chosen, st.err = id, -1, ""
+	st.sel, st.chosen, st.err, st.undoAt = id, -1, "", time.Time{}
 	st.table = dataset.Table{}
 	st.grid, st.picked = mg.ListState{}, mg.Selection[int]{}
 	if t, err := a.opt.Pilot.Datasets().Get(id); err != nil {
@@ -176,6 +192,13 @@ func (a *app) datasetsPage(c *mg.Context) {
 	if cur < 0 && st.sel != "" {
 		st.closeSecrets()
 		st.sel, st.table = "", dataset.Table{}
+	}
+	if cur >= 0 && rows[cur].info != nil && st.err == "" && !st.saving && len(st.saves) == 0 && !st.busy &&
+		!rows[cur].info.Updated.Equal(st.table.Updated) {
+		// Saved elsewhere since it was read: a task wrote back, or an import
+		// appended.
+		st.reread = true
+		a.rereadDataset()
 	}
 	pageHeader(c, func() {
 		pageTitle(c, locales.SidebarDatasets())
@@ -251,6 +274,9 @@ func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
 		}
 		mg.Spacer(c)
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
+			if a.canUndoWrite(t) && button(c, locales.JobsUndo(), btnOpt{small: true, icon: icRetry}).Disabled(st.undoing).Clicked() {
+				a.undoDatasetWrite(t.ID)
+			}
 			if button(c, locales.DatasetsRename(), btnOpt{small: true}).Clicked() {
 				a.renameDataset()
 			}
@@ -322,36 +348,47 @@ func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
 	})
 }
 
-// columnHeader is what a column's header holds after its name: a lock on a
-// secret column, and its menu.
+// columnHeader is what a column's header holds after its name: its kind,
+// a mark on a column a task wrote back, and its menu.
 func (a *app) columnHeader(c *mg.Context, t dataset.Table, col int) {
 	p := pal(c)
 	if col < 0 || col >= len(t.Columns) {
 		return
 	}
-	name := t.Columns[col].Name
-	mg.Spacer(c)
-	if t.Columns[col].Kind == dataset.KindSecret {
-		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
+	column := t.Columns[col]
+	if src := column.Source; src != nil {
+		mg.Icon(c, icTasks).FontSize(iconSmall).TextColor(p.accent).Margin(0, 0, 0, sp1).Tooltip(locales.DatasetsFromTask(src.Title))
 	}
-	more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsColumnMenu(name)}).Width(24).Height(22).Padding(0)
+	mg.Spacer(c)
+	switch column.Kind {
+	case dataset.KindSecret:
+		mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink3)
+	case dataset.KindNumber, dataset.KindBool, dataset.KindImage:
+		mg.Text(c, kindLabel(column.Kind)).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Margin(0, sp1, 0, 0)
+	}
+	more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsColumnMenu(column.Name)}).Width(24).Height(22).Padding(0)
 	more.PopoverMenuButton(func(m *mg.Menu) { a.columnMenu(m, t, col) })
 }
 
-// columnMenu is a column's menu: rename it, make it secret or text, put a
-// column beside it, delete it.
+// columnMenu is a column's menu: rename it, change its kind, delete it.
+// Image is shown only on an image column, which a task's write-back makes.
 func (a *app) columnMenu(m *mg.Menu, t dataset.Table, col int) {
-	secretNow := t.Columns[col].Kind == dataset.KindSecret
+	now := t.Columns[col].Kind
+	if now == "" {
+		now = dataset.KindText
+	}
 	if m.Item(locales.DatasetsRenameColumn()).Chosen() {
 		a.renameColumn(col)
 	}
-	kind := m.Item(locales.DatasetsColumnSecret()).Checked(secretNow).Disabled(!a.opt.Pilot.Datasets().Keychain() && !secretNow)
-	if kind.Chosen() {
-		to := dataset.KindSecret
-		if secretNow {
-			to = dataset.KindText
+	m.Separator()
+	keychain := a.opt.Pilot.Datasets().Keychain()
+	for _, k := range importKinds {
+		if m.Item(kindLabel(k)).Checked(k == now).Disabled(k == dataset.KindSecret && !keychain).Chosen() && k != now {
+			a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetKind(col, k) }, nil)
 		}
-		a.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetKind(col, to) }, nil)
+	}
+	if now == dataset.KindImage {
+		m.Item(kindLabel(now)).Checked(true)
 	}
 	m.Separator()
 	if m.Item(locales.DatasetsDeleteColumn()).Danger().Disabled(len(t.Columns) == 1).Chosen() {
@@ -458,6 +495,9 @@ func (a *app) keepNext() {
 		info, err := store.Save(next.t)
 		a.post(func() {
 			if err == nil {
+				for i := range st.saves {
+					st.saves[i].t.Updated = info.Updated
+				}
 				if len(st.saves) == 0 && st.table.ID == info.ID {
 					st.table.Info = info
 				}
@@ -573,6 +613,38 @@ func (a *app) revealDataset() {
 			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
 		}
 	})
+}
+
+// canUndoWrite reports whether the dataset has a task's write-back to undo,
+// read again only when the table was saved since it was last asked.
+func (a *app) canUndoWrite(t dataset.Table) bool {
+	st := &a.ds
+	if !st.undoAt.Equal(t.Updated) {
+		st.undoAt = t.Updated
+		st.undo = a.opt.Pilot.Datasets().CanUndo(t.ID)
+	}
+	return st.undo
+}
+
+// undoDatasetWrite puts back what the last write-back into the dataset
+// replaced, off the main thread, and shows the dataset as it is then.
+func (a *app) undoDatasetWrite(id string) {
+	st := &a.ds
+	store := a.opt.Pilot.Datasets()
+	st.undoing = true
+	go func() {
+		err := a.opt.Pilot.UndoWriteBack(id)
+		a.post(func() {
+			st.undoing, st.undoAt = false, time.Time{}
+			if err != nil {
+				a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
+			}
+			st.reload(store)
+			if st.sel == id {
+				a.chooseDataset(id)
+			}
+		})
+	}()
 }
 
 // renameDataset opens the sheet that renames the dataset.

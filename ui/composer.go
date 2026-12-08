@@ -113,24 +113,15 @@ func (a *app) activeConv(device string) (operator.Status, bool) {
 
 // composer is the box under the thread: a task for Automan, a message to
 // the task it runs, or the next message once it ended.
-func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
-	picker := d == nil
-	if picker {
-		dv, ok := a.askPhone()
-		if !ok {
-			mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
-			return
-		}
-		d = &dv
-	}
+func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	a.recheckKey(th)
-	mode, dr, why := a.composerFor(*d, th)
+	mode, dr, why := a.composerFor(d, th)
 	if th.conv != nil {
 		// A Continue that waited for its conversation to open goes on.
 		if cd := a.drafts[th.conv.ID]; cd != nil && cd.again {
 			cd.again = false
 			if mode == modeContinue {
-				a.send(mode, *d, th, cd)
+				a.send(mode, d, th, cd)
 			}
 		}
 	}
@@ -219,7 +210,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			dr.focus = false
 		}
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
-			a.attachButton(c, *d, dr, attach)
+			a.attachButton(c, d, dr, attach)
 			// conv is the conversation the box goes on with: its skills, model
 			// and reasoning, else a new conversation's.
 			conv := th.conv
@@ -240,9 +231,6 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 				}
 			}
 			mg.Box(c).Size(1, sp4).Background(p.line).Margin(0, 6).Shrink(0)
-			if picker {
-				a.phonePill(c, *d)
-			}
 			laid := a.ask.laid
 			a.ask.laid = a.ask.fit
 			name, need := a.modelChip(c, conv, a.ask.fit > 0)
@@ -254,7 +242,7 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 			}
 			can := !blocked && a.canSend(mode, dr, th)
 			if sendButton(c, action, dr.sched != nil, can).Clicked() || can && area.Shortcut(mg.Cmd, mg.KeyEnter) {
-				a.send(mode, *d, th, dr)
+				a.send(mode, d, th, dr)
 			}
 		})
 	})
@@ -317,28 +305,6 @@ func sendButton(c *mg.Context, action string, sched, can bool) mg.Element {
 	}
 	fillFade(b.Background(bg)).TextColor(ink).Children(func() { mg.Icon(c, ic).FontSize(iconBody) })
 	return b
-}
-
-// phonePill chooses the phone on All phones.
-func (a *app) phonePill(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	b := chipButton(c, "phone", locales.AskPhone(), a.ask.phones).Shrink(0).MaxWidth(120) // the model gives way first
-	if b.Clicked() {
-		a.ask.phones = !a.ask.phones
-	}
-	b.Children(func() {
-		mg.Icon(c, phoneIcon(d)).FontSize(iconSmall).Shrink(0)
-		mg.Text(c, d.Info.Name).FontSize(fsSmall).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-	})
-	mg.PopoverBase(c, b, &a.ask.phones, func(panel mg.Element) {
-		menuPanel(c, panel).Width(260).Margin(sp2, 0, 0, 0)
-		for _, o := range a.devices {
-			if menuItem(c.Key("phone-"+o.Info.ID), phoneIcon(o), o.Info.Name, mg.Color{}).Clicked() {
-				a.ask.device, a.ask.phones = o.Info.ID, false
-			}
-		}
-	})
 }
 
 // phoneIcon is a phone's icon by its platform.
@@ -504,19 +470,6 @@ func (a *app) askReady() (ready, known bool) {
 func (a *app) openAskSettings() {
 	a.page, a.set.sec = pageSettings, secAgents
 	a.ask.scroll = true
-}
-
-// askPhone is the phone the box gives a task to on All phones: the one
-// chosen there, else the first.
-func (a *app) askPhone() (gateway.DeviceView, bool) {
-	if d := a.device(a.ask.device); d != nil {
-		return *d, true
-	}
-	if len(a.devices) == 0 {
-		return gateway.DeviceView{}, false
-	}
-	a.ask.device = a.devices[0].Info.ID
-	return a.devices[0], true
 }
 
 // selectedQuote is the text a selection holds, its paragraphs' parts

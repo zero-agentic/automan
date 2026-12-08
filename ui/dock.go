@@ -15,15 +15,13 @@ import (
 // dock is what waits for the person under the thread: the requests of
 // every phone, one card in front and the others in rows, else the lock
 // card; then the bar of the task on the phone.
-func (a *app) dock(c *mg.Context, d *gateway.DeviceView, th thread) {
+func (a *app) dock(c *mg.Context, d gateway.DeviceView) {
 	mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
 		a.needsStack(c)
-		if d != nil && a.isLocked(*d) && len(a.needs) == 0 {
-			a.lockCard(c, *d)
+		if a.isLocked(d) && len(a.needs) == 0 {
+			a.lockCard(c, d)
 		}
-		if d != nil {
-			a.statusBar(c, *d)
-		}
+		a.statusBar(c, d)
 	})
 }
 
@@ -68,15 +66,20 @@ func frontNeed(needs []gateway.NeedView, id string) int {
 	return 0
 }
 
+// needLine is a request on a line: its phone, or a first connection, and
+// what it asks.
+func needLine(n gateway.NeedView) string {
+	text := strings.TrimRight(needTitle(n), "?？")
+	if newAgentNeed(n) || n.DeviceName == "" {
+		return locales.NeedsFirstConnection() + " · " + text
+	}
+	return n.DeviceName + " · " + text
+}
+
 // needRow is a request in a row, which brings its card to the front.
 func needRow(c *mg.Context, n gateway.NeedView) mg.Element {
 	p := pal(c)
-	text := strings.TrimRight(needTitle(n), "?？")
-	if newAgentNeed(n) || n.DeviceName == "" {
-		text = locales.NeedsFirstConnection() + " · " + text
-	} else {
-		text = n.DeviceName + " · " + text
-	}
+	text := needLine(n)
 	word := locales.NeedsView()
 	if n.Kind == gateway.NeedUnlock {
 		word = locales.NeedsUnlock()

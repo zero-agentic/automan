@@ -28,6 +28,7 @@ const (
 	OnePhone    Scenario = "one"        // Pixel 9 reorders lunch, then asks to pay
 	ThreePhones Scenario = "three"      // and an iPhone in an onboarding test, and an offline Galaxy
 	ManyPhones  Scenario = "many"       // Three phones' and five more: more tiles than a window shows at once
+	Fleet       Scenario = "fleet"      // Eight phones' and four more, in two groups, some tagged
 	Locked      Scenario = "locked"     // Pixel 9 is locked while the agent replies to Sam
 	Takeover    Scenario = "takeover"   // the person took over Pixel 9 to change the note
 	Handoff     Scenario = "handoff"    // the agent asks the person to sign in to Dinely
@@ -39,7 +40,7 @@ const (
 )
 
 // Scenarios lists them in menu order.
-var Scenarios = []Scenario{OnePhone, ThreePhones, ManyPhones, Locked, Takeover, Handoff, NewAgent, Companion, Background, NoPhones, Checkup}
+var Scenarios = []Scenario{OnePhone, ThreePhones, ManyPhones, Fleet, Locked, Takeover, Handoff, NewAgent, Companion, Background, NoPhones, Checkup}
 
 // Title names a scenario for menus.
 func (s Scenario) Title() string {
@@ -50,6 +51,8 @@ func (s Scenario) Title() string {
 		return "Three phones"
 	case ManyPhones:
 		return "Eight phones"
+	case Fleet:
+		return "Twelve phones in groups"
 	case Locked:
 		return "Locked phone"
 	case Takeover:
@@ -141,7 +144,9 @@ type API struct {
 	// ruleTexts are the texts of rules.yaml and apps.yaml saved in the
 	// rules file editor.
 	ruleTexts map[string]string
-	removals  []Removal // RemoveDevice calls (remove.go)
+	removals  []Removal           // RemoveDevice calls (remove.go)
+	groups    []*fakeGroup        // groups of phones (groups.go)
+	tags      map[string][]string // each phone's tags
 
 	iosHost    driver.HostCheck // what the computer lacks for iPhones (iphone.go)
 	wifiOff    bool             // iPhones over Wi-Fi turned off (wifi.go)
@@ -256,6 +261,7 @@ func (a *API) Play(s Scenario) {
 	a.needs = nil
 	a.tasks = nil
 	a.devices = nil
+	a.groups, a.tags = nil, nil
 	if a.virt != nil {
 		a.virt.starting = map[string]bool{}
 	}
@@ -286,6 +292,14 @@ func (a *API) Play(s Scenario) {
 	case ManyPhones:
 		a.devices = append([]*device{pixel, iphone, galaxy}, morePhones()...)
 		scripts = append(scripts, a.lunch(gen, pixel, false), a.onboarding(gen, iphone))
+	case Fleet:
+		a.devices = append(append([]*device{pixel, iphone, galaxy}, morePhones()...), fleetPhones()...)
+		scripts = append(scripts, a.lunch(gen, pixel, false), a.onboarding(gen, iphone))
+		a.groups = []*fakeGroup{
+			{id: "g-east", name: "East stores", members: []string{"pixel-9", "pixel-8a", "iphone-16e", "oneplus-13", "east-05", "east-06"}},
+			{id: "g-test", name: "Test phones", members: []string{"iphone-17", "galaxy-s25", "iphone-15-pro", "test-04"}},
+		}
+		a.tags = map[string][]string{"pixel-9": {"Shanghai"}, "pixel-8a": {"Shanghai"}, "east-05": {"Hangzhou"}, "east-06": {"Hangzhou"}}
 	case Locked:
 		a.devices = []*device{pixel}
 		pixel.locked = true
@@ -352,6 +366,20 @@ func morePhones() []*device {
 		phone("iphone-15-pro", "iPhone 15 Pro", driver.IOS, "26.4", "wifi", "smptehdbars"),
 		moto,
 	}
+}
+
+// fleetPhones are the four idle phones Fleet adds to Eight phones'.
+func fleetPhones() []*device {
+	var out []*device
+	for i, name := range []string{"East 05", "East 06", "Test 04", "Spare 01"} {
+		id := strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+		out = append(out, &device{
+			info: driver.Info{ID: id, Platform: driver.Android, Name: name, Model: "Pixel 8a", OSVersion: "16",
+				Connection: "usb", Backend: "scrcpy", State: driver.StateOnline},
+			width: 1080, height: 2400, codec: driver.H264, source: []string{"testsrc", "smptebars", "rgbtestsrc", "testsrc2"}[i],
+		})
+	}
+	return out
 }
 
 // ConnectPhone plugs in a new Android phone, as the Add phone flow waits
@@ -437,6 +465,7 @@ func (a *API) Devices() []gateway.DeviceView {
 
 func (a *API) deviceView(d *device) gateway.DeviceView {
 	v := gateway.DeviceView{Info: d.info, Features: a.features(d)}
+	v.Groups, v.Tags = a.groupsOf(d.info.ID)
 	running := d.task != nil && !isFinished(d.task.view.State)
 	if running {
 		v.TaskID = d.task.view.ID

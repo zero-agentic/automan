@@ -508,6 +508,12 @@ type prep struct {
 	// jobRule is the rule a job's grant answered in place of the person; its
 	// step says so (jobAllowedLine).
 	jobRule string
+	// rowRule is the rule the row's allowance answered in place of the
+	// person (rowAllows); its step says so (rowAllowedLine).
+	rowRule string
+	// unwatched is the payment rule an unattended session's action was
+	// denied by, with no card (unwatchedPayment); its step says so.
+	unwatched string
 	// ocr lists the text that only OCR reads under or next to the finger
 	// (ocrForVerdict). It counts in the verdict like the elements under
 	// the finger but is never the target, which an approval checks again
@@ -644,13 +650,21 @@ func (g *Gateway) act(ctx context.Context, l *lease, c Call, a Action) *Result {
 		g.recordRefusal(l, c, a, p, res)
 		return res
 	case policy.Ask:
-		if !g.granted(l, v, p) && c.noAsk {
+		if rule := unwatchedPayment(l, v); rule != "" {
+			d.act.Unlock()
+			p.unwatched = rule
+			res := unwatchedRefusal(rule)
+			g.recordRefusal(l, c, a, p, res)
+			return res
+		}
+		granted := g.granted(l, v, p)
+		if !granted && c.noAsk {
 			d.act.Unlock()
 			res := &Result{Status: StatusBlocked, Rule: v.Rule, Message: noAskMessage(v)}
 			g.recordRefusal(l, c, a, p, res)
 			return res
 		}
-		if !g.granted(l, v, p) {
+		if !granted {
 			info, res := g.ask(ctx, l, c, a, p, v, cur)
 			d.act.Unlock()
 			if res != nil {
@@ -781,7 +795,7 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 		res := refusal(v)
 		g.recordRefusal(l, c, a, p, res)
 		return res
-	case v.Decision == policy.Ask && !g.granted(l, v, p):
+	case v.Decision == policy.Ask && (unwatchedPayment(l, v) != "" || !g.granted(l, v, p)):
 		return nil
 	}
 	p.exempted, p.lifted = v.Exempted, v
@@ -931,7 +945,9 @@ func refusal(v policy.Verdict) *Result {
 // granted reports whether the person allowed, for the rest of the task,
 // every rule that asked about this action, in this app, or the job the
 // session belongs to answers it (jobs.go): a column typed into a password
-// field is the one thing it answers here.
+// field is the one thing it answers here. Else the row's allowance may
+// answer the one rule left (rowAllows), but never a launch that would
+// unblock an app.
 func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	if len(v.Asks) == 0 {
 		return false
@@ -948,11 +964,16 @@ func (g *Gateway) granted(l *lease, v policy.Verdict, p *prep) bool {
 	if len(rest) == 0 {
 		return true
 	}
-	if p.column == nil || !g.jobCoversAll(l, rest, Ask{Op: p.input.Op, App: app}) {
-		return false
+	ask := Ask{Op: p.input.Op, App: app}
+	if p.column != nil && g.jobCoversAll(l, rest, ask) {
+		p.jobRule = rest[0]
+		return true
 	}
-	p.jobRule = rest[0]
-	return true
+	if !p.unblock && g.rowAllows(l, rest, v.AskClasses, ask) {
+		p.rowRule = rest[0]
+		return true
+	}
+	return false
 }
 
 // grantApp is the app a task grant applies to: the app being opened for
@@ -1549,11 +1570,11 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	if p.unblock {
 		app = appLabel(p.input.Launch) // the card is about the app to open
 	}
-	info := g.approvals.Open(approval.Request{
+	info := g.openApproval(l, approval.Request{
 		Kind: approval.KindAction, Binding: g.binding(l, a), Rule: v.Rule, Title: approvalTitle(sa, p, v),
 		Detail: detail, App: app, Agent: l.session.agent.Name, TaskID: l.task.id,
 		DeviceName: l.dev.name(), Screenshot: shot, Target: target, Point: point, To: to, Point2: point2, To2: to2, Path: path, Data: takeSnapshot(cur, p, v),
-	})
+	}, v)
 	if res := g.afterOpen(l, info); res != nil {
 		return info, res
 	}
@@ -1569,6 +1590,16 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	}
 	g.openStep(l, info, ask, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
 	return info, nil
+}
+
+// openApproval opens an approval of the lease's task, with the job and row
+// of its session and the class of each rule v asks.
+func (g *Gateway) openApproval(l *lease, r approval.Request, v policy.Verdict) approval.Info {
+	r.Job, r.Row = l.session.agent.Job, l.session.agent.Row
+	for _, rule := range v.Asks {
+		r.Classes = append(r.Classes, v.AskClasses[rule])
+	}
+	return g.approvals.Open(r)
 }
 
 // afterOpen checks a just-opened approval against what happened while it
@@ -1796,6 +1827,9 @@ func (g *Gateway) waitApproval(ctx context.Context, l *lease, id string, info ap
 			return out, err
 		}
 		if out.State != approval.Open {
+			if out.TimedOut {
+				g.noteUnanswered(info)
+			}
 			return out, nil
 		}
 	}

@@ -64,7 +64,8 @@ type AgentInfo struct {
 	ForPerson bool
 	// Unattended marks a run nobody started: a scheduled task of Automan's
 	// own agent that ran by itself. An unlock window never unlocks the
-	// phone for it (unlockwindow.go). Only Automan's MCP server sets it.
+	// phone for it (unlockwindow.go), and a payment its mode does not lift
+	// is denied at once (unwatchedPayment). Only Automan's MCP server sets it.
 	Unattended bool
 	// Job and Row are, for a row of one of Automan's batch jobs
 	// (internal/operator), the job's id and the row's number from 1. A row
@@ -2051,9 +2052,9 @@ func (s *Session) RequestApproval(ctx context.Context, req ApprovalRequest) *Res
 		if d := strings.TrimSpace(req.Details); d != "" {
 			detail += " · " + d
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindRequest, Binding: b, Rule: "Agent request",
+		info = g.openApproval(l, approval.Request{Kind: approval.KindRequest, Binding: b, Rule: "Agent request",
 			Title: summary, Detail: detail, Agent: s.agent.Name, TaskID: l.task.id, DeviceName: l.dev.name(),
-			App: g.appName(l.dev), Screenshot: shot})
+			App: g.appName(l.dev), Screenshot: shot}, policy.Verdict{})
 		if res := g.afterOpen(l, info); res != nil {
 			return g.finish(l, res)
 		}
@@ -2158,9 +2159,9 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 				return g.unlockedHandoffResult(ctx, l, r)
 			}
 		}
-		info = g.approvals.Open(approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
+		info = g.openApproval(l, approval.Request{Kind: approval.KindHandoff, Binding: b, Rule: "Handoff",
 			Title: reason, Detail: fmt.Sprintf("%s · %s", s.agent.Name, l.task.title), Agent: s.agent.Name,
-			TaskID: l.task.id, DeviceName: l.dev.name(), App: g.appName(l.dev), Timeout: g.opt.HandoffTimeout})
+			TaskID: l.task.id, DeviceName: l.dev.name(), App: g.appName(l.dev), Timeout: g.opt.HandoffTimeout}, policy.Verdict{})
 		g.mu.Lock()
 		g.quietLocked(l.dev, quietHandoff, true)
 		if endsOnUnlock {

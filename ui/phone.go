@@ -3,6 +3,7 @@ package ui
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,8 +16,8 @@ import (
 	"github.com/zero-agentic/automan/internal/pngsrgb"
 )
 
-// phonesPage shows the selected phone, or all of them, with the Needs you
-// and Tasks panel on the right.
+// phonesPage shows the selected phone, with the Needs you and Tasks panel
+// on the right, or all of them.
 func (a *app) phonesPage(c *mg.Context) {
 	if len(a.devices) == 0 {
 		pageHeader(c, func() { pageTitle(c, locales.PhonePageTitle()) })
@@ -33,11 +34,19 @@ func (a *app) phonesPage(c *mg.Context) {
 		})
 		return
 	}
+	if a.compose.page && a.batch() {
+		a.sendPage(c)
+		return
+	}
 	name, line, after := locales.PhoneAllPhones(), "", ""
 	var held *mirror // the phone's mirror while its picture is not its live video
 	if a.sel == allPhones {
+		devices := a.devices
+		if g, ok := a.groupNamed(a.grid.group); ok {
+			name, devices = g.Name, wallShown(a.devices, g.ID, wallAll, "")
+		}
 		online, offline := 0, 0
-		for _, d := range a.devices {
+		for _, d := range devices {
 			if d.Status == gateway.DeviceOffline {
 				offline++
 			} else {
@@ -64,14 +73,20 @@ func (a *app) phonesPage(c *mg.Context) {
 	// them the window's whole height.
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Children(func() { a.phoneStage(c, name, line, after, held) })
-		a.rightPanel(c)
+		if a.sel != allPhones {
+			a.rightPanel(c)
+		}
 	})
 }
 
 // phoneStage is the phone shown, or all of them, under their header.
 func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) {
 	p := pal(c)
-	pageHeaderPad(c, sp6, func() {
+	header := func(fn func()) { pageHeaderPad(c, sp6, fn) }
+	if a.sel == allPhones {
+		header = func(fn func()) { pageHeader(c, fn) } // no panel beside it
+	}
+	header(func() {
 		// On a line, cut short beside the panel rather than wrapped.
 		mg.Row(c).AlignItems(mg.Baseline).Gap(10).Shrink(1).MinWidth(0).Children(func() {
 			pageTitle(c, name).SingleLine().MinWidth(0)
@@ -87,14 +102,16 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 				}
 			})
 		})
-		if d := a.device(a.sel); d != nil && a.sel != allPhones {
+		if a.sel == allPhones {
+			a.wallTools(c)
+		} else if d := a.device(a.sel); d != nil {
 			mg.Spacer(c)
 			a.phoneAbout(c, *d)
 		}
 	})
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		if a.sel == allPhones {
-			a.allPhonesGrid(c)
+			a.wall(c)
 			return
 		}
 		mg.Column(c).Grow(1).MinWidth(0).Padding(stagePad).Gap(stageGap).AlignItems(mg.Center).Justify(mg.Center).Children(func() {
@@ -166,11 +183,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 			// Reconnect and Checkup side by side, then Remove, quieter.
 			mg.Row(c).Gap(sp2).Margin(sp1, 0, 0, 0).Children(func() {
 				if !a.canStartVirtual(d) && button(c, locales.PhoneReconnect(), btnOpt{kind: btnPrimary}).Label(locales.PhoneReconnect()).Clicked() {
-					a.page = pageAddPhone
-					a.add.reset(a)
-					if d.Info.Virtual && a.launcher() != nil {
-						a.add.step = "virtual"
-					}
+					a.reconnect(d)
 				}
 				if button(c, locales.PhoneCheckup(), btnOpt{}).Label(locales.PhoneCheckup()).Clicked() {
 					a.openCheckup(d)
@@ -603,153 +616,30 @@ func (a *app) saveScreenshot(m *mirror, name string) {
 
 // The tiles of All phones: at least tileMinWidth wide, for the phone and
 // its padding, and at most tileMaxWidth, tileGap apart, in a scroll view
-// with gridPad of padding at its sides. The phone sits in a slot
-// tileSlotHeight high, a portrait phone's height.
+// with gridPad of padding at its sides (wall.go, tileSpec).
 const (
-	tileSlotHeight = 352
-	tileMinWidth   = 200
-	tileMaxWidth   = 232
-	tileGap        = 16
-	gridPad        = 16
-	gridTop        = sp6
+	tileMinWidth = 200
+	tileMaxWidth = 232
+	tileGap      = 16
+	gridPad      = 16
+	gridTop      = sp6
 )
 
-// tileColumns returns how many columns the tiles of phones phones take
-// in room DIPs, and how wide the tiles are: as many as fit, or one per
-// phone when they all fit in a row, sharing the room up to tileMaxWidth
-// each.
-func tileColumns(room float32, phones int) (n int, width float32) {
-	n = max(1, min(int((room+tileGap)/(tileMinWidth+tileGap)), phones))
-	width = min((room-float32(n-1)*tileGap)/float32(n), tileMaxWidth)
-	return n, max(width, tileMinWidth)
-}
-
-// allPhonesGrid shows a tile per phone, live or with its last picture
-// (tileStill); a click selects it. The
-// tiles sit in columns centered in the room between the sidebar and the
-// right panel, a last row that is not full starting in the first column,
-// and scroll under the page's header when there are more than the window
-// shows. Phones that all fit in one row are centered in it.
-func (a *app) allPhonesGrid(c *mg.Context) {
-	// The room is known from the window, as for the phone's mirror: the
-	// sidebar and the right panel have fixed widths.
-	w, _ := c.Size()
-	cols, width := tileColumns(w-sidebarWidth-rightPanelWidth-2*gridPad, len(a.devices))
-	tracks := make([]mg.Track, cols)
-	for i := range tracks {
-		tracks[i] = mg.Fixed(width)
-	}
-	mg.Scroll(c).Grow(1).MinWidth(0).Padding(gridTop, gridPad, gridPad, gridPad).Label(locales.PhoneAllPhones()).
-		Children(func() { a.phoneTiles(c, tracks, width) })
-}
-
-// phoneTiles are the tiles of All phones, one per phone, in the grid's
-// columns, width DIPs wide.
-func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
-	p := pal(c)
-	mg.Grid(c).ColumnTracks(cols...).Gap(tileGap).Justify(mg.Center).Children(func() {
-		for _, d := range a.devices {
-			d := d
-			t := a.taskOf(d.Info.ID)
-			asks := d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceNeedsSetup || a.isLocked(d)
-			offline := d.Status == gateway.DeviceOffline || d.Info.State == driver.StateOffline
-			// Connected, waiting for a step: not open, so nothing to mirror.
-			setup := !offline && d.Info.State != driver.StateOnline
-			tile := card(c, mg.Box(c.Key("tile-"+d.Info.ID)))
-			hovered := tile.Hovered()
-			switch {
-			case asks:
-				// A soft amber halo, not a heavy frame.
-				tile.Border(1, p.amberEdge).Shadow(0, 0, 0, 3, p.amberEdge.Alpha(0.16))
-			case hovered:
-				tile.Border(1, p.line2)
-			}
-			if offline {
-				tile.Background(p.group)
-			}
-			tile.ContextMenu(func(m *mg.Menu) { a.phoneMenu(m, d) })
-			tile.Children(func() {
-				sel := mg.ButtonBase(c).Column().AlignItems(mg.Stretch).Justify(mg.Start).FillWidth().Padding(14).Gap(sp3).Radius(rCard).Label(locales.PhoneShow(d.Info.Name))
-				if sel.Clicked() {
-					a.selectPhone(d.Info.ID)
-				}
-				sel.Children(func() {
-					// The phone takes its screen's shape, turned with it,
-					// in a slot of the same height in every tile, so the
-					// rows stay even (bezel.go).
-					kind := bezelOf(d)
-					slotW := max(168, width-28) // the tile's padding
-					slot := mg.Box(c).Size(slotW, tileSlotHeight).Margin(0, mg.Auto).Shrink(0).Center()
-					switch {
-					case offline, setup:
-						pw, ph, sw, sh := fitBezel(kind.defaultAspect(), slotW, tileSlotHeight, 2)
-						radius, _ := bezelRadius(kind, sw, sh, 2)
-						slot.Children(func() {
-							mini := mg.Box(c).Size(pw, ph).Shrink(0).Radius(radius).Border(2, p.line2).Background(p.bg3).Center()
-							if offline {
-								mini.Children(func() { mg.Icon(c, offlineIcon(d)).FontSize(iconBig).TextColor(p.ink3) })
-							} else {
-								mini.Children(func() { mg.Icon(c, icAlert).FontSize(iconBig).TextColor(p.amberDot) })
-							}
-						})
-					default:
-						var m *mirror
-						bgTask := false
-						if a.tileStill(d, t) {
-							m = a.stillFor(d.Info.ID)
-						} else {
-							m, bgTask = a.screenFor(d, t, true)
-						}
-						pw, ph, sw, sh := fitBezel(m.aspect(d), slotW, tileSlotHeight, 5)
-						radius, inner := bezelRadius(kind, sw, sh, 5)
-						slot.Children(func() {
-							mg.Box(c.Key("mini-"+d.Info.ID)).Size(pw, ph).Shrink(0).Radius(radius).Background(p.phone).Padding(5).Children(func() {
-								shown := t
-								if bgTask && !m.agent {
-									shown = nil
-								}
-								a.mirrorView(c, m, d, shown, inner, onTile)
-							})
-						})
-					}
-					mg.Column(c).Gap(2).Children(func() {
-						mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-							statusDot(c, d)
-							name := mg.Text(c, d.Info.Name).FontWeight(fwSemibold).SingleLine()
-							if offline {
-								name.TextColor(p.ink2)
-							}
-							a.tileBattery(c, d)
-						})
-						mg.Text(c, statusLine(d)).FontSize(fsCaption).TextColor(p.ink2).Padding(0, 0, 0, 16).SingleLine()
-					})
-				})
-				run := t != nil && running(t.State)
-				_, handoff := a.handoffFor(d.Info.ID)
-				inControl := d.Status == gateway.DeviceInControl || (handoff && !a.isLocked(d))
-				if (run || inControl) && !offline && !setup {
-					act := mg.Row(c).Absolute().Left(0).Right(0).Top(150).Justify(mg.Center).Gap(6)
-					act.IgnoreInput(!hovered).Opacity(act.Animate("show", b2f(hovered), 150*time.Millisecond))
-					act.Children(func() {
-						switch {
-						case inControl:
-							if button(c, locales.PhoneHandBack(), btnOpt{small: true, dark: true}).Clicked() {
-								a.handBack(d.Info.ID)
-							}
-						case !a.isLocked(d):
-							if button(c, locales.PhoneTakeOver(), btnOpt{small: true, dark: true}).Clicked() {
-								a.takeOver(d.Info.ID)
-							}
-						}
-						if run && button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, dark: true}).Clicked() {
-							a.stop(d.Info.ID)
-						}
-					})
-				}
-				a.tileMore(c, d, hovered)
-			})
+// reconnect opens Add phone at the steps for the phone's kind, following
+// the phone for an iPhone, rather than at the choice of kind.
+func (a *app) reconnect(d gateway.DeviceView) {
+	a.page = pageAddPhone
+	a.add.reset(a)
+	switch {
+	case d.Info.Virtual:
+		if a.launcher() != nil {
+			a.add.step = "virtual"
 		}
-	})
+	case d.Info.Platform == driver.IOS:
+		a.add.step, a.add.focus = "iphone", d.Info.ID
+	case d.Info.Platform == driver.Android:
+		a.add.step = "android"
+	}
 }
 
 // tileStill reports whether a phone's tile in All phones shows the
@@ -759,9 +649,11 @@ func (a *app) phoneTiles(c *mg.Context, cols []mg.Track, width float32) {
 // phone by itself, so All phones, Automan's home page, would keep an idle
 // iPhone awake for as long as it shows. An Android phone's tile stays
 // live: its stream (scrcpy, which does not turn the screen on) costs the
-// phone nothing, and the phone sleeps and locks as usual.
+// phone nothing, and the phone sleeps and locks as usual. So does an
+// iPhone the person keeps live in Settings › Phones (Settings.LiveIPhones),
+// and its page while it is locked.
 func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
-	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl {
+	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl || slices.Contains(a.settings.LiveIPhones, d.Info.ID) {
 		return false
 	}
 	if pw := a.phoneWins[d.Info.ID]; pw != nil && pw.mirror != nil {
@@ -772,6 +664,28 @@ func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
 	}
 	_, handoff := a.handoffFor(d.Info.ID)
 	return !handoff
+}
+
+// tileLooked reports whether the pointer is on an idle iPhone's tile, or
+// left it less than pageLookFor ago: the tile is live meanwhile, then holds
+// its picture again (tileStill).
+func (a *app) tileLooked(c *mg.Context, id string, hovered bool) bool {
+	st := &a.grid
+	now := time.Now()
+	if hovered {
+		if st.looked == nil {
+			st.looked = map[string]time.Time{}
+		}
+		st.looked[id] = now
+		return true
+	}
+	left := pageLookFor - now.Sub(st.looked[id])
+	if left <= 0 {
+		delete(st.looked, id)
+		return false
+	}
+	c.After(left)
+	return true
 }
 
 // pageLookFor is how long a locked iPhone's page stays live after the

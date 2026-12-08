@@ -42,7 +42,8 @@ func (s *Store) ForgetDevice(ctx context.Context, deviceID string) error {
 }
 
 // SetDeviceRemoved records that the person removed the phone from Automan,
-// or, with removed false, that they added it back.
+// which deletes its group memberships and tags, or, with removed false,
+// that they added it back.
 func (s *Store) SetDeviceRemoved(ctx context.Context, deviceID string, removed bool) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -50,9 +51,21 @@ func (s *Store) SetDeviceRemoved(ctx context.Context, deviceID string, removed b
 		_, err := s.db.ExecContext(ctx, `DELETE FROM removed_devices WHERE device_id = ?`, deviceID)
 		return err
 	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO removed_devices (device_id, removed_at) VALUES (?, ?)
-		ON CONFLICT(device_id) DO UPDATE SET removed_at=excluded.removed_at`, deviceID, ms(time.Now()))
-	return err
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	for _, t := range []string{"device_group_members", "device_tags"} {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM `+t+` WHERE device_id = ?`, deviceID); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.ExecContext(ctx, `INSERT INTO removed_devices (device_id, removed_at) VALUES (?, ?)
+		ON CONFLICT(device_id) DO UPDATE SET removed_at=excluded.removed_at`, deviceID, ms(time.Now())); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // SetDevicePaused records that the person paused Automan's connection to the

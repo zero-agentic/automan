@@ -68,6 +68,7 @@ func (g *Gateway) RemoveDevice(ctx context.Context, deviceID string, opt RemoveO
 	g.dropSettingsLocked(d.id)
 	forgetTaskWay(d)
 	g.removed[d.id] = true
+	g.dropLabelsLocked(d.id)
 	if g.paused[d.id] {
 		// Added back, it is not paused (its row goes with ForgetDevice).
 		delete(g.paused, d.id)

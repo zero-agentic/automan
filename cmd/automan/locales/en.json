@@ -54,9 +54,9 @@
   "@schedDelete": {
     "description": "Scheduled task dialog: deletes the scheduled task."
   },
-  "schedDesktopNote": "Scheduled tasks run while Automan is open on this computer, also with its window closed. A time missed while Automan is quit or the computer sleeps is skipped and reported; one the phone is busy for waits up to 15 minutes. Nobody watches a scheduled run: Automan never pays in it, and a step that needs your approval waits for you as usual.",
+  "schedDesktopNote": "Runs while Automan is open, also with its window closed",
   "@schedDesktopNote": {
-    "description": "Scheduled task dialog: the note at the bottom on when scheduled tasks run on this computer and what Automan does in a run nobody watches."
+    "description": "Scheduled task dialog: the note at the bottom on when scheduled tasks run."
   },
   "schedErrDate": "Write the date as year-month-day, like 2026-11-20.",
   "@schedErrDate": {
@@ -197,10 +197,6 @@
   "schedPaused": "Paused",
   "@schedPaused": {
     "description": "A scheduled task's row in the right panel: the person paused it, so it does not run."
-  },
-  "schedPaymentDenied": "A scheduled task never pays: Automan denied this step by itself.",
-  "@schedPaymentDenied": {
-    "description": "The note of an approval Automan denied by itself: a payment step in a scheduled task nobody watched."
   },
   "schedRepeat": "Repeat",
   "@schedRepeat": {
@@ -5962,9 +5958,23 @@
       }
     }
   },
-  "gwStepJobAllowed": "Allowed by the job's authorization: “{rule}” in {app}",
+  "gwStepJobAllowed": "Allowed by the task's authorization: “{rule}” in {app}",
   "@gwStepJobAllowed": {
     "description": "The second line of a step that ran without asking the person, because the batch task's authorization covers it. rule is the rule's name (rulePayments and the like); app is the app's name. Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "rule": {
+        "type": "String",
+        "example": "Credentials"
+      },
+      "app": {
+        "type": "String",
+        "example": "Dinely"
+      }
+    }
+  },
+  "gwStepRowAllowed": "Allowed by the person for this row: “{rule}” in {app}",
+  "@gwStepRowAllowed": {
+    "description": "The second line of a step that ran without asking, because the person allowed that rule in that app for this row of a task when the row waited for them. rule is the rule's name (rulePayments and the like); app is the app's name. Shown only in other languages; in English the gateway's own words show.",
     "placeholders": {
       "rule": {
         "type": "String",
@@ -10144,6 +10154,14 @@
   "@settingsPhonesNeedsSetup": {
     "description": "Settings › Phones: the state at the end of a phone's row, next to an amber dot: plugged in but not ready yet (USB debugging off, not trusted…)."
   },
+  "settingsLiveIdle": "Live picture while idle",
+  "@settingsLiveIdle": {
+    "description": "Settings › Phones, an iPhone's switch: All phones and its page show its live screen even when no task runs on it."
+  },
+  "settingsLiveIdleDesc": "All phones and its page show its live screen even when no task runs on it. While Automan shows it, the iPhone shows screen sharing and does not lock by itself. For an iPhone on power that only runs tasks.",
+  "@settingsLiveIdleDesc": {
+    "description": "Settings › Phones, under Live picture while idle."
+  },
   "settingsPhonesNone": "No phones yet.",
   "@settingsPhonesNone": {
     "description": "Settings › Phones: in place of the list while no phone is known."
@@ -10684,7 +10702,7 @@
   "@settingsSafetyAlwaysRemove": {
     "description": "Settings › Safety › Always allowed: the tooltip of the × button at the end of a row, which takes the Always allow back so the rule asks again."
   },
-  "settingsSafetyGrants": "Batch task authorizations",
+  "settingsSafetyGrants": "Task authorizations",
   "@settingsSafetyGrants": {
     "description": "Settings › Safety: the heading of the list of authorizations that batch tasks hold now, each with Revoke."
   },
@@ -12272,7 +12290,7 @@
       }
     }
   },
-  "updateBusyJob": "the batch task “{title}”",
+  "updateBusyJob": "the task “{title}”",
   "@updateBusyJob": {
     "description": "What a restart for an update would stop, in the list of updateConfirmBusy: a batch task that runs, also between two of its rows.",
     "placeholders": {
@@ -13446,7 +13464,7 @@
   "@sidebarDatasets": {
     "description": "The sidebar row that opens Datasets, the tables batch tasks run over, and the title of that page."
   },
-  "jobsEmpty": "No batch tasks",
+  "jobsEmpty": "No tasks",
   "@jobsEmpty": {
     "description": "Tasks: the empty state when no batch task has run."
   },
@@ -13638,10 +13656,6 @@
   "@datasetsColumnName": {
     "description": "Datasets: the label of the field that names a column, in the sheets that rename and add one."
   },
-  "datasetsColumnSecret": "Secret",
-  "@datasetsColumnSecret": {
-    "description": "Datasets: the checked item of a column's menu that makes the column secret or text again."
-  },
   "datasetsDeleteColumn": "Delete column",
   "@datasetsDeleteColumn": {
     "description": "Datasets: the item of a column's menu that deletes it."
@@ -13693,24 +13707,6 @@
       "count": {
         "type": "int",
         "example": "20"
-      }
-    }
-  },
-  "datasetsNotImported": "Not imported",
-  "@datasetsNotImported": {
-    "description": "Datasets: the label of a column the import left out, in front of why."
-  },
-  "datasetsLeftSecret": "Looks like a secret",
-  "@datasetsLeftSecret": {
-    "description": "Datasets: why a column was left out of the import: its name says password, token or key and this computer cannot keep secrets."
-  },
-  "datasetsLeftShort": "A value has fewer than {count} characters",
-  "@datasetsLeftShort": {
-    "description": "Datasets: why a column that looks secret was left out of the import: a secret value has at least count characters.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
       }
     }
   },
@@ -13844,6 +13840,10 @@
   "@datasetsErrRagged": {
     "description": "Datasets: why a table was refused: a row is longer than the header."
   },
+  "datasetsErrRowIDs": "This dataset's file is damaged: its rows lost their ids",
+  "@datasetsErrRowIDs": {
+    "description": "Datasets: why a dataset could not be read: the ids that tell its rows apart are missing or repeated in its file."
+  },
   "datasetsErrCellKind": "That column's kind changed",
   "@datasetsErrCellKind": {
     "description": "Datasets: why a cell edit was refused: the column is secret now, or text, and the cell was edited as the other."
@@ -13874,21 +13874,9 @@
       }
     }
   },
-  "jobsNew": "New batch task",
-  "@jobsNew": {
-    "description": "Tasks: the header button that opens the form for a batch task, and the form's title."
-  },
-  "jobsNewTask": "New task",
-  "@jobsNewTask": {
-    "description": "Tasks: the button that opens the dialog of a task with a goal, which Automan splits over the phones."
-  },
-  "jobsFromTemplate": "From template…",
-  "@jobsFromTemplate": {
-    "description": "Tasks: the header button that opens the list of saved templates to start a form from."
-  },
   "jobsSaveTemplate": "Save as template…",
   "@jobsSaveTemplate": {
-    "description": "New batch task: the header button that keeps the form as a template."
+    "description": "Send task: the header button that keeps the form as a template."
   },
   "jobsTemplatesTitle": "Templates",
   "@jobsTemplatesTitle": {
@@ -13908,73 +13896,25 @@
       }
     }
   },
-  "jobsStepsTitle": "Steps",
-  "@jobsStepsTitle": {
-    "description": "New batch task: the title of the card with the steps the agent does on each row."
-  },
-  "jobsAddStep": "Add step",
-  "@jobsAddStep": {
-    "description": "New batch task: the button under the steps that adds one."
-  },
   "jobsInsertVariable": "Insert variable",
   "@jobsInsertVariable": {
-    "description": "New batch task: the button that lists the dataset's text columns and puts one, as {{column}}, in the step being written."
-  },
-  "jobsStepField": "Step {number}",
-  "@jobsStepField": {
-    "description": "New batch task: the accessible name of the field of a step.",
-    "placeholders": {
-      "number": {
-        "type": "int",
-        "example": "1"
-      }
-    }
-  },
-  "jobsStepMenu": "Step {number} menu",
-  "@jobsStepMenu": {
-    "description": "New batch task: the accessible name of the button that opens the menu of a step.",
-    "placeholders": {
-      "number": {
-        "type": "int",
-        "example": "1"
-      }
-    }
-  },
-  "jobsMoveUp": "Move up",
-  "@jobsMoveUp": {
-    "description": "New batch task: the step menu's item that puts the step above the one before it."
-  },
-  "jobsMoveDown": "Move down",
-  "@jobsMoveDown": {
-    "description": "New batch task: the step menu's item that puts the step below the one after it."
-  },
-  "jobsRemoveStep": "Remove step",
-  "@jobsRemoveStep": {
-    "description": "New batch task: the step menu's item that deletes the step."
-  },
-  "jobsDataTitle": "Data",
-  "@jobsDataTitle": {
-    "description": "New batch task: the title of the card where the dataset is chosen."
+    "description": "Send task: the button that lists the dataset's text columns and puts one, as {{column}}, in the step being written."
   },
   "jobsDataset": "Dataset",
   "@jobsDataset": {
-    "description": "New batch task: the label of the select of the dataset whose rows the task runs over."
-  },
-  "jobsNoDataset": "None",
-  "@jobsNoDataset": {
-    "description": "New batch task: the dataset select's choice for no dataset, which means one row for each phone."
+    "description": "Send task: the label of the select of the dataset whose rows the task runs over."
   },
   "jobsRowName": "Name",
   "@jobsRowName": {
-    "description": "New batch task: the label of the select of the column whose value names each row in Activity, cards and notifications."
+    "description": "Send task: the label of the select of the column whose value names each row in Activity, cards and notifications."
   },
   "jobsRowNumber": "Row N",
   "@jobsRowNumber": {
-    "description": "New batch task: the choice of the row-name select that names a row by its number, such as Row 3."
+    "description": "Send task: the choice of the row-name select that names a row by its number, such as Row 3."
   },
   "jobsMoreRows": "{count, plural, one {# more row} other {# more rows}}",
   "@jobsMoreRows": {
-    "description": "New batch task: under the preview of the dataset, how many rows are not shown.",
+    "description": "Send task: under the preview of the dataset, how many rows are not shown.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -13984,125 +13924,67 @@
   },
   "jobsAssign": "Assign",
   "@jobsAssign": {
-    "description": "New batch task: the label of the choice between Queue and Round robin."
-  },
-  "jobsQueue": "Queue",
-  "@jobsQueue": {
-    "description": "New batch task: assign rows as a free phone takes the next row."
+    "description": "Send task: the label of the choice between Queue and Round robin."
   },
   "jobsRoundRobin": "Round robin",
   "@jobsRoundRobin": {
-    "description": "New batch task: assign row 1 to the first phone, row 2 to the second, and so on around, for data that belongs to a phone."
-  },
-  "jobsRowsEach": "{count, plural, one {# row each} other {# rows each}}",
-  "@jobsRowsEach": {
-    "description": "New batch task: beside Round robin, how many rows each phone gets (the most, when they do not divide evenly).",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "5"
-      }
-    }
+    "description": "Send task: assign row 1 to the first phone, row 2 to the second, and so on around, for data that belongs to a phone."
   },
   "jobsRunTitle": "Run",
   "@jobsRunTitle": {
-    "description": "New batch task: the title of the card with how the task runs: at once, retry and limits."
+    "description": "Send task: the title of the card with how the task runs: at once, retry and limits."
   },
   "jobsAtOnce": "At once",
   "@jobsAtOnce": {
-    "description": "New batch task: the label of the choice between all the phones working at once and one at a time."
-  },
-  "jobsOneAtATime": "One at a time",
-  "@jobsOneAtATime": {
-    "description": "New batch task: only one phone works at a time."
+    "description": "Send task: the label of the choice between all the phones working at once and one at a time."
   },
   "jobsRetry": "Retry",
   "@jobsRetry": {
-    "description": "New batch task: the label of the choice of how many times a row that fails runs again."
+    "description": "Send task: the label of the choice of how many times a row that fails runs again."
   },
   "jobsLimitSteps": "Steps per row",
   "@jobsLimitSteps": {
-    "description": "New batch task: the label of the select of how many steps a row may take."
+    "description": "Send task: the label of the select of how many steps a row may take."
   },
   "jobsLimitTime": "Time per row",
   "@jobsLimitTime": {
-    "description": "New batch task: the label of the select of how long a row may take."
+    "description": "Send task: the label of the select of how long a row may take."
   },
   "jobsLimitCost": "Cost per row",
   "@jobsLimitCost": {
-    "description": "New batch task: the label of the select of how much a row may cost."
-  },
-  "jobsTaskSteps": "Steps per task",
-  "@jobsTaskSteps": {
-    "description": "New task: the label of the select for the most steps each task may take."
-  },
-  "jobsTaskTime": "Time per task",
-  "@jobsTaskTime": {
-    "description": "New task: the label of the select for the longest each task may take."
-  },
-  "jobsTaskCost": "Cost per task",
-  "@jobsTaskCost": {
-    "description": "New task: the label of the select for the most each task may cost."
+    "description": "Send task: the label of the select of how much a row may cost."
   },
   "jobsTotal": "Total (US$)",
   "@jobsTotal": {
-    "description": "New batch task: the label of the field of the most the whole task may cost, in US dollars."
-  },
-  "jobsSplit": "Split",
-  "@jobsSplit": {
-    "description": "New task: the label of the choice of how the goal is split over the phones."
-  },
-  "jobsSplitSame": "Same on every phone",
-  "@jobsSplitSame": {
-    "description": "New task: the choice that gives every phone the goal as one and the same task, with no orchestrator."
+    "description": "Send task: the label of the field of the most the whole task may cost, in US dollars."
   },
   "jobsSumRows": "Rows",
   "@jobsSumRows": {
-    "description": "New batch task: the summary's label of how many rows the task has."
+    "description": "Send task: the summary's label of how many rows the task has."
   },
   "jobsSumPerRow": "Per row",
   "@jobsSumPerRow": {
-    "description": "New batch task: the summary's label of the limits of a row."
+    "description": "Send task: the summary's label of the limits of a row."
   },
   "jobsSumTotal": "Total",
   "@jobsSumTotal": {
-    "description": "New batch task: the summary's label of the most the whole task may cost."
+    "description": "Send task: the summary's label of the most the whole task may cost."
   },
   "jobsTitleField": "Title",
   "@jobsTitleField": {
-    "description": "New batch task: the label of the field with the task's title; empty, the first step is the title."
+    "description": "Send task: the label of the field with the task's title; empty, the first step is the title."
   },
-  "jobsErrNoSteps": "Add a step",
-  "@jobsErrNoSteps": {
-    "description": "New batch task: in red under the steps when there is none."
+  "jobsErrNoInstruction": "Write an instruction",
+  "@jobsErrNoInstruction": {
+    "description": "Send task: in red under the instruction when it is empty."
   },
-  "jobsErrNoGoal": "Write a goal",
-  "@jobsErrNoGoal": {
-    "description": "New task: why Start did nothing, when the goal is empty."
+  "jobsErrNoTask": "Write what to do",
+  "@jobsErrNoTask": {
+    "description": "Why a task did not start: it has nothing to do."
   },
-  "jobsErrTooManySteps": "At most {count} steps",
-  "@jobsErrTooManySteps": {
-    "description": "New batch task: in red under the steps when there are too many.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "20"
-      }
-    }
-  },
-  "jobsErrStepText": "A step has 1 to {count} characters",
-  "@jobsErrStepText": {
-    "description": "New batch task: in red under the steps when one is empty or too long.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "2000"
-      }
-    }
-  },
-  "jobsErrGoalText": "A goal has 1 to {count} characters",
-  "@jobsErrGoalText": {
-    "description": "New task: in red when the goal of Same on every phone is too long.",
+  "jobsErrInstructionText": "An instruction has 1 to {count} characters",
+  "@jobsErrInstructionText": {
+    "description": "Send task: in red under the instruction when it is too long.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -14112,7 +13994,7 @@
   },
   "jobsErrTitle": "A title has at most {count} characters, on one line",
   "@jobsErrTitle": {
-    "description": "New batch task: in red under the title when it is too long or has a line break.",
+    "description": "Send task: in red under the title when it is too long or has a line break.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -14122,23 +14004,23 @@
   },
   "jobsErrNoPhones": "Choose a phone",
   "@jobsErrNoPhones": {
-    "description": "New batch task: in red under the phones when none is chosen."
+    "description": "Send task: in red under the phones when none is chosen."
   },
   "jobsErrPhoneGone": "A phone is not connected",
   "@jobsErrPhoneGone": {
-    "description": "New batch task: in red under the phones when a phone chosen is gone."
+    "description": "Send task: in red under the phones when a phone chosen is gone."
   },
   "jobsErrBusy": "A phone is busy with another task",
   "@jobsErrBusy": {
-    "description": "New batch task: in red under the phones when one of them is doing another task of Automan's."
+    "description": "Send task: in red under the phones when one of them is doing another task of Automan's."
   },
   "jobsErrApp": "An app is named by its id",
   "@jobsErrApp": {
-    "description": "New batch task: in red under the apps when one is not an app id, like com.example.app."
+    "description": "Send task: in red under the apps when one is not an app id, like com.example.app."
   },
   "jobsErrNotAndroid": "{name} is not an Android phone",
   "@jobsErrNotAndroid": {
-    "description": "New batch task: in red under the phones when the batch task installs a file or clears an app's data and one phone is not an Android; name is the phone.",
+    "description": "Send task: in red under the phones when the batch task installs a file or clears an app's data and one phone is not an Android; name is the phone.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -14146,23 +14028,13 @@
       }
     }
   },
-  "jobsErrPhoneInJob": "{name} is in another batch task",
-  "@jobsErrPhoneInJob": {
-    "description": "New batch task: in red under the phones when a phone chosen already works in a running batch task.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Pixel 9"
-      }
-    }
-  },
   "jobsErrLimit": "A limit is a number, 0 or more",
   "@jobsErrLimit": {
-    "description": "New batch task: in red under the limits when the total is not a number of at least 0."
+    "description": "Send task: in red under the limits when the total is not a number of at least 0."
   },
   "jobsErrRetry": "Retry is 0 to {count}",
   "@jobsErrRetry": {
-    "description": "New batch task: in red under the run settings when a template holds a retry count out of range.",
+    "description": "Send task: in red under the run settings when a template holds a retry count out of range.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -14170,17 +14042,17 @@
       }
     }
   },
-  "jobsErrConcurrency": "More phones at once than the batch task has",
+  "jobsErrConcurrency": "More phones at once than the task has",
   "@jobsErrConcurrency": {
-    "description": "New batch task: in red under the run settings when a template holds more phones at once than phones."
+    "description": "Send task: in red under the run settings when a template holds more phones at once than phones."
   },
   "jobsErrEmptyDataset": "The dataset has no rows",
   "@jobsErrEmptyDataset": {
-    "description": "New batch task: in red under the dataset when it has no rows."
+    "description": "Send task: in red under the dataset when it has no rows."
   },
   "jobsErrUnknownVariable": "No column “{name}”",
   "@jobsErrUnknownVariable": {
-    "description": "New batch task: in red under the steps when a step uses a {{variable}} that is no text column of the dataset.",
+    "description": "Send task: in red under the steps when a step uses a {{variable}} that is no text column of the dataset.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -14190,11 +14062,11 @@
   },
   "jobsErrNameColumn": "That column is gone",
   "@jobsErrNameColumn": {
-    "description": "New batch task: in red under the dataset when the column chosen to name rows is not in it."
+    "description": "Send task: in red under the dataset when the column chosen to name rows is not in it."
   },
   "jobsErrNoAgent": "That agent can't do a task on a phone",
   "@jobsErrNoAgent": {
-    "description": "New batch task: in red under the agent when its definition is not one that works on a phone."
+    "description": "Send task: in red under the agent when its definition is not one that works on a phone."
   },
   "jobsErrNoTranscript": "The orchestrator's conversation was not kept",
   "@jobsErrNoTranscript": {
@@ -14202,7 +14074,7 @@
   },
   "jobsErrAgentGone": "That agent is gone",
   "@jobsErrAgentGone": {
-    "description": "New batch task: in red under the agent when the one chosen was deleted."
+    "description": "Send task: in red under the agent when the one chosen was deleted."
   },
   "jobsErrTemplateName": "A name has 1 to {count} characters, on one line",
   "@jobsErrTemplateName": {
@@ -14232,7 +14104,7 @@
   "@jobsErrNoTemplate": {
     "description": "The sheet that names a template: in red when the template to replace was deleted."
   },
-  "jobsSearch": "Search batch tasks",
+  "jobsSearch": "Search tasks",
   "@jobsSearch": {
     "description": "Tasks: the placeholder and the accessible name of the search field over the list of batch tasks."
   },
@@ -14376,9 +14248,9 @@
   "@jobsNoTasks": {
     "description": "The page of a task with a goal, where the orchestrator has handed out no task yet."
   },
-  "jobsGoal": "Goal",
-  "@jobsGoal": {
-    "description": "The page of a task with a goal: the label of the goal the person wrote."
+  "jobsInstruction": "Instruction",
+  "@jobsInstruction": {
+    "description": "The page of a planned task: the label of the instruction the person wrote."
   },
   "jobsPlan": "Plan",
   "@jobsPlan": {
@@ -14468,7 +14340,7 @@
       }
     }
   },
-  "jobsLogBatch": "Proposed the batch task “{name}”",
+  "jobsLogBatch": "Proposed the task “{name}”",
   "@jobsLogBatch": {
     "description": "The page of a task with a goal, the log: the orchestrator proposed a batch task, which waits for the person to start it.",
     "placeholders": {
@@ -14526,16 +14398,6 @@
   "@jobsDiscard": {
     "description": "Tasks: the button that takes back a batch task an orchestrator proposed."
   },
-  "jobsLeft": "{count} left",
-  "@jobsLeft": {
-    "description": "A batch task's page: on a phone's card, how many rows are still to run on it.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "5"
-      }
-    }
-  },
   "jobsStopTitle": "Stop “{title}”?",
   "@jobsStopTitle": {
     "description": "The question before a batch task stops: the rows at work end Stopped and the ones that wait are skipped. Its buttons are Cancel and Stop.",
@@ -14550,7 +14412,7 @@
   "@jobsErrState": {
     "description": "A batch task's page: why a button did nothing: the batch task is not in a state for it."
   },
-  "jobsErrGone": "That batch task is gone",
+  "jobsErrGone": "That task is gone",
   "@jobsErrGone": {
     "description": "A batch task's page: why a button did nothing: the batch task was deleted."
   },
@@ -14558,23 +14420,23 @@
   "@jobsErrRows": {
     "description": "A batch task's page: why Retry did nothing for a row."
   },
-  "jobsErrDatasetChanged": "The dataset changed after the batch task started",
+  "jobsErrDatasetChanged": "The dataset changed after the task started",
   "@jobsErrDatasetChanged": {
     "description": "A batch task's page: why Resume could not authorize it again: its secret cells belong to the dataset as it was."
   },
-  "jobsCallPause": "pause the batch task",
+  "jobsCallPause": "pause the task",
   "@jobsCallPause": {
     "description": "The action in \"Couldn't {action}: {error}\" when Pause of a batch task fails."
   },
-  "jobsCallResume": "resume the batch task",
+  "jobsCallResume": "resume the task",
   "@jobsCallResume": {
     "description": "The action in \"Couldn't {action}: {error}\" when Resume of a batch task fails."
   },
-  "jobsCallStart": "start the batch task",
+  "jobsCallStart": "start the task",
   "@jobsCallStart": {
     "description": "The action in \"Couldn't {action}: {error}\" when Start of a batch task an orchestrator proposed fails."
   },
-  "jobsCallStop": "stop the batch task",
+  "jobsCallStop": "stop the task",
   "@jobsCallStop": {
     "description": "The action in \"Couldn't {action}: {error}\" when Stop of a batch task fails."
   },
@@ -14582,17 +14444,17 @@
   "@jobsCallRetry": {
     "description": "The action in \"Couldn't {action}: {error}\" when Retry of rows fails."
   },
-  "jobsCallDelete": "delete the batch task",
+  "jobsCallDelete": "delete the task",
   "@jobsCallDelete": {
     "description": "The action in \"Couldn't {action}: {error}\" when Delete of a batch task fails."
   },
   "jobsInstall": "Install",
   "@jobsInstall": {
-    "description": "New batch task, Phones card: the label of the app file that goes on each phone before its first row."
+    "description": "Send task, Phones card: the label of the app file that goes on each phone before its first row."
   },
   "jobsInstallChoose": "Choose .apk…",
   "@jobsInstallChoose": {
-    "description": "New batch task, Phones card: the button that opens the file dialog for the app file to install on each phone."
+    "description": "Send task, Phones card: the button that opens the file dialog for the app file to install on each phone."
   },
   "jobsInstallTitle": "Choose the app file",
   "@jobsInstallTitle": {
@@ -14600,27 +14462,27 @@
   },
   "jobsInstallRemove": "Don't install",
   "@jobsInstallRemove": {
-    "description": "New batch task, Phones card: the button that takes the chosen app file away."
+    "description": "Send task, Phones card: the button that takes the chosen app file away."
   },
   "jobsClearAfter": "Clear after each row",
   "@jobsClearAfter": {
-    "description": "New batch task, Phones card: a switch. Its data is the data of the app that Install puts on the phone."
+    "description": "Send task, Phones card: a switch. Its data is the data of the app that Install puts on the phone."
   },
   "jobsErrNotAPK": "That is not one .apk file",
   "@jobsErrNotAPK": {
-    "description": "New batch task: under the Phones card, when the file chosen under Install is no single .apk."
+    "description": "Send task: under the Phones card, when the file chosen under Install is no single .apk."
   },
   "jobsErrNoGrantApps": "Choose the apps the secrets are typed in",
   "@jobsErrNoGrantApps": {
-    "description": "New batch task: under the Ask Automan card, when the steps use a secret column and the batch task names no app."
+    "description": "Send task: under the Ask Automan card, when the steps use a secret column and the batch task names no app."
   },
   "jobsGrantTitle": "Authorization",
   "@jobsGrantTitle": {
-    "description": "New batch task, the card beside the form: the title of what the person allows the batch task to do without asking again."
+    "description": "Send task, the card beside the form: the title of what the person allows the batch task to do without asking again."
   },
   "jobsGrantInstall": "Install {app}",
   "@jobsGrantInstall": {
-    "description": "New batch task, the authorization card: a line. app is the app and its version.",
+    "description": "Send task, the authorization card: a line. app is the app and its version.",
     "placeholders": {
       "app": {
         "type": "String",
@@ -14630,7 +14492,7 @@
   },
   "jobsGrantPhones": "{count, plural, one {# phone} other {# phones}}",
   "@jobsGrantPhones": {
-    "description": "New batch task, the authorization card: at the end of the Install line, the phones it goes on.",
+    "description": "Send task, the authorization card: at the end of the Install line, the phones it goes on.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -14640,7 +14502,7 @@
   },
   "jobsGrantType": "Type secrets in {apps}",
   "@jobsGrantType": {
-    "description": "New batch task, the authorization card: a line. apps are the apps, separated by commas.",
+    "description": "Send task, the authorization card: a line. apps are the apps, separated by commas.",
     "placeholders": {
       "apps": {
         "type": "String",
@@ -14650,7 +14512,7 @@
   },
   "jobsGrantCells": "{columns, plural, one {# column} other {# columns}} × {rows, plural, one {# row} other {# rows}}",
   "@jobsGrantCells": {
-    "description": "New batch task, the authorization card: at the end of the Type secrets line, how many secret values.",
+    "description": "Send task, the authorization card: at the end of the Type secrets line, how many secret values.",
     "placeholders": {
       "columns": {
         "type": "int",
@@ -14664,7 +14526,7 @@
   },
   "jobsGrantClear": "Clear {app}'s data after each row",
   "@jobsGrantClear": {
-    "description": "New batch task, the authorization card: a line.",
+    "description": "Send task, the authorization card: a line.",
     "placeholders": {
       "app": {
         "type": "String",
@@ -14674,19 +14536,19 @@
   },
   "jobsGrantAsk": "Payments, messages",
   "@jobsGrantAsk": {
-    "description": "New batch task, the authorization card: the last line, what the authorization never covers."
+    "description": "Send task, the authorization card: the last line, what the authorization never covers."
   },
   "jobsGrantAskEvery": "Ask every time",
   "@jobsGrantAskEvery": {
-    "description": "New batch task, the authorization card: at the end of the Payments, messages line."
+    "description": "Send task, the authorization card: at the end of the Payments, messages line."
   },
   "jobsGrantUntil": "Until",
   "@jobsGrantUntil": {
-    "description": "New batch task, the authorization card: the label of when the authorization ends (jobsGrantUntilValue)."
+    "description": "Send task, the authorization card: the label of when the authorization ends (jobsGrantUntilValue)."
   },
   "jobsGrantUntilValue": "End of task · 24 h max",
   "@jobsGrantUntilValue": {
-    "description": "New batch task, the authorization card: the value of Until: the authorization ends with the batch task, in 24 hours at most."
+    "description": "Send task, the authorization card: the value of Until: the authorization ends with the batch task, in 24 hours at most."
   },
   "jobsGrantShots": "Screenshots",
   "@jobsGrantShots": {
@@ -14698,7 +14560,7 @@
   },
   "jobsAuthorize": "Authorize and start",
   "@jobsAuthorize": {
-    "description": "New batch task: the button that starts a batch task that needs the person's authorization (secrets, an app file, clearing data). The system asks for Touch ID or the computer's password."
+    "description": "Send task: the button that starts a batch task that needs the person's authorization (secrets, an app file, clearing data). The system asks for Touch ID or the computer's password."
   },
   "ruleClearApps": "Clearing app data",
   "@ruleClearApps": {
@@ -15296,10 +15158,6 @@
       }
     }
   },
-  "threadLatest": "Each phone's latest conversation",
-  "@threadLatest": {
-    "description": "Right panel on All phones: the heading of the rows, one for each phone."
-  },
   "dockWorking": "{agent} is working",
   "@dockWorking": {
     "description": "Right panel, the bar above the box while a task runs on the phone.",
@@ -15870,6 +15728,16 @@
       }
     }
   },
+  "gwStepUnwatched": "Nobody watches: “{rule}” denied",
+  "@gwStepUnwatched": {
+    "description": "Second line of a step Automan denied at once, with no approval card, because nobody watches the run (a scheduled or unattended task) and a payment rule asks about it; rule is a rule's name (rulePayments). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "rule": {
+        "type": "String",
+        "example": "Payments"
+      }
+    }
+  },
   "composerMode": "Permission mode",
   "@composerMode": {
     "description": "The box's toolbar: the name of the button of the conversation's permission mode, and the title of its menu of modeReadOnly, modeRules, modeAuto and modeFull."
@@ -15971,5 +15839,1253 @@
   "settingsAgentsFullNote": "Agents name themselves: another app on this computer could use this name.",
   "@settingsAgentsFullNote": {
     "description": "Settings › Agents and an agent's first-connection card, in amber under settingsAgentsMode when modeFull is chosen for an agent other than Automan."
+  },
+  "datasetsKindNumber": "Number",
+  "@datasetsKindNumber": {
+    "description": "Datasets: the kind of a column that holds numbers, in the column's header, its menu and the import sheet."
+  },
+  "datasetsKindBool": "Yes/no",
+  "@datasetsKindBool": {
+    "description": "Datasets: the kind of a column that holds yes or no, in the column's header, its menu and the import sheet."
+  },
+  "datasetsKindImage": "Image",
+  "@datasetsKindImage": {
+    "description": "Datasets: the kind of a column that holds a picture file, in the column's header, its menu and the import sheet."
+  },
+  "datasetsErrCellValue": "Row {row} of “{column}” is not {kind}",
+  "@datasetsErrCellValue": {
+    "description": "Datasets: in red when a cell does not fit the kind of its column, as when a column of words is made a number column. kind is datasetsKindNumber and the like.",
+    "placeholders": {
+      "row": {
+        "type": "int",
+        "example": "3"
+      },
+      "column": {
+        "type": "String",
+        "example": "Price"
+      },
+      "kind": {
+        "type": "String",
+        "example": "Number"
+      }
+    }
+  },
+  "datasetsErrCellFits": "A cell doesn't fit its column's kind",
+  "@datasetsErrCellFits": {
+    "description": "Datasets: in red when a cell does not fit the kind of its column."
+  },
+  "datasetsErrKey": "Choose a key column both tables have, not a secret one",
+  "@datasetsErrKey": {
+    "description": "Datasets, the import sheet: in red when the column that matches rows is missing from one table or is secret."
+  },
+  "datasetsErrNoUndo": "Nothing to undo",
+  "@datasetsErrNoUndo": {
+    "description": "Datasets and a task's results: in red when Undo of a write-back finds nothing to undo, because the dataset was edited since."
+  },
+  "jobsErrSource": "The task's data can't be used for that",
+  "@jobsErrSource": {
+    "description": "A task: in red when adding rows or writing back is refused because the task's data is not a table or dataset."
+  },
+  "jobsErrNoSource": "Choose the data",
+  "@jobsErrNoSource": {
+    "description": "Send task: in red when a task split by data has no data."
+  },
+  "jobsErrPhoneColumn": "Choose the column that names the phones",
+  "@jobsErrPhoneColumn": {
+    "description": "Send task: in red when rows go to the phone a column names and no such column is chosen."
+  },
+  "jobsErrNoGroups": "Groups of phones aren't available here",
+  "@jobsErrNoGroups": {
+    "description": "Send task: in red when a group of phones is the target and Automan keeps no groups here."
+  },
+  "jobsErrTooManyOutputs": "At most {count} fields",
+  "@jobsErrTooManyOutputs": {
+    "description": "Send task: in red under the output fields when there are too many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "jobsErrOutputName": "A field's name has 1 to {count} characters, no braces, and is used once",
+  "@jobsErrOutputName": {
+    "description": "Send task: in red under the output fields when a name is empty, too long, has braces or is used twice.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "jobsErrOutputTaken": "The data has a column named “{name}”",
+  "@jobsErrOutputTaken": {
+    "description": "Send task: in red under the output fields when a field is named like a column of the data.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Price"
+      }
+    }
+  },
+  "jobsErrOutputType": "A field is text, number, yes/no or image",
+  "@jobsErrOutputType": {
+    "description": "Send task: in red under the output fields when a field has no type."
+  },
+  "jobsErrWait": "Wait 1 minute to 24 hours",
+  "@jobsErrWait": {
+    "description": "The schedule of a template: in red when the time a row waits for the person is out of range."
+  },
+  "jobsErrNotSchedulable": "A task with secret columns or an install can't run on a schedule",
+  "@jobsErrNotSchedulable": {
+    "description": "The schedule of a template: in red when the template's task needs the person's authorization."
+  },
+  "jobsErrNotInJob": "That phone isn't in this task",
+  "@jobsErrNotInJob": {
+    "description": "A task's page: in red when Rejoin or Remove finds the phone not in the task."
+  },
+  "jobsErrProposal": "Each part of the plan needs words and a phone of the task",
+  "@jobsErrProposal": {
+    "description": "A planned task's plan: in red when an edit of the plan leaves a part without words or phones."
+  },
+  "jobsErrColumnTaken": "The dataset has columns of its own: {columns}",
+  "@jobsErrColumnTaken": {
+    "description": "A task's results: in red when writing back would overwrite columns the person made; Replace writes over all of them.",
+    "placeholders": {
+      "columns": {
+        "type": "String",
+        "example": "Price, Open"
+      }
+    }
+  },
+  "jobsErrDatasetInUse": "“{title}” runs over this dataset",
+  "@jobsErrDatasetInUse": {
+    "description": "A task's results and Datasets: in red when writing back or undoing is refused while another task uses the dataset; title is that task's.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Check stores"
+      }
+    }
+  },
+  "groupsErrName": "A group's name has 1 to {count} characters",
+  "@groupsErrName": {
+    "description": "A group of phones: in red when its name is empty or too long.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "groupsErrTaken": "Another group has that name",
+  "@groupsErrTaken": {
+    "description": "A group of phones: in red when its name is taken."
+  },
+  "groupsErrFull": "At most {count} groups",
+  "@groupsErrFull": {
+    "description": "A group of phones: in red when there are too many groups.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "100"
+      }
+    }
+  },
+  "groupsErrGone": "That group is gone",
+  "@groupsErrGone": {
+    "description": "A group of phones: in red when the group was deleted meanwhile."
+  },
+  "groupsErrTag": "A tag has 1 to {count} characters",
+  "@groupsErrTag": {
+    "description": "A phone's tags: in red when a tag is empty or too long.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "24"
+      }
+    }
+  },
+  "groupsErrTooManyTags": "At most {count} tags on a phone",
+  "@groupsErrTooManyTags": {
+    "description": "A phone's tags: in red when the phone has too many tags.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "20"
+      }
+    }
+  },
+  "groupsErrNoHistory": "Automan keeps no groups here",
+  "@groupsErrNoHistory": {
+    "description": "Groups and tags of phones: in red when Automan has no history store to keep them in."
+  },
+  "jobsStateWaiting": "Waiting for phone",
+  "@jobsStateWaiting": {
+    "description": "A task's row: its phone works for another task first."
+  },
+  "jobsStateHeld": "Held",
+  "@jobsStateHeld": {
+    "description": "A task's row: held off the phone until the person allows or denies what it asked."
+  },
+  "jobsStateReview": "Review",
+  "@jobsStateReview": {
+    "description": "A task's row: done, with a value the model was unsure of, waiting for the person to accept it."
+  },
+  "jobsStateUnattended": "Unattended",
+  "@jobsStateUnattended": {
+    "description": "A task's row: held, and nobody answered in time."
+  },
+  "jobsViewScreens": "Screens",
+  "@jobsViewScreens": {
+    "description": "A running task's page: the switch that shows its phones' live screens."
+  },
+  "jobsViewTable": "Table",
+  "@jobsViewTable": {
+    "description": "A running task's page: the switch that shows its rows as a table."
+  },
+  "jobsVersion": "v{version}",
+  "@jobsVersion": {
+    "description": "A task: the version of its instruction, in the header and the rows' table.",
+    "placeholders": {
+      "version": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "jobsColVersion": "Version",
+  "@jobsColVersion": {
+    "description": "A task's rows: the column with the version of the instruction a row ran on."
+  },
+  "jobsEditInstruction": "Edit instruction",
+  "@jobsEditInstruction": {
+    "description": "A task's page: the button and sheet that give the task a new version of its instruction."
+  },
+  "jobsEditCounts": "Ended {ended} · Running {running} · Not started {left}",
+  "@jobsEditCounts": {
+    "description": "Edit instruction: how many of the task's rows ended, run and have not started.",
+    "placeholders": {
+      "ended": {
+        "type": "int",
+        "example": "6"
+      },
+      "running": {
+        "type": "int",
+        "example": "4"
+      },
+      "left": {
+        "type": "int",
+        "example": "28"
+      }
+    }
+  },
+  "jobsEditLater": "{count, plural, one {Only the # row not started} other {Only the # rows not started}}",
+  "@jobsEditLater": {
+    "description": "Edit instruction: the choice (the default) to use the new version only for the rows not started.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "28"
+      }
+    }
+  },
+  "jobsEditRerun": "{count, plural, one {Also run the # ended row again} other {Also run the # ended rows again}}",
+  "@jobsEditRerun": {
+    "description": "Edit instruction: the choice to run the rows that ended again on the new version.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "6"
+      }
+    }
+  },
+  "jobsEditRerunWarn": "Tasks that post or pay may do it twice",
+  "@jobsEditRerunWarn": {
+    "description": "Edit instruction: in amber under the choice to run ended rows again."
+  },
+  "jobsEditRunning": "{count, plural, one {# running row: v{version}} other {# running rows: v{version}}}",
+  "@jobsEditRunning": {
+    "description": "Edit instruction: the rows that run keep the version they started on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      },
+      "version": {
+        "type": "int",
+        "example": "1"
+      }
+    }
+  },
+  "jobsEditSave": "Save as v{version}",
+  "@jobsEditSave": {
+    "description": "Edit instruction: the button that saves the new version.",
+    "placeholders": {
+      "version": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "jobsAddPhones": "Add phones",
+  "@jobsAddPhones": {
+    "description": "A running task's page: the menu of phones to add to the task."
+  },
+  "jobsAddRows": "Add rows",
+  "@jobsAddRows": {
+    "description": "A running task's page: the button and sheet that add rows to a task split by data."
+  },
+  "jobsAddRowsCount": "{count, plural, one {Add # row} other {Add # rows}}",
+  "@jobsAddRowsCount": {
+    "description": "Add rows: the button that adds the pasted rows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "jobsRejoin": "Rejoin",
+  "@jobsRejoin": {
+    "description": "A task's phone taken out of it: the button that brings it back."
+  },
+  "jobsRemovePhone": "Remove from task",
+  "@jobsRemovePhone": {
+    "description": "A task's phone: the menu item that takes it out of the task."
+  },
+  "jobsRemoved": "Removed",
+  "@jobsRemoved": {
+    "description": "A task's phone that was taken out of the task."
+  },
+  "jobsAway": "Away",
+  "@jobsAway": {
+    "description": "A task's phone that is not connected."
+  },
+  "jobsIdle": "Idle",
+  "@jobsIdle": {
+    "description": "A task's phone with no row at work."
+  },
+  "jobsQueuedOn": "+{count} queued",
+  "@jobsQueuedOn": {
+    "description": "A task's phone: how many rows wait for it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "jobsTrial": "Trial",
+  "@jobsTrial": {
+    "description": "A task that runs one row first: the chip over that row."
+  },
+  "jobsContinue": "{count, plural, one {Run the other row} other {Run the other # rows}}",
+  "@jobsContinue": {
+    "description": "A trial: the button that runs the task's other rows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "39"
+      }
+    }
+  },
+  "jobsInputs": "Inputs",
+  "@jobsInputs": {
+    "description": "A row's drawer: the row's cells of the data."
+  },
+  "jobsOutputs": "Brought back",
+  "@jobsOutputs": {
+    "description": "A row's drawer: the values the row brought back."
+  },
+  "jobsDrawerSteps": "Steps",
+  "@jobsDrawerSteps": {
+    "description": "A row's drawer: the steps of its task."
+  },
+  "jobsAccept": "Accept",
+  "@jobsAccept": {
+    "description": "A row in review: the button that accepts its values."
+  },
+  "jobsHeldLeft": "{duration} left",
+  "@jobsHeldLeft": {
+    "description": "A held row: the time left to answer.",
+    "placeholders": {
+      "duration": {
+        "type": "String",
+        "example": "4m"
+      }
+    }
+  },
+  "jobsRowNamed": "#{number} {name}",
+  "@jobsRowNamed": {
+    "description": "A task's row: its number and its name.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "3"
+      },
+      "name": {
+        "type": "String",
+        "example": "Store 12"
+      }
+    }
+  },
+  "jobsUnsureFields": "Unsure: {fields}",
+  "@jobsUnsureFields": {
+    "description": "A row in review: the fields the model was unsure of.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "Price, Address"
+      }
+    }
+  },
+  "jobsUnsure": "Unsure",
+  "@jobsUnsure": {
+    "description": "A value the model was unsure of, as its tooltip."
+  },
+  "jobsYes": "Yes",
+  "@jobsYes": {
+    "description": "A yes/no value a row brought back."
+  },
+  "jobsNo": "No",
+  "@jobsNo": {
+    "description": "A yes/no value a row brought back."
+  },
+  "jobsErrFieldValue": "“{field}” is not {kind}",
+  "@jobsErrFieldValue": {
+    "description": "A row in review: in red when a value typed does not fit its field. kind is datasetsKindNumber and the like.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "Price"
+      },
+      "kind": {
+        "type": "String",
+        "example": "Number"
+      }
+    }
+  },
+  "jobsOpenPhone": "Show phone",
+  "@jobsOpenPhone": {
+    "description": "A row's drawer: the button that shows the row's phone."
+  },
+  "jobsCallAccept": "accept the row",
+  "@jobsCallAccept": {
+    "description": "What could not be done, in toastCouldNot: accepting a row in review."
+  },
+  "jobsCallAddPhones": "add the phone",
+  "@jobsCallAddPhones": {
+    "description": "What could not be done, in toastCouldNot: adding a phone to a task."
+  },
+  "jobsCallChange": "change the task",
+  "@jobsCallChange": {
+    "description": "What could not be done, in toastCouldNot: changing a task's mode or how many phones work at once."
+  },
+  "jobsCallContinue": "continue the task",
+  "@jobsCallContinue": {
+    "description": "What could not be done, in toastCouldNot: running a trial's other rows."
+  },
+  "jobsCallRejoin": "bring the phone back",
+  "@jobsCallRejoin": {
+    "description": "What could not be done, in toastCouldNot: a phone rejoining a task."
+  },
+  "jobsCallRemove": "remove the phone",
+  "@jobsCallRemove": {
+    "description": "What could not be done, in toastCouldNot: taking a phone out of a task."
+  },
+  "needsSame": "{what} ×{count}",
+  "@needsSame": {
+    "description": "A card of the same request on several phones of a task: what it is, and on how many.",
+    "placeholders": {
+      "what": {
+        "type": "String",
+        "example": "Payments"
+      },
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "needsAllowAll": "Allow all",
+  "@needsAllowAll": {
+    "description": "A card of the same request on several phones: allows each."
+  },
+  "needsDenyAll": "Deny all",
+  "@needsDenyAll": {
+    "description": "A card of the same request on several phones: denies each."
+  },
+  "jobsRunPlan": "Run the plan",
+  "@jobsRunPlan": {
+    "description": "A planned task whose plan waits for the person: the button that confirms the plan and runs it."
+  },
+  "jobsEditPlan": "Edit plan",
+  "@jobsEditPlan": {
+    "description": "A planned task whose plan waits for the person: the button that edits the plan."
+  },
+  "jobsSavePlan": "Save plan",
+  "@jobsSavePlan": {
+    "description": "Editing a plan: the button that saves it."
+  },
+  "jobsPlanAdd": "Add a part",
+  "@jobsPlanAdd": {
+    "description": "Editing a plan: the button that adds a part (some phones and what they do)."
+  },
+  "jobsPlanRemove": "Remove part {number}",
+  "@jobsPlanRemove": {
+    "description": "Editing a plan: the button that removes a part, as its tooltip.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "jobsPlanPart": "Part {number}",
+  "@jobsPlanPart": {
+    "description": "A part of a plan: some phones and what they do, by its number.",
+    "placeholders": {
+      "number": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "jobsPlanPhones": "Phones",
+  "@jobsPlanPhones": {
+    "description": "Editing a plan: the menu of the phones a part runs on."
+  },
+  "jobsCallRunPlan": "run the plan",
+  "@jobsCallRunPlan": {
+    "description": "What could not be done, in toastCouldNot: confirming a plan."
+  },
+  "jobsRunAgain": "Run again",
+  "@jobsRunAgain": {
+    "description": "A task that ended: the button that starts it again with the same phones, data and instruction."
+  },
+  "jobsCallRunAgain": "run the task again",
+  "@jobsCallRunAgain": {
+    "description": "What could not be done, in toastCouldNot: starting an ended task again."
+  },
+  "jobsWriteBackTo": "Write back to “{dataset}”",
+  "@jobsWriteBackTo": {
+    "description": "A task over a dataset that ended: the banner that writes the fields it brought back into the dataset.",
+    "placeholders": {
+      "dataset": {
+        "type": "String",
+        "example": "Stores"
+      }
+    }
+  },
+  "jobsWriteBack": "Write back",
+  "@jobsWriteBack": {
+    "description": "The write-back banner: the button that writes the chosen fields into the dataset."
+  },
+  "jobsWriteReplace": "Replace",
+  "@jobsWriteReplace": {
+    "description": "The write-back banner: after the dataset was found to have a column of a field's name, the button that writes over it."
+  },
+  "jobsWrittenBack": "Written back to “{dataset}”: {fields}",
+  "@jobsWrittenBack": {
+    "description": "The write-back banner, once the fields were written into the dataset.",
+    "placeholders": {
+      "dataset": {
+        "type": "String",
+        "example": "Stores"
+      },
+      "fields": {
+        "type": "String",
+        "example": "Price, Open"
+      }
+    }
+  },
+  "jobsOpenDataset": "Open dataset",
+  "@jobsOpenDataset": {
+    "description": "The write-back banner: the button that shows the dataset."
+  },
+  "jobsUndo": "Undo",
+  "@jobsUndo": {
+    "description": "The write-back banner and Datasets: the button that puts back what the last write-back replaced."
+  },
+  "needsNothing": "Nothing needs you",
+  "@needsNothing": {
+    "description": "Needs you: the page when no task or phone waits for the person."
+  },
+  "needsOutsideTasks": "Phones",
+  "@needsOutsideTasks": {
+    "description": "Needs you: the heading of what phones ask outside tasks."
+  },
+  "needsOpenTask": "Open task",
+  "@needsOpenTask": {
+    "description": "Needs you: the button that opens the page of the task a group of cards is about."
+  },
+  "tasksTemplates": "Templates",
+  "@tasksTemplates": {
+    "description": "Tasks: the tab of the saved templates."
+  },
+  "tasksSchedules": "Schedules",
+  "@tasksSchedules": {
+    "description": "Tasks: the tab of the templates' schedules."
+  },
+  "tasksHistory": "History",
+  "@tasksHistory": {
+    "description": "Tasks: the tab of the tasks that ended."
+  },
+  "tasksNoTemplates": "No templates",
+  "@tasksNoTemplates": {
+    "description": "Tasks › Templates when there are none."
+  },
+  "tasksNoSchedules": "No schedules",
+  "@tasksNoSchedules": {
+    "description": "Tasks › Schedules when no template runs on a schedule."
+  },
+  "tasksNoHistory": "No ended tasks",
+  "@tasksNoHistory": {
+    "description": "Tasks › History when no task ended."
+  },
+  "tasksRunTemplate": "Run",
+  "@tasksRunTemplate": {
+    "description": "Tasks › Templates: the button that sends a template's task."
+  },
+  "tasksEditTemplate": "Edit template",
+  "@tasksEditTemplate": {
+    "description": "Tasks › Templates: the sheet that changes a template's name and instruction."
+  },
+  "tasksInstruction": "Instruction",
+  "@tasksInstruction": {
+    "description": "Edit template: the label of the field with the template's instruction."
+  },
+  "tasksTemplateGone": "Template deleted",
+  "@tasksTemplateGone": {
+    "description": "Tasks › Schedules: in place of the name of a template that was deleted."
+  },
+  "jobsSchedule": "Schedule…",
+  "@jobsSchedule": {
+    "description": "A task that ended: the button that saves it as a template and goes to its schedule."
+  },
+  "datasetsFromTask": "Written back by “{title}”",
+  "@datasetsFromTask": {
+    "description": "Datasets: the tooltip of the mark on the header of a column a task wrote back.",
+    "placeholders": {
+      "title": {
+        "type": "String",
+        "example": "Check stores"
+      }
+    }
+  },
+  "datasetsLooksSecret": "“{column}” looks secret",
+  "@datasetsLooksSecret": {
+    "description": "The import sheet: over a column whose header looks like a password, token or key, with the choice of what to do with it.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "API Token"
+      }
+    }
+  },
+  "datasetsMakeSecret": "Make secret",
+  "@datasetsMakeSecret": {
+    "description": "The import sheet: keeps a column that looks secret sealed, as secret cells."
+  },
+  "datasetsKeepText": "Keep text",
+  "@datasetsKeepText": {
+    "description": "The import sheet: keeps a column that looks secret as plain text."
+  },
+  "datasetsLeaveOut": "Leave out",
+  "@datasetsLeaveOut": {
+    "description": "The import sheet: does not import a column that looks secret."
+  },
+  "datasetsImportNew": "New dataset",
+  "@datasetsImportNew": {
+    "description": "The import sheet: the choice to keep the table as a dataset of its own."
+  },
+  "datasetsImportAppend": "Append to",
+  "@datasetsImportAppend": {
+    "description": "The import sheet: the choice to add the table's rows to a dataset there is."
+  },
+  "datasetsImportKey": "Match rows by",
+  "@datasetsImportKey": {
+    "description": "The import sheet, appending: the column whose value finds a row to update rather than add."
+  },
+  "datasetsImportNoKey": "None",
+  "@datasetsImportNoKey": {
+    "description": "The import sheet, appending: no column matches rows, so every row is added."
+  },
+  "datasetsAppendRows": "{count, plural, one {Append # row} other {Append # rows}}",
+  "@datasetsAppendRows": {
+    "description": "The import sheet, appending: the button that adds the rows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "wallGroupMenu": "{group} options",
+  "@wallGroupMenu": {
+    "description": "All phones showing a group: the label of the header button whose menu renames or deletes the group.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "East stores"
+      }
+    }
+  },
+  "wallSize": "Tile size",
+  "@wallSize": {
+    "description": "All phones header: the label of the segmented choice of tile sizes."
+  },
+  "wallSizeSmall": "S",
+  "@wallSizeSmall": {
+    "description": "All phones header: small tiles, a segment."
+  },
+  "wallSizeMedium": "M",
+  "@wallSizeMedium": {
+    "description": "All phones header: medium tiles, a segment."
+  },
+  "wallSizeLarge": "L",
+  "@wallSizeLarge": {
+    "description": "All phones header: large tiles, a segment."
+  },
+  "wallRenameGroup": "Rename…",
+  "@wallRenameGroup": {
+    "description": "All phones showing a group, and a group in the sidebar: menu item that renames the group."
+  },
+  "wallDeleteGroup": "Delete group",
+  "@wallDeleteGroup": {
+    "description": "All phones showing a group, and a group in the sidebar: menu item that deletes the group (its phones stay)."
+  },
+  "wallShowAll": "Show all phones, not just {group}",
+  "@wallShowAll": {
+    "description": "All phones: the label of the chip of the group the wall shows; clicking it shows every phone.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "East stores"
+      }
+    }
+  },
+  "wallSelectGroup": "Select group",
+  "@wallSelectGroup": {
+    "description": "All phones filters: before the chips that select every phone of a group."
+  },
+  "wallIdle": "Idle",
+  "@wallIdle": {
+    "description": "All phones filters: phones that are connected and do nothing."
+  },
+  "wallRunning": "Running",
+  "@wallRunning": {
+    "description": "All phones filters: phones an agent works on."
+  },
+  "wallNeedsYou": "Needs you",
+  "@wallNeedsYou": {
+    "description": "All phones filters: phones that wait for the person."
+  },
+  "wallOffline": "Offline",
+  "@wallOffline": {
+    "description": "All phones filters: phones that are not connected."
+  },
+  "wallAll": "All",
+  "@wallAll": {
+    "description": "All phones filters: every phone."
+  },
+  "wallNone": "No phones",
+  "@wallNone": {
+    "description": "All phones: where the tiles would be when no phone matches the filters."
+  },
+  "wallQueued": "+{count} queued",
+  "@wallQueued": {
+    "description": "A tile of All phones: how many rows of tasks wait for this phone after the one it runs.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "wallRow": "{task} · row {row}",
+  "@wallRow": {
+    "description": "A tile of All phones: the task the phone runs and the row of its data.",
+    "placeholders": {
+      "task": {
+        "type": "String",
+        "example": "Store prices"
+      },
+      "row": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "wallSelected": "{count, plural, one {# phone selected} other {# phones selected}}",
+  "@wallSelected": {
+    "description": "All phones: the selection bar, how many phones are selected.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "wallAddToGroup": "Add to group…",
+  "@wallAddToGroup": {
+    "description": "All phones, the selection at the head of Send task: opens the sheet that adds the selected phones to groups."
+  },
+  "wallAddTag": "Add tag…",
+  "@wallAddTag": {
+    "description": "All phones, the selection at the head of Send task: opens the sheet that tags the selected phones."
+  },
+  "wallInstallApp": "Install app…",
+  "@wallInstallApp": {
+    "description": "All phones, the selection at the head of Send task: chooses an .apk to install on the selected phones."
+  },
+  "wallClearSelection": "Deselect",
+  "@wallClearSelection": {
+    "description": "All phones, the selection at the head of Send task: clears the selection."
+  },
+  "wallNeedsMore": "{count, plural, one {and # more} other {and # more}}",
+  "@wallNeedsMore": {
+    "description": "All phones, the line over Send task with the first request that waits for the person: how many more wait."
+  },
+  "wallJoinTitle": "{count, plural, one {Groups of # phone} other {Groups of # phones}}",
+  "@wallJoinTitle": {
+    "description": "The Add to group sheet: its title.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "wallPhones": "{count, plural, one {# phone} other {# phones}}",
+  "@wallPhones": {
+    "description": "The Add to group sheet: under a group, how many phones are in it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "wallNewGroup": "New group",
+  "@wallNewGroup": {
+    "description": "The Add to group sheet, the field that names a new group; and the sidebar row that creates one."
+  },
+  "wallDone": "Done",
+  "@wallDone": {
+    "description": "The Add to group and Add tag sheets: the button that applies them."
+  },
+  "wallTagsTitle": "{count, plural, one {Tags of # phone} other {Tags of # phones}}",
+  "@wallTagsTitle": {
+    "description": "The Add tag sheet: its title.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "wallNewTag": "New tag",
+  "@wallNewTag": {
+    "description": "The Add tag sheet: the field that names a new tag."
+  },
+  "wallNewGroupTitle": "New group",
+  "@wallNewGroupTitle": {
+    "description": "The sheet that names a new group: its title."
+  },
+  "wallRenameGroupTitle": "Rename {group}",
+  "@wallRenameGroupTitle": {
+    "description": "The sheet that renames a group: its title.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "East stores"
+      }
+    }
+  },
+  "sendTitle": "Send task",
+  "@sendTitle": {
+    "description": "Send task: the composer under All phones, its full page, and the button of Tasks that opens it."
+  },
+  "sendInstruction": "Instruction",
+  "@sendInstruction": {
+    "description": "Send task: the field of what the phones do."
+  },
+  "sendPlaceholder": "What should the phones do?",
+  "@sendPlaceholder": {
+    "description": "Send task: the placeholder of the instruction."
+  },
+  "sendTarget": "Send to",
+  "@sendTarget": {
+    "description": "Send task: the label of the chip that chooses the phones."
+  },
+  "sendIdle": "{count, plural, one {# idle phone} other {All # idle phones}}",
+  "@sendIdle": {
+    "description": "Send task, the phones: the idle phones, when none is selected.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "5"
+      }
+    }
+  },
+  "sendSelected": "{count, plural, one {# selected phone} other {# selected phones}}",
+  "@sendSelected": {
+    "description": "Send task, the phones: the phones selected on the wall.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "sendGroup": "{group} · {count, plural, one {# phone} other {# phones}}",
+  "@sendGroup": {
+    "description": "Send task, the phones: a group.",
+    "placeholders": {
+      "group": {
+        "type": "String",
+        "example": "East stores"
+      },
+      "count": {
+        "type": "int",
+        "example": "8"
+      }
+    }
+  },
+  "sendSplit": "How to split",
+  "@sendSplit": {
+    "description": "Send task: the choice of how the task goes over its phones."
+  },
+  "sendEveryPhone": "Every phone",
+  "@sendEveryPhone": {
+    "description": "Send task, How to split: each phone does the whole task."
+  },
+  "sendByData": "By data",
+  "@sendByData": {
+    "description": "Send task, How to split: a row of the data for each run."
+  },
+  "sendPlanner": "Planner",
+  "@sendPlanner": {
+    "description": "Send task, How to split: an orchestrator splits the task."
+  },
+  "sendData": "Data",
+  "@sendData": {
+    "description": "Send task: the button and card of the data."
+  },
+  "sendChooseData": "Choose data",
+  "@sendChooseData": {
+    "description": "Send task page, the data card: the button that chooses the data, when there is none."
+  },
+  "sendNoData": "No data",
+  "@sendNoData": {
+    "description": "Send task: the menu item that drops the data, and the data card without data."
+  },
+  "sendPaste": "Paste…",
+  "@sendPaste": {
+    "description": "Send task, the data menu: opens the sheet to paste a table."
+  },
+  "sendPasteTitle": "Paste a table",
+  "@sendPasteTitle": {
+    "description": "Send task: the title of the sheet that takes pasted data."
+  },
+  "sendUse": "Use",
+  "@sendUse": {
+    "description": "Send task, the paste sheet: the button that reads the pasted text."
+  },
+  "sendFile": "File…",
+  "@sendFile": {
+    "description": "Send task, the data menu: chooses a csv, tsv, json or xlsx file."
+  },
+  "sendFileTitle": "Choose data",
+  "@sendFileTitle": {
+    "description": "Send task: the title of the file dialog for the data."
+  },
+  "sendFileFilter": "Tables",
+  "@sendFileFilter": {
+    "description": "Send task: the name of the file filter of the data dialog."
+  },
+  "sendLastResult": "Last result",
+  "@sendLastResult": {
+    "description": "Send task, the data menu: a submenu of the results of ended tasks."
+  },
+  "sendPasted": "Pasted",
+  "@sendPasted": {
+    "description": "Send task: the name of pasted data in its chip."
+  },
+  "sendDataRows": "{name} · {count, plural, one {# row} other {# rows}}",
+  "@sendDataRows": {
+    "description": "Send task: the data chip, the data and its rows.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Stores"
+      },
+      "count": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "sendOutputs": "Outputs",
+  "@sendOutputs": {
+    "description": "Send task: the fields each run brings back."
+  },
+  "sendOutputsChip": "Outputs: {fields}",
+  "@sendOutputsChip": {
+    "description": "Send task: the chip of the outputs in the composer.",
+    "placeholders": {
+      "fields": {
+        "type": "String",
+        "example": "price, rating"
+      }
+    }
+  },
+  "sendOutputName": "Field",
+  "@sendOutputName": {
+    "description": "Send task, Outputs: the field of a new output's name."
+  },
+  "sendOutputType": "Type",
+  "@sendOutputType": {
+    "description": "Send task, Outputs: the choice of a new output's type."
+  },
+  "sendAddOutput": "Add",
+  "@sendAddOutput": {
+    "description": "Send task, Outputs: the button that adds the field typed."
+  },
+  "sendRemoveOutput": "Remove {field}",
+  "@sendRemoveOutput": {
+    "description": "Send task, Outputs: the label of the button that removes an output.",
+    "placeholders": {
+      "field": {
+        "type": "String",
+        "example": "price"
+      }
+    }
+  },
+  "sendTypeText": "Text",
+  "@sendTypeText": {
+    "description": "Send task, an output's type."
+  },
+  "sendTypeNumber": "Number",
+  "@sendTypeNumber": {
+    "description": "Send task, an output's type."
+  },
+  "sendTypeBool": "Yes/no",
+  "@sendTypeBool": {
+    "description": "Send task, an output's type."
+  },
+  "sendTypeImage": "Image",
+  "@sendTypeImage": {
+    "description": "Send task, an output's type: a screenshot."
+  },
+  "sendTrial": "Trial",
+  "@sendTrial": {
+    "description": "Send task: the toggle that runs one row on one phone first."
+  },
+  "sendStartTrial": "Start trial",
+  "@sendStartTrial": {
+    "description": "Send task page: the start button when Trial is on."
+  },
+  "sendExpand": "More settings",
+  "@sendExpand": {
+    "description": "Send task: the button that opens the full page."
+  },
+  "sendSend": "Send",
+  "@sendSend": {
+    "description": "Send task: the send button of the composer."
+  },
+  "sendErrSecret": "Columns look secret",
+  "@sendErrSecret": {
+    "description": "Send task: why the task does not start while pasted columns look secret."
+  },
+  "sendLooksSecret": "Looks secret: {columns}",
+  "@sendLooksSecret": {
+    "description": "Send task, the data card: a pasted column that looks like a password or token.",
+    "placeholders": {
+      "columns": {
+        "type": "String",
+        "example": "token"
+      }
+    }
+  },
+  "sendMakeSecret": "Make secret",
+  "@sendMakeSecret": {
+    "description": "Send task, the data card: keeps the pasted data as a dataset, its secret columns sealed."
+  },
+  "sendKeepText": "Keep text",
+  "@sendKeepText": {
+    "description": "Send task, the data card: keeps a secret-looking column as text."
+  },
+  "sendNoKeychain": "No keychain",
+  "@sendNoKeychain": {
+    "description": "Send task, the data card: Make secret is off because this computer keeps no secrets."
+  },
+  "sendAssignQueue": "Free phones pull",
+  "@sendAssignQueue": {
+    "description": "Send task, the data card: how rows go to phones, the next row to the next free phone."
+  },
+  "sendAssignColumn": "Phone column",
+  "@sendAssignColumn": {
+    "description": "Send task, the data card: how rows go to phones, by a column naming the phone."
+  },
+  "sendPhoneColumn": "Phone column",
+  "@sendPhoneColumn": {
+    "description": "Send task, the data card: the column that names each row's phone."
+  },
+  "sendAllPhones": "All",
+  "@sendAllPhones": {
+    "description": "Send task page, At once: the placeholder when every phone runs at once."
+  },
+  "runCardRows": "Here: rows {rows}",
+  "@runCardRows": {
+    "description": "A phone's page, the card of a task over several phones: the rows of the task on this phone.",
+    "placeholders": {
+      "rows": {
+        "type": "String",
+        "example": "1, 7"
+      }
+    }
+  },
+  "runCardRunning": "row {row} running",
+  "@runCardRunning": {
+    "description": "A phone's page, the card of a task over several phones: after the rows, the one the phone runs now.",
+    "placeholders": {
+      "row": {
+        "type": "int",
+        "example": "7"
+      }
+    }
+  },
+  "runCardOpen": "Open task",
+  "@runCardOpen": {
+    "description": "A phone's page, the card of a task over several phones: opens the task's page."
+  },
+  "runCardStop": "Stop this phone",
+  "@runCardStop": {
+    "description": "A phone's page, the card of a task over several phones: takes this phone out of the task; its row stops."
+  },
+  "schedRowsDone": "{done} of {total, plural, one {# row} other {# rows}} done",
+  "@schedRowsDone": {
+    "description": "A template schedule's run, how its task ended: rows done of all.",
+    "placeholders": {
+      "done": {
+        "type": "int",
+        "example": "37"
+      },
+      "total": {
+        "type": "int",
+        "example": "40"
+      }
+    }
+  },
+  "schedHeldTitle": "Needs you: {task}",
+  "@schedHeldTitle": {
+    "description": "The notification of a row of a scheduled task over several phones that waits for the person: its title.",
+    "placeholders": {
+      "task": {
+        "type": "String",
+        "example": "Store prices"
+      }
+    }
+  },
+  "schedHeldRow": "Row {row}: {what}",
+  "@schedHeldRow": {
+    "description": "The notification of a row that waits for the person: the row and what it asked.",
+    "placeholders": {
+      "row": {
+        "type": "int",
+        "example": "7"
+      },
+      "what": {
+        "type": "String",
+        "example": "Payments"
+      }
+    }
+  },
+  "schedNoTemplate": "Template deleted",
+  "@schedNoTemplate": {
+    "description": "A template schedule whose template is gone: in place of its name."
+  },
+  "schedNoGroup": "Group deleted",
+  "@schedNoGroup": {
+    "description": "A template schedule whose group is gone: in place of its name."
+  },
+  "schedErrWait": "Wait 1 to {max} minutes.",
+  "@schedErrWait": {
+    "description": "The schedule dialog: why a template schedule cannot be saved, its wait is out of range.",
+    "placeholders": {
+      "max": {
+        "type": "int",
+        "example": "1440"
+      }
+    }
+  },
+  "schedTemplate": "Template",
+  "@schedTemplate": {
+    "description": "The schedule dialog of a template schedule: the template it runs."
+  },
+  "schedAllPhones": "{count, plural, one {# phone} other {All # phones}}",
+  "@schedAllPhones": {
+    "description": "The schedule dialog of a template schedule: every phone, as a choice of where it runs.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "12"
+      }
+    }
+  },
+  "schedNeedsYou": "When it needs you",
+  "@schedNeedsYou": {
+    "description": "The schedule dialog of a template schedule: what a row that needs the person does."
+  },
+  "schedWait": "{minutes, plural, one {Wait # minute} other {Wait # minutes}}",
+  "@schedWait": {
+    "description": "The schedule dialog, When it needs you: how long a row waits for the person, then it is skipped.",
+    "placeholders": {
+      "minutes": {
+        "type": "int",
+        "example": "30"
+      }
+    }
+  },
+  "schedNotify": "Notify",
+  "@schedNotify": {
+    "description": "The schedule dialog, When it needs you: tell the person of each row that waits for them."
+  },
+  "jobsScheduleTemplate": "Schedule {template}",
+  "@jobsScheduleTemplate": {
+    "description": "Send task, the list of templates: the label of the button that schedules a template.",
+    "placeholders": {
+      "template": {
+        "type": "String",
+        "example": "Store prices"
+      }
+    }
+  },
+  "datasetsErrStale": "The dataset changed elsewhere",
+  "@datasetsErrStale": {
+    "description": "Datasets: in red when an edit is refused because the dataset was saved since the grid read it (a task wrote back); the grid reads it again."
+  },
+  "datasetsErrSecretInto": "“{column}” is not secret in that dataset",
+  "@datasetsErrSecretInto": {
+    "description": "The import sheet, appending: a column made secret goes into a column of the dataset that is not secret, which would keep the values as plain text.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Password"
+      }
+    }
+  },
+  "webApprovalsPageLeftMinutes": "{minutes} min left",
+  "@webApprovalsPageLeftMinutes": {
+    "description": "The approvals page: the time left to answer a held row of a task, in minutes.",
+    "placeholders": {
+      "minutes": {
+        "type": "String",
+        "example": "28"
+      }
+    }
   }
 }

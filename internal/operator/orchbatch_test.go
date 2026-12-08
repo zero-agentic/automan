@@ -21,7 +21,7 @@ func dishes(dataset string, phones ...string) map[string]any {
 	for i, p := range phones {
 		ps[i] = p
 	}
-	return map[string]any{"title": "Dishes", "steps": []any{"Open Dinely", "Search for {{Query}}"}, "dataset": dataset, "phones": ps}
+	return map[string]any{"title": "Dishes", "instruction": "Open Dinely\nSearch for {{Query}}", "dataset": dataset, "phones": ps}
 }
 
 // propose proposes a batch and returns its id.
@@ -43,7 +43,7 @@ func TestBatchIsProposedThenConfirmed(t *testing.T) {
 	id, o := g.held("p1", "p2")
 	batch := g.propose(o, dishes(ds, "p1", "p2"))
 	j, _ := g.r.Job(batch)
-	if j.State != JobProposed || j.Parent != id || len(j.Rows) != 2 || j.Goal != "" {
+	if j.State != JobProposed || j.Parent != id || len(j.Rows) != 2 || j.Planned() {
 		t.Fatalf("the proposal: %s, parent %q, %d rows", j.State, j.Parent, len(j.Rows))
 	}
 	time.Sleep(100 * time.Millisecond)
@@ -65,17 +65,18 @@ func TestBatchIsProposedThenConfirmed(t *testing.T) {
 		t.Fatal(err)
 	}
 	eventually(t, "the batch runs", func() bool { j, _ := g.r.Job(batch); return running(j) == 2 })
-	res, _ = o.subagent(context.Background(), toolCall(subagentName, subagentArgs("single", task("p1", "Search for sushi"))))
-	if !res.IsError || !strings.Contains(res.Text, "in the batch "+batch) {
-		t.Errorf("a phone of a batch that runs: %q", res.Text)
-	}
-	if res, _ = o.phones(context.Background(), toolCall(phonesName, map[string]any{"filter": "p1"})); !strings.Contains(res.Text, "in batch "+batch) {
+	if res, _ = o.phones(context.Background(), toolCall(phonesName, map[string]any{"filter": "p1"})); !strings.Contains(res.Text, "busy") {
 		t.Errorf("phones: %q", res.Text)
+	}
+	sushi := g.start(o, "single", task("p1", "Search for sushi"))
+	if s := g.sub(id, sushi[0]); s.State != SubWaiting {
+		t.Errorf("a task on a phone of a batch that runs is %s", s.State)
 	}
 	close(hold)
 	if j := g.settled(batch); j.State != JobDone {
 		t.Fatalf("the batch %s", j.State)
 	}
+	eventually(t, "the task runs once the phone is free", g.subIs(id, sushi[0], SubDone))
 	res, _ = o.wait(context.Background(), toolCall(waitName, map[string]any{"ids": []any{batch}}))
 	for _, want := range []string{"done", "2 of 2 rows done", `row 1 "pizza": done`, "<summary task=\"" + batch + "/1\">\nSearched pizza\n</summary>"} {
 		if !strings.Contains(res.Text, want) {
@@ -92,23 +93,22 @@ func TestBatchRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look up dinner", Phones: []string{"p1", "p2"}, Apps: []string{"com.a"}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := g.r.findJob(id).orch
+	spec := planSpec("Look up dinner", "p1", "p2")
+	spec.Apps = []string{"com.a"}
+	id := g.goal(spec)
+	o := g.orchOf(id)
 	with := func(key string, v any) map[string]any { a := dishes(ds, "p1"); a[key] = v; return a }
 	for _, c := range []struct {
 		name string
 		args map[string]any
 		want string
 	}{
-		{"a phone of another job", dishes(ds, "p9"), "not a phone of this job"},
+		{"a phone of another job", dishes(ds, "p9"), "not a phone of the plan"},
 		{"an app the job does not allow", with("apps", []any{"com.b"}), "not one the job allows"},
 		{"no table", with("dataset", ""), "dataset is required"},
 		{"a table that is none", with("dataset", "Nothing"), "No table"},
-		{"no steps", with("steps", []any{}), "needs a step"},
-		{"a variable that is no column", with("steps", []any{"Search {{Nope}}"}), "no column"},
+		{"no instruction", with("instruction", " "), "an instruction is 1 to"},
+		{"a variable that is no column", with("instruction", "Search {{Nope}}"), "no column"},
 		{"retries without end", with("retry", 9), "retry is 0 to 3"},
 		{"a file that is no apk", with("install", "/etc/hosts"), "install:"},
 		{"no phone", with("phones", []any{}), "needs a phone"},
@@ -136,11 +136,10 @@ func TestBatchHasTheJobsLimits(t *testing.T) {
 	g := newGoalRig(t, 1)
 	ds := g.dataset("pizza")
 	g.play(g.block())
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1"}, PerRow: Limits{Steps: 7, Cost: 0.5}, Total: 2})
-	if err != nil {
-		t.Fatal(err)
-	}
-	o := g.r.findJob(id).orch
+	spec := planSpec("Look", "p1")
+	spec.PerRow, spec.Total = Limits{Steps: 7, Cost: 0.5}, 2
+	id := g.goal(spec)
+	o := g.orchOf(id)
 	g.r.findJob(id).mu.Lock()
 	g.r.findJob(id).job.Orch.Cost = 0.5
 	g.r.findJob(id).mu.Unlock()
@@ -150,22 +149,27 @@ func TestBatchHasTheJobsLimits(t *testing.T) {
 	}
 }
 
-// ConfirmJob starts a proposal and nothing else; a phone that is not free
-// keeps it waiting.
+// ConfirmJob starts a proposal and nothing else; a row whose phone has a task
+// of the orchestrator's waits for it.
 func TestConfirmJobRefusals(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
 	id, o := g.held("p1", "p2")
 	hold := make(chan struct{})
 	g.model.setHold(hold)
-	defer close(hold)
 	batch := g.propose(o, dishes(ds, "p1"))
-	g.start(o, "single", task("p1", "Search for sushi"))
-	if err := g.r.ConfirmJob(batch); !errors.Is(err, ErrPhoneInJob) {
-		t.Errorf("a phone with a task of the orchestrator's: %v", err)
+	sushi := g.start(o, "single", task("p1", "Search for sushi"))
+	eventually(t, "the task runs", g.subIs(id, sushi[0], SubRunning))
+	if err := g.r.ConfirmJob(batch); err != nil {
+		t.Fatal(err)
 	}
-	if j, _ := g.r.Job(batch); j.State != JobProposed {
-		t.Errorf("it is %s", j.State)
+	eventually(t, "the row waits for the phone", func() bool {
+		j, _ := g.r.Job(batch)
+		return len(j.Subs) == 1 && j.Subs[0].State == SubWaiting
+	})
+	close(hold)
+	if j := g.settled(batch); j.State != JobDone {
+		t.Errorf("the batch is %s", j.State)
 	}
 	other := g.propose(o, dishes(ds, "p2"))
 	g.r.StopJob(other)
@@ -192,7 +196,7 @@ func TestConfirmJobRefusals(t *testing.T) {
 func TestBatchesEndWithTheirJob(t *testing.T) {
 	g := newGoalRig(t, 2)
 	ds := g.dataset("pizza")
-	stranger, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Steps: []string{"Open Dinely"}, Phones: []string{"p2"}})
+	stranger, err := g.r.StartJob(Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Instructions: instr("Open Dinely"), Target: Target{Phones: []string{"p2"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,15 +245,12 @@ func TestFinishStopsRunningBatches(t *testing.T) {
 	hold := make(chan struct{})
 	g.model.setHold(hold)
 	defer close(hold)
-	id, err := g.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Look", Phones: []string{"p1", "p2"}})
-	if err != nil {
-		t.Fatal(err)
-	}
+	id := g.goal(planSpec("Look", "p1", "p2"))
 	eventually(t, "both proposed", func() bool { return len(g.r.children(id)) == 2 && len(g.orchRequests()) == 3 })
 	kids := g.r.children(id)
 	var running1, proposed string
 	for _, k := range kids {
-		if slices.Equal(k.job.Spec.Phones, []string{"p1"}) {
+		if slices.Equal(k.snapshot().Spec.Target.Phones, []string{"p1"}) {
 			running1 = k.job.ID
 		} else {
 			proposed = k.job.ID
@@ -324,11 +325,10 @@ func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orch
 	for _, d := range sr.devs {
 		phones = append(phones, d.Info().ID)
 	}
-	id, err := sr.r.StartGoal(Config{Provider: providers.Anthropic}, GoalSpec{Goal: "Sign in", Phones: phones, Apps: apps})
-	if err != nil {
-		t.Fatal(err)
-	}
-	return sr, g, sr.r.findJob(id).orch
+	spec := planSpec("Sign in", phones...)
+	spec.Apps = apps
+	id := g.goal(spec)
+	return sr, g, g.orchOf(id)
 }
 
 // A proposed batch that types a secret goes through the grant of a job the
@@ -336,8 +336,7 @@ func secretGoal(t *testing.T, n int, apps []string) (*secretRig, *goalRig, *orch
 // authorizes what the batch types, and the orchestrator never reads a value.
 func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
 	sr, g, o := secretGoal(t, 2, []string{demo.DemoApp})
-	spec := sr.signIn("p1", "p2")
-	args := map[string]any{"title": "Sign in", "steps": []any{spec.Steps[0], spec.Steps[1], spec.Steps[2]}, "dataset": sr.table(), "phones": []any{"p1", "p2"}}
+	args := map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1", "p2"}}
 	batch := g.propose(o, args)
 	sr.mu.Lock()
 	asked := len(sr.asked)
@@ -380,8 +379,7 @@ func TestProposedBatchWithSecretsAsksOnConfirm(t *testing.T) {
 // once; the one that loses leaves the grant of the one that won alone.
 func TestConfirmingTwiceStartsOnce(t *testing.T) {
 	sr, g, o := secretGoal(t, 1, []string{demo.DemoApp})
-	spec := sr.signIn("p1")
-	batch := g.propose(o, map[string]any{"title": "Sign in", "steps": []any{spec.Steps[0], spec.Steps[1], spec.Steps[2]}, "dataset": sr.table(), "phones": []any{"p1"}})
+	batch := g.propose(o, map[string]any{"title": "Sign in", "instruction": signInText, "dataset": sr.table(), "phones": []any{"p1"}})
 	errs := make(chan error, 2)
 	for range 2 {
 		go func() { errs <- sr.r.ConfirmJob(batch) }()
@@ -404,14 +402,14 @@ func TestConfirmingTwiceStartsOnce(t *testing.T) {
 // was proposed, or secrets with no app to type them in, are refused.
 func TestProposedBatchWithSecretsRefusals(t *testing.T) {
 	sr, g, o := secretGoal(t, 1, nil)
-	spec := sr.signIn("p1")
-	args := map[string]any{"steps": []any{spec.Steps[1]}, "dataset": sr.table(), "phones": []any{"p1"}}
+	table := sr.table()
+	args := map[string]any{"instruction": "Sign in as {{Email}} with the password {{Password}}", "dataset": table, "phones": []any{"p1"}}
 	if res, _ := o.batch(context.Background(), toolCall(batchName, args)); !res.IsError || !strings.Contains(res.Text, "names the apps it types them in") {
 		t.Errorf("secrets with no app: %q", res.Text)
 	}
 	args["apps"] = []any{demo.DemoApp}
 	batch := g.propose(o, args)
-	tb, err := sr.datasets.Get(spec.Dataset)
+	tb, err := sr.datasets.Get(table)
 	if err != nil {
 		t.Fatal(err)
 	}

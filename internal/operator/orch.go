@@ -14,33 +14,51 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
-	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// A job with a goal is run by an orchestrator: Automan's own model, which
-// splits the goal over the job's phones. It has no phone tool and no MCP
-// session; it hands tasks to operators (orchsub.go) and reads what they
-// report (orchtools.go). Its conversation is a runtime.AgentSession, with a
-// transcript that goes with the job, so that a restart can go on with it
-// (resumeGoal). The job's phones are the person's choice and stay with the
-// job until it ends.
+// A planned job (DistPlan) is run by an orchestrator: Automan's own model,
+// which splits the job's instruction over its phones. It works in two
+// stretches, each a conversation of its own. Planning looks at the phones
+// and the person's tables and ends with propose: the job waits as
+// JobProposed with the plan until the person confirms it (ConfirmJob),
+// changes it (EditProposal) or stops it. Running, after Confirm, carries the
+// plan out: it hands tasks to operators (orchsub.go), on the plan's phones
+// only, and reads what they report (orchtools.go). It has no phone tool and
+// no MCP session. Each conversation is a runtime.AgentSession whose
+// transcript goes with the job, so that a restart can go on with it
+// (resumePlan).
 
-// ErrNoTranscript: the orchestrator's conversation was not kept, so a
-// restart cannot go on with it.
-var ErrNoTranscript = errors.New("harness: the orchestrator's conversation was not kept")
+// Errors of a planned job.
+var (
+	// ErrNoTranscript: the orchestrator's conversation was not kept, so a
+	// restart cannot go on with it.
+	ErrNoTranscript = errors.New("harness: the orchestrator's conversation was not kept")
+	// ErrProposal: a plan's task names no phone, a phone that is not the
+	// job's, or has no words or too many; or the plan has no task or too many.
+	ErrProposal = errors.New("harness: the plan is not one the job can run")
+)
 
 // maxOrchLog is how many lines of what the orchestrator did a job keeps.
 const maxOrchLog = 200
+
+// maxPlanTasks is how many tasks a plan has at most.
+const maxPlanTasks = 20
 
 // orchNudge is sent once when the orchestrator writes instead of calling a
 // tool.
 const orchNudge = "Nobody reads your text, and the person cannot reply to it. Go on with the tools, or end with finish."
 
-// orchRun is the orchestrator of a job with a goal. What the job's lock
-// guards is marked; the rest belongs to the goroutine of its stretch.
+// planNudge is orchNudge while it plans.
+const planNudge = "Nobody reads your text, and the person cannot reply to it. Go on with the tools, or end with propose."
+
+// orchRun is the orchestrator of a planned job, planning or running. What
+// the job's lock guards is marked; the rest belongs to the goroutine of its
+// stretch.
 type orchRun struct {
 	jr *jobRun
 	s  *runtime.AgentSession[struct{}]
+	// planning: the conversation plans, and ends with propose.
+	planning bool
 	// ctx is done once the orchestrator stops or ends: the tasks it hands
 	// out in a chain wait no longer.
 	ctx    context.Context
@@ -56,66 +74,50 @@ type orchRun struct {
 	cfg      Config
 	skills   skills.Set
 	finished *finished
+	proposed bool
 	nudged   bool
 	idle     string
 }
 
-// GoalSpec is what the person fills in to start a job with a goal.
-type GoalSpec struct {
-	Goal string
-	// Phones are the phones the orchestrator may use, and Apps, if any, the
-	// apps it may open.
-	Phones []string
-	Apps   []string
-	// PerRow limits each task the orchestrator hands out; Total (US dollars, 0
-	// for none) the whole job, orchestrator included.
-	PerRow Limits
-	Total  float64
-	// Mode is the permission mode of the tasks it hands out (JobSpec.Mode).
-	Mode policy.Mode
-}
-
-// StartGoal starts a job with a goal: an orchestrator works towards it on
-// g's phones with cfg's model. It returns at once with the job's id;
-// SteerJob talks to the orchestrator and Job follows it.
-func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
-	goal := strings.TrimSpace(g.Goal)
-	if goal == "" {
-		return "", ErrNoTask
-	}
+// startPlan starts a planned job: an orchestrator plans the spec's
+// instruction over its phones with cfg's model, and the job waits for the
+// person once it proposed its plan.
+func (r *Runner) startPlan(cfg Config, spec JobSpec) (string, error) {
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return "", ErrNoModel
 	}
 	cfg.Agent = ""
-	spec := JobSpec{Title: oneLine(goal), Phones: g.Phones, Apps: g.Apps, PerRow: g.PerRow, Total: g.Total, Mode: g.Mode}
-	if err := spec.checkRun(true); err != nil {
-		return "", err
+	if spec.Unattended != nil {
+		// The person confirms a plan.
+		return "", ErrNotSchedulable
 	}
-	def, err := r.opt.Definitions.load(orchestratorName)
+	res, err := r.Resolve(spec)
 	if err != nil {
 		return "", err
 	}
-	if _, err := r.phoneNames(spec.Phones); err != nil {
+	if _, err := r.opt.Definitions.load(orchestratorName); err != nil {
+		return "", err
+	}
+	if _, err := r.phoneNames(res.Phones); err != nil {
 		return "", err
 	}
 	spec = spec.clone()
-	r.jmu.Lock()
-	err = r.phonesFreeLocked(spec.Phones)
-	r.jmu.Unlock()
-	if err != nil {
-		return "", err
-	}
+	spec.Target.Phones = res.Phones
+	spec.Source.Columns, spec.Source.Rows = nil, nil
 	now := time.Now()
-	job := Job{ID: newJobID(), Spec: spec, Config: cfg, State: JobRunning, Created: now, Started: now, Goal: goal, Orch: &Orchestrator{}}
+	for i := range spec.Instructions {
+		spec.Instructions[i].Version = i + 1
+		if spec.Instructions[i].At.IsZero() {
+			spec.Instructions[i].At = now
+		}
+	}
+	job := Job{ID: newJobID(), Spec: spec, Config: cfg, State: JobRunning, Created: now, Started: now, Orch: &Orchestrator{}}
 	jr := newJobRun(r, job)
-	ocfg, err := def.apply(cfg, r.opt.Model)
+	o, err := r.newPlanner(jr)
 	if err != nil {
 		return "", err
 	}
-	o := r.newOrch(jr)
-	o.s = runtime.New(r.ctx, r.runtimeOptions(), runtime.Request{ID: job.ID, FileID: session.NewID(), Agent: orchestratorName, Task: goal,
-		Config: ocfg.runtimeConfig(), Once: true}, o.hooks(), struct{}{})
 	r.mu.Lock()
 	closed := r.closed
 	r.mu.Unlock()
@@ -124,16 +126,11 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 		return "", ErrClosed
 	}
 	r.jmu.Lock()
-	if err := r.phonesFreeLocked(spec.Phones); err != nil {
-		r.jmu.Unlock()
-		o.cancel()
-		return "", err
-	}
 	jr.orch = o
 	r.jobs[job.ID] = jr
 	r.jmu.Unlock()
 	jr.mu.Lock()
-	jr.dirty = true
+	jr.dirty, jr.rowsDirty = true, true
 	jr.mu.Unlock()
 	jr.save()
 	o.s.Start()
@@ -141,18 +138,73 @@ func (r *Runner) StartGoal(cfg Config, g GoalSpec) (string, error) {
 	return job.ID, nil
 }
 
-// goalMessage is the orchestrator's first message: the person's goal, and
+// newPlanner makes the orchestrator that plans jr, with its conversation.
+func (r *Runner) newPlanner(jr *jobRun) (*orchRun, error) {
+	def, err := r.opt.Definitions.load(orchestratorName)
+	if err != nil {
+		return nil, err
+	}
+	jr.mu.Lock()
+	cfg, task := jr.job.Config, jr.job.Spec.Current().Text
+	jr.mu.Unlock()
+	ocfg, err := def.apply(cfg, r.opt.Model)
+	if err != nil {
+		return nil, err
+	}
+	o := r.newOrch(jr)
+	o.planning = true
+	o.s = runtime.New(r.ctx, r.runtimeOptions(), runtime.Request{ID: newID(), FileID: session.NewID(), Agent: orchestratorName, Task: task,
+		Config: ocfg.runtimeConfig(), Once: true}, o.hooks(), struct{}{})
+	return o, nil
+}
+
+// planMessage is the planner's first message: the person's instruction, and
 // what the job allows.
-func goalMessage(goal string, spec JobSpec, now time.Time) string {
+func planMessage(spec JobSpec, now time.Time) string {
+	var b strings.Builder
+	b.WriteString(goalMessage(spec, now))
+	fmt.Fprintf(&b, "\n\nPlan first: look at the phones and at the person's tables you need, then call propose with what each phone does. Nothing runs before the person confirms the plan; they may change it. A plan has at most %d tasks.", maxPlanTasks)
+	return b.String()
+}
+
+// runMessage is the first message of the orchestrator that carries out the
+// plan the person confirmed.
+func runMessage(spec JobSpec, p *Proposal, now time.Time) string {
+	var b strings.Builder
+	b.WriteString(goalMessage(spec, now))
+	b.WriteString("\n\nThe person confirmed this plan. Carry it out with the tools, on the plan's phones only, and end with finish:\n<plan>\n")
+	if p != nil {
+		for i, t := range p.Tasks {
+			fmt.Fprintf(&b, "%d. On %s: %s\n", i+1, strings.Join(t.Phones, ", "), defang(t.Instruction, quoteTags))
+		}
+		if p.Note != "" {
+			fmt.Fprintf(&b, "Note: %s\n", defang(p.Note, quoteTags))
+		}
+	}
+	b.WriteString("</plan>")
+	return b.String()
+}
+
+// goalMessage is what both stretches begin with: the person's instruction,
+// and what the job allows.
+func goalMessage(spec JobSpec, now time.Time) string {
+	goal := spec.Current().Text
 	var b strings.Builder
 	fmt.Fprintf(&b, "The person's goal, in their words:\n<task>\n%s\n</task>\n\n", goal)
 	fmt.Fprintf(&b, "It is %s on their computer.\n\n", now.Format("Monday 2 January 2006, 15:04 (MST)"))
-	fmt.Fprintf(&b, "The job has %d phones (see phones). ", len(spec.Phones))
+	fmt.Fprintf(&b, "The job has %d phones (see phones). ", len(spec.Target.Phones))
 	if len(spec.Apps) > 0 {
 		fmt.Fprintf(&b, "Its tasks may work only in these apps: %s. ", strings.Join(spec.Apps, ", "))
 	}
 	if spec.Total > 0 {
 		fmt.Fprintf(&b, "The job, you included, may cost US$%.2f at most. ", spec.Total)
+	}
+	if len(spec.Outputs) > 0 {
+		names := make([]string, len(spec.Outputs))
+		for i, f := range spec.Outputs {
+			names[i] = fmt.Sprintf("%s (%s)", f.Name, f.Type)
+		}
+		fmt.Fprintf(&b, "Each task brings back these values in its finish: %s. ", strings.Join(names, ", "))
 	}
 	b.WriteString("\n\n" + summaryLanguage(goal))
 	return b.String()
@@ -195,15 +247,22 @@ func (o *orchRun) stretch(_ context.Context, start runtime.StretchStart) (runtim
 	if def.Skills != nil {
 		o.skills = o.skills.Only(def.Skills)
 	}
-	reached := runtime.Reached{System: systemPrompt(def, o.cfg, false, skillsSection(o.skills), nil), Tools: o.tools(def.orchestratorTools())}
+	tools := def.orchestratorTools()
+	if o.planning {
+		tools = def.planningTools()
+	}
+	reached := runtime.Reached{System: systemPrompt(def, o.cfg, false, skillsSection(o.skills), nil), Tools: o.tools(tools)}
 	return runtime.StretchHooks{
 		Connect: func(context.Context) (runtime.Reached, runtime.End, string) { return reached, runtime.Running, "" },
 		Open: func(context.Context) (agent.Message, runtime.End, string) {
 			jr := o.jr
 			jr.mu.Lock()
 			defer jr.mu.Unlock()
-			if start.First {
-				return agent.Message{Kind: kindTask, Message: ai.UserText(goalMessage(jr.job.Goal, jr.job.Spec, time.Now()))}, runtime.Running, ""
+			switch {
+			case start.First && o.planning:
+				return agent.Message{Kind: kindTask, Message: ai.UserText(planMessage(jr.job.Spec, time.Now()))}, runtime.Running, ""
+			case start.First:
+				return agent.Message{Kind: kindTask, Message: ai.UserText(runMessage(jr.job.Spec, jr.job.Proposal, time.Now()))}, runtime.Running, ""
 			}
 			return agent.Message{Kind: kindResume, Message: ai.UserText(resumeMessage(jr.job.Subs, time.Now()))}, runtime.Running, ""
 		},
@@ -217,8 +276,12 @@ func (o *orchRun) stretch(_ context.Context, start runtime.StretchStart) (runtim
 func (o *orchRun) filed(b session.Brief) {
 	jr := o.jr
 	jr.mu.Lock()
-	same := jr.job.Transcript == b.Path
-	jr.job.Transcript, jr.dirty = b.Path, jr.dirty || !same
+	at := &jr.job.Transcript
+	if o.planning {
+		at = &jr.job.PlanTranscript
+	}
+	same := *at == b.Path
+	*at, jr.dirty = b.Path, jr.dirty || !same
 	jr.mu.Unlock()
 	if !same {
 		jr.save()
@@ -234,7 +297,11 @@ func (o *orchRun) finishTurn(_ context.Context, m *ai.AssistantMessage) agent.De
 		return agent.Decision{Stop: true}
 	}
 	o.nudged = true
-	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(orchNudge)}}}
+	text := orchNudge
+	if o.planning {
+		text = planNudge
+	}
+	return agent.Decision{FollowUp: []agent.Message{{Kind: kindNudge, Message: ai.UserText(text)}}}
 }
 
 // on keeps the job in step with the orchestrator's agent: the person's words
@@ -315,9 +382,9 @@ func (jr *jobRun) spent() float64 {
 	return sum + jr.r.childrenCost(id)
 }
 
-// SteerJob gives the orchestrator of a running job a message from the person:
-// more to do, or a change of the goal. It reads it with its next request, as
-// the person's words. It approves nothing.
+// SteerJob gives the orchestrator of a planned job that plans or runs a
+// message from the person: more to do, or a change of the goal. It reads it
+// with its next request, as the person's words. It approves nothing.
 func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	if strings.TrimSpace(text) == "" {
 		return runtime.Message{}, ErrEmpty
@@ -328,7 +395,7 @@ func (r *Runner) SteerJob(id, text string) (runtime.Message, error) {
 	}
 	jr.mu.Lock()
 	o := jr.orch
-	live := jr.job.Goal != "" && jr.job.State.Live() && o != nil
+	live := jr.job.Planned() && jr.job.State.Live() && o != nil
 	jr.mu.Unlock()
 	if !live {
 		return runtime.Message{}, ErrJobState
@@ -350,6 +417,9 @@ func (o *orchRun) end(_ context.Context, e runtime.End, summary string, ran *age
 	jr.mu.Unlock()
 	switch {
 	case ran != nil && ran.Reason == agent.Terminated:
+		if o.proposed {
+			return runtime.Done, ""
+		}
 		if f := o.finished; f != nil {
 			return f.end, f.summary
 		}
@@ -375,7 +445,7 @@ func (o *orchRun) end(_ context.Context, e runtime.End, summary string, ran *age
 // ended is what the job does when its orchestrator's run ended, its
 // transcript closed. One that Automan's closing cut off leaves the job as it
 // was, which the next start reads as interrupted, and its transcript has no
-// end.
+// end. A planner that proposed leaves the job waiting for the person.
 func (o *orchRun) ended(show func()) {
 	show()
 	jr := o.jr
@@ -388,6 +458,17 @@ func (o *orchRun) ended(show func()) {
 		jr.dirty = true
 		jr.mu.Unlock()
 		jr.save()
+		return
+	}
+	if o.planning && o.proposed && st.End == runtime.Done {
+		jr.mu.Lock()
+		if jr.orch == o && jr.job.State == JobRunning {
+			jr.orch = nil
+			jr.job.State, jr.dirty = JobProposed, true
+		}
+		jr.mu.Unlock()
+		jr.save()
+		jr.r.notify()
 		return
 	}
 	jr.finishGoal(o, st.End, st.Summary)
@@ -405,7 +486,7 @@ func (jr *jobRun) finishGoal(o *orchRun, e runtime.End, summary string) {
 	now := time.Now()
 	jr.mu.Lock()
 	for i := range jr.job.Subs {
-		if s := &jr.job.Subs[i]; s.State == SubQueued {
+		if s := &jr.job.Subs[i]; s.State.pending() {
 			s.State, s.Summary, s.Ended = SubSkipped, skipEnded, now
 		}
 	}
@@ -419,6 +500,9 @@ func (jr *jobRun) finishGoal(o *orchRun, e runtime.End, summary string) {
 		jr.job.State = JobFailed
 	}
 	jr.job.Ended = now
+	if jr.orch == o {
+		jr.orch = nil
+	}
 	jr.dirty = true
 	jr.bumpLocked()
 	jr.mu.Unlock()
@@ -443,44 +527,151 @@ func (jr *jobRun) awaitRuns(o *orchRun) {
 	}
 }
 
-// resumeGoal goes on with a job with a goal that a restart interrupted: the
-// orchestrator carries on from its conversation, with its model and limits,
-// and is told which tasks were cut off.
-func (r *Runner) resumeGoal(jr *jobRun) error {
+// checkProposal refuses a plan the job cannot run: one with no task or too
+// many, or a task with no words, too many, or a phone that is not one of the
+// job's or that the person took out.
+func checkProposal(p Proposal, j Job) error {
+	if len(p.Tasks) == 0 || len(p.Tasks) > maxPlanTasks {
+		return ErrProposal
+	}
+	for _, t := range p.Tasks {
+		words := strings.TrimSpace(t.Instruction)
+		if words == "" || len([]rune(words)) > maxTaskText || len(t.Phones) == 0 {
+			return ErrProposal
+		}
+		for _, d := range t.Phones {
+			if !slices.Contains(j.Spec.Target.Phones, d) || j.isOut(d) {
+				return ErrProposal
+			}
+		}
+	}
+	return nil
+}
+
+// EditProposal replaces the plan of a planned job that waits for the person.
+func (r *Runner) EditProposal(id string, p Proposal) error {
+	jr := r.findJob(id)
+	if jr == nil {
+		return ErrNoJob
+	}
+	p.Confirmed = false
+	p = *p.clone()
+	for i := range p.Tasks {
+		p.Tasks[i].Instruction = strings.TrimSpace(p.Tasks[i].Instruction)
+		p.Tasks[i].Phones = uniqueStrings(p.Tasks[i].Phones)
+	}
+	p.Note = strings.TrimSpace(p.Note)
 	jr.mu.Lock()
-	state, path, phones, id := jr.job.State, jr.job.Transcript, jr.job.Spec.Phones, jr.job.ID
+	if !jr.job.Planned() || jr.job.State != JobProposed || jr.job.Proposal == nil {
+		jr.mu.Unlock()
+		return ErrJobState
+	}
+	if err := checkProposal(p, jr.job); err != nil {
+		jr.mu.Unlock()
+		return err
+	}
+	jr.job.Proposal, jr.dirty = &p, true
+	jr.mu.Unlock()
+	jr.save()
+	r.notify()
+	return nil
+}
+
+// confirmPlan starts the orchestrator that carries out the plan the person
+// confirmed. The caller holds jr.goOn.
+func (r *Runner) confirmPlan(jr *jobRun) error {
+	snap := jr.snapshot()
+	if snap.State != JobProposed || snap.Proposal == nil {
+		return ErrJobState
+	}
+	if _, err := r.phoneNames(planPhones(snap.Proposal)); err != nil {
+		return err
+	}
+	def, err := r.opt.Definitions.load(orchestratorName)
+	if err != nil {
+		return err
+	}
+	ocfg, err := def.apply(snap.Config, r.opt.Model)
+	if err != nil {
+		return err
+	}
+	o := r.newOrch(jr)
+	o.s = runtime.New(r.ctx, r.runtimeOptions(), runtime.Request{ID: snap.ID, FileID: session.NewID(), Agent: orchestratorName, Task: snap.Spec.Current().Text,
+		Config: ocfg.runtimeConfig(), Once: true}, o.hooks(), struct{}{})
+	jr.mu.Lock()
+	if jr.removed || jr.job.State != JobProposed {
+		jr.mu.Unlock()
+		o.cancel()
+		return ErrJobState
+	}
+	jr.orch = o
+	jr.job.Proposal.Confirmed = true
+	jr.job.State, jr.job.Started, jr.dirty = JobRunning, time.Now(), true
+	jr.mu.Unlock()
+	jr.save()
+	if err := o.s.Start(); err != nil {
+		return own(err)
+	}
+	r.notify()
+	return nil
+}
+
+// planPhones are the phones of a plan, each once.
+func planPhones(p *Proposal) []string {
+	var out []string
+	if p == nil {
+		return nil
+	}
+	for _, t := range p.Tasks {
+		for _, d := range t.Phones {
+			if !slices.Contains(out, d) {
+				out = append(out, d)
+			}
+		}
+	}
+	return out
+}
+
+// resumePlan goes on with a planned job that a restart interrupted: one cut
+// off while it planned plans again; one that ran carries on from its
+// orchestrator's conversation, with its model and limits, and is told which
+// tasks were cut off.
+func (r *Runner) resumePlan(jr *jobRun) error {
+	jr.mu.Lock()
+	state, path, proposal := jr.job.State, jr.job.Transcript, jr.job.Proposal.clone()
 	jr.mu.Unlock()
 	if state != JobInterrupted {
 		return ErrJobState
 	}
-	if path == "" {
-		return ErrNoTranscript
-	}
-	if _, err := r.opt.Definitions.load(orchestratorName); err != nil {
-		return err
-	}
-	if _, err := r.phoneNames(phones); err != nil {
-		return err
-	}
-	o := r.newOrch(jr)
-	s, err := runtime.Restore(r.ctx, r.runtimeOptions(), path, func(session.Outline, *runtime.Status[struct{}]) (runtime.Hooks[struct{}], error) {
-		return o.hooks(), nil
-	})
-	if err != nil {
-		o.cancel()
-		return err
-	}
-	o.s = s
-	r.jmu.Lock()
-	if err := r.phonesFreeLocked(phones, id); err != nil {
-		r.jmu.Unlock()
-		o.cancel()
-		return err
+	var o *orchRun
+	if proposal == nil || !proposal.Confirmed {
+		var err error
+		if o, err = r.newPlanner(jr); err != nil {
+			return err
+		}
+	} else {
+		if path == "" {
+			return ErrNoTranscript
+		}
+		if _, err := r.opt.Definitions.load(orchestratorName); err != nil {
+			return err
+		}
+		if _, err := r.phoneNames(planPhones(proposal)); err != nil {
+			return err
+		}
+		o = r.newOrch(jr)
+		s, err := runtime.Restore(r.ctx, r.runtimeOptions(), path, func(session.Outline, *runtime.Status[struct{}]) (runtime.Hooks[struct{}], error) {
+			return o.hooks(), nil
+		})
+		if err != nil {
+			o.cancel()
+			return err
+		}
+		o.s = s
 	}
 	jr.mu.Lock()
-	if jr.job.State != JobInterrupted {
+	if jr.removed || jr.job.State != JobInterrupted {
 		jr.mu.Unlock()
-		r.jmu.Unlock()
 		o.cancel()
 		return ErrJobState
 	}
@@ -488,8 +679,10 @@ func (r *Runner) resumeGoal(jr *jobRun) error {
 	jr.resetLocked()
 	jr.job.State, jr.job.Ended, jr.dirty = JobRunning, time.Time{}, true
 	jr.job.Orch.End, jr.job.Orch.Summary = runtime.Running, ""
+	if o.planning {
+		jr.job.Proposal = nil
+	}
 	jr.mu.Unlock()
-	r.jmu.Unlock()
 	jr.save()
 	if err := o.s.Start(); err != nil {
 		return own(err)

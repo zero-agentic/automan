@@ -41,7 +41,7 @@ func TestJobFileHoldsTheJob(t *testing.T) {
 	now := time.Now().UTC().Truncate(time.Second)
 	older, newer := sampleJob("j0000000000000001", JobDone, now.Add(-time.Hour), "t1"), sampleJob("j0000000000000002", JobPaused, now, "t2")
 	for _, j := range []Job{older, newer} {
-		if err := s.save(j); err != nil {
+		if err := s.save(j, false); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -57,7 +57,7 @@ func TestJobFileHoldsTheJob(t *testing.T) {
 	if err := s.remove(older.ID); err != nil || len(s.list()) != 1 {
 		t.Errorf("remove: %v", err)
 	}
-	if err := s.save(Job{ID: "../x"}); err == nil {
+	if err := s.save(Job{ID: "../x"}, true); err == nil {
 		t.Error("saved a job under a path")
 	}
 }
@@ -69,7 +69,7 @@ func TestJobRowsAreKeptInAFileOfTheirOwn(t *testing.T) {
 	dir := t.TempDir()
 	s := jobStore{dir}
 	j := sampleJob("j0000000000000001", JobRunning, time.Now(), "t1")
-	if err := s.save(j); err != nil {
+	if err := s.save(j, false); err != nil {
 		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(s.path(j.ID)); err != nil || strings.Contains(string(data), "sushi") {
@@ -78,7 +78,7 @@ func TestJobRowsAreKeptInAFileOfTheirOwn(t *testing.T) {
 	old := time.Now().Add(-time.Hour).Truncate(time.Second)
 	touch(t, s.rowsPath(j.ID), old)
 	j.State = JobDone
-	if err := s.save(j); err != nil {
+	if err := s.save(j, false); err != nil {
 		t.Fatal(err)
 	}
 	if fi, err := os.Stat(s.rowsPath(j.ID)); err != nil || !fi.ModTime().Equal(old) {
@@ -93,7 +93,7 @@ func TestJobRowsAreKeptInAFileOfTheirOwn(t *testing.T) {
 	if got := s.list(); len(got) != 0 {
 		t.Errorf("a job without its rows is listed: %+v", got)
 	}
-	if err := s.save(j); err != nil {
+	if err := s.save(j, false); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.remove(j.ID); err != nil {
@@ -110,7 +110,7 @@ func TestNewJobIDsAreFileNamesTheStoreTakes(t *testing.T) {
 	if id == newJobID() {
 		t.Fatal("two jobs have one id")
 	}
-	if err := s.save(sampleJob(id, JobDone, time.Now())); err != nil {
+	if err := s.save(sampleJob(id, JobDone, time.Now()), false); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.list(); len(got) != 1 || got[0].ID != id {
@@ -122,7 +122,7 @@ func TestJobListLeavesWhatIsNotAJob(t *testing.T) {
 	dir := t.TempDir()
 	s := jobStore{dir}
 	good := sampleJob("j0000000000000001", JobDone, time.Now(), "t1")
-	if err := s.save(good); err != nil {
+	if err := s.save(good, false); err != nil {
 		t.Fatal(err)
 	}
 	for name, body := range map[string]string{
@@ -150,7 +150,7 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	now := time.Now()
 	write := func(id string, state JobState, age time.Duration, tasks ...string) string {
 		j := sampleJob(id, state, now.Add(-age), tasks...)
-		if err := s.save(j); err != nil {
+		if err := s.save(j, false); err != nil {
 			t.Fatal(err)
 		}
 		if len(tasks) > 0 {
@@ -205,25 +205,47 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	}
 }
 
-// A job with a batch that waits for the person is kept with it.
-func TestSweepKeepsAJobWithAProposal(t *testing.T) {
-	dir := t.TempDir()
-	s := jobStore{dir}
+// A planned job goes with its batches: it is kept while one of them would
+// be, and goes with them otherwise.
+func TestSweepKeepsAJobByItsBatches(t *testing.T) {
 	old := time.Now().Add(-48 * time.Hour)
-	parent := sampleJob("j0000000000000001", JobDone, old, "t_gone")
-	child := sampleJob("j0000000000000002", JobProposed, old)
-	child.Parent = parent.ID
-	for _, j := range []Job{parent, child} {
-		if err := s.save(j); err != nil {
-			t.Fatal(err)
-		}
-		touch(t, s.path(j.ID), old)
+	tests := []struct {
+		name  string
+		child func(j *Job)
+		kept  bool
+	}{
+		{"proposed", func(j *Job) { j.State, j.Subs = JobProposed, nil }, true},
+		{"a row in review", func(j *Job) { j.Subs[0].State = SubReview }, true},
+		{"a held row", func(j *Job) { j.Subs[0].State, j.Subs[0].Held = SubHeld, &Held{Until: time.Now().Add(time.Hour)} }, true},
+		{"a task that lives", func(j *Job) { j.Subs[0].TaskID = "t_alive" }, true},
+		{"done, its tasks gone", func(j *Job) {}, false},
 	}
-	r := New(Options{JobsDir: dir, Tasks: &fakeTasks{}, Phones: fakePhones{t.TempDir()}})
-	t.Cleanup(r.Close)
-	r.sweep(context.Background())
-	if len(s.list()) != 2 {
-		t.Errorf("the sweep took the proposal's job: %d jobs left", len(s.list()))
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			s := jobStore{dir}
+			parent := sampleJob("j0000000000000001", JobDone, old)
+			parent.Spec = JobSpec{Dist: DistPlan, Instructions: instr("Look up dinner"), Target: Target{Phones: []string{"pixel"}}}
+			child := sampleJob("j0000000000000002", JobDone, old, "t_gone")
+			child.Parent = parent.ID
+			tc.child(&child)
+			for _, j := range []Job{parent, child} {
+				if err := s.save(j, false); err != nil {
+					t.Fatal(err)
+				}
+				touch(t, s.path(j.ID), old)
+			}
+			r := New(Options{JobsDir: dir, Tasks: &fakeTasks{live: map[string]bool{"t_alive": true}}, Phones: fakePhones{t.TempDir()}})
+			t.Cleanup(r.Close)
+			r.sweep(context.Background())
+			want := 0
+			if tc.kept {
+				want = 2
+			}
+			if n := len(s.list()); n != want {
+				t.Errorf("%d jobs left, want %d", n, want)
+			}
+		})
 	}
 }
 
@@ -278,7 +300,7 @@ func TestSweepSparesAJobThatResumedMeanwhile(t *testing.T) {
 func TestSweepJobsNeedsTheGateway(t *testing.T) {
 	dir := t.TempDir()
 	s := jobStore{dir}
-	if err := s.save(sampleJob("j0000000000000001", JobDone, time.Now().Add(-48*time.Hour), "t_gone")); err != nil {
+	if err := s.save(sampleJob("j0000000000000001", JobDone, time.Now().Add(-48*time.Hour), "t_gone"), false); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Chtimes(s.path("j0000000000000001"), time.Now().Add(-48*time.Hour), time.Now().Add(-48*time.Hour)); err != nil {

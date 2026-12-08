@@ -15,7 +15,10 @@ type Host interface {
 	Check(s Schedule) string
 	// Run does the schedule's task and returns r with how it ended (End,
 	// Summary, Met and what it used). It blocks until the task ends, or
-	// until ctx does.
+	// until ctx does. A template's run returns once its job started, with
+	// the job in r.Job and End Running; the host reports the end with
+	// Scheduler.Ended, so that a job that waits for the person holds up no
+	// other schedule.
 	Run(ctx context.Context, s Schedule, r Run) Run
 	// Report hears each run that ended or was skipped, as recorded; the
 	// host tells the person when r.Notify is set.
@@ -164,25 +167,54 @@ func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) {
 		if out.Started.IsZero() {
 			out.Started = r.Started
 		}
-		if out.Ended.IsZero() {
-			out.Ended = time.Now()
+		if out.Job != "" && out.End == Running {
+			// The job runs on, and Ended records its end.
+			_ = sc.Store.started(s.ID, out)
+			sc.free()
+			sc.fire()
+			return
 		}
-		if out.End == "" || out.End == Running {
-			out.End = "error"
-		}
-		sc.mu.Lock()
-		sc.running = ""
-		sc.mu.Unlock()
-		if got, rec, err := sc.Store.finish(s.ID, out); err == nil {
-			h.Report(got, rec)
-		}
-		sc.mu.Lock()
-		fs := sc.ended
-		sc.mu.Unlock()
-		for _, f := range fs {
-			f()
-		}
+		sc.free()
+		sc.record(h, s.ID, out)
+		sc.fire()
 	}()
+}
+
+// Ended records the end of a template's run that Host.Run left running
+// with its job.
+func (sc *Scheduler) Ended(h Host, id string, r Run) {
+	sc.record(h, id, r)
+	sc.fire()
+}
+
+// record records how a run ended, and reports it.
+func (sc *Scheduler) record(h Host, id string, out Run) {
+	if out.Ended.IsZero() {
+		out.Ended = time.Now()
+	}
+	if out.End == "" || out.End == Running {
+		out.End = "error"
+	}
+	if got, rec, err := sc.Store.finish(id, out); err == nil {
+		h.Report(got, rec)
+	}
+}
+
+// free frees the scheduler for the next task.
+func (sc *Scheduler) free() {
+	sc.mu.Lock()
+	sc.running = ""
+	sc.mu.Unlock()
+}
+
+// fire tells OnEnded's functions that a task ended.
+func (sc *Scheduler) fire() {
+	sc.mu.Lock()
+	fs := sc.ended
+	sc.mu.Unlock()
+	for _, f := range fs {
+		f()
+	}
 }
 
 // skip records a time that did not run, and why.

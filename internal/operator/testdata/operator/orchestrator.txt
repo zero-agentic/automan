@@ -74,7 +74,7 @@ schema:
 
 === tool subagent
 description:
-Hand tasks to operators, each of which controls one phone and does its task there. It returns the tasks' ids at once; the tasks run in the background, so follow them with wait. single is one task. parallel is one task on each of several phones, started together (at most 8, one for each phone). chain is tasks in order, each starting when the one before ended done: {previous} in a task's words becomes the summary of the one before, as a report; a chain stops at the first task that does not end done. A task's words stand alone: the operator knows nothing of your goal or of the other tasks, and answers with a summary only. A phone that is busy with anything is refused.
+Hand tasks to operators, each of which controls one phone and does its task there. It returns the tasks' ids at once; the tasks run in the background, so follow them with wait. single is one task. parallel is one task on each of several phones, started together (at most 8, one for each phone). chain is tasks in order, each starting when the one before ended done: {previous} in a task's words becomes the summary of the one before, as a report; a chain stops at the first task that does not end done. A task's words stand alone: the operator knows nothing of your goal or of the other tasks, and answers with a summary only. Only the phones of the plan take tasks. A phone that is busy takes its task once it is free: wait shows when it started.
 schema:
 {
   "properties": {
@@ -133,12 +133,12 @@ schema:
 
 === tool batch
 description:
-Propose the same steps for each row of one of the person's tables, done on several phones: for work over many rows (a few tasks are subagent). Nothing starts: the batch waits in Tasks for the person to start it, and to authorize what it types, installs or clears. It returns the batch's id, which wait follows. In a step, {{Column}} stands for the row's value; a secret column stands for its name with a lock, which the operator types without ever seeing it. The limits and the total are the person's: you cannot change them.
+Propose the same instruction for each row of one of the person's tables, done on several phones: for work over many rows (a few tasks are subagent). Nothing starts: the batch waits in Tasks for the person to start it, and to authorize what it types, installs or clears. It returns the batch's id, which wait follows. In the instruction, {{Column}} stands for the row's value; a secret column stands for its name with a lock, which the operator types without ever seeing it. The limits and the total are the person's: you cannot change them.
 schema:
 {
   "properties": {
     "apps": {
-      "description": "The ids of the apps it works in. Needed when a step types a secret column.",
+      "description": "The ids of the apps it works in. Needed when the instruction types a secret column.",
       "items": {
         "type": "string"
       },
@@ -164,23 +164,20 @@ schema:
       "description": "The path of an .apk to install on each phone before its first row.",
       "type": "string"
     },
+    "instruction": {
+      "description": "What the operator does for each row, in words, at most 8000 characters.",
+      "type": "string"
+    },
     "phones": {
-      "description": "The device ids of the phones that do the rows, among the job's.",
+      "description": "The device ids of the phones that do the rows, among the plan's.",
       "items": {
         "type": "string"
       },
       "type": "array"
     },
     "retry": {
-      "description": "How many more times a row that fails runs again, 0 to 3.",
+      "description": "How many more times a row whose phone or model failed runs again, 0 to 3.",
       "type": "integer"
-    },
-    "steps": {
-      "description": "The steps, one each, at most 20.",
-      "items": {
-        "type": "string"
-      },
-      "type": "array"
     },
     "title": {
       "description": "A short name for the batch.",
@@ -188,7 +185,7 @@ schema:
     }
   },
   "required": [
-    "steps",
+    "instruction",
     "dataset",
     "phones"
   ],

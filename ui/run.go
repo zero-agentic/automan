@@ -222,9 +222,6 @@ type Pilot interface {
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
-	// StartGoal starts a job with a goal, run by an orchestrator: a job's id
-	// at once, or why not.
-	StartGoal(cfg operator.Config, spec operator.GoalSpec) (string, error)
 	// PlanJob is what the person would authorize for a spec, nothing done:
 	// the card's content. StartJob blocks while it asks the person to
 	// authorize the job (Plan.Needed), so the client calls it off the main
@@ -233,6 +230,24 @@ type Pilot interface {
 	PlanJob(spec operator.JobSpec) (operator.Plan, error)
 	Grants() []operator.Grant
 	RevokeGrant(job string)
+	// The rest change a task while it runs and decide its rows
+	// (operator.Runner's jobedit.go, jobheld.go, jobwrite.go); Queued is how
+	// many rows of live tasks wait for a phone.
+	AddPhones(id string, devices []string) error
+	RemovePhone(id, device string) error
+	Rejoin(id, device string) error
+	AddRows(id string, rows [][]string) error
+	SetConcurrency(id string, n int) error
+	SetJobMode(id string, m policy.Mode) error
+	JobMode(id string) (policy.Mode, bool)
+	EditInstruction(id, text string, rerun bool) error
+	ContinueJob(id string) error
+	AcceptRow(id string, row int, values map[string]operator.Value) error
+	AnswerHeld(id string, row int, allow bool) error
+	WriteBack(id string, fields []string, replace bool) (dataset.Written, error)
+	UndoWriteBack(ds string) error
+	EditProposal(id string, p operator.Proposal) error
+	Queued(device string) int
 }
 
 // PilotChecker is a Pilot that can check a model before a task, as
@@ -303,6 +318,10 @@ type Settings struct {
 	// KeepAwakeAway keeps the computer from idle sleep while a phone is
 	// connected through Tailscale, away from its network.
 	KeepAwakeAway bool
+	// LiveIPhones are the iPhones, by id, whose tile and page show their
+	// live screen while idle too (tileStill): such an iPhone shows screen
+	// sharing and does not lock while Automan shows it.
+	LiveIPhones []string `json:",omitempty"`
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
 	// them there (gateway.SetWiFi); off, only on a cable.
 	IOSWiFi bool
@@ -405,6 +424,7 @@ const (
 	pageAddPhone
 	pageTasks
 	pageDatasets
+	pageNeeds
 )
 
 // allPhones is the sidebar row that shows every phone.
@@ -505,9 +525,8 @@ type app struct {
 	agents     agentsState
 	ds         datasetsState     // Datasets
 	jobs       jobsState         // Tasks: the batch tasks
-	nj         jobForm           // New batch task
-	goal       goalForm          // New task, with a goal
-	tpl        jobTemplates      // the templates' sheets
+	compose    sendForm          // Send task
+	grid       wallState         // All phones: the wall
 	always     alwaysState       // Settings › Safety › Always allowed
 	apps       appsState         // Settings › Safety › Add app's apps on the phones
 	rules      rulesState        // Settings › Safety › Rules
@@ -1140,6 +1159,7 @@ func (a *app) call(deviceID, what string, fn func() error) {
 // about no phone (an agent's first connection).
 func (a *app) selectPhone(id string) {
 	a.page = pagePhones
+	a.compose.page = false
 	if id != "" {
 		a.sel = id
 	}

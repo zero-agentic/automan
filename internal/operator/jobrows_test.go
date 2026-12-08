@@ -124,7 +124,7 @@ func TestRowsInstallClearAndTypeSecrets(t *testing.T) {
 // A job that types no secret keeps the tools it had.
 func TestRowsWithoutSecretsKeepTheirTools(t *testing.T) {
 	sr := newSecretRig(t, 1, 2)
-	spec := JobSpec{Steps: []string{"Open Dinely", "Search for {{Email}}"}, Dataset: sr.table(), Phones: []string{"p1"}}
+	spec := JobSpec{Dist: DistRows, Instructions: instr("Open Dinely\nSearch for {{Email}}"), Source: Source{Kind: SourceDataset, Dataset: sr.table()}, Target: Target{Phones: []string{"p1"}}}
 	id, err := sr.r.StartJob(Config{Provider: providers.Anthropic}, spec)
 	if err != nil {
 		t.Fatal(err)
@@ -138,7 +138,7 @@ func TestRowsWithoutSecretsKeepTheirTools(t *testing.T) {
 }
 
 // A file that is not the one the person picked is not installed: the row
-// fails at its first step, before the model has a word.
+// fails at its first step, before the model has a word, and is not retried.
 func TestRowFailsWhenTheFileChanged(t *testing.T) {
 	sr := newSecretRig(t, 1, 1)
 	sr.bare()
@@ -151,7 +151,7 @@ func TestRowFailsWhenTheFileChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	spec := sr.signIn("p1")
-	spec.Install, spec.ClearAfterRow, spec.Apps = nil, false, nil
+	spec.Install, spec.ClearAfterRow, spec.Apps, spec.Retry = nil, false, nil, 2
 	in, err := ReadInstall(file)
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +165,8 @@ func TestRowFailsWhenTheFileChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	j := sr.settled(id)
-	if j.State != JobFailed || !strings.Contains(j.Subs[0].Summary, "changed after it was picked") || len(sr.smodel.requests()) != 0 || len(sr.devs[0].Inputs()) != 0 {
+	if j.State != JobFailed || len(j.Subs) != 1 || j.Subs[0].Cause != CauseSetup || !strings.Contains(j.Subs[0].Summary, "changed after it was picked") ||
+		len(sr.smodel.requests()) != 0 || len(sr.devs[0].Inputs()) != 0 {
 		t.Errorf("%s: %+v, %d requests, inputs %v", j.State, j.Subs, len(sr.smodel.requests()), sr.devs[0].Inputs())
 	}
 }
