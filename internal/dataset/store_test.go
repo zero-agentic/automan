@@ -232,7 +232,7 @@ func TestRowIDsAreKept(t *testing.T) {
 	}
 	ids := tb.RowIDs
 	tb, _ = tb.InsertRow(0)
-	tb, _ = tb.DeleteRow(1)
+	tb, _, _ = tb.DeleteRows([]int{1})
 	if _, err := s.Save(tb); err != nil {
 		t.Fatal(err)
 	}

@@ -36765,32 +36765,34 @@ func (msgs Messages) DatasetsMeta(rows int, columns int) string {
 	return Catalog.Format(msgs.locale, "datasetsMeta", map[string]any{"rows": rows, "columns": columns})
 }
 
-// DatasetsPaste says "Paste…"
+// DatasetsPaste says "Paste a table"
 // in the language the app shows.
 //
-// Datasets: the header button that opens the sheet to paste a table in.
+// Datasets: the button of the page's header that opens the sheet to paste a
+// table in.
 func DatasetsPaste() string { return In(i18n.Locale()).DatasetsPaste() }
 
-// DatasetsPaste says "Paste…"
+// DatasetsPaste says "Paste a table"
 // in the language of msgs.
 //
-// Datasets: the header button that opens the sheet to paste a table in.
+// Datasets: the button of the page's header that opens the sheet to paste a
+// table in.
 func (msgs Messages) DatasetsPaste() string {
 	return Catalog.Format(msgs.locale, "datasetsPaste", nil)
 }
 
-// DatasetsImport says "Import…"
+// DatasetsImport says "Import a file"
 // in the language the app shows.
 //
-// Datasets: the header button that chooses a CSV, TSV or JSON file to
-// import.
+// Datasets: the button of the page's header that chooses a CSV, TSV, JSON
+// or Excel file to import.
 func DatasetsImport() string { return In(i18n.Locale()).DatasetsImport() }
 
-// DatasetsImport says "Import…"
+// DatasetsImport says "Import a file"
 // in the language of msgs.
 //
-// Datasets: the header button that chooses a CSV, TSV or JSON file to
-// import.
+// Datasets: the button of the page's header that chooses a CSV, TSV, JSON
+// or Excel file to import.
 func (msgs Messages) DatasetsImport() string {
 	return Catalog.Format(msgs.locale, "datasetsImport", nil)
 }
@@ -36977,13 +36979,13 @@ func (msgs Messages) DatasetsErrNoMatch() string {
 	return Catalog.Format(msgs.locale, "datasetsErrNoMatch", nil)
 }
 
-// DatasetsChoose says "Choose…"
+// DatasetsChoose says "Choose file"
 // in the language the app shows.
 //
 // Datasets: the button in the import sheet that chooses another file.
 func DatasetsChoose() string { return In(i18n.Locale()).DatasetsChoose() }
 
-// DatasetsChoose says "Choose…"
+// DatasetsChoose says "Choose file"
 // in the language of msgs.
 //
 // Datasets: the button in the import sheet that chooses another file.
@@ -36994,15 +36996,15 @@ func (msgs Messages) DatasetsChoose() string {
 // DatasetsRename says "Rename"
 // in the language the app shows.
 //
-// Datasets: the button that renames the dataset, and the title of its
-// sheet.
+// Datasets: the item of the dataset's ⋯ menu that edits its name in
+// place, and the tooltip of the name.
 func DatasetsRename() string { return In(i18n.Locale()).DatasetsRename() }
 
 // DatasetsRename says "Rename"
 // in the language of msgs.
 //
-// Datasets: the button that renames the dataset, and the title of its
-// sheet.
+// Datasets: the item of the dataset's ⋯ menu that edits its name in
+// place, and the tooltip of the name.
 func (msgs Messages) DatasetsRename() string {
 	return Catalog.Format(msgs.locale, "datasetsRename", nil)
 }
@@ -37039,16 +37041,18 @@ func (msgs Messages) DatasetsExported(file string, folder string) string {
 	return Catalog.Format(msgs.locale, "datasetsExported", map[string]any{"file": file, "folder": folder})
 }
 
-// DatasetsAddRow says "Add row"
+// DatasetsAddRow says "New row"
 // in the language the app shows.
 //
-// Datasets: the button that adds an empty row at the end of the grid.
+// Datasets: the line at the end of the grid that adds an empty row and
+// edits its first cell.
 func DatasetsAddRow() string { return In(i18n.Locale()).DatasetsAddRow() }
 
-// DatasetsAddRow says "Add row"
+// DatasetsAddRow says "New row"
 // in the language of msgs.
 //
-// Datasets: the button that adds an empty row at the end of the grid.
+// Datasets: the line at the end of the grid that adds an empty row and
+// edits its first cell.
 func (msgs Messages) DatasetsAddRow() string {
 	return Catalog.Format(msgs.locale, "datasetsAddRow", nil)
 }
@@ -37056,15 +37060,15 @@ func (msgs Messages) DatasetsAddRow() string {
 // DatasetsAddColumn says "Add column"
 // in the language the app shows.
 //
-// Datasets: the button that adds a column at the end of the grid, and the
-// title of its sheet.
+// Datasets: the accessibility name and tooltip of the + at the end of the
+// grid's header, which adds a column and edits its name.
 func DatasetsAddColumn() string { return In(i18n.Locale()).DatasetsAddColumn() }
 
 // DatasetsAddColumn says "Add column"
 // in the language of msgs.
 //
-// Datasets: the button that adds a column at the end of the grid, and the
-// title of its sheet.
+// Datasets: the accessibility name and tooltip of the + at the end of the
+// grid's header, which adds a column and edits its name.
 func (msgs Messages) DatasetsAddColumn() string {
 	return Catalog.Format(msgs.locale, "datasetsAddColumn", nil)
 }
@@ -37086,13 +37090,15 @@ func (msgs Messages) DatasetsRowLabel(number int) string {
 // DatasetsRowMenu says "Row {number} menu"
 // in the language the app shows.
 //
-// Datasets: the accessibility name of the ⋯ button at the end of a row.
+// Datasets: the accessibility name of the ⋯ button the row number turns
+// into under the pointer.
 func DatasetsRowMenu(number int) string { return In(i18n.Locale()).DatasetsRowMenu(number) }
 
 // DatasetsRowMenu says "Row {number} menu"
 // in the language of msgs.
 //
-// Datasets: the accessibility name of the ⋯ button at the end of a row.
+// Datasets: the accessibility name of the ⋯ button the row number turns
+// into under the pointer.
 func (msgs Messages) DatasetsRowMenu(number int) string {
 	return Catalog.Format(msgs.locale, "datasetsRowMenu", map[string]any{"number": number})
 }
@@ -37100,13 +37106,15 @@ func (msgs Messages) DatasetsRowMenu(number int) string {
 // DatasetsColumnMenu says "{column} menu"
 // in the language the app shows.
 //
-// Datasets: the accessibility name of the ⋯ button in a column's header.
+// Datasets: the accessibility name of a column's header, which opens the
+// column's menu.
 func DatasetsColumnMenu(column string) string { return In(i18n.Locale()).DatasetsColumnMenu(column) }
 
 // DatasetsColumnMenu says "{column} menu"
 // in the language of msgs.
 //
-// Datasets: the accessibility name of the ⋯ button in a column's header.
+// Datasets: the accessibility name of a column's header, which opens the
+// column's menu.
 func (msgs Messages) DatasetsColumnMenu(column string) string {
 	return Catalog.Format(msgs.locale, "datasetsColumnMenu", map[string]any{"column": column})
 }
@@ -37114,15 +37122,13 @@ func (msgs Messages) DatasetsColumnMenu(column string) string {
 // DatasetsRenameColumn says "Rename column"
 // in the language the app shows.
 //
-// Datasets: the item of a column's menu that renames it, and the title of
-// its sheet.
+// Datasets: the item of a column's menu that edits its name in place.
 func DatasetsRenameColumn() string { return In(i18n.Locale()).DatasetsRenameColumn() }
 
 // DatasetsRenameColumn says "Rename column"
 // in the language of msgs.
 //
-// Datasets: the item of a column's menu that renames it, and the title of
-// its sheet.
+// Datasets: the item of a column's menu that edits its name in place.
 func (msgs Messages) DatasetsRenameColumn() string {
 	return Catalog.Format(msgs.locale, "datasetsRenameColumn", nil)
 }
@@ -37130,15 +37136,15 @@ func (msgs Messages) DatasetsRenameColumn() string {
 // DatasetsColumnName says "Column name"
 // in the language the app shows.
 //
-// Datasets: the label of the field that names a column, in the sheets that
-// rename and add one.
+// Datasets: the accessibility name of the field in a column's header that
+// edits its name.
 func DatasetsColumnName() string { return In(i18n.Locale()).DatasetsColumnName() }
 
 // DatasetsColumnName says "Column name"
 // in the language of msgs.
 //
-// Datasets: the label of the field that names a column, in the sheets that
-// rename and add one.
+// Datasets: the accessibility name of the field in a column's header that
+// edits its name.
 func (msgs Messages) DatasetsColumnName() string {
 	return Catalog.Format(msgs.locale, "datasetsColumnName", nil)
 }
@@ -37185,18 +37191,252 @@ func (msgs Messages) DatasetsInsertBelow() string {
 	return Catalog.Format(msgs.locale, "datasetsInsertBelow", nil)
 }
 
-// DatasetsDeleteRow says "Delete row"
+// DatasetsDeleteRow says "{count, plural, one {Delete row} other {Delete # rows}}"
 // in the language the app shows.
 //
-// Datasets: the item of a row's menu that deletes it.
-func DatasetsDeleteRow() string { return In(i18n.Locale()).DatasetsDeleteRow() }
+// Datasets: the item of a row's menu that deletes the row, or the rows
+// chosen with it.
+func DatasetsDeleteRow(count int) string { return In(i18n.Locale()).DatasetsDeleteRow(count) }
 
-// DatasetsDeleteRow says "Delete row"
+// DatasetsDeleteRow says "{count, plural, one {Delete row} other {Delete # rows}}"
 // in the language of msgs.
 //
-// Datasets: the item of a row's menu that deletes it.
-func (msgs Messages) DatasetsDeleteRow() string {
-	return Catalog.Format(msgs.locale, "datasetsDeleteRow", nil)
+// Datasets: the item of a row's menu that deletes the row, or the rows
+// chosen with it.
+func (msgs Messages) DatasetsDeleteRow(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsDeleteRow", map[string]any{"count": count})
+}
+
+// DatasetsMenu says "{name} menu"
+// in the language the app shows.
+//
+// Datasets: the accessibility name of the ⋯ button beside Export CSV,
+// whose menu renames or deletes the dataset.
+func DatasetsMenu(name string) string { return In(i18n.Locale()).DatasetsMenu(name) }
+
+// DatasetsMenu says "{name} menu"
+// in the language of msgs.
+//
+// Datasets: the accessibility name of the ⋯ button beside Export CSV,
+// whose menu renames or deletes the dataset.
+func (msgs Messages) DatasetsMenu(name string) string {
+	return Catalog.Format(msgs.locale, "datasetsMenu", map[string]any{"name": name})
+}
+
+// DatasetsDeleteDataset says "Delete dataset"
+// in the language the app shows.
+//
+// Datasets: the item of the dataset's ⋯ menu that deletes it, after
+// asking.
+func DatasetsDeleteDataset() string { return In(i18n.Locale()).DatasetsDeleteDataset() }
+
+// DatasetsDeleteDataset says "Delete dataset"
+// in the language of msgs.
+//
+// Datasets: the item of the dataset's ⋯ menu that deletes it, after
+// asking.
+func (msgs Messages) DatasetsDeleteDataset() string {
+	return Catalog.Format(msgs.locale, "datasetsDeleteDataset", nil)
+}
+
+// DatasetsSortAscending says "Sort ascending"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that orders the rows by the column,
+// smallest first; the order is saved.
+func DatasetsSortAscending() string { return In(i18n.Locale()).DatasetsSortAscending() }
+
+// DatasetsSortAscending says "Sort ascending"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that orders the rows by the column,
+// smallest first; the order is saved.
+func (msgs Messages) DatasetsSortAscending() string {
+	return Catalog.Format(msgs.locale, "datasetsSortAscending", nil)
+}
+
+// DatasetsSortDescending says "Sort descending"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that orders the rows by the column,
+// largest first; the order is saved.
+func DatasetsSortDescending() string { return In(i18n.Locale()).DatasetsSortDescending() }
+
+// DatasetsSortDescending says "Sort descending"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that orders the rows by the column,
+// largest first; the order is saved.
+func (msgs Messages) DatasetsSortDescending() string {
+	return Catalog.Format(msgs.locale, "datasetsSortDescending", nil)
+}
+
+// DatasetsInsertLeft says "Insert column left"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that adds a column before it.
+func DatasetsInsertLeft() string { return In(i18n.Locale()).DatasetsInsertLeft() }
+
+// DatasetsInsertLeft says "Insert column left"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that adds a column before it.
+func (msgs Messages) DatasetsInsertLeft() string {
+	return Catalog.Format(msgs.locale, "datasetsInsertLeft", nil)
+}
+
+// DatasetsInsertRight says "Insert column right"
+// in the language the app shows.
+//
+// Datasets: the item of a column's menu that adds a column after it.
+func DatasetsInsertRight() string { return In(i18n.Locale()).DatasetsInsertRight() }
+
+// DatasetsInsertRight says "Insert column right"
+// in the language of msgs.
+//
+// Datasets: the item of a column's menu that adds a column after it.
+func (msgs Messages) DatasetsInsertRight() string {
+	return Catalog.Format(msgs.locale, "datasetsInsertRight", nil)
+}
+
+// DatasetsNewColumn says "New column"
+// in the language the app shows.
+//
+// Datasets: the name a column added from the grid starts with, before it is
+// edited; a number follows when a column has it.
+func DatasetsNewColumn() string { return In(i18n.Locale()).DatasetsNewColumn() }
+
+// DatasetsNewColumn says "New column"
+// in the language of msgs.
+//
+// Datasets: the name a column added from the grid starts with, before it is
+// edited; a number follows when a column has it.
+func (msgs Messages) DatasetsNewColumn() string {
+	return Catalog.Format(msgs.locale, "datasetsNewColumn", nil)
+}
+
+// DatasetsDuplicateRows says "{count, plural, one {Duplicate row} other {Duplicate # rows}}"
+// in the language the app shows.
+//
+// Datasets: the item of a row's menu that copies the row, or the rows
+// chosen with it, below them.
+func DatasetsDuplicateRows(count int) string { return In(i18n.Locale()).DatasetsDuplicateRows(count) }
+
+// DatasetsDuplicateRows says "{count, plural, one {Duplicate row} other {Duplicate # rows}}"
+// in the language of msgs.
+//
+// Datasets: the item of a row's menu that copies the row, or the rows
+// chosen with it, below them.
+func (msgs Messages) DatasetsDuplicateRows(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsDuplicateRows", map[string]any{"count": count})
+}
+
+// DatasetsRowsSelected says "{count, plural, one {# row selected} other {# rows selected}}"
+// in the language the app shows.
+//
+// Datasets: the dark bar at the bottom of the grid while rows are chosen,
+// how many.
+func DatasetsRowsSelected(count int) string { return In(i18n.Locale()).DatasetsRowsSelected(count) }
+
+// DatasetsRowsSelected says "{count, plural, one {# row selected} other {# rows selected}}"
+// in the language of msgs.
+//
+// Datasets: the dark bar at the bottom of the grid while rows are chosen,
+// how many.
+func (msgs Messages) DatasetsRowsSelected(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsRowsSelected", map[string]any{"count": count})
+}
+
+// DatasetsAbove says "Insert above"
+// in the language the app shows.
+//
+// Datasets: the button of the bar of chosen rows that adds an empty row
+// above them.
+func DatasetsAbove() string { return In(i18n.Locale()).DatasetsAbove() }
+
+// DatasetsAbove says "Insert above"
+// in the language of msgs.
+//
+// Datasets: the button of the bar of chosen rows that adds an empty row
+// above them.
+func (msgs Messages) DatasetsAbove() string {
+	return Catalog.Format(msgs.locale, "datasetsAbove", nil)
+}
+
+// DatasetsBelow says "Insert below"
+// in the language the app shows.
+//
+// Datasets: the button of the bar of chosen rows that adds an empty row
+// below them.
+func DatasetsBelow() string { return In(i18n.Locale()).DatasetsBelow() }
+
+// DatasetsBelow says "Insert below"
+// in the language of msgs.
+//
+// Datasets: the button of the bar of chosen rows that adds an empty row
+// below them.
+func (msgs Messages) DatasetsBelow() string {
+	return Catalog.Format(msgs.locale, "datasetsBelow", nil)
+}
+
+// DatasetsDuplicate says "Duplicate"
+// in the language the app shows.
+//
+// Datasets: the button of the bar of chosen rows that copies them below
+// them.
+func DatasetsDuplicate() string { return In(i18n.Locale()).DatasetsDuplicate() }
+
+// DatasetsDuplicate says "Duplicate"
+// in the language of msgs.
+//
+// Datasets: the button of the bar of chosen rows that copies them below
+// them.
+func (msgs Messages) DatasetsDuplicate() string {
+	return Catalog.Format(msgs.locale, "datasetsDuplicate", nil)
+}
+
+// DatasetsClearSelection says "Deselect"
+// in the language the app shows.
+//
+// Datasets: the × of the bar of chosen rows, which unchooses them.
+func DatasetsClearSelection() string { return In(i18n.Locale()).DatasetsClearSelection() }
+
+// DatasetsClearSelection says "Deselect"
+// in the language of msgs.
+//
+// Datasets: the × of the bar of chosen rows, which unchooses them.
+func (msgs Messages) DatasetsClearSelection() string {
+	return Catalog.Format(msgs.locale, "datasetsClearSelection", nil)
+}
+
+// DatasetsRowsDeleted says "{count, plural, one {Deleted # row} other {Deleted # rows}}"
+// in the language the app shows.
+//
+// Datasets: a toast after rows were deleted, with Undo.
+func DatasetsRowsDeleted(count int) string { return In(i18n.Locale()).DatasetsRowsDeleted(count) }
+
+// DatasetsRowsDeleted says "{count, plural, one {Deleted # row} other {Deleted # rows}}"
+// in the language of msgs.
+//
+// Datasets: a toast after rows were deleted, with Undo.
+func (msgs Messages) DatasetsRowsDeleted(count int) string {
+	return Catalog.Format(msgs.locale, "datasetsRowsDeleted", map[string]any{"count": count})
+}
+
+// DatasetsCell says "{column} · Row {row}"
+// in the language the app shows.
+//
+// Datasets: the edit bar above the grid, which cell its field shows and
+// edits: the column's name and the row's number.
+func DatasetsCell(column string, row int) string { return In(i18n.Locale()).DatasetsCell(column, row) }
+
+// DatasetsCell says "{column} · Row {row}"
+// in the language of msgs.
+//
+// Datasets: the edit bar above the grid, which cell its field shows and
+// edits: the column's name and the row's number.
+func (msgs Messages) DatasetsCell(column string, row int) string {
+	return Catalog.Format(msgs.locale, "datasetsCell", map[string]any{"column": column, "row": row})
 }
 
 // DatasetsColumns says "Columns"

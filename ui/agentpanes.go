@@ -316,6 +316,49 @@ func (d *deleteAsk) answered(c *mg.Context) bool {
 	return mg.AlertDialog(c, &d.open, locales.SettingsDeleteTitle(d.name), "", locales.SettingsCancel(), locales.SettingsDelete()) == 1
 }
 
+// nameForm is the sheet that names something: a group, a template. apply
+// gives it the name and tells done how it went.
+type nameForm struct {
+	open  bool
+	title string
+	label string
+	value string
+	err   string
+	gen   int
+	apply func(name string, done func(error))
+}
+
+// nameSheet is the sheet of a nameForm: its field, why the name was
+// refused, and Save.
+func (a *app) nameSheet(c *mg.Context, key string, f *nameForm) {
+	if !f.open {
+		return
+	}
+	save := func() {
+		f.apply(f.value, func(err error) {
+			if err != nil {
+				f.err = a.errorText(err)
+				return
+			}
+			f.open = false
+		})
+	}
+	sheet(c.Key(key), &f.open, func() {
+		mg.Text(c, f.title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
+		mg.Column(c).Width(420).Children(func() {
+			field(c, f.label, func() {
+				if mg.TextInput(c.Key(fmt.Sprintf("%s-%d", key, f.gen)), &f.value).Label(f.label).AutoFocus().Submitted() {
+					save()
+				}
+			})
+		})
+		redText(c, f.err)
+		if sheetActions(c, &f.open, locales.SettingsSave(), false) {
+			save()
+		}
+	})
+}
+
 // redText is a reason in red, under what it is about.
 func redText(c *mg.Context, text string) {
 	if text == "" {

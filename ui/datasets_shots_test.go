@@ -71,12 +71,37 @@ func TestDatasetsScreenshots(t *testing.T) {
 			tt.Frame()
 			shot(tt, name("grid"))
 
-			ta.ds.chosen = 1
-			ta.ds.picked.Add(1)
+			click := func(s string, mods mg.Modifiers) {
+				r, ok := tt.Find(s)
+				if !ok {
+					t.Fatalf("no %q", s)
+				}
+				tt.ClickAtWith(mods, r.X+r.W/2, r.Y+r.H/2)
+				tt.Frame()
+				tt.Frame()
+			}
+			click("Hunter2-Rocks", 0)
+			shot(tt, name("grid-cell"))
+			tt.Key(0, mg.KeyF2)
 			tt.Frame()
-			shot(tt, name("grid-row"))
-			ta.ds.chosen = -1
-			ta.ds.picked.Clear()
+			tt.Frame()
+			shot(tt, name("grid-edit"))
+			tt.Key(0, mg.KeyEscape)
+			click("2", 0)
+			click("3", mg.Shift)
+			shot(tt, name("grid-rows"))
+			ta.clearRows()
+			r, _ := tt.Find("li.na@corp-test.com")
+			tt.Move(r.X-numbersWidth/2, r.Y+r.H/2)
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("grid-hover"))
+			ta.ds.colMenuAt, ta.ds.colMenu = 3, true
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("grid-column-menu"))
+			tt.CloseMenu()
+			tt.Frame()
 
 			ta.ds.imp = datasetImport{}
 			ta.pasteDataset()

@@ -13432,13 +13432,13 @@
       }
     }
   },
-  "datasetsPaste": "Paste…",
+  "datasetsPaste": "Paste a table",
   "@datasetsPaste": {
-    "description": "Datasets: the header button that opens the sheet to paste a table in."
+    "description": "Datasets: the button of the page's header that opens the sheet to paste a table in."
   },
-  "datasetsImport": "Import…",
+  "datasetsImport": "Import a file",
   "@datasetsImport": {
-    "description": "Datasets: the header button that chooses a CSV, TSV or JSON file to import."
+    "description": "Datasets: the button of the page's header that chooses a CSV, TSV, JSON or Excel file to import."
   },
   "datasetsImportTitle": "Import dataset",
   "@datasetsImportTitle": {
@@ -13500,13 +13500,13 @@
   "@datasetsErrNoMatch": {
     "description": "Datasets: in red in the paste sheet, when no line of the pasted text fits the columns the model gave for Smart parse."
   },
-  "datasetsChoose": "Choose…",
+  "datasetsChoose": "Choose file",
   "@datasetsChoose": {
     "description": "Datasets: the button in the import sheet that chooses another file."
   },
   "datasetsRename": "Rename",
   "@datasetsRename": {
-    "description": "Datasets: the button that renames the dataset, and the title of its sheet."
+    "description": "Datasets: the item of the dataset's ⋯ menu that edits its name in place, and the tooltip of the name."
   },
   "datasetsExport": "Export CSV",
   "@datasetsExport": {
@@ -13526,13 +13526,13 @@
       }
     }
   },
-  "datasetsAddRow": "Add row",
+  "datasetsAddRow": "New row",
   "@datasetsAddRow": {
-    "description": "Datasets: the button that adds an empty row at the end of the grid."
+    "description": "Datasets: the line at the end of the grid that adds an empty row and edits its first cell."
   },
   "datasetsAddColumn": "Add column",
   "@datasetsAddColumn": {
-    "description": "Datasets: the button that adds a column at the end of the grid, and the title of its sheet."
+    "description": "Datasets: the accessibility name and tooltip of the + at the end of the grid's header, which adds a column and edits its name."
   },
   "datasetsRowLabel": "Row {number}",
   "@datasetsRowLabel": {
@@ -13546,7 +13546,7 @@
   },
   "datasetsRowMenu": "Row {number} menu",
   "@datasetsRowMenu": {
-    "description": "Datasets: the accessibility name of the ⋯ button at the end of a row.",
+    "description": "Datasets: the accessibility name of the ⋯ button the row number turns into under the pointer.",
     "placeholders": {
       "number": {
         "type": "int",
@@ -13556,7 +13556,7 @@
   },
   "datasetsColumnMenu": "{column} menu",
   "@datasetsColumnMenu": {
-    "description": "Datasets: the accessibility name of the ⋯ button in a column's header.",
+    "description": "Datasets: the accessibility name of a column's header, which opens the column's menu.",
     "placeholders": {
       "column": {
         "type": "String",
@@ -13566,11 +13566,11 @@
   },
   "datasetsRenameColumn": "Rename column",
   "@datasetsRenameColumn": {
-    "description": "Datasets: the item of a column's menu that renames it, and the title of its sheet."
+    "description": "Datasets: the item of a column's menu that edits its name in place."
   },
   "datasetsColumnName": "Column name",
   "@datasetsColumnName": {
-    "description": "Datasets: the label of the field that names a column, in the sheets that rename and add one."
+    "description": "Datasets: the accessibility name of the field in a column's header that edits its name."
   },
   "datasetsDeleteColumn": "Delete column",
   "@datasetsDeleteColumn": {
@@ -13584,9 +13584,109 @@
   "@datasetsInsertBelow": {
     "description": "Datasets: the item of a row's menu that puts an empty row below it."
   },
-  "datasetsDeleteRow": "Delete row",
+  "datasetsDeleteRow": "{count, plural, one {Delete row} other {Delete # rows}}",
   "@datasetsDeleteRow": {
-    "description": "Datasets: the item of a row's menu that deletes it."
+    "description": "Datasets: the item of a row's menu that deletes the row, or the rows chosen with it.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsMenu": "{name} menu",
+  "@datasetsMenu": {
+    "description": "Datasets: the accessibility name of the ⋯ button beside Export CSV, whose menu renames or deletes the dataset.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Accounts"
+      }
+    }
+  },
+  "datasetsDeleteDataset": "Delete dataset",
+  "@datasetsDeleteDataset": {
+    "description": "Datasets: the item of the dataset's ⋯ menu that deletes it, after asking."
+  },
+  "datasetsSortAscending": "Sort ascending",
+  "@datasetsSortAscending": {
+    "description": "Datasets: the item of a column's menu that orders the rows by the column, smallest first; the order is saved."
+  },
+  "datasetsSortDescending": "Sort descending",
+  "@datasetsSortDescending": {
+    "description": "Datasets: the item of a column's menu that orders the rows by the column, largest first; the order is saved."
+  },
+  "datasetsInsertLeft": "Insert column left",
+  "@datasetsInsertLeft": {
+    "description": "Datasets: the item of a column's menu that adds a column before it."
+  },
+  "datasetsInsertRight": "Insert column right",
+  "@datasetsInsertRight": {
+    "description": "Datasets: the item of a column's menu that adds a column after it."
+  },
+  "datasetsNewColumn": "New column",
+  "@datasetsNewColumn": {
+    "description": "Datasets: the name a column added from the grid starts with, before it is edited; a number follows when a column has it."
+  },
+  "datasetsDuplicateRows": "{count, plural, one {Duplicate row} other {Duplicate # rows}}",
+  "@datasetsDuplicateRows": {
+    "description": "Datasets: the item of a row's menu that copies the row, or the rows chosen with it, below them.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsRowsSelected": "{count, plural, one {# row selected} other {# rows selected}}",
+  "@datasetsRowsSelected": {
+    "description": "Datasets: the dark bar at the bottom of the grid while rows are chosen, how many.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsAbove": "Insert above",
+  "@datasetsAbove": {
+    "description": "Datasets: the button of the bar of chosen rows that adds an empty row above them."
+  },
+  "datasetsBelow": "Insert below",
+  "@datasetsBelow": {
+    "description": "Datasets: the button of the bar of chosen rows that adds an empty row below them."
+  },
+  "datasetsDuplicate": "Duplicate",
+  "@datasetsDuplicate": {
+    "description": "Datasets: the button of the bar of chosen rows that copies them below them."
+  },
+  "datasetsClearSelection": "Deselect",
+  "@datasetsClearSelection": {
+    "description": "Datasets: the × of the bar of chosen rows, which unchooses them."
+  },
+  "datasetsRowsDeleted": "{count, plural, one {Deleted # row} other {Deleted # rows}}",
+  "@datasetsRowsDeleted": {
+    "description": "Datasets: a toast after rows were deleted, with Undo.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "3"
+      }
+    }
+  },
+  "datasetsCell": "{column} · Row {row}",
+  "@datasetsCell": {
+    "description": "Datasets: the edit bar above the grid, which cell its field shows and edits: the column's name and the row's number.",
+    "placeholders": {
+      "column": {
+        "type": "String",
+        "example": "Email"
+      },
+      "row": {
+        "type": "int",
+        "example": "4"
+      }
+    }
   },
   "datasetsColumns": "Columns",
   "@datasetsColumns": {

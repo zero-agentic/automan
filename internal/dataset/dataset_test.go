@@ -26,7 +26,9 @@ func TestEditsAreCopies(t *testing.T) {
 		{"set a cell", func(t Table) (Table, error) { return t.SetCell(1, 1, "Paris") }, rows("Email|City", "li@x.test|Oslo", "bo@x.test|Paris")},
 		{"insert a row in the middle", func(t Table) (Table, error) { return t.InsertRow(1) }, rows("Email|City", "li@x.test|Oslo", "|", "bo@x.test|Rome")},
 		{"insert a row at the end", func(t Table) (Table, error) { return t.InsertRow(2) }, rows("Email|City", "li@x.test|Oslo", "bo@x.test|Rome", "|")},
-		{"delete a row", func(t Table) (Table, error) { return t.DeleteRow(0) }, rows("Email|City", "bo@x.test|Rome")},
+		{"delete a row", func(t Table) (Table, error) { t, _, err := t.DeleteRows([]int{0}); return t, err }, rows("Email|City", "bo@x.test|Rome")},
+		{"duplicate a row", func(t Table) (Table, error) { return t.DuplicateRows([]int{0}) }, rows("Email|City", "li@x.test|Oslo", "li@x.test|Oslo", "bo@x.test|Rome")},
+		{"sort by a column", func(t Table) (Table, error) { return t.SortRows(1, true, nil) }, rows("Email|City", "bo@x.test|Rome", "li@x.test|Oslo")},
 		{"insert a column", func(t Table) (Table, error) { return t.InsertColumn(1, " Name ") }, rows("Email|Name|City", "li@x.test||Oslo", "bo@x.test||Rome")},
 		{"delete a column", func(t Table) (Table, error) { return t.DeleteColumn(0) }, rows("City", "Oslo", "Rome")},
 		{"rename a column", func(t Table) (Table, error) { return t.RenameColumn(1, "Town") }, rows("Email|Town", "li@x.test|Oslo", "bo@x.test|Rome")},
@@ -86,7 +88,10 @@ func TestEditsRefuse(t *testing.T) {
 		{"a cell with a NUL", func() (Table, error) { return sample().SetCell(0, 0, "a\x00") }, ErrCell},
 		{"a row past the end", func() (Table, error) { return sample().InsertRow(3) }, ErrIndex},
 		{"a row over the limit", func() (Table, error) { return full().InsertRow(0) }, ErrTooManyRows},
-		{"delete a missing row", func() (Table, error) { return sample().DeleteRow(2) }, ErrIndex},
+		{"delete a missing row", func() (Table, error) { t, _, err := sample().DeleteRows([]int{0, 2}); return t, err }, ErrIndex},
+		{"duplicate a missing row", func() (Table, error) { return sample().DuplicateRows([]int{-1}) }, ErrIndex},
+		{"duplicate over the limit", func() (Table, error) { return full().DuplicateRows([]int{0}) }, ErrTooManyRows},
+		{"sort by a missing column", func() (Table, error) { return sample().SortRows(2, false, nil) }, ErrIndex},
 		{"a column over the limit", func() (Table, error) { return wide().InsertColumn(0, "more") }, ErrTooManyColumns},
 		{"a column named as another in another case", func() (Table, error) { return sample().InsertColumn(0, "email") }, ErrDuplicateColumn},
 		{"a column named with braces", func() (Table, error) { return sample().InsertColumn(0, "a{{b") }, ErrColumnName},
@@ -205,7 +210,7 @@ func TestRowIDsStayWithTheirRows(t *testing.T) {
 	if len(tb.RowIDs) != 3 || tb.RowIDs[0] != ids[0] || tb.RowIDs[2] != ids[1] || slices.Contains(ids, tb.RowIDs[1]) {
 		t.Fatalf("ids %q, were %q", tb.RowIDs, ids)
 	}
-	tb, _ = tb.DeleteRow(0)
+	tb, _, _ = tb.DeleteRows([]int{0})
 	if tb.RowIDs[1] != ids[1] || tb.Cells[1][0] != "cy@x.test" {
 		t.Errorf("after a delete: %q %q", tb.RowIDs, grid(tb))
 	}
@@ -274,5 +279,77 @@ func TestMerge(t *testing.T) {
 				t.Errorf("error %v, want %v", err, tc.want)
 			}
 		})
+	}
+}
+
+// Rows deleted together come back where they were, with their ids.
+func TestRestoreRows(t *testing.T) {
+	tb := sample()
+	tb, _ = tb.InsertRow(1)
+	tb, _ = tb.SetCell(1, 0, "cy@x.test")
+	before := tb
+	tb, removed, err := tb.DeleteRows([]int{2, 0})
+	if err != nil || !reflect.DeepEqual(grid(tb), rows("Email|City", "cy@x.test|")) {
+		t.Fatalf("after the delete (%v): %q", err, grid(tb))
+	}
+	tb, err = tb.RestoreRows(removed)
+	if err != nil || !reflect.DeepEqual(tb.Cells, before.Cells) || !slices.Equal(tb.RowIDs, before.RowIDs) {
+		t.Fatalf("restored (%v): %q %q, want %q %q", err, tb.Cells, tb.RowIDs, before.Cells, before.RowIDs)
+	}
+	// A column added since leaves them out.
+	tb, removed, _ = tb.DeleteRows([]int{0})
+	tb, _ = tb.InsertColumn(2, "Phone")
+	if _, err := tb.RestoreRows(removed); !errors.Is(err, ErrRagged) {
+		t.Errorf("restored into other columns: %v", err)
+	}
+}
+
+// Copies follow the last row copied, in order, each with an id of its own.
+func TestDuplicateRows(t *testing.T) {
+	tb := sample()
+	tb, _ = tb.InsertRow(2)
+	got, err := tb.DuplicateRows([]int{1, 0})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := rows("Email|City", "li@x.test|Oslo", "bo@x.test|Rome", "li@x.test|Oslo", "bo@x.test|Rome", "|")
+	if !reflect.DeepEqual(grid(got), want) {
+		t.Fatalf("got %q", grid(got))
+	}
+	if got.RowIDs[4] != tb.RowIDs[2] || slices.Contains(tb.RowIDs, got.RowIDs[2]) || got.RowIDs[2] == got.RowIDs[3] {
+		t.Errorf("ids %q, were %q", got.RowIDs, tb.RowIDs)
+	}
+	if err := got.Validate(); err != nil {
+		t.Error(err)
+	}
+}
+
+// Numbers sort by value, text by the compare given, and empty or unreadable
+// cells go last either way; rows keep their ids.
+func TestSortRows(t *testing.T) {
+	tb := Table{Info: Info{Name: "S", Columns: []Column{{Name: "Name"}, {Name: "Visits", Kind: KindNumber}}},
+		Cells: rows("b|10", "a|", "C|9", "d|-2.5")}
+	tb.withRowIDs()
+	byVisits := func(t Table) []string {
+		var out []string
+		for _, r := range t.Cells {
+			out = append(out, r[0])
+		}
+		return out
+	}
+	up, _ := tb.SortRows(1, false, nil)
+	down, _ := tb.SortRows(1, true, nil)
+	if got := byVisits(up); !slices.Equal(got, []string{"d", "C", "b", "a"}) {
+		t.Errorf("ascending %q", got)
+	}
+	if got := byVisits(down); !slices.Equal(got, []string{"b", "C", "d", "a"}) {
+		t.Errorf("descending %q", got)
+	}
+	if up.RowIDs[0] != tb.RowIDs[3] || up.RowIDs[3] != tb.RowIDs[1] {
+		t.Errorf("ids %q, were %q", up.RowIDs, tb.RowIDs)
+	}
+	fold, _ := tb.SortRows(0, false, func(a, b string) int { return strings.Compare(strings.ToLower(a), strings.ToLower(b)) })
+	if got := byVisits(fold); !slices.Equal(got, []string{"a", "b", "C", "d"}) {
+		t.Errorf("by name %q", got)
 	}
 }

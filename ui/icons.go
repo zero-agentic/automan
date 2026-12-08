@@ -93,6 +93,9 @@ var (
 	icImport   = mingcute("download_2_line")
 	icTasks    = mingcute("task_line")
 	icDatasets = mingcute("table_2_line")
+	icNumber   = mingcute("hashtag_line")
+	icText     = mingcute("text_line")
+	icBool     = mingcute("checkbox_line")
 
 	icVideo     = mingcute("video_line")
 	icPrivacy   = icEyeOff

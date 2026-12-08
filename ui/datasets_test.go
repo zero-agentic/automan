@@ -63,24 +63,38 @@ func openMenu(t *testing.T, tt *mg.Tester, name string) {
 	t.Fatalf("no menu button %q", name)
 }
 
-// A cell is edited in place: a click chooses it, another opens its field,
-// and Enter keeps the text in the dataset's file.
+// newDataset clicks item, a button of the page's header.
+func newDataset(t *testing.T, tt *mg.Tester, item string) {
+	t.Helper()
+	if err := tt.Click(item); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+}
+
+// clickText clicks the middle of the text s.
+func clickText(t *testing.T, tt *mg.Tester, s string, mods mg.Modifiers) {
+	t.Helper()
+	r, ok := tt.Find(s)
+	if !ok {
+		t.Fatalf("no %q in %q", s, tt.Texts())
+	}
+	tt.ClickAtWith(mods, r.X+r.W/2, r.Y+r.H/2)
+	tt.Frame()
+}
+
+// A double click on a cell edits it in place, and Enter keeps the text in
+// the dataset's file.
 func TestDatasetEditsACell(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	info := saveDataset(t, fp, "Accounts", accountsCSV)
 	ta.ds.read = time.Time{}
-	tt.Frame()
-	tt.Frame()
-	r, ok := tt.Find("East")
-	if !ok {
-		t.Fatalf("no cell: %q", tt.Texts())
+	settle(ta, tt)
+	clickText(t, tt, "East", 0)
+	clickText(t, tt, "East", 0)
+	if !ta.ds.cell.on {
+		t.Fatal("a double click does not edit the cell")
 	}
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	tt.Frame()
-	tt.Advance(time.Second)
-	tt.ClickAt(r.X+r.W/2, r.Y+r.H/2)
-	tt.Advance(time.Second)
-	tt.Frame()
 	tt.Command("selectAll")
 	tt.Type("Central")
 	tt.Key(0, mg.KeyEnter)
@@ -90,6 +104,34 @@ func TestDatasetEditsACell(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got.Cells[0][2] != "Central" || got.Cells[1][2] != "North" {
+		t.Errorf("cells after the edit: %q", got.Cells)
+	}
+	// F2 edits the cell chosen too, and Escape leaves it as it was.
+	tt.Key(0, mg.KeyF2)
+	tt.Frame()
+	tt.Type("x")
+	tt.Key(0, mg.KeyEscape)
+	settle(ta, tt)
+	if got, _ := fp.datasets.Get(info.ID); got.Cells[0][2] != "Central" || ta.ds.cell.on {
+		t.Errorf("after Escape: %q", got.Cells)
+	}
+}
+
+// The edit bar shows the whole text of the cell chosen and edits it.
+func TestDatasetEditBar(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Accounts", accountsCSV)
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	clickText(t, tt, "Hunter2-Rocks", 0)
+	ref := locales.DatasetsCell("Password", 2)
+	if !hasText(tt, ref) {
+		t.Fatalf("the bar does not name the cell: %q", tt.Texts())
+	}
+	typeIn(t, tt, ref, "Hunter3-Rocks")
+	tt.Key(0, mg.KeyEnter)
+	settle(ta, tt)
+	if got, _ := fp.datasets.Get(info.ID); got.Cells[1][1] != "Hunter3-Rocks" {
 		t.Errorf("cells after the edit: %q", got.Cells)
 	}
 }
@@ -111,7 +153,7 @@ func TestDatasetReadsAWriteBack(t *testing.T) {
 	if len(ta.ds.table.Columns) != 2 {
 		t.Fatalf("the grid has %+v", ta.ds.table.Columns)
 	}
-	ta.editDataset(func(t dataset.Table) (dataset.Table, error) { return t.SetCell(1, 0, "Old Pier") }, nil)
+	ta.keepEdit(ta.ds.table.SetCell(1, 0, "Old Pier"))
 	settle(ta, tt)
 	got, _ := fp.datasets.Get(info.ID)
 	if len(got.Columns) != 2 || got.Cells[1][0] != "Old Pier" || got.Cells[0][1] != "true" {
@@ -125,7 +167,7 @@ func TestDatasetImportWritesOnKeep(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "accounts.csv")
 	writeFile(t, file, accountsCSV)
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
+	newDataset(t, tt, locales.DatasetsImport())
 	settle(ta, tt)
 	for _, want := range []string{locales.DatasetsImportTitle(), "Password", "Email"} {
 		if !hasText(tt, want) {
@@ -184,7 +226,7 @@ func TestDatasetImportAppend(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "more.csv")
 	writeFile(t, file, "Email,Region,Plan\nwang.qiang@corp-test.com,South,Pro\nzhang.min@corp-test.com,West,Free\n")
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{file}, nil }
-	press(t, tt, locales.DatasetsImport())
+	newDataset(t, tt, locales.DatasetsImport())
 	settle(ta, tt)
 	press(t, tt, locales.DatasetsImportAppend())
 	openMenu(t, tt, locales.DatasetsImportKey())
@@ -246,9 +288,6 @@ func TestDatasetUndoWriteBack(t *testing.T) {
 	}
 	ta.ds.read = time.Time{}
 	settle(ta, tt)
-	if !hasText(tt, locales.DatasetsKindBool()) {
-		t.Fatalf("the written column shows no kind: %q", tt.Texts())
-	}
 	press(t, tt, locales.JobsUndo())
 	settle(ta, tt)
 	got, err := fp.datasets.Get(info.ID)
@@ -263,7 +302,7 @@ func TestDatasetUndoWriteBack(t *testing.T) {
 // A pasted table is read as it is typed, and kept under the name given.
 func TestDatasetPaste(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
-	press(t, tt, locales.DatasetsPaste())
+	newDataset(t, tt, locales.DatasetsPaste())
 	typeIn(t, tt, locales.DatasetsPasteLabel(), "Name\tCity\nNorth Gate\tShanghai\n")
 	settle(ta, tt)
 	if !hasText(tt, "City") || !hasText(tt, locales.DatasetsRowsCount(1)) {
@@ -292,7 +331,7 @@ func TestDatasetPasteSmartParse(t *testing.T) {
 	}
 	b.WriteString("备注：明天再加\n")
 	pasted := b.String()
-	press(t, tt, locales.DatasetsPaste())
+	newDataset(t, tt, locales.DatasetsPaste())
 	typeIn(t, tt, locales.DatasetsPasteLabel(), pasted)
 	press(t, tt, locales.DatasetsTidy())
 	settle(ta, tt)
@@ -316,7 +355,7 @@ func TestDatasetPasteSmartParse(t *testing.T) {
 func TestDatasetPasteSmartParseFails(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	fp.ruleRes = ai.CheckResult{Problem: ai.CheckNoKey}
-	press(t, tt, locales.DatasetsPaste())
+	newDataset(t, tt, locales.DatasetsPaste())
 	typeIn(t, tt, locales.DatasetsPasteLabel(), "a----b\n")
 	press(t, tt, locales.DatasetsTidy())
 	settle(ta, tt)
@@ -335,7 +374,7 @@ func TestDatasetPasteSmartParseFails(t *testing.T) {
 // An unreadable text says why.
 func TestDatasetPasteRefused(t *testing.T) {
 	ta, _, tt := newDatasetsApp(t)
-	press(t, tt, locales.DatasetsPaste())
+	newDataset(t, tt, locales.DatasetsPaste())
 	typeIn(t, tt, locales.DatasetsPasteLabel(), "[1, 2")
 	settle(ta, tt)
 	if !hasText(tt, locales.DatasetsErrFormat()) {
@@ -343,8 +382,8 @@ func TestDatasetPasteRefused(t *testing.T) {
 	}
 }
 
-// Rows and columns are added, renamed and deleted from their menus, and
-// every change is in the store.
+// Rows and columns are added, renamed, sorted and deleted from the grid and
+// their menus, and every change is in the store.
 func TestDatasetStructureEdits(t *testing.T) {
 	ta, fp, tt := newDatasetsApp(t)
 	info := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\nOld Port,Qingdao\n")
@@ -360,64 +399,134 @@ func TestDatasetStructureEdits(t *testing.T) {
 		return tb
 	}
 
+	// New row edits its first cell.
 	press(t, tt, locales.DatasetsAddRow())
-	if got := get(); got.Rows != 3 {
-		t.Fatalf("Add row: %d rows", got.Rows)
+	tt.Type("Harbor")
+	tt.Key(0, mg.KeyEnter)
+	if got := get(); got.Rows != 3 || got.Cells[2][0] != "Harbor" {
+		t.Fatalf("New row: %q", got.Cells)
 	}
-	press(t, tt, locales.DatasetsRowMenu(1))
-	if err := tt.ChooseMenuItem(locales.DatasetsDeleteRow()); err != nil {
+
+	// The row number turns into the row's menu under the pointer.
+	r, _ := tt.Find("North Gate")
+	tt.Move(r.X-numbersWidth/2, r.Y+r.H/2)
+	tt.Frame()
+	openMenu(t, tt, locales.DatasetsRowMenu(1))
+	if err := tt.ChooseMenuItem(locales.DatasetsDeleteRow(1)); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
 	if got := get(); got.Rows != 2 || got.Cells[0][0] != "Old Port" {
 		t.Fatalf("Delete row: %q", got.Cells)
 	}
 
+	// + at the end of the header adds a column and edits its name.
 	press(t, tt, locales.DatasetsAddColumn())
-	typeIn(t, tt, locales.DatasetsColumnName(), "Phone")
-	press(t, tt, locales.SettingsSave())
+	tt.Command("selectAll")
+	tt.Type("Phone")
+	tt.Key(0, mg.KeyEnter)
 	if got := get(); len(got.Columns) != 3 || got.Columns[2].Name != "Phone" {
 		t.Fatalf("Add column: %+v", got.Columns)
 	}
-	press(t, tt, locales.DatasetsColumnMenu("City"))
+	openMenu(t, tt, locales.DatasetsColumnMenu("City"))
 	if err := tt.ChooseMenuItem(locales.DatasetsRenameColumn()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	typeIn(t, tt, locales.DatasetsColumnName(), "Town")
-	press(t, tt, locales.SettingsSave())
+	tt.Command("selectAll")
+	tt.Type("Town")
+	tt.Key(0, mg.KeyEnter)
 	if got := get(); got.Columns[1].Name != "Town" {
 		t.Fatalf("Rename column: %+v", got.Columns)
 	}
 
-	// A name another column has is refused, in red, and the sheet stays.
-	press(t, tt, locales.DatasetsColumnMenu("Phone"))
+	// A name another column has is refused, and the column keeps its own.
+	openMenu(t, tt, locales.DatasetsColumnMenu("Phone"))
 	if err := tt.ChooseMenuItem(locales.DatasetsRenameColumn()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	typeIn(t, tt, locales.DatasetsColumnName(), "town")
-	press(t, tt, locales.SettingsSave())
-	if !hasText(tt, locales.DatasetsErrDuplicateColumn()) {
-		t.Fatalf("no reason: %q", tt.Texts())
+	tt.Command("selectAll")
+	tt.Type("town")
+	tt.Key(0, mg.KeyEnter)
+	if got := get(); got.Columns[2].Name != "Phone" || !hasText(tt, locales.DatasetsErrDuplicateColumn()) {
+		t.Fatalf("a taken name: %+v %q", got.Columns, tt.Texts())
 	}
-	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
 
-	press(t, tt, locales.DatasetsColumnMenu("Town"))
+	openMenu(t, tt, locales.DatasetsColumnMenu("Town"))
 	if err := tt.ChooseMenuItem(locales.DatasetsKindBool()); err != nil {
 		t.Fatal(err)
 	}
-	settle(ta, tt)
 	if got := get(); got.Columns[1].Kind != dataset.KindText || got.Cells[0][1] != "Qingdao" {
 		t.Fatalf("a kind the cells do not take: %+v %q", got.Columns, got.Cells)
 	}
 
-	press(t, tt, locales.DatasetsRename())
-	typeIn(t, tt, locales.SettingsName(), "Shops")
-	press(t, tt, locales.SettingsSave())
+	openMenu(t, tt, locales.DatasetsColumnMenu("Name"))
+	if err := tt.ChooseMenuItem(locales.DatasetsSortAscending()); err != nil {
+		t.Fatal(err)
+	}
+	if got := get(); got.Cells[0][0] != "Harbor" || got.Cells[1][0] != "Old Port" {
+		t.Fatalf("Sort ascending: %q", got.Cells)
+	}
+	openMenu(t, tt, locales.DatasetsColumnMenu("Town"))
+	if err := tt.ChooseMenuItem(locales.DatasetsInsertLeft()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, mg.KeyEnter)
+	if got := get(); len(got.Columns) != 4 || got.Columns[1].Name != locales.DatasetsNewColumn() {
+		t.Fatalf("Insert column left: %+v", got.Columns)
+	}
+
+	// A click on the name edits it in place.
+	title, ok := tt.AccessByRole(mg.RoleButton, "Stores")
+	if !ok {
+		t.Fatal("no title")
+	}
+	tt.ClickAt(title.Bounds.X+title.Bounds.W/2, title.Bounds.Y+title.Bounds.H/2)
+	tt.Frame()
+	tt.Command("selectAll")
+	tt.Type("Shops")
+	tt.Key(0, mg.KeyEnter)
 	if got := get(); got.Name != "Shops" {
 		t.Fatalf("Rename: %q", got.Name)
+	}
+}
+
+// Rows chosen by their numbers are copied and deleted together, from the
+// toolbar or Backspace, and Undo puts them back with their ids.
+func TestDatasetChosenRows(t *testing.T) {
+	ta, fp, tt := newDatasetsApp(t)
+	info := saveDataset(t, fp, "Stores", "Name\nNorth Gate\nOld Port\nHarbor\n")
+	ta.ds.read = time.Time{}
+	settle(ta, tt)
+	before, _ := fp.datasets.Get(info.ID)
+	clickText(t, tt, "1", 0)
+	clickText(t, tt, "3", mg.Cmd)
+	if !hasText(tt, locales.DatasetsRowsSelected(2)) {
+		t.Fatalf("no toolbar: %q", tt.Texts())
+	}
+	press(t, tt, locales.DatasetsDuplicate())
+	settle(ta, tt)
+	got, _ := fp.datasets.Get(info.ID)
+	want := [][]string{{"North Gate"}, {"Old Port"}, {"Harbor"}, {"North Gate"}, {"Harbor"}}
+	if fmt.Sprint(got.Cells) != fmt.Sprint(want) || !hasText(tt, locales.DatasetsRowsSelected(2)) {
+		t.Fatalf("Duplicate: %q", got.Cells)
+	}
+	tt.Key(0, mg.KeyBackspace)
+	settle(ta, tt)
+	if got, _ := fp.datasets.Get(info.ID); got.Rows != 3 || hasText(tt, locales.DatasetsRowsSelected(2)) {
+		t.Fatalf("Backspace: %q", got.Cells)
+	}
+	clickText(t, tt, "2", 0)
+	clickText(t, tt, "3", mg.Shift)
+	press(t, tt, locales.SettingsDelete())
+	settle(ta, tt)
+	if got, _ := fp.datasets.Get(info.ID); got.Rows != 1 || !hasText(tt, locales.DatasetsRowsDeleted(2)) {
+		t.Fatalf("Delete: %q %q", got.Cells, tt.Texts())
+	}
+	press(t, tt, locales.JobsUndo())
+	settle(ta, tt)
+	if got, _ := fp.datasets.Get(info.ID); fmt.Sprint(got.Cells) != fmt.Sprint(before.Cells) || fmt.Sprint(got.RowIDs) != fmt.Sprint(before.RowIDs) {
+		t.Errorf("Undo: %q %q, was %q %q", got.Cells, got.RowIDs, before.Cells, before.RowIDs)
 	}
 }
 
@@ -432,12 +541,13 @@ func TestDatasetEditsAreKeptInOrder(t *testing.T) {
 		press(t, tt, locales.DatasetsAddRow())
 	}
 	press(t, tt, locales.DatasetsAddColumn())
-	typeIn(t, tt, locales.DatasetsColumnName(), "Phone")
-	press(t, tt, locales.SettingsSave())
+	tt.Command("selectAll")
+	tt.Type("Phone")
+	tt.Key(0, mg.KeyEnter)
 	settle(ta, tt)
 	got, err := fp.datasets.Get(info.ID)
-	if err != nil || got.Rows != 4 || len(got.Columns) != 3 || got.Cells[0][0] != "North Gate" {
-		t.Errorf("after four edits (%v): %d rows, columns %+v", err, got.Rows, got.Columns)
+	if err != nil || got.Rows != 4 || len(got.Columns) != 3 || got.Columns[2].Name != "Phone" || got.Cells[0][0] != "North Gate" {
+		t.Errorf("after five edits (%v): %d rows, columns %+v", err, got.Rows, got.Columns)
 	}
 }
 
@@ -456,7 +566,11 @@ func TestDatasetExportAndDelete(t *testing.T) {
 		t.Fatalf("export (%v): %q", err, data)
 	}
 
-	press(t, tt, locales.SettingsDelete())
+	openMenu(t, tt, locales.DatasetsMenu("Accounts"))
+	if err := tt.ChooseMenuItem(locales.DatasetsDeleteDataset()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if _, err := fp.datasets.Get(info.ID); err != nil {
 		t.Fatal("deleted before the answer")
 	}

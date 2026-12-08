@@ -5,6 +5,7 @@
 package dataset
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"math"
@@ -362,18 +363,175 @@ func (t Table) InsertRow(at int) (Table, error) {
 	return t, nil
 }
 
-// DeleteRow removes the row at position row.
-func (t Table) DeleteRow(row int) (Table, error) {
-	if row < 0 || row >= len(t.Cells) {
-		return t, ErrIndex
+// Removed are rows DeleteRows took out, for RestoreRows to put back: their
+// positions, in order, their cells and their ids.
+type Removed struct {
+	At    []int
+	Cells [][]string
+	IDs   []string
+}
+
+// DeleteRows removes the rows at those positions, in any order.
+func (t Table) DeleteRows(rows []int) (Table, Removed, error) {
+	rows = slices.Clone(rows)
+	slices.Sort(rows)
+	rows = slices.Compact(rows)
+	if len(rows) == 0 || rows[0] < 0 || rows[len(rows)-1] >= len(t.Cells) {
+		return t, Removed{}, ErrIndex
 	}
 	t = t.clone()
-	if t.RowIDs != nil {
-		t.RowIDs = slices.Delete(t.RowIDs, row, row+1)
+	var r Removed
+	for k := len(rows) - 1; k >= 0; k-- {
+		at := rows[k]
+		r.At = append(r.At, at)
+		r.Cells = append(r.Cells, t.Cells[at])
+		t.Cells = slices.Delete(t.Cells, at, at+1)
+		if t.RowIDs != nil {
+			r.IDs = append(r.IDs, t.RowIDs[at])
+			t.RowIDs = slices.Delete(t.RowIDs, at, at+1)
+		}
 	}
-	t.Cells = slices.Delete(t.Cells, row, row+1)
+	slices.Reverse(r.At)
+	slices.Reverse(r.Cells)
+	slices.Reverse(r.IDs)
+	t.Rows = len(t.Cells)
+	return t, r, nil
+}
+
+// RestoreRows puts back rows DeleteRows took out, at their positions or at
+// the end where the table has fewer rows now, with their ids unless another
+// row has one of them since. Their cells must still fit the columns.
+func (t Table) RestoreRows(r Removed) (Table, error) {
+	if len(t.Cells)+len(r.Cells) > MaxRows {
+		return t, ErrTooManyRows
+	}
+	for i, row := range r.Cells {
+		if len(row) != len(t.Columns) {
+			return t, fmt.Errorf("%w: row %d", ErrRagged, r.At[i]+1)
+		}
+		for c, cell := range row {
+			if !fits(t.Columns[c].Kind, cell) {
+				return t, &CellValueError{r.At[i] + 1, t.Columns[c].Name, t.Columns[c].Kind}
+			}
+		}
+	}
+	t = t.clone()
+	for i, row := range r.Cells {
+		at := min(r.At[i], len(t.Cells))
+		t.Cells = slices.Insert(t.Cells, at, slices.Clone(row))
+		if t.RowIDs != nil {
+			id := ""
+			if i < len(r.IDs) {
+				id = r.IDs[i]
+			}
+			if id == "" || slices.Contains(t.RowIDs, id) {
+				id = t.newRowID()
+			}
+			t.RowIDs = slices.Insert(t.RowIDs, at, id)
+		}
+	}
 	t.Rows = len(t.Cells)
 	return t, nil
+}
+
+// DuplicateRows puts a copy of the rows at those positions after the last
+// of them, in their order, each with an id of its own.
+func (t Table) DuplicateRows(rows []int) (Table, error) {
+	rows = slices.Clone(rows)
+	slices.Sort(rows)
+	rows = slices.Compact(rows)
+	switch {
+	case len(rows) == 0 || rows[0] < 0 || rows[len(rows)-1] >= len(t.Cells):
+		return t, ErrIndex
+	case len(t.Cells)+len(rows) > MaxRows:
+		return t, ErrTooManyRows
+	}
+	t = t.clone()
+	at := rows[len(rows)-1] + 1
+	copies := make([][]string, len(rows))
+	for i, r := range rows {
+		copies[i] = slices.Clone(t.Cells[r])
+	}
+	t.Cells = slices.Insert(t.Cells, at, copies...)
+	if t.RowIDs != nil {
+		seen := make(map[string]bool, len(t.RowIDs))
+		for _, id := range t.RowIDs {
+			seen[id] = true
+		}
+		ids := make([]string, len(rows))
+		for i := range ids {
+			ids[i] = uniqueID(seen)
+		}
+		t.RowIDs = slices.Insert(t.RowIDs, at, ids...)
+	}
+	t.Rows = len(t.Cells)
+	return t, nil
+}
+
+// SortRows orders the rows by the column at col, equal ones as they were:
+// numbers and yes or no by their value, other text by compare
+// (strings.Compare when nil). Empty cells, and cells that do not read as
+// the column's kind, go last in both orders.
+func (t Table) SortRows(col int, descending bool, compare func(a, b string) int) (Table, error) {
+	if col < 0 || col >= len(t.Columns) {
+		return t, ErrIndex
+	}
+	if compare == nil {
+		compare = strings.Compare
+	}
+	kind := t.Columns[col].Kind
+	// value reads a cell as its kind: false for one that goes last.
+	value := func(s string) (float64, bool) {
+		switch {
+		case s == "":
+			return 0, false
+		case kind == KindNumber:
+			return ParseNumber(s)
+		case kind == KindBool:
+			b, ok := ParseBool(s)
+			if b {
+				return 1, ok
+			}
+			return 0, ok
+		}
+		return 0, true
+	}
+	order := make([]int, len(t.Cells))
+	for i := range order {
+		order[i] = i
+	}
+	slices.SortStableFunc(order, func(i, j int) int {
+		a, b := t.Cells[i][col], t.Cells[j][col]
+		va, oka := value(a)
+		vb, okb := value(b)
+		if !oka || !okb {
+			switch {
+			case oka == okb:
+				return 0
+			case oka:
+				return -1
+			}
+			return 1
+		}
+		var n int
+		if kind == KindNumber || kind == KindBool {
+			n = cmp.Compare(va, vb)
+		} else {
+			n = compare(a, b)
+		}
+		if descending {
+			return -n
+		}
+		return n
+	})
+	s := t.clone()
+	for k, i := range order {
+		s.Cells[k] = slices.Clone(t.Cells[i])
+		if t.RowIDs != nil {
+			s.RowIDs[k] = t.RowIDs[i]
+		}
+	}
+	return s, nil
 }
 
 // InsertColumn puts a text column with empty cells at position at, 0 to the

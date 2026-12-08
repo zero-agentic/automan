@@ -644,9 +644,8 @@ func (a *app) queued(device string) int {
 	return a.opt.Pilot.Queued(device)
 }
 
-// wallToolbar is what the phones selected can do besides a task, in a dark
-// capsule over the bottom of the wall: how many, Add to group, Add tag,
-// Install app, Select all and what clears the selection.
+// wallToolbar is what the phones selected can do besides a task, in the
+// selection's toolbar: Add to group, Add tag, Install app and Select all.
 func (a *app) wallToolbar(c *mg.Context, shown []gateway.DeviceView) {
 	st := &a.grid
 	n := len(st.sel)
@@ -654,36 +653,45 @@ func (a *app) wallToolbar(c *mg.Context, shown []gateway.DeviceView) {
 		return
 	}
 	_, groups := a.api.(grouper)
+	selectionToolbar(c, "wall-toolbar", locales.WallSelected(n), locales.WallClearSelection(), func() {
+		if groups {
+			if capsuleButton(c, "join", locales.WallAddToGroup()).Clicked() {
+				a.openJoin()
+			}
+			if capsuleButton(c, "tags", locales.WallAddTag()).Clicked() {
+				a.openTags()
+			}
+		}
+		if a.opt.Pilot != nil && a.batch() {
+			if capsuleButton(c, "install", locales.WallInstallApp()).Clicked() {
+				a.installOnSelection()
+			}
+		}
+		if len(selectAll(shown)) > n && capsuleButton(c, "all", locales.WallSelectAll()).Clicked() {
+			st.sel = selectAll(shown)
+		}
+	}, func() { st.sel, st.anchor = nil, "" })
+}
+
+// selectionToolbar is what a selection can do, in a dark capsule over the
+// bottom of what it is in: how many are selected, the buttons actions
+// builds (capsuleButton), and × to clear it.
+func selectionToolbar(c *mg.Context, key, count, clearLabel string, actions, clear func()) {
 	ink := mg.RGB(255, 255, 255)
-	mg.Row(c.Key("wall-toolbar")).Absolute().Left(0).Right(0).Bottom(sp5).Justify(mg.Center).PassThrough().Children(func() {
+	mg.Row(c.Key(key)).Absolute().Left(0).Right(0).Bottom(sp5).Justify(mg.Center).PassThrough().Children(func() {
 		mg.Row(c).Gap(2).AlignItems(mg.Center).Padding(4, 4, 4, 14).Radius(20).Background(mg.RGBA(24, 24, 30, 0.94)).
-			Shadow(0, 6, 20, 0, mg.RGBA(0, 0, 0, 0.22)).Role(mg.RoleToolbar).Label(locales.WallSelected(n)).Transition(cardIn()).Children(func() {
-			mg.Text(c, locales.WallSelected(n)).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(ink).FontFeatures("tnum").SingleLine().Margin(0, sp2, 0, 0)
+			Shadow(0, 6, 20, 0, mg.RGBA(0, 0, 0, 0.22)).Role(mg.RoleToolbar).Label(count).Transition(cardIn()).Children(func() {
+			mg.Text(c, count).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(ink).FontFeatures("tnum").SingleLine().Margin(0, sp2, 0, 0)
 			sep := func() { mg.Box(c).Size(1, 16).Background(ink.Alpha(0.2)).Margin(0, sp1).Shrink(0) }
 			sep()
-			if groups {
-				if capsuleButton(c, "join", locales.WallAddToGroup()).Clicked() {
-					a.openJoin()
-				}
-				if capsuleButton(c, "tags", locales.WallAddTag()).Clicked() {
-					a.openTags()
-				}
-			}
-			if a.opt.Pilot != nil && a.batch() {
-				if capsuleButton(c, "install", locales.WallInstallApp()).Clicked() {
-					a.installOnSelection()
-				}
-			}
-			if len(selectAll(shown)) > n && capsuleButton(c, "all", locales.WallSelectAll()).Clicked() {
-				st.sel = selectAll(shown)
-			}
+			actions()
 			sep()
-			x := mg.ButtonBase(c.Key("clear")).Size(28, 28).Radius(14).Center().Label(locales.WallClearSelection()).Tooltip(locales.WallClearSelection() + "  Esc")
+			x := mg.ButtonBase(c.Key("clear")).Size(28, 28).Radius(14).Center().Label(clearLabel).Tooltip(clearLabel + "  Esc")
 			if x.Hovered() {
 				x.Background(ink.Alpha(0.14))
 			}
 			if x.Clicked() {
-				st.sel, st.anchor = nil, ""
+				clear()
 			}
 			x.Children(func() { mg.Icon(c, icX).FontSize(iconSmall).TextColor(ink) })
 		})
