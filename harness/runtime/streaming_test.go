@@ -17,17 +17,15 @@ func TestStreaming(t *testing.T) {
 	var (
 		mu    sync.Mutex
 		calls []time.Time
+		told  int // the longest answer a call saw
 		s     *AgentSession[app]
 	)
 	streamed := func() {
+		p, _ := s.Streaming()
 		mu.Lock()
 		calls = append(calls, time.Now())
+		told = max(told, len(p.Text()))
 		mu.Unlock()
-	}
-	count := func() int {
-		mu.Lock()
-		defer mu.Unlock()
-		return len(calls)
 	}
 	var problems []string
 	var began, lastDelta time.Time
@@ -51,11 +49,12 @@ func TestStreaming(t *testing.T) {
 			if s.Status().Version != version {
 				problems = append(problems, "the deltas changed the status")
 			}
-			n := count()
 			time.Sleep(3 * streamEvery)
-			if count() != n+1 {
+			mu.Lock()
+			if told != len(text) {
 				problems = append(problems, "the last delta was not told")
 			}
+			mu.Unlock()
 			msg.StopReason = ai.StopReasonStop
 			yield(ai.DoneEvent{Reason: ai.StopReasonStop, Message: msg})
 		}

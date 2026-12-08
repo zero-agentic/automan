@@ -35,10 +35,10 @@ func reopened(t *testing.T, data, dir, id string) Status {
 func comparable(st Status) Status {
 	st.Log, st.LogFirst, st.Version, st.Waited = nil, 0, 0, 0
 	st.Ended, st.Resumed, st.Worked, st.Steps = time.Time{}, time.Time{}, 0, 0
-	st.Started = st.Started.Round(0)
+	st.Started = st.Started.Round(0).UTC()
 	st.Config.Agent, st.Config.NoMemory = "", false
 	for i := range st.Switches {
-		st.Switches[i].At = st.Switches[i].At.Round(0)
+		st.Switches[i].At = st.Switches[i].At.Round(0).UTC()
 	}
 	for i, s := range st.Stretches {
 		s.Started, s.Ended, s.Steps = time.Time{}, time.Time{}, 0
@@ -46,7 +46,7 @@ func comparable(st Status) Status {
 	}
 	for _, ms := range [][]runtime.Message{st.Steering, st.FollowUp, st.Returned} {
 		for i := range ms {
-			ms[i].At = ms[i].At.Round(0)
+			ms[i].At = ms[i].At.Round(0).UTC()
 		}
 	}
 	return st
