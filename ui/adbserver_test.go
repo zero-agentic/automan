@@ -250,6 +250,8 @@ func restartAtFails(t *testing.T, ta *testApp, tt *mg.Tester, words string) {
 	if !hasText(tt, words) || !hasRestartButton(tt) {
 		t.Errorf("after a failed restart: %q", tt.Texts())
 	}
+	// The next try waits for the notice to go: it may cover the button.
+	tt.Advance(5 * time.Second)
 	ta.api.SetServerRestartError(nil)
 }
 
