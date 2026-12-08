@@ -192,8 +192,11 @@ func TestHandBackWithANote(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	// The banner's first Hand back focuses the box; the person writes and
-	// hands back with Enter; Shift+Enter and Alt+Enter break the line.
+	// The banner's first Hand back focuses the box, in the panel though it
+	// was hidden; the person writes and hands back with Enter; Shift+Enter
+	// and Alt+Enter break the line.
+	ta.settings.HideRightPanel = true
+	tt.Frame()
 	if err := tt.Click(locales.PhoneHandBack()); err != nil {
 		t.Fatal(err)
 	}

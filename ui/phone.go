@@ -73,7 +73,7 @@ func (a *app) phonesPage(c *mg.Context) {
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Children(func() { a.phoneStage(c, name, line, after, held) })
 		switch {
-		case a.settings.HidePanel:
+		case a.settings.HideRightPanel:
 		case a.sel == allPhones:
 			a.deskPanel(c)
 		default:
@@ -82,24 +82,38 @@ func (a *app) phonesPage(c *mg.Context) {
 	})
 }
 
-// panelWidth is the width the panel right of the stage takes.
-func (a *app) panelWidth() float32 {
-	if a.settings.HidePanel {
+// rightPanelRoom is the width the right panel takes beside the stage.
+func (a *app) rightPanelRoom() float32 {
+	if a.settings.HideRightPanel {
 		return 0
 	}
 	return rightPanelWidth
 }
 
-// panelToggle is the header's button that hides and shows the panel.
-func (a *app) panelToggle(c *mg.Context) {
+// hideRightPanel hides the right panel, or shows it again, as for what
+// opens in it. Hidden, its approvals go to the floating panel
+// (needsInFront).
+func (a *app) hideRightPanel(hide bool) {
+	if a.settings.HideRightPanel == hide {
+		return
+	}
+	a.settings.HideRightPanel = hide
+	a.changed()
+	if a.main != nil {
+		a.main.Update(a.syncPanel)
+	}
+}
+
+// rightPanelToggle is the header's button that hides and shows the right
+// panel.
+func (a *app) rightPanelToggle(c *mg.Context) {
 	label := locales.PanelHide()
-	if a.settings.HidePanel {
+	if a.settings.HideRightPanel {
 		label = locales.PanelShow()
 	}
 	b := button(c.Key("panel-toggle"), "", btnOpt{icon: icPanel, small: true, label: label}).Width(28).Padding(0).Tooltip(label)
 	if b.Clicked() {
-		a.settings.HidePanel = !a.settings.HidePanel
-		a.changed()
+		a.hideRightPanel(!a.settings.HideRightPanel)
 	}
 }
 
@@ -134,7 +148,7 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 				a.phoneAbout(c, *d)
 			}
 		}
-		a.panelToggle(c)
+		a.rightPanelToggle(c)
 	})
 	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
 		if a.sel == allPhones {
@@ -341,7 +355,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// Size the phone to the room the window gives it.
 	w, h := c.Size()
 	availH := h - headerHeight - 2*stagePad - stageGap - dockHeight
-	availW := w - sidebarWidth - a.panelWidth() - 2*stagePad
+	availW := w - sidebarWidth - a.rightPanelRoom() - 2*stagePad
 	if banner.banner() {
 		availH -= a.controlBanner(c, d.Info.ID, banner, min(460, availW)) + stageGap
 	} else if rh := a.helperReminder(c, d, min(reminderWidth, availW), availH-phoneFloor-stageGap); rh > 0 {

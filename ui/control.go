@@ -189,6 +189,7 @@ func (a *app) handBack(id string) {
 	a.backAsked[id] = ctl.backKey()
 	a.selectPhone(id)
 	a.showMain()
+	a.hideRightPanel(false)
 	a.right.phone(id).sheet = ""
 	a.backDraft(id, ctl).focus = true
 }

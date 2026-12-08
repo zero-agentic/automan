@@ -345,8 +345,9 @@ type Settings struct {
 	// and password.
 	ProxyMode string
 	ProxyURL  string `json:",omitempty"`
-	// HidePanel hides the panel right of a phone and of All phones.
-	HidePanel bool
+	// HideRightPanel hides the panel right of a phone and of All phones
+	// (hideRightPanel).
+	HideRightPanel bool
 	// ComposerHeight is the height, in DIPs, the person dragged the words
 	// of the message box to; 0 grows them with the text (composerSize).
 	ComposerHeight float32 `json:",omitempty"`
@@ -1188,9 +1189,11 @@ func (a *app) selectPhone(id string) {
 	}
 }
 
-// showNeed shows the page a need is about: its phone's, or for a desk's
-// question All phones with its conversation.
+// showNeed shows the page a need is about, with the right panel its card
+// is in: its phone's, or for a desk's question All phones with its
+// conversation.
 func (a *app) showNeed(n gateway.NeedView) {
+	a.hideRightPanel(false)
 	if deskNeed(n) {
 		a.selectPhone(allPhones)
 		a.pickThread(allPhones, threadRef{Conv: n.TaskID})

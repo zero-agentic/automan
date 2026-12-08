@@ -167,8 +167,10 @@ func newer(id string, at, since time.Time) bool {
 	return id != "" && !at.IsZero() && at.After(since)
 }
 
-// pickThread opens a thread on a phone, as the person chose it.
+// pickThread opens a thread on a phone, as the person chose it, in the
+// right panel, which shows again when it was hidden.
 func (a *app) pickThread(device string, r threadRef) {
+	a.hideRightPanel(false)
 	pp := a.right.phone(device)
 	pp.pick, pp.pickAt, pp.fresh, pp.sheet = r, time.Now(), false, ""
 }

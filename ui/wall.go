@@ -413,7 +413,7 @@ func (a *app) wallGrid(c *mg.Context, shown []gateway.DeviceView) {
 	st := &a.grid
 	spec := tileSpecs[st.size]
 	w, _ := c.Size()
-	room := w - sidebarWidth - a.panelWidth() - 2*gridPad
+	room := w - sidebarWidth - a.rightPanelRoom() - 2*gridPad
 	cols, width := tileColumnsFor(spec, room, len(shown))
 	tracks := make([]mg.Track, cols)
 	for i := range tracks {

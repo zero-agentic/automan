@@ -404,8 +404,8 @@ func TestPanelToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if _, ok := tt.Find(locales.PanelShow()); !ok || !ta.settings.HidePanel {
-		t.Fatalf("no Show after Hide (setting %v)", ta.settings.HidePanel)
+	if _, ok := tt.Find(locales.PanelShow()); !ok || !ta.settings.HideRightPanel {
+		t.Fatalf("no Show after Hide (setting %v)", ta.settings.HideRightPanel)
 	}
 	if without := columns(); without <= with {
 		t.Errorf("%d columns without the panel, %d with it", without, with)
@@ -419,7 +419,7 @@ func TestPanelToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.settings.HidePanel {
+	if ta.settings.HideRightPanel {
 		t.Error("Show left the panel hidden")
 	}
 }
