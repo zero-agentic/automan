@@ -3,7 +3,7 @@
   "slug": "automan",
   "identifier": "app.automan.desktop",
   "version": "0.0.0-dev",
-  "copyright": "Copyright © 2026 DIYgod",
+  "copyright": "Copyright © 2026 Zero Agentic LLC",
   "icon": "../../assets/icon/automan-macos-1024.png",
   "out": "../../build/automan",
   "i18n": { "dir": "locales", "source": "en" },
