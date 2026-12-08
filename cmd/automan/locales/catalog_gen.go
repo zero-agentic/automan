@@ -19323,24 +19323,22 @@ func (msgs Messages) NeedsHandoffHowTo() string {
 	return Catalog.Format(msgs.locale, "needsHandoffHowTo", nil)
 }
 
-// NeedsHandoffInControl says "You're in control. Click Done to hand the phone back to {agent}."
+// NeedsHandoffInControl says "You're in control. Hand back when you're done."
 // in the language the app shows.
 //
 // A handoff card (the agent asked the person to do something on the phone,
-// its request is the title) after the person took over. Done is the card's
-// button (needsDone).
-func NeedsHandoffInControl(agent string) string {
-	return In(i18n.Locale()).NeedsHandoffInControl(agent)
-}
+// its request is the title) after the person took over. Hand back is the
+// button of the box under the thread and of the banner (phoneHandBack).
+func NeedsHandoffInControl() string { return In(i18n.Locale()).NeedsHandoffInControl() }
 
-// NeedsHandoffInControl says "You're in control. Click Done to hand the phone back to {agent}."
+// NeedsHandoffInControl says "You're in control. Hand back when you're done."
 // in the language of msgs.
 //
 // A handoff card (the agent asked the person to do something on the phone,
-// its request is the title) after the person took over. Done is the card's
-// button (needsDone).
-func (msgs Messages) NeedsHandoffInControl(agent string) string {
-	return Catalog.Format(msgs.locale, "needsHandoffInControl", map[string]any{"agent": agent})
+// its request is the title) after the person took over. Hand back is the
+// button of the box under the thread and of the banner (phoneHandBack).
+func (msgs Messages) NeedsHandoffInControl() string {
+	return Catalog.Format(msgs.locale, "needsHandoffInControl", nil)
 }
 
 // NeedsHandoffLocked says "The phone is locked. {how}"
@@ -21271,94 +21269,6 @@ func PhoneBackgroundUnsupported() string { return In(i18n.Locale()).PhoneBackgro
 // switch is disabled).
 func (msgs Messages) PhoneBackgroundUnsupported() string {
 	return Catalog.Format(msgs.locale, "phoneBackgroundUnsupported", nil)
-}
-
-// PhoneBannerHandBackHint says "Hand back to let agents use this phone again."
-// in the language the app shows.
-//
-// The banner above the mirror, after the bold phoneBannerInControl, when no
-// agent waits: Hand back is the banner's button.
-func PhoneBannerHandBackHint() string { return In(i18n.Locale()).PhoneBannerHandBackHint() }
-
-// PhoneBannerHandBackHint says "Hand back to let agents use this phone again."
-// in the language of msgs.
-//
-// The banner above the mirror, after the bold phoneBannerInControl, when no
-// agent waits: Hand back is the banner's button.
-func (msgs Messages) PhoneBannerHandBackHint() string {
-	return Catalog.Format(msgs.locale, "phoneBannerHandBackHint", nil)
-}
-
-// PhoneBannerInControl says "You're in control. "
-// in the language the app shows.
-//
-// The bold start of the banner above the mirror while the person controls
-// the phone; the rest follows in normal weight (phoneBannerPaused or
-// phoneBannerHandBackHint). English ends with a space before the rest.
-func PhoneBannerInControl() string { return In(i18n.Locale()).PhoneBannerInControl() }
-
-// PhoneBannerInControl says "You're in control. "
-// in the language of msgs.
-//
-// The bold start of the banner above the mirror while the person controls
-// the phone; the rest follows in normal weight (phoneBannerPaused or
-// phoneBannerHandBackHint). English ends with a space before the rest.
-func (msgs Messages) PhoneBannerInControl() string {
-	return Catalog.Format(msgs.locale, "phoneBannerInControl", nil)
-}
-
-// PhoneBannerPaused says "{agent} is paused."
-// in the language the app shows.
-//
-// The banner above the mirror, after the bold phoneBannerInControl: the
-// agent waits until the person hands the phone back.
-func PhoneBannerPaused(agent string) string { return In(i18n.Locale()).PhoneBannerPaused(agent) }
-
-// PhoneBannerPaused says "{agent} is paused."
-// in the language of msgs.
-//
-// The banner above the mirror, after the bold phoneBannerInControl: the
-// agent waits until the person hands the phone back.
-func (msgs Messages) PhoneBannerPaused(agent string) string {
-	return Catalog.Format(msgs.locale, "phoneBannerPaused", map[string]any{"agent": agent})
-}
-
-// PhoneBannerWaits says "{agent} waits for you: {reason}"
-// in the language the app shows.
-//
-// The banner above the mirror, after the bold phoneBannerYourTurn. reason
-// is the agent's own words, what it asked the person to do (in English with
-// a lower-case first letter).
-func PhoneBannerWaits(agent string, reason string) string {
-	return In(i18n.Locale()).PhoneBannerWaits(agent, reason)
-}
-
-// PhoneBannerWaits says "{agent} waits for you: {reason}"
-// in the language of msgs.
-//
-// The banner above the mirror, after the bold phoneBannerYourTurn. reason
-// is the agent's own words, what it asked the person to do (in English with
-// a lower-case first letter).
-func (msgs Messages) PhoneBannerWaits(agent string, reason string) string {
-	return Catalog.Format(msgs.locale, "phoneBannerWaits", map[string]any{"agent": agent, "reason": reason})
-}
-
-// PhoneBannerYourTurn says "Your turn. "
-// in the language the app shows.
-//
-// The bold start of the banner above the mirror when the agent asked the
-// person to do something on the phone; phoneBannerWaits follows in normal
-// weight. English ends with a space before the rest.
-func PhoneBannerYourTurn() string { return In(i18n.Locale()).PhoneBannerYourTurn() }
-
-// PhoneBannerYourTurn says "Your turn. "
-// in the language of msgs.
-//
-// The bold start of the banner above the mirror when the agent asked the
-// person to do something on the phone; phoneBannerWaits follows in normal
-// weight. English ends with a space before the rest.
-func (msgs Messages) PhoneBannerYourTurn() string {
-	return Catalog.Format(msgs.locale, "phoneBannerYourTurn", nil)
 }
 
 // PhoneCheckup says "Checkup"
@@ -41231,20 +41141,112 @@ func (msgs Messages) DockWorking(agent string) string {
 	return Catalog.Format(msgs.locale, "dockWorking", map[string]any{"agent": agent})
 }
 
-// DockWaiting says "{agent} is waiting for you"
+// ControlInControl says "You're in control"
 // in the language the app shows.
 //
-// Right panel, the bar above the box while the task on the phone waits for
-// the person.
-func DockWaiting(agent string) string { return In(i18n.Locale()).DockWaiting(agent) }
+// The bold start of a phone's state while the person holds it, in the
+// banner above the mirror, the phone's window and the right panel's bar.
+// What follows (controlPaused, the agent's request) comes after " · ".
+func ControlInControl() string { return In(i18n.Locale()).ControlInControl() }
 
-// DockWaiting says "{agent} is waiting for you"
+// ControlInControl says "You're in control"
 // in the language of msgs.
 //
-// Right panel, the bar above the box while the task on the phone waits for
-// the person.
-func (msgs Messages) DockWaiting(agent string) string {
-	return Catalog.Format(msgs.locale, "dockWaiting", map[string]any{"agent": agent})
+// The bold start of a phone's state while the person holds it, in the
+// banner above the mirror, the phone's window and the right panel's bar.
+// What follows (controlPaused, the agent's request) comes after " · ".
+func (msgs Messages) ControlInControl() string {
+	return Catalog.Format(msgs.locale, "controlInControl", nil)
+}
+
+// ControlPaused says "{agent} is paused"
+// in the language the app shows.
+//
+// After controlInControl and " · " while the person holds the phone during
+// an agent's task.
+func ControlPaused(agent string) string { return In(i18n.Locale()).ControlPaused(agent) }
+
+// ControlPaused says "{agent} is paused"
+// in the language of msgs.
+//
+// After controlInControl and " · " while the person holds the phone during
+// an agent's task.
+func (msgs Messages) ControlPaused(agent string) string {
+	return Catalog.Format(msgs.locale, "controlPaused", map[string]any{"agent": agent})
+}
+
+// ControlNeedsYou says "{agent} needs you: "
+// in the language the app shows.
+//
+// The bold start of a phone's state while the agent waits for the person to
+// do something on the phone; the agent's own words follow. English ends
+// with a space.
+func ControlNeedsYou(agent string) string { return In(i18n.Locale()).ControlNeedsYou(agent) }
+
+// ControlNeedsYou says "{agent} needs you: "
+// in the language of msgs.
+//
+// The bold start of a phone's state while the agent waits for the person to
+// do something on the phone; the agent's own words follow. English ends
+// with a space.
+func (msgs Messages) ControlNeedsYou(agent string) string {
+	return Catalog.Format(msgs.locale, "controlNeedsYou", map[string]any{"agent": agent})
+}
+
+// ControlAnswer says "{agent} waits for your answer"
+// in the language the app shows.
+//
+// A phone's state, in the right panel's bar, while the agent's task waits
+// for an approval.
+func ControlAnswer(agent string) string { return In(i18n.Locale()).ControlAnswer(agent) }
+
+// ControlAnswer says "{agent} waits for your answer"
+// in the language of msgs.
+//
+// A phone's state, in the right panel's bar, while the agent's task waits
+// for an approval.
+func (msgs Messages) ControlAnswer(agent string) string {
+	return Catalog.Format(msgs.locale, "controlAnswer", map[string]any{"agent": agent})
+}
+
+// ComposerHandBackPlaceholder says "Tell {agent} what you did (optional)"
+// in the language the app shows.
+//
+// The box under the thread while the person holds the phone during an
+// agent's task: its placeholder. What the person writes goes to the agent
+// as they hand the phone back (phoneHandBack).
+func ComposerHandBackPlaceholder(agent string) string {
+	return In(i18n.Locale()).ComposerHandBackPlaceholder(agent)
+}
+
+// ComposerHandBackPlaceholder says "Tell {agent} what you did (optional)"
+// in the language of msgs.
+//
+// The box under the thread while the person holds the phone during an
+// agent's task: its placeholder. What the person writes goes to the agent
+// as they hand the phone back (phoneHandBack).
+func (msgs Messages) ComposerHandBackPlaceholder(agent string) string {
+	return Catalog.Format(msgs.locale, "composerHandBackPlaceholder", map[string]any{"agent": agent})
+}
+
+// ComposerKeysNow says "{keys} now: {action}"
+// in the language the app shows.
+//
+// A line above the box under the thread when what its button and keys do
+// changed while it held words, as when a touch on the mirror took the phone
+// over. action is the button's name (phoneHandBack, needsDone, askSend…).
+func ComposerKeysNow(keys string, action string) string {
+	return In(i18n.Locale()).ComposerKeysNow(keys, action)
+}
+
+// ComposerKeysNow says "{keys} now: {action}"
+// in the language of msgs.
+//
+// A line above the box under the thread when what its button and keys do
+// changed while it held words, as when a touch on the mirror took the phone
+// over. action is the button's name (phoneHandBack, needsDone, askSend…).
+func (msgs Messages) ComposerKeysNow(keys string, action string) string {
+	return Catalog.Format(msgs.locale, "composerKeysNow", map[string]any{"keys": keys, "action": action})
 }
 
 // DockStop says "Stop {agent}'s task"

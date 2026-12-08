@@ -445,7 +445,6 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 			return g.withCurrentScreen(l, statusResult(StatusLocked, "%s", lockedNote(r, locked)))
 		}
 	}
-	l.handedBack, l.handBackNote = false, ""
 	g.mu.Unlock()
 	return nil
 }

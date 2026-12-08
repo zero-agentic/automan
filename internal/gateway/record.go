@@ -294,6 +294,10 @@ func (g *Gateway) setTaskState(l *lease, st TaskState) {
 	if !t.ended.IsZero() || t.state == st {
 		return
 	}
+	if l.dev.person && (st == TaskWaiting || st == TaskWorking) {
+		// Paused until HandBack.
+		return
+	}
 	t.state = st
 	g.recordTaskLocked(t)
 	g.emit(Event{Kind: EventTasks, DeviceID: t.deviceID, TaskID: t.id})

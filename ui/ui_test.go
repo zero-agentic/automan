@@ -180,13 +180,16 @@ func TestTakeOverAndHandBack(t *testing.T) {
 	}
 	ta.waitFor(t, "control", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
 	tt.Frame()
-	for _, want := range []string{"You're in control.", "Hand back", "Paused · You're in control"} {
+	for _, want := range []string{"You're in control · Claude Code is paused", "Hand back"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Hand back"); err != nil {
-		t.Fatal(err)
+	for range 2 {
+		if err := tt.Click("Hand back"); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
 	}
 	ta.waitFor(t, "the agent to ask again", func() bool { _, ok := ta.approval(); return ok })
 }

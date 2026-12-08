@@ -29,6 +29,8 @@ const (
 	modeContinue                       // carries the ended conversation on
 	modeNewOnly                        // the thread cannot go on: starts a conversation
 	modeBlocked                        // the phone is busy or away
+	modeHandBack                       // a note as the person hands the phone back
+	modeDone                           // a note as the person answers the agent's handoff
 )
 
 // composerIn is what decides the box's mode.
@@ -72,8 +74,16 @@ func chooseMode(in composerIn) composerMode {
 }
 
 // composerFor is the box's mode on a phone's thread, its draft, and why it
-// cannot start when it cannot.
+// cannot start when it cannot. While the person holds the phone during a
+// task, or the agent waits for them on it, the box is for their note,
+// whoever's the task and whatever the thread shows.
 func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, dr *draft, why string) {
+	switch ctl := a.controlAt(d); ctl.state {
+	case ctlInControl:
+		return modeHandBack, a.backDraft(d.Info.ID, ctl), ""
+	case ctlWaiting:
+		return modeDone, a.backDraft(d.Info.ID, ctl), ""
+	}
 	ready, known := a.askReady()
 	in := composerIn{
 		Pilot:    a.opt.Pilot != nil && a.settings.AskAutoman,
@@ -145,6 +155,8 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		return
 	}
 	blocked := mode == modeBlocked
+	// back: the box holds the note of a hand-back or of Done.
+	back := mode == modeHandBack || mode == modeDone
 	// cont: the box is for the next message of the thread's conversation.
 	cont := mode == modeContinue || blocked && th.conv != nil && th.conv.Continuable
 	note := func(ic *mg.SVG, text string, col mg.Color) {
@@ -166,9 +178,15 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	}
 	// first: what the box sends starts a conversation, which alone takes a
 	// schedule.
-	first := mode != modeSteer && !cont
+	first := mode != modeSteer && !cont && !back
 	label, placeholder, action := locales.AskField(), locales.AskPlaceholder(d.Info.Name), locales.AskStart()
 	switch {
+	case back:
+		ctl := a.controlAt(d)
+		label, placeholder, action = locales.NeedsNoteFor(ctl.who), locales.ComposerHandBackPlaceholder(ctl.who), locales.PhoneHandBack()
+		if mode == modeDone {
+			placeholder, action = locales.NeedsHandoffNotePlaceholder(), locales.NeedsDone()
+		}
 	case mode == modeSteer:
 		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
 	case cont:
@@ -178,10 +196,18 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	case dr.screen:
 		action = locales.ComposerAsk()
 	}
-	if dr.screen {
+	if dr.screen && !back {
 		placeholder = locales.ComposerScreenPlaceholder()
 	}
-	attach := !blocked && dr.sched == nil
+	// The box never changes what it does silently: words typed for one
+	// thing that would now do another say so.
+	if strings.TrimSpace(dr.text) == "" || dr.text != dr.typed {
+		dr.typedIn, dr.typed = mode, dr.text
+	}
+	if dr.typedIn != mode && !blocked {
+		note(nil, locales.ComposerKeysNow(sendKeys(), action), p.accentInk)
+	}
+	attach := !blocked && !back && dr.sched == nil
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
 	if box.FocusWithin() || a.ask.model || a.ask.reason || a.ask.mode || a.ask.skills || a.ask.attach || a.ask.meter {
@@ -199,7 +225,9 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		box.Background(p.bg2)
 	}
 	box.Children(func() {
-		a.composerChips(c, dr)
+		if !back {
+			a.composerChips(c, dr)
+		}
 		area = mg.TextArea(c.Key("text-"+dr.key+"-"+strconv.Itoa(dr.gen)), &dr.text).Label(label).Placeholder(placeholder).PlaceholderColor(p.hint).Lines(2, 6).MinHeight(0).
 			Background(mg.Transparent).Border(0, mg.Transparent).Padding(sp1).FocusRing(false).FontSize(fsBody).LineHeight(1.5).Disabled(blocked)
 		if attach {
@@ -210,6 +238,13 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 			dr.focus = false
 		}
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
+			if back {
+				mg.Spacer(c)
+				if button(c.Key("send"), action, btnOpt{small: true, kind: btnPrimary}).Tooltip(action+"  "+sendKeys()).Clicked() || area.Shortcut(mg.Cmd, mg.KeyEnter) {
+					a.send(mode, d, th, dr)
+				}
+				return
+			}
 			a.attachButton(c, d, dr, attach)
 			// conv is the conversation the box goes on with: its skills, model
 			// and reasoning, else a new conversation's.
@@ -333,6 +368,8 @@ func (a *app) canSend(mode composerMode, dr *draft, th thread) bool {
 // steers the one that runs, or continues the one that ended.
 func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft) {
 	switch mode {
+	case modeHandBack, modeDone:
+		a.giveBack(d.Info.ID, a.controlAt(d))
 	case modeSteer:
 		_, err := a.opt.Pilot.Steer(th.conv.ID, dr.words(), dr.quotes, dr.extra())
 		switch {

@@ -96,16 +96,13 @@ func needRow(c *mg.Context, n gateway.NeedView) mg.Element {
 	})
 }
 
-// barState is the bar of the task on a phone: who runs it, how it is, and
-// what the person can do about it.
+// barState is the bar of the task on a phone: its control, its dot and
+// how far it went.
 type barState struct {
-	who      string
-	word     string
-	col      mg.Color
-	live     bool
-	meta     string
-	takeOver bool
-	handBack bool
+	ctl  control
+	col  mg.Color
+	live bool
+	meta string
 }
 
 // barOf is the bar of the task on a phone, if one runs there.
@@ -113,10 +110,8 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	p := pal(c)
 	t := a.taskOf(d.Info.ID)
 	var conv *operator.Status
-	if a.opt.Pilot != nil {
-		if s, ok := a.opt.Pilot.Active(d.Info.ID); ok {
-			conv = &s
-		}
+	if s, ok := a.activeConv(d.Info.ID); ok {
+		conv = &s
 	}
 	if t != nil && !running(t.State) {
 		t = nil
@@ -124,10 +119,7 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 	if t == nil && conv == nil {
 		return barState{}, false
 	}
-	b := barState{who: "Automan"}
-	if t != nil && (conv == nil || conv.TaskID != t.ID) {
-		b.who = nonEmpty(t.Agent, locales.AgentGeneric())
-	}
+	b := barState{ctl: a.controlOf(d, t, conv)}
 	switch {
 	case t != nil:
 		b.meta = locales.AskSteps(len(t.Steps)) + " · " + elapsed(taskDuration(*t, c.Now()))
@@ -135,26 +127,19 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 		steps, _, _ := runCounts(*conv)
 		b.meta = locales.AskSteps(steps) + " · " + elapsed(c.Now().Sub(lastRun(*conv)))
 	}
-	switch {
-	case t != nil && t.State == gateway.TaskPaused || d.Status == gateway.DeviceInControl:
-		b.word, b.col, b.handBack = locales.TasksStatusPaused(), p.ink3, true
-	case a.isLocked(d):
-		b.word, b.col = locales.TasksStatusLocked(), p.amberDot
-	case d.Status == gateway.DeviceNeedsSetup:
-		b.word, b.col = locales.TasksStatusNeedsSetup(), p.amberDot
-	case t != nil && t.State == gateway.TaskWaiting || conv != nil && conv.Waiting != "":
-		b.word, b.col, b.takeOver = locales.DockWaiting(b.who), p.amberDot, true
+	switch b.ctl.state {
+	case ctlInControl, ctlInControlIdle:
+		b.col = p.ink3
+	case ctlWorking:
+		b.col, b.live = p.green, true
 	default:
-		b.word, b.col, b.live, b.takeOver = locales.DockWorking(b.who), p.green, true, true
-	}
-	if d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceConnecting || t == nil {
-		b.takeOver = false
+		b.col = p.amberDot
 	}
 	return b, true
 }
 
-// statusBar is the bar of the task on the phone: how it is, Take over or
-// Hand back, and Stop.
+// statusBar is the bar of the task on the phone: how it is, its control's
+// buttons, and Stop.
 func (a *app) statusBar(c *mg.Context, d gateway.DeviceView) {
 	b, ok := a.barOf(c, d)
 	if !ok {
@@ -166,18 +151,10 @@ func (a *app) statusBar(c *mg.Context, d gateway.DeviceView) {
 		Role(mg.RoleStatus).Children(func() {
 		dot(c, b.col, b.live)
 		mg.RichText(c,
-			mg.Span{Text: b.word, Size: fsCaption, Color: p.ink2},
+			mg.Span{Text: b.ctl.text.bold + b.ctl.text.rest, Size: fsCaption, Color: p.ink2},
 			mg.Span{Text: " · " + b.meta, Size: fsCaption, Color: p.ink3},
 		).Grow(1).MinWidth(0).SingleLine().FontFeatures("tnum")
-		if b.takeOver && button(c, locales.PhoneTakeOver(), btnOpt{small: true}).Clicked() {
-			a.takeOver(d.Info.ID)
-		}
-		if b.handBack && button(c, locales.PhoneHandBack(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-			a.handBack(d.Info.ID)
-		}
-		if button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, label: locales.DockStop(b.who)}).Tooltip(locales.DockStop(b.who)).Clicked() {
-			a.stop(d.Info.ID)
-		}
+		a.controlButtons(c, d.Info.ID, b.ctl, btnOpt{small: true}, true)
 	})
 }
 

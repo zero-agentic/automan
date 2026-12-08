@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -288,7 +287,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	}
 
 	t := a.taskOf(d.Info.ID)
-	want, inControl := a.controlFor(d, t)
+	want := a.controlAt(d)
 
 	// While an agent works on its own display in the background, the
 	// mirror shows that display, unless the person chose the phone's own
@@ -315,7 +314,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	w, h := c.Size()
 	availH := h - headerHeight - 2*stagePad - stageGap - dockHeight
 	availW := w - sidebarWidth - rightPanelWidth - 2*stagePad
-	if banner != (controlText{}) {
+	if banner.banner() {
 		availH -= a.controlBanner(c, d.Info.ID, banner, min(460, availW)) + stageGap
 	} else if rh := a.helperReminder(c, d, min(reminderWidth, availW), availH-phoneFloor-stageGap); rh > 0 {
 		// A reminder that the helper stops working soon takes the
@@ -345,7 +344,7 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// and goes before them: the mirror keeps the keyboard's focus.
 	fig := mg.Box(c.Key("phone-" + d.Info.ID)).Width(sw + 2*bezel).Height(ph).Shrink(0).Radius(radius).Background(p.phone).Padding(bezel)
 	fig.Shadow(0, 2, 6, 0, p.shadowLo).Shadow(0, 18, 44, 0, p.shadowHi)
-	if inControl {
+	if want.holding() {
 		fig.Shadow(0, 0, 0, 2, p.ink2)
 	} else {
 		// The phone's metal edge, which keeps a dark phone apart from a dark page.
@@ -389,35 +388,6 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	if strip {
 		a.windowStrip(c, d, min(460, availW))
 	}
-}
-
-// controlFor is what the "You're in control" banner says about the phone,
-// nothing while the agents have it, and whether the person holds the phone:
-// they took over, or the agent handed it to them.
-func (a *app) controlFor(d gateway.DeviceView, t *gateway.TaskView) (want controlText, inControl bool) {
-	agent := ""
-	if t != nil && running(t.State) {
-		agent = nonEmpty(t.Agent, locales.AgentGenericStart())
-	}
-	inControl = d.Status == gateway.DeviceInControl
-	ho, handoff := a.handoffFor(d.Info.ID)
-	switch {
-	case handoff && !a.isLocked(d) && t != nil && t.State == gateway.TaskPaused:
-		// The person took over and the agent waits with phone_handoff.
-		inControl = true
-		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerPaused(agentOf(ho))}
-	case handoff && !a.isLocked(d):
-		// The agent asked for the person: the phone is theirs until they
-		// hand it back, here or with Done on the card.
-		inControl = true
-		reason := strings.TrimSuffix(strings.TrimSuffix(needTitle(ho), "."), "\u3002") // the agent's words, without the final period
-		want = controlText{locales.PhoneBannerYourTurn(), locales.PhoneBannerWaits(agentOf(ho), lowerFirst(reason))}
-	case inControl && agent != "":
-		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerPaused(agent)}
-	case inControl:
-		want = controlText{locales.PhoneBannerInControl(), locales.PhoneBannerHandBackHint()}
-	}
-	return want, inControl
 }
 
 // phoneKeys are the phone's keys, size DIPs wide: Back, Home and Recents
@@ -465,55 +435,6 @@ const (
 func dockSeparator(c *mg.Context) {
 	mg.Box(c).Size(1, 18).Background(pal(c).line2).Margin(0, sp1)
 }
-
-// controlText is what the "You're in control" banner says: its bold start
-// and the rest.
-type controlText struct{ bold, rest string }
-
-// controlLines is as many lines as the banner's text takes; an agent's
-// longer words end with an ellipsis, and the Needs you card has them all.
-const controlLines = 3
-
-// controlBanner is the "You're in control" banner above the mirror, with
-// Hand back, width wide. The person keeps control after the agent left,
-// until they hand the phone back. It returns its height, for the mirror
-// to leave it room.
-func (a *app) controlBanner(c *mg.Context, id string, text controlText, width float32) float32 {
-	p := pal(c)
-	spans := []mg.Span{{Text: text.bold, Weight: fwSemibold, Color: p.ink}, {Text: text.rest, Color: p.ink2}}
-	label := locales.PhoneHandBack()
-	height := controlBannerHeight(c, spans, label, width)
-	b := mg.Row(c.Key("control-"+id)).Width(width).Height(height).Shrink(0).Transition(bannerIn()).
-		Padding(bannerPadY, bannerPadY, bannerPadY, bannerPadX).Radius(rCard).Background(p.panel).Border(1, p.line2).Gap(10).AlignItems(mg.Center).
-		Role(mg.RoleStatus)
-	shadow(c, b).Children(func() {
-		mg.Icon(c, icHand).FontSize(bannerIcon).TextColor(p.ink2)
-		mg.RichText(c, spans...).Grow(1).MinWidth(0).MaxLines(controlLines)
-		if button(c, label, btnOpt{kind: btnPrimary}).Clicked() {
-			a.handBack(id)
-		}
-	})
-	return height
-}
-
-// controlBannerHeight works out the banner's height as its row lays it
-// out: the words wrap, up to controlLines lines, in what width leaves
-// after the padding, the border, the icon, the gaps and Hand back (its
-// label, padding and border), and the banner is no shorter than Hand back.
-func controlBannerHeight(c *mg.Context, spans []mg.Span, label string, width float32) float32 {
-	tw := width - (bannerPadX + bannerPadY + 2) - bannerIcon - 2*10 - buttonWidth(c, label, false)
-	_, th := c.MeasureText(max(tw, 1), spans...)
-	_, line := c.MeasureText(0, spans...)
-	return max(min(th, controlLines*line), buttonHeight) + 2*bannerPadY + 2
-}
-
-// The control banner's padding: bannerPadY above, below and after Hand
-// back, bannerPadX before the hand; and the hand's size.
-const (
-	bannerPadY = 10
-	bannerPadX = sp4
-	bannerIcon = iconLarge
-)
 
 // moreControls is the ⋯ button under the mirror and its popover.
 func (a *app) moreControls(c *mg.Context, d gateway.DeviceView, m *mirror) {

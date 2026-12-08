@@ -1386,10 +1386,8 @@ func (a *app) rowDrawer(c *mg.Context, j operator.Job, rows []jobRow) {
 			drawerSection(c, locales.JobsDrawerSteps(), func() { a.drawerSteps(c, r) })
 		})
 		mg.Row(c).Gap(sp2).Wrap().Padding(sp3, sp4).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-			if r.kind.live() {
-				if button(c, locales.PhoneTakeOver(), btnOpt{small: true}).Clicked() {
-					a.takeOver(r.sub.Device)
-				}
+			if d := a.device(r.sub.Device); r.kind.live() && d != nil {
+				a.controlButtons(c, d.Info.ID, a.controlAt(*d), btnOpt{small: true}, false)
 			}
 			if r.sub.Device != "" && a.device(r.sub.Device) != nil {
 				if button(c, locales.JobsOpenPhone(), btnOpt{small: true}).Clicked() {

@@ -82,11 +82,16 @@ func TestPhoneWindowInput(t *testing.T) {
 	// The clicks took over: the window's bar says so, with Hand back.
 	ta.waitFor(t, "takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
 	wt.Frame()
-	if !hasText(wt, locales.PhoneHandBack()) || !hasText(wt, "You're in control.") {
+	if !hasText(wt, locales.PhoneHandBack()) || !hasText(wt, "You're in control") {
 		t.Fatalf("no banner in the window: %q", wt.Texts())
 	}
-	if err := wt.Click(locales.PhoneHandBack()); err != nil {
-		t.Fatal(err)
+	// The first click opens the phone's page for a note, the second hands
+	// back.
+	for range 2 {
+		if err := wt.Click(locales.PhoneHandBack()); err != nil {
+			t.Fatal(err)
+		}
+		wt.Frame()
 	}
 	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	wt.Frame()

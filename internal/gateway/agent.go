@@ -566,6 +566,10 @@ func (g *Gateway) finish(l *lease, r *Result) *Result {
 	name := l.dev.name()
 	note := l.bgNote
 	l.bgNote = ""
+	if l.handedBack {
+		note = joinNote(note, handBackText(l.handBackNote))
+		l.handedBack, l.handBackNote = false, ""
+	}
 	g.mu.Unlock()
 	if note != "" {
 		r.Message = joinNote(r.Message, note)
@@ -2220,6 +2224,14 @@ func (s *Session) Handoff(ctx context.Context, req HandoffRequest) *Result {
 	l.handedBack, l.handBackNote = false, ""
 	g.mu.Unlock()
 	return g.handedBackResult(ctx, l, out.Note)
+}
+
+// handBackText tells the agent of a hand-back it did not wait for.
+func handBackText(note string) string {
+	if note = strings.TrimSpace(note); note != "" {
+		return "The person handed control back. Their note: " + note
+	}
+	return "The person handed control back."
 }
 
 func (g *Gateway) handedBackResult(ctx context.Context, l *lease, note string) *Result {

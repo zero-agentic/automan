@@ -354,7 +354,7 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 	if a.backgroundTask(d, t) {
 		shown = nil
 	}
-	_, inControl := a.controlFor(d, t)
+	holding := a.controlAt(d).holding()
 	aspect := m.aspect(d)
 	if m.picW > 0 && math.Abs(float64(aspect-pw.aspect)) > 0.02 && !m.down && !m.scrolling {
 		// The phone turned, or its picture came with another shape than
@@ -366,7 +366,7 @@ func (a *app) phoneWindowScreen(c *mg.Context, pw *phoneWin, d gateway.DeviceVie
 	_, _, sw, sh := fitBezel(aspect, room[0], room[1], 0)
 	_, inner := bezelRadius(bezelOf(d), sw, sh, 0)
 	fig := mg.Box(c.Key("win-phone-"+id)).Size(sw, sh).Shrink(0).Radius(inner).Background(p.phone)
-	if inControl {
+	if holding {
 		fig.Shadow(0, 0, 0, 2, p.ink2) // the ring the phone's page shows while the person holds it
 	}
 	fig.Label(locales.PhoneScreenLabel(d.Info.Name)).Children(func() {
@@ -425,25 +425,26 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 	p := pal(c)
 	id := d.Info.ID
 	dragsWindow(mg.Row(c.Key("win-bar-"+id)).Height(winBar).Shrink(0).Padding(0, winPad-2).Gap(2).AlignItems(mg.Center)).Children(func() {
-		var want controlText
+		var want control
 		pin := true // Keep on top, which a bar short of room leaves out
 		if live {
 			a.phoneKeys(c, d, winKey, "")
-			want, _ = a.controlFor(d, a.taskOf(id))
+			want = a.controlAt(d)
 		}
-		if want != (controlText{}) {
+		if want.banner() {
 			// The banner's bold start says who has the phone, where the bar
-			// has room for it whole beside the keys, Hand back, Keep on top
-			// and Close; all its words are its tooltip and its label.
-			words := strings.TrimSpace(want.bold + want.rest)
-			bold := strings.TrimSpace(want.bold)
+			// has room for it whole beside the keys, the banner's buttons,
+			// Keep on top and Close; all its words are its tooltip and its
+			// label.
+			words := strings.TrimSpace(want.text.bold + want.text.rest)
+			bold := strings.TrimSpace(want.text.bold)
 			keys := float32(1)
 			if d.Info.Platform != driver.IOS {
 				keys = 3
 			}
-			room := width - 2*(winPad-2) - (keys+2)*(winKey+2) - buttonWidth(c, locales.PhoneHandBack(), true) - sp1 - iconBody - 6 - 2*2
+			room := width - 2*(winPad-2) - (keys+2)*(winKey+2) - controlButtonsWidth(c, want, true, 2) - sp1 - iconBody - 6 - 2*2
 			if room < -iconBody-6 {
-				// No room for Close after the keys and Hand back, as in a
+				// No room for Close after the keys and the buttons, as in a
 				// narrow window: Keep on top gives it its place until the
 				// window is wider, or the person hands the phone back.
 				pin = false
@@ -457,9 +458,7 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 					mg.Text(c, bold).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().MinWidth(0)
 				}
 			})
-			if button(c.Key("win-hand-"+id), locales.PhoneHandBack(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-				a.handBack(id)
-			}
+			a.controlButtons(c, id, want, btnOpt{small: true}, false)
 		} else {
 			mg.Spacer(c)
 		}

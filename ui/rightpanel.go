@@ -183,25 +183,27 @@ func needEyebrow(c *mg.Context, n gateway.NeedView) mg.Element {
 // handoffControls answer a handoff: the agent asked the person to do
 // something on the phone and waits. Done hands the phone back with the
 // note, Take over gives the person the mirror, Decline tells the agent no.
-// On a locked phone, unlocking from the computer is the first step.
+// On a locked phone, unlocking from the computer is the first step. While
+// the person holds the phone, the composer's Hand back is the card's Done.
 func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 	p := pal(c)
 	agent := agentOf(n)
 	locked := a.unlocks[n.DeviceID]
+	d := a.device(n.DeviceID)
 	// The person took over and the agent waits for them to hand back.
-	holding := false
-	for _, t := range a.tasks {
-		holding = holding || (t.ID == n.TaskID && t.State == gateway.TaskPaused)
-	}
+	holding := d != nil && a.controlAt(*d).state == ctlInControl && !locked
 	// The phone waits for the step the agent asks for: nothing to take
 	// over, and the gateway ends the handoff once the phone is ready.
-	d := a.device(n.DeviceID)
 	setup := d != nil && d.Status == gateway.DeviceNeedsSetup
 	switch {
 	case setup:
 		mg.Text(c, locales.NeedsHandoffSetup(agent)).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
-	case holding && !locked:
-		mg.Text(c, locales.NeedsHandoffInControl(agent)).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
+	case holding:
+		mg.Text(c, locales.NeedsHandoffInControl()).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
+		if button(c, locales.NeedsDecline(), btnOpt{}).Tooltip(locales.NeedsDeclineTooltip(agent)).Margin(12, 0, 0, 0).FillWidth().Clicked() {
+			a.decide(n, gateway.Deny, "")
+		}
+		return
 	case locked && a.canUnlockHere(n.DeviceID):
 		a.unlockButton(c, n.DeviceID).Margin(12, 0, 0, 0).FillWidth()
 		// Unlocking hands the phone back only when unlocking is all the
@@ -232,7 +234,7 @@ func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 		a.notes[n.ID] = note
 	}
 	note := strings.TrimSpace(a.notes[n.ID])
-	declineButton := locked || holding || setup
+	declineButton := locked || setup
 	mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
 		if declineButton {
 			if button(c, locales.NeedsDecline(), btnOpt{}).Tooltip(locales.NeedsDeclineTooltip(agent)).Clicked() {

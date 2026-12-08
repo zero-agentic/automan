@@ -583,27 +583,10 @@ func (a *app) phoneTile(c *mg.Context, d gateway.DeviceView, width float32, show
 				mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.white)
 			})
 		}
-		run := t != nil && running(t.State)
-		_, handoff := a.handoffFor(d.Info.ID)
-		inControl := d.Status == gateway.DeviceInControl || (handoff && !a.isLocked(d))
-		if (run || inControl) && !offline && !setup && st.size != sizeSmall {
-			act := mg.Row(c).Absolute().Left(0).Right(0).Top(spec.inset + slotH*0.42).Justify(mg.Center).Gap(6)
+		if ctl := a.controlAt(d); ctl.state != ctlNone && !offline && !setup && st.size != sizeSmall {
+			act := mg.Row(c).Absolute().Left(0).Right(0).Top(spec.inset+slotH*0.42).Justify(mg.Center).Gap(6).Wrap().Padding(0, 6)
 			act.IgnoreInput(!hovered).Opacity(act.Animate("show", b2f(hovered), 150*time.Millisecond))
-			act.Children(func() {
-				switch {
-				case inControl:
-					if button(c, locales.PhoneHandBack(), btnOpt{small: true, dark: true}).Clicked() {
-						a.handBack(d.Info.ID)
-					}
-				case !a.isLocked(d):
-					if button(c, locales.PhoneTakeOver(), btnOpt{small: true, dark: true}).Clicked() {
-						a.takeOver(d.Info.ID)
-					}
-				}
-				if run && button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, dark: true}).Clicked() {
-					a.stop(d.Info.ID)
-				}
-			})
+			act.Children(func() { a.controlButtons(c, d.Info.ID, ctl, btnOpt{small: true, dark: true}, true) })
 		}
 		a.tileMore(c, d, hovered)
 	})

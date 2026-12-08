@@ -204,7 +204,7 @@ func TestGatewayLunch(t *testing.T) {
 	// above the person's control.
 	ga.waitFor(t, "the agent to wait for the person", func() bool { _, ok := ga.handoffFor(pixel); return ok })
 	tt.Frame()
-	for _, want := range []string{"You're in control.", "Claude Code is paused.", "Hand back", "You're in control. Click Done to hand the phone back to Claude Code."} {
+	for _, want := range []string{"You're in control · Claude Code is paused · Hand the phone back when you're done", "Hand back", "You're in control. Hand back when you're done."} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -216,7 +216,15 @@ func TestGatewayLunch(t *testing.T) {
 		t.Error("the payment approval is still open after the takeover")
 	}
 
-	// Hand back from the banner: the agent looks again and asks again.
+	// Hand back from the banner: the first click focuses the box for a
+	// note, the second hands back; the agent looks again and asks again.
+	if err := tt.Click("Hand back"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Focused("Note for Claude Code") {
+		t.Error("the first Hand back did not focus the box for the note")
+	}
 	if err := tt.Click("Hand back"); err != nil {
 		t.Fatal(err)
 	}
@@ -748,7 +756,7 @@ func TestGatewayInControlWithoutTask(t *testing.T) {
 	ga.waitFor(t, "control", func() bool { return ga.device(pixel).Status == gateway.DeviceInControl })
 	ga.selectPhone(pixel)
 	tt := mg.NewTester(ga.view, 1280, 820)
-	if !hasText(tt, "Hand back to let agents use this phone again.") || hasText(tt, "is paused") {
+	if !hasText(tt, "You're in control") || hasText(tt, "is paused") {
 		t.Errorf("banner reads %q", tt.Texts())
 	}
 	if err := tt.Click("Hand back"); err != nil {
@@ -785,7 +793,7 @@ func TestGatewayInControlAfterTheAgentLeft(t *testing.T) {
 	}
 
 	tt := mg.NewTester(ga.view, 1280, 820)
-	if !hasText(tt, "You're in control.") || !hasText(tt, "Hand back to let agents use this phone again.") || hasText(tt, "is paused") {
+	if !hasText(tt, "You're in control") || hasText(tt, "is paused") || hasText(tt, "Tell Claude Code") {
 		t.Errorf("banner reads %q", tt.Texts())
 	}
 	ga.sel = allPhones

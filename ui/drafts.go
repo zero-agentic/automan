@@ -47,6 +47,9 @@ type draft struct {
 	err   string
 	// again says Continue waits for the conversation to open.
 	again bool
+	// typedIn is what the box did when its words were last typed, typed.
+	typedIn composerMode
+	typed   string
 }
 
 // picture is a picture added to a draft, and its thumbnail.

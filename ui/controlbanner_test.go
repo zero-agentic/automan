@@ -53,16 +53,18 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 	if b.keys, ok = tt.Find(locales.PhoneKeyHome()); !ok {
 		t.Fatalf("no Home key: %q", tt.Texts())
 	}
-	// The banner's Hand back, not the right panel's bar's.
+	// The banner's last button, Hand back or Done, not the right panel's.
 	panel, _ := tt.Find(locales.NeedsAndTasksLabel())
 	for _, x := range tt.AccessAll() {
-		if x.Name == locales.PhoneHandBack() && x.Bounds.X+x.Bounds.W <= panel.X {
+		if (x.Name == locales.PhoneHandBack() || x.Name == locales.NeedsDone()) && x.Bounds.X+x.Bounds.W <= panel.X {
 			b.hand, b.banner = x.Bounds, true
 		}
 	}
-	for _, s := range tt.Texts() {
-		if strings.HasPrefix(s, locales.PhoneBannerInControl()) || strings.HasPrefix(s, locales.PhoneBannerYourTurn()) {
-			b.text, _ = tt.Find(s)
+	for _, x := range tt.AccessAll() {
+		s, r := x.Name, x.Bounds
+		if (strings.HasPrefix(s, locales.ControlInControl()) || strings.Contains(s, strings.TrimSpace(locales.ControlNeedsYou("")))) &&
+			r.X > sidebarWidth && r.X+r.W <= panel.X {
+			b.text = r
 		}
 	}
 	if b.banner && b.text.H == 0 {
@@ -191,7 +193,7 @@ func TestControlBannerHeight(t *testing.T) {
 		// fonts: where another font draws the language's script (Noto Sans
 		// CJK on Linux), its lines are taller than a line of Latin letters.
 		inLanguage(t, lang)
-		words := "Ag " + locales.PhoneBannerYourTurn()
+		words := "Ag " + locales.ControlInControl()
 		lt := mg.NewTester(func(c *mg.Context) { mg.RichText(c, mg.Span{Text: words, Size: 14}) }, 2000, 100)
 		inLanguage(t, lang, lt)
 		lt.Frame()
@@ -279,9 +281,12 @@ func TestControlBannerWaitsForTheFinger(t *testing.T) {
 	}
 
 	// A wheel or touchpad gesture holds the banner too, until it ends; and
-	// Hand back takes it away once the gesture is over.
-	if err := tt.Click(locales.PhoneHandBack()); err != nil {
-		t.Fatal(err)
+	// Hand back, clicked twice, takes it away once the gesture is over.
+	for range 2 {
+		if err := tt.Click(locales.PhoneHandBack()); err != nil {
+			t.Fatal(err)
+		}
+		tt.Frame()
 	}
 	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	m.scrolling = true

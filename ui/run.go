@@ -497,7 +497,10 @@ type app struct {
 
 	// control is the banner above each phone's mirror as it shows, which
 	// changes between the person's gestures on the mirror (phone.go).
-	control map[string]controlText
+	control map[string]control
+	// backAsked are the phones whose Hand back or Done was clicked once,
+	// for the control it was clicked in (handBack).
+	backAsked map[string]string
 
 	// phoneWins are the phones' own windows, by phone, and winTop the
 	// phones whose window stays on top of other apps' (phonewindow.go).
@@ -640,7 +643,7 @@ func newApp(api gateway.API, opt Options) *app {
 		loading: map[string]bool{}, installing: map[string]time.Time{}, err: map[string]string{}, failure: map[string]string{}, later: map[string]bool{}}
 	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}}
 	a.rec = recState{views: map[string]*recEntry{}}
-	a.control = map[string]controlText{}
+	a.control = map[string]control{}
 	a.phoneWins, a.winTop = map[string]*phoneWin{}, map[string]bool{}
 	if opt.Settings != nil {
 		a.settings = opt.Settings.clone()
@@ -896,6 +899,7 @@ func (a *app) afterRefresh(first bool) {
 	a.setAwayAwake(a.settings.KeepAwakeAway && a.anyAway())
 	a.updateTray()
 	a.syncPanel()
+	a.forgetBackAsked()
 }
 
 // setBackgrounds takes what readBackground read.
@@ -1184,10 +1188,6 @@ func (a *app) decide(n gateway.NeedView, d gateway.Decision, note string) {
 func (a *app) takeOver(id string) {
 	a.call(id, locales.CallTakeOver(), func() error { return a.api.TakeOver(id) })
 	a.selectPhone(id)
-}
-
-func (a *app) handBack(id string) {
-	a.call(id, locales.CallHandBack(), func() error { return a.api.HandBack(id, "") })
 }
 
 // stop stops the task on a phone. Automan's own agent stops after the

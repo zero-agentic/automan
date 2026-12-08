@@ -7366,15 +7366,9 @@
   "@needsHandoffHowTo": {
     "description": "A handoff card: the agent asked the person to do something on the phone (its request is the card's title). Done and Take over are the card's buttons."
   },
-  "needsHandoffInControl": "You're in control. Click Done to hand the phone back to {agent}.",
+  "needsHandoffInControl": "You're in control. Hand back when you're done.",
   "@needsHandoffInControl": {
-    "description": "A handoff card (the agent asked the person to do something on the phone, its request is the title) after the person took over. Done is the card's button (needsDone).",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
+    "description": "A handoff card (the agent asked the person to do something on the phone, its request is the title) after the person took over. Hand back is the button of the box under the thread and of the banner (phoneHandBack)."
   },
   "needsHandoffLocked": "The phone is locked. {how}",
   "@needsHandoffLocked": {
@@ -8103,42 +8097,6 @@
   "phoneBackgroundUnsupported": "This phone can't give agents a second screen.",
   "@phoneBackgroundUnsupported": {
     "description": "Under Work in the background in ⋯, when the phone can't do it (the switch is disabled)."
-  },
-  "phoneBannerHandBackHint": "Hand back to let agents use this phone again.",
-  "@phoneBannerHandBackHint": {
-    "description": "The banner above the mirror, after the bold phoneBannerInControl, when no agent waits: Hand back is the banner's button."
-  },
-  "phoneBannerInControl": "You're in control. ",
-  "@phoneBannerInControl": {
-    "description": "The bold start of the banner above the mirror while the person controls the phone; the rest follows in normal weight (phoneBannerPaused or phoneBannerHandBackHint). English ends with a space before the rest."
-  },
-  "phoneBannerPaused": "{agent} is paused.",
-  "@phoneBannerPaused": {
-    "description": "The banner above the mirror, after the bold phoneBannerInControl: the agent waits until the person hands the phone back.",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
-  },
-  "phoneBannerWaits": "{agent} waits for you: {reason}",
-  "@phoneBannerWaits": {
-    "description": "The banner above the mirror, after the bold phoneBannerYourTurn. reason is the agent's own words, what it asked the person to do (in English with a lower-case first letter).",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      },
-      "reason": {
-        "type": "String",
-        "example": "sign in to Dinely"
-      }
-    }
-  },
-  "phoneBannerYourTurn": "Your turn. ",
-  "@phoneBannerYourTurn": {
-    "description": "The bold start of the banner above the mirror when the agent asked the person to do something on the phone; phoneBannerWaits follows in normal weight. English ends with a space before the rest."
   },
   "phoneCheckup": "Checkup",
   "@phoneCheckup": {
@@ -15168,13 +15126,61 @@
       }
     }
   },
-  "dockWaiting": "{agent} is waiting for you",
-  "@dockWaiting": {
-    "description": "Right panel, the bar above the box while the task on the phone waits for the person.",
+  "controlInControl": "You're in control",
+  "@controlInControl": {
+    "description": "The bold start of a phone's state while the person holds it, in the banner above the mirror, the phone's window and the right panel's bar. What follows (controlPaused, the agent's request) comes after \" · \"."
+  },
+  "controlPaused": "{agent} is paused",
+  "@controlPaused": {
+    "description": "After controlInControl and \" · \" while the person holds the phone during an agent's task.",
     "placeholders": {
       "agent": {
         "type": "String",
-        "example": "Automan"
+        "example": "Claude Code"
+      }
+    }
+  },
+  "controlNeedsYou": "{agent} needs you: ",
+  "@controlNeedsYou": {
+    "description": "The bold start of a phone's state while the agent waits for the person to do something on the phone; the agent's own words follow. English ends with a space.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "controlAnswer": "{agent} waits for your answer",
+  "@controlAnswer": {
+    "description": "A phone's state, in the right panel's bar, while the agent's task waits for an approval.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "composerHandBackPlaceholder": "Tell {agent} what you did (optional)",
+  "@composerHandBackPlaceholder": {
+    "description": "The box under the thread while the person holds the phone during an agent's task: its placeholder. What the person writes goes to the agent as they hand the phone back (phoneHandBack).",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "composerKeysNow": "{keys} now: {action}",
+  "@composerKeysNow": {
+    "description": "A line above the box under the thread when what its button and keys do changed while it held words, as when a touch on the mirror took the phone over. action is the button's name (phoneHandBack, needsDone, askSend…).",
+    "placeholders": {
+      "keys": {
+        "type": "String",
+        "example": "⌘↩"
+      },
+      "action": {
+        "type": "String",
+        "example": "Hand back"
       }
     }
   },

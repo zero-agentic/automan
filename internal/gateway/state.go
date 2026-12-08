@@ -271,8 +271,9 @@ type lease struct {
 	// tookOverSeen is set once the agent got user_took_over for the current
 	// takeover; later calls get paused.
 	tookOverSeen bool
-	// handedBack holds the person's note when they hand back before the
-	// agent calls phone_handoff.
+	// handedBack holds the person's note when they hand back with no
+	// handoff open: phone_handoff returns it, or else the next result
+	// carries it (finish).
 	handedBack   bool
 	handBackNote string
 	// unlockHandoffs are handoffs opened while the phone was locked that ask
