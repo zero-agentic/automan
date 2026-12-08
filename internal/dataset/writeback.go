@@ -133,7 +133,7 @@ func (s *Store) writeColumns(id string, ws []Write) (Written, error) {
 	if err := s.saveable(t); err != nil {
 		return Written{}, err
 	}
-	u.Updated = time.Now()
+	u.Updated = s.now()
 	info, err := s.saveWithUndo(t, u)
 	if err != nil {
 		return Written{}, err
@@ -199,7 +199,7 @@ func (s *Store) undo(id string) error {
 	if err := s.saveable(t); err != nil {
 		return err
 	}
-	if _, err := s.save(t, time.Now()); err != nil {
+	if _, err := s.save(t, s.now()); err != nil {
 		return err
 	}
 	os.Remove(s.undoPath(id))
@@ -249,7 +249,7 @@ func (s *Store) SaveUndoable(t Table) (Info, error) {
 	if !t.Updated.IsZero() && !t.Updated.Equal(was.Updated) {
 		return Info{}, ErrStale
 	}
-	return s.saveWithUndo(t, undo{Updated: time.Now(), Whole: &was})
+	return s.saveWithUndo(t, undo{Updated: s.now(), Whole: &was})
 }
 
 // CanUndo reports whether Undo has a write to undo.

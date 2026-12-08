@@ -25,6 +25,18 @@ type Store struct {
 	dir   string
 	write func(path string, data []byte) error // writeFile; a test's failing one
 	mu    sync.Mutex                           // Save, Delete and the files they write
+	last  time.Time                            // the last save's time, under mu
+}
+
+// now is a save's time, after the last save's: Windows' clock may give two
+// saves the same time, and a table read before the second would not be stale.
+func (s *Store) now() time.Time {
+	t := time.Now().Round(0)
+	if !t.After(s.last) {
+		t = s.last.Add(time.Nanosecond)
+	}
+	s.last = t
+	return t
 }
 
 // Open returns the store in dir. An empty dir keeps nothing.
@@ -213,7 +225,7 @@ func (s *Store) Save(t Table) (Info, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.save(t, time.Now())
+	return s.save(t, s.now())
 }
 
 // saveable reports why the store cannot keep the table, before it looks at
