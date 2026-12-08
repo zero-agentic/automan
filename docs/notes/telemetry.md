@@ -4,7 +4,7 @@ What people get and how to turn it off is in [docs/TELEMETRY.md](../TELEMETRY.md
 
 ## Decisions (owner)
 
-- Usage statistics and crash reports go to a Cloudflare Worker with D1 in the RSS3 account, https://automan-telemetry.rss3.workers.dev (`telemetry.Endpoint`). Stored in D1 only; `worker/report.sh` reads them.
+- Usage statistics and crash reports go to a Cloudflare Worker with D1 (`telemetry.Endpoint`), stored in D1 only; `worker/report.sh` reads them. The Worker Pinky used was in the RSS3 account; Automan's own is not deployed yet, so `telemetry.Endpoint` is empty and releases send nothing (owner, 2026-12-09, for 0.0.1).
 - Usage statistics are on by default and the first run shows no note about them. Crash reports go out by themselves while they are on: Settings › Privacy has one switch, and `DO_NOT_TRACK` stops both.
 - Feedback goes to GitHub: Send Feedback opens a new issue in zero-agentic/automan with the Feedback form (`.github/ISSUE_TEMPLATE/feedback.yml`) filled in, and the person submits it with their own account. No e-mail field and no backend for it. The `feedback` label exists for the form.
 

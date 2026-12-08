@@ -39,8 +39,9 @@ import (
 // Worker in worker/; the paths in backend.go follow it. Empty sends
 // nothing. A build may set it with
 // -ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…".
-// Development builds never use it (endpoint).
-var Endpoint = "https://automan-telemetry.rss3.workers.dev"
+// Development builds never use it (endpoint). Empty until Automan's own
+// Worker is deployed (worker/README.md): releases send nothing until then.
+var Endpoint = ""
 
 // EndpointEnv overrides Endpoint, for a staging backend or a test. It also
 // lets a development build send, which it otherwise never does.

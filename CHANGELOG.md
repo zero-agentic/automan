@@ -60,6 +60,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 #### Improved
 
+- Automan sends no usage statistics or crash reports for now; Settings › Privacy says so.
 - iOS 27 and later: a tap that opens or closes a page ends about 0.6 s after the screen stops changing (previously up to 1.5 s), and some swipes and slow drags no longer wait the full 3 s.
 - iOS 27 and later: taps and typing on screens that never stop changing, such as video, end after about 1.5 s with `settle: live`.
 - iPhone over Wi-Fi: screen reads no longer wait 2.5 s while part of the screen keeps moving.

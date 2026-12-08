@@ -8,7 +8,7 @@ A Cloudflare Worker that takes the usage reports and crash reports Automan sends
 - A cron at 03:23 UTC deletes usage reports older than 400 days and crash reports older than 180.
 - No IP address, request header or Workers Logs are kept.
 
-Deployed in the RSS3 account as `automan-telemetry` at https://automan-telemetry.rss3.workers.dev, with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go).
+Not deployed for Automan yet. The `database_id` in [wrangler.jsonc](wrangler.jsonc) is the D1 database Pinky used in the RSS3 account: in Automan's Cloudflare account, `wrangler d1 create automan-telemetry` and put its id there, deploy, then set `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go) to the Worker's address, which is empty until then.
 
 It has no dependencies. Use the global `wrangler` (not `npx`), from this folder:
 
@@ -25,7 +25,7 @@ Deploying:
 ```sh
 wrangler d1 migrations apply automan-telemetry --remote   # new files in migrations/ first
 wrangler deploy
-./smoke.sh https://automan-telemetry.rss3.workers.dev
+./smoke.sh https://<the Worker's address>
 ```
 
 Reading what came in (`--local` reads the local database; `WRANGLER=…` picks the command, which is `op plugin run -- wrangler` when `op` is installed):
