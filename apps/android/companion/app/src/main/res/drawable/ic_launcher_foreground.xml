@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  Converted from brand/automan-android-foreground.svg (shapes in its 100-unit
-  art space). Vector drawables have no blur, so the SVG's soft shadow is left out.
+  Converted from assets/svg/automan-android-foreground.svg (shapes in its
+  100-unit art space). Vector drawables have no blur, so the SVG's soft shadow
+  is left out.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
