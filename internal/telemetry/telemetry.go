@@ -40,7 +40,7 @@ import (
 // nothing. A build may set it with
 // -ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…".
 // Development builds never use it (endpoint).
-var Endpoint = "https://automan-telemetry.telanflow.workers.dev"
+var Endpoint = "https://telemetry.automan.run"
 
 // EndpointEnv overrides Endpoint, for a staging backend or a test. It also
 // lets a development build send, which it otherwise never does.

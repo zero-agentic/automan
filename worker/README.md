@@ -8,7 +8,7 @@ A Cloudflare Worker that takes the usage reports and crash reports Automan sends
 - A cron at 03:23 UTC deletes usage reports older than 400 days and crash reports older than 180.
 - No IP address, request header or Workers Logs are kept.
 
-Deployed with [`cf`](https://developers.cloudflare.com/cf/) in Automan's Cloudflare account ([cloudflare.config.ts](cloudflare.config.ts) names it) as `automan-telemetry` at https://automan-telemetry.telanflow.workers.dev, with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go).
+Deployed with [`cf`](https://developers.cloudflare.com/cf/) in Automan's Cloudflare account ([cloudflare.config.ts](cloudflare.config.ts) names it) as `automan-telemetry` at https://telemetry.automan.run (and https://automan-telemetry.telanflow.workers.dev, where 0.0.2 sends), with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go).
 
 `cf` builds it with the Cloudflare Vite plugin ([vite.config.ts](vite.config.ts)). Install the tools once (`npm install`; `cf auth login` before the first remote command), then, from this folder:
 
@@ -25,7 +25,7 @@ The database id is the one in cloudflare.config.ts. Deploying:
 ```sh
 cf d1 migrations apply <database id>   # new files in migrations/ first
 cf deploy
-./smoke.sh https://automan-telemetry.telanflow.workers.dev
+./smoke.sh https://telemetry.automan.run
 ```
 
 Reading what came in (`--local` reads the local database):
