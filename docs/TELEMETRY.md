@@ -2,7 +2,7 @@
 
 Automan sends its developers anonymous **usage statistics** (counts) and **crash reports** after it quits unexpectedly, and lets the person send **feedback** as a GitHub issue. This page lists everything each one holds, where it is kept and how to turn it off. The client is in [`internal/telemetry`](../internal/telemetry); the backend that receives usage statistics and crash reports is the Cloudflare Worker in [`worker/`](../worker).
 
-**Releases send nothing for now:** Automan's backend is not deployed yet, so `telemetry.Endpoint` is empty and Settings › Privacy says that this build sends nothing. Counting still happens on the computer, and "What Automan shares" shows it. The rest of this page describes what is sent once the backend is there.
+Automan 0.0.1 sent nothing: its backend was not deployed yet.
 
 What never leaves the computer in usage statistics and crash reports: what is on a phone's screen, what is typed, app names, phone names, serial numbers and other phone identifiers, PINs, file names, task names and anything else about the person. Usage statistics are counters with fixed names; nothing the person or a phone produces becomes a name.
 
@@ -133,7 +133,7 @@ All are readable only by the user. Settings › Privacy's choice is `UsageStats`
 
 Usage statistics and crash reports are posted as JSON over HTTPS to the backend's `/v1/usage` and `/v1/crash`, with `User-Agent: Automan/<version> (<os>; <arch>)`. A report that fails to go out is tried again later (after an hour, doubling up to a day); one the backend refuses (HTTP 4xx) is dropped.
 
-The backend is a Cloudflare Worker with a D1 database ([`worker/`](../worker)), not deployed yet. It checks each report's shape and size, stores it, and keeps usage reports for 400 days and crash reports for 180. It does not store IP addresses or any request header, and has Workers Logs off; Cloudflare sees the address of the connection, as any server would, and the Worker uses it for a minute to limit how often one address may report.
+The backend is a Cloudflare Worker with a D1 database ([`worker/`](../worker)), at `https://automan-telemetry.telanflow.workers.dev`. It checks each report's shape and size, stores it, and keeps usage reports for 400 days and crash reports for 180. It does not store IP addresses or any request header, and has Workers Logs off; Cloudflare sees the address of the connection, as any server would, and the Worker uses it for a minute to limit how often one address may report.
 
 The backend's address is `telemetry.Endpoint` in [`internal/telemetry/telemetry.go`](../internal/telemetry/telemetry.go) (a build may set it with `-ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…"`), or `AUTOMAN_TELEMETRY_URL`. The client talks to it through the `telemetry.Backend` interface, so another backend can replace it.
 

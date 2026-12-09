@@ -10,7 +10,7 @@ import (
 // TestAgainstTheWorker sends a real usage report and a real crash report
 // to a running telemetry Worker (worker/), for a check before deploying:
 //
-//	cd worker && wrangler d1 migrations apply automan-telemetry --local && wrangler dev
+//	cd worker && cf d1 migrations apply <database id> --local && cf dev -- --port 8787
 //	AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ./internal/telemetry
 //
 // The reports are stored; never point it at the deployed Worker
@@ -18,7 +18,7 @@ import (
 func TestAgainstTheWorker(t *testing.T) {
 	url := os.Getenv("AUTOMAN_TELEMETRY_TEST_URL")
 	if url == "" {
-		t.Skip("set AUTOMAN_TELEMETRY_TEST_URL to a Worker run with wrangler dev")
+		t.Skip("set AUTOMAN_TELEMETRY_TEST_URL to a Worker run with cf dev")
 	}
 	t.Setenv("DO_NOT_TRACK", "")
 	dir := t.TempDir()

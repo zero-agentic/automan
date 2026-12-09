@@ -2,6 +2,10 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Automan now sends anonymous usage statistics and crash reports, to help make it better; Settings › Privacy turns them off and shows what is shared.
+
 ## 0.0.1 (2026-12-09)
 
 #### New

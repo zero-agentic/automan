@@ -2,6 +2,10 @@
 
 Automan 每个版本给用户带来了哪些变化，最新的在最前面。版本号采用语义化版本（主版本.次版本.修订号），从 0.0.1 开始。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- Automan 现在会发送匿名使用统计和崩溃报告，用于改进产品；可在「设置 › 隐私」中关闭，并查看「共享的内容」。
+
 ## 0.0.1 (2026-12-09)
 
 #### 新功能
