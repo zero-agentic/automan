@@ -8,13 +8,13 @@ import (
 )
 
 // TestAgainstTheWorker sends a real usage report and a real crash report
-// to a running telemetry Worker (worker/), for a check before deploying:
+// to a running telemetry Worker (services/telemetry/), for a check before deploying:
 //
-//	cd worker && cf d1 migrations apply <database id> --local && cf dev -- --port 8787
+//	cd services/telemetry && cf d1 migrations apply <database id> --local && cf dev -- --port 8787
 //	AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ./internal/telemetry
 //
 // The reports are stored; never point it at the deployed Worker
-// (worker/smoke.sh checks that one with test reports).
+// (services/telemetry/smoke.sh checks that one with test reports).
 func TestAgainstTheWorker(t *testing.T) {
 	url := os.Getenv("AUTOMAN_TELEMETRY_TEST_URL")
 	if url == "" {

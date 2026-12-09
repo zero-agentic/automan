@@ -1,10 +1,10 @@
 # Telemetry: usage statistics, crash reports, feedback
 
-What people get and how to turn it off is in [docs/TELEMETRY.md](../TELEMETRY.md); the backend is in [worker/README.md](../../worker/README.md). These notes are for working on it.
+What people get and how to turn it off is in [docs/TELEMETRY.md](../TELEMETRY.md); the backend is in [services/telemetry/README.md](../../services/telemetry/README.md). These notes are for working on it.
 
 ## Decisions (owner)
 
-- Usage statistics and crash reports go to a Cloudflare Worker with D1 in Automan's own Cloudflare account, https://telemetry.automan.run (`telemetry.Endpoint`), deployed with `cf` since 2026-12-09. 0.0.2 sends to its workers.dev address, https://automan-telemetry.telanflow.workers.dev, which stays on while 0.0.2 is in use. Stored in D1 only; `worker/report.sh` reads them. 0.0.1 sent nothing: the Worker Pinky used was in the RSS3 account.
+- Usage statistics and crash reports go to a Cloudflare Worker with D1 in Automan's own Cloudflare account, https://telemetry.automan.run (`telemetry.Endpoint`), deployed with `cf` since 2026-12-09. 0.0.2 sends to its workers.dev address, https://automan-telemetry.telanflow.workers.dev, which stays on while 0.0.2 is in use. Stored in D1 only; `services/telemetry/report.sh` reads them. 0.0.1 sent nothing: the Worker Pinky used was in the RSS3 account.
 - Usage statistics are on by default and the first run shows no note about them. Crash reports go out by themselves while they are on: Settings › Privacy has one switch, and `DO_NOT_TRACK` stops both.
 - Feedback goes to GitHub: Send Feedback opens a new issue in zero-agentic/automan with the Feedback form (`.github/ISSUE_TEMPLATE/feedback.yml`) filled in, and the person submits it with their own account. No e-mail field and no backend for it. The `feedback` label exists for the form.
 
@@ -22,7 +22,7 @@ What people get and how to turn it off is in [docs/TELEMETRY.md](../TELEMETRY.md
 ```sh
 go test ./internal/telemetry ./apps/desktop/ui                           # crash tests re-run the test binary as a crashing child
 go test -tags e2e -run TestTelemetryInTheApp ./apps/desktop/cmd/automan  # the app over MyGo automation; screen unlocked
-cd worker && node --test && cf dev -- --port 8787                        # then ./smoke.sh, and the Go client:
+cd services/telemetry && node --test && cf dev -- --port 8787            # then ./smoke.sh, and the Go client:
 AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ./internal/telemetry
 ```
 

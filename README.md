@@ -215,6 +215,7 @@ apps/desktop/ui/           the desktop client (MyGo)
 apps/android/, apps/ios/   Automan on the phone
 internal/                  gateway, drivers, rules and approvals, history, MCP, updates
 harness/                   Ask Automan's agent: models, sessions, skills
+services/telemetry/        the Worker that receives usage and crash reports
 docs/                      design, agent guide, MCP reference
 ```
 

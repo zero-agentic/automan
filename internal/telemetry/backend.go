@@ -14,7 +14,7 @@ import (
 )
 
 // Backend receives Automan's reports. HTTP is the one Automan uses, with the
-// Worker in worker/; a hosted service would be another. Feedback does not
+// Worker in services/telemetry/; a hosted service would be another. Feedback does not
 // go through it: it goes to GitHub (IssueURL).
 type Backend interface {
 	Usage(ctx context.Context, u Usage) error

@@ -3,8 +3,8 @@
 # it refuses. It sends only test reports, which the Worker checks but does
 # not store, so it is safe against the deployed Worker:
 #
-#   worker/smoke.sh                       # cf dev on 127.0.0.1:8787
-#   worker/smoke.sh https://telemetry.automan.run
+#   services/telemetry/smoke.sh           # cf dev on 127.0.0.1:8787
+#   services/telemetry/smoke.sh https://telemetry.automan.run
 set -eu
 url=${1:-http://127.0.0.1:8787}
 url=${url%/}

@@ -437,7 +437,7 @@ internal/demo/                     scripted fake phones
 internal/update/                   new versions: the feed, checks, the swap, What's new
 internal/video/, apps/desktop/ui/  the desktop client (MyGo native UI, FFmpeg decoding)
 internal/telemetry/                usage statistics, crash reports and feedback
-worker/                            the Cloudflare Worker that receives usage statistics and crash reports
+services/telemetry/                the Cloudflare Worker that receives usage statistics and crash reports
 apps/android/companion/            Automan on the phone, the app for the phone (Kotlin)
 scripts/                           device locks and an MCP call script for checks
 docs/                              design, agent guide, MCP reference and notes

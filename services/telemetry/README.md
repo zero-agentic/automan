@@ -1,6 +1,6 @@
 # Automan's telemetry Worker
 
-A Cloudflare Worker that takes the usage reports and crash reports Automan sends ([docs/TELEMETRY.md](../docs/TELEMETRY.md), [internal/telemetry](../internal/telemetry)) and keeps them in a D1 database. Feedback does not come here: it goes to GitHub issues.
+A Cloudflare Worker that takes the usage reports and crash reports Automan sends ([docs/TELEMETRY.md](../../docs/TELEMETRY.md), [internal/telemetry](../../internal/telemetry)) and keeps them in a D1 database. Feedback does not come here: it goes to GitHub issues.
 
 - `POST /v1/usage` and `POST /v1/crash`: JSON, checked by [src/validate.js](src/validate.js) (shape, counter names, sizes: 64 KB for usage, 1 MB for a crash); 204 when stored, 400 when refused, 413 when too large, 429 after 30 reports a minute from one address.
 - A usage report with the install id `00000000000000000000000000000000`, or a crash report whose id starts with `test-`, is checked but not stored.
@@ -8,7 +8,7 @@ A Cloudflare Worker that takes the usage reports and crash reports Automan sends
 - A cron at 03:23 UTC deletes usage reports older than 400 days and crash reports older than 180.
 - No IP address, request header or Workers Logs are kept.
 
-Deployed with [`cf`](https://developers.cloudflare.com/cf/) in Automan's Cloudflare account ([cloudflare.config.ts](cloudflare.config.ts) names it) as `automan-telemetry` at https://telemetry.automan.run (and https://automan-telemetry.telanflow.workers.dev, where 0.0.2 sends), with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go).
+Deployed with [`cf`](https://developers.cloudflare.com/cf/) in Automan's Cloudflare account ([cloudflare.config.ts](cloudflare.config.ts) names it) as `automan-telemetry` at https://telemetry.automan.run (and https://automan-telemetry.telanflow.workers.dev, where 0.0.2 sends), with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../../internal/telemetry/telemetry.go).
 
 `cf` builds it with the Cloudflare Vite plugin ([vite.config.ts](vite.config.ts)). Install the tools once (`npm install`; `cf auth login` before the first remote command), then, from this folder:
 

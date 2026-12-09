@@ -2,10 +2,10 @@
 # Summarizes what Automan's telemetry Worker has stored, from its D1
 # database, with cf (README.md).
 #
-#   worker/report.sh [--local] [days]     installs, versions, systems, top counters, crashes
-#   worker/report.sh [--local] crashes    the latest crash reports, one line each
-#   worker/report.sh [--local] crash <id> one crash report with its stack
-#   worker/report.sh [--local] sql "<SQL>"
+#   services/telemetry/report.sh [--local] [days]     installs, versions, systems, top counters, crashes
+#   services/telemetry/report.sh [--local] crashes    the latest crash reports, one line each
+#   services/telemetry/report.sh [--local] crash <id> one crash report with its stack
+#   services/telemetry/report.sh [--local] sql "<SQL>"
 set -eu
 cd "$(dirname "$0")"
 db=$(sed -n 's/.*id: "\([0-9a-f-]*\)".*/\1/p' cloudflare.config.ts | head -1)

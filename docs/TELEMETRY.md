@@ -1,6 +1,6 @@
 # Usage statistics, crash reports and feedback
 
-Automan sends its developers anonymous **usage statistics** (counts) and **crash reports** after it quits unexpectedly, and lets the person send **feedback** as a GitHub issue. This page lists everything each one holds, where it is kept and how to turn it off. The client is in [`internal/telemetry`](../internal/telemetry); the backend that receives usage statistics and crash reports is the Cloudflare Worker in [`worker/`](../worker).
+Automan sends its developers anonymous **usage statistics** (counts) and **crash reports** after it quits unexpectedly, and lets the person send **feedback** as a GitHub issue. This page lists everything each one holds, where it is kept and how to turn it off. The client is in [`internal/telemetry`](../internal/telemetry); the backend that receives usage statistics and crash reports is the Cloudflare Worker in [`services/telemetry/`](../services/telemetry).
 
 Automan 0.0.1 sent nothing: its backend was not deployed yet.
 
@@ -133,18 +133,18 @@ All are readable only by the user. Settings › Privacy's choice is `UsageStats`
 
 Usage statistics and crash reports are posted as JSON over HTTPS to the backend's `/v1/usage` and `/v1/crash`, with `User-Agent: Automan/<version> (<os>; <arch>)`. A report that fails to go out is tried again later (after an hour, doubling up to a day); one the backend refuses (HTTP 4xx) is dropped.
 
-The backend is a Cloudflare Worker with a D1 database ([`worker/`](../worker)), at `https://telemetry.automan.run`. It checks each report's shape and size, stores it, and keeps usage reports for 400 days and crash reports for 180. It does not store IP addresses or any request header, and has Workers Logs off; Cloudflare sees the address of the connection, as any server would, and the Worker uses it for a minute to limit how often one address may report.
+The backend is a Cloudflare Worker with a D1 database ([`services/telemetry/`](../services/telemetry)), at `https://telemetry.automan.run`. It checks each report's shape and size, stores it, and keeps usage reports for 400 days and crash reports for 180. It does not store IP addresses or any request header, and has Workers Logs off; Cloudflare sees the address of the connection, as any server would, and the Worker uses it for a minute to limit how often one address may report.
 
 The backend's address is `telemetry.Endpoint` in [`internal/telemetry/telemetry.go`](../internal/telemetry/telemetry.go) (a build may set it with `-ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…"`), or `AUTOMAN_TELEMETRY_URL`. The client talks to it through the `telemetry.Backend` interface, so another backend can replace it.
 
 ## Checking it
 
-Automated: `go test ./internal/telemetry ./apps/desktop/ui` (the crash tests run the test binary again as a child that panics, hits a fatal error, exits or hangs), `go test -tags e2e -run TestTelemetryInTheApp ./apps/desktop/cmd/automan` (the app over MyGo's automation socket with a fake backend: Send Feedback's GitHub link, a SIGQUIT crash sent at the next start, a clean quit that leaves nothing; it needs the screen unlocked), and `node --test` plus `./smoke.sh` in `worker/` ([worker/README.md](../worker/README.md)).
+Automated: `go test ./internal/telemetry ./apps/desktop/ui` (the crash tests run the test binary again as a child that panics, hits a fatal error, exits or hangs), `go test -tags e2e -run TestTelemetryInTheApp ./apps/desktop/cmd/automan` (the app over MyGo's automation socket with a fake backend: Send Feedback's GitHub link, a SIGQUIT crash sent at the next start, a clean quit that leaves nothing; it needs the screen unlocked), and `node --test` plus `./smoke.sh` in `services/telemetry/` ([services/telemetry/README.md](../services/telemetry/README.md)).
 
 By hand, with a release build (`make app`; development builds send nothing):
 
 - [ ] Settings › Privacy shows **Share anonymous usage statistics and crash reports** (on) and **What's shared**, which shows the report with counters such as `app.starts`.
 - [ ] `DO_NOT_TRACK=1 build/automan/darwin-arm64/Automan.app/Contents/MacOS/Automan`: the switch reads *Off: DO_NOT_TRACK is set on this computer*.
 - [ ] Help › **Send Feedback…**, write something, **Open on GitHub**: the browser opens a new issue in zero-agentic/automan with the Feedback form filled in (the message, the version line, the diagnostics). This needs the form on `main`, a `feedback` label for it to apply, and, for people other than the repository's members, the repository to be public.
-- [ ] `kill -QUIT $(pgrep -x Automan)`, then open Automan again: within a minute `worker/report.sh crashes` lists the crash, `SIGQUIT: quit`.
-- [ ] A day after the first run, `worker/report.sh` lists this computer's install among the installs, with its counters.
+- [ ] `kill -QUIT $(pgrep -x Automan)`, then open Automan again: within a minute `services/telemetry/report.sh crashes` lists the crash, `SIGQUIT: quit`.
+- [ ] A day after the first run, `services/telemetry/report.sh` lists this computer's install among the installs, with its counters.

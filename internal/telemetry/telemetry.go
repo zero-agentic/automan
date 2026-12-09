@@ -36,7 +36,7 @@ import (
 )
 
 // Endpoint is the base URL of the backend that receives reports, the
-// Worker in worker/; the paths in backend.go follow it. Empty sends
+// Worker in services/telemetry/; the paths in backend.go follow it. Empty sends
 // nothing. A build may set it with
 // -ldflags "-X github.com/zero-agentic/automan/internal/telemetry.Endpoint=…".
 // Development builds never use it (endpoint).
