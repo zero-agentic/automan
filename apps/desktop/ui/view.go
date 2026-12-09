@@ -316,6 +316,9 @@ func statusDot(c *mg.Context, d gateway.DeviceView) mg.Element {
 	p := pal(c)
 	switch d.Status {
 	case gateway.DeviceWorking:
+		if d.AgentLeft {
+			return dot(c, p.ink3, false)
+		}
 		return dot(c, p.green, true)
 	case gateway.DeviceNeedsYou, gateway.DeviceNeedsSetup, gateway.DeviceLocked:
 		return dot(c, p.amberDot, false)

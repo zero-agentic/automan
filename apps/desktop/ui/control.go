@@ -33,7 +33,10 @@ type control struct {
 	who   string           // the same, within one
 	task  string           // the gateway's task, "" without one
 	need  gateway.NeedView // the open handoff, when one is
-	text  controlText
+	// left says the agent's session closed and the task waits for it to
+	// come back (gateway.TaskView.AgentLeft).
+	left bool
+	text controlText
 	// The buttons, in this order wherever they show.
 	takeOver, done, handBack, stop bool
 }
@@ -62,7 +65,7 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 		ctl.stop = true
 	}
 	if t != nil {
-		ctl.task = t.ID
+		ctl.task, ctl.left = t.ID, t.AgentLeft
 	}
 	ho, handoff := a.handoffFor(d.Info.ID)
 	reason := ""
@@ -76,6 +79,9 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	case holding && t != nil:
 		ctl.state, ctl.handBack = ctlInControl, true
 		rest := " · " + locales.ControlPaused(ctl.agent)
+		if ctl.left {
+			rest = " · " + locales.ControlLeft(ctl.agent)
+		}
 		if reason != "" {
 			rest += " · " + reason
 		}
@@ -92,6 +98,12 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	case handoff:
 		ctl.state, ctl.takeOver, ctl.done = ctlWaiting, true, true
 		ctl.text = controlText{locales.ControlNeedsYou(ctl.agent), reason}
+		if ctl.left {
+			ctl.text = controlText{locales.ControlLeft(ctl.agent), " · " + locales.ControlLeftBack()}
+		}
+	case ctl.left:
+		ctl.state, ctl.takeOver = ctlWorking, true
+		ctl.text = controlText{locales.ControlLeft(ctl.agent), " · " + locales.ControlLeftWait()}
 	case a.approvalOn(d.Info.ID) || t != nil && t.State == gateway.TaskWaiting || conv != nil && conv.Waiting != "":
 		ctl.state, ctl.takeOver = ctlAnswer, true
 		ctl.text = controlText{bold: locales.ControlAnswer(ctl.agent)}

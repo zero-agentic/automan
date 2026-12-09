@@ -374,6 +374,17 @@ func TestGatewayWordsInChinese(t *testing.T) {
 			t.Errorf("statusLine(%q) = %q, want %q", in, got, out)
 		}
 	}
+	for _, c := range []struct {
+		left    bool
+		in, out string
+	}{
+		{true, "Claude Code left · Reorder lunch", zh.GwStatusAgentLeft("Claude Code", "Reorder lunch")},
+		{false, "Claude Code · Turn left · then right", "Claude Code · Turn left · then right"},
+	} {
+		if got := statusLine(gateway.DeviceView{StatusLine: c.in, Status: gateway.DeviceWorking, AgentLeft: c.left}); got != c.out {
+			t.Errorf("statusLine(%q), left %v = %q, want %q", c.in, c.left, got, c.out)
+		}
+	}
 }
 
 // TestApprovalTitlesAsk: when nothing more particular fits, the gateway

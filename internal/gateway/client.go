@@ -61,7 +61,7 @@ func (g *Gateway) Devices() []DeviceView {
 			v.Features.Pinch = v.Features.Pinch || g.helperReadyLocked(d)
 		}
 		if d.lease != nil {
-			v.TaskID = d.lease.task.id
+			v.TaskID, v.AgentLeft = d.lease.task.id, d.lease.left
 		}
 		v.LeaseGen, v.LeaseEnded = d.leaseGen, d.leaseEnded
 		if w := g.windows[d.id]; w != nil && time.Now().Before(w.until) {
@@ -188,6 +188,9 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 	if line := busyLineLocked(d); line != "" {
 		return DeviceWorking, line
 	}
+	if l != nil && l.left {
+		return DeviceWorking, l.session.agent.Name + " left · " + l.task.title
+	}
 	if l != nil {
 		line := l.session.agent.Name + " · " + l.task.title
 		if l.bg != nil {
@@ -229,9 +232,13 @@ func (g *Gateway) Tasks() []TaskView {
 
 // taskViewLocked is t as a card. The caller holds g.mu.
 func (g *Gateway) taskViewLocked(t *task) TaskView {
-	return TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
+	v := TaskView{ID: t.id, DeviceID: t.deviceID, DeviceName: t.deviceName, Agent: t.agent, Title: t.title,
 		State: t.state, Started: t.started, Ended: t.ended, Outcome: t.outcome, Steps: append([]StepView(nil), t.steps...),
 		Mode: t.mode, ModeFrom: t.modeFrom}
+	if d := g.devices[t.deviceID]; d != nil && d.lease != nil && d.lease.task == t {
+		v.AgentLeft = d.lease.left
+	}
+	return v
 }
 
 // Needs implements API.

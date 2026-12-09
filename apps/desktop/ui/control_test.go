@@ -24,6 +24,7 @@ type controlCase struct {
 	task   gateway.TaskState // "" for no task
 	need   gateway.NeedKind  // "" for none
 	unlock bool              // the lock card shows
+	left   bool              // the agent's session closed (TaskView.AgentLeft)
 	conv   *operator.Status
 	// What controlOf says.
 	state                          controlState
@@ -52,6 +53,12 @@ func controlCases() []controlCase {
 			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused", handBack: true, stop: true},
 		{name: "in control, a handoff open", status: gateway.DeviceNeedsYou, task: gateway.TaskPaused, need: gateway.NeedHandoff,
 			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused · " + strings.TrimSuffix(reason, "."), handBack: true, stop: true},
+		{name: "waiting for you, the agent left", status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff, left: true,
+			state: ctlWaiting, bold: "Claude Code left", rest: " · hand back and it can continue when it returns", takeOver: true, done: true, stop: true},
+		{name: "handed back, the agent left", status: gateway.DeviceWorking, task: gateway.TaskWorking, left: true,
+			state: ctlWorking, bold: "Claude Code left", rest: " · it can continue when it returns", takeOver: true, stop: true},
+		{name: "in control, the agent left", status: gateway.DeviceNeedsYou, task: gateway.TaskPaused, need: gateway.NeedHandoff, left: true,
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code left · " + strings.TrimSuffix(reason, "."), handBack: true, stop: true},
 		{name: "in control, no task", status: gateway.DeviceInControl,
 			state: ctlInControlIdle, bold: "You're in control", handBack: true},
 		{name: "locked", status: gateway.DeviceLocked, task: gateway.TaskWorking, unlock: true,
@@ -77,7 +84,8 @@ func (cc controlCase) set(ta *testApp, d *gateway.DeviceView) *gateway.TaskView 
 	}
 	var t *gateway.TaskView
 	if cc.task != "" {
-		ta.tasks = append(ta.tasks, gateway.TaskView{ID: "t1", DeviceID: id, Agent: "Claude Code", Title: "Reorder lunch", State: cc.task, Started: time.Now()})
+		ta.tasks = append(ta.tasks, gateway.TaskView{ID: "t1", DeviceID: id, Agent: "Claude Code", Title: "Reorder lunch", State: cc.task, Started: time.Now(),
+			AgentLeft: cc.left})
 		t = &ta.tasks[len(ta.tasks)-1]
 	}
 	if cc.need != "" {
@@ -104,6 +112,32 @@ func TestControlOf(t *testing.T) {
 					got.takeOver, got.done, got.handBack, got.stop, cc.takeOver, cc.done, cc.handBack, cc.stop)
 			}
 		})
+	}
+}
+
+// TestHandoffCardAgentLeft: when the agent's session closed while its
+// handoff waits, the handoff card and the head of its run say that it left
+// instead of how to answer and that it works, in each language.
+func TestHandoffCardAgentLeft(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
+	for _, lang := range testLanguages() {
+		inLanguage(t, lang)
+		d := ta.devices[0]
+		cc := controlCase{status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff, left: true}
+		tk := cc.set(ta, &d)
+		ta.devices[0] = d
+		card := mg.NewTester(func(c *mg.Context) { ta.handoffControls(c, ta.needs[0]) }, 420, 400)
+		card.Frame()
+		if want := locales.ControlLeft("Claude Code") + " · " + locales.ControlLeftBack(); !hasText(card, want) || hasText(card, locales.NeedsHandoffHowTo()) {
+			t.Errorf("%s: the card reads %q, want %q", lang, card.Texts(), want)
+		}
+		th := thread{ref: threadRef{Task: tk.ID}, task: tk}
+		run := mg.NewTester(func(c *mg.Context) { ta.threadPane(c, d, th) }, 400, 500)
+		run.Frame()
+		if want := "Claude Code " + locales.TasksStatusLeft() + " · "; !hasText(run, want) || hasText(run, locales.TasksStatusWaiting()) {
+			t.Errorf("%s: the run reads %q, want %q", lang, run.Texts(), want)
+		}
 	}
 }
 

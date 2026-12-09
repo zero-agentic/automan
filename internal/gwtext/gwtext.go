@@ -1188,6 +1188,9 @@ func statusLine(d gateway.DeviceView) string {
 	if m := reInControl.FindStringSubmatch(s); m != nil {
 		return locales.GwStatusInControlPaused(m[1])
 	}
+	if agent, task, ok := strings.Cut(s, " left · "); ok && d.AgentLeft {
+		return locales.GwStatusAgentLeft(agent, task)
+	}
 	if m := reBackground.FindStringSubmatch(s); m != nil && d.Status == gateway.DeviceWorking {
 		return locales.GwStatusBackground(m[1])
 	}

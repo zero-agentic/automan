@@ -308,3 +308,69 @@ func TestKeptLeaseWaitsForHandoff(t *testing.T) {
 		t.Fatalf("handoff steps %+v", steps)
 	}
 }
+
+// A task whose agent's session closed while its handoff waits says so, on
+// the task and the phone, for an agent on this computer and a remote one,
+// until a newer session of the agent continues it. A session that closes
+// without a handoff, as a client that opens one for every call does, does
+// not.
+func TestAgentLeftWhileHandoffWaits(t *testing.T) {
+	ctx := context.Background()
+	local := AgentInfo{Name: "Claude Code", Client: "claude-code 2", Reconnect: true}
+	for _, a := range []AgentInfo{grok, local} {
+		g, _ := newTestGateway(t, func(o *Options) {
+			o.ResumeGrace, o.LocalResumeGrace = time.Minute, time.Minute
+			o.MaxBlock = 50 * time.Millisecond
+		})
+		left := func() (bool, bool) { return g.Tasks()[0].AgentLeft, g.Devices()[0].AgentLeft }
+		first := call(t, g, a)
+		mustStatus(t, first.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+		first.Close()
+		if task, dev := left(); task || dev {
+			t.Fatalf("%s: left without a handoff: task %v, phone %v", a.Name, task, dev)
+		}
+		second := call(t, g, a)
+		mustStatus(t, second.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+		h := second.Handoff(ctx, HandoffRequest{Reason: "Please sign in to Dinely"})
+		mustStatus(t, h, StatusPending)
+		if task, dev := left(); task || dev {
+			t.Fatalf("%s: left while its session is open: task %v, phone %v", a.Name, task, dev)
+		}
+		events := g.Subscribe(t.Context())
+		second.Close()
+		waitEvent(t, events, EventTasks)
+		if task, dev := left(); !task || !dev {
+			t.Fatalf("%s: the session closed with the handoff open: task %v, phone %v", a.Name, task, dev)
+		}
+		if err := g.HandBack("pixel", "signed in"); err != nil {
+			t.Fatal(err)
+		}
+		if d := g.Devices()[0]; !d.AgentLeft || d.StatusLine != a.Name+" left · Lunch" {
+			t.Fatalf("%s: after the hand-back the phone reads %q, left %v", a.Name, d.StatusLine, d.AgentLeft)
+		}
+		third := call(t, g, a)
+		mustStatus(t, third.Connect(ctx, ConnectRequest{Task: "Lunch"}), StatusSettled)
+		if task, dev := left(); task || dev {
+			t.Fatalf("%s: a newer session continues the task: task %v, phone %v", a.Name, task, dev)
+		}
+		if d := g.Devices()[0]; d.StatusLine != a.Name+" · Lunch" {
+			t.Fatalf("%s: the phone reads %q", a.Name, d.StatusLine)
+		}
+	}
+}
+
+// waitEvent waits for an event of kind on events.
+func waitEvent(t *testing.T, events <-chan Event, kind EventKind) {
+	t.Helper()
+	timeout := time.After(5 * time.Second)
+	for {
+		select {
+		case ev := <-events:
+			if ev.Kind == kind {
+				return
+			}
+		case <-timeout:
+			t.Fatalf("no %s event", kind)
+		}
+	}
+}

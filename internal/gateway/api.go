@@ -111,6 +111,9 @@ type DeviceView struct {
 	// (Gateway.Groups, Gateway.Tags).
 	Groups []string
 	Tags   []string
+	// AgentLeft is the running task's TaskView.AgentLeft. StatusLine then
+	// reads "<agent> left · <task>".
+	AgentLeft bool `json:",omitempty"`
 	// LastSeen is when Automan last had the phone connected, for a phone
 	// that is offline now: when it disconnected in this run, or, for one
 	// not back since Automan started, what Automan recorded before (seen.go).
@@ -162,6 +165,12 @@ type TaskView struct {
 	// back from the history has the mode it started in, and no ModeFrom.
 	Mode     policy.Mode
 	ModeFrom policy.ModeFrom
+	// AgentLeft is set on a running task whose agent's session closed
+	// while a handoff of the task was open or its answer kept: the task
+	// waits for the agent's next session to continue it, until the idle
+	// time from the person's answer is over, and then ends with
+	// OutcomeDisconnected. A session that continues the task clears it.
+	AgentLeft bool `json:",omitempty"`
 }
 
 // StepView is one step of a task.

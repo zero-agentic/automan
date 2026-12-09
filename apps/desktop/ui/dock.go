@@ -124,10 +124,10 @@ func (a *app) barOf(c *mg.Context, d gateway.DeviceView) (barState, bool) {
 		conv = &s
 	}
 	b := barState{ctl: a.controlOf(d, t, conv), meta: locales.AskSteps(len(t.Steps)) + " · " + elapsed(taskDuration(*t, c.Now()))}
-	switch b.ctl.state {
-	case ctlInControl, ctlInControlIdle:
+	switch {
+	case b.ctl.holding(), b.ctl.left && b.ctl.state == ctlWorking:
 		b.col = p.ink3
-	case ctlWorking:
+	case b.ctl.state == ctlWorking:
 		b.col, b.live = p.green, true
 	default:
 		b.col = p.amberDot

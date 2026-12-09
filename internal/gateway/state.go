@@ -289,6 +289,11 @@ type lease struct {
 	// the decision (approval.Options.Keep), as an agent that ended its turn
 	// may come back much later (takeAnswer).
 	answer *handoffAnswer
+	// left is set when the agent's session closed while a handoff of the
+	// lease was open or its answer kept, and the lease waits for the
+	// agent's next session (keepLocked); a session that continues it
+	// clears it (adoptLocked).
+	left bool
 	// unlockHandoffs are handoffs opened while the phone was locked that ask
 	// only for unlocking (unlockOnly); Unlock from the computer ends them.
 	unlockHandoffs []string

@@ -16379,6 +16379,26 @@ func (msgs Messages) GwStatusInControlPaused(agent string) string {
 	return Catalog.Format(msgs.locale, "gwStatusInControlPaused", map[string]any{"agent": agent})
 }
 
+// GwStatusAgentLeft says "{agent} left · {task}"
+// in the language the app shows.
+//
+// A phone's status line: the agent's session closed during a handoff and
+// its task waits for the agent to come back (controlLeft). Shown only in
+// other languages; in English the gateway's own words show.
+func GwStatusAgentLeft(agent string, task string) string {
+	return In(i18n.Locale()).GwStatusAgentLeft(agent, task)
+}
+
+// GwStatusAgentLeft says "{agent} left · {task}"
+// in the language of msgs.
+//
+// A phone's status line: the agent's session closed during a handoff and
+// its task waits for the agent to come back (controlLeft). Shown only in
+// other languages; in English the gateway's own words show.
+func (msgs Messages) GwStatusAgentLeft(agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwStatusAgentLeft", map[string]any{"agent": agent, "task": task})
+}
+
 // GwStatusLocked says "Locked"
 // in the language the app shows.
 //
@@ -33127,6 +33147,28 @@ func (msgs Messages) TasksStatusWorking() string {
 	return Catalog.Format(msgs.locale, "tasksStatusWorking", nil)
 }
 
+// TasksStatusLeft says "left"
+// in the language the app shows.
+//
+// A running task's status after the agent's name, in the head of its run in
+// the thread ("Claude Code left · 3 steps · 2 min") and at the end of a
+// phone's row: the agent's session closed during a handoff and the task
+// waits for it to come back (controlLeft). Lowercase in English, as it
+// follows the agent's name.
+func TasksStatusLeft() string { return In(i18n.Locale()).TasksStatusLeft() }
+
+// TasksStatusLeft says "left"
+// in the language of msgs.
+//
+// A running task's status after the agent's name, in the head of its run in
+// the thread ("Claude Code left · 3 steps · 2 min") and at the end of a
+// phone's row: the agent's session closed during a handoff and the task
+// waits for it to come back (controlLeft). Lowercase in English, as it
+// follows the agent's name.
+func (msgs Messages) TasksStatusLeft() string {
+	return Catalog.Format(msgs.locale, "tasksStatusLeft", nil)
+}
+
 // TasksStepWithShot says "{step}, screenshot"
 // in the language the app shows.
 //
@@ -42323,6 +42365,66 @@ func ControlAnswer(agent string) string { return In(i18n.Locale()).ControlAnswer
 // task, the right panel's bar.
 func (msgs Messages) ControlAnswer(agent string) string {
 	return Catalog.Format(msgs.locale, "controlAnswer", map[string]any{"agent": agent})
+}
+
+// ControlLeft says "{agent} left"
+// in the language the app shows.
+//
+// A phone's state while its agent's session closed during a handoff and the
+// task waits for the agent to come back and continue it (gateway
+// TaskView.AgentLeft): the bold start in the banner above the mirror, the
+// phone's window, the right panel's bar and the handoff card.
+// controlLeftBack or controlLeftWait follows after " · ".
+func ControlLeft(agent string) string { return In(i18n.Locale()).ControlLeft(agent) }
+
+// ControlLeft says "{agent} left"
+// in the language of msgs.
+//
+// A phone's state while its agent's session closed during a handoff and the
+// task waits for the agent to come back and continue it (gateway
+// TaskView.AgentLeft): the bold start in the banner above the mirror, the
+// phone's window, the right panel's bar and the handoff card.
+// controlLeftBack or controlLeftWait follows after " · ".
+func (msgs Messages) ControlLeft(agent string) string {
+	return Catalog.Format(msgs.locale, "controlLeft", map[string]any{"agent": agent})
+}
+
+// ControlLeftBack says "hand back and it can continue when it returns"
+// in the language the app shows.
+//
+// After controlLeft and " · " while the agent that left still waits for
+// the person's handoff: once the person hands the phone back (Done or Hand
+// back), the agent continues the task when it comes back. Starts lowercase
+// in English.
+func ControlLeftBack() string { return In(i18n.Locale()).ControlLeftBack() }
+
+// ControlLeftBack says "hand back and it can continue when it returns"
+// in the language of msgs.
+//
+// After controlLeft and " · " while the agent that left still waits for
+// the person's handoff: once the person hands the phone back (Done or Hand
+// back), the agent continues the task when it comes back. Starts lowercase
+// in English.
+func (msgs Messages) ControlLeftBack() string {
+	return Catalog.Format(msgs.locale, "controlLeftBack", nil)
+}
+
+// ControlLeftWait says "it can continue when it returns"
+// in the language the app shows.
+//
+// After controlLeft and " · " once the person answered the handoff of an
+// agent that left: the task waits for the agent to come back and continue
+// it, and ends by itself if it does not. Starts lowercase in English.
+func ControlLeftWait() string { return In(i18n.Locale()).ControlLeftWait() }
+
+// ControlLeftWait says "it can continue when it returns"
+// in the language of msgs.
+//
+// After controlLeft and " · " once the person answered the handoff of an
+// agent that left: the task waits for the agent to come back and continue
+// it, and ends by itself if it does not. Starts lowercase in English.
+func (msgs Messages) ControlLeftWait() string {
+	return Catalog.Format(msgs.locale, "controlLeftWait", nil)
 }
 
 // ComposerHandBackPlaceholder says "Tell {agent} what you did (optional)"

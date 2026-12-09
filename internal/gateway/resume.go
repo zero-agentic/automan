@@ -92,6 +92,11 @@ func (g *Gateway) adoptLocked(s *Session, d *device, task string) *lease {
 	old.successor = s
 	l.session = s
 	l.lastUsed = time.Now()
+	if l.left {
+		l.left = false
+		g.emit(Event{Kind: EventTasks, DeviceID: d.id, TaskID: l.task.id})
+		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+	}
 	s.leases[d.id] = l
 	if !slices.Contains(s.used, d.id) {
 		s.used = append(s.used, d.id)
@@ -195,7 +200,8 @@ func (g *Gateway) noteStopLocked(s *Session, device string) {
 // its own. A handoff keeps it longer, as it keeps an open session's lease
 // from idling out (expireIdle): an agent that ended its turn, closing its
 // session as some clients do, comes back for the person's answer only
-// when they tell it (handoffWaitLocked).
+// when they tell it (handoffWaitLocked); the lease then shows that the
+// agent left (lease.left, TaskView.AgentLeft).
 func (g *Gateway) keepLocked(l *lease) {
 	s := l.session
 	grace := g.opt.ResumeGrace
@@ -203,6 +209,11 @@ func (g *Gateway) keepLocked(l *lease) {
 		grace = g.opt.LocalResumeGrace
 	}
 	g.log.Info("lease kept for the agent's next session", "device", l.dev.id, "agent", s.agent.Name, "grace", grace)
+	if g.handoffWaitLocked(l, grace) > 0 {
+		l.left = true
+		g.emit(Event{Kind: EventTasks, DeviceID: l.dev.id, TaskID: l.task.id})
+		g.emit(Event{Kind: EventDevices, DeviceID: l.dev.id})
+	}
 	var end func()
 	end = func() {
 		g.mu.Lock()

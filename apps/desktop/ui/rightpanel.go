@@ -200,11 +200,17 @@ func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 	// The phone waits for the step the agent asks for: nothing to take
 	// over, and the gateway ends the handoff once the phone is ready.
 	setup := d != nil && d.Status == gateway.DeviceNeedsSetup
+	// The agent's session closed: the task waits for it to come back.
+	howTo, inControl := locales.NeedsHandoffHowTo(), locales.NeedsHandoffInControl()
+	if t := a.taskOf(n.DeviceID); t != nil && t.ID == n.TaskID && t.AgentLeft {
+		howTo = locales.ControlLeft(nonEmpty(n.Agent, locales.AgentGenericStart())) + " · " + locales.ControlLeftBack()
+		inControl = howTo
+	}
 	switch {
 	case setup:
 		mg.Text(c, locales.NeedsHandoffSetup(agent)).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
 	case holding:
-		mg.Text(c, locales.NeedsHandoffInControl()).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
+		mg.Text(c, inControl).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
 		if button(c, locales.NeedsDecline(), btnOpt{}).Tooltip(locales.NeedsDeclineTooltip(agent)).Margin(12, 0, 0, 0).FillWidth().Clicked() {
 			a.decide(n, gateway.Deny, "")
 		}
@@ -228,7 +234,7 @@ func (a *app) handoffControls(c *mg.Context, n gateway.NeedView) {
 			mg.Column(c).Margin(8, 0, 0, 0).Gap(8).Children(func() { a.pinForm(c, *d, "card") })
 		}
 	default:
-		mg.Text(c, locales.NeedsHandoffHowTo()).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
+		mg.Text(c, howTo).FontSize(fsSmall).TextColor(p.ink2).Margin(8, 0, 0, 0)
 	}
 	noting := a.noting[n.ID]
 	if noting {
@@ -409,6 +415,9 @@ func readOnlyNote(t gateway.TaskView) string {
 func (a *app) taskStatus(c *mg.Context, t gateway.TaskView) (string, mg.Color, bool) {
 	p := pal(c)
 	d := a.device(t.DeviceID)
+	if t.AgentLeft && running(t.State) && t.State != gateway.TaskPaused {
+		return locales.TasksStatusLeft(), p.ink3, false
+	}
 	switch t.State {
 	case gateway.TaskWorking:
 		if d != nil && a.isLocked(*d) {
@@ -453,6 +462,8 @@ func (a *app) stepWord(t gateway.TaskView, d gateway.DeviceView) string {
 		return locales.TasksRowStopped()
 	case t.State == gateway.TaskFailed:
 		return locales.TasksRowFailed()
+	case t.AgentLeft:
+		return locales.TasksStatusLeft()
 	case a.isLocked(d):
 		return locales.TasksRowLocked()
 	case t.State == gateway.TaskWaiting:

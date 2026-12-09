@@ -5976,6 +5976,20 @@
       }
     }
   },
+  "gwStatusAgentLeft": "{agent} left · {task}",
+  "@gwStatusAgentLeft": {
+    "description": "A phone's status line: the agent's session closed during a handoff and its task waits for the agent to come back (controlLeft). Shown only in other languages; in English the gateway's own words show.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      },
+      "task": {
+        "type": "String",
+        "example": "Reorder lunch"
+      }
+    }
+  },
   "gwStatusLocked": "Locked",
   "@gwStatusLocked": {
     "description": "A phone's status line: the phone is locked. Shown only in other languages; in English the gateway's own words show."
@@ -11924,6 +11938,10 @@
   "@tasksStatusWorking": {
     "description": "A task card's status, next to a pulsing dot: the agent is at work."
   },
+  "tasksStatusLeft": "left",
+  "@tasksStatusLeft": {
+    "description": "A running task's status after the agent's name, in the head of its run in the thread (\"Claude Code left · 3 steps · 2 min\") and at the end of a phone's row: the agent's session closed during a handoff and the task waits for it to come back (controlLeft). Lowercase in English, as it follows the agent's name."
+  },
   "tasksStepWithShot": "{step}, screenshot",
   "@tasksStepWithShot": {
     "description": "The accessibility label of a task card's step that has a screenshot, which a click shows under the step. step is the step's text, as the list shows it.",
@@ -15427,6 +15445,24 @@
         "example": "Claude Code"
       }
     }
+  },
+  "controlLeft": "{agent} left",
+  "@controlLeft": {
+    "description": "A phone's state while its agent's session closed during a handoff and the task waits for the agent to come back and continue it (gateway TaskView.AgentLeft): the bold start in the banner above the mirror, the phone's window, the right panel's bar and the handoff card. controlLeftBack or controlLeftWait follows after \" · \".",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "controlLeftBack": "hand back and it can continue when it returns",
+  "@controlLeftBack": {
+    "description": "After controlLeft and \" · \" while the agent that left still waits for the person's handoff: once the person hands the phone back (Done or Hand back), the agent continues the task when it comes back. Starts lowercase in English."
+  },
+  "controlLeftWait": "it can continue when it returns",
+  "@controlLeftWait": {
+    "description": "After controlLeft and \" · \" once the person answered the handoff of an agent that left: the task waits for the agent to come back and continue it, and ends by itself if it does not. Starts lowercase in English."
   },
   "composerHandBackPlaceholder": "Tell {agent} what you did (optional)",
   "@composerHandBackPlaceholder": {
