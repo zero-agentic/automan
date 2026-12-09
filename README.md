@@ -3,7 +3,7 @@
 <p align="center"><b>Let AI agents use your iPhone or Android phone. You watch, approve and take over.</b></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">Download</a> · <a href="#get-started">Get started</a> · <a href="#faq">FAQ</a></p>
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
-<p align="center"><img src="assets/readme/demo.gif" width="760" alt="An agent reorders lunch in a food app; Automan holds the Place order tap until Allow is clicked, then the order goes through"><br><sub>A demo phone with made-up data (<code>--fake</code>). The payment waits for Allow.</sub></p>
+<p align="center"><img src="assets/readme/demo.gif" width="760" alt="Ask Automan pays for a coffee order in a shop app; Automan holds the Pay $8.50 tap until Allow is clicked, then the order goes through"><br><sub>An Android emulator with a made-up shop. The payment waits for Allow.</sub></p>
 
 Claude Code, Codex, Cursor or any MCP agent operates a real phone through Automan. Risky steps wait for your approval, enforced by Automan, not by what the agent is told. No agent? Automan does the task itself, with a model you choose.
 
@@ -17,16 +17,16 @@ Claude Code, Codex, Cursor or any MCP agent operates a real phone through Automa
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="assets/readme/card-approval.jpg" width="100%" alt="Automan's window holds the agent's Place order tap; the Needs you card asks Pay $12.80? with Deny and Allow"><br><b>You approve what matters.</b> Payments wait for your click, whatever the agent is told. Recognized in 10 languages.</td>
-<td width="50%" valign="top"><img src="assets/readme/card-modes.jpg" width="100%" alt="The message box's Permission mode menu, and Settings › Safety with Auto as the default mode and the blocked apps"><br><b>You choose how much it may do.</b> Read only, Rules, Auto or Full access, per chat or per agent (<a href="#permission-modes">modes</a>). Banking, wallet and password apps stay hidden in every mode.</td>
+<td width="50%" valign="top"><img src="assets/readme/card-approval.jpg" width="100%" alt="Automan holds the agent's Pay $8.50 tap; a Needs your approval card above the message box asks Pay: “Pay $8.50”? with Deny and Allow"><br><b>You approve what matters.</b> Payments wait for your click, whatever the agent is told. Recognized in 10 languages.</td>
+<td width="50%" valign="top"><img src="assets/readme/card-modes.jpg" width="100%" alt="The message box's Permission mode menu, and Settings › Safety with Auto as the default mode"><br><b>You choose how much it may do.</b> Read only, Rules, Auto or Full access, per chat or per agent (<a href="#permission-modes">modes</a>). Banking, wallet and password apps stay hidden in every mode.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-second-screen.jpg" width="100%" alt="Claude Code works on its own screen in the background while the phone's own screen stays locked"><br><b>Your phone stays yours.</b> On Android 13 and later, agents work on a hidden second screen while the phone stays locked.</td>
-<td width="50%" valign="top"><img src="assets/readme/card-take-over.jpg" width="100%" alt="You're in control: Claude Code is paused while you edit the note, with Hand back"><br><b>Take over any time.</b> Touch the screen and the agent pauses until <b>Hand back</b>. <b>Stop all</b>: ⌥⌘. (Ctrl+Alt+. on Windows and Linux).</td>
+<td width="50%" valign="top"><img src="assets/readme/card-take-over.jpg" width="100%" alt="You're in control: Automan is paused while you use Messages, with Hand back in the page header and under the conversation"><br><b>Take over any time.</b> Touch the screen and the agent pauses until <b>Hand back</b>. <b>Stop all</b>: ⌥⌘. (Ctrl+Alt+. on Windows and Linux).</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-recording.jpg" width="100%" alt="Activity: a finished task's steps beside its screen recording, paused at the allowed payment"><br><b>Every run on record.</b> Steps, screenshots and a screen recording, exportable as HTML. Kept on your computer.</td>
-<td width="50%" valign="top"><img src="assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan set a 7:00 alarm in Clock: the task, its six steps and Automan's reply"><br><b>Or let Automan do it.</b> Type a task beside the phone. Same rules (<a href="#ask-automan">Ask Automan</a>).</td>
+<td width="50%" valign="top"><img src="assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan paid for a coffee order: the shop app's Order placed screen, the task, its steps and Automan's reply"><br><b>Or let Automan do it.</b> Type a task beside the phone. Same rules (<a href="#ask-automan">Ask Automan</a>).</td>
 </tr>
 </table>
 

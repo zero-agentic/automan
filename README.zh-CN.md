@@ -3,7 +3,7 @@
 <p align="center"><b>让 AI 智能体操作你的 iPhone 和 Android 手机。你看着、批准、随时接管。</b></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">下载</a> · <a href="#开始使用">开始使用</a> · <a href="#常见问题">常见问题</a></p>
 <p align="center"><a href="README.md">English</a> · 简体中文 · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
-<p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="智能体在外卖 App 里再点一份午饭，Automan 扣住「提交订单」，等你点「允许」后才下单"><br><sub>演示手机，数据是编的（<code>--fake</code>）。付款等你点「允许」。</sub></p>
+<p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="「交给 Automan」在一个点单 App 里付咖啡订单，Automan 扣住“Pay $8.50”，等你点「允许」后才下单"><br><sub>Android 模拟器，店是编的。付款等你点「允许」。</sub></p>
 
 Claude Code、Codex、Cursor 或任何 MCP 智能体通过 Automan 操作真实的手机。有风险的步骤等你批准，由 Automan 把关，不靠给智能体的指令。没有智能体？Automan 用你选的模型自己做。
 
@@ -17,16 +17,16 @@ Claude Code、Codex、Cursor 或任何 MCP 智能体通过 Automan 操作真实�
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="assets/readme/card-approval-zh.jpg" width="100%" alt="Automan 的窗口扣住智能体的「提交订单」，「待你处理」里问：付款 ¥12.80？带「拒绝」和「允许」"><br><b>关键一步，由你批准。</b>付款等你点头，不管智能体收到什么指令。能认出 10 种语言的付款按钮。</td>
-<td width="50%" valign="top"><img src="assets/readme/card-modes-zh.jpg" width="100%" alt="输入框的「权限模式」菜单，以及「设置 › 安全」里默认模式为「自动」和已屏蔽的应用"><br><b>放手多少，由你决定。</b>「只读」「规则」「自动」「完全访问」，按对话或按智能体选（<a href="#权限模式">权限模式</a>）。银行、钱包和密码类 App 在任何模式下都对智能体隐身。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-approval-zh.jpg" width="100%" alt="Automan 扣住智能体的“Pay $8.50”，输入框上方的「需要你批准」卡片问：付款：“Pay $8.50”？带「拒绝」和「允许」"><br><b>关键一步，由你批准。</b>付款等你点头，不管智能体收到什么指令。能认出 10 种语言的付款按钮。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-modes-zh.jpg" width="100%" alt="输入框的「权限模式」菜单，以及「设置 › 安全」里默认模式为「自动」"><br><b>放手多少，由你决定。</b>「只读」「规则」「自动」「完全访问」，按对话或按智能体选（<a href="#权限模式">权限模式</a>）。银行、钱包和密码类 App 在任何模式下都对智能体隐身。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-second-screen-zh.jpg" width="100%" alt="Claude Code 在后台自己的屏幕上干活，手机自己的屏幕照样锁着"><br><b>手机还是你的。</b>Android 13 及以上，智能体在隐藏的第二块屏幕上干活，手机照样锁着。</td>
-<td width="50%" valign="top"><img src="assets/readme/card-take-over-zh.jpg" width="100%" alt="由你操作：你改备注时 Claude Code 暂停，旁边是「交还」"><br><b>随时接管。</b>点一下投屏，智能体就暂停，直到你点「交还」。「全部停止」：⌥⌘.（Windows 和 Linux 上是 Ctrl+Alt+.）。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-take-over-zh.jpg" width="100%" alt="现在由你操作：你用信息时 Automan 暂停，页面顶部和对话下方都有「交还」"><br><b>随时接管。</b>点一下投屏，智能体就暂停，直到你点「交还」。「全部停止」：⌥⌘.（Windows 和 Linux 上是 Ctrl+Alt+.）。</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="assets/readme/card-recording-zh.jpg" width="100%" alt="「活动」：一次任务的步骤和录屏，停在你允许的付款处"><br><b>每次运行都有记录。</b>步骤、截图和录屏，可导出为 HTML，都存在你的电脑上。</td>
-<td width="50%" valign="top"><img src="assets/readme/card-ask-automan-zh.jpg" width="100%" alt="「交给 Automan」在时钟里定了 7:00 的闹钟：任务、六个步骤和 Automan 的回复"><br><b>也可以让 Automan 自己来。</b>在手机旁边输入任务，规则一样（<a href="#交给-automan">交给 Automan</a>）。</td>
+<td width="50%" valign="top"><img src="assets/readme/card-ask-automan-zh.jpg" width="100%" alt="「交给 Automan」付了一笔咖啡订单：点单 App 里的 Order placed 页面、任务、步骤和 Automan 的回复"><br><b>也可以让 Automan 自己来。</b>在手机旁边输入任务，规则一样（<a href="#交给-automan">交给 Automan</a>）。</td>
 </tr>
 </table>
 
