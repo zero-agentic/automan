@@ -570,6 +570,10 @@ One state of control per phone, worked out once in `controlOf` (`apps/desktop/ui
 | locked | Locked | the lock card's |
 | in control | You're in control · *Agent* is paused (· *reason* while a handoff is open) | Hand back, Stop |
 | in control, no task | You're in control | Hand back |
+| the agent left, its handoff open | *Agent* left · hand back and it can continue when it returns | Take over, Done, Stop; Decline on the card |
+| the agent left, handed back | *Agent* left · it can continue when it returns | Take over, Stop |
+
+*The agent left* is the task's `AgentLeft` ([gateway.md](gateway.md), decision 11): its session closed while a handoff waits, as `claude -p` does when it hands over and exits, and the gateway keeps the task for the agent's next session. In control, the banner reads "You're in control · *Agent* left". The handoff card says it in place of its how-to, the head of the run reads "*Agent* left" (`tasksStatusLeft`) with a still gray dot, as do the bar and the phone's `statusDot`, and the status line "*Agent* left · *task*" is translated by `gwtext` (`gwStatusAgentLeft`). Tests: `TestControlOf` and `TestControlSameButtonsEverywhere` (the three states), `TestHandoffCardAgentLeft` (the card and the run, in each language), `TestGatewayWordsInChinese` (the status line).
 
 Take over is off while the phone is offline or connecting, and with no task. The banner and the phone's window show whenever the control has Take over, Done or Hand back (`control.banner`): while an agent works or waits for an answer on a phone it can reach, waiting for you, and both kinds of in control. Stop is on the tile, on the bar of an outside agent's task, and, for Automan's own conversation, round in the box under the thread (beside Hand back or Done while the person holds the phone or the agent waits for them). `controlButtons` draws Take over, Done, Hand back and Stop in that order wherever they show; on a tile they wrap.
 
