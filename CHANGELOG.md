@@ -2,7 +2,7 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 0.0.6 (2026-12-10)
 
 - The phone page is calmer: what the agent is doing sits in a small chip in the header instead of a card over the phone. Take over shows only while the agent works; when it asks you to do something, there is only Done, and touching the screen takes over by itself.
 - Requests are cards just above the message box: Deny, or Allow with a menu for the rest of the task or always. To deny and say why, type it in the box and send; to reply when the agent hands you the phone, type and send instead of Done.
