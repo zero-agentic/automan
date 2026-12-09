@@ -160,7 +160,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - **One queue, with no mode.** `Steer` messages go out all at once before the next request, after every call of the turn. `Agent.FollowUp` exists but nothing calls it; `Decision.FollowUp` is the operator's nudge.
   - **Edit and withdraw.** Each pending message has Edit and Withdraw, which fail with `ErrRead` once the model has it.
   - **When the conversation ends.** Unread messages stay `Status.Pending`, and Continue sends them. A steer that lands during the turn that calls `finish` stays unread until Continue.
-- **The composer** (`ui/composer.go`):
+- **The composer** (`apps/desktop/ui/composer.go`):
   - `modeSteer` while the conversation runs, `modeContinue` once it ended. Both send with ⌘↩.
   - Pending messages show in the thread as dashed bubbles with Edit and Withdraw.
   - The composer ignores whether the person is in control.
@@ -296,7 +296,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - The loop polls the queues where pi's does: steering at the start and after each turn's calls, also after a batch that terminates; follow-ups when the agent would stop.
   - `harness/runtime` takes `AgentSession.steer`, `followUp`, `clearQueue` and the `queue_update` event.
   - **When the Run would end with messages queued** (queued after the last poll), the session starts another `agent.Run` in the same stretch, on the same lease, as pi's settle starts a fresh run. pi never does after an abort; we also do not after a limit, no key, a refused request or the phone gone. Then the person's messages go back to the input (T13) and the others are dropped. Job rows and orchestrator subs follow the same rule.
-  - **No race with Stop.** `Runner.Stop` marks the conversation stopped before it calls the gateway (`ui/run.go:1197` calls them the other way round today). The last look at the queues and the closing of the inbox to new messages happen under one hold of `s.mu`.
+  - **No race with Stop.** `Runner.Stop` marks the conversation stopped before it calls the gateway (`apps/desktop/ui/run.go:1197` calls them the other way round today). The last look at the queues and the closing of the inbox to new messages happen under one hold of `s.mu`.
 - **T12. The composer works as pi's editor.**
   - While the agent runs:
     - **↩ (Enter) steers** ("Send now"): the message goes with the next request; Shift+Enter and Option+Enter break the line;
@@ -320,7 +320,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 ### Take over and hand back
 
 - **T14. One state of control, worked out once.**
-  - `controlOf(device, task, conversation)` gives one of the states below. *Agent* is the task's agent: Automan, or an outside agent's name, as `controlFor` says today (`ui/phone.go:399-416`).
+  - `controlOf(device, task, conversation)` gives one of the states below. *Agent* is the task's agent: Automan, or an outside agent's name, as `controlFor` says today (`apps/desktop/ui/phone.go:399-416`).
   - Every surface reads it: the banner above the mirror, the phone window's bar, the dock's bar (an outside agent's task only), the tile, the handoff card, the job row, and the box under the thread.
   - The banner shows whenever the state has Take over, Done or Hand back, so while an agent works too. Stop is on the tile, an outside agent's bar, and Automan's box (T12).
   - So one state shows the same words and buttons everywhere.
@@ -330,7 +330,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   | working | *Agent* is working | **Take over**, Stop |
   | waiting for an approval | *Agent* waits for your answer | the approval card's buttons; **Take over** |
   | waiting for you (a handoff, the person does not hold the phone) | *Agent* needs you: *reason* | **Take over**, **Done**, Decline |
-  | needs setup (a handoff for setup) | the setup card as today (`ui/rightpanel.go:199-203`) | Done, Decline |
+  | needs setup (a handoff for setup) | the setup card as today (`apps/desktop/ui/rightpanel.go:199-203`) | Done, Decline |
   | in control | You're in control · *Agent* is paused (· *reason* when a handoff is open) | **Hand back**, Stop |
   | in control, no task | You're in control | **Hand back** |
   | locked | the lock card as today | Unlock, Decline |
@@ -475,7 +475,7 @@ type UIContext interface {
 | **Loading** | `sourceInfo` (the extension that registered a tool), the error listener | | `loader.ts`, jiti, virtual modules, the pi manifest and packages, inline and replaceable extensions |
 
 - **Why "never"**, by what each needs:
-  - **a terminal**: the `ctx.ui` members and renderers of that column return or take pi-tui components, themes or raw keys. Automan's UI is MyGo, and `harness/` cannot import `ui/`. pi's RPC mode ignores them too;
+  - **a terminal**: the `ctx.ui` members and renderers of that column return or take pi-tui components, themes or raw keys. Automan's UI is MyGo, and `harness/` cannot import `apps/desktop/ui/`. pi's RPC mode ignores them too;
   - **a command line**: flags, terminal shortcuts, `mode` (tui, rpc, print, json), `scopedModels` (`--models`), and `shutdown`, which would quit the whole app;
   - **loading TypeScript at run time**: the loader, `project_trust`, `isProjectTrusted`, `reload`, and `resources_discover`. Extensions are Go values compiled into the app, and skills come from `harness/skills` and Settings;
   - **bash**: `user_bash` (the person's `!command`), `exec`, and the bash and PowerShell variants of `tool_call` and `tool_result` (T8). A Go extension that must run a program uses `os/exec`;
@@ -732,9 +732,9 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
 - `Runner.TakeReturned(id)` hands the composer the messages Stop gave back (T13).
 - `SteerFor` (outside agents, `phone_task_steer`) gets `deliver_as: "steer" | "follow_up"`, default `"steer"`.
 - `Continue` is unchanged for a conversation that ended.
-- **Beyond the operator.** `Edit`, `Withdraw`, `ErrRead` and `Pending` are used in about 30 files (`ui/composer.go`, `ui/threadview.go`, `internal/standalone/core.go:429`, `standalone/control.go:39`, `internal/mcp/tasks.go:55`, and the phone apps' control socket). The phone apps belong to another session ([WORKING.md](../WORKING.md)): their side of `steer`, `edit` and the pending list changes with them, in the same phase.
+- **Beyond the operator.** `Edit`, `Withdraw`, `ErrRead` and `Pending` are used in about 30 files (`apps/desktop/ui/composer.go`, `apps/desktop/ui/threadview.go`, `internal/standalone/core.go:429`, `standalone/control.go:39`, `internal/mcp/tasks.go:55`, and the phone apps' control socket). The phone apps belong to another session ([WORKING.md](../WORKING.md)): their side of `steer`, `edit` and the pending list changes with them, in the same phase.
 
-**In the UI** (`ui/composer.go`, `ui/threadview.go`):
+**In the UI** (`apps/desktop/ui/composer.go`, `apps/desktop/ui/threadview.go`):
 
 ```
 ┌──────────────────────────────────────────────┐
@@ -761,7 +761,7 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
 
 ### 6. Take over and hand back
 
-- **`controlOf`** in a new `ui/control.go`. It holds the one derivation of T14, its texts and its buttons.
+- **`controlOf`** in a new `apps/desktop/ui/control.go`. It holds the one derivation of T14, its texts and its buttons.
   - `controlFor`, the wall's `inControl`, `handoffControls`' `holding` and `barOf` call it, and their own logic goes.
   - The banner's code moves out of `phone.go` into `control.go`, where `controlbanner_test.go` and the notes already look for it.
 - **The gateway** (T15, T17):
@@ -792,7 +792,7 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
   - What assumes a phone today, and changes:
     - `Continuable` needs a gateway task (`Ref != ""`, `agent_session.go:658`, `restore.go:52`); a conversation without the phone extension is continuable without one.
     - `Runner.Stop` and the conversation index are keyed by device (`runner.go:249`, `index.go:101`); a desk is found by its id. `.Device` is read in about 95 places in `internal/operator`, each checked.
-    - Target resolution (`sendTarget`, `ui/sendtask.go:147`) moves into the operator, so Send task and the task tools share it.
+    - Target resolution (`sendTarget`, `apps/desktop/ui/sendtask.go:147`) moves into the operator, so Send task and the task tools share it.
 - **The context of each message.** A message carries a part of a new message kind, `context`, composed into the user message. It holds:
   - the phones selected, by name and id;
   - the group the wall shows;
@@ -1001,7 +1001,7 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 
 ## Phases
 
-Owners are the sessions of [WORKING.md](../WORKING.md): the Agent harness session (`harness/`, `internal/operator`), the Main session (`internal/gateway`, `internal/approval`, `internal/mcp`, `internal/history`, `internal/policy`, the locales), the Desktop client session (`ui/`), the Phone apps session (`internal/standalone`, `ios/`) and the Companion session (`android/companion`). This branch is merged by someone else, so its commits leave both changelogs alone; each phase's report ends with the bullets it suggests, in English and Chinese.
+Owners are the sessions of [WORKING.md](../WORKING.md): the Agent harness session (`harness/`, `internal/operator`), the Main session (`internal/gateway`, `internal/approval`, `internal/mcp`, `internal/history`, `internal/policy`, the locales), the Desktop client session (`apps/desktop/ui/`), the Phone apps session (`internal/standalone`, `apps/ios/`) and the Companion session (`apps/android/companion`). This branch is merged by someone else, so its commits leave both changelogs alone; each phase's report ends with the bullets it suggests, in English and Chinese.
 
 1. **The harness port, with nothing changed for people.** *(Agent harness)*
    - **1a. Schema and pipeline.** Pin the goldens. `harness/schema`, `AgentTool`, the pipeline with validation and both tool hooks, pi's `FinishTurn`, `PrepareRequest` and `PrepareNextTurn`. The operator's tools move over; `Free`, `NotRun`, `Waited` and `Limits` stay in the loop until 1b. Only the MCP validation changes a request, in its own commit.

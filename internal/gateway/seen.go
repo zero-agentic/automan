@@ -40,7 +40,7 @@ import (
 // connected (Close).
 
 // limitedProvider is a provider that may use only some phones, as under
-// AUTOMAN_DEVICES (cmd/automan): the records of the others give no cards.
+// AUTOMAN_DEVICES (apps/desktop/cmd/automan): the records of the others give no cards.
 type limitedProvider interface {
 	MayUse(id string) bool
 }

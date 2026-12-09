@@ -552,8 +552,8 @@ Automan is Go end to end, with Kotlin only inside the Android companion; every d
 | --- | --- | --- | --- |
 | Language | Go 1.27 | BSD-3-Clause | One language for gateway, drivers and UI; cross-compiles without cgo |
 | Desktop UI | [MyGo](https://github.com/egoist/mygo) native UI | MIT | Light, native, cgo-free; tray, panels and updates built in |
-| Icons | [MingCute](https://github.com/Richard9394/MingCute), the free set and a few of MingCute Icons System Pro, bundled in `ui/icons/mingcute` | Apache-2.0; Pro under the owner's purchased license | One family of line and filled icons on a 24 grid |
-| Providers' logos | [LobeHub Icons](https://github.com/lobehub/lobe-icons), bundled in `ui/icons/providers` | MIT; the marks are their owners' | One source for the logos of every provider Settings › Providers lists, in color |
+| Icons | [MingCute](https://github.com/Richard9394/MingCute), the free set and a few of MingCute Icons System Pro, bundled in `apps/desktop/ui/icons/mingcute` | Apache-2.0; Pro under the owner's purchased license | One family of line and filled icons on a 24 grid |
+| Providers' logos | [LobeHub Icons](https://github.com/lobehub/lobe-icons), bundled in `apps/desktop/ui/icons/providers` | MIT; the marks are their owners' | One source for the logos of every provider Settings › Providers lists, in color |
 | MCP | [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk) | Apache-2.0 (older parts MIT) | Official SDK, version 1.8 |
 | Android transport | adb server protocol (own code) and `adb` | Apache-2.0 | Shares the SDK's adb server with Android Studio |
 | Android screen and input | [scrcpy](https://github.com/Genymobile/scrcpy) server, one pinned version | Apache-2.0 | Fast H.264 stream, control channel, virtual displays |
@@ -572,20 +572,20 @@ Automan itself is proposed as Apache-2.0 for its patent grant. No code is copied
 One Go module holds everything except the Kotlin companion; packages follow the architecture's parts.
 
 ```text
-cmd/automan/              entry point: app, daemon and mcp modes
-internal/gateway/         sessions, leases, action and observation pipelines
-internal/policy/          rules, risk tiers, commit detection
-internal/approval/        approval center, timeouts, MCP progress
-internal/history/         SQLite store, media, export
-internal/mcp/             MCP server and stdio shim
-internal/api/             local socket and remote API (JSON-RPC, WebSocket)
-internal/screen/          screen model, refs, diffs, OCR
-internal/video/           stream demux, FFmpeg decoder, recorder, settle detector
-internal/driver/android/  adb client, scrcpy session, companion protocol
-internal/driver/ios/      go-ios backends: coredevice, wda, mirroring
-ui/                       MyGo views: live session, approvals, history, setup
-android/companion/        Kotlin accessibility service
-docs/                     design, MCP reference, skill file
+apps/desktop/cmd/automan/  entry point: app, daemon and mcp modes
+internal/gateway/          sessions, leases, action and observation pipelines
+internal/policy/           rules, risk tiers, commit detection
+internal/approval/         approval center, timeouts, MCP progress
+internal/history/          SQLite store, media, export
+internal/mcp/              MCP server and stdio shim
+internal/api/              local socket and remote API (JSON-RPC, WebSocket)
+internal/screen/           screen model, refs, diffs, OCR
+internal/video/            stream demux, FFmpeg decoder, recorder, settle detector
+internal/driver/android/   adb client, scrcpy session, companion protocol
+internal/driver/ios/       go-ios backends: coredevice, wda, mirroring
+apps/desktop/ui/           MyGo views: live session, approvals, history, setup
+apps/android/companion/    Kotlin accessibility service
+docs/                      design, MCP reference, skill file
 ```
 
 ## Risks and mitigations

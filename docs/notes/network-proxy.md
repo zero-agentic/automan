@@ -1,6 +1,6 @@
 # Network proxy
 
-Settings › Advanced › Network proxy (`ui/proxy.go`) chooses how Automan's requests to the internet leave the computer; `internal/egress` routes them.
+Settings › Advanced › Network proxy (`apps/desktop/ui/proxy.go`) chooses how Automan's requests to the internet leave the computer; `internal/egress` routes them.
 
 ## How it works
 

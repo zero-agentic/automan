@@ -31,7 +31,7 @@ claude mcp add --scope user automan -- "$HOME/Code/Projects/automan/build/automa
 mkdir -p ~/.claude/skills/automan && cp docs/SKILL.md ~/.claude/skills/automan/SKILL.md
 ```
 
-- [ ] Settings › Agents lists the agents on this Mac; Connect next to Claude Code runs `claude mcp add --scope user automan -- <Automan.app's path> mcp`, installs `~/.claude/skills/automan/SKILL.md` and says Connected. *(checked with fake agents in a home folder of the test's own, `go test -tags e2e -run TestAgentSetupInTheApp ./cmd/automan`)*
+- [ ] Settings › Agents lists the agents on this Mac; Connect next to Claude Code runs `claude mcp add --scope user automan -- <Automan.app's path> mcp`, installs `~/.claude/skills/automan/SKILL.md` and says Connected. *(checked with fake agents in a home folder of the test's own, `go test -tags e2e -run TestAgentSetupInTheApp ./apps/desktop/cmd/automan`)*
 - [ ] Connect next to Claude Desktop opens Automan's extension in Claude Desktop, which asks to install it; once installed, Settings says Connected as an extension.
 
 Ask a new Claude Code session: *"Use my Mi 10 Pro: open the Calculator and work out 6 × 7."*

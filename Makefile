@@ -1,7 +1,7 @@
-# The version of cmd/automan/mygo.json: 0.0.0-dev in the source, and the
+# The version of apps/desktop/cmd/automan/mygo.json: 0.0.0-dev in the source, and the
 # release's version in the checkout a release builds, which writes it there
 # (docs/RELEASING.md).
-VERSION := $(shell sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' cmd/automan/mygo.json)
+VERSION := $(shell sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' apps/desktop/cmd/automan/mygo.json)
 UNAME := $(shell uname -s)
 GOARCH := $(shell go env GOARCH)
 
@@ -11,11 +11,11 @@ FFMPEG := build/ffmpeg
 # CMake is installed.
 ADB := build/adb
 # The companion APK that make app puts in the app (make companion).
-COMPANION_APK ?= android/companion/app/build/outputs/apk/debug/app-debug.apk
+COMPANION_APK ?= apps/android/companion/app/build/outputs/apk/debug/app-debug.apk
 # The identity that signs Automan.app: macos.signingIdentity in
-# cmd/automan/mygo.json, else "-", ad hoc, for this Mac only. A Developer ID
+# apps/desktop/cmd/automan/mygo.json, else "-", ad hoc, for this Mac only. A Developer ID
 # ("Developer ID Application: …") signs for other Macs.
-MACOS_SIGN ?= $(or $(shell sed -n 's/.*"signingIdentity": *"\([^"]*\)".*/\1/p' cmd/automan/mygo.json),-)
+MACOS_SIGN ?= $(or $(shell sed -n 's/.*"signingIdentity": *"\([^"]*\)".*/\1/p' apps/desktop/cmd/automan/mygo.json),-)
 # A release: Automan.app signed with this Developer ID and notarized with the
 # notarytool profile NOTARY_PROFILE, which `xcrun notarytool
 # store-credentials` keeps in the login keychain.
@@ -62,17 +62,17 @@ ifeq ($(UNAME),Darwin)
 app: $(FFMPEG)/BUILD.txt $(if $(shell command -v cmake),$(ADB)/BUILD.txt)
 endif
 app:
-	@rm -f cmd/automan/resources/automan-android.apk
+	@rm -f apps/desktop/cmd/automan/resources/automan-android.apk
 	@if [ -f "$(COMPANION_APK)" ]; then \
-		mkdir -p cmd/automan/resources && \
-		cp "$(COMPANION_APK)" cmd/automan/resources/automan-android.apk && \
+		mkdir -p apps/desktop/cmd/automan/resources && \
+		cp "$(COMPANION_APK)" apps/desktop/cmd/automan/resources/automan-android.apk && \
 		echo "adding the companion APK ($(COMPANION_APK))"; \
 	else \
 		echo "no companion APK at $(COMPANION_APK) (make companion); the app will not offer to install it"; \
 	fi
-	MYGO_LDFLAGS="-X main.version=$(VERSION)" go tool mygo build -sign "$(MACOS_SIGN)" -skip-notarize cmd/automan
-	@rm -f cmd/automan/resources/automan-android.apk
-	@rmdir cmd/automan/resources 2>/dev/null || true
+	MYGO_LDFLAGS="-X main.version=$(VERSION)" go tool mygo build -sign "$(MACOS_SIGN)" -skip-notarize apps/desktop/cmd/automan
+	@rm -f apps/desktop/cmd/automan/resources/automan-android.apk
+	@rmdir apps/desktop/cmd/automan/resources 2>/dev/null || true
 ifeq ($(UNAME),Darwin)
 	ADB="$(if $(wildcard $(ADB)/BUILD.txt),$(ADB))" SIGN="$(MACOS_SIGN)" scripts/macapp.sh build/automan/darwin-$(GOARCH)/Automan.app $(FFMPEG) build/automan/darwin-$(GOARCH)/automan-$(VERSION)-$(GOARCH).dmg
 endif
@@ -107,7 +107,7 @@ dist:
 
 # A automan binary with MyGo's automation socket, for end-to-end checks.
 e2e:
-	go build -tags e2e -o build/automan-e2e ./cmd/automan
+	go build -tags e2e -o build/automan-e2e ./apps/desktop/cmd/automan
 
 # The Android companion APK (needs the Android SDK and a JDK, as Android
 # Studio installs them).
@@ -116,7 +116,7 @@ JAVA_HOME ?= /Applications/Android Studio.app/Contents/jbr/Contents/Home
 export ANDROID_HOME JAVA_HOME
 
 companion:
-	cd android/companion && ./gradlew --quiet assembleDebug
+	cd apps/android/companion && ./gradlew --quiet assembleDebug
 
 # The companion's release build, signed with Automan's release key
 # (AUTOMAN_COMPANION_KEYSTORE and AUTOMAN_COMPANION_KEYSTORE_PASSWORD, which only
@@ -125,4 +125,4 @@ companion:
 # (scripts/androidcore.sh).
 companion-release:
 	scripts/androidcore.sh core
-	cd android/companion && ./gradlew --quiet assembleRelease
+	cd apps/android/companion && ./gradlew --quiet assembleRelease

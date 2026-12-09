@@ -29,5 +29,5 @@ Driver contract (`internal/driver/driver.go`): `driver.VitalsReader`, optional; 
 
 ## Tested
 
-- Unit tests: `internal/driver/ios/vitals_test.go`, `internal/driver/android/vitals_test.go` (parsing, rounding), `internal/gateway/vitals_test.go` (cadence, failures, paused, screen off, phone_device), `ui/vitals_test.go` (header, panel, tiles, paused and offline phones, every language fits).
+- Unit tests: `internal/driver/ios/vitals_test.go`, `internal/driver/android/vitals_test.go` (parsing, rounding), `internal/gateway/vitals_test.go` (cadence, failures, paused, screen off, phone_device), `apps/desktop/ui/vitals_test.go` (header, panel, tiles, paused and offline phones, every language fits).
 - Real phones, read-only, 2026-11-11: iPhone 13 mini over Wi-Fi, locked: 20%, charging, 87.7 GB free of 128 GB, about 1.3 s for both. Mi 10 Pro (LineageOS, Android 17): 54%, plugged in but not charging (LineageOS holds the charge), 28.7 °C, 512 GB. Pixel (2016, Android 10): 53%, charging, 36 °C, 32 GB.

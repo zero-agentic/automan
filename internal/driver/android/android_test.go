@@ -384,7 +384,7 @@ func TestFindCompanionAPK(t *testing.T) {
 	if _, err := FindCompanionAPK(); !errors.Is(err, errNoCompanionAPK) {
 		t.Fatalf("nothing there: %v", err)
 	}
-	build := filepath.Join(dir, "android", "companion", "app", "build", "outputs", "apk", "debug")
+	build := filepath.Join(dir, "apps", "android", "companion", "app", "build", "outputs", "apk", "debug")
 	if err := os.MkdirAll(build, 0o755); err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,5 @@
 // Package gwtext says the gateway's English words in the language the app
-// shows (i18n.Locale, with the catalogs of cmd/automan/locales): steps,
+// shows (i18n.Locale, with the catalogs of apps/desktop/cmd/automan/locales): steps,
 // approvals and status lines. Desktop Automan shows them through it, and so
 // do the cores on the phones, which add them to the state their screens
 // read. What goes to agents and logs stays the gateway's English.

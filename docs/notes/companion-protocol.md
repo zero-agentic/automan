@@ -1,6 +1,6 @@
 # Companion protocol
 
-Automan's Android app (`android/companion`, package `app.automan.companion`) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
+Automan's Android app (`apps/android/companion`, package `app.automan.companion`) serves this protocol from its accessibility service. The Go client is `internal/driver/android/companion`. This page is the reference for both; [companion.md](companion.md) covers the app, the client and test results.
 
 Protocol version: **1**. Additive changes (new commands, new fields, new event kinds) keep the number; incompatible changes bump it. Clients read `protocol` from `ping`, and `features` for additions they must not assume an older app has: an older app ignores parameters it does not know, so a `set_text` with a `display` would write on the main display there.
 
@@ -56,7 +56,7 @@ Every command that reads or writes the screen takes `display`, an Android displa
 | --- | --- |
 | `protocol` | Protocol version (1) |
 | `features` | Additions this app supports on this phone, beyond protocol 1 as it first shipped: `displays` (Android 11+) means `tree`, `set_text`, `events` and `wait_idle` take displays other than 0, and events name their display; `set_text_fallback` means `set_text` has the fallbacks below and its `verified` can be trusted. Absent in apps built before 2026-11-07. |
-| `version`, `version_code` | The app's version name (Automan's version, from `cmd/automan/mygo.json`) and code (the number of commits up to the latest one that changed the app); see [companion.md](companion.md#versions-and-signing) |
+| `version`, `version_code` | The app's version name (Automan's version, from `apps/desktop/cmd/automan/mygo.json`) and code (the number of commits up to the latest one that changed the app); see [companion.md](companion.md#versions-and-signing) |
 | `sdk`, `release` | Android API level and version string |
 | `manufacturer`, `model` | `Build.MANUFACTURER`, `Build.MODEL` |
 | `time`, `uptime_ms` | Phone wall clock (Unix ms) and uptime |

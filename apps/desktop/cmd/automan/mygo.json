@@ -1,0 +1,25 @@
+{
+  "name": "Automan",
+  "slug": "automan",
+  "identifier": "app.automan.desktop",
+  "version": "0.0.0-dev",
+  "copyright": "Copyright © 2026 Zero Agentic LLC",
+  "icon": "../../../../assets/icon/automan-macos-1024.png",
+  "out": "../../../../build/automan",
+  "i18n": { "dir": "locales", "source": "en" },
+  "macos": {
+    "icon": "../../../../assets/icon/Automan.icns",
+    "minimumSystemVersion": "13.0",
+    "entitlements": "automan.entitlements",
+    "infoPlist": {
+      "NSLocalNetworkUsageDescription": "Automan looks for your phones on this network to connect to them over Wi-Fi: Android phones to pair them, and iPhones and iPads that this Mac stopped listing.",
+      "NSCameraUsageDescription": "Automan can show an iPhone's screen over the USB cable, as QuickTime Player does. macOS counts this as camera use."
+    }
+  },
+  "linux": {
+    "webview": false,
+    "comment": "Let AI agents use your phone, with you in the loop",
+    "categories": ["Utility"],
+    "command": "automanctl"
+  }
+}

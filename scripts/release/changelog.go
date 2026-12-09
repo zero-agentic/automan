@@ -28,7 +28,7 @@ import (
 const unreleased = "Unreleased"
 
 // translations are the changelog's translations: the language, as the
-// app's catalogs and latest.json name it (cmd/automan/locales), the file, and
+// app's catalogs and latest.json name it (apps/desktop/cmd/automan/locales), the file, and
 // the heading of its notes on the release page, in that language.
 var translations = []struct{ lang, file, heading string }{
 	{"zh-Hans", "CHANGELOG.zh-CN.md", "中文"},

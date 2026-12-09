@@ -192,7 +192,7 @@ func TestChangelogTranslations(t *testing.T) {
 			t.Fatal(err)
 		}
 		// The app shows it in its catalog's language.
-		if _, err := os.Stat(filepath.Join("..", "..", "cmd", "automan", "locales", tr.lang+".json")); err != nil {
+		if _, err := os.Stat(filepath.Join("..", "..", "apps", "desktop", "cmd", "automan", "locales", tr.lang+".json")); err != nil {
 			t.Errorf("%s is in %s, which the app's catalogs lack: %v", tr.file, tr.lang, err)
 		}
 		if automan.ChangelogTranslations[tr.lang] != string(text) {

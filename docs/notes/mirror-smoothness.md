@@ -21,13 +21,13 @@ Machine: Apple M4 Pro (14 cores), macOS 27.2, Homebrew FFmpeg 9.0.2, a Dell S272
 
 ### The stream: `automan-mirrorbench`
 
-`cmd/automan-mirrorbench` opens a phone through Automan's own driver, as the app does, and decodes its stream with `video.Decoder` into Y′CbCr planes, as the mirror does. Run it under `scripts/devlock.sh`, like everything that touches a phone:
+`apps/desktop/cmd/automan-mirrorbench` opens a phone through Automan's own driver, as the app does, and decodes its stream with `video.Decoder` into Y′CbCr planes, as the mirror does. Run it under `scripts/devlock.sh`, like everything that touches a phone:
 
 ```sh
-scripts/devlock.sh emulator-5560 go run ./cmd/automan-mirrorbench -android emulator-5560
-scripts/devlock.sh emulator-5560 go run ./cmd/automan-mirrorbench -android emulator-5560 -bg
-scripts/devlock.sh <udid> go run ./cmd/automan-mirrorbench -ios <udid>
-go run ./cmd/automan-mirrorbench -wda http://127.0.0.1:18200 -mjpeg http://127.0.0.1:19200
+scripts/devlock.sh emulator-5560 go run ./apps/desktop/cmd/automan-mirrorbench -android emulator-5560
+scripts/devlock.sh emulator-5560 go run ./apps/desktop/cmd/automan-mirrorbench -android emulator-5560 -bg
+scripts/devlock.sh <udid> go run ./apps/desktop/cmd/automan-mirrorbench -ios <udid>
+go run ./apps/desktop/cmd/automan-mirrorbench -wda http://127.0.0.1:18200 -mjpeg http://127.0.0.1:19200
 ```
 
 `-bg` measures the background display an agent works on, with Settings on it. `-v` prints every drag and `-json` the summary as JSON. For Android, `-max-fps`, `-bitrate`, `-max-size` and `-codec` try other scrcpy settings.
@@ -203,7 +203,7 @@ The still screen's remaining frames follow the emulator's pictures: it sends up 
 
 Until now the mirror's `Draw` asked for the next paint with `AnimationFrameRate(60)` every time, so a window with a mirror painted 60 times a second while the mirror was open, whether or not a picture came, and MyGo's `idle` never settled.
 
-Now (`ui/mirror.go`):
+Now (`apps/desktop/ui/mirror.go`):
 
 - `Draw` keeps asking for paints while pictures come, and for `mirrorPaintFor` (250 ms) after the last one. That is longer than the gaps of a moving screen even at 15 fps, so it does not stop and wake between them.
 - Then it stops and marks the mirror asleep. A picture that came meanwhile (`Player.Pending`) keeps it painting.
@@ -244,7 +244,7 @@ In order of value:
 4. **A cross-goroutine repaint in MyGo.** Waking a sleeping mirror goes through `Window.Update`, which builds the view again (0.3 to 0.6 ms, once per wake). A call that only repaints would make even that free, and would let the mirror paint once per picture instead of at 60 Hz for 250 ms. Small; an upstream ask.
 5. **A one-picture jitter buffer.** Showing each picture one refresh late would spread pictures that arrive in pairs, so a 60 Hz window would miss almost none, at 17 ms more latency. Not worth it at 60 fps with 120 Hz available; over Wi-Fi the iPhone's bursts are longer than one picture.
 6. **Cap a faster phone's stream at the window's refresh rate.** A 90 Hz phone sends 90 pictures a second to a 60 Hz window that shows 60. scrcpy's `max_fps` at 60 would save the phone a third of its encoding and the client a third of its decoding, with nothing lost on screen; not when the window is on a 120 Hz display. Small.
-7. **Recordings paint at 60 Hz while they play**, even through still parts (`ui/recording.go`). The same sleep would cut that. Small.
+7. **Recordings paint at 60 Hz while they play**, even through still parts (`apps/desktop/ui/recording.go`). The same sleep would cut that. Small.
 8. **Start emulators with `-gpu host`.** A software-rendered emulator gives about 30 fps whatever the stream. Automan does not start emulators; this belongs in the Simulators-as-phones work and the README's emulator advice.
 
 Not proposed: the emulator's gRPC stream (above) and a higher scrcpy bit rate (no frames gained on the emulator; the Mi 10 Pro used 5.8 of its 8 Mbit/s while moving).

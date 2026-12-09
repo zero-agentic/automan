@@ -2,7 +2,7 @@
 <h1 align="center">Automan</h1>
 <p align="center"><b>Let AI use your iPhone or Android phone, with you in the loop: any agent on macOS, Windows or Linux, or Automan itself, right on the phone.</b></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">Download</a> · <a href="#get-started">Get started</a> · <a href="#faq">FAQ</a> · <a href="https://discord.gg/S27b7SHjng">Discord</a></p>
-<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.vi.md">Tiếng Việt</a></p>
+<p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
 <p align="center"><img src="assets/readme/demo.gif" width="760" alt="An agent reorders lunch in a food app; Automan holds the Place order tap until Allow is clicked, then the order goes through"><br><sub>A demo phone with made-up data (<code>--fake</code>): the agent's payment waits for Allow.</sub></p>
 
 Automan lets Claude Code, Claude Desktop, Codex, Cursor or any MCP agent operate a real phone while you watch, approve risky steps, take over and review every run. Or let Automan do the task itself, with a model you choose. Approvals are enforced by Automan, not by instructions to the agent.
@@ -200,22 +200,22 @@ Such an agent could reach the phone without Automan, through adb, and skip its r
 Needs Go 1.27.3 or later (and Xcode's command line tools on a Mac). The mirror needs FFmpeg 9's shared libraries; releases bring their own.
 
 ```sh
-make check                                              # build, vet, test
-make app                                                # macOS: Automan.app with FFmpeg, and a .dmg
-go tool mygo build -platform windows/amd64 cmd/automan  # Windows
-go tool mygo build -platform linux/amd64 cmd/automan    # Linux: binary, .deb, .tar.gz
-go run ./cmd/automan --fake                             # the app with two demo phones
+make check                                                           # build, vet, test
+make app                                                             # macOS: Automan.app with FFmpeg, and a .dmg
+go tool mygo build -platform windows/amd64 apps/desktop/cmd/automan  # Windows
+go tool mygo build -platform linux/amd64 apps/desktop/cmd/automan    # Linux: binary, .deb, .tar.gz
+go run ./apps/desktop/cmd/automan --fake                             # the app with two demo phones
 ```
 
 [docs/WORKING.md](docs/WORKING.md) explains how to work on Automan, [docs/DESIGN.md](docs/DESIGN.md) how it works, [docs/mcp.md](docs/mcp.md) its tools and [docs/RELEASING.md](docs/RELEASING.md) the release pipeline.
 
 ```text
-cmd/automan/      app, daemon, MCP server and CLI in one binary
-ui/               the desktop client (MyGo)
-internal/         gateway, drivers, rules and approvals, history, MCP, updates
-harness/          Ask Automan's agent: models, sessions, skills
-android/, ios/    Automan on the phone
-docs/             design, agent guide, MCP reference
+apps/desktop/cmd/automan/  app, daemon, MCP server and CLI in one binary
+apps/desktop/ui/           the desktop client (MyGo)
+apps/android/, apps/ios/   Automan on the phone
+internal/                  gateway, drivers, rules and approvals, history, MCP, updates
+harness/                   Ask Automan's agent: models, sessions, skills
+docs/                      design, agent guide, MCP reference
 ```
 
 ## Community

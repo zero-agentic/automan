@@ -232,7 +232,7 @@ func TestConvertMergeLimits(t *testing.T) {
 }
 
 // coverFixture is like a dump of CoverActivity in Automan's input test app
-// (android/inputtest) on Android 17, its list scrolled down 400 pixels: rows
+// (apps/android/inputtest) on Android 17, its list scrolled down 400 pixels: rows
 // 11 and 12 lie under the floating Add button, and row 15 under the bottom
 // bar with Draft and Post (GitHub issue #267). Unlike the companion's tree,
 // the dump holds the views that are not important for accessibility, such

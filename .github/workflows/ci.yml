@@ -142,13 +142,13 @@ jobs:
 
       - name: Package for Linux and Windows
         if: runner.os == 'Linux'
-        run: go tool mygo build -platform linux/amd64,windows/amd64 -skip-installer -o "$RUNNER_TEMP/packages" cmd/automan
+        run: go tool mygo build -platform linux/amd64,windows/amd64 -skip-installer -o "$RUNNER_TEMP/packages" apps/desktop/cmd/automan
 
       - name: Window under Xvfb
         if: runner.os == 'Linux'
         run: |
           mkdir -p build/e2e
-          go build -tags e2e -o build/e2e/automan ./cmd/automan
+          go build -tags e2e -o build/e2e/automan ./apps/desktop/cmd/automan
           export AUTOMAN_HOME=build/e2e/h MYGO_AUTOMATION="$PWD/build/e2e/ui.sock"
           xvfb-run -a -s "-screen 0 1440x900x24" dbus-launch --exit-with-session build/e2e/automan --fake > build/e2e/app.log 2>&1 &
           app=$!

@@ -18,7 +18,7 @@ import (
 //   - driver.ErrStoppedOnPhone once the person pressed Stop on the phone's
 //     pill. The task ends as stopped by the person, as Stop in Automan ends it.
 
-// Busy lines in the sidebar, the tiles and the menu bar (ui/gwtext.go
+// Busy lines in the sidebar, the tiles and the menu bar (apps/desktop/ui/gwtext.go
 // translates them).
 const (
 	busyLinePhone    = "Busy · Automan on the phone is running a task"

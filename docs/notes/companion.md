@@ -8,7 +8,7 @@ The service is on only while an agent works on the phone ([Only while an agent w
 
 | Path | What |
 | --- | --- |
-| `android/companion/` | Gradle project (wrapper included). Package `app.automan.companion`, minSdk 29, targetSdk 36, compileSdk 36.1 (the newest platform in the local SDK). AGP 9.2.1 with its built-in Kotlin, Gradle 9.4.1, no AndroidX. The debug APK is about 2.7 MB. |
+| `apps/android/companion/` | Gradle project (wrapper included). Package `app.automan.companion`, minSdk 29, targetSdk 36, compileSdk 36.1 (the newest platform in the local SDK). AGP 9.2.1 with its built-in Kotlin, Gradle 9.4.1, no AndroidX. The debug APK is about 2.7 MB. |
 | `.../AutomanAccessibilityService.kt` | The service: starts the socket server when Android connects it, feeds events to the hub, turns itself off after a minute without a connection |
 | `.../CompanionServer.kt` | Abstract socket `@automan_companion` (`@automan_companion_dev` in the development build), peer check, one thread per connection |
 | `.../RequestHandler.kt` | Parses requests; runs everything that touches the tree on one worker thread |
@@ -18,7 +18,7 @@ The service is on only while an agent works on the phone ([Only while an agent w
 | `.../EventHub.kt` | Event conversion, content-change folding, subscriber queues, `wait_idle` |
 | `.../AppLabels.kt` | App display names, loaded in the background |
 | `.../MainActivity.kt` | Debug page (own process `:debug`): status, a text field, a password field, toast and notification buttons |
-| `android/companion/app/src/debug/res/values/strings.xml` | The development build's names, "Automan (dev)", so the two builds can be told apart in Android's settings |
+| `apps/android/companion/app/src/debug/res/values/strings.xml` | The development build's names, "Automan (dev)", so the two builds can be told apart in Android's settings |
 | `assets/automan-companion.json` in the APK | The version, written by the build, so Automan can read a bundled APK's version without the Android SDK |
 | `res/drawable/ic_launcher_*.xml` | Adaptive icon converted by hand from the brand SVGs (`automan-android-foreground.svg`, `automan-android-background.svg`) into vector drawables; the SVG transforms are kept as groups, and the body's radial gradient is drawn in its unit box so it stretches the way SVG's `objectBoundingBox` does |
 | `internal/driver/android/companion/` | Go client: `Client` (Ping, Tree, Dump, SetText, Events, WaitSettled, Enable, Disable, ForceDisable, Install, InstallIfChanged, Installed), tree-to-screen conversion, `Runner` (adb) |
@@ -29,17 +29,17 @@ No shared contract changed. The client implements `driver.Settler`. The app's de
 ## How to build and run
 
 ```sh
-make companion                   # android/companion/app/build/outputs/apk/debug/app-debug.apk
+make companion                   # apps/android/companion/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-`make companion` runs `./gradlew assembleDebug` in `android/companion` with `ANDROID_HOME` (`~/Library/Android/sdk`) and `JAVA_HOME` (Android Studio's JBR) set, and `make app` copies the APK into Automan.app. The build needs git and the repository's whole history for the version code; `-Pautoman.versionCode=N` overrides it.
+`make companion` runs `./gradlew assembleDebug` in `apps/android/companion` with `ANDROID_HOME` (`~/Library/Android/sdk`) and `JAVA_HOME` (Android Studio's JBR) set, and `make app` copies the APK into Automan.app. The build needs git and the repository's whole history for the version code; `-Pautoman.versionCode=N` overrides it.
 
 By hand, through the device lock (every command from `ping` on turns the service on for its run and restores the setting afterwards; `-keep` leaves it on):
 
 ```sh
 go build -o /tmp/automan-companionctl ./internal/driver/android/companion/cmd/companionctl
 ID=FA6C20303860
-scripts/devlock.sh $ID /tmp/automan-companionctl -s $ID install android/companion/app/build/outputs/apk/debug/app-debug.apk
+scripts/devlock.sh $ID /tmp/automan-companionctl -s $ID install apps/android/companion/app/build/outputs/apk/debug/app-debug.apk
 scripts/devlock.sh $ID /tmp/automan-companionctl -s $ID tree            # the screen as agents see it
 scripts/devlock.sh $ID /tmp/automan-companionctl -s $ID tree -raw       # the raw JSON tree
 scripts/devlock.sh $ID /tmp/automan-companionctl -s $ID settext -id app.automan.companion:id/debug_input "你好"
@@ -61,7 +61,7 @@ The device test installs the APK if it changed, turns the service on, reads Sett
 
 ## Versions and signing
 
-- **versionName** is Automan's version, read from `cmd/automan/mygo.json` at build time (`0.1.0` now). **versionCode** is the number of commits up to the latest one that changed `android/companion`, so it moves only when the app does: an Automan release that leaves the companion alone bundles the same versionCode, and a phone that refuses installs over USB has nothing new to install by hand. "Changed" is `git rev-list --full-history HEAD -- android/companion` (merges included), and the latest is the one with the most commits behind it among `git merge-base --independent` of those; so a later build whose companion differs always counts higher, also when a branch changed it before merging main. A shallow clone stops the build with a message (fetch the history; `fetch-depth: 0` for `actions/checkout`) instead of building versionCode 1; `-Pautoman.versionCode=N` overrides the count.
+- **versionName** is Automan's version, read from `apps/desktop/cmd/automan/mygo.json` at build time (`0.1.0` now). **versionCode** is the number of commits up to the latest one that changed `apps/android/companion`, so it moves only when the app does: an Automan release that leaves the companion alone bundles the same versionCode, and a phone that refuses installs over USB has nothing new to install by hand. "Changed" is `git rev-list --full-history HEAD -- apps/android/companion` (merges included), and the latest is the one with the most commits behind it among `git merge-base --independent` of those; so a later build whose companion differs always counts higher, also when a branch changed it before merging main. A shallow clone stops the build with a message (fetch the history; `fetch-depth: 0` for `actions/checkout`) instead of building versionCode 1; `-Pautoman.versionCode=N` overrides the count.
 - **Reading the installed version:** `adb shell dumpsys package app.automan.companion` prints `versionCode=68 minSdk=29 targetSdk=36` and `versionName=0.1.0`; `adb shell pm list packages --show-versioncode app.automan.companion` prints `package:app.automan.companion versionCode:68`; while the service runs, `ping` returns `version` and `version_code`.
 - **Reading a bundled APK's version:** the APK is a zip file, and `assets/automan-companion.json` in it holds `{"package":"app.automan.companion","version_name":"0.1.0","version_code":68}`, written by the same build from the same values as the manifest (`aapt2 dump badging` shows them too, but needs the SDK).
 - **Comparing:** an installed versionCode lower than the bundled one means outdated. The same versionCode with a different file is a build with uncommitted changes; compare SHA-256 when that matters (`InstallIfChanged` does).
@@ -126,7 +126,7 @@ A Redmi K70 (HyperOS, Android 16) with Gboard's Chinese keyboard could not type 
 
 `set_text` now goes on to the field's input connection and then to a paste, as [companion-protocol.md](companion-protocol.md#set_text) describes, and its `verified` is trustworthy (feature `set_text_fallback`). The input connection is the keyboard's own way into a field, so it reaches custom views that take text from no other way, whatever the keyboard; it needs Android 13 and `flagInputMethodEditor`, which changes nothing about the keyboard the person uses. The paste is for fields that drop committed text but paste, which few do.
 
-**The input test app** (`android/inputtest`, `app.automan.inputtest`) has one field for each case and a line that echoes what each holds: an ordinary EditText; one that refuses `ACTION_SET_TEXT`; one that also drops committed text, so only a paste fills it; a chat input built like WeChat's (a View, not a TextView, with its own input connection; it refuses `ACTION_SET_TEXT` and `ACTION_PASTE`, reports its hint as its text while empty, and sends on its editor action); an EditText of at most 4 characters; and a chat input that takes no text at all. Build it with `android/companion/gradlew -p android/inputtest assembleDebug`. `TestEmulatorBackgroundTypeFallback` (`internal/driver/android/typing_device_test.go`) types into every field on a background display.
+**The input test app** (`apps/android/inputtest`, `app.automan.inputtest`) has one field for each case and a line that echoes what each holds: an ordinary EditText; one that refuses `ACTION_SET_TEXT`; one that also drops committed text, so only a paste fills it; a chat input built like WeChat's (a View, not a TextView, with its own input connection; it refuses `ACTION_SET_TEXT` and `ACTION_PASTE`, reports its hint as its text while empty, and sends on its editor action); an EditText of at most 4 characters; and a chat input that takes no text at all. Build it with `apps/android/companion/gradlew -p apps/android/inputtest assembleDebug`. `TestEmulatorBackgroundTypeFallback` (`internal/driver/android/typing_device_test.go`) types into every field on a background display.
 
 Checked on the Android 16 emulator (`emulator-5640`, `zh-CN`, Gboard 简体中文 (拼音), the field on a background display), through the driver's `Background.Type`:
 

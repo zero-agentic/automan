@@ -290,124 +290,124 @@ const SC={},G=[];
 function sc(group,key,name,build,note){SC[key]={name,build,note};let g=G.find(x=>x.n===group);if(!g)G.push(g={n:group,k:[]});g.k.push(key)}
 
 sc('输入框','idle','空闲',()=>base({thread:[{type:'empty'}]}),
- {now:'askBox 的输入框，下面是“没有正在运行的任务”空状态。',chat:'空对话里放 3 个示例；模型、上限、今天用量放在输入框下方一行。<span class="tag">示例为新增</span>',src:'ui/ask.go:217 · ui/rightpanel.go:72'});
+ {now:'askBox 的输入框，下面是“没有正在运行的任务”空状态。',chat:'空对话里放 3 个示例；模型、上限、今天用量放在输入框下方一行。<span class="tag">示例为新增</span>',src:'apps/desktop/ui/ask.go:217 · apps/desktop/ui/rightpanel.go:72'});
 sc('输入框','noagent','还没有智能体接入',()=>base({thread:[{type:'empty',noAgent:true}]}),
- {now:'tasksNoAgent，加“接入智能体”链接到「设置 › 智能体」。',chat:'同一句话和链接放进空对话。输入框照常可用：Automan 自己做任务不需要外部智能体。',src:'ui/rightpanel.go:73'});
+ {now:'tasksNoAgent，加“接入智能体”链接到「设置 › 智能体」。',chat:'同一句话和链接放进空对话。输入框照常可用：Automan 自己做任务不需要外部智能体。',src:'apps/desktop/ui/rightpanel.go:73'});
 sc('输入框','nomodel','未选择模型',()=>base({thread:[{type:'empty'}],composer:{mode:'setup-model'}}),
- {now:'askSetup：标题“交给 Automan”、说明、“在“设置 › 智能体”中选择模型”。',chat:'输入框的位置换成同样的设置卡片。',src:'ui/ask.go:679'});
+ {now:'askSetup：标题“交给 Automan”、说明、“在“设置 › 智能体”中选择模型”。',chat:'输入框的位置换成同样的设置卡片。',src:'apps/desktop/ui/ask.go:679'});
 sc('输入框','nokey','未添加 API 密钥',()=>base({thread:[{type:'empty'}],composer:{mode:'setup-key'}}),
- {now:'askSetup 的另一种：“在“设置 › 提供商”中添加 API 密钥”。',chat:'同上。',src:'ui/ask.go:679'});
+ {now:'askSetup 的另一种：“在“设置 › 提供商”中添加 API 密钥”。',chat:'同上。',src:'apps/desktop/ui/ask.go:679'});
 sc('输入框','allphones','全部手机',()=>base({sel:'all',thread:[{type:'rows'}],needs:[nApprovalPix()],composer:{mode:'new',picker:true}}),
- {now:'选中“全部手机”时，任务区每台手机一行（taskRow），输入框上方多一个“手机”选择。',chat:'对话区换成各手机最近对话的列表，点一行进入那台手机；输入框左下角是手机选择。',src:'ui/rightpanel.go:53,639 · ui/ask.go:276'});
+ {now:'选中“全部手机”时，任务区每台手机一行（taskRow），输入框上方多一个“手机”选择。',chat:'对话区换成各手机最近对话的列表，点一行进入那台手机；输入框左下角是手机选择。',src:'apps/desktop/ui/rightpanel.go:53,639 · apps/desktop/ui/ask.go:276'});
 sc('输入框','offline','手机离线',()=>base({offline:true,thread:[{type:'empty'}],composer:{mode:'blocked',why:'telan的iPhone 已离线'}}),
- {now:'phoneOffline 写在输入框下，“开始”和“询问屏幕”都不能点。',chat:'原因放在输入框上方，输入框变灰。',src:'ui/ask.go:223'});
+ {now:'phoneOffline 写在输入框下，“开始”和“询问屏幕”都不能点。',chat:'原因放在输入框上方，输入框变灰。',src:'apps/desktop/ui/ask.go:223'});
 sc('输入框','busy','被其他智能体占用',()=>base({title:'看看 Sam 有没有回消息',thread:[user('看看 Sam 有没有回消息',{ext:CC}),run({agent:CC,steps:[{t:'为“看看 Sam 有没有回消息”连接了 telan的iPhone'},{t:'打开了 微信'}],meta:'2 步 · 9 秒',elapsed:'9 秒'})],status:working('2 步 · 9 秒',CC),composer:BUSY(IPH)}),
- {now:'askBusy 写在输入框下；任务卡另画在下面。',chat:'外部智能体的任务也进对话，输入框写明为什么不能开始。',src:'ui/ask.go:223'});
+ {now:'askBusy 写在输入框下；任务卡另画在下面。',chat:'外部智能体的任务也进对话，输入框写明为什么不能开始。',src:'apps/desktop/ui/ask.go:223'});
 sc('输入框','askscreen','询问屏幕',()=>base({title:'这一页有哪些语言？',thread:[user('这一页有哪些语言？',{chip:'询问屏幕'}),run({status:'done',endTitle:'已完成',endTone:'ok',meta:'1 步 · 0.00 美元 · 6 秒',steps:[{t:'为“这一页有哪些语言？”连接了 telan的iPhone'}]}),reply({html:'<p>这是「语言与地区」页面。“首选语言”下依次是 <b>简体中文</b>（iPhone 语言）和 <b>English</b>，下面是“地区：中国大陆”。</p>',meta:'1 步 · 0.00 美元 · 6 秒'})],composer:{mode:'cont',screen:true}}),
- {now:'“询问屏幕”是“开始”旁边的按钮；输入框空着时发送“解释一下手机上显示的内容。”',chat:'变成输入框里的开关，打开后发送键写“询问”，提示语改成就屏幕提问；这条消息带“询问屏幕”标记。',src:'ui/ask.go:303'});
+ {now:'“询问屏幕”是“开始”旁边的按钮；输入框空着时发送“解释一下手机上显示的内容。”',chat:'变成输入框里的开关，打开后发送键写“询问”，提示语改成就屏幕提问；这条消息带“询问屏幕”标记。',src:'apps/desktop/ui/ask.go:303'});
 sc('输入框','starterr','无法开始',()=>base({thread:[{type:'empty'}],composer:{mode:'new',err:'无法开始：网络连接已断开'}}),
- {now:'askErrStart 红字写在输入框下。',chat:'红字放在输入框上方，输入的内容保留。',src:'ui/ask.go:232,322'});
+ {now:'askErrStart 红字写在输入框下。',chat:'红字放在输入框上方，输入的内容保留。',src:'apps/desktop/ui/ask.go:232,322'});
 
 sc('运行中','running','运行中（可试“开始”）',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({})],status:working(),composer:{mode:'steer'}}),
- {now:'askRunning 写“Automan 正在处理 · 停止”和用量；下面任务卡又写一遍（工作中 · 接管 · 停止 · 最近 8 步）。两处重复。',chat:'只留一处：对话里一行“Automan 工作中”，收起时显示最新一步，点开是完整步骤；接管和停止固定在输入框上方。试试“新对话”后输入任务点“开始”，能看到实时过程。',src:'ui/ask.go:327 · ui/rightpanel.go:462'});
+ {now:'askRunning 写“Automan 正在处理 · 停止”和用量；下面任务卡又写一遍（工作中 · 接管 · 停止 · 最近 8 步）。两处重复。',chat:'只留一处：对话里一行“Automan 工作中”，收起时显示最新一步，点开是完整步骤；接管和停止固定在输入框上方。试试“新对话”后输入任务点“开始”，能看到实时过程。',src:'apps/desktop/ui/ask.go:327 · apps/desktop/ui/rightpanel.go:462'});
 sc('运行中','steer','补充要求（待读消息）',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({}),user('顺便把地区改成美国',{pending:'next'}),user('这里改成英文为主',{pending:'next',quotes:['按“添加”的含义保留了简体中文作为 iPhone 主语言。']})],status:working(),composer:{mode:'steer'}}),
- {now:'askPending：灰块，下面“Automan 会在下一步读到 · 编辑 · 撤回”；读到后灰块消失，任务卡多一步“你说：“…””。',chat:'就是聊天气泡：没读到时是虚线框，带同样三个操作；读到后变成普通气泡，步骤里多一条“你说”。在输入框发一条试试。',src:'ui/ask.go:370,470'});
+ {now:'askPending：灰块，下面“Automan 会在下一步读到 · 编辑 · 撤回”；读到后灰块消失，任务卡多一步“你说：“…””。',chat:'就是聊天气泡：没读到时是虚线框，带同样三个操作；读到后变成普通气泡，步骤里多一条“你说”。在输入框发一条试试。',src:'apps/desktop/ui/ask.go:370,470'});
 sc('运行中','byagent','由 Claude Code 交给 Automan',()=>base({title:'整理今天的未读通知',thread:[user('整理今天的未读通知，列出需要回复的',{by:CC}),run({steps:[{t:'为“整理今天的未读通知”连接了 telan的iPhone'},{t:'下拉打开了通知中心'},{t:'Claude Code 说：“只看微信和邮件”',k:'you'}],meta:'3 步 · 0.00 美元 · 12 秒',elapsed:'12 秒'}),{type:'agentsay',who:CC,text:'只看微信和邮件'}],status:working('3 步 · 0.00 美元 · 12 秒'),composer:{mode:'steer'}}),
- {now:'askByAgent 一行“由 Claude Code 交给 Automan”；智能体插话是一步“Claude Code 说：“…””。',chat:'任务气泡带“由 Claude Code 交给 Automan”标记；智能体插话显示成左边的 Claude Code 气泡。',src:'ui/ask.go:340 · gwStepAgentSaid'});
+ {now:'askByAgent 一行“由 Claude Code 交给 Automan”；智能体插话是一步“Claude Code 说：“…””。',chat:'任务气泡带“由 Claude Code 交给 Automan”标记；智能体插话显示成左边的 Claude Code 气泡。',src:'apps/desktop/ui/ask.go:340 · gwStepAgentSaid'});
 sc('运行中','paused','由你操作（已暂停）',()=>base({title:'添加英文语言',paused:true,thread:[user('添加英文语言'),run({status:'paused',steps:[...S(4),{t:'你接管了手机',k:'you'},{t:'点按了“语言与地区”',sub:'未执行：你接管了手机'}],meta:'6 步 · 0.00 美元 · 41 秒',elapsed:'41 秒'})],status:waitStatus('6 步 · 41 秒','paused'),composer:{mode:'steer'}}),
- {now:'任务卡显示“已暂停 · 由你操作”，接管按钮消失；“交还”只在投屏上方的横条里。',chat:'状态条变成“已暂停 · 由你操作 · 交还 · 停止”；投屏横条不变。<span class="tag">面板里的“交还”为新增</span>',src:'ui/rightpanel.go:404 · ui/phone.go:470'});
+ {now:'任务卡显示“已暂停 · 由你操作”，接管按钮消失；“交还”只在投屏上方的横条里。',chat:'状态条变成“已暂停 · 由你操作 · 交还 · 停止”；投屏横条不变。<span class="tag">面板里的“交还”为新增</span>',src:'apps/desktop/ui/rightpanel.go:404 · apps/desktop/ui/phone.go:470'});
 sc('运行中','readonly','只读任务',()=>base({title:'看看 Sam 最近发了什么',thread:[user('看看 Sam 最近发了什么',{ext:CC}),run({agent:CC,open:true,readOnly:'task',mode:true,steps:[{t:'为“看看 Sam 最近发了什么”连接了 telan的iPhone，只读'},{t:'打开了 微信'},{t:'超出允许范围：点按“发送”'}],meta:'3 步 · 18 秒',elapsed:'18 秒'})],status:working('3 步 · 18 秒',CC),composer:BUSY(IPH)}),
- {now:'任务卡元信息带“只读”，下面是只读说明（任务只读 / 智能体只读 / 只读模式）。',chat:'说明放在展开后的步骤上方，文字不变。',src:'ui/rightpanel.go:385'});
+ {now:'任务卡元信息带“只读”，下面是只读说明（任务只读 / 智能体只读 / 只读模式）。',chat:'说明放在展开后的步骤上方，文字不变。',src:'apps/desktop/ui/rightpanel.go:385'});
 sc('运行中','devmode','开发者模式',()=>base({title:'添加英文语言',dev:true,thread:[user('添加英文语言'),run({open:true,devOn:true})],status:working(),composer:{mode:'steer'}}),
- {now:'开发者模式下，任务卡底部有“开发者模式已开启 · 显示技术细节”，打开后步骤换成工具调用。',chat:'同一个开关放在展开的步骤底部。',src:'ui/rightpanel.go:604'});
+ {now:'开发者模式下，任务卡底部有“开发者模式已开启 · 显示技术细节”，打开后步骤换成工具调用。',chat:'同一个开关放在展开的步骤底部。',src:'apps/desktop/ui/rightpanel.go:604'});
 sc('运行中','shots','步骤截图',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({open:true,shotOpen:3,steps:S(5),meta:'5 步 · 0.00 美元 · 31 秒',elapsed:'31 秒'})],status:working('5 步 · 0.00 美元 · 31 秒'),composer:{mode:'steer'}}),
- {now:'有截图的步骤，悬停时出现相机图标，点一下在下方展开截图。',chat:'相同。另外“前面还有 N 个步骤”可以点开。<span class="tag">点开为新增</span>',src:'ui/rightpanel.go:525'});
+ {now:'有截图的步骤，悬停时出现相机图标，点一下在下方展开截图。',chat:'相同。另外“前面还有 N 个步骤”可以点开。<span class="tag">点开为新增</span>',src:'apps/desktop/ui/rightpanel.go:525'});
 sc('运行中','job','批量任务的一行',()=>base({title:'给 王总 回复',thread:[user('给 王总 回复：报价单已发到邮箱',{job:'“客户回访”的第 3 行'}),run({steps:[{t:'为“给 王总 回复”连接了 telan的iPhone'},{t:'打开了 微信'}],meta:'2 步 · 0.00 美元 · 8 秒',elapsed:'8 秒'})],status:working('2 步 · 0.00 美元 · 8 秒'),composer:{mode:'steer'}}),
- {now:'askJobRow 链接““客户回访”的第 3 行”，点开任务页；这类任务结束后不能继续，也没有“关闭”。',chat:'链接成为气泡上的标记；结束后输入框只能开新对话。',src:'ui/ask.go:353'});
+ {now:'askJobRow 链接““客户回访”的第 3 行”，点开任务页；这类任务结束后不能继续，也没有“关闭”。',chat:'链接成为气泡上的标记；结束后输入框只能开新对话。',src:'apps/desktop/ui/ask.go:353'});
 
 sc('待你处理','approval','审批 · 当前手机',()=>base({title:'把 iPhone 改成英文',target:true,thread:[user('把 iPhone 改成英文'),run({status:'waiting',steps:[...S(5),{t:'等你确认：更改“iPhone 语言”',k:'wait'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nApprovalIph()],status:waitStatus('6 步 · 52 秒'),composer:{mode:'steer'}}),
- {now:'“待你处理”卡片在面板最上方。审批的是当前手机时不带截图，目标画在中间的投屏上。',chat:'卡片固定在输入框上方，不随对话滚走；对话里只留一步“等你确认：…”。点“允许”看处理之后的样子。',src:'ui/rightpanel.go:107,325'});
+ {now:'“待你处理”卡片在面板最上方。审批的是当前手机时不带截图，目标画在中间的投屏上。',chat:'卡片固定在输入框上方，不随对话滚走；对话里只留一步“等你确认：…”。点“允许”看处理之后的样子。',src:'apps/desktop/ui/rightpanel.go:107,325'});
 sc('待你处理','approval-other','审批 · 其他手机（截图、更多选项）',()=>{const s=base({title:'添加英文语言',others:[OTHER_PIX],thread:[user('添加英文语言'),run({})],needs:[nApprovalPix()],status:working(),composer:{mode:'steer'}});s.openMenu='n1';return s},
- {now:'其他手机的审批带截图（整屏 + 放大的目标），点击看大图。“更多选项”菜单：在此任务中允许 / 始终允许… / 接管 / 拒绝并附上备注。',chat:'卡片和菜单不变，固定在输入框上方；眉题写明是哪台手机。',src:'ui/rightpanel.go:161,350 · ui/approvalshot.go:253'});
+ {now:'其他手机的审批带截图（整屏 + 放大的目标），点击看大图。“更多选项”菜单：在此任务中允许 / 始终允许… / 接管 / 拒绝并附上备注。',chat:'卡片和菜单不变，固定在输入框上方；眉题写明是哪台手机。',src:'apps/desktop/ui/rightpanel.go:161,350 · apps/desktop/ui/approvalshot.go:253'});
 sc('待你处理','deny-note','拒绝并附上备注',()=>base({title:'添加英文语言',others:[OTHER_PIX],thread:[user('添加英文语言'),run({})],needs:[nApprovalPix({noting:true})],status:working(),composer:{mode:'steer'}}),
- {now:'备注框“给 Claude Code 的备注”，提示文字“为什么不行，或者改做什么”，用“拒绝”提交。',chat:'相同。',src:'ui/rightpanel.go:330'});
+ {now:'备注框“给 Claude Code 的备注”，提示文字“为什么不行，或者改做什么”，用“拒绝”提交。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:330'});
 sc('待你处理','question','智能体提问',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'waiting',steps:[...S(8),{t:'询问你：要把 English 设为主语言吗？',k:'wait'}],meta:'9 步 · 0.00 美元 · 1 分 06 秒',elapsed:'1 分 06 秒'})],needs:[nApprovalIph({title:'要把 English 设为主语言吗？',detail:'Automan · 添加英文语言',allowTask:false,always:null,rule:'提出的请求',action:'要把 English 设为主语言吗？'})],status:waitStatus('9 步 · 1 分 06 秒'),composer:{mode:'steer'}}),
- {now:'phone_request_approval：标题是智能体的原话，“更多选项”只有“接管”和“拒绝并附上备注”。',chat:'相同。回答后步骤显示“你同意了：…”。',src:'ui/rightpanel.go:350'});
+ {now:'phone_request_approval：标题是智能体的原话，“更多选项”只有“接管”和“拒绝并附上备注”。',chat:'相同。回答后步骤显示“你同意了：…”。',src:'apps/desktop/ui/rightpanel.go:350'});
 sc('待你处理','unblock','解除屏蔽',()=>base({title:'查这个月信用卡账单',thread:[user('查一下这个月信用卡账单'),run({status:'waiting',steps:[{t:'为“查一下这个月信用卡账单”连接了 telan的iPhone'},{t:'等你确认：打开 招商银行',k:'wait'}],meta:'2 步 · 0.00 美元 · 7 秒',elapsed:'7 秒'})],needs:[{id:'n4',kind:'unblock',phone:IPH,app:'招商银行',agent:'Automan',title:'打开 招商银行？',detail:'Automan · 查一下这个月信用卡账单',rule:'金融应用'}],status:waitStatus('2 步 · 7 秒'),composer:{mode:'steer'}}),
- {now:'needsUnblockHow 长说明，加“拒绝 / 在此任务中允许”，没有“更多选项”。',chat:'相同。',src:'ui/rightpanel.go:309'});
+ {now:'needsUnblockHow 长说明，加“拒绝 / 在此任务中允许”，没有“更多选项”。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:309'});
 sc('待你处理','newagent','首次连接（选择权限）',()=>base({thread:[{type:'empty'}],needs:[{id:'n5',kind:'newagent',agent:CC,task:'重新订上周的午饭',at:'03:58',scope:'apps',apps:{Dinely:true,'美团':false,'微信':false,'招商银行':'blocked','Chatter':'missing'}}]}),
- {now:'眉题“首次连接”，权限 4 选 1 并附说明；选“仅限我选择的应用”时出现应用勾选；一个应用都没选时“批准”不能点。',chat:'相同，固定在输入框上方。这类请求不属于任何对话。',src:'ui/rightpanel.go:272 · ui/agentapps.go:244'});
+ {now:'眉题“首次连接”，权限 4 选 1 并附说明；选“仅限我选择的应用”时出现应用勾选；一个应用都没选时“批准”不能点。',chat:'相同，固定在输入框上方。这类请求不属于任何对话。',src:'apps/desktop/ui/rightpanel.go:272 · apps/desktop/ui/agentapps.go:244'});
 sc('待你处理','handoff','交还手机 · 默认',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'waiting',steps:[...S(4),{t:'请你接管：请登录 Apple 账户，以便我下载英文键盘。',k:'wait'}],meta:'5 步 · 0.00 美元 · 35 秒',elapsed:'35 秒'})],needs:[nHandoff('e')],status:waitStatus('5 步 · 35 秒'),composer:{mode:'steer'}}),
- {now:'needsHandoffHowTo，按钮“接管 / 完成”，链接“添加备注 · 拒绝”。',chat:'相同。点“完成”后对话里记一行“已交还 · 接下来由 Automan 继续。”',src:'ui/rightpanel.go:194'});
+ {now:'needsHandoffHowTo，按钮“接管 / 完成”，链接“添加备注 · 拒绝”。',chat:'相同。点“完成”后对话里记一行“已交还 · 接下来由 Automan 继续。”',src:'apps/desktop/ui/rightpanel.go:194'});
 sc('待你处理','handoff-control','交还手机 · 由你操作',()=>base({title:'添加英文语言',paused:true,thread:[user('添加英文语言'),run({status:'paused',steps:[...S(4),{t:'请你接管：请登录 Apple 账户，以便我下载英文键盘。',k:'you'},{t:'你接管了手机',k:'you'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nHandoff('b')],status:waitStatus('6 步 · 52 秒','paused'),composer:{mode:'steer'}}),
- {now:'needsHandoffInControl：“现在由你操作。点按“完成”即可将手机交还给 Automan。”',chat:'相同。',src:'ui/rightpanel.go:194'});
+ {now:'needsHandoffInControl：“现在由你操作。点按“完成”即可将手机交还给 Automan。”',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:194'});
 sc('待你处理','handoff-locked','交还手机 · 已锁定（可在这里解锁）',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:[S(1)[0],{t:'请你接管：请解锁手机，以便我为手机添加英文语言。',k:'wait'}],meta:'2 步 · 0.00 美元 · 6 秒',elapsed:'6 秒'})],needs:[nHandoff('c',{title:'请解锁手机，以便我为手机添加英文语言。'})],status:waitStatus('2 步 · 6 秒','locked'),composer:{mode:'steer'}}),
- {now:'卡片里先是“使用 Touch ID 解锁”，再是 needsHandoffLockedHere。',chat:'相同。',src:'ui/rightpanel.go:194 · ui/unlock.go:209'});
+ {now:'卡片里先是“使用 Touch ID 解锁”，再是 needsHandoffLockedHere。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:194 · apps/desktop/ui/unlock.go:209'});
 sc('待你处理','handoff-nopin','交还手机 · 已锁定（未保存 PIN）',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:[S(1)[0],{t:'请你接管：请解锁手机，以便我为手机添加英文语言。',k:'wait'}],meta:'2 步 · 0.00 美元 · 6 秒',elapsed:'6 秒'})],needs:[nHandoff('d',{title:'请解锁手机，以便我为手机添加英文语言。',pinOpen:true})],status:waitStatus('2 步 · 6 秒','locked'),composer:{mode:'steer'}}),
- {now:'needsHandoffLocked，加保存 PIN 码的表单。',chat:'相同。',src:'ui/rightpanel.go:194 · ui/unlock.go:261'});
+ {now:'needsHandoffLocked，加保存 PIN 码的表单。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:194 · apps/desktop/ui/unlock.go:261'});
 sc('待你处理','handoff-setup','交还手机 · 等手机设置',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'needsSetup',steps:[S(1)[0],{t:'请你接管：请在手机上输入锁屏密码',k:'wait'}],meta:'2 步 · 0.00 美元 · 9 秒',elapsed:'9 秒'})],needs:[nHandoff('a',{title:'请在手机上输入锁屏密码'})],status:waitStatus('2 步 · 9 秒','needsSetup'),composer:{mode:'steer'}}),
- {now:'needsHandoffSetup：“请按上面的说明操作。手机准备好后，Automan 会自动继续。”',chat:'相同。',src:'ui/rightpanel.go:194'});
+ {now:'needsHandoffSetup：“请按上面的说明操作。手机准备好后，Automan 会自动继续。”',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:194'});
 sc('待你处理','unlock','解锁',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:S(1),meta:'1 步 · 0.00 美元 · 4 秒',elapsed:'4 秒'})],needs:[{id:'n6',kind:'unlock',v:'can',phone:IPH,agent:'Automan',title:'解锁 telan的iPhone',detail:'Automan 正在等手机解锁 · 添加英文语言'}],status:waitStatus('1 步 · 4 秒','locked'),composer:{mode:'steer'}}),
- {now:'“使用 Touch ID 解锁”、“或在手机上解锁”和 PIN 码保存在哪里的说明。',chat:'相同。点一下后对话里多一步“已从电脑解锁”。',src:'ui/unlock.go:209'});
+ {now:'“使用 Touch ID 解锁”、“或在手机上解锁”和 PIN 码保存在哪里的说明。',chat:'相同。点一下后对话里多一步“已从电脑解锁”。',src:'apps/desktop/ui/unlock.go:209'});
 sc('待你处理','unlock-wrong','解锁 · PIN 被拒',()=>base({title:'添加英文语言',locked:true,thread:[user('添加英文语言'),run({status:'locked',steps:S(1),meta:'1 步 · 0.00 美元 · 4 秒',elapsed:'4 秒'})],needs:[{id:'n6',kind:'unlock',v:'wrong',phone:IPH,agent:'Automan',title:'解锁 telan的iPhone',detail:'Automan 正在等手机解锁 · 添加英文语言'}],status:waitStatus('1 步 · 4 秒','locked'),composer:{mode:'steer'}}),
- {now:'unlockOnPhoneWrongPIN，加“再试一次”。',chat:'相同。',src:'ui/unlock.go:237'});
+ {now:'unlockOnPhoneWrongPIN，加“再试一次”。',chat:'相同。',src:'apps/desktop/ui/unlock.go:237'});
 sc('待你处理','setup-passcode','手机设置 · 输入锁屏密码',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'needsSetup',steps:S(1),meta:'1 步 · 0.00 美元 · 3 秒',elapsed:'3 秒'})],needs:[{id:'n7',kind:'setup',v:'passcode',phone:IPH,title:'在 telan的iPhone 上输入锁屏密码',detail:'iPhone 上的 Automan 控制手机之前，iOS 会在手机上要求输入锁屏密码，过一会儿就不再询问。Automan 正在等待 · 添加英文语言'}],status:waitStatus('1 步 · 3 秒','needsSetup'),composer:{mode:'steer'}}),
- {now:'只有标题和说明，没有按钮；手机准备好后卡片自己消失。',chat:'相同。',src:'ui/rightpanel.go:132'});
+ {now:'只有标题和说明，没有按钮；手机准备好后卡片自己消失。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:132'});
 sc('待你处理','setup-lost','手机设置 · 重启设备服务',()=>base({title:'添加英文语言',others:[{phone:PIX,title:'重新订上周的午饭',word:'需要设置',dot:'amber'}],thread:[user('添加英文语言'),run({})],status:working(),needs:[{id:'n8',kind:'setup',v:'lost',phone:PIX,title:'为 Pixel 9 重启设备服务',detail:'这台电脑的设备服务在 Wi-Fi 上找不到这台手机了，只有在电脑前的人才能重启它。Claude Code 正在等待 · 重新订上周的午饭'}],composer:{mode:'steer'}}),
- {now:'卡片属于其他手机时有“重启设备服务…”按钮，点了弹出确认框。',chat:'相同。',src:'ui/rightpanel.go:132 · ui/wifi.go:430'});
+ {now:'卡片属于其他手机时有“重启设备服务…”按钮，点了弹出确认框。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:132 · apps/desktop/ui/wifi.go:430'});
 sc('待你处理','multi','多件待处理',()=>base({title:'把 iPhone 改成英文',target:true,others:[OTHER_PIX],thread:[user('把 iPhone 改成英文'),run({status:'waiting',steps:[...S(5),{t:'等你确认：更改“iPhone 语言”',k:'wait'}],meta:'6 步 · 0.00 美元 · 52 秒',elapsed:'52 秒'})],needs:[nApprovalIph(),nApprovalPix(),{id:'n5',kind:'newagent',agent:'Codex',task:'测试新手引导',at:'10:21',scope:'everything',apps:{}}],status:waitStatus('6 步 · 52 秒'),composer:{mode:'steer'}}),
- {now:'所有卡片从上往下排开，任务区被一路推下去。',chat:'只展开最前面一张，其余各收成一行，点一行换到前面；当前手机的排最前。卡片右上角的箭头可以全部收起。<span class="tag">收成一行为新增</span>',src:'ui/rightpanel.go:19'});
+ {now:'所有卡片从上往下排开，任务区被一路推下去。',chat:'只展开最前面一张，其余各收成一行，点一行换到前面；当前手机的排最前。卡片右上角的箭头可以全部收起。<span class="tag">收成一行为新增</span>',src:'apps/desktop/ui/rightpanel.go:19'});
 sc('待你处理','answered','处理之后',()=>base({title:'把 iPhone 改成英文',thread:[user('把 iPhone 改成英文'),run({steps:[...S(5),{t:'你允许了：更改“iPhone 语言”',k:'you'},{t:'点按了“更改为英语”'}],meta:'7 步 · 0.00 美元 · 1 分 01 秒',elapsed:'1 分 01 秒'}),{type:'answered',ok:true,title:'已允许一次',detail:'Automan 会先确认按钮仍在屏幕上，再点按它。'}],status:working('7 步 · 0.00 美元 · 1 分 01 秒'),composer:{mode:'steer'}}),
- {now:'主窗口里卡片直接消失；只有浮动审批面板会显示 2.5 秒“已允许一次”。',chat:'对话里留一行回执，文字沿用浮动面板的。<span class="tag">新增</span>',src:'ui/panel.go:369'});
+ {now:'主窗口里卡片直接消失；只有浮动审批面板会显示 2.5 秒“已允许一次”。',chat:'对话里留一行回执，文字沿用浮动面板的。<span class="tag">新增</span>',src:'apps/desktop/ui/panel.go:369'});
 
 sc('结束','done','已完成 · 回复 · 记忆',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply(),{type:'memory',items:[{text:'这台 iPhone 的主语言保持简体中文，英文只作为第二语言。',src:'从任务中学到'},{text:'在“设置”中找语言选项时先进“通用”。',src:'在设置中学到',state:'kept'},{text:'Apple 账户密码是 …',src:'来自你',bad:'记忆从不保存密码、验证码、卡号、账号、证件号、电话号码、邮箱或街道地址。'}]}],composer:{mode:'cont'}}),
- {now:'灰色结束块（✓ 已完成 · 关闭、回复、用量、记忆建议），下面一行“继续”输入，再下面又是一个新任务输入框：一共两个输入框。',chat:'回复就是 Automan 的一条消息；只留一个输入框，默认继续这个任务；“关闭”变成右上角的“新对话”。',src:'ui/ask.go:512 · ui/memory.go:55'});
+ {now:'灰色结束块（✓ 已完成 · 关闭、回复、用量、记忆建议），下面一行“继续”输入，再下面又是一个新任务输入框：一共两个输入框。',chat:'回复就是 Automan 的一条消息；只留一个输入框，默认继续这个任务；“关闭”变成右上角的“新对话”。',src:'apps/desktop/ui/ask.go:512 · apps/desktop/ui/memory.go:55'});
 sc('结束','quote','引用回复后继续',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply()],composer:{mode:'cont',quotes:['按“添加”的含义保留了简体中文作为 iPhone 主语言。']}}),
- {now:'在回复里选中文字，右键“引用”；引用出现在“继续”输入框上方，可以移除。',chat:'相同（右键，或选中后点引用图标），引用放进输入框。试试选中回复里的一段再右键。',src:'ui/ask.go:599,644'});
+ {now:'在回复里选中文字，右键“引用”；引用出现在“继续”输入框上方，可以移除。',chat:'相同（右键，或选中后点引用图标），引用放进输入框。试试选中回复里的一段再右键。',src:'apps/desktop/ui/ask.go:599,644'});
 sc('结束','unread','结束时有未读消息',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),doneRun(),reply(),user('顺便把地区改成美国',{pending:'unread'})],composer:{mode:'cont'}}),
- {now:'askUnread：“任务结束前 Automan 没读到这些消息。继续任务即可发送。”输入框空着也能点“继续”。',chat:'这句话写在气泡下；输入框空着也能直接点“继续”。',src:'ui/ask.go:530'});
+ {now:'askUnread：“任务结束前 Automan 没读到这些消息。继续任务即可发送。”输入框空着也能点“继续”。',chat:'这句话写在气泡下；输入框空着也能直接点“继续”。',src:'apps/desktop/ui/ask.go:530'});
 sc('结束','stopped','已停止',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'stopped',endTitle:'已停止',endTone:'gray',steps:[...S(4),{t:'你停止了任务',k:'you'}],meta:'5 步 · 0.00 美元 · 29 秒',elapsed:'29 秒'})],composer:{mode:'cont'}}),
- {now:'灰点“已停止”，不写原因。',chat:'对话里那一行变成“已停止”。',src:'ui/ask.go:728'});
+ {now:'灰点“已停止”，不写原因。',chat:'对话里那一行变成“已停止”。',src:'apps/desktop/ui/ask.go:728'});
 sc('结束','limit','达到上限',()=>base({title:'整理相册截图',thread:[user('把相册里所有截图移到“截图”相簿'),run({status:'stopped',endTitle:'已停止',endTone:'amber',reason:'已达到 100 步的上限。',steps:S(12),meta:'100 步 · 0.42 美元 · 11 分 30 秒',elapsed:'11 分 30 秒'})],composer:{mode:'cont'}}),
- {now:'“已停止”，加 askLimitSteps / Time / Cost / Tokens 之一。',chat:'原因写在任务行下面。',src:'ui/ask.go:728'});
+ {now:'“已停止”，加 askLimitSteps / Time / Cost / Tokens 之一。',chat:'原因写在任务行下面。',src:'apps/desktop/ui/ask.go:728'});
 sc('结束','refused','未能完成 · 模型拒绝',()=>base({thread:[user('帮我登录同事的微信看看聊天记录'),run({status:'failed',endTitle:'未能完成',endTone:'amber',reason:'模型拒绝了这个任务。',steps:S(1),meta:'1 步 · 0.00 美元 · 3 秒',elapsed:'3 秒'})],composer:{mode:'cont'}}),
- {now:'“未能完成”，加 askRefused。',chat:'相同。',src:'ui/ask.go:728'});
+ {now:'“未能完成”，加 askRefused。',chat:'相同。',src:'apps/desktop/ui/ask.go:728'});
 sc('结束','failed','未能完成 · 有失败说明',()=>base({title:'下载英文听写',thread:[user('下载英文听写'),run({status:'failed',endTitle:'未能完成',endTone:'amber',steps:S(6),meta:'6 步 · 0.00 美元 · 48 秒',elapsed:'48 秒'}),reply({html:'<p>没能完成：下载听写需要连接 Wi-Fi，手机现在只连了蜂窝网络。连上 Wi-Fi 后让我继续即可。</p>',meta:'6 步 · 0.00 美元 · 48 秒'})],composer:{mode:'cont'}}),
- {now:'“未能完成”，模型写的失败说明可以引用。',chat:'失败说明也是 Automan 的一条消息。',src:'ui/ask.go:566'});
+ {now:'“未能完成”，模型写的失败说明可以引用。',chat:'失败说明也是 Automan 的一条消息。',src:'apps/desktop/ui/ask.go:566'});
 sc('结束','badkey','未能开始 · 密钥无效',()=>base({thread:[user('添加英文语言'),run({status:'failed',endTitle:'未能开始',endTone:'amber',reason:'服务没有接受这个 API 密钥。请在“设置 › 智能体”中检查。',steps:[],meta:'0 步'})],composer:{mode:'newonly'}}),
- {now:'“未能开始”，加 askBadKey 或 askNoKey；不能继续。',chat:'原因写在任务行下；输入框只能开新对话。',src:'ui/ask.go:515,728'});
+ {now:'“未能开始”，加 askBadKey 或 askNoKey；不能继续。',chat:'原因写在任务行下；输入框只能开新对话。',src:'apps/desktop/ui/ask.go:515,728'});
 sc('结束','interrupted','已中断',()=>base({title:'添加英文语言',thread:[user('添加英文语言'),run({status:'stopped',endTitle:'已中断',endTone:'amber',steps:S(5),meta:'5 步 · 0.00 美元 · 33 秒',elapsed:'33 秒'})],composer:{mode:'cont'}}),
- {now:'Automan 中途退出，任务记为“已中断”。',chat:'相同。',src:'ui/ask.go:728'});
+ {now:'Automan 中途退出，任务记为“已中断”。',chat:'相同。',src:'apps/desktop/ui/ask.go:728'});
 sc('结束','cancelled','被智能体取消',()=>base({title:'整理今天的未读通知',thread:[user('整理今天的未读通知',{by:CC}),run({status:'stopped',endTitle:'已停止',endTone:'amber',reason:'Claude Code 取消了这个任务。',steps:S(3),meta:'3 步 · 0.00 美元 · 14 秒',elapsed:'14 秒'})],composer:{mode:'cont'}}),
- {now:'askCancelled。',chat:'相同。',src:'ui/ask.go:728'});
+ {now:'askCancelled。',chat:'相同。',src:'apps/desktop/ui/ask.go:728'});
 
 sc('外部智能体','ext-waiting','Claude Code · 等你处理',()=>base({sel:'pixel',title:'重新订上周的午饭',target:true,thread:[user('重新订上周的午饭',{ext:CC}),run({agent:CC,phone:PIX,status:'waiting',steps:P(6),meta:'6 步 · 47 秒',elapsed:'47 秒'})],needs:[nApprovalPix({shot:false})],status:waitStatus('6 步 · 47 秒','waiting',CC),composer:BUSY(PIX)}),
- {now:'外部智能体的任务只有一张任务卡，和输入框没关系。',chat:'它的任务作为一条“Claude Code 交给手机”的消息进对话，步骤和 Automan 自己的任务用同一个组件。',src:'ui/rightpanel.go:462'});
+ {now:'外部智能体的任务只有一张任务卡，和输入框没关系。',chat:'它的任务作为一条“Claude Code 交给手机”的消息进对话，步骤和 Automan 自己的任务用同一个组件。',src:'apps/desktop/ui/rightpanel.go:462'});
 sc('外部智能体','ext-denied','在你答复后结束',()=>base({sel:'pixel',title:'重新订上周的午饭',thread:[user('重新订上周的午饭',{ext:CC}),run({agent:CC,phone:PIX,status:'ended',steps:[...P(5),{t:'你拒绝了：付款：“提交订单 · ¥12.80”',sub:'你的备注：先不点，太贵了',k:'you'},{t:'结束：已取消'}],meta:'7 步 · 1 分 12 秒',elapsed:'1 分 12 秒'}),{type:'answered',ok:false,title:'已拒绝',detail:'没有点按任何内容。已告知 Claude Code 你拒绝了。你的备注：“先不点，太贵了”'}]}),
- {now:'tasksStatusEnded：“在你答复后结束”。',chat:'相同。',src:'ui/rightpanel.go:404'});
+ {now:'tasksStatusEnded：“在你答复后结束”。',chat:'相同。',src:'apps/desktop/ui/rightpanel.go:404'});
 sc('外部智能体','ext-failed','失败 · 各种步骤结果',()=>base({sel:'pixel',title:'给 Sam 转 200 元',thread:[user('给 Sam 转 200 元',{ext:CC}),run({agent:CC,phone:PIX,status:'failed',open:true,steps:[{t:'为“给 Sam 转 200 元”连接了 Pixel 9'},{t:'被“金融应用”规则拦下：打开 招商银行'},{t:'超出允许范围：打开 支付宝'},{t:'点按了“转账”',sub:'未执行：等待期间屏幕变了'},{t:'点按了“确定”',sub:'可能已执行'},{t:'点按了“付款”',sub:'已允许，但智能体没有回来执行'},{t:'打开了 微信',sub:'失败：手机正被其他任务占用'},{t:'点按了“Sam”',sub:'手机离线了'},{t:'结束：失败'}],meta:'9 步 · 2 分 30 秒',elapsed:'2 分 30 秒'})]}),
- {now:'红点“失败”；每步的副行有“未执行 / 可能已执行 / 失败：…”等；没有单独的失败图标。',chat:'相同，副行文字不变。',src:'ui/extras.go:326'});
+ {now:'红点“失败”；每步的副行有“未执行 / 可能已执行 / 失败：…”等；没有单独的失败图标。',chat:'相同，副行文字不变。',src:'apps/desktop/ui/extras.go:326'});
 sc('外部智能体','others','其他手机的任务',()=>base({title:'添加英文语言',others:[OTHER_PIX,{phone:'Galaxy S25',title:'测试新手引导',word:'第 7 步',dot:'live'}],othersOpen:true,thread:[user('添加英文语言'),run({})],status:working(),composer:{mode:'steer'}}),
- {now:'其他手机正在运行的任务在任务卡下面各占一行，点一行切到那台手机。',chat:'收进标题栏下方的一条“另外 2 台手机有任务”，展开后是同样的行。',src:'ui/rightpanel.go:639'});
+ {now:'其他手机正在运行的任务在任务卡下面各占一行，点一行切到那台手机。',chat:'收进标题栏下方的一条“另外 2 台手机有任务”，展开后是同样的行。',src:'apps/desktop/ui/rightpanel.go:639'});
 
 sc('手机提示','locked','已锁定卡',()=>base({locked:true,lockCard:'can',thread:[{type:'empty'}]}),
- {now:'没有待处理的事时，锁屏的手机显示一张中性卡片：可以从这里解锁。',chat:'放在输入框上方，和“待你处理”同一个位置，用中性色。',src:'ui/unlock.go:386'});
+ {now:'没有待处理的事时，锁屏的手机显示一张中性卡片：可以从这里解锁。',chat:'放在输入框上方，和“待你处理”同一个位置，用中性色。',src:'apps/desktop/ui/unlock.go:386'});
 sc('手机提示','locked-nopin','已锁定卡 · 保存 PIN',()=>base({locked:true,lockCard:'nopin',thread:[{type:'empty'}]}),
- {now:'unlockPitchMac，加“保存 PIN 码…”和“以后再说”。',chat:'相同。',src:'ui/unlock.go:386'});
+ {now:'unlockPitchMac，加“保存 PIN 码…”和“以后再说”。',chat:'相同。',src:'apps/desktop/ui/unlock.go:386'});
 for(const [k,n] of [['install','安装'],['update','更新'],['off','开启'],['manual','手动开启'],['installing','安装中']])
  sc('手机提示','comp-'+k,'手机上的 Automan · '+n,()=>base({sel:'pixel',thread:[{type:'notice',kind:'companion',v:k},{type:'empty'}]}),
-  {now:'companionCard 的各个状态：标题、说明、按钮、按手机厂商给的提示。',chat:'作为系统提示卡放在对话顶部，可以“以后再说”。',src:'ui/companion.go:337'});
+  {now:'companionCard 的各个状态：标题、说明、按钮、按手机厂商给的提示。',chat:'作为系统提示卡放在对话顶部，可以“以后再说”。',src:'apps/desktop/ui/companion.go:337'});
 sc('手机提示','phonetasks','手机上的 Automan 也能自己做任务',()=>base({thread:[{type:'notice',kind:'phonetasks'},{type:'empty'}]}),
- {now:'phoneTasksCard，有“如何设置 · 知道了”；iPhone 还有安装按钮。',chat:'作为系统提示卡放在对话顶部。',src:'ui/phonetasks.go:92'});
+ {now:'phoneTasksCard，有“如何设置 · 知道了”；iPhone 还有安装按钮。',chat:'作为系统提示卡放在对话顶部。',src:'apps/desktop/ui/phonetasks.go:92'});
 
 sc('定时','sched-list','定时任务列表',()=>{const s=base({thread:[{type:'empty'}]});s.sheet='sched';return s},
- {now:'面板最下方的“定时任务”一节：每行有标记、任务、下次时间、上次结果，最后是“新建定时任务…”。',chat:'收进标题栏的日历按钮（带数量），打开是同样的列表。',src:'ui/schedules.go:301'});
+ {now:'面板最下方的“定时任务”一节：每行有标记、任务、下次时间、上次结果，最后是“新建定时任务…”。',chat:'收进标题栏的日历按钮（带数量），打开是同样的列表。',src:'apps/desktop/ui/schedules.go:301'});
 sc('定时','sched-new','新建定时任务',()=>{const s=base({thread:[{type:'empty'}]});s.modal={type:'sched',edit:false,repeat:'每天'};return s},
- {now:'schedDialog，字段有：任务、手机、重复、时间、条件、通知频率、时区、接下来的运行时间。',chat:'对话框不变；从输入框的时钟按钮打开，带上已经输入的内容。',src:'ui/schedules.go:501'});
+ {now:'schedDialog，字段有：任务、手机、重复、时间、条件、通知频率、时区、接下来的运行时间。',chat:'对话框不变；从输入框的时钟按钮打开，带上已经输入的内容。',src:'apps/desktop/ui/schedules.go:501'});
 sc('定时','sched-edit','编辑定时任务（最近的运行）',()=>{const s=base({thread:[{type:'empty'}]});s.modal={type:'sched',edit:true,repeat:'每周指定几天'};return s},
- {now:'已有的定时任务多了“最近的运行”，以及“删除 / 恢复 / 立即运行”。',chat:'不变。',src:'ui/schedules.go:501'});
+ {now:'已有的定时任务多了“最近的运行”，以及“删除 / 恢复 / 立即运行”。',chat:'不变。',src:'apps/desktop/ui/schedules.go:501'});
 sc('定时','sched-run','定时任务在对话里',()=>base({title:'看看明天会不会下雨',thread:[{type:'day',text:'今天 08:00'},user('看看明天会不会下雨，会下雨就提醒我带伞',{chip:'定时任务'}),run({status:'done',endTitle:'已完成',endTone:'ok',steps:[{t:'为“看看明天会不会下雨”连接了 telan的iPhone'},{t:'打开了 天气'}],meta:'2 步 · 0.00 美元 · 12 秒',elapsed:'12 秒'}),reply({html:'<p>明天多云转小雨，下午 3 点后降雨概率 70%。条件成立，已经通知你。</p>',meta:'2 步 · 0.00 美元 · 12 秒 · 条件成立'})],composer:{mode:'cont'}}),
- {now:'定时任务的运行结果只在定时任务那一行显示一句，另外发一条系统通知。',chat:'每次运行像一次普通任务进对话，带“定时任务”标记，可以接着追问。<span class="tag">新增</span>',src:'ui/schedules.go:221,264'});
+ {now:'定时任务的运行结果只在定时任务那一行显示一句，另外发一条系统通知。',chat:'每次运行像一次普通任务进对话，带“定时任务”标记，可以接着追问。<span class="tag">新增</span>',src:'apps/desktop/ui/schedules.go:221,264'});
 
 /* ---------- render ---------- */
 const STATUS={working:['工作中','live'],waiting:['等你处理','amber'],locked:['已锁定','amber'],needsSetup:['手机需要设置','amber'],paused:['已暂停 · 由你操作',''],done:['已完成','ok'],ended:['在你答复后结束',''],stopped:['已停止',''],failed:['失败','red']};

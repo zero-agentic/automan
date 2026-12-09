@@ -6,13 +6,13 @@ Read [docs/WORKING.md](docs/WORKING.md) before you change anything: who owns whi
 
 ## README
 
-The README comes in English, [README.md](README.md), and in Simplified Chinese, [README.zh-CN.md](README.zh-CN.md), which follows it section by section (building from source is only summed up there). Change both in the same commit. Write the Chinese with the app's own names for menus and buttons (`cmd/automan/locales/zh-Hans.json`), and give a new picture with words in it a Chinese copy next to the English one (`assets/readme/*-zh.*`).
+The README comes in English, [README.md](README.md), and in Simplified Chinese, [README.zh-CN.md](README.zh-CN.md), which follows it section by section (building from source is only summed up there). Change both in the same commit. Write the Chinese with the app's own names for menus and buttons (`apps/desktop/cmd/automan/locales/zh-Hans.json`), and give a new picture with words in it a Chinese copy next to the English one (`assets/readme/*-zh.*`).
 
-[README.ja.md](README.ja.md) is a community translation into Japanese. It may lag behind the English, and a commit that changes the README need not change it.
+[docs/readme/README.ja.md](docs/readme/README.ja.md) is a community translation into Japanese. It may lag behind the English, and a commit that changes the README need not change it.
 
 ## The app's languages
 
-The app speaks English, Simplified Chinese and Japanese. Every message it shows lives in `cmd/automan/locales`: add or change the English in `en.json` (with its `@key` description) and, in the same commit, the Chinese in `zh-Hans.json` and the Japanese in `ja.json`; when the English of a message changes, recheck both translations. Then run `go tool mygo generate cmd/automan`; `go test ./cmd/automan/locales` fails when a catalog lacks a message, and `go tool mygo i18n check cmd/automan` lists what is missing. Write the Japanese with the terms `ja.json` already uses (スマホ, パソコン, 「設定 › スマホ」) and with the names Apple and Android give their settings in Japanese. [docs/notes/client.md](docs/notes/client.md) ("i18n") has the details. Release notes stay English and Chinese only (below): Automan in Japanese shows the English ones.
+The app speaks English, Simplified Chinese and Japanese. Every message it shows lives in `apps/desktop/cmd/automan/locales`: add or change the English in `en.json` (with its `@key` description) and, in the same commit, the Chinese in `zh-Hans.json` and the Japanese in `ja.json`; when the English of a message changes, recheck both translations. Then run `go tool mygo generate apps/desktop/cmd/automan`; `go test ./apps/desktop/cmd/automan/locales` fails when a catalog lacks a message, and `go tool mygo i18n check apps/desktop/cmd/automan` lists what is missing. Write the Japanese with the terms `ja.json` already uses (スマホ, パソコン, 「設定 › スマホ」) and with the names Apple and Android give their settings in Japanese. [docs/notes/client.md](docs/notes/client.md) ("i18n") has the details. Release notes stay English and Chinese only (below): Automan in Japanese shows the English ones.
 
 ## Releases
 
@@ -27,7 +27,7 @@ Whoever pushes to `main` decides whether the push is a release:
 To release:
 
 1. Write the notes in [CHANGELOG.md](CHANGELOG.md) under the `## Unreleased` heading at its top (add the heading when it is not there; notes of earlier pushes may already wait under it). Write short bullets in English for the people who use Automan: what changed for them, not how. "Unlocking a phone from the computer now works when it asks for a fingerprint first", not "fix(android): handle the fingerprint prompt".
-2. Write the same bullets in Simplified Chinese under `## Unreleased` at the top of [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md), one for each English bullet and in the same order: Automan in Chinese shows these in What's new and on the update card. Write natural Chinese for users, with the app's own names for menus and buttons from `cmd/automan/locales/zh-Hans.json` in 「」 ("「设置 › 手机」"), and a space between Chinese and Latin letters or digits, as [README.zh-CN.md](README.zh-CN.md) does. Commit both files with the change.
+2. Write the same bullets in Simplified Chinese under `## Unreleased` at the top of [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md), one for each English bullet and in the same order: Automan in Chinese shows these in What's new and on the update card. Write natural Chinese for users, with the app's own names for menus and buttons from `apps/desktop/cmd/automan/locales/zh-Hans.json` in 「」 ("「设置 › 手机」"), and a space between Chinese and Latin letters or digits, as [README.zh-CN.md](README.zh-CN.md) does. Commit both files with the change.
 3. On an up-to-date `main` with nothing else to commit, run
 
    ```sh

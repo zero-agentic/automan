@@ -18,7 +18,7 @@ import (
 )
 
 // DevVersion is the version of builds made without a release version, such
-// as `go run ./cmd/automan`. They never update themselves.
+// as `go run ./apps/desktop/cmd/automan`. They never update themselves.
 const DevVersion = "0.0.0-dev"
 
 // Parse reads a version: integers separated by dots, such as 2026.1107.1 or

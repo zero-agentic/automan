@@ -46,7 +46,7 @@ func (op Op) AppChange() bool {
 	return op == OpInstall || op == OpUninstall || op == OpClear || op == OpStop
 }
 
-// automanScreens are the packages of Automan's Android app (android/companion,
+// automanScreens are the packages of Automan's Android app (apps/android/companion,
 // docs/notes/android-app.md), the released app and the development build.
 // Besides serving Automan on a computer it runs tasks on the phone itself,
 // and its screens and controls hold the person's approvals, Stop and rules.
@@ -55,7 +55,7 @@ func (op Op) AppChange() bool {
 // never press them.
 var automanScreens = []string{"app.automan.companion", "app.automan.companion.dev"}
 
-// IPhoneApp begins the bundle ids of Automan's iPhone app (ios/), whose
+// IPhoneApp begins the bundle ids of Automan's iPhone app (apps/ios/), whose
 // screen holds the person's approvals and Stop as the Android app's do and
 // is blocked the same way (IsAutomanScreen). Its extensions' ids begin with it
 // too, and so do the ids SideStore and AltStore give it (<id>.<their team>).

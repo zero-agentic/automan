@@ -1051,7 +1051,7 @@ func (d *Device) Tap(ctx context.Context, p screen.Point, opt driver.TapOptions)
 // while still moving carried the Settings list past a whole screen (GitHub
 // issue #148), while one that stops first moves the content only as far as
 // the finger went. The mirror's wheel rests 120 ms for the same reason
-// (ui/mirrorwheel.go).
+// (apps/desktop/ui/mirrorwheel.go).
 const swipeRest = 150 * time.Millisecond
 
 // Swipe implements driver.Device. The finger eases in and out along the

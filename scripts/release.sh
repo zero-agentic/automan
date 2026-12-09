@@ -77,7 +77,7 @@ build_release() {
 	# The iPhone app kit, packed before the apps, which carry its SHA-256
 	# (as the release workflow's macOS job does).
 	kit=$out/automan-iphone-$version.tar.gz
-	if "$work/src/ios/build.sh" kit "$kit" "$version"; then
+	if "$work/src/apps/ios/build.sh" kit "$kit" "$version"; then
 		export IPHONE_KIT="$kit"
 	else
 		[ "${STRICT:-0}" = 0 ] || die "could not pack the iPhone app kit (needs Xcode and xcodegen)"

@@ -2,11 +2,11 @@ name: Windows update
 
 # Checks on GitHub's Windows runner that an installed Automan updates itself
 # (docs/notes/updates.md): it builds three e2e versions of Automan with their
-# NSIS installers, and cmd/automan's TestWindowsUpdate installs the oldest
-# quietly, lets it update itself to the next from a local feed, and has the
-# helper roll back the newest, which exits as it starts. Everything stays on
-# the runner: nothing is published, and the job reads neither the releases
-# nor latest.json.
+# NSIS installers, and apps/desktop/cmd/automan's TestWindowsUpdate installs
+# the oldest quietly, lets it update itself to the next from a local feed,
+# and has the helper roll back the newest, which exits as it starts.
+# Everything stays on the runner: nothing is published, and the job reads
+# neither the releases nor latest.json.
 #
 # It takes some ten minutes, so it runs only when the update code, the
 # Windows packaging or this workflow changes: on main, on pull requests and
@@ -16,20 +16,20 @@ on:
     branches: [main, "claude/update-*"]
     paths:
       - internal/update/**
-      - ui/update.go
-      - cmd/automan/main.go
-      - cmd/automan/update*.go
-      - cmd/automan/mygo.json
+      - apps/desktop/ui/update.go
+      - apps/desktop/cmd/automan/main.go
+      - apps/desktop/cmd/automan/update*.go
+      - apps/desktop/cmd/automan/mygo.json
       - go.mod
       - go.sum
       - .github/workflows/update-windows.yml
   pull_request:
     paths:
       - internal/update/**
-      - ui/update.go
-      - cmd/automan/main.go
-      - cmd/automan/update*.go
-      - cmd/automan/mygo.json
+      - apps/desktop/ui/update.go
+      - apps/desktop/cmd/automan/main.go
+      - apps/desktop/cmd/automan/update*.go
+      - apps/desktop/cmd/automan/mygo.json
       - go.mod
       - go.sum
       - .github/workflows/update-windows.yml
@@ -67,14 +67,14 @@ jobs:
           for v in 0.1.1 0.1.2 0.1.3; do
             go run ./scripts/release stamp "$v"
             MYGO_INSPECTOR=1 GOFLAGS=-tags=e2e MYGO_LDFLAGS="-X main.version=$v" \
-              go tool mygo build -platform windows/amd64 -o "$tmp/build-$v" cmd/automan
+              go tool mygo build -platform windows/amd64 -o "$tmp/build-$v" apps/desktop/cmd/automan
             cp "$tmp/build-$v/windows-amd64/automan-setup-$v-amd64.exe" "$tmp/setups/"
           done
-          git checkout -- cmd/automan/mygo.json
+          git checkout -- apps/desktop/cmd/automan/mygo.json
           ls -l "$tmp/setups"
 
       - name: Install, update, roll back
         shell: bash
         run: |
           tmp=${RUNNER_TEMP//\\//}
-          AUTOMAN_E2E_SETUPS="$tmp/setups" go test -tags e2e -count=1 -run TestWindowsUpdate -v -timeout 30m ./cmd/automan/
+          AUTOMAN_E2E_SETUPS="$tmp/setups" go test -tags e2e -count=1 -run TestWindowsUpdate -v -timeout 30m ./apps/desktop/cmd/automan/

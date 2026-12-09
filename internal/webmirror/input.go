@@ -231,7 +231,7 @@ func (s *Server) releasePress(device string, ss *session) {
 // toPicture maps a point the page gives, x and y from 0 to 1 across the
 // upright picture, to the stream picture's pixels (w×h, before the turn),
 // where the gateway takes touches (driver.Toucher), as the window mirror
-// does (ui/mirror.go: toDevice, then toPicture).
+// does (apps/desktop/ui/mirror.go: toDevice, then toPicture).
 func toPicture(x, y float64, w, h, turn int) screen.Point {
 	turn &= 3
 	uw, uh := w, h
@@ -246,7 +246,7 @@ func toPicture(x, y float64, w, h, turn int) screen.Point {
 }
 
 // turnPoint returns where the pixel at p of a w×h picture lands when the
-// picture turns q quarter turns clockwise (ui/mirror.go's).
+// picture turns q quarter turns clockwise (apps/desktop/ui/mirror.go's).
 func turnPoint(p screen.Point, w, h, q int) screen.Point {
 	switch q & 3 {
 	case 1:

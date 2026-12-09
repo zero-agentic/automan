@@ -2,7 +2,7 @@
 // automation socket, and saves a PNG of each visible window. CI runs it on
 // Linux under Xvfb against the e2e build:
 //
-//	go build -tags e2e -o build/e2e/automan ./cmd/automan
+//	go build -tags e2e -o build/e2e/automan ./apps/desktop/cmd/automan
 //	MYGO_AUTOMATION=$PWD/build/e2e/ui.sock build/e2e/automan --fake &
 //	go run ./scripts/uicapture -socket build/e2e/ui.sock -out build/e2e -expect "Pixel 9 (fake)"
 //

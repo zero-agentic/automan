@@ -183,7 +183,7 @@ func exemptedNote(res *Result, v policy.Verdict, p *prep) *Result {
 // without asking because the person always allows it in the app, so that
 // whoever reviews the task can tell a standing answer from one given then:
 // "Always allowed: “Payments” in Dinely". It names the rule exemptedNote
-// names; the client reads the line back by its pattern (ui/gwtext.go).
+// names; the client reads the line back by its pattern (apps/desktop/ui/gwtext.go).
 func exemptedLine(p *prep) string {
 	return fmt.Sprintf("Always allowed: “%s” in %s", p.exempted[0], exemptionApp(grantApp(p)))
 }

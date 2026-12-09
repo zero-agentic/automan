@@ -117,7 +117,7 @@ fi
 # macOS runs no binary on a system older than the minos of its
 # LC_BUILD_VERSION, whatever Info.plist says. The Go linker sets the
 # executable's (13.0 in Go 1.27), so LSMinimumSystemVersion
-# (macos.minimumSystemVersion in cmd/automan/mygo.json) must name the same
+# (macos.minimumSystemVersion in apps/desktop/cmd/automan/mygo.json) must name the same
 # version, and no library or helper may need a newer one.
 # scripts/release's TestMacOSMinimum checks the toolchain the same way.
 minos() {
@@ -130,7 +130,7 @@ min=$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$contents/Info
 exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$contents/Info.plist")
 v=$(minos "$contents/MacOS/$exe")
 if [ -z "$v" ] || [ "$(vnum "$v")" != "$(vnum "$min")" ]; then
-	echo "macapp: $exe needs macOS ${v:-?}, but Info.plist says $min (macos.minimumSystemVersion in cmd/automan/mygo.json)" >&2
+	echo "macapp: $exe needs macOS ${v:-?}, but Info.plist says $min (macos.minimumSystemVersion in apps/desktop/cmd/automan/mygo.json)" >&2
 	exit 1
 fi
 for f in "$frameworks"/*.dylib ${ADB:+"$helpers/adb"}; do

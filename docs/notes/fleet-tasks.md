@@ -27,9 +27,9 @@ One **task** that runs on many phones, in place of the former New task (goal), N
 | --- | --- |
 | Task / 任务 | `operator.Job` |
 | Row / 行 | `operator.SubTask` |
-| Phone wall / 手机墙 | All phones (`ui/view.go`), extended in `ui/wall.go` |
-| Send task / 发任务 | `ui/sendtask.go` |
-| Needs you / 待你处理 | `ui/needs.go` |
+| Phone wall / 手机墙 | All phones (`apps/desktop/ui/view.go`), extended in `apps/desktop/ui/wall.go` |
+| Send task / 发任务 | `apps/desktop/ui/sendtask.go` |
+| Needs you / 待你处理 | `apps/desktop/ui/needs.go` |
 | Group, Tag / 分组, 标签 | `history` tables, via the gateway API |
 | Template, Schedule / 模板, 定时 | `operator.Template`, `schedule.Schedule` |
 
@@ -305,17 +305,17 @@ CREATE TABLE IF NOT EXISTS device_tags (
 
 | Screen | Code | Content |
 | --- | --- | --- |
-| Phone wall | `ui/view.go`, `ui/wall.go` | • Thumbnails in three sizes.<br>• Status and tag chips.<br>• Selection: click, Shift-click, marquee, ⌘A, Esc, a whole group.<br>• While phones are selected, a dark toolbar floats over the bottom of the wall (`wallToolbar`, `selectionToolbar`): how many, Add to group, Add tag, Install app, Select all and ×. Sync shows there in phase 2.<br>• On each tile: the row it runs and "+N queued".<br>• Double-click opens the phone page.<br>• The right panel is the desk's conversation ([client.md](client.md#all-phones-right-panel-the-desk)); its dock holds what waits for the person. |
-| Send task | `ui/sendtask.go` (replaces `newtask.go`, `newjob.go`, `jobtemplates.go`) | **Full page:** the target chip (`Runner.TargetOf`: the selection, else the group shown, else the idle phones), the instruction with variables, How to split, the data and its preview, assign, outputs editor, mode, limits and total, concurrency, retry, agent, apps, install and clearing, templates. The grant card sits beside it, as today. |
-| Run page | `ui/jobs.go` | • Needs strip.<br>• Screens / Table views.<br>• Row drawer: inputs, outputs, steps, Take over, Retry, Accept.<br>• Header: version chip, Edit instruction, concurrency, mode, Pause, Stop.<br>• Add phones, Add rows, Rejoin.<br>• Planner: the plan with Confirm, and `orchestra.go`'s pane. |
-| Results | `ui/jobs.go` | • Output columns in the accent color.<br>• Failures grouped by reason.<br>• Write-back banner with Undo.<br>• Retry failed, Run again, Save as template, Schedule.<br>• Export, outputs included, image values as paths. |
-| Needs you | `ui/needs.go` | • Sidebar entry with a count.<br>• Grouped by task, merged by key, with countdowns.<br>• Allow all and Deny all where allowed.<br>• Held rows and Review rows. |
-| Tasks | `ui/tasks.go` | Running, Templates, Schedules, History. |
-| Datasets | `ui/datasets.go`, `datasetsimport.go` | • Header: Paste a table and Import a file buttons; append import with a key, xlsx.<br>• Head: the name (a click edits it), rows · columns, Undo for write-back, Export CSV, ⋯ (Rename, Delete dataset).<br>• Edit bar: the chosen cell's column and row, and its whole text in a field that edits it.<br>• Grid: as tall as its rows. A header is the kind's icon, the name and the source; a click opens its menu (Rename, kind, Sort ascending/descending, Insert column left/right, Delete column); + at the header's end adds a column and edits its name. Number columns right-aligned. A double click, Enter or F2 edits a cell in place. New row under the grid adds a row and edits its first cell.<br>• Rows: the row number turns into ⋯ under the pointer; right-click a row too. Menu: Insert row above/below, Duplicate, Delete, for every row chosen. Rows chosen by their numbers (Shift, ⌘) show the dark selection toolbar (`selectionToolbar`, shared with the wall) and take Backspace/Delete and Esc. Deleting rows shows a toast with Undo (`RestoreRows`).<br>• The grid draws only the visible rows (D14). |
-| Phone page | `ui/thread.go` | Run card: task, rows on this phone, state, Open task, Stop this phone. |
-| Sidebar | `ui/view.go` | Groups when there are more than 8 phones. Needs you. |
+| Phone wall | `apps/desktop/ui/view.go`, `apps/desktop/ui/wall.go` | • Thumbnails in three sizes.<br>• Status and tag chips.<br>• Selection: click, Shift-click, marquee, ⌘A, Esc, a whole group.<br>• While phones are selected, a dark toolbar floats over the bottom of the wall (`wallToolbar`, `selectionToolbar`): how many, Add to group, Add tag, Install app, Select all and ×. Sync shows there in phase 2.<br>• On each tile: the row it runs and "+N queued".<br>• Double-click opens the phone page.<br>• The right panel is the desk's conversation ([client.md](client.md#all-phones-right-panel-the-desk)); its dock holds what waits for the person. |
+| Send task | `apps/desktop/ui/sendtask.go` (replaces `newtask.go`, `newjob.go`, `jobtemplates.go`) | **Full page:** the target chip (`Runner.TargetOf`: the selection, else the group shown, else the idle phones), the instruction with variables, How to split, the data and its preview, assign, outputs editor, mode, limits and total, concurrency, retry, agent, apps, install and clearing, templates. The grant card sits beside it, as today. |
+| Run page | `apps/desktop/ui/jobs.go` | • Needs strip.<br>• Screens / Table views.<br>• Row drawer: inputs, outputs, steps, Take over, Retry, Accept.<br>• Header: version chip, Edit instruction, concurrency, mode, Pause, Stop.<br>• Add phones, Add rows, Rejoin.<br>• Planner: the plan with Confirm, and `orchestra.go`'s pane. |
+| Results | `apps/desktop/ui/jobs.go` | • Output columns in the accent color.<br>• Failures grouped by reason.<br>• Write-back banner with Undo.<br>• Retry failed, Run again, Save as template, Schedule.<br>• Export, outputs included, image values as paths. |
+| Needs you | `apps/desktop/ui/needs.go` | • Sidebar entry with a count.<br>• Grouped by task, merged by key, with countdowns.<br>• Allow all and Deny all where allowed.<br>• Held rows and Review rows. |
+| Tasks | `apps/desktop/ui/tasks.go` | Running, Templates, Schedules, History. |
+| Datasets | `apps/desktop/ui/datasets.go`, `datasetsimport.go` | • Header: Paste a table and Import a file buttons; append import with a key, xlsx.<br>• Head: the name (a click edits it), rows · columns, Undo for write-back, Export CSV, ⋯ (Rename, Delete dataset).<br>• Edit bar: the chosen cell's column and row, and its whole text in a field that edits it.<br>• Grid: as tall as its rows. A header is the kind's icon, the name and the source; a click opens its menu (Rename, kind, Sort ascending/descending, Insert column left/right, Delete column); + at the header's end adds a column and edits its name. Number columns right-aligned. A double click, Enter or F2 edits a cell in place. New row under the grid adds a row and edits its first cell.<br>• Rows: the row number turns into ⋯ under the pointer; right-click a row too. Menu: Insert row above/below, Duplicate, Delete, for every row chosen. Rows chosen by their numbers (Shift, ⌘) show the dark selection toolbar (`selectionToolbar`, shared with the wall) and take Backspace/Delete and Esc. Deleting rows shows a toast with Undo (`RestoreRows`).<br>• The grid draws only the visible rows (D14). |
+| Phone page | `apps/desktop/ui/thread.go` | Run card: task, rows on this phone, state, Open task, Stop this phone. |
+| Sidebar | `apps/desktop/ui/view.go` | Groups when there are more than 8 phones. Needs you. |
 
-The UI rules of builtin-agent.md hold: labels and states, no explanatory sentences, full-row selection. Every new string goes in `en.json`, `zh-Hans.json` and `ja.json`, with a label in `ui/errors.go` for each new exported error.
+The UI rules of builtin-agent.md hold: labels and states, no explanatory sentences, full-row selection. Every new string goes in `en.json`, `zh-Hans.json` and `ja.json`, with a label in `apps/desktop/ui/errors.go` for each new exported error.
 
 ## Out of scope
 
@@ -357,9 +357,9 @@ The UI rules of builtin-agent.md hold: labels and states, no explanatory sentenc
 
 ## Removed in phase 1
 
-- The UI files `ui/newtask.go`, `ui/newjob.go` and `ui/jobtemplates.go`, their tests, and the entries New task, New batch task and From template.
+- The UI files `apps/desktop/ui/newtask.go`, `apps/desktop/ui/newjob.go` and `apps/desktop/ui/jobtemplates.go`, their tests, and the entries New task, New batch task and From template.
 - From `operator`: `GoalSpec`, `StartGoal`, `JobSpec.Steps`, `JobSpec.Dataset` and `JobSpec.Phones` (now `Source`, `Target`), `phonesFreeLocked`, `ErrPhoneInJob` and its label, and the in-memory `jobRun.out`.
-- The schedule host's payment polling (`ui/schedules.go`) and `schedule.IsPayment`. The session flag and the payment class replace them; single-task schedules move to the same flag.
+- The schedule host's payment polling (`apps/desktop/ui/schedules.go`) and `schedule.IsPayment`. The session flag and the payment class replace them; single-task schedules move to the same flag.
 
 ## As built
 
@@ -377,7 +377,7 @@ Departures from the design above, each the conservative choice.
 | Wall | Large tiles by default; a click selects, a double click opens; offline phones cannot be selected. Target: the selection, else the group shown, else the idle phones. Install app opens Send task with Every phone. |
 | Send task | The page lives under Phones. Attaching data switches to By data; leaving By data drops the data. One phone with Every phone, no outputs, no Trial, no total and default settings starts a chat task; the page fills in the total, so that is rare. Edit on a desk's plan card opens it filled from the proposed batch task, which a task started from it discards. Planning (`PlanJob`) and starting run off the main thread. |
 | Needs you | Allow all allows once. Deny all is offered on per-phone groups too. Accept on a card opens the drawer when a number or yes/no is unsure; `AcceptRow` refuses unparsed values. |
-| Web approvals | Held rows are listed next to approvals with Allow and Deny, each with its own passkey assertion (`internal/webapproval/held.go`, wired in `cmd/automan/webmirror.go`). |
+| Web approvals | Held rows are listed next to approvals with Allow and Deny, each with its own passkey assertion (`internal/webapproval/held.go`, wired in `apps/desktop/cmd/automan/webmirror.go`). |
 | Run page | Planned jobs hide Edit instruction, mode and Pause. |
 | Datasets | `Save` refuses a table older than the stored one. |
 | Schedules | `Wait` in minutes and `Notify`; a task schedule sets neither, nor `Target`. The dialog refuses a template that installs (`JobSpec.NeedsGrant`). The Android core's payment check is the gateway's. |

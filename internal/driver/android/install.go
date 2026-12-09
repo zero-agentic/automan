@@ -116,7 +116,7 @@ func companionAPKCandidates() []string {
 		)
 	}
 	if wd, err := os.Getwd(); err == nil {
-		c = append(c, filepath.Join(wd, "android", "companion", "app", "build", "outputs", "apk", "debug", "app-debug.apk"))
+		c = append(c, filepath.Join(wd, "apps", "android", "companion", "app", "build", "outputs", "apk", "debug", "app-debug.apk"))
 	}
 	return c
 }
@@ -125,7 +125,7 @@ func companionAPKCandidates() []string {
 // then automan-android.apk next to the executable, then
 // ../Resources/automan-android.apk relative to it (a macOS app bundle),
 // then the debug build under the working directory
-// (android/companion/app/build/outputs/apk/debug/app-debug.apk).
+// (apps/android/companion/app/build/outputs/apk/debug/app-debug.apk).
 func FindCompanionAPK() (string, error) {
 	cands := companionAPKCandidates()
 	for _, p := range cands {

@@ -2,7 +2,7 @@
 <h1 align="center">Automan</h1>
 <p align="center"><b>让 AI 用上你的 iPhone 和 Android 手机，关键一步你说了算：可以是 Mac、Windows、Linux 上的任何智能体，也可以是手机上的 Automan 自己。</b></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">下载</a> · <a href="#开始使用">开始使用</a> · <a href="#常见问题">常见问题</a> · <a href="https://discord.gg/S27b7SHjng">Discord</a></p>
-<p align="center"><a href="README.md">English</a> · 简体中文 · <a href="README.ja.md">日本語</a> · <a href="README.tr.md">Türkçe</a> · <a href="README.vi.md">Tiếng Việt</a></p>
+<p align="center"><a href="README.md">English</a> · 简体中文 · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
 <p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="智能体在外卖 App 里再点一份午饭，Automan 扣住「提交订单」，等你点「允许」后才下单"><br><sub>用演示数据的演示手机（<code>--fake</code>）：智能体要付款，得等你点「允许」。</sub></p>
 
 Automan 让 Claude Code、Claude Desktop、Codex、Cursor 或任何 MCP 智能体操作真实的手机：你在旁边看着，有风险的步骤由你批准，随时接管，每次运行都能回看。也可以让 Automan 用你选的模型自己做。审批由 Automan 执行，不靠给智能体的指令。
@@ -197,7 +197,7 @@ Automan 会检查新版本并显示「新功能」。打开「设置 › 高级 
 
 ## 从源码构建
 
-需要 Go 1.27.3 或更高版本（Mac 上还要 Xcode 命令行工具），投屏需要 FFmpeg 9 的共享库。`make check` 构建并测试，`make app` 在 Mac 上打包 Automan.app，`go run ./cmd/automan --fake` 带两台演示手机运行。详见 [README.md](README.md#build-from-source) 和 [docs/WORKING.md](docs/WORKING.md)。
+需要 Go 1.27.3 或更高版本（Mac 上还要 Xcode 命令行工具），投屏需要 FFmpeg 9 的共享库。`make check` 构建并测试，`make app` 在 Mac 上打包 Automan.app，`go run ./apps/desktop/cmd/automan --fake` 带两台演示手机运行。详见 [README.md](README.md#build-from-source) 和 [docs/WORKING.md](docs/WORKING.md)。
 
 ## 社区
 

@@ -19,18 +19,14 @@
 *.hevc
 
 # Android
-android/companion/.gradle/
-android/companion/.kotlin/
-android/companion/**/build/
-android/companion/local.properties
-android/inputtest/.gradle/
-android/inputtest/.kotlin/
-android/inputtest/build/
-android/inputtest/local.properties
-android/standalone/.gradle/
-android/standalone/.kotlin/
-android/standalone/build/
-android/standalone/local.properties
+apps/android/companion/.gradle/
+apps/android/companion/.kotlin/
+apps/android/companion/**/build/
+apps/android/companion/local.properties
+apps/android/inputtest/.gradle/
+apps/android/inputtest/.kotlin/
+apps/android/inputtest/build/
+apps/android/inputtest/local.properties
 *.apk
 !internal/apppkg/testdata/*.apk
 *.aab

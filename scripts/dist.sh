@@ -26,7 +26,7 @@
 #                                     building the platform makes them: for
 #                                     .github/workflows/release-cache.yml
 #
-# The version is cmd/automan/mygo.json's, which a release writes into a
+# The version is apps/desktop/cmd/automan/mygo.json's, which a release writes into a
 # checkout of its tag first (go run ./scripts/release stamp <version>).
 # Every app carries <out>/automan-android.apk, so build that first, its
 # own FFmpeg (scripts/ffmpeg.sh): Automan.app in Contents/Frameworks, the
@@ -80,8 +80,8 @@ root=$(pwd)
 DEVELOPER_ID="Developer ID Application: Zero Agentic LLC (KK746V9873)"
 strict=${STRICT:-0}
 stage=$root/build/dist
-resources=$root/cmd/automan/resources
-version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' cmd/automan/mygo.json | head -1)
+resources=$root/apps/desktop/cmd/automan/resources
+version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' apps/desktop/cmd/automan/mygo.json | head -1)
 
 say() { printf '==> %s\n' "$*" >&2; }
 die() {
@@ -103,7 +103,7 @@ sha256() {
 	fi
 }
 
-[ -n "$version" ] || die "cmd/automan/mygo.json has no version"
+[ -n "$version" ] || die "apps/desktop/cmd/automan/mygo.json has no version"
 
 # The companion APK goes into every app through MyGo's resources, and
 # FFmpeg into the Windows and Linux apps through their platform folders
@@ -137,7 +137,7 @@ build() {
 		lacking "no companion APK at $apk (scripts/dist.sh companion): the apps will not offer to install it"
 	fi
 	say "mygo build $platforms (Automan $version)"
-	MYGO_LDFLAGS="-X main.version=$version${kit_ldflags:-}" go tool mygo build -platform "$platforms" "$@" -o "$stage" cmd/automan
+	MYGO_LDFLAGS="-X main.version=$version${kit_ldflags:-}" go tool mygo build -platform "$platforms" "$@" -o "$stage" apps/desktop/cmd/automan
 	unstage
 }
 
@@ -153,13 +153,13 @@ companion() {
 		[ -f "$AUTOMAN_COMPANION_KEYSTORE" ] || die "AUTOMAN_COMPANION_KEYSTORE names no file"
 		[ -n "${AUTOMAN_COMPANION_KEYSTORE_PASSWORD:-}" ] || die "AUTOMAN_COMPANION_KEYSTORE_PASSWORD is not set"
 		make companion-release
-		apk=$root/android/companion/app/build/outputs/apk/release/app-release.apk
+		apk=$root/apps/android/companion/app/build/outputs/apk/release/app-release.apk
 		pkg=app.automan.companion
 	else
 		lacking "no release key for the companion (AUTOMAN_COMPANION_KEYSTORE): the apps carry its development build, app.automan.companion.dev, signed with this machine's key, which must never be published"
 		say "the companion APK (Automan $version), the development build"
 		make companion
-		apk=$root/android/companion/app/build/outputs/apk/debug/app-debug.apk
+		apk=$root/apps/android/companion/app/build/outputs/apk/debug/app-debug.apk
 		pkg=app.automan.companion.dev
 	fi
 	# The build and version Automan reads from the APK it carries.
@@ -381,7 +381,7 @@ darwin() {
 	adb_amd64=$(adb_for amd64)
 	# The app builds Automan's iPhone app from the release's iPhone app kit,
 	# which it downloads (internal/driver/ios/appinstall.go): IPHONE_KIT is
-	# that kit, packed first (ios/build.sh kit), and its SHA-256 goes into the
+	# that kit, packed first (apps/ios/build.sh kit), and its SHA-256 goes into the
 	# app, which then builds no other.
 	kit_ldflags=
 	if [ -n "${IPHONE_KIT:-}" ]; then

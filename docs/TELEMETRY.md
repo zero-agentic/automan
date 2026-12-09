@@ -11,7 +11,7 @@ What never leaves the computer in usage statistics and crash reports: what is on
 - **Settings › Privacy › Share anonymous usage statistics and crash reports** turns both off. Turning it off also forgets what was counted and not yet sent; crash reports then stay on the computer.
 - **`DO_NOT_TRACK=1`** in the environment (any value but `0`, `false`, `no` or `off`) stops both, whatever the setting.
 - **`AUTOMAN_TELEMETRY_URL=-`** sends nothing.
-- **Development builds** (`go run ./cmd/automan`, `go build`: version `0.0.0-dev`) send nothing unless `AUTOMAN_TELEMETRY_URL` names a backend. With `--fake` (scripted fake phones) nothing is counted; crash reports still go out.
+- **Development builds** (`go run ./apps/desktop/cmd/automan`, `go build`: version `0.0.0-dev`) send nothing unless `AUTOMAN_TELEMETRY_URL` names a backend. With `--fake` (scripted fake phones) nothing is counted; crash reports still go out.
 
 The setting is on by default, and Automan shows no note about it on the first run: Settings › Privacy, this page and the README say so. **What's shared** in Settings › Privacy shows the usage report as it would go out at that moment.
 
@@ -139,7 +139,7 @@ The backend's address is `telemetry.Endpoint` in [`internal/telemetry/telemetry.
 
 ## Checking it
 
-Automated: `go test ./internal/telemetry ./ui` (the crash tests run the test binary again as a child that panics, hits a fatal error, exits or hangs), `go test -tags e2e -run TestTelemetryInTheApp ./cmd/automan` (the app over MyGo's automation socket with a fake backend: Send Feedback's GitHub link, a SIGQUIT crash sent at the next start, a clean quit that leaves nothing; it needs the screen unlocked), and `node --test` plus `./smoke.sh` in `worker/` ([worker/README.md](../worker/README.md)).
+Automated: `go test ./internal/telemetry ./apps/desktop/ui` (the crash tests run the test binary again as a child that panics, hits a fatal error, exits or hangs), `go test -tags e2e -run TestTelemetryInTheApp ./apps/desktop/cmd/automan` (the app over MyGo's automation socket with a fake backend: Send Feedback's GitHub link, a SIGQUIT crash sent at the next start, a clean quit that leaves nothing; it needs the screen unlocked), and `node --test` plus `./smoke.sh` in `worker/` ([worker/README.md](../worker/README.md)).
 
 By hand, with a release build (`make app`; development builds send nothing):
 

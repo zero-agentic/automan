@@ -1,7 +1,7 @@
 // Package standalone is Automan's core on the phone it drives, with no
 // computer (docs/notes/android-app.md, docs/notes/standalone-phone.md). On
 // Android it runs inside the accessibility service of Automan's app
-// (android/companion) and holds what the desktop app holds: the gateway
+// (apps/android/companion) and holds what the desktop app holds: the gateway
 // with its rules, approvals and steps, the MCP server, and Ask Automan's
 // agent loop (internal/operator), which drives the phone through the local
 // driver (internal/driver/android/local). It knows nothing of Android

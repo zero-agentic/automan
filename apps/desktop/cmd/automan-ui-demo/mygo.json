@@ -1,0 +1,13 @@
+{
+  "name": "Automan Demo",
+  "slug": "automan-demo",
+  "identifier": "dev.automan.ui-demo",
+  "version": "0.0.1",
+  "copyright": "Copyright © 2026 Zero Agentic LLC",
+  "icon": "../../../../assets/icon/automan-macos-1024.png",
+  "out": "../../../../build/automan-ui-demo",
+  "macos": {
+    "icon": "../../../../assets/icon/Automan.icns",
+    "minimumSystemVersion": "13.0"
+  }
+}

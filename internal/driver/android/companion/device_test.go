@@ -3,7 +3,7 @@
 // Tests against a real phone. Build the APK first, then run them while
 // holding the phone's lock:
 //
-//	(cd android/companion && ./gradlew assembleDebug)
+//	(cd apps/android/companion && ./gradlew assembleDebug)
 //	scripts/devlock.sh $ID env AUTOMAN_DEVICE=$ID go test -tags device -v ./internal/driver/android/companion/
 //
 // They use only Settings (read), the Calculator and the companion's own
@@ -31,10 +31,10 @@ func TestDeviceCompanion(t *testing.T) {
 	}
 	apk := os.Getenv("AUTOMAN_COMPANION_APK")
 	if apk == "" {
-		apk = filepath.Join("..", "..", "..", "..", "android", "companion", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
+		apk = filepath.Join("..", "..", "..", "..", "apps", "android", "companion", "app", "build", "outputs", "apk", "debug", "app-debug.apk")
 	}
 	if _, err := os.Stat(apk); err != nil {
-		t.Skipf("no APK at %s; build it with ./gradlew assembleDebug in android/companion", apk)
+		t.Skipf("no APK at %s; build it with ./gradlew assembleDebug in apps/android/companion", apk)
 	}
 	app, _, err := APKVersion(apk)
 	if err != nil {

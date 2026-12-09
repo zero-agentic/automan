@@ -1,5 +1,5 @@
 // Package local drives the Android phone Automan itself runs on, through the
-// Android app's accessibility service (android/companion) over its local
+// Android app's accessibility service (apps/android/companion) over its local
 // socket: no adb and no computer. Taps, swipes and long presses are
 // gestures the service dispatches, keys are its global actions, text goes
 // in with set_text and pictures come from its screenshots.

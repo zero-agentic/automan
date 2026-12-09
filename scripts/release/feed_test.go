@@ -72,7 +72,7 @@ func TestFeedTheAppReads(t *testing.T) {
 // TestFeedAutomanForAndroidReads: Automan on the phone looks for its APK in the
 // feed under the platform the release writes it as.
 func TestFeedAutomanForAndroidReads(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "android", "companion", "app", "src", "main", "kotlin", "app", "automan", "companion", "UpdateCheck.kt"))
+	src, err := os.ReadFile(filepath.Join("..", "..", "apps", "android", "companion", "app", "src", "main", "kotlin", "app", "automan", "companion", "UpdateCheck.kt"))
 	if err != nil {
 		t.Fatal(err)
 	}

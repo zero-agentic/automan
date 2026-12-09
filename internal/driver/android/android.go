@@ -85,7 +85,7 @@ type Config struct {
 	IdentityFile string
 
 	// StartServer, when set, starts an adb server when List finds none
-	// (cmd/automan passes adb.StartServerWith): at once the first time, and
+	// (apps/desktop/cmd/automan passes adb.StartServerWith): at once the first time, and
 	// when a server that ran went away, once it has stayed away for
 	// serverAway, so that a tool that restarts it comes first (an adb
 	// client that finds a server of another version kills it and starts
@@ -111,7 +111,7 @@ type Config struct {
 	// Client.KillServer. Only when the person asks (RestartServer).
 	KillServer func(ctx context.Context) error
 	// OtherServers, when set, lists the ports of the other adb servers on
-	// this computer (cmd/automan passes adb.Client.OtherServers), which List
+	// this computer (apps/desktop/cmd/automan passes adb.Client.OtherServers), which List
 	// asks every otherScanEvery for the phones on a cable they hold, which
 	// the server Automan uses cannot reach (otherserver.go). Automan never
 	// stops them.

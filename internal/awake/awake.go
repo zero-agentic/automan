@@ -1,7 +1,7 @@
 // Package awake keeps the computer from sleeping when idle, for an Automan
 // that runs without its window (automan daemon): an IOKit power assertion on
 // macOS, a power request on Windows, a systemd inhibitor lock on Linux.
-// The app holds MyGo's Power.KeepAwake instead (ui/power.go), which needs
+// The app holds MyGo's Power.KeepAwake instead (apps/desktop/ui/power.go), which needs
 // the app's main loop, under the same reasons. The display may still
 // sleep, and a MacBook still sleeps when its lid closes.
 package awake

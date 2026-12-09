@@ -133,7 +133,7 @@ On macOS the Tailscale app's binary is also its CLI. Run without a terminal (Tai
 
 For a computer that reaches the tailnet without Tailscale's app (a proxy with a Tailscale outbound, such as sing-box), Settings › Phones › Use away from home offers **Enter address…** next to "Needs Tailscale on this computer" for a connected Android phone. The driver (`driver.TailnetByHand`, `internal/driver/android/tailnetmanual.go`) takes the address only when:
 
-1. It is an IP address in 100.64.0.0/10 or fd7a:115c:a1e0::/48, with port 5555 or none (`parseByHand`, `driver.ErrNotTailnetAddr`; the dialog checks it as it is typed, `byHandProblem` in `ui/tailnet.go`).
+1. It is an IP address in 100.64.0.0/10 or fd7a:115c:a1e0::/48, with port 5555 or none (`parseByHand`, `driver.ErrNotTailnetAddr`; the dialog checks it as it is typed, `byHandProblem` in `apps/desktop/ui/tailnet.go`).
 2. It is the phone's own (`addrOnPhone`, `ip -o addr show` over the cable or Wi-Fi): on a `tun*` interface, or on none of the phone's interfaces while a VPN is up (a VPN app running Tailscale in userspace, such as sing-box's endpoint, which gives `tun0` an address of its own; #180). A carrier's CGNAT address on `rmnet`, an address with no VPN up, and another device's tailnet address are refused (`driver.ErrAddrNotOnPhone`).
 3. What answers there carries Automan's mark for this phone (`identity.go`; `sameAs` reads it and never writes one; `driver.ErrNotThePhone`). In the userspace case this alone tells the phone from another device.
 4. A TCP probe of port 5555 reaches it before adb connects (`connectProbed`, `driver.ErrAddrUnreachable`); the reconnector does the same (`netLink.byHand`).

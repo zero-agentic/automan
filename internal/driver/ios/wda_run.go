@@ -121,7 +121,7 @@ func pickHelperApp(apps []installationproxy.AppInfo) wdaRunner {
 func pickWDARunner(apps []installationproxy.AppInfo) string { return pickRunnerApp(apps).BundleID }
 
 // wdaHostKey marks Automan's iPhone app built with WebDriverAgent's test
-// bundle in its PlugIns (ios/build.sh, AUTOMAN_WDA): the app hosts the test
+// bundle in its PlugIns (apps/ios/build.sh, AUTOMAN_WDA): the app hosts the test
 // as the runner would (docs/notes/iphone-app.md, "Hosting WebDriverAgent").
 const wdaHostKey = "AutomanWebDriverAgentHost"
 

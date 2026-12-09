@@ -23,7 +23,7 @@ import (
 //
 // Desktop Automan has neither the app's Go toolchain for iOS nor its
 // sources, so each release carries an iPhone app kit,
-// automan-iphone-<version>.tar.gz (ios/build.sh kit): the generated Xcode
+// automan-iphone-<version>.tar.gz (apps/ios/build.sh kit): the generated Xcode
 // project, the Swift sources and the Go core already built for the phone.
 // InstallHelper, once it has built WebDriverAgent's runner, builds the app
 // from the kit with the person's team (bundle id automan.<team id>, the shape
@@ -46,7 +46,7 @@ var AutomanVersion = "0.0.0-dev"
 var AutomanKitSHA256 = ""
 
 // iphoneKitEnv names a kit to use instead of the release's: the archive or
-// an unpacked folder (ios/build.sh kit), for development builds.
+// an unpacked folder (apps/ios/build.sh kit), for development builds.
 const iphoneKitEnv = "AUTOMAN_IPHONE_KIT"
 
 // iphoneKitURL is where a release's kit is; a var for tests.
@@ -200,7 +200,7 @@ func download(ctx context.Context, client *http.Client, url, path, want string) 
 
 // appBundleID is the bundle id desktop Automan gives Automan's app it builds
 // with team, the shape policy knows (policy.iPhoneTeamApp). The build
-// without a packet tunnel adds ".lite" (ios/app/project.yml).
+// without a packet tunnel adds ".lite" (apps/ios/app/project.yml).
 func appBundleID(team string) string { return "automan." + strings.ToLower(team) }
 
 // appSchemes are the kit's schemes, in the order InstallHelper tries them:
@@ -251,7 +251,7 @@ func appBuildArgs(kit, dd, udid, team, scheme string, updates bool) []string {
 
 // hostApp makes app WebDriverAgent's host: the test bundle from the
 // runner's PlugIns into the app's, the mark Automan finds it by, and the
-// background mode Xcode's runner has (ios/build.sh's embed_wda does the
+// background mode Xcode's runner has (apps/ios/build.sh's embed_wda does the
 // same for a build from source).
 func hostApp(app, runner string) error {
 	src := filepath.Join(runner, "PlugIns", wdaTestBundle)

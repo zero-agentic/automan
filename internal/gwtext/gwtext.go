@@ -6,7 +6,7 @@ import (
 
 	"github.com/egoist/mygo/i18n"
 
-	"github.com/zero-agentic/automan/cmd/automan/locales"
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 )

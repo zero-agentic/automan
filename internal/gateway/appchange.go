@@ -698,7 +698,7 @@ func sentence(s string) string {
 	return s + "."
 }
 
-// The history's words for phone_app steps (ui/gwtext.go translates them).
+// The history's words for phone_app steps (apps/desktop/ui/gwtext.go translates them).
 
 // appDoing is the step in the imperative: "install “Dinely” 1.3 (14)".
 func appDoing(t appTarget) string {

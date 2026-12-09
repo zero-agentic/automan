@@ -1,0 +1,327 @@
+package ui
+
+import (
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/screen"
+)
+
+// controlCase is a phone in one state of control, set on the app.
+type controlCase struct {
+	name   string
+	status gateway.DeviceStatus
+	task   gateway.TaskState // "" for no task
+	need   gateway.NeedKind  // "" for none
+	unlock bool              // the lock card shows
+	conv   *operator.Status
+	// What controlOf says.
+	state                          controlState
+	bold, rest                     string
+	takeOver, done, handBack, stop bool
+}
+
+func controlCases() []controlCase {
+	const reason = "Sign in to Dinely, please."
+	automan := &operator.Status{ID: "c1", TaskID: "t1"}
+	return []controlCase{
+		{name: "idle", status: gateway.DeviceIdle, state: ctlNone},
+		{name: "working", status: gateway.DeviceWorking, task: gateway.TaskWorking,
+			state: ctlWorking, bold: "Claude Code is working", takeOver: true, stop: true},
+		{name: "Automan working", status: gateway.DeviceWorking, task: gateway.TaskWorking, conv: automan,
+			state: ctlWorking, bold: "Automan is working", takeOver: true, stop: true},
+		{name: "approval", status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedApproval,
+			state: ctlAnswer, bold: "Claude Code waits for your answer", takeOver: true, stop: true},
+		{name: "Automan asks, no task yet", status: gateway.DeviceIdle, conv: &operator.Status{ID: "c2", Waiting: operator.WaitApproval},
+			state: ctlAnswer, bold: "Automan waits for your answer", stop: true},
+		{name: "waiting for you", status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff,
+			state: ctlWaiting, bold: "Claude Code needs you: ", rest: strings.TrimSuffix(reason, "."), takeOver: true, done: true, stop: true},
+		{name: "needs setup", status: gateway.DeviceNeedsSetup, task: gateway.TaskWaiting, need: gateway.NeedHandoff,
+			state: ctlSetup, bold: "Phone needs setup", stop: true},
+		{name: "in control", status: gateway.DeviceInControl, task: gateway.TaskPaused,
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused", handBack: true, stop: true},
+		{name: "in control, a handoff open", status: gateway.DeviceNeedsYou, task: gateway.TaskPaused, need: gateway.NeedHandoff,
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused · " + strings.TrimSuffix(reason, "."), handBack: true, stop: true},
+		{name: "in control, no task", status: gateway.DeviceInControl,
+			state: ctlInControlIdle, bold: "You're in control", handBack: true},
+		{name: "locked", status: gateway.DeviceLocked, task: gateway.TaskWorking, unlock: true,
+			state: ctlLocked, bold: "Locked", stop: true},
+		{name: "offline", status: gateway.DeviceOffline, task: gateway.TaskWorking,
+			state: ctlWorking, bold: "Claude Code is working", stop: true},
+	}
+}
+
+// set puts the phone d of the app in the case's state, and returns its
+// task.
+func (cc controlCase) set(ta *testApp, d *gateway.DeviceView) *gateway.TaskView {
+	id := d.Info.ID
+	d.Status = cc.status
+	if cc.status == gateway.DeviceOffline {
+		d.Info.State = driver.StateOffline
+	}
+	ta.tasks = slices.DeleteFunc(ta.tasks, func(t gateway.TaskView) bool { return t.DeviceID == id })
+	ta.needs = slices.DeleteFunc(ta.needs, func(n gateway.NeedView) bool { return n.DeviceID == id })
+	delete(ta.unlocks, id)
+	if cc.unlock {
+		ta.unlocks[id] = true
+	}
+	var t *gateway.TaskView
+	if cc.task != "" {
+		ta.tasks = append(ta.tasks, gateway.TaskView{ID: "t1", DeviceID: id, Agent: "Claude Code", Title: "Reorder lunch", State: cc.task, Started: time.Now()})
+		t = &ta.tasks[len(ta.tasks)-1]
+	}
+	if cc.need != "" {
+		ta.needs = append(ta.needs, gateway.NeedView{ID: "n1", Kind: cc.need, DeviceID: id, DeviceName: d.Info.Name, Agent: "Claude Code", TaskID: "t1",
+			Title: "Sign in to Dinely, please.", Created: time.Now(), Deadline: time.Now().Add(time.Hour)})
+	}
+	return t
+}
+
+func TestControlOf(t *testing.T) {
+	inLanguage(t, "en")
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
+	for _, cc := range controlCases() {
+		t.Run(cc.name, func(t *testing.T) {
+			d := ta.devices[0]
+			tk := cc.set(ta, &d)
+			got := ta.controlOf(d, tk, cc.conv)
+			if got.state != cc.state || got.text.bold != cc.bold || got.text.rest != cc.rest {
+				t.Errorf("state %d %q %q, want %d %q %q", got.state, got.text.bold, got.text.rest, cc.state, cc.bold, cc.rest)
+			}
+			if got.takeOver != cc.takeOver || got.done != cc.done || got.handBack != cc.handBack || got.stop != cc.stop {
+				t.Errorf("take over %v, done %v, hand back %v, stop %v; want %v %v %v %v",
+					got.takeOver, got.done, got.handBack, got.stop, cc.takeOver, cc.done, cc.handBack, cc.stop)
+			}
+		})
+	}
+}
+
+// TestControlSameButtonsEverywhere: in each state the banner, the phone's
+// window, the right panel's bar, the tile and the job row offer the same of
+// Take over, Done and Hand back.
+func TestControlSameButtonsEverywhere(t *testing.T) {
+	inLanguage(t, "en")
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
+	ta.grid.size = sizeLarge
+	shown := func(view func(*mg.Context), w, h int) []string {
+		tt := mg.NewTester(view, w, h)
+		tt.Frame()
+		var out []string
+		for _, name := range []string{locales.PhoneTakeOver(), locales.NeedsDone(), locales.PhoneHandBack()} {
+			if _, ok := tt.Access(name); ok {
+				out = append(out, name)
+			}
+		}
+		return out
+	}
+	for _, cc := range controlCases() {
+		if cc.status == gateway.DeviceOffline || cc.conv != nil {
+			continue // no live surface, or no task to show on all of them
+		}
+		t.Run(cc.name, func(t *testing.T) {
+			d := ta.devices[0]
+			cc.set(ta, &d)
+			ta.devices[0] = d
+			var want []string
+			for _, b := range []struct {
+				on   bool
+				name string
+			}{{cc.takeOver, locales.PhoneTakeOver()}, {cc.done, locales.NeedsDone()}, {cc.handBack, locales.PhoneHandBack()}} {
+				if b.on {
+					want = append(want, b.name)
+				}
+			}
+			ctl := ta.controlAt(d)
+			surfaces := map[string][]string{
+				"tile":   shown(func(c *mg.Context) { ta.phoneTile(c, d, 320, ta.devices) }, 400, 700),
+				"window": shown(func(c *mg.Context) { ta.phoneWindowBar(c, d, true, 600) }, 600, 60),
+			}
+			if ctl.banner() {
+				surfaces["banner"] = shown(func(c *mg.Context) { ta.controlBanner(c, d.Info.ID, ctl, 460) }, 500, 200)
+			}
+			if cc.task != "" {
+				surfaces["bar"] = shown(func(c *mg.Context) { ta.statusBar(c, d) }, 420, 60)
+				ta.jobs.row = 1
+				rows := []jobRow{{n: 1, kind: rowRunning, sub: operator.SubTask{Device: d.Info.ID, DeviceName: d.Info.Name}}}
+				surfaces["job row"] = shown(func(c *mg.Context) { ta.rowDrawer(c, operator.Job{ID: "j1"}, rows) }, 900, 700)
+			}
+			for where, got := range surfaces {
+				if where == "window" && !ctl.banner() {
+					continue // the window's bar shows the banner's buttons only
+				}
+				if !slices.Equal(got, want) {
+					t.Errorf("%s shows %q, want %q", where, got, want)
+				}
+			}
+		})
+	}
+}
+
+// TestHandBackWithANote: while the person holds the phone during an outside
+// agent's task, the box under the thread hands back with its words as the
+// note; the banner's Hand back first brings the person to it.
+func TestHandBackWithANote(t *testing.T) {
+	inLanguage(t, "en")
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
+	id := ta.devices[0].Info.ID
+	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.takeOver(id)
+	ta.waitFor(t, "control", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	tt.Frame()
+	if _, ok := tt.Access("Note for Claude Code"); !ok {
+		t.Fatalf("no box for the note: %q", tt.Texts())
+	}
+	steps := func() string {
+		var out []string
+		for _, s := range ta.taskOf(id).Steps {
+			out = append(out, s.Text)
+		}
+		return strings.Join(out, "\n")
+	}
+
+	// The banner's first Hand back focuses the box, in the panel though it
+	// was hidden; the person writes and hands back with Enter; Shift+Enter
+	// and Alt+Enter break the line.
+	ta.settings.HideRightPanel = true
+	tt.Frame()
+	if err := tt.Click(locales.PhoneHandBack()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
+	if !tt.Focused("Note for Claude Code") || ta.devices[0].Status != gateway.DeviceInControl {
+		t.Fatal("the first Hand back did not focus the box, or handed back")
+	}
+	tt.Type("I changed the note to “no onions”")
+	tt.Frame()
+	for _, m := range []mg.Modifiers{mg.Shift, mg.Alt} { // they break the line
+		tt.Key(m, mg.KeyEnter)
+		tt.Frame()
+		if dr := ta.draftOf(newDraft(id)); !strings.HasSuffix(dr.text, "\n") || ta.devices[0].Status != gateway.DeviceInControl {
+			t.Fatalf("%v+Enter: the box holds %q, the phone is %v", m, dr.text, ta.devices[0].Status)
+		}
+		tt.Key(0, mg.KeyBackspace)
+		tt.Frame()
+	}
+	tt.Compose("hao", 3) // an input method's Enter is its own
+	tt.Key(0, mg.KeyEnter)
+	tt.Frame()
+	if ta.devices[0].Status != gateway.DeviceInControl {
+		t.Fatal("Enter while an input method composed handed back")
+	}
+	tt.Compose("", 0)
+	tt.Frame()
+	tt.Key(0, mg.KeyEnter)
+	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	if s := steps(); !strings.Contains(s, "Your note: “I changed the note to “no onions””") {
+		t.Errorf("the task's steps: %s", s)
+	}
+	if dr := ta.draftOf(newDraft(id)); dr.text != "" {
+		t.Errorf("the box kept %q", dr.text)
+	}
+
+	// An empty box hands back too.
+	ta.takeOver(id)
+	ta.waitFor(t, "control again", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	tt.Frame()
+	if err := tt.Click("Note for Claude Code"); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, mg.KeyEnter)
+	ta.waitFor(t, "the second hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+}
+
+// TestComposerTurnsToHandBack: a touch on the mirror takes the phone over
+// while Automan's message is in the box: the words stay, the box is for the
+// note now and says that Enter hands back, which sends no message to Automan.
+func TestComposerTurnsToHandBack(t *testing.T) {
+	inLanguage(t, "en")
+	ta, fp, tt := newAskApp(t, false, true)
+	id := ta.devices[0].Info.ID
+	ta.waitFor(t, "the demo task", func() bool { tk := ta.taskOf(id); return tk != nil && running(tk.State) })
+	now := time.Now()
+	fp.mu.Lock()
+	fp.status[id] = operator.Status{ID: "c1", Device: id, Task: "Reorder lunch", Started: now, Resumed: now, TaskID: ta.taskOf(id).ID,
+		Stretches: []hrt.Stretch{{Started: now, Opening: "Reorder lunch"}}}
+	fp.mu.Unlock()
+	frameUntil(t, ta, tt, "Automan")
+	if err := tt.Click("Message for Automan"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Type("Use the red one")
+	tt.Frame()
+	now2 := locales.ComposerKeysNow(sendKeys(), locales.PhoneHandBack())
+	if hasText(tt, now2) {
+		t.Fatalf("the line shows before the takeover: %q", tt.Texts())
+	}
+
+	if err := ta.api.Touch(id, driver.TouchDown, screen.Point{X: 10, Y: 10}); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	tt.Frame()
+	if _, ok := tt.Access("Note for Automan"); !ok {
+		t.Fatalf("the box is not for the note: %q", tt.Texts())
+	}
+	if !hasText(tt, now2) {
+		t.Errorf("no %q in %q", now2, tt.Texts())
+	}
+	if dr := ta.draftOf("c1"); dr.text != "Use the red one" {
+		t.Errorf("the box holds %q", dr.text)
+	}
+	// Automan's own task has its Stop in the box, and no bar.
+	if _, ok := tt.AccessByRole(mg.RoleButton, locales.TasksStop()); !ok {
+		t.Errorf("no Stop beside Hand back: %q", tt.Texts())
+	}
+	if _, ok := tt.Access(locales.DockStop("Automan")); ok {
+		t.Errorf("a bar with Stop: %q", tt.Texts())
+	}
+	tt.Key(0, mg.KeyEnter)
+	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	var steps []string
+	for _, s := range ta.taskOf(id).Steps {
+		steps = append(steps, s.Text)
+	}
+	if !strings.Contains(strings.Join(steps, "\n"), "Your note: “Use the red one”") {
+		t.Errorf("the task's steps: %q", steps)
+	}
+	if len(fp.extras) != 0 {
+		t.Errorf("Automan was sent a message: %d", len(fp.extras))
+	}
+}
+
+// TestComposerAnswersAHandoff: while the agent waits for the person, the
+// box's Done answers the handoff with the words as the note.
+func TestComposerAnswersAHandoff(t *testing.T) {
+	inLanguage(t, "en")
+	ta := newTestAppTimeout(t, fakeapi.Handoff, 10*time.Minute)
+	ta.waitFor(t, "the handoff", func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
+	tt := mg.NewTester(ta.view, 1280, 820)
+	tt.Frame()
+	if err := tt.Click("Note for Claude Code"); err != nil {
+		t.Fatalf("%v: %q", err, tt.Texts())
+	}
+	tt.Type("Signed in as Ann")
+	tt.Frame()
+	tt.Key(0, mg.KeyEnter)
+	ta.waitFor(t, "the handoff to end", func() bool { _, ok := ta.handoffFor("pixel-9"); return !ok })
+	var steps []string
+	for _, s := range ta.taskOf("pixel-9").Steps {
+		steps = append(steps, s.Text)
+	}
+	if !strings.Contains(strings.Join(steps, "\n"), "Signed in as Ann") {
+		t.Errorf("the task's steps: %q", steps)
+	}
+}

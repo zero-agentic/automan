@@ -11,11 +11,11 @@ set -eu
 cd "$(dirname "$0")/.."
 
 top=build/ffmpeg-windows
-dst=cmd/automan/resources/windows-amd64
+dst=apps/desktop/cmd/automan/resources/windows-amd64
 
 cleanup() {
 	rm -rf "$dst"
-	rmdir cmd/automan/resources 2>/dev/null || true
+	rmdir apps/desktop/cmd/automan/resources 2>/dev/null || true
 }
 trap cleanup EXIT
 
@@ -33,4 +33,4 @@ else
 	echo "no $top/bin: run scripts/ffmpeg.sh $top windows-amd64, or set AUTOMAN_FFMPEG_DIR"
 fi
 
-go tool mygo build -platform windows/amd64 cmd/automan
+go tool mygo build -platform windows/amd64 apps/desktop/cmd/automan

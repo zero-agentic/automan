@@ -52,4 +52,4 @@ Each picture with words has a Chinese copy, `-zh` before the extension. All of t
 | `readme/add-android.png`, `checkup.png`, `agents.png` | Automan's own screens at 2×: Add phone › Android, a phone's Checkup, Settings › Agents. |
 | `readme/social-preview.png` | The repository's social preview (1280 × 640). GitHub reads it only from Settings › General › Social preview, so upload it there. |
 
-They were drawn by MyGo's test renderer at scale 2 from the fake scenarios in `ui/fakeapi`, with the phone screens drawn in HTML, and the cards composed in HTML and rendered with headless Chrome (scripts kept outside the repository).
+They were drawn by MyGo's test renderer at scale 2 from the fake scenarios in `apps/desktop/ui/fakeapi`, with the phone screens drawn in HTML, and the cards composed in HTML and rendered with headless Chrome (scripts kept outside the repository).

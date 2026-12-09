@@ -16,7 +16,7 @@ import (
 
 // OpenOverTunnel opens a Device over a CoreDevice tunnel stream the caller
 // set up itself. It is for Automan running on the phone it drives
-// (ios/core): there is no usbmuxd there, so the stream comes from
+// (apps/ios/core): there is no usbmuxd there, so the stream comes from
 // RemotePairing over the phone's own loopback, already through TLS-PSK.
 // conn must not have started the CDTunnel exchange.
 //

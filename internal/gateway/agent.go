@@ -1954,7 +1954,7 @@ func (g *Gateway) waitOn(ctx context.Context, l *lease, req WaitForRequest) (res
 		args["area"] = map[string]any{"x": area.X, "y": area.Y, "width": area.W, "height": area.H}
 	}
 	// One pair of quotes around all the texts: the client reads the step's
-	// text back by its shape (ui/gwtext.go).
+	// text back by its shape (apps/desktop/ui/gwtext.go).
 	g.addStep(l, StepView{Tool: "phone_wait_for", Args: argsJSON(args),
 		Text: fmt.Sprintf("Waited for “%s”", strings.Join(texts, " / ")), Status: string(StatusSettled), At: start, Elapsed: time.Since(start)})
 	return res, cut && !matched

@@ -19,7 +19,7 @@ mkdir -p "$out"
 automan=$out/automan$exe
 mcpcall=$out/mcpcall$exe
 
-go build -o "$automan" ./cmd/automan
+go build -o "$automan" ./apps/desktop/cmd/automan
 go build -o "$mcpcall" ./scripts/mcpcall
 
 # A relative AUTOMAN_HOME, which automan makes absolute: no path translation

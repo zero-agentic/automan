@@ -19,9 +19,9 @@ On this Mac the whole build, notarization included, takes about two minutes once
 
 A version is semver, `MAJOR.MINOR.PATCH`, starting at `0.0.1`. A release raises the patch of the newest tag (`0.0.1`, `0.0.2`, …); `-bump minor` raises the minor version (`0.1.0`) and `-bump major` the major one (`1.0.0`). Every part is an integer without leading zeros and at most 65535, so versions compare part by part and fit macOS bundle versions and Windows version resources. Tags are `v<version>`. `scripts/release.sh next [-bump minor|major]` prints the next one, counting the tags here and on `origin`. CHANGELOG.md dates each release by the day in Asia/Shanghai.
 
-The version is not kept in the source. A release writes it into its checkout's `cmd/automan/mygo.json` (`go run ./scripts/release stamp <version>`) before building, which gives it to the app (`Info.plist`, the Windows version resource, the packages), to `automan version` (`-X main.version`), and to the companion APK's versionName. Builds from the source (`make app`, `go build`) say `0.0.0-dev`, which is not a release version, so they never look for updates.
+The version is not kept in the source. A release writes it into its checkout's `apps/desktop/cmd/automan/mygo.json` (`go run ./scripts/release stamp <version>`) before building, which gives it to the app (`Info.plist`, the Windows version resource, the packages), to `automan version` (`-X main.version`), and to the companion APK's versionName. Builds from the source (`make app`, `go build`) say `0.0.0-dev`, which is not a release version, so they never look for updates.
 
-Go modules read a `v2026…` tag as major version 2026, which the module path does not carry, so `go install github.com/zero-agentic/automan/cmd/automan@latest` takes the newest commit rather than a release.
+Go modules read a `v2026…` tag as major version 2026, which the module path does not carry, so `go install github.com/zero-agentic/automan/apps/desktop/cmd/automan@latest` takes the newest commit rather than a release.
 
 ## What a release publishes
 
@@ -35,7 +35,7 @@ Go modules read a `v2026…` tag as major version 2026, which the module path do
 | `automan_<version>_amd64.deb` | People on Debian and Ubuntu: the same in `/opt/automan` |
 | `automan-android.apk` | Automan for Android on its own, without the version in its name so that `releases/latest/download/automan-android.apk` always has the newest: the feed's `android-arm64`, which the app updates itself from, and a download that needs no computer. Each desktop package carries the same APK |
 | `automan-<version>.mcpb` | People with Claude Desktop: an [MCP bundle](https://github.com/modelcontextprotocol/mcpb) that a double-click installs as the extension Automan, which starts the Automan installed on the computer (`go run ./scripts/release mcpb`, see [mcp.md](mcp.md#claude-desktop-extension)) |
-| `automan-iphone-<version>.tar.gz` | Desktop Automan on a Mac with Xcode, when it installs Automan's iPhone app to host WebDriverAgent: the iPhone app kit, the Xcode project, the Swift sources and the Go core built for phones, from which it builds the app with the person's team (`ios/build.sh kit`, see [notes/iphone-app.md](notes/iphone-app.md#hosting-webdriveragent)) |
+| `automan-iphone-<version>.tar.gz` | Desktop Automan on a Mac with Xcode, when it installs Automan's iPhone app to host WebDriverAgent: the iPhone app kit, the Xcode project, the Swift sources and the Go core built for phones, from which it builds the app with the person's team (`apps/ios/build.sh kit`, see [notes/iphone-app.md](notes/iphone-app.md#hosting-webdriveragent)) |
 | `latest.json` | The updater: the release's manifest, below |
 | `SHA256SUMS` | Everyone: every other file's SHA-256, as `sha256sum` writes it |
 
@@ -186,4 +186,4 @@ To build a tag on GitHub and publish nothing, to check the workflow say, run it 
 
 The build and publish steps are the scripts here (`scripts/dist.sh`, `scripts/publish.sh`, `scripts/release/`), and each release runs them as they are at its tag. [.github/workflows/release-cache.yml](../.github/workflows/release-cache.yml) makes the caches that release.yml restores, so a change to the caches of one is a change to the other ([above](#the-caches-of-ffmpeg-and-adb)). `go test ./scripts/release` tests the versions, the changelog and its translations, the tag, the manifest (and that the app reads it, in English and in Chinese, `TestFeedTheAppReads`).
 
-Installed apps update from what a release publishes (`docs/notes/updates.md`): Automan.app from the zips, which must stay signed, notarized and stapled, and a Windows Automan by running the installer quietly, which [.github/workflows/update-windows.yml](../.github/workflows/update-windows.yml) checks on GitHub's Windows runner whenever the update code, the Windows packaging (`cmd/automan/mygo.json`, MyGo's version in `go.mod`) or the workflow change.
+Installed apps update from what a release publishes (`docs/notes/updates.md`): Automan.app from the zips, which must stay signed, notarized and stapled, and a Windows Automan by running the installer quietly, which [.github/workflows/update-windows.yml](../.github/workflows/update-windows.yml) checks on GitHub's Windows runner whenever the update code, the Windows packaging (`apps/desktop/cmd/automan/mygo.json`, MyGo's version in `go.mod`) or the workflow change.

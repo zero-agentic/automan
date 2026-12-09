@@ -1,6 +1,6 @@
 # Automan on the phone: one experience on iPhone and Android
 
-The design Automan's iPhone app (`ios/app`, [iphone-app.md](iphone-app.md)) and its Android app (`android/companion`, [android-app.md](android-app.md)) both follow. Each app keeps its platform's conventions (SwiftUI lists and sheets on the iPhone, Material-style cards drawn by `Look` on Android); the structure, the states and the words are the same.
+The design Automan's iPhone app (`apps/ios/app`, [iphone-app.md](iphone-app.md)) and its Android app (`apps/android/companion`, [android-app.md](android-app.md)) both follow. Each app keeps its platform's conventions (SwiftUI lists and sheets on the iPhone, Material-style cards drawn by `Look` on Android); the structure, the states and the words are the same.
 
 ## Names
 
@@ -64,7 +64,7 @@ One set of states, in this order of precedence; the card shows the first that ho
 
 ### Words
 
-Both apps use desktop Automan's words (`cmd/automan/locales`: `ask*`, `needs*`, `activity*`):
+Both apps use desktop Automan's words (`apps/desktop/cmd/automan/locales`: `ask*`, `needs*`, `activity*`):
 
 | Thing | Words |
 | --- | --- |
@@ -94,13 +94,13 @@ Automan's mark, the app icon's artwork (`assets/icon/automan-ios-1024.png`, Andr
 
 On Android the pill (Working · …, Waiting for you) floats over other apps only: while Automan's own screen is in front it hides, so that it never covers the title or Stop (`Overlays.windowsChanged`, from the service's window events). The iPhone has no pill; the Live Activity and the Dynamic Island show the same, with Stop.
 
-On the iPhone the Simulator runs no packet tunnel, so a debug build launched with `-automanDemo <scenario>` shows canned states and talks to no core (`App/Demo.swift`; the scenarios are in [ios/README.md](../../ios/README.md)). Add `-AppleLanguages "(zh-Hans)"` for Chinese; the canned tasks follow the language.
+On the iPhone the Simulator runs no packet tunnel, so a debug build launched with `-automanDemo <scenario>` shows canned states and talks to no core (`App/Demo.swift`; the scenarios are in [apps/ios/README.md](../../apps/ios/README.md)). Add `-AppleLanguages "(zh-Hans)"` for Chinese; the canned tasks follow the language.
 
 ## Desktop Automan
 
 Desktop Automan names the apps as the Names table says, in its three languages, in the words the person reads (the passcode step, Switching to Automan on the iPhone) and in the words only agents and logs read (the drivers' errors, MCP tool descriptions and results, `automanctl`, [mcp.md](../mcp.md), [ios.md](ios.md)), with WebDriverAgent named where it matters. `ios.md` keeps its old anchors (`#installing-automan-for-iphone`, `#when-automan-for-iphones-signature-runs-out`, `#through-the-webdriveragent-helper`) for the links that use them. The connection value `helper` in `phone_connect` and the setup step `install_helper` keep their names.
 
-It tells people that the app can do tasks by itself, where they look, without nagging (`ui/phonetasks.go`):
+It tells people that the app can do tasks by itself, where they look, without nagging (`apps/desktop/ui/phonetasks.go`):
 
 - **The phone's sidebar**: a card, Automan on the phone can work by itself, with what to do on the phone, How to set it up (the README's [Automan on the phone](../../README.md#automan-on-the-phone), or the Chinese README's) and Got it. It shows for a real phone that is connected and free: on Android once Automan's app is installed and the companion card has nothing to say, on an iPhone always, with Install Automan on the iPhone on a Mac with Xcode. Got it puts it away for every phone, for good (`phone_tasks_seen` in `update.json`). Since the card waits for a connected phone, a new person sees it after their first connection.
 - **Settings › Phones**: each real phone has a row, Tasks on the phone, with the same words and links (an Android phone once Automan's app is on it).
@@ -127,7 +127,7 @@ Reaching Automan's own agent without opening Automan first, after Mika's pill:
 
 ## The message box
 
-Decision (owner): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`ui/composer.go`).
+Decision (owner): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`apps/desktop/ui/composer.go`).
 
 - **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, Automan asks, Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
 - **One box, three modes**: a new task ("What should Automan do on this phone?", Start), a message while the task runs ("Add or change instructions…", Send), and Continue ("Tell Automan what to do next…", Continue). The old task box under an ended task is gone: there is never more than one box.

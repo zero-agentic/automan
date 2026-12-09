@@ -1,5 +1,5 @@
 // Package companion is the Go client for Automan's Android app
-// (android/companion), which Automan on a computer uses as its companion on
+// (apps/android/companion), which Automan on a computer uses as its companion on
 // the phone and which runs tasks on the phone by itself too
 // (docs/notes/android-app.md). The app runs an accessibility service that serves
 // line-delimited JSON on an abstract socket (@automan_companion for the

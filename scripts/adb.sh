@@ -224,7 +224,7 @@ linux-amd64)
 		;;
 	esac
 	# Automan.app runs on macOS 12 and later (minimumSystemVersion in
-	# cmd/automan/mygo.json).
+	# apps/desktop/cmd/automan/mygo.json).
 	min=12.0
 	flags="-DCMAKE_OSX_ARCHITECTURES=$arch -DCMAKE_OSX_DEPLOYMENT_TARGET=$min"
 	native=

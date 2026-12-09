@@ -71,7 +71,7 @@ jobs:
         # the same file through GitHub's API into the folder the wrapper
         # keeps it in (named by the base-36 MD5 of distributionUrl); the
         # wrapper still checks it against distributionSha256Sum.
-        working-directory: android/companion
+        working-directory: apps/android/companion
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -348,7 +348,7 @@ jobs:
         run: |
           command -v xcodegen >/dev/null || brew install --quiet xcodegen
           mkdir -p "$RUNNER_TEMP/dist"
-          ios/build.sh kit "$RUNNER_TEMP/dist/automan-iphone-${TAG#v}.tar.gz" "${TAG#v}"
+          apps/ios/build.sh kit "$RUNNER_TEMP/dist/automan-iphone-${TAG#v}.tar.gz" "${TAG#v}"
       - name: Build, sign and notarize
         env:
           STRICT: "1"

@@ -13,7 +13,7 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// The companion app (android/companion) gives a 30 ms element tree, events,
+// The companion app (apps/android/companion) gives a 30 ms element tree, events,
 // ACTION_SET_TEXT input and an accessibility settle signal. Its
 // accessibility service is on only while an agent works on the phone: the
 // phone's apps can see an accessibility service that is on, and banking

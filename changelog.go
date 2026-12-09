@@ -11,7 +11,7 @@ import _ "embed"
 var Changelog string
 
 // ChangelogTranslations are CHANGELOG.md's translations, by the language
-// tags of the app's catalogs (cmd/automan/locales): the same headings, and
+// tags of the app's catalogs (apps/desktop/cmd/automan/locales): the same headings, and
 // under each the same notes in that language. What's new shows the one of
 // the app's language, and CHANGELOG.md's notes of a version it lacks.
 var ChangelogTranslations = map[string]string{

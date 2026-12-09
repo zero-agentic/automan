@@ -11,8 +11,8 @@ import (
 // ServicesFiles are the files, from the repository's root, that hold
 // ServicesJSON for the phone apps.
 var ServicesFiles = []string{
-	"android/companion/app/src/main/assets/model_services.json",
-	"ios/app/App/ModelServices.json",
+	"apps/android/companion/app/src/main/assets/model_services.json",
+	"apps/ios/app/App/ModelServices.json",
 }
 
 // phoneService is a providers.Service as the phone apps read it. API is

@@ -396,7 +396,7 @@ func TestScreenNestedListsAndPartlyVisibleRows(t *testing.T) {
 }
 
 // coverTree is a window like CoverActivity of Automan's input test app
-// (android/inputtest) on a 1080x2400 phone at 420 dpi, its list scrolled
+// (apps/android/inputtest) on a 1080x2400 phone at 420 dpi, its list scrolled
 // down 400 pixels: the last rows run on under a bottom bar with Draft and
 // Post, and a floating Add button lies over two rows, as in the note editor
 // of GitHub issue #267. The bar's own view is not important for

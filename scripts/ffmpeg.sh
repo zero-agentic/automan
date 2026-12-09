@@ -243,7 +243,7 @@ linux-amd64)
 	case $(uname -s) in
 	Darwin)
 		# Automan.app runs on macOS 12 and later (minimumSystemVersion in
-		# cmd/automan/mygo.json). The libraries are found through @rpath,
+		# apps/desktop/cmd/automan/mygo.json). The libraries are found through @rpath,
 		# which make app points at Contents/Frameworks; the header padding
 		# lets install_name_tool rewrite their load commands.
 		min=12.0

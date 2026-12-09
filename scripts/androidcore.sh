@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds Automan's Go core for the Android app (docs/notes/android-app.md):
 # internal/standalone/libcore as libautomancore.so for arm64 with the Android
-# NDK, into android/companion/app/build/go/jniLibs, where the app's debug
+# NDK, into apps/android/companion/app/build/go/jniLibs, where the app's debug
 # and release builds pick it up. Then builds the debug APK, which runs
 # tasks on the phone itself.
 #
@@ -26,7 +26,7 @@ NDK=${ANDROID_NDK_HOME:-$(ls -d "$ANDROID_HOME"/ndk/* 2>/dev/null | sort -V | ta
 host=$(uname -s | tr '[:upper:]' '[:lower:]')-x86_64 # the NDK ships x86_64 hosts only; Apple silicon runs them
 bin="$NDK/toolchains/llvm/prebuilt/$host/bin"
 
-libs=android/companion/app/build/go/jniLibs
+libs=apps/android/companion/app/build/go/jniLibs
 mkdir -p "$libs/arm64-v8a"
 version=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
 # Android 15 and later warn about libraries not aligned to 16 KB pages.
@@ -49,5 +49,5 @@ done
 ls -l "$libs"/*/*.so
 
 [ "${1:-}" = core ] && exit 0
-android/companion/gradlew --quiet -p android/companion assembleDebug
-ls -l android/companion/app/build/outputs/apk/debug/*.apk
+apps/android/companion/gradlew --quiet -p apps/android/companion assembleDebug
+ls -l apps/android/companion/app/build/outputs/apk/debug/*.apk

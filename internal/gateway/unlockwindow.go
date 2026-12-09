@@ -26,7 +26,7 @@ import (
 // Settings › Unlock from this computer off (EndUnlockWindows) or change or
 // delete the phone's PIN (the client ends the window then); when the phone
 // is removed; when Automan stops (Close; an automatic update waits for the
-// window to end, ui/update.go); and when the phone does not accept the PIN.
+// window to end, apps/desktop/ui/update.go); and when the phone does not accept the PIN.
 //
 // It is used in one case only: an agent's step needs the phone's own
 // screen and finds it locked, where the agent got device_locked before.

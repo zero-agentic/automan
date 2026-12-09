@@ -9,9 +9,9 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 | Schedules and their store | `internal/schedule` (`schedule.go`, `store.go`) | The `Schedule` and `Run` types, validation, the next times (`Next`, `Upcoming` for the preview of the next three), the last 10 runs (`MaxRuns`), and whether a run is told (`notify`). Kept in `schedules.json` in Automan's data folder. |
 | Scheduler | `internal/schedule/scheduler.go` | `Tick(now, Host)` runs or skips what is due, one task at a time; `RunNow`; `NextTick` for the host's timer or alarm. |
 | Agent | `internal/operator/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. The run keeps a transcript like every task (`Scheduled` is in its header), so one that Automan's closing cut off can be continued (see [Steer and Continue](#steer-and-continue)). |
-| Desktop | `ui/schedules.go`, `cmd/automan/app.go` | The Schedules screen of Ask Automan, the host (`schedHost`) and its notifications. |
+| Desktop | `apps/desktop/ui/schedules.go`, `apps/desktop/cmd/automan/app.go` | The Schedules screen of Ask Automan, the host (`schedHost`) and its notifications. |
 | Android core | `internal/standalone/schedules.go` | The control commands (`schedules`, `schedule_save`, `schedule_preview`, `schedule_delete`, `schedule_pause`, `schedule_run`, `schedule_due`, `notice_seen`) and the host on the phone, with `State.Notices`. |
-| Android app | `android/companion/.../Schedules.kt`, `ScheduleNotices.kt`, `SchedulesActivity.kt`, `ScheduleEditActivity.kt` | The alarm, the notifications, and the two screens. |
+| Android app | `apps/android/companion/.../Schedules.kt`, `ScheduleNotices.kt`, `SchedulesActivity.kt`, `ScheduleEditActivity.kt` | The alarm, the notifications, and the two screens. |
 
 ### What a schedule holds
 

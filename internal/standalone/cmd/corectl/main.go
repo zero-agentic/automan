@@ -43,11 +43,11 @@ import (
 )
 
 // socket is the development build's core socket (CORE_SOCKET in
-// android/companion/app/build.gradle.kts).
+// apps/android/companion/app/build.gradle.kts).
 const socket = "@automan_core_dev"
 
 // serviceSocket is the development build's accessibility service socket
-// (SOCKET_NAME in android/companion/app/build.gradle.kts).
+// (SOCKET_NAME in apps/android/companion/app/build.gradle.kts).
 const serviceSocket = "@automan_companion_dev"
 
 // The parts of standalone.State it reads. It does not import the core, so

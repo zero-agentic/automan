@@ -175,7 +175,7 @@ const (
 
 // Code is the code of a control command's error, or "" for one the
 // screens show as it is: for cores that answer the commands themselves
-// (ios/onphone).
+// (apps/ios/onphone).
 func Code(err error) string { return codeOf(err) }
 
 // codeOf is the code of a command's error, or "" for one the screens show

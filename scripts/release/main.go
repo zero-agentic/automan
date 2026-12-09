@@ -10,7 +10,7 @@
 //	                                 (and their translations) under the next
 //	                                 version, a commit, its tag
 //	release notes <version>          a version's notes from CHANGELOG.md
-//	release stamp <version>          the version into cmd/automan/mygo.json
+//	release stamp <version>          the version into apps/desktop/cmd/automan/mygo.json
 //	release manifest -dir <dir> ...  latest.json and SHA256SUMS
 //	release zip <out.zip> <dir>      a zip of a directory's files
 //	release mcpb -version <v> -out <file>
@@ -37,7 +37,7 @@ import (
 const (
 	defaultReleasesRepo = "zero-agentic/automan"
 	changelogFile       = "CHANGELOG.md"
-	configFile          = "cmd/automan/mygo.json"
+	configFile          = "apps/desktop/cmd/automan/mygo.json"
 )
 
 // repoRe matches a GitHub repository, owner/name.
@@ -66,7 +66,7 @@ func usage() {
   notes -page -manifest <latest.json>
                              print the notes of its release page: the
                              English ones, then each translation's
-  stamp <version>            write the version into cmd/automan/mygo.json
+  stamp <version>            write the version into apps/desktop/cmd/automan/mygo.json
   manifest -dir <dir> -version <version> [-repo owner/name]
                              write latest.json and SHA256SUMS in dir
   zip <out.zip> <dir>        zip the files in dir
@@ -433,7 +433,7 @@ func StampConfig(text, version string) (string, error) {
 
 func runStamp(args []string) error {
 	fs := flag.NewFlagSet("stamp", flag.ContinueOnError)
-	file := fs.String("config", "", "the MyGo configuration (default: cmd/automan/mygo.json of the source)")
+	file := fs.String("config", "", "the MyGo configuration (default: apps/desktop/cmd/automan/mygo.json of the source)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}

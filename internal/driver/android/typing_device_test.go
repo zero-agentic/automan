@@ -16,13 +16,13 @@ import (
 
 // GitHub issue #31: typing into fields that refuse ACTION_SET_TEXT on a
 // background display, with a Chinese keyboard. The input test app
-// (android/inputtest) has one field for each way a field takes text, and a
+// (apps/android/inputtest) has one field for each way a field takes text, and a
 // line that echoes what each holds. Each field is tapped, typed into with
 // the driver's Type, and read back from the echo.
 //
-//	android/companion/gradlew -p android/inputtest assembleDebug
-//	android/companion/gradlew -p android/companion assembleDebug
-//	adb -s emulator-5560 install -r android/companion/app/build/outputs/apk/debug/app-debug.apk
+//	apps/android/companion/gradlew -p apps/android/inputtest assembleDebug
+//	apps/android/companion/gradlew -p apps/android/companion assembleDebug
+//	adb -s emulator-5560 install -r apps/android/companion/app/build/outputs/apk/debug/app-debug.apk
 //	go test -c -tags device -o /tmp/automan-and/android.test ./internal/driver/android
 //	scripts/devlock.sh emulator-5560 env AUTOMAN_DEVICE=emulator-5560 AUTOMAN_TEST_PIN=1234 \
 //	  AUTOMAN_COMPANION_APK=$PWD/android/companion/app/build/outputs/apk/debug/app-debug.apk \
@@ -34,9 +34,9 @@ import (
 func TestEmulatorBackgroundTypeFallback(t *testing.T) {
 	d, ctx, _ := openEmulator(t)
 	const pkg = "app.automan.inputtest"
-	apk := filepath.Join("..", "..", "..", "android", "inputtest", "build", "outputs", "apk", "debug", "automan-inputtest-debug.apk")
+	apk := filepath.Join("..", "..", "..", "apps", "android", "inputtest", "build", "outputs", "apk", "debug", "automan-inputtest-debug.apk")
 	if _, err := os.Stat(apk); err != nil {
-		t.Skipf("no input test app at %s; build it with android/companion/gradlew -p android/inputtest assembleDebug", apk)
+		t.Skipf("no input test app at %s; build it with apps/android/companion/gradlew -p apps/android/inputtest assembleDebug", apk)
 	}
 	if err := (&companion.ExecRunner{Serial: d.info.ID}).Install(ctx, apk); err != nil {
 		t.Fatal(err)

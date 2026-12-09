@@ -48,7 +48,7 @@ func TestMacOSMinimum(t *testing.T) {
 		built = v
 	}
 
-	for _, name := range []string{"cmd/automan/mygo.json", "cmd/automan-ui-demo/mygo.json"} {
+	for _, name := range []string{"apps/desktop/cmd/automan/mygo.json", "apps/desktop/cmd/automan-ui-demo/mygo.json"} {
 		data, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
 			t.Fatal(err)

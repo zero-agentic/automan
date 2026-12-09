@@ -24,7 +24,7 @@ import (
 var version = "dev"
 
 // Java_app_automan_companion_Core_nativeStart is Core.nativeStart in the
-// Android app (android/companion, Core.kt).
+// Android app (apps/android/companion, Core.kt).
 //
 //export Java_app_automan_companion_Core_nativeStart
 func Java_app_automan_companion_Core_nativeStart(env *C.JNIEnv, _ C.jclass, dataDir, pkg, companion, core C.jstring) C.jstring {
