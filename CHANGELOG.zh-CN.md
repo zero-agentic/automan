@@ -2,6 +2,10 @@
 
 Automan 每个版本给用户带来了哪些变化，最新的在最前面。版本号采用语义化版本（主版本.次版本.修订号），从 0.0.1 开始。还没发布的说明先放在“Unreleased”下面，由下一个版本带走。英文版见 [CHANGELOG.md](CHANGELOG.md)；发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
+## Unreleased
+
+- 不到 1 美分的费用现在显示为 <0.01 美元，而不是 0.00 美元。
+
 ## 0.0.4 (2026-12-09)
 
 - 把手机交给你的 agent 已经退出时（比如 `claude -p` 结束了），Automan 现在显示「Claude Code 已离开」，不再显示为正在处理；「交还」后，它回来就能继续。

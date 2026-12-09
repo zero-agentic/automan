@@ -777,7 +777,14 @@ func limitText(cfg operator.Config) string {
 	return dollars(cfg.MaxCost)
 }
 
-func dollars(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64)) }
+// dollars is v in US dollars with two decimals; a cost above zero that
+// would round to nothing reads "<US$0.01", not "US$0.00".
+func dollars(v float64) string {
+	if v > 0 && v < 0.005 {
+		return "<" + locales.AskDollars("0.01")
+	}
+	return locales.AskDollars(strconv.FormatFloat(v, 'f', 2, 64))
+}
 
 // pilotEnd is how a task of Automan's own agent ended, in the language
 // shown: a title ("Stopped") and, when there is more to say, why.

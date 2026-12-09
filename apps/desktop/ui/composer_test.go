@@ -428,3 +428,18 @@ func TestToolbarFit(t *testing.T) {
 		}
 	}
 }
+
+// A cost under half a cent reads as less than a cent, never as nothing.
+func TestDollars(t *testing.T) {
+	for v, want := range map[float64]string{
+		0:      locales.AskDollars("0.00"),
+		0.004:  "<" + locales.AskDollars("0.01"),
+		0.005:  locales.AskDollars("0.01"),
+		0.18:   locales.AskDollars("0.18"),
+		12.345: locales.AskDollars("12.35"),
+	} {
+		if got := dollars(v); got != want {
+			t.Errorf("dollars(%v) = %q, want %q", v, got, want)
+		}
+	}
+}
