@@ -2,7 +2,7 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
-## Unreleased
+## 0.0.4 (2026-12-09)
 
 - While an agent that handed you the phone is gone (for example `claude -p` exited), Automan now says "Claude Code left" instead of showing it as working; hand back and it continues when it returns.
 
