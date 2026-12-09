@@ -9,6 +9,9 @@ export default defineConfig({
 		name: "automan-telemetry",
 		compatibilityDate: "2026-11-07",
 		entrypoint: "src/index.js",
+		domains: ["telemetry.automan.run"],
+		// 0.0.2 sends to the workers.dev address; keep it while that version
+		// is in use.
 		workersDev: true,
 		// No Workers Logs: the Worker keeps nothing about requests beyond the
 		// reports themselves.
