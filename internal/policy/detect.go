@@ -371,6 +371,61 @@ func isSendLabel(label string) bool {
 	return len(ws) == 1 && sendWords[ws[0]]
 }
 
+// sendLastWords end a Latin label that sends, in languages that put the
+// verb last: "SMS senden". cjkSendLast do so for Japanese and Korean:
+// "SMS を送信", "메시지 보내기". sendIconWords name a send button in an id.
+var (
+	sendLastWords = words("senden", "absenden")
+	cjkSendLast   = []string{"を送信", "보내기", "전송"}
+	sendIconWords = words("send", "paperplane")
+)
+
+// sendsMessage reports whether tapping t, in a chat app, sends a message:
+// its label starts with a send verb ("Send SMS", "发送短信", "送信") or ends
+// with one where the language puts it last, or it is an icon that the app
+// calls send ("btn_send", "paperplane.fill"). A switch or checkbox ("Send
+// link previews") changes a setting, and a status ("Sent", "已发送")
+// sends nothing.
+func sendsMessage(t *screen.Element) bool {
+	if t.Role == screen.RoleSwitch || t.Role == screen.RoleCheckbox {
+		return false
+	}
+	parts := []string{t.Label}
+	if t.Source == screen.SourceOCR {
+		parts = ocrParts(t.Label)
+	}
+	for _, p := range parts {
+		if isMessageSendLabel(p) {
+			return true
+		}
+	}
+	for _, name := range iconNames(t) {
+		if ws := idWords(name); !anyWord(ws, iconNegatives) && anyWord(ws, sendIconWords) {
+			return true
+		}
+	}
+	return false
+}
+
+// isMessageSendLabel reports whether a label of at most maxCommitWords
+// words sends, by sendsMessage's rules.
+func isMessageSendLabel(label string) bool {
+	if hasCJK(label) {
+		core := cjkCore(label)
+		if core == "" || len([]rune(core)) > maxCJKRunes || containsAny(core, cjkNegatives) {
+			return false
+		}
+		if hasPrefixAny(core, cjkSendLabels) || hasSuffixAny(core, cjkSendLast) {
+			return true
+		}
+	}
+	ws := labelWords(label)
+	if len(ws) == 0 || len(ws) > maxCommitWords || anyWord(ws, negativeWords) || startsWithPhrase(ws, excludedStarts) {
+		return false
+	}
+	return sendWords[ws[0]] || sendLastWords[ws[len(ws)-1]]
+}
+
 // bareNumberRe matches a field's text that is a number alone, as a
 // wallet's amount field holds it ("0.5", "1,200").
 var bareNumberRe = regexp.MustCompile(`^[\s+\-]*\d[\d.,\s]*$`)
@@ -986,6 +1041,10 @@ func detect(in Input, cats []string) []Kind {
 		commit, money := commitParts(t)
 		if commit || (isAffirmative(label) && screenAsksCommit(in.Screen, t)) || isCommitIcon(t) {
 			add(Commit)
+		}
+		// A chat's send button sends as Enter does (OpKey below).
+		if (has(CatMessaging) || has(CatSocial)) && sendsMessage(t) {
+			add(SendMessage)
 		}
 		if has(CatStores) && (isInstallLabel(label) || isAffirmative(label) || isInstallIcon(t)) {
 			add(InstallApp)
