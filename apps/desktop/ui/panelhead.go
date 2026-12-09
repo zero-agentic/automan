@@ -2,6 +2,7 @@ package ui
 
 import (
 	"strconv"
+	"strings"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -94,6 +95,7 @@ func threadTitle(th thread) string {
 // each, which shows that phone.
 func (a *app) othersStrip(c *mg.Context, sel string) {
 	p := pal(c)
+	a.othersNeedLine(c, sel)
 	type other struct {
 		d    gateway.DeviceView
 		t    gateway.TaskView
@@ -172,5 +174,46 @@ func (a *app) phoneRow(c *mg.Context, d gateway.DeviceView, title, word string, 
 		}
 		mg.RichText(c, spans...).Grow(1).MinWidth(0).SingleLine()
 		mg.Text(c, word).FontSize(fsCaption).TextColor(p.ink3).Shrink(0)
+	})
+}
+
+// othersNeedLine is one line for the requests of other phones: the one
+// request, which a click shows on its phone, or how many phones wait,
+// which a click shows in Needs you.
+func (a *app) othersNeedLine(c *mg.Context, sel string) {
+	var others []gateway.NeedView
+	phones := map[string]bool{}
+	for _, n := range a.needs {
+		if n.DeviceID == sel || n.DeviceID == "" || newAgentNeed(n) || deskNeed(n) {
+			continue
+		}
+		others = append(others, n)
+		phones[n.DeviceID] = true
+	}
+	if len(others) == 0 {
+		return
+	}
+	p := pal(c)
+	text := locales.OthersNeedYou(len(phones))
+	if len(others) == 1 {
+		text = others[0].DeviceName + " · " + strings.TrimRight(needTitle(others[0]), "?？")
+	}
+	b := mg.ButtonBase(c.Key("others-need")).Gap(6).AlignItems(mg.Center).Justify(mg.Start).Padding(7, 14).Label(text).
+		Background(p.amberTint).BorderWidth(0, 0, 1, 0).BorderColor(p.amberLine).Shrink(0)
+	if b.Hovered() {
+		b.Background(p.amberTint.Mix(p.amberLine, 0.35))
+	}
+	if b.Clicked() {
+		if len(phones) == 1 {
+			a.selectPhone(others[0].DeviceID)
+		} else {
+			a.openNeeds("")
+		}
+	}
+	b.Children(func() {
+		dot(c, p.amberDot, false)
+		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.amber).SingleLine().Grow(1).MinWidth(0)
+		mg.Text(c, locales.OthersNeedGo()).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.amber).Shrink(0)
+		mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.amber)
 	})
 }

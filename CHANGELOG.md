@@ -2,6 +2,17 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- The phone page is calmer: what the agent is doing sits in a small chip in the header instead of a card over the phone. Take over shows only while the agent works; when it asks you to do something, there is only Done, and touching the screen takes over by itself.
+- Requests are cards just above the message box: Deny, or Allow with a menu for the rest of the task or always. To deny and say why, type it in the box and send; to reply when the agent hands you the phone, type and send instead of Done.
+- Needs you merges the same request across a task's phones into one card with Deny all and Allow all; payments are still answered phone by phone. Filters show one task at a time.
+- When a task's agent asks you to do the same thing on several phones, One by one opens each phone in turn and moves to the next once you're done.
+- All phones marks each phone that needs you with a label on its screen, and the header counts what waits for you; a task's page shows it in one line.
+- In Full access, a locked phone with a saved PIN unlocks itself without Touch ID, scheduled runs included; a PIN the phone refuses is never entered again.
+- In Full access, agents see one-time codes on the screen, in notifications and in screenshots; history still keeps them hidden.
+- Automan on the phone (Android and iPhone) shows requests the same way: Deny, or Allow with a menu for the rest of the task; when Automan asks you to do something, only Done. Type in the box to deny with a reason or to reply.
+
 ## 0.0.5 (2026-12-09)
 
 - A cost under a cent now reads <US$0.01 instead of US$0.00.

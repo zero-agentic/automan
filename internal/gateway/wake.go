@@ -124,9 +124,11 @@ func (g *Gateway) Unlock(deviceID string) error {
 	g.recordUnlock(l, start, err)
 	if err != nil {
 		if errors.Is(err, driver.ErrLocked) {
-			// The PIN is wrong: an unlock window would only enter it again.
+			// The PIN is wrong: an unlock window, or Full access, would only
+			// enter it again.
 			g.mu.Lock()
 			g.endWindowLocked(d.id, "the phone did not accept the PIN")
+			g.fullOff[d.id] = true
 			g.mu.Unlock()
 			g.setLocked(d, true)
 			// Both: the client words a wrong PIN by driver.ErrLocked.

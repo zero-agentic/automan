@@ -14,7 +14,7 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// TestGatewayAlwaysAllow answers the lunch payment with More options ›
+// TestGatewayAlwaysAllow answers the lunch payment with Allow's menu ›
 // Always allow payments in Dinely: Settings › Safety lists it, the next
 // lunch is paid without asking, and the list's × makes payments ask again.
 func TestGatewayAlwaysAllow(t *testing.T) {
@@ -28,11 +28,11 @@ func TestGatewayAlwaysAllow(t *testing.T) {
 		t.Fatalf("payment approval %+v", pay)
 	}
 	tt.Frame()
-	if err := tt.Click("More options"); err != nil {
+	if err := tt.Click("More ways to allow"); err != nil {
 		t.Fatal(err)
 	}
 	if texts := tt.Texts(); !slices.Contains(texts, "Allow for this task") || !slices.Contains(texts, "Always allow payments in Dinely") {
-		t.Fatalf("More options: %q", texts)
+		t.Fatalf("the menu beside Allow: %q", texts)
 	}
 	if err := tt.Click("Always allow payments in Dinely"); err != nil {
 		t.Fatal(err)

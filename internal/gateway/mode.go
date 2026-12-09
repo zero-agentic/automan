@@ -54,6 +54,12 @@ func (g *Gateway) modeOf(l *lease) (policy.Mode, policy.ModeFrom) {
 	return own, from
 }
 
+// fullAccess reports whether the lease's next action runs in Full access.
+func (g *Gateway) fullAccess(l *lease) bool {
+	m, _ := g.modeOf(l)
+	return m == policy.ModeFull
+}
+
 // settleAsk settles a verdict under the lease's mode now.
 func (g *Gateway) settleAsk(l *lease, a openAsk) policy.Verdict {
 	a.in.Mode, a.in.ModeFrom = g.modeOf(l)
@@ -101,7 +107,7 @@ func (g *Gateway) modeNote(l *lease, res *Result) *Result {
 	case policy.ModeAuto:
 		what = "payments and Automan's own checks ask the person; the person's ask rules do not"
 	case policy.ModeFull:
-		what = "nothing asks the person, and the deny rules still apply"
+		what = "nothing asks the person, and the deny rules still apply; you read one-time codes as they are, and Automan unlocks a locked phone with its saved PIN when it has one"
 	}
 	var note string
 	switch from {

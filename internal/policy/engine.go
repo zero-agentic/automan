@@ -358,7 +358,8 @@ func contains(list []string, s string) bool {
 }
 
 // FilterEvents removes notifications from blocked apps and masks one-time
-// codes in the rest, and in toasts and dialogs, as the rules file says.
+// codes in the rest, and in toasts and dialogs, as the rules file says; a
+// masked event keeps its text as it was in Unmasked.
 func (e *Engine) FilterEvents(events []screen.Event) []screen.Event {
 	return e.FilterEventsNamed(events, nil)
 }
@@ -381,7 +382,9 @@ func (e *Engine) FilterEventsNamed(events []screen.Event, name func(id string) s
 			continue
 		}
 		if mask {
-			ev.Text = MaskCodes(ev.Text)
+			if m := MaskCodes(ev.Text); m != ev.Text {
+				ev.Text, ev.Unmasked = m, ev.Text
+			}
 		}
 		out = append(out, ev)
 	}

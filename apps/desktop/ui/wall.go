@@ -287,6 +287,17 @@ func (a *app) wallTools(c *mg.Context) {
 		more.PopoverMenuButton(func(m *mg.Menu) { a.groupMenu(m, g) })
 	}
 	mg.Spacer(c)
+	if n := a.needsCount(); n > 0 {
+		p := pal(c)
+		words := locales.NeedsThings(n)
+		headChip(c.Key("needs"), words, 0).Shrink(0).Children(func() {
+			dot(c, p.amberDot, false)
+			mg.Text(c, words).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine()
+			if button(c, locales.NeedsView(), btnOpt{small: true}).Clicked() {
+				a.openNeeds("")
+			}
+		})
+	}
 	seg := 2 - st.size
 	if segmented(c.Key("wall-size"), &seg, locales.WallSizeSmall(), locales.WallSizeMedium(), locales.WallSizeLarge()).Label(locales.WallSize()).Changed() {
 		st.size = 2 - seg
@@ -500,7 +511,7 @@ func (a *app) phoneTile(c *mg.Context, d gateway.DeviceView, width float32, show
 	st := &a.grid
 	spec := tileSpecs[st.size]
 	t := a.taskOf(d.Info.ID)
-	asks := d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceNeedsSetup || a.isLocked(d)
+	ask, asks := a.deviceAsk(d)
 	offline := d.Status == gateway.DeviceOffline || d.Info.State == driver.StateOffline
 	// Connected, waiting for a step: not open, so nothing to mirror.
 	setup := !offline && d.Info.State != driver.StateOnline
@@ -512,8 +523,12 @@ func (a *app) phoneTile(c *mg.Context, d gateway.DeviceView, width float32, show
 	case on:
 		tile.Background(p.accentTint).Border(2, p.accent)
 	case asks:
-		// A soft amber halo, not a heavy frame.
-		tile.Border(1, p.amberEdge).Shadow(0, 0, 0, 3, p.amberEdge.Alpha(0.16))
+		// A soft halo, not a heavy frame.
+		edge := p.amberEdge
+		if ask == toneAct {
+			edge = p.accent
+		}
+		tile.Border(1, edge).Shadow(0, 0, 0, 3, edge.Alpha(0.16))
 	case hovered:
 		tile.Border(1, p.line2)
 	}
@@ -572,6 +587,17 @@ func (a *app) phoneTile(c *mg.Context, d gateway.DeviceView, width float32, show
 			}
 			mg.Box(c).Padding(0, spec.pad-spec.inset).Children(func() { a.tileCaption(c, d, offline) })
 		})
+		if asks && !offline && st.size != sizeSmall {
+			// What it waits for, over the foot of its screen.
+			bg, text := p.amberDot, locales.WallNeedApproval()
+			if ask == toneAct {
+				bg, text = p.accentBtn, locales.WallNeedAct()
+			}
+			mg.Row(c).Absolute().Left(0).Right(0).Top(spec.inset + slotH - 34).Justify(mg.Center).IgnoreInput(true).Children(func() {
+				mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.white).Padding(4, 10).Radius(999).Background(bg).
+					Shadow(0, 2, 8, 0, p.shadowHi).SingleLine()
+			})
+		}
 		if on {
 			mg.Box(c).Absolute().Top(8).Left(8).Size(20, 20).Radius(10).Background(p.accentBtn).Center().IgnoreInput(true).Children(func() {
 				mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.white)
@@ -585,6 +611,22 @@ func (a *app) phoneTile(c *mg.Context, d gateway.DeviceView, width float32, show
 		a.tileMore(c, d, hovered)
 	})
 	return tile
+}
+
+// deviceAsk is what a phone waits for the person for: an answer
+// (toneAnswer), or to act on it (toneAct), as a handoff, a lock or a step
+// of its setup; asks false for nothing.
+func (a *app) deviceAsk(d gateway.DeviceView) (tone askTone, asks bool) {
+	asks = d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceNeedsSetup || a.isLocked(d)
+	for _, n := range a.needs {
+		if n.DeviceID == d.Info.ID {
+			if n.Kind == gateway.NeedApproval {
+				return toneAnswer, true
+			}
+			asks = true
+		}
+	}
+	return toneAct, asks
 }
 
 // tileCaption is the words under a tile's phone: the dot, the name and the

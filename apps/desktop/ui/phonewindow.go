@@ -418,9 +418,9 @@ func dragsWindow(e mg.Element) mg.Element {
 }
 
 // phoneWindowBar is the bar under the phone's screen in its window, width
-// wide: the phone's keys, the control banner made small while the person
-// holds the phone, with Hand back, Keep on top and Close. Its empty space
-// and the banner move the window.
+// wide: the phone's keys, the control made small while it offers Take over,
+// Done or Hand back (control.offers), Keep on top and Close. Its empty
+// space and the control's words move the window.
 func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, width float32) {
 	p := pal(c)
 	id := d.Info.ID
@@ -431,7 +431,7 @@ func (a *app) phoneWindowBar(c *mg.Context, d gateway.DeviceView, live bool, wid
 			a.phoneKeys(c, d, winKey, "")
 			want = a.controlAt(d)
 		}
-		if want.banner() {
+		if want.offers() {
 			// The banner's bold start says who has the phone, where the bar
 			// has room for it whole beside the keys, the banner's buttons,
 			// Keep on top and Close; all its words are its tooltip and its

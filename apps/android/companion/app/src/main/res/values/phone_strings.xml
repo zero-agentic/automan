@@ -28,7 +28,6 @@
     <string name="phone_setup_service">Turn on Automan in Accessibility settings</string>
     <string name="phone_setup_model_step">Choose the AI model and add its API key</string>
     <string name="phone_setup_model_body">Automan thinks with a model you choose and pays for: Claude through Anthropic\'s API, or another one through a service compatible with OpenAI\'s.</string>
-    <string name="phone_task_footer">Automan leaves this screen and works in the other apps. You can watch it, answer when it asks, and stop it at any time.</string>
     <string name="phone_setup">Automan can do simple tasks on your phone by itself, with an AI model you choose.</string>
     <string name="phone_setup_key">Add an API key</string>
     <string name="phone_setup_model">Choose a model</string>
@@ -42,8 +41,6 @@
     <string name="phone_start">Start</string>
     <string name="phone_task_limit">Up to %1$s a task</string>
     <string name="phone_task_working">Automan is working on it</string>
-    <string name="phone_waiting_for">Waiting for you: %1$s</string>
-    <string name="phone_waiting_hint">Answer on the card at the bottom of the screen.</string>
     <string name="phone_stop">Stop</string>
     <string name="phone_dismiss">Dismiss</string>
     <string name="phone_task_steps">Steps</string>
@@ -155,14 +152,23 @@
     <!-- What a tap on the dot does: shows the whole pill with its Stop. -->
     <string name="phone_pill_expand">Show</string>
     <string name="phone_close">Close</string>
-    <string name="phone_asks">Automan asks</string>
-    <string name="phone_rule">Rule: %1$s</string>
-    <string name="phone_deadline">Denied in %1$d s if you don\'t answer</string>
+    <!-- A request's card, over other apps and above the task screen's box (desktop: needsApprovalEyebrow, needsAskEyebrow). -->
+    <string name="phone_needs_approval">Needs your approval</string>
+    <string name="phone_needs_ask">Automan asks you to use the phone</string>
+    <!-- On the card's first line, at its end; %1$s is a duration, such as "52 s". -->
+    <string name="phone_denies_in">Denies in %1$s</string>
+    <string name="phone_ends_in">Ends in %1$s</string>
     <string name="phone_deny">Deny</string>
+    <string name="phone_allow">Allow</string>
+    <!-- The caret beside Allow, read out; it opens phone_allow_once and phone_allow_task. -->
+    <string name="phone_allow_more">More ways to allow</string>
+    <string name="phone_allow_once">Allow this time only</string>
     <string name="phone_allow_task">Allow for this task</string>
-    <string name="phone_allow_once">Allow</string>
-    <string name="phone_decline">Decline</string>
-    <string name="phone_hand_back">Done</string>
+    <string name="phone_done">Done</string>
+    <!-- The message box while an approval waits: what it sends denies it, with the words as the reason. -->
+    <string name="phone_deny_hint">Tell Automan what to do instead…</string>
+    <!-- The message box while a handoff waits: what it sends answers Done, with the words as the note. -->
+    <string name="phone_reply_hint">Reply to Automan…</string>
     <string name="phone_err_answer">Couldn\'t send your answer. Try again.</string>
 
     <!-- Settings: the AI model. -->

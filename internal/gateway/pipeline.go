@@ -2839,7 +2839,8 @@ var (
 // over blocked apps' notifications and cards (hidden.go).
 type shotCover struct{ codes, hidden int }
 
-// screenshot takes a screenshot of the screen s describes, for an agent.
+// screenshot takes a screenshot of the screen s describes, for an agent;
+// codes leaves one-time codes uncovered, for an agent in Full access.
 // It reads the screen again afterwards and drops the image when the
 // foreground app changed, is blocked or unknown, or the phone locked, so a
 // blocked app that comes to the front in between is never captured. What
@@ -2848,7 +2849,7 @@ type shotCover struct{ codes, hidden int }
 // the call's budget, the read getting at least as long as the read of s
 // took (read); when they do not, it returns errShotTooSlow, and never a
 // picture that read did not check.
-func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, read time.Duration) (img image.Image, cov shotCover, err error) {
+func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, read time.Duration, codes bool) (img image.Image, cov shotCover, err error) {
 	dev, bg := g.screenOf(d)
 	if dev == nil {
 		return nil, cov, driver.ErrOffline
@@ -2884,11 +2885,14 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, r
 	if err != nil {
 		return nil, shotCover{}, err
 	}
-	img, codes, ok := g.coverCodes(img, true, screenLanguages(dev), s, after)
+	if codes {
+		return img, cov, nil
+	}
+	img, n, ok := g.coverCodes(img, true, screenLanguages(dev), s, after)
 	if !ok {
 		return nil, shotCover{}, errCodeShot
 	}
-	cov.codes = codes
+	cov.codes = n
 	return img, cov, nil
 }
 
@@ -2930,8 +2934,13 @@ func (g *Gateway) screenResult(l *lease, raw *screen.Screen, full bool) *Result 
 	l.mark = inputMark{inputs: d.inputs, calls: l.calls}
 	name := d.name()
 	g.mu.Unlock()
-	res := &Result{Device: d.id, DeviceName: name, Screen: view}
-	lines, isFull := screen.Diff(prev, view)
+	// The agent may read codes the baseline keeps masked (forAgent).
+	shown, shownPrev := view, prev
+	if g.fullAccess(l) {
+		shown, shownPrev = withCodes(view), withCodes(prev)
+	}
+	res := &Result{Device: d.id, DeviceName: name, Screen: shown}
+	lines, isFull := screen.Diff(shownPrev, shown)
 	if full || isFull {
 		res.Full = true
 	} else {

@@ -5,15 +5,15 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// TestLockedHandoffSaysWhatUnlockingDoes: on a locked phone this computer
-// can unlock, a handoff card says that unlocking hands the phone back only
-// when unlocking is all the agent asked for; otherwise the person unlocks,
-// does the rest and clicks Done.
-func TestLockedHandoffSaysWhatUnlockingDoes(t *testing.T) {
+// TestLockedHandoffCard: on a locked phone this computer can unlock, a
+// handoff card says the phone is locked and has Unlock; Done beside it
+// unless unlocking is all the agent asked for, which hands the phone back.
+func TestLockedHandoffCard(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the phones and the keychain probe", func() bool { return ta.pin.ready && len(ta.devices) > 0 })
 	d := ta.devices[0]
@@ -25,20 +25,15 @@ func TestLockedHandoffSaysWhatUnlockingDoes(t *testing.T) {
 	if !ta.canUnlockHere(d.Info.ID) {
 		t.Fatal("the phone cannot be unlocked from here")
 	}
+	label, _ := unlockWords()
 	n := gateway.NeedView{ID: "handoff-1", Kind: gateway.NeedHandoff, DeviceID: d.Info.ID, Agent: "Claude Code",
 		Title: "Unlock the phone, then unblock Wise in Settings"}
-	for _, c := range []struct {
-		ends      bool
-		want, not string
-	}{
-		{false, "The phone is locked. Unlock it here or on the phone, do what Claude Code asked, then click Done.", "hands it back"},
-		{true, "The phone is locked. Unlocking it here hands it back to Claude Code.", "do what Claude Code asked"},
-	} {
-		n.EndsOnUnlock = c.ends
+	for _, ends := range []bool{false, true} {
+		n.EndsOnUnlock = ends
 		tt := mg.NewTester(func(ctx *mg.Context) { ta.handoffControls(ctx, n) }, 420, 400)
 		tt.Frame()
-		if !hasText(tt, c.want) || hasText(tt, c.not) {
-			t.Errorf("EndsOnUnlock %v: the card reads %q", c.ends, tt.Texts())
+		if !hasText(tt, locales.NeedsLockedState()) || !hasText(tt, label) || hasText(tt, locales.NeedsDone()) == ends {
+			t.Errorf("EndsOnUnlock %v: the card reads %q", ends, tt.Texts())
 		}
 	}
 }

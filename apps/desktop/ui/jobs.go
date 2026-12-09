@@ -677,7 +677,7 @@ func (a *app) jobPage(c *mg.Context, j operator.Job) {
 			case j.State == operator.JobProposed:
 				a.proposedCard(c, j)
 			case j.State.Live() || j.State == operator.JobInterrupted:
-				a.jobNeedCards(c, j, rows)
+				a.jobNeedsLine(c, j, rows)
 				a.trialCard(c, j, rows)
 			default:
 				a.jobTotals(c, j, counts, now)

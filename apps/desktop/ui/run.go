@@ -477,7 +477,11 @@ type app struct {
 	page      page
 	panelPage page   // the page syncPanel last saw, to sync again when it changes
 	sel       string // the selected phone, or allPhones
-	selShown  string // the selection the sidebar last scrolled into view
+	// needsShown is the task Needs you shows alone, needsPhones for what
+	// phones ask outside tasks, "" for all.
+	needsShown string
+	oneByOne   *needQueue // One by one, while the person goes through it
+	selShown   string     // the selection the sidebar last scrolled into view
 
 	// unseen is true while the window being built isn't visible
 	// (hidden, minimized, or covered). Builds skip opening streams then,
@@ -496,11 +500,9 @@ type app struct {
 	shotOpen string
 	panelMax int // the floating panel's height at most, on its display
 
-	noting   map[string]bool   // needs whose Deny with a note is open
-	notes    map[string]string // the notes
-	answered []answer          // recent answers the approval panel shows
-	panelIdx int               // the approval the floating panel shows
-	notified map[string]bool   // needs a notification went out for
+	answered []answer        // recent answers the approval panel shows
+	panelIdx int             // the approval the floating panel shows
+	notified map[string]bool // needs a notification went out for
 	seenNeed map[string]bool
 
 	settings Settings
@@ -520,13 +522,6 @@ type app struct {
 	found    foundState      // phones found on Wi-Fi: Use and Ignore on their way (wifi.go)
 	srv      serverState     // the restart of the adb server (adbserver.go)
 	toasts   []string
-
-	// control is the banner above each phone's mirror as it shows, which
-	// changes between the person's gestures on the mirror (phone.go).
-	control map[string]control
-	// backAsked are the phones whose Hand back or Done was clicked once,
-	// for the control it was clicked in (handBack).
-	backAsked map[string]string
 
 	// phoneWins are the phones' own windows, by phone, and winTop the
 	// phones whose window stays on top of other apps' (phonewindow.go).
@@ -656,7 +651,6 @@ func newApp(api gateway.API, opt Options) *app {
 		api: api, opt: opt, ctx: ctx, end: end,
 		sel:     "",
 		mirrors: map[string]*mirror{}, shots: map[string]*mg.Bitmap{},
-		noting: map[string]bool{}, notes: map[string]string{},
 		notified: map[string]bool{}, seenNeed: map[string]bool{}, unlocks: map[string]bool{}, more: map[string]bool{},
 		callQueue:  map[string]chan func(){},
 		mediaCache: map[string]*mediaEntry{}, previews: map[string]bool{},
@@ -670,7 +664,6 @@ func newApp(api gateway.API, opt Options) *app {
 		reinstalled: map[string]bool{}, removed: map[string]bool{}}
 	a.bg = bgState{on: map[string]bool{}, busy: map[string]bool{}, phone: map[string]string{}}
 	a.rec = recState{views: map[string]*recEntry{}}
-	a.control = map[string]control{}
 	a.phoneWins, a.winTop = map[string]*phoneWin{}, map[string]bool{}
 	if opt.Settings != nil {
 		a.settings = opt.Settings.clone()
@@ -926,7 +919,6 @@ func (a *app) afterRefresh(first bool) {
 	a.setAwayAwake(a.settings.KeepAwakeAway && a.anyAway())
 	a.updateTray()
 	a.syncPanel()
-	a.forgetBackAsked()
 }
 
 // setBackgrounds takes what readBackground read.
@@ -1095,12 +1087,6 @@ func (a *app) setNeeds(n []gateway.NeedView) {
 	}
 	if a.viewing != "" && !live[a.viewing] {
 		a.closeShot()
-	}
-	for id := range a.noting {
-		if !live[id] {
-			delete(a.noting, id)
-			delete(a.notes, id)
-		}
 	}
 	if a.panelIdx >= len(a.approvals()) {
 		a.panelIdx = max(0, len(a.approvals())-1)

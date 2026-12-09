@@ -42,7 +42,7 @@ func (a *app) goalBody(c *mg.Context, j operator.Job, rows []jobRow, counts map[
 				})
 			}
 			if j.State.Live() || j.State == operator.JobInterrupted {
-				a.jobNeedCards(c, j, rows)
+				a.jobNeedsLine(c, j, rows)
 			}
 			if len(rows) == 0 {
 				if len(props) == 0 && j.Proposal == nil {

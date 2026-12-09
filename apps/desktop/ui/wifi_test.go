@@ -321,8 +321,8 @@ func TestLostOnWiFiPage(t *testing.T) {
 // TestLostOnWiFiCard: while an agent's task waits for a phone the device
 // service lost, the card Automan opens by itself (and notifies) is in the
 // person's language, the flyout row says what to do, and the card has the
-// restart, which asks first; not when the page beside shows that phone
-// with its own.
+// restart, which asks first, in All phones' panel; not beside that phone's
+// page, which has its own.
 func TestLostOnWiFiCard(t *testing.T) {
 	defer func(os string) { guideOS = os }(guideOS)
 	guideOS = "darwin"
@@ -338,12 +338,8 @@ func TestLostOnWiFiCard(t *testing.T) {
 	if len(ta.approvals()) != 0 {
 		t.Errorf("the floating panel shows the card: %+v", ta.approvals())
 	}
-	for _, d := range ta.devices {
-		if d.Info.ID != id {
-			ta.sel = d.Info.ID // the panel beside another phone
-		}
-	}
-	tt := mg.NewTester(ta.rightPanel, 320, 820)
+	ta.sel = allPhones
+	tt := needCardTester(ta, card)
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang, tt)
 		ta.setNeeds([]gateway.NeedView{card})
@@ -374,8 +370,9 @@ func TestLostOnWiFiCard(t *testing.T) {
 	ta.waitFor(t, "lost again", func() bool { d := ta.device(id); return d != nil && lostOnWiFi(*d) })
 	ta.sel = id
 	ta.setNeeds([]gateway.NeedView{card})
+	tt = mg.NewTester(ta.rightPanel, 320, 820)
 	tt.Frame()
-	if hasText(tt, locales.LostRestart()) {
+	if !hasText(tt, locales.GwSetupLostTitle("Sam's iPad")) || hasText(tt, locales.LostRestart()) {
 		t.Errorf("the card repeats the page's restart: %q", tt.Texts())
 	}
 }

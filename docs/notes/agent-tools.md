@@ -319,6 +319,8 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 
 ### Take over and hand back
 
+Built as planned, then changed on 2026-12-09: the banner above the mirror became a chip in the phone page's header, a handoff offers Done only (no Take over, Decline or Add a note), Hand back and Done hand back at once with what the box holds, the box also denies an approval with its words as the reason, and the dock's bar is gone (Stop is the box's for any task). [client.md](client.md#take-over-and-hand-back) describes what is built.
+
 - **T14. One state of control, worked out once.**
   - `controlOf(device, task, conversation)` gives one of the states below. *Agent* is the task's agent: Automan, or an outside agent's name, as `controlFor` says today (`apps/desktop/ui/phone.go:399-416`).
   - Every surface reads it: the banner above the mirror, the phone window's bar, the dock's bar (an outside agent's task only), the tile, the handoff card, the job row, and the box under the thread.
@@ -761,6 +763,8 @@ func (s *AgentSession) ClearQueue() (steering, followUp []Message)
 
 ### 6. Take over and hand back
 
+Superseded in part on 2026-12-09; see the note at T14.
+
 - **`controlOf`** in a new `apps/desktop/ui/control.go`. It holds the one derivation of T14, its texts and its buttons.
   - `controlFor`, the wall's `inControl`, `handoffControls`' `holding` and `barOf` call it, and their own logic goes.
   - The banner's code moves out of `phone.go` into `control.go`, where `controlbanner_test.go` and the notes already look for it.
@@ -901,7 +905,7 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 - **The right panel** is `rightPanel` for the desk:
   - `panelHead` shows "Automan", the desk history and a new conversation;
   - the thread is `threadView`, with three new items: the plan card, the job card (a live summary that opens the job page), and the task card for a `task_run` (the phone, its state and last step, opening that phone's thread, where the task's own conversation lives);
-  - the dock's `needsStack` shows every request again;
+  - the dock's `needsStack` shows every request again (since 2026-12-09 only the requests about no phone, `deskDock`; a phone's show on its tile and in Needs you);
   - the composer has context chips (the selection with ×, the attached files, the dataset) and the queues of section 5.
 - **The wall** loses `sendComposer` and `wallNeeds`.
 - **The floating toolbar** (`wallToolbar`) is a dark capsule centred at the bottom of the wall, over the tiles, while phones are selected. It holds the count, Add to group, Add tag, Install app, Select all and ✕. Esc clears the selection, as now.

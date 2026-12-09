@@ -16849,7 +16849,7 @@ func (msgs Messages) GwStepRowAllowed(rule string, app string) string {
 	return Catalog.Format(msgs.locale, "gwStepRowAllowed", map[string]any{"rule": rule, "app": app})
 }
 
-// GwStepAskedTakeOver says "Asked you to take over: {reason}"
+// GwStepAskedTakeOver says "Needs you: {reason}"
 // in the language the app shows.
 //
 // A step: the agent asked the person to do something on the phone; reason
@@ -16857,7 +16857,7 @@ func (msgs Messages) GwStepRowAllowed(rule string, app string) string {
 // gateway's own words show.
 func GwStepAskedTakeOver(reason string) string { return In(i18n.Locale()).GwStepAskedTakeOver(reason) }
 
-// GwStepAskedTakeOver says "Asked you to take over: {reason}"
+// GwStepAskedTakeOver says "Needs you: {reason}"
 // in the language of msgs.
 //
 // A step: the agent asked the person to do something on the phone; reason
@@ -17577,6 +17577,106 @@ func GwStepUnlockedWindow(time_ string) string { return In(i18n.Locale()).GwStep
 // words show.
 func (msgs Messages) GwStepUnlockedWindow(time_ string) string {
 	return Catalog.Format(msgs.locale, "gwStepUnlockedWindow", map[string]any{"time": time_})
+}
+
+// GwStepUnlockedFull says "Unlocked (Full access)"
+// in the language the app shows.
+//
+// A step: Automan unlocked the locked phone with its saved PIN for an
+// agent's step, without asking, because the task runs in modeFull. Shown
+// only in other languages; in English the gateway's own words show.
+func GwStepUnlockedFull() string { return In(i18n.Locale()).GwStepUnlockedFull() }
+
+// GwStepUnlockedFull says "Unlocked (Full access)"
+// in the language of msgs.
+//
+// A step: Automan unlocked the locked phone with its saved PIN for an
+// agent's step, without asking, because the task runs in modeFull. Shown
+// only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockedFull() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockedFull", nil)
+}
+
+// GwStepUnlockFullWrongPIN says "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the pho…"
+// in the language the app shows.
+//
+// A step: the phone refused the saved PIN that Automan entered without
+// asking for an agent's step in modeFull; Automan does not enter it again
+// until the phone has been unlocked another way. Shown only in other
+// languages; in English the gateway's own words show.
+func GwStepUnlockFullWrongPIN() string { return In(i18n.Locale()).GwStepUnlockFullWrongPIN() }
+
+// GwStepUnlockFullWrongPIN says "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the pho…"
+// in the language of msgs.
+//
+// A step: the phone refused the saved PIN that Automan entered without
+// asking for an agent's step in modeFull; Automan does not enter it again
+// until the phone has been unlocked another way. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockFullWrongPIN() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockFullWrongPIN", nil)
+}
+
+// GwStepUnlockFullNoPad says "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try aga…"
+// in the language the app shows.
+//
+// A step: unlocking without asking for an agent's step in modeFull failed
+// before Automan entered anything; it does not try again until the phone
+// has been unlocked another way. Shown only in other languages; in English
+// the gateway's own words show.
+func GwStepUnlockFullNoPad() string { return In(i18n.Locale()).GwStepUnlockFullNoPad() }
+
+// GwStepUnlockFullNoPad says "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try aga…"
+// in the language of msgs.
+//
+// A step: unlocking without asking for an agent's step in modeFull failed
+// before Automan entered anything; it does not try again until the phone
+// has been unlocked another way. Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwStepUnlockFullNoPad() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockFullNoPad", nil)
+}
+
+// GwStepUnlockFullRestarted says "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
+// in the language the app shows.
+//
+// A step: an agent's step in modeFull found the phone locked, but the phone
+// has not been unlocked since it restarted. Automan leaves that first
+// unlock to the person (on the phone, or from the computer with the unlock
+// card) and entered nothing. Shown only in other languages; in English the
+// gateway's own words show.
+func GwStepUnlockFullRestarted() string { return In(i18n.Locale()).GwStepUnlockFullRestarted() }
+
+// GwStepUnlockFullRestarted says "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
+// in the language of msgs.
+//
+// A step: an agent's step in modeFull found the phone locked, but the phone
+// has not been unlocked since it restarted. Automan leaves that first
+// unlock to the person (on the phone, or from the computer with the unlock
+// card) and entered nothing. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwStepUnlockFullRestarted() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockFullRestarted", nil)
+}
+
+// GwStepUnlockFullFailed says "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked"
+// in the language the app shows.
+//
+// A step: Automan could not unlock the locked phone with its saved PIN for
+// an agent's step in modeFull; it does not try again until the phone has
+// been unlocked another way. Shown only in other languages; in English the
+// gateway's own words show.
+func GwStepUnlockFullFailed() string { return In(i18n.Locale()).GwStepUnlockFullFailed() }
+
+// GwStepUnlockFullFailed says "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked"
+// in the language of msgs.
+//
+// A step: Automan could not unlock the locked phone with its saved PIN for
+// an agent's step in modeFull; it does not try again until the phone has
+// been unlocked another way. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwStepUnlockFullFailed() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockFullFailed", nil)
 }
 
 // GwStepWaited says "Waited for “{text}”"
@@ -19623,20 +19723,6 @@ func (msgs Messages) MirrorUnsupported() string {
 	return Catalog.Format(msgs.locale, "mirrorUnsupported", nil)
 }
 
-// NeedsAddNote says "Add a note"
-// in the language the app shows.
-//
-// Link on a handoff card that opens a field for a note to the agent.
-func NeedsAddNote() string { return In(i18n.Locale()).NeedsAddNote() }
-
-// NeedsAddNote says "Add a note"
-// in the language of msgs.
-//
-// Link on a handoff card that opens a field for a note to the agent.
-func (msgs Messages) NeedsAddNote() string {
-	return Catalog.Format(msgs.locale, "needsAddNote", nil)
-}
-
 // NeedsAgentAskedReadOnly says "{agent} asked to only browse and read."
 // in the language the app shows.
 //
@@ -19693,6 +19779,116 @@ func NeedsAllowTask() string { return In(i18n.Locale()).NeedsAllowTask() }
 // ends.
 func (msgs Messages) NeedsAllowTask() string {
 	return Catalog.Format(msgs.locale, "needsAllowTask", nil)
+}
+
+// NeedsApprovalEyebrow says "Needs your approval"
+// in the language the app shows.
+//
+// The small line above an approval card's title in the panel beside the
+// phone it is about.
+func NeedsApprovalEyebrow() string { return In(i18n.Locale()).NeedsApprovalEyebrow() }
+
+// NeedsApprovalEyebrow says "Needs your approval"
+// in the language of msgs.
+//
+// The small line above an approval card's title in the panel beside the
+// phone it is about.
+func (msgs Messages) NeedsApprovalEyebrow() string {
+	return Catalog.Format(msgs.locale, "needsApprovalEyebrow", nil)
+}
+
+// NeedsAskEyebrow says "{agent} asks you to use the phone"
+// in the language the app shows.
+//
+// The small line above a handoff card's title: the agent asked the person
+// to do something on the phone and waits.
+func NeedsAskEyebrow(agent string) string { return In(i18n.Locale()).NeedsAskEyebrow(agent) }
+
+// NeedsAskEyebrow says "{agent} asks you to use the phone"
+// in the language of msgs.
+//
+// The small line above a handoff card's title: the agent asked the person
+// to do something on the phone and waits.
+func (msgs Messages) NeedsAskEyebrow(agent string) string {
+	return Catalog.Format(msgs.locale, "needsAskEyebrow", map[string]any{"agent": agent})
+}
+
+// NeedsUnlockEyebrow says "Phone is locked"
+// in the language the app shows.
+//
+// The small line above the card that asks the person to unlock the phone.
+func NeedsUnlockEyebrow() string { return In(i18n.Locale()).NeedsUnlockEyebrow() }
+
+// NeedsUnlockEyebrow says "Phone is locked"
+// in the language of msgs.
+//
+// The small line above the card that asks the person to unlock the phone.
+func (msgs Messages) NeedsUnlockEyebrow() string {
+	return Catalog.Format(msgs.locale, "needsUnlockEyebrow", nil)
+}
+
+// NeedsLockedState says "The phone is locked"
+// in the language the app shows.
+//
+// On a handoff card: the phone is locked, with the button that unlocks it
+// from the computer beside Done.
+func NeedsLockedState() string { return In(i18n.Locale()).NeedsLockedState() }
+
+// NeedsLockedState says "The phone is locked"
+// in the language of msgs.
+//
+// On a handoff card: the phone is locked, with the button that unlocks it
+// from the computer beside Done.
+func (msgs Messages) NeedsLockedState() string {
+	return Catalog.Format(msgs.locale, "needsLockedState", nil)
+}
+
+// NeedsAllowOnce says "Allow this time only"
+// in the language the app shows.
+//
+// The first item of the menu beside Allow on an approval card: the same as
+// Allow.
+func NeedsAllowOnce() string { return In(i18n.Locale()).NeedsAllowOnce() }
+
+// NeedsAllowOnce says "Allow this time only"
+// in the language of msgs.
+//
+// The first item of the menu beside Allow on an approval card: the same as
+// Allow.
+func (msgs Messages) NeedsAllowOnce() string {
+	return Catalog.Format(msgs.locale, "needsAllowOnce", nil)
+}
+
+// NeedsAllowMore says "More ways to allow"
+// in the language the app shows.
+//
+// The name of the small button beside Allow that opens the menu of wider
+// answers (for this task, always).
+func NeedsAllowMore() string { return In(i18n.Locale()).NeedsAllowMore() }
+
+// NeedsAllowMore says "More ways to allow"
+// in the language of msgs.
+//
+// The name of the small button beside Allow that opens the menu of wider
+// answers (for this task, always).
+func (msgs Messages) NeedsAllowMore() string {
+	return Catalog.Format(msgs.locale, "needsAllowMore", nil)
+}
+
+// ControlLeftShort says "Continues when it returns"
+// in the language the app shows.
+//
+// Top right of a handoff card after the agent's session closed: it carries
+// on when it connects again.
+func ControlLeftShort() string { return In(i18n.Locale()).ControlLeftShort() }
+
+// ControlLeftShort says "Continues when it returns"
+// in the language of msgs.
+//
+// Top right of a handoff card after the agent's session closed: it carries
+// on when it connects again.
+func (msgs Messages) ControlLeftShort() string {
+	return Catalog.Format(msgs.locale, "controlLeftShort", nil)
 }
 
 // NeedsAlwaysAllow says "Always allow {kind}"
@@ -19833,36 +20029,6 @@ func (msgs Messages) NeedsApproveNoApps() string {
 	return Catalog.Format(msgs.locale, "needsApproveNoApps", nil)
 }
 
-// NeedsDecline says "Decline"
-// in the language the app shows.
-//
-// Button (or link) on a handoff card: tells the agent the person won't do
-// what it asked.
-func NeedsDecline() string { return In(i18n.Locale()).NeedsDecline() }
-
-// NeedsDecline says "Decline"
-// in the language of msgs.
-//
-// Button (or link) on a handoff card: tells the agent the person won't do
-// what it asked.
-func (msgs Messages) NeedsDecline() string {
-	return Catalog.Format(msgs.locale, "needsDecline", nil)
-}
-
-// NeedsDeclineTooltip says "Tell {agent} no"
-// in the language the app shows.
-//
-// The tooltip of Decline on a handoff card.
-func NeedsDeclineTooltip(agent string) string { return In(i18n.Locale()).NeedsDeclineTooltip(agent) }
-
-// NeedsDeclineTooltip says "Tell {agent} no"
-// in the language of msgs.
-//
-// The tooltip of Decline on a handoff card.
-func (msgs Messages) NeedsDeclineTooltip(agent string) string {
-	return Catalog.Format(msgs.locale, "needsDeclineTooltip", map[string]any{"agent": agent})
-}
-
 // NeedsDeny says "Deny"
 // in the language the app shows.
 //
@@ -19877,38 +20043,6 @@ func NeedsDeny() string { return In(i18n.Locale()).NeedsDeny() }
 // you cards and in the floating approval panel.
 func (msgs Messages) NeedsDeny() string {
 	return Catalog.Format(msgs.locale, "needsDeny", nil)
-}
-
-// NeedsDenyNotePlaceholder says "Why not, or what to do instead"
-// in the language the app shows.
-//
-// The placeholder of the note field after Deny with a note, on an approval
-// card: why the person said no, or what the agent should do instead.
-func NeedsDenyNotePlaceholder() string { return In(i18n.Locale()).NeedsDenyNotePlaceholder() }
-
-// NeedsDenyNotePlaceholder says "Why not, or what to do instead"
-// in the language of msgs.
-//
-// The placeholder of the note field after Deny with a note, on an approval
-// card: why the person said no, or what the agent should do instead.
-func (msgs Messages) NeedsDenyNotePlaceholder() string {
-	return Catalog.Format(msgs.locale, "needsDenyNotePlaceholder", nil)
-}
-
-// NeedsDenyWithNote says "Deny with a note"
-// in the language the app shows.
-//
-// Item of More options: opens a field for a note to the agent, then Deny
-// sends it with the answer.
-func NeedsDenyWithNote() string { return In(i18n.Locale()).NeedsDenyWithNote() }
-
-// NeedsDenyWithNote says "Deny with a note"
-// in the language of msgs.
-//
-// Item of More options: opens a field for a note to the agent, then Deny
-// sends it with the answer.
-func (msgs Messages) NeedsDenyWithNote() string {
-	return Catalog.Format(msgs.locale, "needsDenyWithNote", nil)
 }
 
 // NeedsDone says "Done"
@@ -19959,42 +20093,6 @@ func (msgs Messages) NeedsFirstConnection() string {
 	return Catalog.Format(msgs.locale, "needsFirstConnection", nil)
 }
 
-// NeedsHandoffHowTo says "Do it on the phone and click Done, or take over to do it here."
-// in the language the app shows.
-//
-// A handoff card: the agent asked the person to do something on the phone
-// (its request is the card's title). Done and Take over are the card's
-// buttons.
-func NeedsHandoffHowTo() string { return In(i18n.Locale()).NeedsHandoffHowTo() }
-
-// NeedsHandoffHowTo says "Do it on the phone and click Done, or take over to do it here."
-// in the language of msgs.
-//
-// A handoff card: the agent asked the person to do something on the phone
-// (its request is the card's title). Done and Take over are the card's
-// buttons.
-func (msgs Messages) NeedsHandoffHowTo() string {
-	return Catalog.Format(msgs.locale, "needsHandoffHowTo", nil)
-}
-
-// NeedsHandoffInControl says "You're in control. Hand back when you're done."
-// in the language the app shows.
-//
-// A handoff card (the agent asked the person to do something on the phone,
-// its request is the title) after the person took over. Hand back is the
-// button of the box under the thread and of the banner (phoneHandBack).
-func NeedsHandoffInControl() string { return In(i18n.Locale()).NeedsHandoffInControl() }
-
-// NeedsHandoffInControl says "You're in control. Hand back when you're done."
-// in the language of msgs.
-//
-// A handoff card (the agent asked the person to do something on the phone,
-// its request is the title) after the person took over. Hand back is the
-// button of the box under the thread and of the banner (phoneHandBack).
-func (msgs Messages) NeedsHandoffInControl() string {
-	return Catalog.Format(msgs.locale, "needsHandoffInControl", nil)
-}
-
 // NeedsHandoffLocked says "The phone is locked. {how}"
 // in the language the app shows.
 //
@@ -20009,62 +20107,6 @@ func NeedsHandoffLocked(how string) string { return In(i18n.Locale()).NeedsHando
 // a sentence that says how to unlock it, ending with needsThenClickDone.
 func (msgs Messages) NeedsHandoffLocked(how string) string {
 	return Catalog.Format(msgs.locale, "needsHandoffLocked", map[string]any{"how": how})
-}
-
-// NeedsHandoffLockedHere says "The phone is locked. Unlocking it here hands it back to {agent}. If you unlock it on the phone, click Done when you'r…"
-// in the language the app shows.
-//
-// A handoff card on a locked phone that this computer can unlock, under the
-// Unlock with Touch ID button. Done is the card's button (needsDone).
-func NeedsHandoffLockedHere(agent string) string {
-	return In(i18n.Locale()).NeedsHandoffLockedHere(agent)
-}
-
-// NeedsHandoffLockedHere says "The phone is locked. Unlocking it here hands it back to {agent}. If you unlock it on the phone, click Done when you'r…"
-// in the language of msgs.
-//
-// A handoff card on a locked phone that this computer can unlock, under the
-// Unlock with Touch ID button. Done is the card's button (needsDone).
-func (msgs Messages) NeedsHandoffLockedHere(agent string) string {
-	return Catalog.Format(msgs.locale, "needsHandoffLockedHere", map[string]any{"agent": agent})
-}
-
-// NeedsHandoffLockedHereThenDone says "The phone is locked. Unlock it here or on the phone, do what {agent} asked, then click Done."
-// in the language the app shows.
-//
-// A handoff card on a locked phone that this computer can unlock, under the
-// Unlock with Touch ID button, when the agent asked for more than
-// unlocking: unlocking does not hand the phone back. Done is the card's
-// button (needsDone).
-func NeedsHandoffLockedHereThenDone(agent string) string {
-	return In(i18n.Locale()).NeedsHandoffLockedHereThenDone(agent)
-}
-
-// NeedsHandoffLockedHereThenDone says "The phone is locked. Unlock it here or on the phone, do what {agent} asked, then click Done."
-// in the language of msgs.
-//
-// A handoff card on a locked phone that this computer can unlock, under the
-// Unlock with Touch ID button, when the agent asked for more than
-// unlocking: unlocking does not hand the phone back. Done is the card's
-// button (needsDone).
-func (msgs Messages) NeedsHandoffLockedHereThenDone(agent string) string {
-	return Catalog.Format(msgs.locale, "needsHandoffLockedHereThenDone", map[string]any{"agent": agent})
-}
-
-// NeedsHandoffNotePlaceholder says "What you did, or what to do next"
-// in the language the app shows.
-//
-// The placeholder of the note field on a handoff card: what the person did
-// on the phone, or what the agent should do next.
-func NeedsHandoffNotePlaceholder() string { return In(i18n.Locale()).NeedsHandoffNotePlaceholder() }
-
-// NeedsHandoffNotePlaceholder says "What you did, or what to do next"
-// in the language of msgs.
-//
-// The placeholder of the note field on a handoff card: what the person did
-// on the phone, or what the agent should do next.
-func (msgs Messages) NeedsHandoffNotePlaceholder() string {
-	return Catalog.Format(msgs.locale, "needsHandoffNotePlaceholder", nil)
 }
 
 // NeedsHandoffSetup says "Do it as asked. Once the phone is ready, {agent} goes on by itself."
@@ -20107,24 +20149,6 @@ func (msgs Messages) NeedsLetAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "needsLetAgent", map[string]any{"agent": agent})
 }
 
-// NeedsMoreOptions says "More options"
-// in the language the app shows.
-//
-// Link under Deny and Allow, on approval cards and in the floating approval
-// panel, that opens a menu: Allow for this task, Always allow …, Take
-// over, Deny with a note.
-func NeedsMoreOptions() string { return In(i18n.Locale()).NeedsMoreOptions() }
-
-// NeedsMoreOptions says "More options"
-// in the language of msgs.
-//
-// Link under Deny and Allow, on approval cards and in the floating approval
-// panel, that opens a menu: Allow for this task, Always allow …, Take
-// over, Deny with a note.
-func (msgs Messages) NeedsMoreOptions() string {
-	return Catalog.Format(msgs.locale, "needsMoreOptions", nil)
-}
-
 // NeedsNoteFor says "Note for {agent}"
 // in the language the app shows.
 //
@@ -20159,22 +20183,6 @@ func NeedsSection() string { return In(i18n.Locale()).NeedsSection() }
 // in the menu bar flyout.
 func (msgs Messages) NeedsSection() string {
 	return Catalog.Format(msgs.locale, "needsSection", nil)
-}
-
-// NeedsTakeOverTooltip says "Do it here, in the mirror"
-// in the language the app shows.
-//
-// The tooltip of Take over on a handoff card: the person does what the
-// agent asked in the app's live picture of the phone.
-func NeedsTakeOverTooltip() string { return In(i18n.Locale()).NeedsTakeOverTooltip() }
-
-// NeedsTakeOverTooltip says "Do it here, in the mirror"
-// in the language of msgs.
-//
-// The tooltip of Take over on a handoff card: the person does what the
-// agent asked in the app's live picture of the phone.
-func (msgs Messages) NeedsTakeOverTooltip() string {
-	return Catalog.Format(msgs.locale, "needsTakeOverTooltip", nil)
 }
 
 // NeedsThenClickDone says ", then click Done."
@@ -21347,38 +21355,6 @@ func (msgs Messages) PanelAlwaysAllowedSettingsDetail(agent string, device strin
 	return Catalog.Format(msgs.locale, "panelAlwaysAllowedSettingsDetail", map[string]any{"agent": agent, "device": device})
 }
 
-// PanelCancel says "Cancel"
-// in the language the app shows.
-//
-// Button in the floating approval panel's note editor: back to the approval
-// without denying it.
-func PanelCancel() string { return In(i18n.Locale()).PanelCancel() }
-
-// PanelCancel says "Cancel"
-// in the language of msgs.
-//
-// Button in the floating approval panel's note editor: back to the approval
-// without denying it.
-func (msgs Messages) PanelCancel() string {
-	return Catalog.Format(msgs.locale, "panelCancel", nil)
-}
-
-// PanelDeclined says "Declined"
-// in the language the app shows.
-//
-// The floating approval panel's confirmation title after Decline on a
-// handoff.
-func PanelDeclined() string { return In(i18n.Locale()).PanelDeclined() }
-
-// PanelDeclined says "Declined"
-// in the language of msgs.
-//
-// The floating approval panel's confirmation title after Decline on a
-// handoff.
-func (msgs Messages) PanelDeclined() string {
-	return Catalog.Format(msgs.locale, "panelDeclined", nil)
-}
-
 // PanelDenied says "Denied"
 // in the language the app shows.
 //
@@ -21443,24 +21419,6 @@ func PanelDeniesIn(duration string) string { return In(i18n.Locale()).PanelDenie
 // itself when this time runs out. duration is as "42 s".
 func (msgs Messages) PanelDeniesIn(duration string) string {
 	return Catalog.Format(msgs.locale, "panelDeniesIn", map[string]any{"duration": duration})
-}
-
-// PanelDenyWithNote says "Deny with note"
-// in the language the app shows.
-//
-// Primary button in the floating approval panel's note editor: denies the
-// approval and sends the note to the agent. Half of the 360-point panel's
-// width.
-func PanelDenyWithNote() string { return In(i18n.Locale()).PanelDenyWithNote() }
-
-// PanelDenyWithNote says "Deny with note"
-// in the language of msgs.
-//
-// Primary button in the floating approval panel's note editor: denies the
-// approval and sends the note to the agent. Half of the 360-point panel's
-// width.
-func (msgs Messages) PanelDenyWithNote() string {
-	return Catalog.Format(msgs.locale, "panelDenyWithNote", nil)
 }
 
 // PanelEndsIn says "Ends in {duration}"
@@ -21593,22 +21551,6 @@ func PanelThisApp() string { return In(i18n.Locale()).PanelThisApp() }
 // panelAlwaysAllowedDetail when the approval names no app.
 func (msgs Messages) PanelThisApp() string {
 	return Catalog.Format(msgs.locale, "panelThisApp", nil)
-}
-
-// PanelToldNo says "{agent} was told no."
-// in the language the app shows.
-//
-// The floating approval panel's confirmation under Declined: the agent
-// learned that the person won't do what it asked.
-func PanelToldNo(agent string) string { return In(i18n.Locale()).PanelToldNo(agent) }
-
-// PanelToldNo says "{agent} was told no."
-// in the language of msgs.
-//
-// The floating approval panel's confirmation under Declined: the agent
-// learned that the person won't do what it asked.
-func (msgs Messages) PanelToldNo(agent string) string {
-	return Catalog.Format(msgs.locale, "panelToldNo", map[string]any{"agent": agent})
 }
 
 // PanelUnblockedDetail says "{agent} can use {app} until this task ends."
@@ -30655,7 +30597,7 @@ func (msgs Messages) SettingsSafetyHideCodes() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyHideCodes", nil)
 }
 
-// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only …"
+// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots, except for agents in Full access. Recording…"
 // in the language the app shows.
 //
 // Settings › Safety: the line under Hide codes from agents. Screenshots
@@ -30663,7 +30605,7 @@ func (msgs Messages) SettingsSafetyHideCodes() string {
 // screen recordings of tasks, which are not covered.
 func SettingsSafetyHideCodesDesc() string { return In(i18n.Locale()).SettingsSafetyHideCodesDesc() }
 
-// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only …"
+// SettingsSafetyHideCodesDesc says "One-time codes are masked on screen, in notifications and in screenshots, except for agents in Full access. Recording…"
 // in the language of msgs.
 //
 // Settings › Safety: the line under Hide codes from agents. Screenshots
@@ -42279,6 +42221,38 @@ func (msgs Messages) ThreadOthers(count int) string {
 	return Catalog.Format(msgs.locale, "threadOthers", map[string]any{"count": count})
 }
 
+// OthersNeedYou says "{count, plural, one {# other phone needs you} other {# other phones need you}}"
+// in the language the app shows.
+//
+// Right panel, under the head: other phones have requests that wait for the
+// person; a click opens Needs you.
+func OthersNeedYou(count int) string { return In(i18n.Locale()).OthersNeedYou(count) }
+
+// OthersNeedYou says "{count, plural, one {# other phone needs you} other {# other phones need you}}"
+// in the language of msgs.
+//
+// Right panel, under the head: other phones have requests that wait for the
+// person; a click opens Needs you.
+func (msgs Messages) OthersNeedYou(count int) string {
+	return Catalog.Format(msgs.locale, "othersNeedYou", map[string]any{"count": count})
+}
+
+// OthersNeedGo says "Go"
+// in the language the app shows.
+//
+// Right panel, at the end of the line about other phones' requests: a click
+// shows them.
+func OthersNeedGo() string { return In(i18n.Locale()).OthersNeedGo() }
+
+// OthersNeedGo says "Go"
+// in the language of msgs.
+//
+// Right panel, at the end of the line about other phones' requests: a click
+// shows them.
+func (msgs Messages) OthersNeedGo() string {
+	return Catalog.Format(msgs.locale, "othersNeedGo", nil)
+}
+
 // DockWorking says "{agent} is working"
 // in the language the app shows.
 //
@@ -42427,7 +42401,7 @@ func (msgs Messages) ControlLeftWait() string {
 	return Catalog.Format(msgs.locale, "controlLeftWait", nil)
 }
 
-// ComposerHandBackPlaceholder says "Tell {agent} what you did (optional)"
+// ComposerHandBackPlaceholder says "Tell {agent} what you did…"
 // in the language the app shows.
 //
 // The box under the thread while the person holds the phone during an
@@ -42437,7 +42411,7 @@ func ComposerHandBackPlaceholder(agent string) string {
 	return In(i18n.Locale()).ComposerHandBackPlaceholder(agent)
 }
 
-// ComposerHandBackPlaceholder says "Tell {agent} what you did (optional)"
+// ComposerHandBackPlaceholder says "Tell {agent} what you did…"
 // in the language of msgs.
 //
 // The box under the thread while the person holds the phone during an
@@ -42445,6 +42419,42 @@ func ComposerHandBackPlaceholder(agent string) string {
 // as they hand the phone back (phoneHandBack).
 func (msgs Messages) ComposerHandBackPlaceholder(agent string) string {
 	return Catalog.Format(msgs.locale, "composerHandBackPlaceholder", map[string]any{"agent": agent})
+}
+
+// ComposerDenyPlaceholder says "Tell {agent} what to do instead…"
+// in the language the app shows.
+//
+// The box under the thread while an approval waits: what the person types
+// and sends denies it and tells the agent this.
+func ComposerDenyPlaceholder(agent string) string {
+	return In(i18n.Locale()).ComposerDenyPlaceholder(agent)
+}
+
+// ComposerDenyPlaceholder says "Tell {agent} what to do instead…"
+// in the language of msgs.
+//
+// The box under the thread while an approval waits: what the person types
+// and sends denies it and tells the agent this.
+func (msgs Messages) ComposerDenyPlaceholder(agent string) string {
+	return Catalog.Format(msgs.locale, "composerDenyPlaceholder", map[string]any{"agent": agent})
+}
+
+// ComposerReplyPlaceholder says "Reply to {agent}…"
+// in the language the app shows.
+//
+// The box under the thread while a handoff waits: what the person sends
+// goes with Done.
+func ComposerReplyPlaceholder(agent string) string {
+	return In(i18n.Locale()).ComposerReplyPlaceholder(agent)
+}
+
+// ComposerReplyPlaceholder says "Reply to {agent}…"
+// in the language of msgs.
+//
+// The box under the thread while a handoff waits: what the person sends
+// goes with Done.
+func (msgs Messages) ComposerReplyPlaceholder(agent string) string {
+	return Catalog.Format(msgs.locale, "composerReplyPlaceholder", map[string]any{"agent": agent})
 }
 
 // ComposerKeysNow says "{keys} now: {action}"
@@ -42919,22 +42929,6 @@ func ComposerCallSkills() string { return In(i18n.Locale()).ComposerCallSkills()
 // menu could not become the conversation's.
 func (msgs Messages) ComposerCallSkills() string {
 	return Catalog.Format(msgs.locale, "composerCallSkills", nil)
-}
-
-// NeedsFold says "Fold"
-// in the language the app shows.
-//
-// The card of a request under the thread: its button that folds the
-// requests into rows.
-func NeedsFold() string { return In(i18n.Locale()).NeedsFold() }
-
-// NeedsFold says "Fold"
-// in the language of msgs.
-//
-// The card of a request under the thread: its button that folds the
-// requests into rows.
-func (msgs Messages) NeedsFold() string {
-	return Catalog.Format(msgs.locale, "needsFold", nil)
 }
 
 // NeedsView says "View"
@@ -43859,16 +43853,22 @@ func (msgs Messages) ModeAutoDesc() string {
 	return Catalog.Format(msgs.locale, "modeAutoDesc", nil)
 }
 
-// ModeFullDesc says "Nothing asks; blocked apps stay blocked"
+// ModeFullDesc says "Nothing asks, codes show, the saved PIN unlocks; blocked apps stay blocked"
 // in the language the app shows.
 //
 // Beside modeFull in a list of the four permission modes: what it does.
+// Agents see one-time codes on the screen, and Automan unlocks a locked
+// phone with its saved PIN (when Settings › Unlock from this computer is
+// on) without asking.
 func ModeFullDesc() string { return In(i18n.Locale()).ModeFullDesc() }
 
-// ModeFullDesc says "Nothing asks; blocked apps stay blocked"
+// ModeFullDesc says "Nothing asks, codes show, the saved PIN unlocks; blocked apps stay blocked"
 // in the language of msgs.
 //
 // Beside modeFull in a list of the four permission modes: what it does.
+// Agents see one-time codes on the screen, and Automan unlocks a locked
+// phone with its saved PIN (when Settings › Unlock from this computer is
+// on) without asking.
 func (msgs Messages) ModeFullDesc() string {
 	return Catalog.Format(msgs.locale, "modeFullDesc", nil)
 }
@@ -44231,13 +44231,13 @@ func (msgs Messages) SettingsSafetyFullTitle() string {
 	return Catalog.Format(msgs.locale, "settingsSafetyFullTitle", nil)
 }
 
-// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. Blocked apps and Block r…"
+// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. They see one-time codes,…"
 // in the language the app shows.
 //
 // Settings › Safety: the message of the alert of settingsSafetyFullTitle.
 func SettingsSafetyFullMessage() string { return In(i18n.Locale()).SettingsSafetyFullMessage() }
 
-// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. Blocked apps and Block r…"
+// SettingsSafetyFullMessage says "Chats and agents without a mode of their own will act without asking you, payments included. They see one-time codes,…"
 // in the language of msgs.
 //
 // Settings › Safety: the message of the alert of settingsSafetyFullTitle.
@@ -45409,22 +45409,6 @@ func (msgs Messages) JobsCallRemove() string {
 	return Catalog.Format(msgs.locale, "jobsCallRemove", nil)
 }
 
-// NeedsSame says "{what} ×{count}"
-// in the language the app shows.
-//
-// A card of the same request on several phones of a task: what it is, and
-// on how many.
-func NeedsSame(what string, count int) string { return In(i18n.Locale()).NeedsSame(what, count) }
-
-// NeedsSame says "{what} ×{count}"
-// in the language of msgs.
-//
-// A card of the same request on several phones of a task: what it is, and
-// on how many.
-func (msgs Messages) NeedsSame(what string, count int) string {
-	return Catalog.Format(msgs.locale, "needsSame", map[string]any{"what": what, "count": count})
-}
-
 // NeedsAllowAll says "Allow all"
 // in the language the app shows.
 //
@@ -45451,6 +45435,216 @@ func NeedsDenyAll() string { return In(i18n.Locale()).NeedsDenyAll() }
 // A card of the same request on several phones: denies each.
 func (msgs Messages) NeedsDenyAll() string {
 	return Catalog.Format(msgs.locale, "needsDenyAll", nil)
+}
+
+// NeedsOnPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// Needs you: after a card's kind, how many phones its request waits on.
+func NeedsOnPhones(count int) string { return In(i18n.Locale()).NeedsOnPhones(count) }
+
+// NeedsOnPhones says "{count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// Needs you: after a card's kind, how many phones its request waits on.
+func (msgs Messages) NeedsOnPhones(count int) string {
+	return Catalog.Format(msgs.locale, "needsOnPhones", map[string]any{"count": count})
+}
+
+// NeedsOneByOne says "One by one"
+// in the language the app shows.
+//
+// Needs you and a task's page: goes through the phones a task's agent asks
+// the person to act on, one after another.
+func NeedsOneByOne() string { return In(i18n.Locale()).NeedsOneByOne() }
+
+// NeedsOneByOne says "One by one"
+// in the language of msgs.
+//
+// Needs you and a task's page: goes through the phones a task's agent asks
+// the person to act on, one after another.
+func (msgs Messages) NeedsOneByOne() string {
+	return Catalog.Format(msgs.locale, "needsOneByOne", nil)
+}
+
+// NeedsQueueSkip says "Skip"
+// in the language the app shows.
+//
+// One by one, over the phone: goes to the next phone without answering this
+// one.
+func NeedsQueueSkip() string { return In(i18n.Locale()).NeedsQueueSkip() }
+
+// NeedsQueueSkip says "Skip"
+// in the language of msgs.
+//
+// One by one, over the phone: goes to the next phone without answering this
+// one.
+func (msgs Messages) NeedsQueueSkip() string {
+	return Catalog.Format(msgs.locale, "needsQueueSkip", nil)
+}
+
+// NeedsQueueExit says "Exit"
+// in the language the app shows.
+//
+// One by one, over the phone: stops going through the phones.
+func NeedsQueueExit() string { return In(i18n.Locale()).NeedsQueueExit() }
+
+// NeedsQueueExit says "Exit"
+// in the language of msgs.
+//
+// One by one, over the phone: stops going through the phones.
+func (msgs Messages) NeedsQueueExit() string {
+	return Catalog.Format(msgs.locale, "needsQueueExit", nil)
+}
+
+// NeedsHeldEyebrow says "Row paused"
+// in the language the app shows.
+//
+// Needs you: a card's first line, for a row of a task held for the person's
+// answer.
+func NeedsHeldEyebrow() string { return In(i18n.Locale()).NeedsHeldEyebrow() }
+
+// NeedsHeldEyebrow says "Row paused"
+// in the language of msgs.
+//
+// Needs you: a card's first line, for a row of a task held for the person's
+// answer.
+func (msgs Messages) NeedsHeldEyebrow() string {
+	return Catalog.Format(msgs.locale, "needsHeldEyebrow", nil)
+}
+
+// NeedsReviewEyebrow says "Check the result"
+// in the language the app shows.
+//
+// Needs you: a card's first line, for a row done with a value the model was
+// unsure of.
+func NeedsReviewEyebrow() string { return In(i18n.Locale()).NeedsReviewEyebrow() }
+
+// NeedsReviewEyebrow says "Check the result"
+// in the language of msgs.
+//
+// Needs you: a card's first line, for a row done with a value the model was
+// unsure of.
+func (msgs Messages) NeedsReviewEyebrow() string {
+	return Catalog.Format(msgs.locale, "needsReviewEyebrow", nil)
+}
+
+// NeedsLooksRight says "Looks right"
+// in the language the app shows.
+//
+// Needs you: accepts a row's values the model was unsure of.
+func NeedsLooksRight() string { return In(i18n.Locale()).NeedsLooksRight() }
+
+// NeedsLooksRight says "Looks right"
+// in the language of msgs.
+//
+// Needs you: accepts a row's values the model was unsure of.
+func (msgs Messages) NeedsLooksRight() string {
+	return Catalog.Format(msgs.locale, "needsLooksRight", nil)
+}
+
+// NeedsThings says "{count, plural, one {# needs you} other {# need you}}"
+// in the language the app shows.
+//
+// A task's page and its card: how many things the task waits for.
+func NeedsThings(count int) string { return In(i18n.Locale()).NeedsThings(count) }
+
+// NeedsThings says "{count, plural, one {# needs you} other {# need you}}"
+// in the language of msgs.
+//
+// A task's page and its card: how many things the task waits for.
+func (msgs Messages) NeedsThings(count int) string {
+	return Catalog.Format(msgs.locale, "needsThings", map[string]any{"count": count})
+}
+
+// NeedsKindApprovals says "{count, plural, one {# approval} other {# approvals}}"
+// in the language the app shows.
+//
+// A task's page, after how many things it waits for: its approvals.
+func NeedsKindApprovals(count int) string { return In(i18n.Locale()).NeedsKindApprovals(count) }
+
+// NeedsKindApprovals says "{count, plural, one {# approval} other {# approvals}}"
+// in the language of msgs.
+//
+// A task's page, after how many things it waits for: its approvals.
+func (msgs Messages) NeedsKindApprovals(count int) string {
+	return Catalog.Format(msgs.locale, "needsKindApprovals", map[string]any{"count": count})
+}
+
+// NeedsKindAct says "{count, plural, one {# to do on a phone} other {# to do on phones}}"
+// in the language the app shows.
+//
+// A task's page, after how many things it waits for: what its agent asks
+// the person to do on its phones.
+func NeedsKindAct(count int) string { return In(i18n.Locale()).NeedsKindAct(count) }
+
+// NeedsKindAct says "{count, plural, one {# to do on a phone} other {# to do on phones}}"
+// in the language of msgs.
+//
+// A task's page, after how many things it waits for: what its agent asks
+// the person to do on its phones.
+func (msgs Messages) NeedsKindAct(count int) string {
+	return Catalog.Format(msgs.locale, "needsKindAct", map[string]any{"count": count})
+}
+
+// NeedsKindHeld says "{count, plural, one {# row paused} other {# rows paused}}"
+// in the language the app shows.
+//
+// A task's page, after how many things it waits for: its held rows.
+func NeedsKindHeld(count int) string { return In(i18n.Locale()).NeedsKindHeld(count) }
+
+// NeedsKindHeld says "{count, plural, one {# row paused} other {# rows paused}}"
+// in the language of msgs.
+//
+// A task's page, after how many things it waits for: its held rows.
+func (msgs Messages) NeedsKindHeld(count int) string {
+	return Catalog.Format(msgs.locale, "needsKindHeld", map[string]any{"count": count})
+}
+
+// NeedsKindReview says "{count, plural, one {# to check} other {# to check}}"
+// in the language the app shows.
+//
+// A task's page, after how many things it waits for: its rows in review.
+func NeedsKindReview(count int) string { return In(i18n.Locale()).NeedsKindReview(count) }
+
+// NeedsKindReview says "{count, plural, one {# to check} other {# to check}}"
+// in the language of msgs.
+//
+// A task's page, after how many things it waits for: its rows in review.
+func (msgs Messages) NeedsKindReview(count int) string {
+	return Catalog.Format(msgs.locale, "needsKindReview", map[string]any{"count": count})
+}
+
+// NeedsSameElsewhere says "{count, plural, one {# more phone waits for the same} other {# more phones wait for the same}}"
+// in the language the app shows.
+//
+// A phone's approval card in a task: how many of the task's other phones
+// wait for the same approval.
+func NeedsSameElsewhere(count int) string { return In(i18n.Locale()).NeedsSameElsewhere(count) }
+
+// NeedsSameElsewhere says "{count, plural, one {# more phone waits for the same} other {# more phones wait for the same}}"
+// in the language of msgs.
+//
+// A phone's approval card in a task: how many of the task's other phones
+// wait for the same approval.
+func (msgs Messages) NeedsSameElsewhere(count int) string {
+	return Catalog.Format(msgs.locale, "needsSameElsewhere", map[string]any{"count": count})
+}
+
+// NeedsTogether says "Answer together"
+// in the language the app shows.
+//
+// A phone's approval card in a task: opens Needs you on the task, where one
+// card answers them all.
+func NeedsTogether() string { return In(i18n.Locale()).NeedsTogether() }
+
+// NeedsTogether says "Answer together"
+// in the language of msgs.
+//
+// A phone's approval card in a task: opens Needs you on the task, where one
+// card answers them all.
+func (msgs Messages) NeedsTogether() string {
+	return Catalog.Format(msgs.locale, "needsTogether", nil)
 }
 
 // JobsRunPlan says "Run the plan"
@@ -46199,6 +46393,38 @@ func WallNeedsYou() string { return In(i18n.Locale()).WallNeedsYou() }
 // All phones filters: phones that wait for the person.
 func (msgs Messages) WallNeedsYou() string {
 	return Catalog.Format(msgs.locale, "wallNeedsYou", nil)
+}
+
+// WallNeedApproval says "Needs approval"
+// in the language the app shows.
+//
+// All phones: a label over a phone's screen whose request waits for an
+// answer.
+func WallNeedApproval() string { return In(i18n.Locale()).WallNeedApproval() }
+
+// WallNeedApproval says "Needs approval"
+// in the language of msgs.
+//
+// All phones: a label over a phone's screen whose request waits for an
+// answer.
+func (msgs Messages) WallNeedApproval() string {
+	return Catalog.Format(msgs.locale, "wallNeedApproval", nil)
+}
+
+// WallNeedAct says "Your turn"
+// in the language the app shows.
+//
+// All phones: a label over a phone's screen where the agent asks the person
+// to act, or the phone is locked or needs a step.
+func WallNeedAct() string { return In(i18n.Locale()).WallNeedAct() }
+
+// WallNeedAct says "Your turn"
+// in the language of msgs.
+//
+// All phones: a label over a phone's screen where the agent asks the person
+// to act, or the phone is locked or needs a step.
+func (msgs Messages) WallNeedAct() string {
+	return Catalog.Format(msgs.locale, "wallNeedAct", nil)
 }
 
 // WallOffline says "Offline"

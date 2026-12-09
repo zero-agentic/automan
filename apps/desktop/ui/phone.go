@@ -64,7 +64,9 @@ func (a *app) phonesPage(c *mg.Context) {
 		} else if d.Streaming {
 			line += " · " + locales.PhoneStreaming()
 		}
-		if t := a.taskOf(d.Info.ID); a.backgroundTask(*d, t) {
+		// The header's chip says who has the phone when it offers a
+		// button; else the line says an agent works in the background.
+		if t := a.taskOf(d.Info.ID); a.backgroundTask(*d, t) && !a.controlAt(*d).offers() {
 			after = "\u00a0· " + locales.PhoneWorksInBackground(agentOrTheAgent(t))
 		}
 	}
@@ -145,6 +147,9 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 		} else {
 			mg.Spacer(c)
 			if d := a.device(a.sel); d != nil {
+				if ctl := a.controlAt(*d); ctl.offers() {
+					a.controlChip(c, d.Info.ID, ctl)
+				}
 				a.phoneAbout(c, *d)
 			}
 		}
@@ -155,16 +160,19 @@ func (a *app) phoneStage(c *mg.Context, name, line, after string, held *mirror) 
 			a.wall(c)
 			return
 		}
-		mg.Column(c).Grow(1).MinWidth(0).Padding(stagePad).Gap(stageGap).AlignItems(mg.Center).Justify(mg.Center).Children(func() {
-			if d := a.device(a.sel); d != nil {
-				a.phoneCenter(c, *d)
-			}
+		mg.Column(c).Grow(1).MinWidth(0).Children(func() {
+			a.oneByOneBar(c, a.sel)
+			mg.Column(c).Grow(1).MinHeight(0).Padding(stagePad).Gap(stageGap).AlignItems(mg.Center).Justify(mg.Center).Children(func() {
+				if d := a.device(a.sel); d != nil {
+					a.phoneCenter(c, *d)
+				}
+			})
 		})
 	})
 }
 
-// phoneCenter is the middle of the Phone screen: the banner, the mirror
-// and the keys below it, then unlock without asking's strip while it is on.
+// phoneCenter is the middle of the Phone screen: the mirror and the keys
+// below it, then unlock without asking's strip while it is on.
 func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	p := pal(c)
 	if a.chk.showing == d.Info.ID {
@@ -350,26 +358,14 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 		m, bgTask = a.screenFor(d, t, false)
 	}
 
-	// The banner has its own room above the mirror, which shrinks for it:
-	// over the phone's screen it would hide what the person wants to
-	// click there. It comes and goes between the person's gestures on the
-	// mirror, as a touch starts the takeover that shows it: a mirror
-	// moving under a finger still down would end the touch elsewhere.
-	if !m.down && !m.scrolling {
-		a.control[d.Info.ID] = want
-	}
-	banner := a.control[d.Info.ID]
-
 	// Size the phone to the room the window gives it.
 	w, h := c.Size()
 	availH := h - headerHeight - 2*stagePad - stageGap - dockHeight
 	availW := w - sidebarWidth - a.rightPanelRoom() - 2*stagePad
-	if banner.banner() {
-		availH -= a.controlBanner(c, d.Info.ID, banner, min(460, availW)) + stageGap
-	} else if rh := a.helperReminder(c, d, min(reminderWidth, availW), availH-phoneFloor-stageGap); rh > 0 {
-		// A reminder that the helper stops working soon takes the
-		// banner's place, and room, of which it leaves the phone its
-		// least height (checkup_iphone.go).
+	if rh := a.helperReminder(c, d, min(reminderWidth, availW), availH-phoneFloor-stageGap); rh > 0 {
+		// A reminder that the helper stops working soon has its room
+		// above the phone, of which it leaves the phone its least height
+		// (checkup_iphone.go).
 		availH -= rh + stageGap
 	}
 	// While unlock without asking is on, a strip under the keys says so.
@@ -394,9 +390,16 @@ func (a *app) phoneCenter(c *mg.Context, d gateway.DeviceView) {
 	// and goes before them: the mirror keeps the keyboard's focus.
 	fig := mg.Box(c.Key("phone-" + d.Info.ID)).Width(sw + 2*bezel).Height(ph).Shrink(0).Radius(radius).Background(p.phone).Padding(bezel)
 	fig.Shadow(0, 2, 6, 0, p.shadowLo).Shadow(0, 18, 44, 0, p.shadowHi)
-	if want.holding() {
+	// The bezel's outline says who has the phone, in the colors of the
+	// requests' cards: the person, an approval, a request to act on it.
+	switch {
+	case want.holding():
 		fig.Shadow(0, 0, 0, 2, p.ink2)
-	} else {
+	case want.state == ctlAnswer:
+		fig.Shadow(0, 0, 0, 2, p.amberEdge)
+	case want.state == ctlWaiting && !want.left:
+		fig.Shadow(0, 0, 0, 2, p.accent)
+	default:
 		// The phone's metal edge, which keeps a dark phone apart from a dark page.
 		fig.Shadow(0, 0, 0, 1, p.rim)
 	}

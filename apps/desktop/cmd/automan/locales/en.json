@@ -6146,7 +6146,7 @@
       }
     }
   },
-  "gwStepAskedTakeOver": "Asked you to take over: {reason}",
+  "gwStepAskedTakeOver": "Needs you: {reason}",
   "@gwStepAskedTakeOver": {
     "description": "A step: the agent asked the person to do something on the phone; reason is the agent's own words. Shown only in other languages; in English the gateway's own words show.",
     "placeholders": {
@@ -6551,6 +6551,26 @@
         "example": "18:30"
       }
     }
+  },
+  "gwStepUnlockedFull": "Unlocked (Full access)",
+  "@gwStepUnlockedFull": {
+    "description": "A step: Automan unlocked the locked phone with its saved PIN for an agent's step, without asking, because the task runs in modeFull. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwStepUnlockFullWrongPIN": "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the phone is unlocked",
+  "@gwStepUnlockFullWrongPIN": {
+    "description": "A step: the phone refused the saved PIN that Automan entered without asking for an agent's step in modeFull; Automan does not enter it again until the phone has been unlocked another way. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwStepUnlockFullNoPad": "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try again until the phone is unlocked",
+  "@gwStepUnlockFullNoPad": {
+    "description": "A step: unlocking without asking for an agent's step in modeFull failed before Automan entered anything; it does not try again until the phone has been unlocked another way. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwStepUnlockFullRestarted": "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours",
+  "@gwStepUnlockFullRestarted": {
+    "description": "A step: an agent's step in modeFull found the phone locked, but the phone has not been unlocked since it restarted. Automan leaves that first unlock to the person (on the phone, or from the computer with the unlock card) and entered nothing. Shown only in other languages; in English the gateway's own words show."
+  },
+  "gwStepUnlockFullFailed": "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked",
+  "@gwStepUnlockFullFailed": {
+    "description": "A step: Automan could not unlock the locked phone with its saved PIN for an agent's step in modeFull; it does not try again until the phone has been unlocked another way. Shown only in other languages; in English the gateway's own words show."
   },
   "gwStepWaited": "Waited for “{text}”",
   "@gwStepWaited": {
@@ -7374,10 +7394,6 @@
   "@mirrorUnsupported": {
     "description": "Over the mirror of a phone that cannot stream its screen."
   },
-  "needsAddNote": "Add a note",
-  "@needsAddNote": {
-    "description": "Link on a handoff card that opens a field for a note to the agent."
-  },
   "needsAgentAskedReadOnly": "{agent} asked to only browse and read.",
   "@needsAgentAskedReadOnly": {
     "description": "On an agent's first-connection card, above the menu of what it may do, when the agent asked to only browse and read (phone_connect read_only). The mode menu then starts on modeReadOnly.",
@@ -7395,6 +7411,40 @@
   "needsAllowTask": "Allow for this task",
   "@needsAllowTask": {
     "description": "Item of More options: allow steps like this one until the agent's task ends."
+  },
+  "needsApprovalEyebrow": "Needs your approval",
+  "@needsApprovalEyebrow": {
+    "description": "The small line above an approval card's title in the panel beside the phone it is about."
+  },
+  "needsAskEyebrow": "{agent} asks you to use the phone",
+  "@needsAskEyebrow": {
+    "description": "The small line above a handoff card's title: the agent asked the person to do something on the phone and waits.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "needsUnlockEyebrow": "Phone is locked",
+  "@needsUnlockEyebrow": {
+    "description": "The small line above the card that asks the person to unlock the phone."
+  },
+  "needsLockedState": "The phone is locked",
+  "@needsLockedState": {
+    "description": "On a handoff card: the phone is locked, with the button that unlocks it from the computer beside Done."
+  },
+  "needsAllowOnce": "Allow this time only",
+  "@needsAllowOnce": {
+    "description": "The first item of the menu beside Allow on an approval card: the same as Allow."
+  },
+  "needsAllowMore": "More ways to allow",
+  "@needsAllowMore": {
+    "description": "The name of the small button beside Allow that opens the menu of wider answers (for this task, always)."
+  },
+  "controlLeftShort": "Continues when it returns",
+  "@controlLeftShort": {
+    "description": "Top right of a handoff card after the agent's session closed: it carries on when it connects again."
   },
   "needsAlwaysAllow": "Always allow {kind}",
   "@needsAlwaysAllow": {
@@ -7478,31 +7528,9 @@
   "@needsApproveNoApps": {
     "description": "The tooltip of the disabled Allow button (needsAllow) on a first-connection card, and of the disabled Save button under an agent in Settings › Agents, when \"Only the apps I choose\" is chosen and no app is named yet."
   },
-  "needsDecline": "Decline",
-  "@needsDecline": {
-    "description": "Button (or link) on a handoff card: tells the agent the person won't do what it asked."
-  },
-  "needsDeclineTooltip": "Tell {agent} no",
-  "@needsDeclineTooltip": {
-    "description": "The tooltip of Decline on a handoff card.",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
-  },
   "needsDeny": "Deny",
   "@needsDeny": {
     "description": "Button that denies an approval or an agent's first connection: on Needs you cards and in the floating approval panel."
-  },
-  "needsDenyNotePlaceholder": "Why not, or what to do instead",
-  "@needsDenyNotePlaceholder": {
-    "description": "The placeholder of the note field after Deny with a note, on an approval card: why the person said no, or what the agent should do instead."
-  },
-  "needsDenyWithNote": "Deny with a note",
-  "@needsDenyWithNote": {
-    "description": "Item of More options: opens a field for a note to the agent, then Deny sends it with the answer."
   },
   "needsDone": "Done",
   "@needsDone": {
@@ -7522,14 +7550,6 @@
   "@needsFirstConnection": {
     "description": "The small line above a card's title when an agent connects for the first time and asks to use the phones. Other cards show the phone and app there, as \"Pixel 9 · Dinely\"."
   },
-  "needsHandoffHowTo": "Do it on the phone and click Done, or take over to do it here.",
-  "@needsHandoffHowTo": {
-    "description": "A handoff card: the agent asked the person to do something on the phone (its request is the card's title). Done and Take over are the card's buttons."
-  },
-  "needsHandoffInControl": "You're in control. Hand back when you're done.",
-  "@needsHandoffInControl": {
-    "description": "A handoff card (the agent asked the person to do something on the phone, its request is the title) after the person took over. Hand back is the button of the box under the thread and of the banner (phoneHandBack)."
-  },
   "needsHandoffLocked": "The phone is locked. {how}",
   "@needsHandoffLocked": {
     "description": "A handoff card on a locked phone that this computer cannot unlock. how is a sentence that says how to unlock it, ending with needsThenClickDone.",
@@ -7539,30 +7559,6 @@
         "example": "Unlock it on the phone, then click Done."
       }
     }
-  },
-  "needsHandoffLockedHere": "The phone is locked. Unlocking it here hands it back to {agent}. If you unlock it on the phone, click Done when you're finished.",
-  "@needsHandoffLockedHere": {
-    "description": "A handoff card on a locked phone that this computer can unlock, under the Unlock with Touch ID button. Done is the card's button (needsDone).",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
-  },
-  "needsHandoffLockedHereThenDone": "The phone is locked. Unlock it here or on the phone, do what {agent} asked, then click Done.",
-  "@needsHandoffLockedHereThenDone": {
-    "description": "A handoff card on a locked phone that this computer can unlock, under the Unlock with Touch ID button, when the agent asked for more than unlocking: unlocking does not hand the phone back. Done is the card's button (needsDone).",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
-  },
-  "needsHandoffNotePlaceholder": "What you did, or what to do next",
-  "@needsHandoffNotePlaceholder": {
-    "description": "The placeholder of the note field on a handoff card: what the person did on the phone, or what the agent should do next."
   },
   "needsHandoffSetup": "Do it as asked. Once the phone is ready, {agent} goes on by itself.",
   "@needsHandoffSetup": {
@@ -7584,10 +7580,6 @@
       }
     }
   },
-  "needsMoreOptions": "More options",
-  "@needsMoreOptions": {
-    "description": "Link under Deny and Allow, on approval cards and in the floating approval panel, that opens a menu: Allow for this task, Always allow …, Take over, Deny with a note."
-  },
   "needsNoteFor": "Note for {agent}",
   "@needsNoteFor": {
     "description": "The label above (and the accessibility label of) the field where the person writes a note to the agent: on handoff and approval cards and in the floating approval panel.",
@@ -7601,10 +7593,6 @@
   "needsSection": "Needs you",
   "@needsSection": {
     "description": "The heading (and accessibility label) of the cards that wait for the person (approvals, handoffs, locked phones): in the right-hand column and in the menu bar flyout."
-  },
-  "needsTakeOverTooltip": "Do it here, in the mirror",
-  "@needsTakeOverTooltip": {
-    "description": "The tooltip of Take over on a handoff card: the person does what the agent asked in the app's live picture of the phone."
   },
   "needsThenClickDone": ", then click Done.",
   "@needsThenClickDone": {
@@ -7992,14 +7980,6 @@
       }
     }
   },
-  "panelCancel": "Cancel",
-  "@panelCancel": {
-    "description": "Button in the floating approval panel's note editor: back to the approval without denying it."
-  },
-  "panelDeclined": "Declined",
-  "@panelDeclined": {
-    "description": "The floating approval panel's confirmation title after Decline on a handoff."
-  },
   "panelDenied": "Denied",
   "@panelDenied": {
     "description": "The floating approval panel's confirmation title after Deny, on an approval or an agent's first connection."
@@ -8037,10 +8017,6 @@
         "example": "42 s"
       }
     }
-  },
-  "panelDenyWithNote": "Deny with note",
-  "@panelDenyWithNote": {
-    "description": "Primary button in the floating approval panel's note editor: denies the approval and sends the note to the agent. Half of the 360-point panel's width."
   },
   "panelEndsIn": "Ends in {duration}",
   "@panelEndsIn": {
@@ -8101,16 +8077,6 @@
   "panelThisApp": "this app",
   "@panelThisApp": {
     "description": "Stands for the app's name in panelAllowedTaskDetail and panelAlwaysAllowedDetail when the approval names no app."
-  },
-  "panelToldNo": "{agent} was told no.",
-  "@panelToldNo": {
-    "description": "The floating approval panel's confirmation under Declined: the agent learned that the person won't do what it asked.",
-    "placeholders": {
-      "agent": {
-        "type": "String",
-        "example": "Claude Code"
-      }
-    }
   },
   "panelUnblockedDetail": "{agent} can use {app} until this task ends.",
   "@panelUnblockedDetail": {
@@ -11128,7 +11094,7 @@
   "@settingsSafetyHideCodes": {
     "description": "Settings › Safety: the switch that hides one-time codes, on the phone's screen and in its notifications, from agents."
   },
-  "settingsSafetyHideCodesDesc": "One-time codes are masked on screen, in notifications and in screenshots. Recordings aren't, so agents get them only with your OK.",
+  "settingsSafetyHideCodesDesc": "One-time codes are masked on screen, in notifications and in screenshots, except for agents in Full access. Recordings aren't, so agents get them only with your OK.",
   "@settingsSafetyHideCodesDesc": {
     "description": "Settings › Safety: the line under Hide codes from agents. Screenshots are the ones agents get and the ones Activity keeps; recordings are the screen recordings of tasks, which are not covered."
   },
@@ -15402,6 +15368,20 @@
       }
     }
   },
+  "othersNeedYou": "{count, plural, one {# other phone needs you} other {# other phones need you}}",
+  "@othersNeedYou": {
+    "description": "Right panel, under the head: other phones have requests that wait for the person; a click opens Needs you.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "othersNeedGo": "Go",
+  "@othersNeedGo": {
+    "description": "Right panel, at the end of the line about other phones' requests: a click shows them."
+  },
   "dockWorking": "{agent} is working",
   "@dockWorking": {
     "description": "A phone's state while a task runs on it, in the banner above the mirror, the phone's window and, for an outside agent's task, the right panel's bar.",
@@ -15464,9 +15444,29 @@
   "@controlLeftWait": {
     "description": "After controlLeft and \" · \" once the person answered the handoff of an agent that left: the task waits for the agent to come back and continue it, and ends by itself if it does not. Starts lowercase in English."
   },
-  "composerHandBackPlaceholder": "Tell {agent} what you did (optional)",
+  "composerHandBackPlaceholder": "Tell {agent} what you did…",
   "@composerHandBackPlaceholder": {
     "description": "The box under the thread while the person holds the phone during an agent's task: its placeholder. What the person writes goes to the agent as they hand the phone back (phoneHandBack).",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "composerDenyPlaceholder": "Tell {agent} what to do instead…",
+  "@composerDenyPlaceholder": {
+    "description": "The box under the thread while an approval waits: what the person types and sends denies it and tells the agent this.",
+    "placeholders": {
+      "agent": {
+        "type": "String",
+        "example": "Claude Code"
+      }
+    }
+  },
+  "composerReplyPlaceholder": "Reply to {agent}…",
+  "@composerReplyPlaceholder": {
+    "description": "The box under the thread while a handoff waits: what the person sends goes with Done.",
     "placeholders": {
       "agent": {
         "type": "String",
@@ -15651,10 +15651,6 @@
   "composerCallSkills": "change the skills",
   "@composerCallSkills": {
     "description": "A verb phrase in toastCouldNot: the skills checked in the box's Skills menu could not become the conversation's."
-  },
-  "needsFold": "Fold",
-  "@needsFold": {
-    "description": "The card of a request under the thread: its button that folds the requests into rows."
   },
   "needsView": "View",
   "@needsView": {
@@ -15968,9 +15964,9 @@
   "@modeAutoDesc": {
     "description": "Beside modeAuto in a list of the four permission modes: what asks the person in it."
   },
-  "modeFullDesc": "Nothing asks; blocked apps stay blocked",
+  "modeFullDesc": "Nothing asks, codes show, the saved PIN unlocks; blocked apps stay blocked",
   "@modeFullDesc": {
-    "description": "Beside modeFull in a list of the four permission modes: what it does."
+    "description": "Beside modeFull in a list of the four permission modes: what it does. Agents see one-time codes on the screen, and Automan unlocks a locked phone with its saved PIN (when Settings › Unlock from this computer is on) without asking."
   },
   "modeFollowDefault": "Follow the default ({mode})",
   "@modeFollowDefault": {
@@ -16130,7 +16126,7 @@
   "@settingsSafetyFullTitle": {
     "description": "Settings › Safety: the title of the alert when the person picks modeFull as the default mode."
   },
-  "settingsSafetyFullMessage": "Chats and agents without a mode of their own will act without asking you, payments included. Blocked apps and Block rules still hold.",
+  "settingsSafetyFullMessage": "Chats and agents without a mode of their own will act without asking you, payments included. They see one-time codes, and Automan unlocks the phone with its saved PIN. Blocked apps and Block rules still hold.",
   "@settingsSafetyFullMessage": {
     "description": "Settings › Safety: the message of the alert of settingsSafetyFullTitle."
   },
@@ -16608,20 +16604,6 @@
   "@jobsCallRemove": {
     "description": "What could not be done, in toastCouldNot: taking a phone out of a task."
   },
-  "needsSame": "{what} ×{count}",
-  "@needsSame": {
-    "description": "A card of the same request on several phones of a task: what it is, and on how many.",
-    "placeholders": {
-      "what": {
-        "type": "String",
-        "example": "Payments"
-      },
-      "count": {
-        "type": "int",
-        "example": "3"
-      }
-    }
-  },
   "needsAllowAll": "Allow all",
   "@needsAllowAll": {
     "description": "A card of the same request on several phones: allows each."
@@ -16629,6 +16611,104 @@
   "needsDenyAll": "Deny all",
   "@needsDenyAll": {
     "description": "A card of the same request on several phones: denies each."
+  },
+  "needsOnPhones": "{count, plural, one {# phone} other {# phones}}",
+  "@needsOnPhones": {
+    "description": "Needs you: after a card's kind, how many phones its request waits on.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsOneByOne": "One by one",
+  "@needsOneByOne": {
+    "description": "Needs you and a task's page: goes through the phones a task's agent asks the person to act on, one after another."
+  },
+  "needsQueueSkip": "Skip",
+  "@needsQueueSkip": {
+    "description": "One by one, over the phone: goes to the next phone without answering this one."
+  },
+  "needsQueueExit": "Exit",
+  "@needsQueueExit": {
+    "description": "One by one, over the phone: stops going through the phones."
+  },
+  "needsHeldEyebrow": "Row paused",
+  "@needsHeldEyebrow": {
+    "description": "Needs you: a card's first line, for a row of a task held for the person's answer."
+  },
+  "needsReviewEyebrow": "Check the result",
+  "@needsReviewEyebrow": {
+    "description": "Needs you: a card's first line, for a row done with a value the model was unsure of."
+  },
+  "needsLooksRight": "Looks right",
+  "@needsLooksRight": {
+    "description": "Needs you: accepts a row's values the model was unsure of."
+  },
+  "needsThings": "{count, plural, one {# needs you} other {# need you}}",
+  "@needsThings": {
+    "description": "A task's page and its card: how many things the task waits for.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsKindApprovals": "{count, plural, one {# approval} other {# approvals}}",
+  "@needsKindApprovals": {
+    "description": "A task's page, after how many things it waits for: its approvals.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsKindAct": "{count, plural, one {# to do on a phone} other {# to do on phones}}",
+  "@needsKindAct": {
+    "description": "A task's page, after how many things it waits for: what its agent asks the person to do on its phones.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsKindHeld": "{count, plural, one {# row paused} other {# rows paused}}",
+  "@needsKindHeld": {
+    "description": "A task's page, after how many things it waits for: its held rows.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsKindReview": "{count, plural, one {# to check} other {# to check}}",
+  "@needsKindReview": {
+    "description": "A task's page, after how many things it waits for: its rows in review.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsSameElsewhere": "{count, plural, one {# more phone waits for the same} other {# more phones wait for the same}}",
+  "@needsSameElsewhere": {
+    "description": "A phone's approval card in a task: how many of the task's other phones wait for the same approval.",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "2"
+      }
+    }
+  },
+  "needsTogether": "Answer together",
+  "@needsTogether": {
+    "description": "A phone's approval card in a task: opens Needs you on the task, where one card answers them all."
   },
   "jobsRunPlan": "Run the plan",
   "@jobsRunPlan": {
@@ -16881,6 +16961,14 @@
   "wallNeedsYou": "Needs you",
   "@wallNeedsYou": {
     "description": "All phones filters: phones that wait for the person."
+  },
+  "wallNeedApproval": "Needs approval",
+  "@wallNeedApproval": {
+    "description": "All phones: a label over a phone's screen whose request waits for an answer."
+  },
+  "wallNeedAct": "Your turn",
+  "@wallNeedAct": {
+    "description": "All phones: a label over a phone's screen where the agent asks the person to act, or the phone is locked or needs a step."
   },
   "wallOffline": "Offline",
   "@wallOffline": {

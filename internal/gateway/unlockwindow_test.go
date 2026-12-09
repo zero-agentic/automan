@@ -888,9 +888,9 @@ func TestUnlockWindowKeepsThePINOut(t *testing.T) {
 	g.mu.Lock()
 	l := s.leases["pixel"]
 	g.mu.Unlock()
-	until := time.Now().Add(time.Hour)
-	g.recordWindowUnlock(l, time.Now(), until, driver.ErrPINNotEntered)
-	g.recordWindowUnlock(l, time.Now(), until, errors.New("adb: broken pipe"))
+	w := &unlockWindow{until: time.Now().Add(time.Hour)}
+	g.recordWindowUnlock(l, time.Now(), w, driver.ErrPINNotEntered)
+	g.recordWindowUnlock(l, time.Now(), w, errors.New("adb: broken pipe"))
 	steps := windowSteps(g, s)
 	if len(steps) != 3 || !strings.HasPrefix(steps[0].Text, "Unlocked without asking (until ") {
 		t.Fatalf("steps %+v", steps)

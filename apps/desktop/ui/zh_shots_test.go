@@ -114,8 +114,7 @@ func TestChineseScreenshots(t *testing.T) {
 	ta.more["pixel-9"] = true
 	main(ta, "phone-more", pixel(ta))
 	ta.more["pixel-9"] = false
-	n, _ := ta.approval()
-	ta.noting[n.ID] = true
+	ta.backDraft("pixel-9", ta.controlAt(*ta.device("pixel-9"))).text = "换成到店自取"
 	main(ta, "phone-note", pixel(ta))
 	shoot(ta, "panel-one", ta.panelView, pw, ph(ta), nil)
 

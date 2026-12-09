@@ -173,7 +173,7 @@ func TestShotLayout(t *testing.T) {
 
 // TestApprovalPanelFits draws the floating panel for each kind of
 // screenshot, in each of the client's languages, with short and long words:
-// the countdown, the buttons and More options stay in the window, and the
+// the countdown, Deny and Allow with its menu stay in the window, and the
 // screenshot keeps a useful size.
 func TestApprovalPanelFits(t *testing.T) {
 	for _, lang := range testLanguages() {
@@ -192,7 +192,7 @@ func TestApprovalPanelFits(t *testing.T) {
 					inLanguage(t, lang, tt)
 					tt.Frame()
 					W, H := float32(panelW), float32(h)
-					wants := []string{locales.NeedsDeny(), locales.NeedsAllow(), locales.NeedsMoreOptions()}
+					wants := []string{locales.NeedsDeny(), locales.NeedsAllow()}
 					for _, s := range wants {
 						r, ok := tt.Find(s)
 						if !ok || !within(r, W, H) {
@@ -285,9 +285,9 @@ func TestApprovalShotOpens(t *testing.T) {
 	}
 }
 
-// TestApprovalShotOnCard shows the screenshot on a Needs you card when the
-// window's middle does not show that phone, and larger over the window on
-// a click.
+// TestApprovalShotOnCard shows the screenshot on a request's card when the
+// window's middle does not show that phone, as All phones' panel, and
+// larger over the window on a click.
 func TestApprovalShotOnCard(t *testing.T) {
 	n := shotCases[0].need(t, "ap-1", false, false)
 	ta := shotApp(t, n)
@@ -303,8 +303,9 @@ func TestApprovalShotOnCard(t *testing.T) {
 		t.Error("the card shows the screenshot next to the phone's own screen")
 	}
 
-	// Another phone is selected: the card shows it.
-	ta.sel = "iphone"
+	// All phones: the card in Needs you shows it.
+	ta.sel = allPhones
+	tt = needCardTester(ta, ta.needs[0])
 	tt.Frame()
 	fig, ok := tt.Find(label)
 	if !ok || fig.H < 140 || fig.W < 250 {

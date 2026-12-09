@@ -394,6 +394,8 @@ func (g *Gateway) swipeUntil(ctx context.Context, l *lease, c Call, a Action, lo
 	g.mu.Lock()
 	base := l.baseline
 	g.mu.Unlock()
+	// As the agent read it, codes and all, like the read it is shown against.
+	base = g.forAgent(l, base)
 	var evs []screen.Event
 	var r *Result
 	var unplaced string // the note on elements without a position of a read the step does not show

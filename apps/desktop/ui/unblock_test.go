@@ -30,7 +30,7 @@ func TestUnblockCard(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "More options") {
+	if hasText(tt, "More ways to allow") {
 		t.Errorf("the card offers more: %q", tt.Texts())
 	}
 	if err := tt.Click("Allow for this task"); err != nil {

@@ -24,10 +24,6 @@ type panelState struct {
 	opening map[string]bool
 	// tasks are the gateway's tasks read for threads (taskReader), by id.
 	tasks map[string]*taskRead
-	// needsMin folds the requests into rows, and frontNeed is the one whose
-	// card shows.
-	needsMin  bool
-	frontNeed string
 	// history are the phones' tasks from History, by phone, for their
 	// conversations' sheet.
 	history map[string]*historyRead

@@ -614,6 +614,23 @@
         }
       }
     },
+    "Allow this time only" : {
+      "comment" : "The menu beside Allow on an approval",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "今回だけ許可"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "只允许这一次"
+          }
+        }
+      }
+    },
     "Answers without extended thinking" : {
       "comment" : "Reasoning menu: what Off does",
       "localizations" : {
@@ -643,6 +660,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Anthropic 兼容 API"
+          }
+        }
+      }
+    },
+    "Automan asks you to use the phone" : {
+      "comment" : "A request card's first line: a handoff waits",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan がスマホの操作を依頼しています"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan 请你操作手机"
           }
         }
       }
@@ -1057,22 +1091,6 @@
         }
       }
     },
-    "Decline" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拒否"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拒绝"
-          }
-        }
-      }
-    },
     "Deep reasoning for complex tasks" : {
       "comment" : "Reasoning menu: what High does",
       "localizations" : {
@@ -1157,6 +1175,23 @@
         }
       }
     },
+    "Denies in %@" : {
+      "comment" : "An approval's time left, on its card: Denies in 52 s",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@後に自動拒否"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@后自动拒绝"
+          }
+        }
+      }
+    },
     "Deny" : {
       "localizations" : {
         "ja" : {
@@ -1202,22 +1237,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "关闭"
-          }
-        }
-      }
-    },
-    "Do it yourself in the app, then come back here." : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "そのアプリで自分で操作してから、ここに戻ってください。"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请你在那个 App 里自己完成，然后回到这里。"
           }
         }
       }
@@ -1283,6 +1302,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "编辑"
+          }
+        }
+      }
+    },
+    "Ends in %@" : {
+      "comment" : "A handoff's time left, on its card: Ends in 14 min 05 s",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@後に自動で終了"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@后自动结束"
           }
         }
       }
@@ -1674,6 +1710,40 @@
         }
       }
     },
+    "More ways to allow" : {
+      "comment" : "The caret beside Allow, for VoiceOver",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その他の許可方法"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "更多允许方式"
+          }
+        }
+      }
+    },
+    "Needs your approval" : {
+      "comment" : "A request card's first line: an approval waits",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "承認が必要です"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "需要你批准"
+          }
+        }
+      }
+    },
     "New Task" : {
       "localizations" : {
         "ja" : {
@@ -1774,22 +1844,6 @@
         }
       }
     },
-    "No answer by %@ denies it" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ までに答えがなければ拒否します"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ 前没有回答就会拒绝"
-          }
-        }
-      }
-    },
     "No finished tasks yet." : {
       "localizations" : {
         "ja" : {
@@ -1819,6 +1873,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未记住"
+          }
+        }
+      }
+    },
+    "Note for Automan" : {
+      "comment" : "The message box's name while it answers a request",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan へのメモ"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "给 Automan 的备注"
           }
         }
       }
@@ -2749,18 +2820,19 @@
         }
       }
     },
-    "Rule: %@" : {
+    "Reply to Automan…" : {
+      "comment" : "The message box while a handoff waits: what it sends answers Done",
       "localizations" : {
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ルール：%@"
+            "value" : "Automan に返信…"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "规则：%@"
+            "value" : "回复 Automan…"
           }
         }
       }
@@ -3154,6 +3226,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "任务会读取这些记忆，也可能建议新的记忆。关闭后，记忆会保留到你删除为止。"
+          }
+        }
+      }
+    },
+    "Tell Automan what to do instead…" : {
+      "comment" : "The message box while an approval waits: what it sends denies it",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan に別のやり方を伝える…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "告诉 Automan 换个做法…"
           }
         }
       }
@@ -3989,22 +4078,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "等你处理"
-          }
-        }
-      }
-    },
-    "Waiting for you: %@" : {
-      "localizations" : {
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "あなたの対応待ち：%@"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "等你处理：%@"
           }
         }
       }

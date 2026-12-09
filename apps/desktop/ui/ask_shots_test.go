@@ -437,9 +437,8 @@ func TestThreadScreenshots(t *testing.T) {
 		}
 		ps.take(ta, "shots", true, false)
 		n, _ := ta.approval()
-		ta.noting[n.ID] = true
+		ta.backDraft(ta.sel, ta.controlAt(*ta.device(ta.sel))).text = "Order the green one"
 		ps.take(ta, "deny-note", true, false)
-		delete(ta.noting, n.ID)
 		clear(ta.previews)
 		ta.decide(n, gateway.Deny, "")
 		ta.waitFor(t, "the end", func() bool { tk := ta.taskOf(ta.sel); return tk != nil && !running(tk.State) })
@@ -476,22 +475,11 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.right.phone(id).sheet = sheetHistory
 		ps.take(ta, "history", true, false)
 
-		// Three phones: requests of several, folded, one of another phone
-		// in front, the other phones' tasks, All phones, and a phone that
-		// is offline.
+		// Three phones: a request of this phone and the line of another's,
+		// the other phones' tasks, All phones, and a phone that is offline.
 		ta, _ = readyApp(t, fakeapi.ThreePhones)
 		ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })
 		ps.take(ta, "multi", true, false)
-		ta.right.needsMin = true
-		ps.take(ta, "multi-folded", true, false)
-		ta.right.needsMin = false
-		for _, n := range ta.needs {
-			if n.DeviceID != ta.sel {
-				ta.right.frontNeed = n.ID
-			}
-		}
-		ps.take(ta, "approval-other", true, false)
-		ta.right.frontNeed = ""
 		ps.take(ta, "others", true, false)
 		ta.right.phone(ta.sel).othersOpen = true
 		ps.take(ta, "others-open", true, false)

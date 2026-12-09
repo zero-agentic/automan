@@ -1,7 +1,10 @@
 // Package secret keeps phone PINs in the operating system's keychain and
-// hands one out only after the person confirms with Touch ID (or the Mac's
-// password), Windows Hello, or the system's equivalent. Automan never writes a
-// PIN anywhere else, never logs it and never gives it to agents.
+// hands one out after the person confirms with Touch ID (or the Mac's
+// password), Windows Hello, or the system's equivalent (Reveal). The one
+// exception is an unlock in Full access, where the person chose that agents
+// work without them: there Automan reads the PIN without asking (GetPIN).
+// Automan never writes a PIN anywhere else, never logs it and never gives
+// it to agents.
 //
 // It also keeps the API keys of the model services Automan's own agent uses
 // (ModelKeyAccount), and on macOS the private key of the certificate
@@ -96,13 +99,14 @@ func ModelKeyAccount(service string) string { return modelKeyPrefix + service }
 const TrafficCAKeyAccount = "traffic-ca-key"
 
 // ErrNotModelKey is what Get returns for an account that is neither a model
-// service's API key nor the traffic CA's key: every other secret, a PIN
-// above all, goes through Reveal and the person's confirmation.
+// service's API key nor the traffic CA's key: every other secret goes
+// through Reveal and the person's confirmation, and a PIN through Reveal or
+// GetPIN.
 var ErrNotModelKey = errors.New("secret: only model API keys and the traffic CA key can be read without confirmation")
 
 // Getter is a Store that can return a secret without asking the person to
-// confirm. Only Automan's API keys are read this way; PINs always go through
-// Reveal.
+// confirm: Automan's API keys and the traffic CA's key (Get), and a PIN for
+// an unlock in Full access (GetPIN).
 type Getter interface {
 	Get(ctx context.Context, account string) (string, error)
 }
@@ -119,6 +123,17 @@ func Get(ctx context.Context, s Store, account string) (string, error) {
 	}
 	if g, ok := s.(Getter); ok {
 		return g.Get(ctx, account)
+	}
+	return "", ErrUnsupported
+}
+
+// GetPIN returns a phone's saved PIN without asking the person, where the
+// store can, as Get does. It is only for an unlock in Full access
+// (internal/gateway, unlockwindow.go), which reads the PIN for that one
+// unlock; every other unlock reveals it after the person confirms.
+func GetPIN(ctx context.Context, s Store, deviceID string) (string, error) {
+	if g, ok := s.(Getter); ok {
+		return g.Get(ctx, PINAccount(deviceID))
 	}
 	return "", ErrUnsupported
 }

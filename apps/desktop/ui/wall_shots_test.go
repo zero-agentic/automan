@@ -5,6 +5,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -39,6 +40,16 @@ func TestWallScreenshots(t *testing.T) {
 			tt.Frame()
 			tt.Frame()
 			shot(tt, name("fleet"))
+
+			ta.needs = []gateway.NeedView{
+				{ID: "w1", Kind: gateway.NeedApproval, DeviceID: "pixel-9", DeviceName: "Pixel 9", Agent: "Claude Code", Title: "Pay $8.50?", Rule: "Payments"},
+				{ID: "w2", Kind: gateway.NeedHandoff, DeviceID: "iphone-17", DeviceName: "iPhone 17", Agent: "Claude Code", Title: "Sign in, please"},
+			}
+			ta.grid.size = sizeMedium
+			tt.Frame()
+			tt.Frame()
+			shot(tt, name("needs"))
+			ta.needs, ta.grid.size = nil, sizeLarge
 
 			ta.grid.sel = []string{"pixel-8a", "iphone-16e", "east-05", "east-06"}
 			tt.Frame()

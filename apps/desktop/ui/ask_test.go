@@ -1076,13 +1076,17 @@ func TestAskAutomanStopFromAnotherThread(t *testing.T) {
 	ta.waitFor(t, "the pilot to stop", func() bool { return len(fp.stops()) == 1 })
 }
 
+// TestAskAutomanWaitsForAnotherAgent: while another agent's task runs on
+// the phone, the box says so and offers that task's Stop, not Start.
 func TestAskAutomanWaitsForAnotherAgent(t *testing.T) {
 	ta, _, tt := newAskApp(t, false, true)
 	ta.draftOf(newDraft(ta.devices[0].Info.ID)).text = "Open Clock"
 	frameUntil(t, ta, tt, "is using Pixel 9 now")
-	b, ok := tt.Access("Start")
-	if !ok || !b.Disabled {
-		t.Errorf("Start while another agent works: %+v, %v", b, ok)
+	if _, ok := tt.Access("Start"); ok {
+		t.Errorf("Start while another agent works: %q", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(mg.RoleButton, locales.TasksStop()); !ok {
+		t.Errorf("no Stop of the other agent's task: %q", tt.Texts())
 	}
 }
 

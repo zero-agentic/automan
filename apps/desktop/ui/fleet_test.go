@@ -218,8 +218,9 @@ func TestJobNeedsAllowAll(t *testing.T) {
 			Title: "Post the review?", Rule: "Posting", Classes: classes, Merge: fmt.Sprintf("job1/post/%d", classes[0])}
 	}
 	ta.needs = []gateway.NeedView{need("n1", 4, policy.AskPerson), need("n2", 5, policy.AskPerson)}
+	ta.openNeeds("job1")
 	tt.Frame()
-	if !hasText(tt, locales.NeedsSame("Posting", 2)) {
+	if !hasText(tt, joinDot(locales.NeedsApprovalEyebrow(), locales.NeedsOnPhones(2))) {
 		t.Fatalf("no merged card: %q", tt.Texts())
 	}
 	press(t, tt, locales.NeedsAllowAll())
@@ -283,13 +284,17 @@ func TestAcceptReview(t *testing.T) {
 	waitCalls(t, ta, f, "accept job1 2 Price=13")
 }
 
-// A held row is allowed or denied from its card.
+// A held row is allowed or denied from its card in Needs you, which the
+// task's line of what it waits for opens.
 func TestHeldRow(t *testing.T) {
 	ta, f, tt := newFleetApp(t, func(j *operator.Job) {
 		j.Subs[4].State = operator.SubHeld
 		j.Subs[4].Held = &operator.Held{Rule: "Payments", Title: "Pay $3?", Until: time.Now().Add(time.Hour)}
 	})
-	if !hasText(tt, "Pay $3?") {
+	mustHave(t, tt, locales.NeedsThings(1), locales.NeedsKindHeld(1))
+	press(t, tt, locales.OthersNeedGo())
+	settle(ta, tt)
+	if ta.page != pageNeeds || ta.needsShown != "job1" || !hasText(tt, locales.NeedsHeldEyebrow()) {
 		t.Fatalf("no held card: %q", tt.Texts())
 	}
 	press(t, tt, locales.NeedsDeny())

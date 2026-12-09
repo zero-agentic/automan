@@ -22,8 +22,9 @@ Android has one launcher entry, Automan, which opens the task screen, as does th
 │ [status card]                 │  at most one: set up / not ready /
 │                               │  computer / running / ended
 ├───────────────────────────────┤
-│ [Automan asks]                  │  iPhone: in the app (and a notification);
-│                               │  Android: the card over other apps
+│ [request card]                │  iPhone: in the app (and a notification);
+│                               │  Android: over other apps, and above
+│                               │  the box on Automan's screen
 ├───────────────────────────────┤
 │ STEPS                         │  the task shown above
 │ ✓ Open Calculator             │
@@ -50,8 +51,18 @@ One set of states, in this order of precedence; the card shows the first that ho
 | Set up | A setup step is left | Set up Automan | The steps, numbered, done ones ticked, the next one with its button | The next step's button |
 | Not ready | Set up, but the phone cannot be reached | Starting Automan… / Automan can't reach this phone | What to do | (iPhone: Turn on, when the VPN is off) |
 | Computer | Automan on a computer holds the phone | Automan on your computer is using this phone | Its task; "You can start a task here when it's done." (iPhone adds Pause connection) | Stop, when the computer's claim can be stopped |
-| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time; "Waiting for you: …" in amber while an approval waits | None on the card: Stop is in the message box, which sends the task a message ("Add or change instructions…", Send now, or Send when done from a long press on Send); the messages Automan has not read yet wait above it, with Edit queued ([The message box](#the-message-box)) |
+| Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time (a request has its own card below) | None on the card: Stop is in the message box, which sends the task a message ("Add or change instructions…", Send now, or Send when done from a long press on Send); the messages Automan has not read yet wait above it, with Edit queued ([The message box](#the-message-box)) |
 | Ended | The last task ended and was not dismissed | Done / Stopped / Couldn't finish / Couldn't start, with the end's color | The model's summary or why; the task; what it used | Dismiss. When it can go on (`continuable`), the message box continues it ("Tell Automan what to do next…", Continue: the same task carries on, its limits counted anew), with New task beside "Continue: <task>"; else the box is a new task's |
+
+### The request card
+
+An approval or a handoff the task waits for, as desktop Automan's card (`apps/desktop/ui/rightpanel.go`, `needCard`), with no sentence that explains:
+
+- **First line**: a dot and what it asks, Needs your approval in amber or Automan asks you to use the phone in the accent; on the right the time it has left, Denies in … or Ends in …, counting down each second, when the need has `deadline_ms`.
+- **Then** the title, and one line of context: the detail, the app (unless the detail names it) and the rule, joined with " · ". The core leaves out of the detail what the screen shows already: the agent (Automan) and the task's words (`phoneDetail`, `internal/standalone/state.go`).
+- **An approval**: Deny and Allow, side by side and as wide. Allow allows this time; where the need has `allow_task`, a caret joined to Allow opens Allow this time only and Allow for this task. On the iPhone Allow asks for Face ID or the passcode.
+- **A handoff**: Done only. Nothing on the phone declines a handoff any more; the gateway still closes one as denied when its time runs out, so the step's words for a declined handoff stay.
+- **Where**: on the iPhone, a section of the task screen under the status card. On Android, the card over other apps (`Overlays`), hidden while Automan's own screen is in front, where the same card sits right above the box (`NeedCard`). Over other apps the caret opens its choices inside the card, not in a menu window of its own, which the agent could see and touch.
 
 ### Setup steps
 
@@ -71,8 +82,10 @@ Both apps use desktop Automan's words (`apps/desktop/cmd/automan/locales`: `ask*
 | Tasks that ended | Activity |
 | A running task | Automan is working on it · 3 steps · US$0.01 · 12 s |
 | How a task ended | Done / Stopped / Couldn't finish (+ the limit it reached) |
-| An approval | Allow / Allow for this task / Deny |
-| A handoff | Done / Decline |
+| A request card's first line | Needs your approval (amber), Denies in 52 s / Automan asks you to use the phone (the accent), Ends in 14 min 05 s |
+| An approval | Deny / Allow; the caret beside Allow, More ways to allow: Allow this time only / Allow for this task |
+| A handoff | Done |
+| The box while a request waits | Tell Automan what to do instead… (sends Deny) / Reply to Automan… (sends Done) |
 | Live Activity | Waiting for you / Automan is working on it |
 | The model's settings | Service / API address |
 | The permission mode | Default mode |
@@ -129,7 +142,7 @@ Reaching Automan's own agent without opening Automan first, after Mika's pill:
 
 Decision (owner): one message box, pinned to the bottom of the task screen, for a new task, a message while the task runs, and Continue. Its details follow desktop Automan's box (`apps/desktop/ui/composer.go`).
 
-- **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, Automan asks, Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
+- **Pinned**: the box sits at the bottom, above the keyboard when it shows; the status card, the request card (iPhone), Steps and Activity scroll above it. It shows whenever the person can send something: Automan is ready and set up, or a task runs, or a task ended and can go on.
 - **One box, three modes**: a new task ("What should Automan do on this phone?", Start), a message while the task runs ("Add or change instructions…", Send), and Continue ("Tell Automan what to do next…", Continue). The old task box under an ended task is gone: there is never more than one box.
 - **Continue or a new task**: while an ended task can go on, a strip above the box says it continues the task ("Continue: <task>") with New task at its end, which dismisses the ended task as the ended card's Dismiss does; the box is then a new task's.
 - **Inside the box**, top to bottom: what goes with the message (pictures as thumbnails, Android's current screen as a chip, the iPhone's shared text from Shortcuts as a chip), each with its remove button; the field, 1 to 6 lines; the toolbar.
@@ -139,6 +152,7 @@ Decision (owner): one message box, pinned to the bottom of the task screen, for 
 - **Messages waiting** sit in a card right above the box while the task runs, one row each with Send now or Send when done before it, and Edit queued at the end; with more than fit, the card scrolls (at most about a third of the screen). Desktop puts them inside its box; on a phone the card keeps the box small.
 - **Errors** of the box (a refused message, dictation's problems) show right under the field, inside the box.
 - **Stop and the ways to send** (decision, owner, after pi's web composer, `apps/p2/plugins/chat/web.tsx`, `Composer`): while a task runs, Send's place holds Stop, a round button in the box's ink with a square, which stops the task; once the box holds something, Send (Send now) comes beside it. A long press on Send opens Send now and Send when done. The running card has no Stop of its own.
+- **While a request waits** (the task runs and the core has a need), the box answers it, as desktop Automan's does (`modeAnswer`, `modeDone`): for an approval, "Tell Automan what to do instead…", and Send (named Deny) denies it with the words as the reason; for a handoff, "Reply to Automan…", and Send (named Done) answers Done with the words as the note (`decide` with `note`). It holds only the field, Stop while it is empty and Send once it has words: no pictures, Reasoning, mode, model or meter. Its words are apart from the task's message, which waits in its own draft, and go when another request comes. On the iPhone, Done asks for Face ID or the passcode as the card's does.
 - **Built** on both apps, with their deviations: [iphone-app.md](iphone-app.md#the-message-box), [android-app.md](android-app.md#the-message-box).
 
 ## Permission modes

@@ -313,7 +313,7 @@ func TestTaskThroughTheControlSocket(t *testing.T) {
 	}
 	st := sub.until("the approval", func(s State) bool { return len(s.Needs) > 0 })
 	n := st.Needs[0]
-	if n.Kind != "approval" || n.Rule != "Payments" || n.DeadlineMS == 0 {
+	if n.Kind != "approval" || n.Rule != "Payments" || n.DeadlineMS == 0 || n.Detail != "" {
 		t.Fatalf("need: %+v", n)
 	}
 	if r := ctl.do(map[string]any{"cmd": "decide", "need": n.ID, "decision": "allow_once"}); !r.OK {

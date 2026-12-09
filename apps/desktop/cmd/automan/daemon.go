@@ -139,6 +139,9 @@ type gatewayConfig struct {
 	// asking for a while (gateway.Options.UnlockWindowPIN); nil turns that
 	// off, as for PIN.
 	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
+	// UnlockPIN reads a phone's saved PIN without asking, for an unlock in
+	// Full access (gateway.Options.UnlockPIN); nil turns that off.
+	UnlockPIN func(ctx context.Context, deviceID string) (string, error)
 	// Crashes is the process's crash capture, for usage statistics.
 	Crashes *telemetry.Crashes
 }
@@ -221,6 +224,7 @@ func startGateway(c gatewayConfig) (*runningGateway, error) {
 		TrustNewAgents:  c.Fake,
 		PIN:             c.PIN,
 		UnlockWindowPIN: c.UnlockWindowPIN,
+		UnlockPIN:       c.UnlockPIN,
 		TrafficKeys:     trafficKeys(c.Fake),
 		TrafficTailnet:  trafficTailnet(c.Fake),
 	})

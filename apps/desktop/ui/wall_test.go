@@ -76,9 +76,10 @@ func TestWallMarqueeBelowTiles(t *testing.T) {
 	}
 }
 
-// All phones' right panel is the desk's: what waits for the person is its
-// dock, whose card answers the first request.
-func TestDeskPanelNeeds(t *testing.T) {
+// On All phones, a phone's request shows on its tile, and the header's
+// chip counts them and opens Needs you; the desk's dock keeps to requests
+// about no phone.
+func TestWallNeeds(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
@@ -89,13 +90,13 @@ func TestDeskPanelNeeds(t *testing.T) {
 	}
 	ta.waitFor(t, "the scenario's two requests", func() bool { ta.sync(); return len(ta.needs) == 2 })
 	tt.Frame()
-	first, second := ta.needs[0], ta.needs[1]
-	mustHave(t, tt, needTitle(first), needLine(second))
-	press(t, tt, locales.NeedsAllow())
-	ta.waitFor(t, "the answer", func() bool { ta.sync(); return len(ta.needs) == 1 })
-	tt.Frame()
-	if hasText(tt, needTitle(first)) || !hasText(tt, needTitle(second)) {
-		t.Errorf("after Allow: %q", tt.Texts())
+	if hasText(tt, needTitle(ta.needs[0])) {
+		t.Errorf("a phone's request in the desk's dock: %q", tt.Texts())
+	}
+	mustHave(t, tt, locales.WallNeedApproval(), locales.NeedsThings(2))
+	press(t, tt, locales.NeedsView())
+	if ta.page != pageNeeds || ta.needsShown != "" {
+		t.Errorf("View opened page %v, filter %q", ta.page, ta.needsShown)
 	}
 }
 

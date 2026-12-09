@@ -16,6 +16,11 @@
     <color name="automan_red_tint">#FEF0ED</color>
     <color name="automan_green">#2F9E5A</color>
     <color name="automan_amber">#975800</color>
+    <!-- A request's card (needCard): an approval's dot, tint and border; a handoff's border with automan_accent_tint. -->
+    <color name="automan_amber_dot">#DF8601</color>
+    <color name="automan_amber_tint">#FFF7ED</color>
+    <color name="automan_amber_line">#F4DCBC</color>
+    <color name="automan_accent_line">#DAD7FA</color>
     <color name="automan_brand">#EE4D6C</color>
     <!-- The message box (apps/desktop/ui/composer.go): its card, its border, and the fill of
          what sits on it and of its pressed buttons (boxFill). -->

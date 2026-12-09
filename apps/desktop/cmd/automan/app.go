@@ -98,7 +98,7 @@ func runApp(args []string) error {
 	applyProxy(settings, c.Log)
 	var unlock pinSource
 	unlock.on.Store(settings.UnlockFromComputer)
-	c.PIN, c.UnlockWindowPIN = unlock.pin, unlock.windowPIN
+	c.PIN, c.UnlockWindowPIN, c.UnlockPIN = unlock.pin, unlock.windowPIN, unlock.fullAccessPIN
 	// Set when `automan daemon` takes this app's place (below); it starts
 	// once the gateway here has let go of the socket.
 	var daemon func()
@@ -516,7 +516,8 @@ func remoteAddr(s ui.Settings) string {
 
 // pinSource hands out saved PINs from the system keychain, which asks the
 // person to confirm (Touch ID), and only while Settings › Unlock from this
-// computer is on.
+// computer is on. An unlock in Full access reads the PIN without asking
+// (fullAccessPIN).
 type pinSource struct {
 	on    atomic.Bool
 	names interface{ Devices() []gateway.DeviceView }
@@ -553,6 +554,17 @@ func (p *pinSource) windowPIN(ctx context.Context, deviceID string, length time.
 		return "", errUnlockOff
 	}
 	return pin, nil
+}
+
+// fullAccessPIN hands out the phone's PIN for one unlock in Full access
+// (gateway's Options.UnlockPIN), without asking the person: they chose that
+// agents work without them.
+func (p *pinSource) fullAccessPIN(ctx context.Context, deviceID string) (string, error) {
+	_, store, err := p.saved(deviceID)
+	if err != nil {
+		return "", err
+	}
+	return secret.GetPIN(ctx, store, deviceID)
 }
 
 // saved returns the phone's name and the store that holds its PIN, without

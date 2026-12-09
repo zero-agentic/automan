@@ -15,6 +15,11 @@
     <color name="automan_red_tint">#3A1E19</color>
     <color name="automan_green">#4CC38A</color>
     <color name="automan_amber">#F7A74E</color>
+    <!-- A request's card (needCard): an approval's dot, tint and border; a handoff's border with automan_accent_tint. -->
+    <color name="automan_amber_dot">#F7A74E</color>
+    <color name="automan_amber_tint">#322A23</color>
+    <color name="automan_amber_line">#5A4530</color>
+    <color name="automan_accent_line">#3D3B78</color>
     <color name="automan_brand">#FF8A9B</color>
     <color name="automan_card">#29292E</color>
     <color name="automan_line2">#404047</color>

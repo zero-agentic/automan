@@ -1740,7 +1740,8 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 		case blocked:
 			res.Message = strings.TrimSpace(res.Message + " " + blockedShotMessage(g.readsText(l.dev)))
 		default:
-			img, cov, err := g.screenshot(ctx, l.dev, cur, took)
+			codes := g.fullAccess(l)
+			img, cov, err := g.screenshot(ctx, l.dev, cur, took, codes)
 			switch {
 			case err == nil:
 				if req.Screenshot {
@@ -1762,7 +1763,8 @@ func (s *Session) Observe(ctx context.Context, req ObserveRequest) *Result {
 					res.Message = strings.TrimSpace(res.Message + " One-time codes on the screen are covered in the screenshot.")
 				}
 				// Checked against reads on both sides: steps may reuse it.
-				g.keepImage(l.dev, cur, img, true)
+				// History covers the codes Full access left.
+				g.keepImage(l.dev, cur, img, !codes)
 			case errors.Is(err, driver.ErrUnsupported):
 				res.Message = strings.TrimSpace(res.Message + " This phone cannot take screenshots.")
 			case errors.Is(err, errLockedShot), errors.Is(err, errCodeShot), errors.Is(err, errHiddenShot), errors.Is(err, errNoAppShot):
@@ -2507,6 +2509,9 @@ func (g *Gateway) unlockedHandoffResult(ctx context.Context, l *lease, r windowR
 	g.startShot(l.dev, cur)
 	res.Status = StatusSettled
 	res.Message = "Automan unlocked the phone with its saved PIN, as the person allows for now. Nobody was asked; go on with the task."
+	if r == fullUnlocked {
+		res.Message = "Automan unlocked the phone with its saved PIN, as Full access allows. Nobody was asked; go on with the task."
+	}
 	if r == windowNoNeed {
 		res.Message = "The phone is no longer locked. Nobody was asked; go on with the task."
 	}

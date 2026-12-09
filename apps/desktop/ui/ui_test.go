@@ -142,32 +142,39 @@ func TestApproveInRightPanel(t *testing.T) {
 	}
 }
 
+// TestDenyWithNote: while an approval waits, what the person types in the
+// box under the thread denies it with the words as the reason, with Enter
+// or with the card's Deny.
 func TestDenyWithNote(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
-	n, _ := ta.approval()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.noting[n.ID] = true // as More options › Deny with a note does
-	tt.Frame()
-	if !hasText(tt, "Note for Claude Code") {
-		t.Fatalf("no note editor: %q", tt.Texts())
-	}
-	tt.Type("I'll order myself later.")
-	if err := tt.Click("Deny"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the task to end", func() bool {
-		ts := ta.api.Tasks()
-		return len(ts) == 1 && ts[0].State == gateway.TaskDone
-	})
-	var denied string
-	for _, s := range ta.api.Tasks()[0].Steps {
-		if strings.HasPrefix(s.Text, "You denied") {
-			denied = s.Text
-		}
-	}
-	if !strings.Contains(denied, "I'll order myself later.") {
-		t.Errorf("the denial step %q lacks the note", denied)
+	for _, how := range []string{"enter", "deny"} {
+		t.Run(how, func(t *testing.T) {
+			ta := newTestApp(t, fakeapi.OnePhone)
+			ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
+			tt := mg.NewTester(ta.view, 1280, 820)
+			if err := tt.Click("Note for Claude Code"); err != nil {
+				t.Fatalf("%v: %q", err, tt.Texts())
+			}
+			tt.Type("I'll order myself later.")
+			tt.Frame()
+			if how == "enter" {
+				tt.Key(0, mg.KeyEnter)
+			} else if err := tt.Click("Deny"); err != nil {
+				t.Fatal(err)
+			}
+			ta.waitFor(t, "the task to end", func() bool {
+				ts := ta.api.Tasks()
+				return len(ts) == 1 && ts[0].State == gateway.TaskDone
+			})
+			var denied string
+			for _, s := range ta.api.Tasks()[0].Steps {
+				if strings.HasPrefix(s.Text, "You denied") {
+					denied = s.Text
+				}
+			}
+			if !strings.Contains(denied, "I'll order myself later.") {
+				t.Errorf("the denial step %q lacks the note", denied)
+			}
+		})
 	}
 }
 
@@ -338,7 +345,7 @@ func TestApprovalPanelKeys(t *testing.T) {
 	ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })
 	w, h := ta.panelSize()
 	tt := mg.NewTester(ta.panelView, w, h)
-	for _, want := range []string{"1 of 2", "Pixel 9 · Dinely", "Pay $12.80?", "Denies in", "Allow", "More options"} {
+	for _, want := range []string{"1 of 2", "Pixel 9 · Dinely", "Pay $12.80?", "Denies in", "Allow", "More ways to allow"} {
 		if !hasText(tt, want) {
 			t.Errorf("panel lacks %q: %q", want, tt.Texts())
 		}

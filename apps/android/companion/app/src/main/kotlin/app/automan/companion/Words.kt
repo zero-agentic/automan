@@ -269,6 +269,31 @@ object Words {
      */
     fun shown(j: JSONObject, field: String): String = j.optString(field + "_shown").ifEmpty { j.optString(field) }
 
+    // A request (a need in the state), as desktop's needCard says it
+    // (apps/desktop/ui/rightpanel.go): an approval asks to allow or deny;
+    // anything else (a handoff) asks the person to act on the phone.
+
+    fun isApproval(need: JSONObject): Boolean = need.optString("kind") == "approval"
+
+    /** The card's first line: what kind of request it is. */
+    fun needKind(res: Resources, need: JSONObject): String =
+        res.getString(if (isApproval(need)) R.string.phone_needs_approval else R.string.phone_needs_ask)
+
+    /** The time the request has left at now (Unix ms), for the end of its first line; "" without a deadline. */
+    fun needLeft(res: Resources, need: JSONObject, now: Long): String {
+        val deadline = need.optLong("deadline_ms")
+        if (deadline <= 0) return ""
+        val secs = (deadline - now + 999).coerceAtLeast(0) / 1000
+        return res.getString(if (isApproval(need)) R.string.phone_denies_in else R.string.phone_ends_in, elapsed(res, secs))
+    }
+
+    /** The card's line under its title: detail · app · rule, the app only when the detail does not name it. */
+    fun needContext(need: JSONObject): String = needContext(shown(need, "detail"), need.optString("app"), shown(need, "rule"))
+
+    fun needContext(detail: String, app: String, rule: String): String =
+        listOf(detail, app.takeUnless { it.isNotEmpty() && detail.contains(it) }.orEmpty(), rule)
+            .filter { it.isNotEmpty() }.joinToString(" · ")
+
     // withSub puts Automan's line about a step above the step's own second
     // line, when it has one.
     private fun withSub(line: String, sub: String) = if (sub.isEmpty()) line else line + "\n" + sub

@@ -25,7 +25,7 @@ const (
 )
 
 // control is a phone's state of control, worked out once for every
-// surface: the banner, the phone's window, the dock's bar, the tile, the
+// surface: the header's chip, the phone's window, the dock's bar, the tile, the
 // handoff card, the job row and the composer.
 type control struct {
 	state controlState
@@ -41,9 +41,10 @@ type control struct {
 	takeOver, done, handBack, stop bool
 }
 
-// banner says whether the control shows above the mirror: whenever it
-// offers Take over, Done or Hand back.
-func (ctl control) banner() bool { return ctl.takeOver || ctl.done || ctl.handBack }
+// offers says whether the control has a button for the person: Take
+// over, Done or Hand back. The header's chip and the phone's window show
+// it then.
+func (ctl control) offers() bool { return ctl.takeOver || ctl.done || ctl.handBack }
 
 // holding says the person holds the phone.
 func (ctl control) holding() bool {
@@ -77,7 +78,9 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	holding := d.Status == gateway.DeviceInControl || t != nil && t.State == gateway.TaskPaused
 	switch {
 	case holding && t != nil:
-		ctl.state, ctl.handBack = ctlInControl, true
+		// Handing back answers a waiting handoff: Done, as before the
+		// person took over.
+		ctl.state, ctl.handBack, ctl.done = ctlInControl, !handoff, handoff
 		rest := " · " + locales.ControlPaused(ctl.agent)
 		if ctl.left {
 			rest = " · " + locales.ControlLeft(ctl.agent)
@@ -96,7 +99,9 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	case a.isLocked(d):
 		ctl.state, ctl.text = ctlLocked, controlText{bold: locales.TasksStatusLocked()}
 	case handoff:
-		ctl.state, ctl.takeOver, ctl.done = ctlWaiting, true, true
+		// The agent waits: the person does it on the phone or on the
+		// mirror, whose first touch takes over, then clicks Done.
+		ctl.state, ctl.done = ctlWaiting, true
 		ctl.text = controlText{locales.ControlNeedsYou(ctl.agent), reason}
 		if ctl.left {
 			ctl.text = controlText{locales.ControlLeft(ctl.agent), " · " + locales.ControlLeftBack()}
@@ -181,51 +186,22 @@ func controlButtonsWidth(c *mg.Context, ctl control, small bool, gap float32) fl
 	return w
 }
 
-// handBack is Hand back, or Done, anywhere but the composer: the first
-// click opens the phone's page with the composer focused for a note, a
-// second one hands back with what the composer holds. With no task there
-// is no note to write, and it hands back at once.
+// handBack is Hand back, or Done, anywhere but the composer: it hands
+// back at once, with what the box under the phone's thread holds as the
+// note.
 func (a *app) handBack(id string) {
-	d := a.device(id)
-	if d == nil {
-		return
+	if d := a.device(id); d != nil {
+		a.giveBack(id, a.controlAt(*d))
 	}
-	ctl := a.controlAt(*d)
-	if !ctl.noted() || a.backAsked[id] == ctl.backKey() {
-		a.giveBack(id, ctl)
-		return
-	}
-	if a.backAsked == nil {
-		a.backAsked = map[string]string{}
-	}
-	a.backAsked[id] = ctl.backKey()
-	a.selectPhone(id)
-	a.showMain()
-	a.hideRightPanel(false)
-	a.right.phone(id).sheet = ""
-	a.backDraft(id, ctl).focus = true
 }
 
 // noted says the composer takes a note for the agent: the person holds the
 // phone during a task, or the agent waits for them on it.
 func (ctl control) noted() bool { return ctl.state == ctlInControl || ctl.state == ctlWaiting }
 
-// backKey names the control a first click of Hand back or Done was for.
-func (ctl control) backKey() string { return ctl.task + "/" + ctl.need.ID }
-
-// forgetBackAsked forgets first clicks whose control is gone.
-func (a *app) forgetBackAsked() {
-	for id, key := range a.backAsked {
-		if d := a.device(id); d == nil || !a.controlAt(*d).noted() || a.controlAt(*d).backKey() != key {
-			delete(a.backAsked, id)
-		}
-	}
-}
-
 // giveBack hands the phone back, or answers its handoff, with the words in
 // the composer as the note.
 func (a *app) giveBack(id string, ctl control) {
-	delete(a.backAsked, id)
 	note := ""
 	if ctl.noted() {
 		dr := a.backDraft(id, ctl)
@@ -251,51 +227,48 @@ func (a *app) backDraft(id string, ctl control) *draft {
 	return a.draftOf(newDraft(id))
 }
 
-// controlText is what the control banner says: its bold start and the
-// rest.
+// controlText is what the control says: its bold start and the rest.
 type controlText struct{ bold, rest string }
 
-// controlLines is as many lines as the banner's text takes; an agent's
-// longer words end with an ellipsis, and the Needs you card has them all.
-const controlLines = 3
+// controlDot is the control's dot: green and pulsing while the agent
+// works, gray while the person holds the phone or the agent left, and the
+// color of the request's card while it waits for the person: violet for a
+// handoff, amber for an answer.
+func controlDot(p *palette, ctl control) (col mg.Color, live bool) {
+	switch {
+	case ctl.holding(), ctl.left:
+		return p.ink3, false
+	case ctl.state == ctlWorking:
+		return p.green, true
+	case ctl.state == ctlWaiting:
+		return p.accent, false
+	}
+	return p.amberDot, false
+}
 
-// controlBanner is the banner above the mirror, with the control's
-// buttons, width wide: while an agent works, waits for the person, or the
-// person holds the phone, who keeps control after the agent left until
-// they hand it back. It returns its height, for the mirror to leave it
-// room.
-func (a *app) controlBanner(c *mg.Context, id string, ctl control, width float32) float32 {
+// headChip is a state in a page's header: a pill for a dot, the words and
+// small buttons, no narrower than least.
+func headChip(c *mg.Context, label string, least float32) mg.Element {
 	p := pal(c)
-	spans := []mg.Span{{Text: ctl.text.bold, Weight: fwSemibold, Color: p.ink}, {Text: ctl.text.rest, Color: p.ink2}}
-	height := controlBannerHeight(c, spans, ctl, width)
-	b := mg.Row(c.Key("control-"+id)).Width(width).Height(height).Shrink(0).Transition(bannerIn()).
-		Padding(bannerPadY, bannerPadY, bannerPadY, bannerPadX).Radius(rCard).Background(p.panel).Border(1, p.line2).Gap(10).AlignItems(mg.Center).
-		Role(mg.RoleStatus)
-	shadow(c, b).Children(func() {
-		mg.Icon(c, icHand).FontSize(bannerIcon).TextColor(p.ink2)
-		mg.RichText(c, spans...).Grow(1).MinWidth(0).MaxLines(controlLines)
-		mg.Row(c).Gap(bannerGap).Shrink(0).Children(func() { a.controlButtons(c, id, ctl, btnOpt{}, false) })
+	return mg.Row(c).Height(30).Shrink(1).MinWidth(least).Gap(sp2).AlignItems(mg.Center).Padding(0, 3, 0, 10).
+		Radius(8).Background(p.bg2).Border(1, p.line).Role(mg.RoleStatus).Label(label)
+}
+
+// controlChip is the control in the phone page's header, after the
+// phone's name: its dot, its bold start and its buttons. All its words
+// are its tooltip; a handoff's reason is on the Needs you card too.
+// Nothing of it is over or above the mirror, which keeps its place as the
+// control changes.
+func (a *app) controlChip(c *mg.Context, id string, ctl control) {
+	p := pal(c)
+	words := strings.TrimSpace(ctl.text.bold + ctl.text.rest)
+	// In a narrow window the words give way, never the buttons: the
+	// phone's name and line beside the chip shrink first.
+	least := 10 + 8 + 2*sp2 + controlButtonsWidth(c, ctl, true, sp1) + 3 + 2
+	headChip(c.Key("control-"+id), words, least).Tooltip(words).Children(func() {
+		col, live := controlDot(p, ctl)
+		dot(c, col, live)
+		mg.Text(c, strings.TrimRight(ctl.text.bold, " :：")).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().MinWidth(0).Shrink(1)
+		mg.Row(c).Gap(sp1).Shrink(0).Children(func() { a.controlButtons(c, id, ctl, btnOpt{small: true}, false) })
 	})
-	return height
 }
-
-// controlBannerHeight works out the banner's height as its row lays it
-// out: the words wrap, up to controlLines lines, in what width leaves
-// after the padding, the border, the icon, the gaps and the buttons, and
-// the banner is no shorter than a button.
-func controlBannerHeight(c *mg.Context, spans []mg.Span, ctl control, width float32) float32 {
-	tw := width - (bannerPadX + bannerPadY + 2) - bannerIcon - 2*10 - controlButtonsWidth(c, ctl, false, bannerGap)
-	_, th := c.MeasureText(max(tw, 1), spans...)
-	_, line := c.MeasureText(0, spans...)
-	return max(min(th, controlLines*line), buttonHeight) + 2*bannerPadY + 2
-}
-
-// The control banner's padding: bannerPadY above, below and after its
-// buttons, bannerPadX before the hand; the hand's size; and the gap
-// between the buttons.
-const (
-	bannerPadY = 10
-	bannerPadX = sp4
-	bannerIcon = iconLarge
-	bannerGap  = sp2
-)

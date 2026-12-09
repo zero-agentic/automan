@@ -2,7 +2,6 @@ package ui
 
 import (
 	"math"
-	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -115,7 +114,6 @@ func (a *app) remember(n gateway.NeedView, d gateway.Decision, note string) {
 			a.right.receipts = a.right.receipts[len(a.right.receipts)-maxReceipts:]
 		}
 	}
-	delete(a.noting, n.ID)
 }
 
 func (a *app) liveAnswers() []answer {
@@ -245,20 +243,15 @@ func (a *app) panelView(c *mg.Context) {
 			}
 		})
 	}
-	noting := a.noting[n.ID]
-	plain := n.Kind == gateway.NeedApproval && !newAgentNeed(n)
-	if !plain {
-		// Handoffs and agent requests have no Return and Esc: their
-		// buttons are not Allow and Deny.
-	} else if !noting {
+	// Handoffs and agent requests have no Return and Esc: their buttons
+	// are not Allow and Deny.
+	if n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
 		if c.Shortcut(0, mg.KeyEnter) {
 			a.decide(n, gateway.AllowOnce, "")
 		}
 		if c.Shortcut(0, mg.KeyEscape) {
 			a.decide(n, gateway.Deny, "")
 		}
-	} else if c.Shortcut(0, mg.KeyEscape) {
-		delete(a.noting, n.ID)
 	}
 	card.Children(func() {
 		// The time left, as a bar along the top.
@@ -297,7 +290,7 @@ func (a *app) panelView(c *mg.Context) {
 					mg.Text(c, word).FontSize(fsSmall).TextColor(p.ink2)
 				}
 			})
-			needEyebrow(c, n)
+			a.needEyebrow(c, n, false, false)
 			mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(6, 0, 0, 0).Role(mg.RoleHeading)
 			detail := needDetail(n)
 			if newAgentNeed(n) {
@@ -329,8 +322,6 @@ func (a *app) panelView(c *mg.Context) {
 				return
 			}
 			switch {
-			case noting:
-				mg.Spacer(c)
 			case n.Screenshot != nil:
 				// The screenshot takes the room the words leave.
 				a.approvalFigure(c, n, func() { a.post(func() { a.openShot(n) }) }).
@@ -339,45 +330,7 @@ func (a *app) panelView(c *mg.Context) {
 				a.missingShotNote(c, n)
 				mg.Spacer(c)
 			}
-			if noting {
-				mg.Text(c, locales.NeedsNoteFor(agentOf(n))).FontSize(fsSmall).FontWeight(fwSemibold).Margin(10, 0, 0, 0)
-				note := a.notes[n.ID]
-				mg.TextArea(c.Key("pnote-"+n.ID), &note).Label(locales.NeedsNoteFor(agentOf(n))).Lines(2, 3).Margin(6, 0, 0, 0).AutoFocus()
-				a.notes[n.ID] = note
-				mg.Grid(c).Columns(2).Gap(8).Margin(8, 0, 0, 0).Children(func() {
-					if button(c, locales.PanelCancel(), btnOpt{}).Clicked() {
-						delete(a.noting, n.ID)
-					}
-					if button(c, locales.PanelDenyWithNote(), btnOpt{kind: btnPrimary}).Clicked() {
-						a.decide(n, gateway.Deny, strings.TrimSpace(note))
-					}
-				})
-				return
-			}
-			mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
-				if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
-					a.decide(n, gateway.Deny, "")
-				}
-				if button(c, locales.NeedsAllow(), btnOpt{kind: btnPrimary}).Clicked() {
-					a.decide(n, gateway.AllowOnce, "")
-				}
-			})
-			linkButton(c, locales.NeedsMoreOptions()).Margin(10, 0, 0, 0).AlignSelf(mg.Start).PopoverMenuButton(func(m *mg.Menu) {
-				// As on the card (approvalControls): each only where the
-				// gateway keeps it.
-				if n.AllowTask && m.Item(locales.NeedsAllowTask()).Chosen() {
-					a.decide(n, gateway.AllowTask, "")
-				}
-				if n.AlwaysAllow && m.Item(alwaysAllowLabel(n)).Chosen() {
-					a.decide(n, gateway.AllowAlways, "")
-				}
-				if m.Item(locales.PhoneTakeOver()).Chosen() {
-					a.decide(n, gateway.TakeOver, "")
-				}
-				if m.Item(locales.NeedsDenyWithNote()).Chosen() {
-					a.noting[n.ID] = true
-				}
-			})
+			a.approvalControls(c, n)
 		})
 	})
 }
@@ -387,7 +340,7 @@ func (a *app) panelView(c *mg.Context) {
 func (a *app) panelAnswered(c *mg.Context, x answer) {
 	p := pal(c)
 	mg.Column(c).Grow(1).MinHeight(0).Padding(16).Gap(2).Children(func() {
-		needEyebrow(c, x.need)
+		a.needEyebrow(c, x.need, false, false)
 		mg.Text(c, needTitle(x.need)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(6, 0, 0, 0)
 		mg.Text(c, needDetail(x.need)).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)
 		if x.need.Screenshot != nil && x.need.Kind == gateway.NeedApproval && !newAgentNeed(x.need) {
@@ -421,10 +374,8 @@ func answerWords(n gateway.NeedView, d gateway.Decision, note string) (title, de
 		return s
 	}
 	switch {
-	case n.Kind == gateway.NeedHandoff && d == gateway.AllowOnce:
-		return locales.PanelHandedBack(), withNote(locales.PanelHandedBackDetail(agent)), true
 	case n.Kind == gateway.NeedHandoff:
-		return locales.PanelDeclined(), withNote(locales.PanelToldNo(agent)), false
+		return locales.PanelHandedBack(), withNote(locales.PanelHandedBackDetail(agent)), true
 	case newAgentNeed(n) && d == gateway.Deny:
 		return locales.PanelDenied(), locales.PanelAgentDenied(agent), false
 	case newAgentNeed(n):

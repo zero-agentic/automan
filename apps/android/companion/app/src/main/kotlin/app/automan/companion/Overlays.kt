@@ -69,6 +69,8 @@ class Overlays(
     private var pill: Window? = null
     private var card: Window? = null
     private var cardNeed: String? = null
+    private var cardShown: JSONObject? = null // the need the card shows
+    private val cardTicker = Runnable { tickCard() }
     private var ended: String? = null // the task that ended and whose pill was closed
     private var endTimer: Runnable? = null
     private val collapseLater = Runnable { pill?.let { if (collapsible(it)) setCollapsed(it, true) } }
@@ -108,13 +110,18 @@ class Overlays(
     }
 
     private class Window(val root: View, val text: TextView, val buttons: LinearLayout) {
-        var extra: TextView? = null
-        var deadline: TextView? = null
-        var mode: Pill? = null // what the pill's buttons are for
         var lp: WindowManager.LayoutParams? = null
+        var dot: View? = null // the pill's, and the card's before its first line
+
+        // The card's own.
+        var label: TextView? = null // what kind of request
+        var left: TextView? = null // the time it has left
+        var extra: TextView? = null
+        var problem: TextView? = null
+        var choices: LinearLayout? = null // the ways to allow, from the caret
 
         // The pill's own.
-        var dot: View? = null
+        var mode: Pill? = null // what the pill's buttons are for
         var pulse: ValueAnimator? = null
         var collapsed = false // only the dot shows
         var waiting = false // the task waits for the person
@@ -130,7 +137,7 @@ class Overlays(
 
     /** Windows came, went or changed: the service calls it for their events. */
     fun windowsChanged() {
-        if (pill == null) return
+        if (pill == null && card == null) return
         main.removeCallbacks(checkOwnScreen)
         main.postDelayed(checkOwnScreen, 100)
     }
@@ -139,10 +146,17 @@ class Overlays(
         val own = ownScreenInFront()
         if (own == ownScreen) return
         ownScreen = own
-        pill?.root?.visibility = if (own) View.GONE else View.VISIBLE
+        showOwnScreen()
         // The few seconds before the pill shrinks count while it shows.
         collapseSoon()
         reportRects()
+    }
+
+    // The pill and the card hide while Automan's own screen is in front.
+    private fun showOwnScreen() {
+        val v = if (ownScreen) View.GONE else View.VISIBLE
+        pill?.root?.visibility = v
+        card?.root?.visibility = v
     }
 
     // Whether the top application window on the phone's screen is one of
@@ -173,6 +187,7 @@ class Overlays(
             agentWindow.close()
             main.removeCallbacks(collapseLater)
             main.removeCallbacks(reportLater)
+            main.removeCallbacks(cardTicker)
             moving = false
             pill?.pulse?.cancel()
             remove(pill)
@@ -597,7 +612,14 @@ class Overlays(
         }
     }
 
-    // The card: an approval, or a handoff.
+    // The card: an approval, or a handoff, as desktop's needCard
+    // (apps/desktop/ui/rightpanel.go): what kind of request it is and the
+    // time it has left, its title, one line of context, and its buttons.
+    // An approval's Deny and Allow, with a caret beside Allow, where the
+    // task can be allowed, that opens Allow this time only and Allow for
+    // this task inside the card (another window would be the agent's to
+    // see); a handoff's Done. Hidden while Automan's own screen is in
+    // front, which shows the request above its box (TaskActivity).
 
     private fun showCard(need: JSONObject, error: String? = null) {
         val id = need.optString("id")
@@ -605,31 +627,31 @@ class Overlays(
             card = it
             val width = service.resources.displayMetrics.widthPixels - px(24)
             add(it, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, width, bottomInset() + px(12))
+            ownScreen = ownScreenInFront()
+            showOwnScreen()
         }
+        cardShown = need
+        val approval = Words.isApproval(need)
+        val ink = if (approval) AMBER else VIOLET
+        (w.dot?.background as? GradientDrawable)?.setColor(ink)
+        w.label?.setTextColor(ink)
+        w.label?.text = Words.needKind(service.resources, need)
+        tickCard()
         w.text.text = Words.shown(need, "title")
-        val detail = listOf(Words.shown(need, "detail"), need.optString("app"), Words.shown(need, "rule").let {
-            if (it.isEmpty()) "" else service.getString(R.string.phone_rule, it)
-        }).filter { it.isNotEmpty() }.joinToString(" · ")
-        w.extra?.text = detail
-        w.extra?.visibility = if (detail.isEmpty()) View.GONE else View.VISIBLE
-        val deadline = need.optLong("deadline_ms")
-        if (deadline > 0) {
-            val left = ((deadline - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
-            w.deadline?.text = service.getString(R.string.phone_deadline, left)
-            w.deadline?.visibility = View.VISIBLE
-        } else {
-            w.deadline?.visibility = View.GONE
-        }
-        if (error != null) {
-            w.deadline?.text = error
-            w.deadline?.visibility = View.VISIBLE
-        }
+        val context = Words.needContext(need)
+        w.extra?.text = context
+        w.extra?.visibility = if (context.isEmpty()) View.GONE else View.VISIBLE
+        w.problem?.text = error.orEmpty()
+        w.problem?.visibility = if (error == null) View.GONE else View.VISIBLE
         if (cardNeed == id) return
         cardNeed = id
         w.buttons.removeAllViews()
+        w.choices?.removeAllViews()
+        w.choices?.visibility = View.GONE
         val decide = { decision: String ->
             { _: TextView ->
                 setEnabled(w.buttons, false)
+                w.choices?.let { setEnabled(it, false) }
                 // Take the card away before the core hears the answer: an
                 // allowed step reads the screen again at once, and the card
                 // still over its target would make the step stale.
@@ -647,17 +669,52 @@ class Overlays(
                 Unit
             }
         }
-        if (need.optString("kind") == "approval") {
-            w.buttons.addView(button(service.getString(R.string.phone_deny), danger = true, onClick = decide("deny")))
-            if (need.optBoolean("allow_task")) {
-                w.buttons.addView(button(service.getString(R.string.phone_allow_task), onClick = decide("allow_task")))
-            }
-            w.buttons.addView(button(service.getString(R.string.phone_allow_once), primary = true, onClick = decide("allow_once")))
-        } else {
-            // A handoff: the person does the step, then hands back.
-            w.buttons.addView(button(service.getString(R.string.phone_decline), danger = true, onClick = decide("deny")))
-            w.buttons.addView(button(service.getString(R.string.phone_hand_back), primary = true, onClick = decide("allow_once")))
+        val half = { start: Int -> LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = start } }
+        if (!approval) {
+            w.buttons.addView(button(service.getString(R.string.phone_done), primary = true, onClick = decide("allow_once")), half(0))
+            return
         }
+        w.buttons.addView(button(service.getString(R.string.phone_deny), onClick = decide("deny")), half(0))
+        val allow = button(service.getString(R.string.phone_allow), primary = true, onClick = decide("allow_once"))
+        if (!need.optBoolean("allow_task")) {
+            w.buttons.addView(allow, half(px(8)))
+            return
+        }
+        val choices = w.choices ?: return
+        allow.background = rounded(ACCENT_BUTTON, floatArrayOf(18f, 0f, 0f, 18f))
+        val caret = button("▾", primary = true) {
+            choices.visibility = if (choices.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }.apply {
+            minWidth = 0
+            setPadding(px(12), px(8), px(12), px(8))
+            background = rounded(ACCENT_BUTTON, floatArrayOf(0f, 18f, 18f, 0f))
+            contentDescription = service.getString(R.string.phone_allow_more)
+        }
+        val split = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(allow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(caret, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = px(1) })
+        }
+        w.buttons.addView(split, half(px(8)))
+        for ((words, decision) in listOf(R.string.phone_allow_once to "allow_once", R.string.phone_allow_task to "allow_task")) {
+            choices.addView(
+                button(service.getString(words), onClick = decide(decision)),
+                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = px(8) },
+            )
+        }
+        sensitive(w.root)
+    }
+
+    // The time the card's request has left, once a second while it has a
+    // deadline.
+    private fun tickCard() {
+        main.removeCallbacks(cardTicker)
+        val w = card ?: return
+        val need = cardShown ?: return
+        val left = Words.needLeft(service.resources, need, System.currentTimeMillis())
+        w.left?.text = left
+        w.left?.visibility = if (left.isEmpty()) View.GONE else View.VISIBLE
+        if (left.isNotEmpty()) main.postDelayed(cardTicker, 1000)
     }
 
     // ownOverlays counts Automan's overlays in the windows the agent's screen
@@ -684,9 +741,11 @@ class Overlays(
     }
 
     private fun hideCard() {
+        main.removeCallbacks(cardTicker)
         remove(card)
         card = null
         cardNeed = null
+        cardShown = null
         reportRects()
     }
 
@@ -694,41 +753,62 @@ class Overlays(
         val root = LinearLayout(service).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(SURFACE, 20f)
-            setPadding(px(18), px(16), px(18), px(12))
+            setPadding(px(18), px(14), px(18), px(14))
         }
+        val dot = View(service).apply { background = GradientDrawable().apply { shape = GradientDrawable.OVAL } }
         val label = TextView(service).apply {
-            text = service.getString(R.string.phone_asks)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTypeface(typeface, Typeface.BOLD)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        val left = TextView(service).apply {
             setTextColor(MUTED)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            fontFeatureSettings = "tnum"
+            maxLines = 1
+            setPadding(px(8), 0, 0, 0)
+        }
+        val eyebrow = LinearLayout(service).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(dot, LinearLayout.LayoutParams(px(7), px(7)).apply { marginEnd = px(7) })
+            addView(label, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(left)
         }
         val title = TextView(service).apply {
             setTextColor(Color.WHITE)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             setTypeface(typeface, Typeface.BOLD)
-            setPadding(0, px(4), 0, px(4))
+            setPadding(0, px(6), 0, px(2))
         }
         val extra = TextView(service).apply {
             setTextColor(MUTED)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
         }
-        val deadline = TextView(service).apply {
-            setTextColor(MUTED)
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+        val problem = TextView(service).apply {
+            setTextColor(DANGER)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
             setPadding(0, px(6), 0, 0)
         }
         val buttons = LinearLayout(service).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END
-            setPadding(0, px(10), 0, 0)
+            setPadding(0, px(12), 0, 0)
         }
-        root.addView(label)
+        val choices = LinearLayout(service).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(eyebrow, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         root.addView(title)
         root.addView(extra)
-        root.addView(deadline)
-        root.addView(buttons)
+        root.addView(problem)
+        root.addView(buttons, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        root.addView(choices, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         return Window(root, title, buttons).also {
+            it.dot = dot
+            it.label = label
+            it.left = left
             it.extra = extra
-            it.deadline = deadline
+            it.problem = problem
+            it.choices = choices
         }
     }
 
@@ -811,8 +891,8 @@ class Overlays(
         setPadding(px(14), px(8), px(14), px(8))
         when {
             primary -> {
-                setTextColor(Color.BLACK)
-                background = rounded(ACCENT, 18f)
+                setTextColor(Color.WHITE)
+                background = rounded(ACCENT_BUTTON, 18f)
             }
             danger -> {
                 setTextColor(DANGER)
@@ -857,6 +937,12 @@ class Overlays(
         cornerRadius = radiusDp * dp
     }
 
+    // Corners top-left, top-right, bottom-right, bottom-left, in dp.
+    private fun rounded(color: Int, cornersDp: FloatArray) = GradientDrawable().apply {
+        setColor(color)
+        cornerRadii = cornersDp.flatMap { listOf(it * dp, it * dp) }.toFloatArray()
+    }
+
     fun px(d: Int) = (d * dp).toInt()
 
     fun topInset(): Int = dimen("status_bar_height")
@@ -886,5 +972,10 @@ class Overlays(
         val MUTED = Color.argb(255, 174, 174, 178)
         val ACCENT = Color.rgb(255, 196, 0)
         private val DANGER = Color.rgb(255, 105, 97)
+        // Desktop's dark palette (apps/desktop/ui/style.go): an approval's
+        // amber, a handoff's violet, and the accent's button.
+        private val AMBER = Color.rgb(0xF7, 0xA7, 0x4E)
+        private val VIOLET = Color.rgb(0x98, 0x95, 0xFF)
+        private val ACCENT_BUTTON = Color.rgb(0x5B, 0x57, 0xE0)
     }
 }

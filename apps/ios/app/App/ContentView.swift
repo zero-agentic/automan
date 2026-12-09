@@ -16,6 +16,10 @@ struct ContentView: View {
     /// box changes mode, so a message the task ended before goes to
     /// Continue, and Continue's to a new task.
     @State private var text = ""
+    /// The box's words while it answers a request (BoxMode.answers): a
+    /// denial's reason or what goes with Done. Apart from the task's
+    /// message, and emptied when another request comes.
+    @State private var answer = ""
     @State private var attachments = Attachments()
     /// What a shortcut passed along with the task (NewTaskIntent).
     @State private var shared = ""
@@ -87,13 +91,14 @@ struct ContentView: View {
             .onAppear(perform: demoDraft)
             #endif
             .onChange(of: drafts.pending) { _, _ in takeDraft() }
+            .onChange(of: m.state?.needs.first?.id) { _, _ in answer = "" }
             // What Stop gave back comes into the box.
             .task(id: m.state?.agent?.returned ?? []) {
                 if !(m.state?.agent?.returned ?? []).isEmpty { await takeBack(queued: false) }
             }
             .onChange(of: boxMode) { _, mode in
                 boxProblem = nil
-                if mode == .send { dictation.stop() }
+                if mode == .send || mode?.answers == true { dictation.stop() }
                 takeDraft()
             }
             .animation(.default, value: m.state)
@@ -145,7 +150,7 @@ struct ContentView: View {
         } else if let c = m.state?.computer, !running {
             computerCard(c)
         } else if let a = m.state?.agent, a.running {
-            RunningCard(agent: a, waiting: m.state?.needs.first)
+            RunningCard(agent: a)
         } else if let a = m.state?.agent {
             EndedCard(agent: a)
         }
@@ -228,7 +233,7 @@ struct ContentView: View {
                 QueuedCard(agent: a, most: third) { Task { await takeBack(queued: true) } }
             }
             if mode == .continue, let a = m.state?.agent { ContinueStrip(task: a.task) }
-            MessageBox(mode: mode, text: $text, x: $attachments, shared: $shared, draftMode: $draftMode, problem: $boxProblem,
+            MessageBox(mode: mode, text: mode.answers ? $answer : $text, x: $attachments, shared: $shared, draftMode: $draftMode, problem: $boxProblem,
                        typing: $typing, dictation: dictation, settingsRev: settingsRev)
         }
         .padding(.horizontal, 12)
@@ -296,11 +301,10 @@ struct ContentView: View {
     }
 }
 
-/// A task while it runs: what it does, what it used and what waits for
-/// the person. Stop is in the message box.
+/// A task while it runs: what it does and what it used. What waits for the
+/// person is its own card; Stop is in the message box.
 struct RunningCard: View {
     let agent: AgentState
-    let waiting: Need?
 
     var body: some View {
         Section {
@@ -313,9 +317,6 @@ struct RunningCard: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(agent.task).font(.body)
                 Text(verbatim: L.usage(agent)).font(.footnote.monospacedDigit()).foregroundStyle(.secondary)
-                if let w = waiting {
-                    Text("Waiting for you: \(w.title)").font(.callout.weight(.semibold)).foregroundStyle(Color.automanAmber)
-                }
             }
             .padding(.vertical, 2)
         }
@@ -448,65 +449,106 @@ struct PairOnPhone: View {
     }
 }
 
-/// An approval or a handoff the agent waits for.
+/// An approval or a handoff the agent waits for, as desktop Automan's
+/// request card (apps/desktop/ui/rightpanel.go, needCard): what it asks
+/// and the time it has left, the title, one line of context, then Deny and
+/// Allow, or Done. The message box answers it with words too (BoxMode).
 struct NeedCard: View {
     @EnvironmentObject var m: AppModel
     let need: Need
 
+    private var handoff: Bool { need.kind == "handoff" }
+    /// Amber for an approval, the accent for a handoff.
+    private var tone: Color { handoff ? .automanAccent : .automanAmber }
+
     var body: some View {
         Section {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(need.title).font(.headline)
-                if let d = need.detail, !d.isEmpty { Text(d).font(.callout) }
-                if let r = need.rule, !r.isEmpty {
-                    Label { Text("Rule: \(r)") } icon: { Image(systemName: "checkmark.shield") }
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                if let dl = need.deadline {
-                    Label { Text("No answer by \(dl.formatted(date: .omitted, time: .shortened)) denies it") } icon: {
-                        Image(systemName: "timer")
-                    }
-                    .font(.footnote).foregroundStyle(.secondary)
-                }
-                if need.kind == "handoff" {
-                    Text("Do it yourself in the app, then come back here.").font(.footnote).foregroundStyle(.secondary)
-                }
+            VStack(alignment: .leading, spacing: 2) {
+                eyebrow
+                Text(need.title).font(.headline).padding(.top, 6)
+                if let c = context { Text(verbatim: c).font(.footnote).foregroundStyle(.secondary) }
             }
             .padding(.vertical, 2)
             switch need.kind {
             case "approval":
-                ViewThatFits(in: .horizontal) {
-                    HStack { approvalButtons }
-                    VStack(alignment: .leading) { approvalButtons }
+                HStack(spacing: 8) {
+                    Button { answer("deny") } label: { face(Text("Deny")) }
+                        .foregroundStyle(.primary)
+                        .background(Capsule().fill(Color(.tertiarySystemFill)))
+                    allow
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.borderless)
             case "handoff":
-                HStack {
-                    Button("Decline", role: .destructive) { Task { await m.decide(need, "deny") } }
-                    Spacer()
-                    Button("Done") { Task { await m.decide(need, "allow_once") } }
-                        .buttonStyle(.borderedProminent)
-                }
-                .buttonStyle(.bordered)
+                Button { answer("allow_once") } label: { face(Text("Done")).fontWeight(.semibold) }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(.white)
+                    .background(Capsule().fill(Color.automanAccentFill))
             default:
                 EmptyView()
             }
-        } header: {
-            Label("Automan asks", systemImage: "hand.raised.fill").foregroundStyle(Color.automanAmber)
         }
-        .listRowBackground(Color.automanAmber.opacity(0.08))
+        .listRowBackground(tone.opacity(0.08))
     }
 
-    @ViewBuilder private var approvalButtons: some View {
-        Button("Deny", role: .destructive) { Task { await m.decide(need, "deny") } }
-        Spacer(minLength: 0)
-        if need.allow_task == true {
-            Button("Allow for this task") { Task { await m.decide(need, "allow_task") } }
+    /// The first line: what the request asks of the person, and the time
+    /// it has left.
+    private var eyebrow: some View {
+        HStack(spacing: 7) {
+            Circle().fill(tone).frame(width: 7, height: 7)
+            Text(handoff ? LocalizedStringKey("Automan asks you to use the phone") : "Needs your approval")
+                .fontWeight(.semibold).foregroundStyle(tone).lineLimit(1)
+            Spacer(minLength: 8)
+            if let dl = need.deadline {
+                TimelineView(.periodic(from: .now, by: 1)) { t in
+                    let left = L.elapsed(Int(max(0, dl.timeIntervalSince(t.date)).rounded(.up)))
+                    Text(handoff ? LocalizedStringKey("Ends in \(left)") : "Denies in \(left)")
+                        .monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
         }
-        Button { Task { await m.decide(need, "allow_once") } } label: {
-            Label("Allow", systemImage: "faceid")
+        .font(.caption)
+    }
+
+    /// The detail, the app (unless the detail names it) and the rule.
+    private var context: String? {
+        let detail = need.detail ?? ""
+        var parts = [detail]
+        if let app = need.app, !detail.contains(app) { parts.append(app) }
+        parts.append(need.rule ?? "")
+        let line = parts.filter { !$0.isEmpty }.joined(separator: " · ")
+        return line.isEmpty ? nil : line
+    }
+
+    /// Allow, for this time, behind Face ID or the passcode; where the
+    /// request takes it, a caret beside it opens the wider answer.
+    private var allow: some View {
+        HStack(spacing: 0) {
+            Button { answer("allow_once") } label: { face(Label("Allow", systemImage: "faceid")) }
+            if need.allow_task == true {
+                Rectangle().fill(.white.opacity(0.35)).frame(width: 1, height: 20)
+                Menu {
+                    Button("Allow this time only") { answer("allow_once") }
+                    Button("Allow for this task") { answer("allow_task") }
+                } label: {
+                    Image(systemName: "chevron.down").font(.footnote.weight(.semibold))
+                        .padding(.horizontal, 13).frame(maxHeight: .infinity).contentShape(Rectangle())
+                }
+                .menuOrder(.fixed)
+                .accessibilityLabel(Text("More ways to allow"))
+            }
         }
-        .buttonStyle(.borderedProminent)
+        .fixedSize(horizontal: false, vertical: true)
+        .fontWeight(.semibold)
+        .foregroundStyle(.white)
+        .background(Capsule().fill(Color.automanAccentFill))
+    }
+
+    private func face(_ content: some View) -> some View {
+        content.frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Rectangle())
+    }
+
+    private func answer(_ decision: String) {
+        Task { await m.decide(need, decision) }
     }
 }
 

@@ -134,14 +134,28 @@ object Steering {
 
         /** Goes on with the task that ended (continue). */
         CONTINUE,
+
+        /** Denies the approval the task waits for, with the words as the reason (decide). */
+        DENY,
+
+        /** Answers the handoff the task waits for with Done, with the words as the note (decide). */
+        DONE,
+        ;
+
+        /** Whether the box answers a request, as desktop's box does while one waits (apps/desktop/ui/composer.go, modeAnswer and modeDone). */
+        val answers: Boolean get() = this == DENY || this == DONE
     }
 
     /**
-     * The box's mode: a running task takes messages whatever else holds;
-     * else Automan must be ready and set up, to go on with a task that
-     * ended and can (continuable) or to start one.
+     * The box's mode: a running task takes messages whatever else holds,
+     * or, while it waits for the person (need, the kind of the request:
+     * approval or handoff), answers them; else Automan must be ready and
+     * set up, to go on with a task that ended and can (continuable) or to
+     * start one.
      */
-    fun mode(running: Boolean, continuable: Boolean, ready: Boolean, setUp: Boolean): Mode = when {
+    fun mode(running: Boolean, continuable: Boolean, ready: Boolean, setUp: Boolean, need: String = ""): Mode = when {
+        running && need == "approval" -> Mode.DENY
+        running && need == "handoff" -> Mode.DONE
         running -> Mode.STEER
         !ready || !setUp -> Mode.NONE
         continuable -> Mode.CONTINUE
@@ -158,20 +172,26 @@ object Steering {
         return when (mode) {
             Mode.NONE -> false
             Mode.STEER -> something && !busy
+            // An answer takes words only.
+            Mode.DENY, Mode.DONE -> text.isNotBlank() && !busy
             Mode.NEW, Mode.CONTINUE -> something && !busy && !computer
         }
     }
 
     /** Whether the box ends with the mic rather than Send: voice input is there and the box has nothing to send. */
-    fun showsMic(text: CharSequence, x: Extra, voice: Boolean): Boolean = voice && text.isBlank() && x.empty
+    fun showsMic(mode: Mode, text: CharSequence, x: Extra, voice: Boolean): Boolean =
+        voice && !mode.answers && text.isBlank() && x.empty
 
     /**
      * Whether the box shows Send. While the task runs Stop holds Send's
      * place, and Send comes beside it once the box holds something (pi's
      * composer); else Send shows where the mic does not.
      */
-    fun showsSend(mode: Mode, text: CharSequence, x: Extra, voice: Boolean): Boolean =
-        if (mode == Mode.STEER) text.isNotBlank() || !x.empty else !showsMic(text, x, voice)
+    fun showsSend(mode: Mode, text: CharSequence, x: Extra, voice: Boolean): Boolean = when {
+        mode == Mode.STEER -> text.isNotBlank() || !x.empty
+        mode.answers -> text.isNotBlank()
+        else -> !showsMic(mode, text, x, voice)
+    }
 
     /** What the screen does with the core's refusal of steer. */
     enum class Refusal {

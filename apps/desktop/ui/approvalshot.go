@@ -563,7 +563,7 @@ func (a *app) shotViewer(c *mg.Context, n gateway.NeedView, w, h float32, fill b
 	col.Children(func() {
 		mg.Row(c).Gap(12).AlignItems(mg.Start).Children(func() {
 			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				needEyebrow(c, n)
+				a.needEyebrow(c, n, false, false)
 				mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(4, 0, 0, 0)
 			})
 			b := mg.ButtonBase(c).Size(28, 28).Radius(8).Center().Label(locales.ShotClose()).Shrink(0)

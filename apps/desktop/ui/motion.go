@@ -90,8 +90,8 @@ func slide() mg.ElementTransition {
 	return mg.ElementTransition{Position: true, Duration: motionFor(motionMove)}
 }
 
-// bannerIn is a banner over the page that comes and goes, as You're in
-// control above the phone: it fades in, coming down a little.
+// bannerIn is a strip that comes and goes, as the unlock window's: it
+// fades in, coming down a little.
 func bannerIn() mg.ElementTransition {
 	return mg.ElementTransition{
 		Colors:       true,

@@ -17,7 +17,7 @@ type palette struct {
 	ink, ink2, ink3          mg.Color
 	hint                     mg.Color // a field's placeholder
 
-	accent, accentInk, accentBtn, accentTint mg.Color
+	accent, accentInk, accentBtn, accentTint, accentLine mg.Color
 
 	amber, amberDot, amberTint, amberLine, amberEdge mg.Color
 	red, redTint, redLine                            mg.Color
@@ -44,7 +44,7 @@ var lightPalette = palette{
 	bg: hex("#ffffff"), bg2: hex("#f7f7f8"), bg3: hex("#efeff2"), sel: hex("#e7e7ed"), panel: hex("#ffffff"),
 	line: hex("#ebebef"), line2: hex("#d9d9e0"),
 	ink: hex("#1d1d22"), ink2: hex("#5b5b64"), ink3: hex("#6c6c75"), hint: hex("#a6a6ae"),
-	accent: hex("#5450d6"), accentInk: hex("#4542c4"), accentBtn: hex("#5450d6"), accentTint: hex("#f1f0fd"),
+	accent: hex("#5450d6"), accentInk: hex("#4542c4"), accentBtn: hex("#5450d6"), accentTint: hex("#f1f0fd"), accentLine: hex("#dad7fa"),
 	amber: hex("#975800"), amberDot: hex("#df8601"), amberTint: hex("#fff7ed"), amberLine: hex("#f4dcbc"), amberEdge: hex("#e79733"),
 	red: hex("#c32c18"), redTint: hex("#fef0ed"), redLine: hex("#f0c6bd"),
 	green: hex("#2f9e5a"), ovl: hex("#5048e5"), phone: hex("#131317"),
@@ -60,7 +60,7 @@ var darkPalette = palette{
 	bg:   hex("#1c1c1f"), bg2: hex("#212125"), bg3: hex("#2b2b30"), sel: hex("#323238"), panel: hex("#202024"),
 	line: hex("#2e2e34"), line2: hex("#404047"),
 	ink: hex("#ededf2"), ink2: hex("#b3b3bc"), ink3: hex("#a3a3ad"), hint: hex("#6e6e77"),
-	accent: hex("#9895ff"), accentInk: hex("#b0aeff"), accentBtn: hex("#5b57e0"), accentTint: hex("#262549"),
+	accent: hex("#9895ff"), accentInk: hex("#b0aeff"), accentBtn: hex("#5b57e0"), accentTint: hex("#262549"), accentLine: hex("#3d3b78"),
 	amber: hex("#f7a74e"), amberDot: hex("#f7a74e"), amberTint: hex("#322a23"), amberLine: hex("#5a4530"), amberEdge: hex("#b6762a"),
 	red: hex("#f87a60"), redTint: hex("#3a1e19"), redLine: hex("#723b31"),
 	green: hex("#4cc38a"), ovl: hex("#7a73ff"), phone: hex("#050506"),

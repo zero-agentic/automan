@@ -356,8 +356,7 @@ func shows(tt *mg.Tester, s string) bool {
 // TestAgentWaitsForSetupStep: on the real gateway, an agent connects to a
 // phone that waits for a step and asks the person to do it. Its task card
 // says the phone needs setup, without Take over; the handoff card says the
-// agent goes on once the phone is ready, with Decline and Done but no Take
-// over. Done before the step tells the agent the phone still waits.
+// agent goes on once the phone is ready, with Done but no Take over. Done before the step tells the agent the phone still waits.
 func TestAgentWaitsForSetupStep(t *testing.T) {
 	droid := &stepsProvider{platform: driver.Android}
 	pixel := driver.Info{ID: "px-8a", Platform: driver.Android, Name: "Pixel 8a", Model: "Pixel 8a", OSVersion: "16",
@@ -394,8 +393,7 @@ func TestAgentWaitsForSetupStep(t *testing.T) {
 		tt = mg.NewTester(ga.view, 1280, 820)
 		inLanguage(t, lang, tt)
 		tt.Frame()
-		if !hasText(tt, locales.NeedsHandoffSetup("Claude Code")) || !shows(tt, locales.NeedsDecline()) || !shows(tt, locales.NeedsDone()) ||
-			shows(tt, locales.PhoneTakeOver()) {
+		if !hasText(tt, locales.NeedsHandoffSetup("Claude Code")) || !shows(tt, locales.NeedsDone()) || shows(tt, locales.PhoneTakeOver()) {
 			t.Errorf("%s: the handoff card: %q", lang, tt.Texts())
 		}
 	}
@@ -469,8 +467,9 @@ func TestIPhoneConnectionStep(t *testing.T) {
 
 // TestPasscodeStepCard shows the card Automan opens by itself while a task
 // waits for the person to enter an iPhone's passcode for the helper: in
-// the person's language, without buttons, outside the floating panel,
-// and hidden behind the agent's own handoff for that phone.
+// the person's language, without buttons, outside the floating panel, in
+// All phones' panel, and hidden behind the agent's own handoff for that
+// phone.
 func TestPasscodeStepCard(t *testing.T) {
 	step := gateway.NeedView{ID: "setup:iphone", Kind: gateway.NeedSetup, DeviceID: "iphone", DeviceName: "iPhone 13 mini",
 		Agent: "Claude Code", Title: "Enter the passcode on iPhone 13 mini",
@@ -480,8 +479,8 @@ func TestPasscodeStepCard(t *testing.T) {
 	if len(ta.approvals()) != 0 {
 		t.Errorf("the floating panel shows the step: %+v", ta.approvals())
 	}
-	ta.sel = "pixel-9"
-	tt := mg.NewTester(ta.rightPanel, 320, 820)
+	ta.sel = allPhones
+	tt := needCardTester(ta, step)
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang, tt)
 		tt.Frame()

@@ -32,7 +32,7 @@ func (a *app) deskPanel(c *mg.Context) {
 		Label(locales.DeskLabel()).Children(func() {
 		a.deskHead(c, pp, th)
 		a.deskThreadPane(c, pp, th)
-		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.needsStack(c) })
+		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.deskDock(c) })
 		a.deskComposer(c, th)
 		a.deskSheet(c, pp, th)
 	})
@@ -390,13 +390,34 @@ func (a *app) taskCard(c *mg.Context, s operator.Step) {
 }
 
 // jobCard is a batch task the desk proposed that the person started: its
-// rows as they stand, its state; a click opens its page.
+// rows as they stand, its state, a click that opens its page, and how many
+// things it waits for with Go, which opens Needs you on it.
 func (a *app) jobCard(c *mg.Context, j operator.Job) {
 	p := pal(c)
 	rows := a.jobRows(j)
 	title := j.Spec.Heading()
-	b := mg.ButtonBase(c.Key("job-"+j.ID)).Gap(sp2).Padding(10, sp3).Radius(rCard).Border(1, p.line).Background(p.card).Label(title).
-		Justify(mg.Start).AlignItems(mg.Stretch)
+	n := a.jobNeedCount(j)
+	box := mg.Column(c.Key("job-"+j.ID)).Radius(rCard).Border(1, p.line).Background(p.card).Clip()
+	box.Children(func() {
+		a.jobCardBody(c, j, rows, title)
+		if n == 0 {
+			return
+		}
+		mg.Row(c.Key("needs")).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, sp3).Background(p.amberTint).
+			BorderWidth(1, 0, 0, 0).BorderColor(p.amberLine).Children(func() {
+			dot(c, p.amberDot, false)
+			mg.Text(c, locales.NeedsThings(n)).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.amber).SingleLine().Grow(1).MinWidth(0)
+			if button(c, locales.OthersNeedGo(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+				a.openNeeds(j.ID)
+			}
+		})
+	})
+}
+
+// jobCardBody is a job card's rows and state, a button that opens the task.
+func (a *app) jobCardBody(c *mg.Context, j operator.Job, rows []jobRow, title string) {
+	p := pal(c)
+	b := mg.ButtonBase(c).Gap(sp2).Padding(10, sp3).Label(title).Justify(mg.Start).AlignItems(mg.Stretch)
 	if b.Hovered() {
 		b.Background(p.bg3)
 	}

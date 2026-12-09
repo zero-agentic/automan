@@ -4,10 +4,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
@@ -351,5 +354,186 @@ class EndCard(private val activity: Activity, private val look: Look, private va
             "stopped" -> look.ink3
             else -> look.amber
         }
+    }
+}
+
+/**
+ * The request the running task waits for, on the task screen right above
+ * the box, as desktop's needCard (apps/desktop/ui/rightpanel.go) and the
+ * card over other apps (Overlays), which hides while this screen is in
+ * front: what kind of request it is and the time it has left, its title and
+ * one line of context; an approval's Deny and Allow, with a caret beside
+ * Allow, where the task can be allowed, for Allow this time only and Allow
+ * for this task; a handoff's Done. The box below answers it with words
+ * (Steering.Mode.DENY and DONE). decide sends the answer.
+ */
+class NeedCard(private val activity: Activity, private val look: Look, private val decide: (JSONObject, String) -> Unit) {
+
+    private val res = activity.resources
+
+    val view: LinearLayout = LinearLayout(activity).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(look.dp(14), look.dp(12), look.dp(14), look.dp(12))
+    }
+
+    private val dot = View(activity)
+    private val kind = look.text("", 12f, look.amber, 600).apply {
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
+    }
+    private val timeLeft = look.text("", 12f, look.ink3).apply {
+        fontFeatureSettings = "tnum"
+        maxLines = 1
+        setPadding(look.dp(8), 0, 0, 0)
+    }
+    private val title = look.text("", Look.HEADLINE, look.ink, 600).apply { setPadding(0, look.dp(6), 0, 0) }
+    private val context = look.text("", Look.SMALL, look.ink2).apply { setPadding(0, look.dp(2), 0, 0) }
+    private val problem = look.text("", Look.SMALL, look.red).apply { setPadding(0, look.dp(6), 0, 0) }
+    private val buttons = LinearLayout(activity).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setPadding(0, look.dp(12), 0, 0)
+    }
+    private var need: JSONObject? = null
+    private var shownId: String? = null
+    private val ticker = Runnable { tick() }
+
+    init {
+        view.addView(
+            LinearLayout(activity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(dot, LinearLayout.LayoutParams(look.dp(7), look.dp(7)).apply { marginEnd = look.dp(7) })
+                addView(kind, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(timeLeft)
+            },
+            look.matchWrap(),
+        )
+        for (v in listOf(title, context, problem, buttons)) view.addView(v, look.matchWrap())
+        view.shown(false)
+    }
+
+    /** Shows need, or no card for null. */
+    fun show(need: JSONObject?) {
+        this.need = need
+        view.removeCallbacks(ticker)
+        view.shown(need != null)
+        if (need == null) {
+            shownId = null
+            return
+        }
+        val approval = Words.isApproval(need)
+        view.background = GradientDrawable().apply {
+            cornerRadius = look.dp(14).toFloat()
+            setColor(if (approval) look.amberTint else look.accentTint)
+            setStroke(look.dp(1), if (approval) look.amberLine else look.accentLine)
+        }
+        dot.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(if (approval) look.amberDot else look.accent)
+        }
+        kind.setTextColor(if (approval) look.amber else look.accent)
+        kind.say(Words.needKind(res, need))
+        title.say(Words.shown(need, "title"))
+        context.say(Words.needContext(need))
+        tick()
+        val id = need.optString("id")
+        if (id == shownId) return
+        shownId = id
+        problem.say("")
+        showButtons(need, approval)
+    }
+
+    /** Says why the answer did not go, and lets the person answer again. */
+    fun error(why: String) {
+        problem.say(why)
+        enable(true)
+    }
+
+    private fun tick() {
+        val n = need ?: return
+        val s = Words.needLeft(res, n, System.currentTimeMillis())
+        timeLeft.say(s)
+        if (s.isNotEmpty()) view.postDelayed(ticker, 1000)
+    }
+
+    private fun showButtons(need: JSONObject, approval: Boolean) {
+        buttons.removeAllViews()
+        fun half(v: View, start: Int) =
+            buttons.addView(v, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = start })
+        if (!approval) {
+            half(look.button(res.getString(R.string.phone_done), Look.Kind.PRIMARY) { answer(need, "allow_once") }, 0)
+            return
+        }
+        half(look.button(res.getString(R.string.phone_deny)) { answer(need, "deny") }, 0)
+        val allow = look.button(res.getString(R.string.phone_allow), Look.Kind.PRIMARY) { answer(need, "allow_once") }
+        if (!need.optBoolean("allow_task")) {
+            half(allow, look.dp(8))
+            return
+        }
+        allow.minWidth = 0
+        allow.background = split(12f, 0f)
+        val caret = ImageView(activity).apply {
+            setImageDrawable(look.icon(R.drawable.ic_expand, Color.WHITE, 14))
+            scaleType = ImageView.ScaleType.CENTER
+            background = split(0f, 12f)
+            contentDescription = res.getString(R.string.phone_allow_more)
+            tooltipText = contentDescription
+        }
+        val row = LinearLayout(activity).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(allow, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(caret, LinearLayout.LayoutParams(look.dp(40), ViewGroup.LayoutParams.MATCH_PARENT).apply { marginStart = look.dp(1) })
+        }
+        caret.setOnClickListener { allowMenu(row, need) }
+        half(row, look.dp(8))
+    }
+
+    // Allow this time only and Allow for this task, from the caret.
+    private fun allowMenu(anchor: View, need: JSONObject) {
+        val col = LinearLayout(activity).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(look.dp(6), look.dp(6), look.dp(6), look.dp(6))
+        }
+        for ((words, decision) in listOf(R.string.phone_allow_once to "allow_once", R.string.phone_allow_task to "allow_task")) {
+            col.addView(
+                look.text(res.getString(words), Look.BODY, look.ink).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minHeight = look.dp(44)
+                    setPadding(look.dp(10), 0, look.dp(10), 0)
+                    look.tappable(this, Color.TRANSPARENT, 8) {
+                        look.dismissDialog()
+                        answer(need, decision)
+                    }
+                },
+                look.matchWrap(),
+            )
+        }
+        look.popup(anchor, col, widthDp = MENU_W)
+    }
+
+    private fun answer(need: JSONObject, decision: String) {
+        problem.say("")
+        enable(false)
+        decide(need, decision)
+    }
+
+    private fun enable(on: Boolean) {
+        for (i in 0 until buttons.childCount) look.enable(buttons.getChildAt(i), on)
+    }
+
+    // The accent's button with its start (left) and end (right) corners
+    // rounded by the radii in dp: Allow and its caret, joined.
+    private fun split(start: Float, end: Float): Drawable {
+        val s = look.dp(1) * start
+        val e = look.dp(1) * end
+        val shape = GradientDrawable().apply {
+            setColor(look.accentButton)
+            cornerRadii = floatArrayOf(s, s, e, e, e, e, s, s)
+        }
+        return RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), shape, null)
+    }
+
+    companion object {
+        private const val MENU_W = 240
     }
 }

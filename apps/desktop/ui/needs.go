@@ -17,29 +17,35 @@ import (
 
 // What a task needs of the person: its approvals, merged where Allow all may
 // answer them together, its held rows and its rows in review. A task's page
-// shows its own in a strip; Needs you gathers every task's and phone's.
+// sums its own up in a line; Needs you gathers every task's and phone's.
 
-// needBunch is approvals of a task that one card answers: those with the
-// same task, rule, tool and title (NeedView.Merge), or a request on its own.
+// needBunch is requests of a task that one card answers: approvals with the
+// same task, rule, tool and title (NeedView.Merge), handoffs with the same
+// task and words, or a request on its own.
 type needBunch struct {
 	key   string
 	needs []gateway.NeedView
 }
 
-// mergeNeeds bunches needs by their Merge key, in the order the first of each
-// came; a need without one is a bunch of its own.
+// mergeNeeds bunches needs by their Merge key, and a task's handoffs by what
+// they ask, in the order the first of each came; any other need is a bunch
+// of its own.
 func mergeNeeds(needs []gateway.NeedView) []needBunch {
 	var out []needBunch
 	at := map[string]int{}
 	for _, n := range needs {
-		if n.Merge != "" {
-			if i, ok := at[n.Merge]; ok {
+		key := n.Merge
+		if n.Kind == gateway.NeedHandoff && n.Job != "" {
+			key = "handoff\x00" + n.Job + "\x00" + n.Title
+		}
+		if key != "" {
+			if i, ok := at[key]; ok {
 				out[i].needs = append(out[i].needs, n)
 				continue
 			}
-			at[n.Merge] = len(out)
+			at[key] = len(out)
 		}
-		out = append(out, needBunch{key: cmp.Or(n.Merge, n.ID), needs: []gateway.NeedView{n}})
+		out = append(out, needBunch{key: cmp.Or(key, n.ID), needs: []gateway.NeedView{n}})
 	}
 	return out
 }
@@ -123,80 +129,183 @@ func (b needBunch) earliest() time.Time {
 	return t
 }
 
-// needTile is a compact card of what a task needs: an amber tint for what
-// waits for an answer, the accent's for a row in review.
-func needTile(c *mg.Context, key string, review bool, fn func()) {
+// askTone is the color of a card of what waits for the person: amber for
+// an answer, the accent's violet for something to do on the phones, plain
+// for a result to check.
+type askTone int
+
+const (
+	toneAnswer askTone = iota
+	toneAct
+	toneCheck
+)
+
+// askCard is a card of what a task needs, in a strip that wraps; the
+// phone's own requests (needCard) look the same.
+func askCard(c *mg.Context, key string, tone askTone, fn func()) {
 	p := pal(c)
-	box := mg.Column(c.Key(key)).Basis(300).Grow(1).MinWidth(260).MaxWidth(460).Padding(sp3, 14).Gap(sp1).Radius(rCard).
-		Background(p.amberTint).Border(1, p.amberLine).Transition(cardIn())
-	if review {
-		box.Background(p.accentTint).Border(1, p.line2)
+	tint, line := p.amberTint, p.amberLine
+	switch tone {
+	case toneAct:
+		tint, line = p.accentTint, p.accentLine
+	case toneCheck:
+		tint, line = p.card, p.line2
 	}
+	box := mg.Column(c.Key(key)).Basis(300).Grow(1).MinWidth(260).MaxWidth(460).Padding(12).Gap(2).Radius(rCard).
+		Background(tint).Border(1, line).Transition(cardIn())
 	raised(c, box).Children(fn)
 }
 
-// tileHead is a compact card's first line: what it is about, and how long
-// is left.
-func tileHead(c *mg.Context, text, left string, review bool) {
+// askHead is a card's first line: what it asks, and on the right how long
+// is left or which row it is.
+func askHead(c *mg.Context, tone askTone, text, right string) {
 	p := pal(c)
-	ink := p.amber
-	if review {
-		ink = p.accentInk
+	col, ink := p.amberDot, p.amber
+	if tone != toneAnswer {
+		col, ink = p.accent, p.accentInk
 	}
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-		dot(c, pickInk(review, p.accent, p.amberDot), false)
+	mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
+		dot(c, col, false)
 		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(ink).SingleLine().Grow(1).MinWidth(0)
-		if left != "" {
-			mg.Text(c, left).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().Shrink(0)
+		if right != "" {
+			mg.Text(c, right).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
 		}
 	})
 }
 
-// bunchCard is a bunch of a task's approvals. Allow all and Deny all answer
-// them together; a request the task's mode does not lift lists each phone
-// with its own Allow.
-func (a *app) bunchCard(c *mg.Context, b needBunch, mode policy.Mode) {
+// askWhat is what a card asks, and where.
+func askWhat(c *mg.Context, what, where string) {
 	p := pal(c)
+	mg.Text(c, what).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.35).MaxLines(2).Margin(6, 0, 0, 0)
+	if where != "" {
+		mg.Text(c, where).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2).MaxLines(2)
+	}
+}
+
+// phoneRows are the phones a card waits on, one a row: the name, the row
+// of the task it runs, and what answers it there (each, which may be nil).
+func (a *app) phoneRows(c *mg.Context, needs []gateway.NeedView, each func(n gateway.NeedView)) {
+	p := pal(c)
+	mg.Column(c).Gap(2).Padding(4, 10).Radius(rSmall).Background(p.card.Alpha(0.7)).Margin(sp2, 0, 0, 0).Children(func() {
+		for _, n := range needs {
+			mg.Row(c.Key("phone-" + n.ID)).Gap(sp2).AlignItems(mg.Center).MinHeight(26).Children(func() {
+				mg.Text(c, n.DeviceName).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().Shrink(1).MinWidth(0)
+				mg.Text(c, a.needRow(n)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).MinWidth(0)
+				if each != nil {
+					each(n)
+				}
+			})
+		}
+	})
+}
+
+// needRow is the row of its task a request is for, or "".
+func (a *app) needRow(n gateway.NeedView) string {
+	if j, ok := a.jobs.job(n.Job); ok && n.Row >= 1 {
+		if subs := latestSubs(j); n.Row <= len(subs) {
+			return rowTitle(jobRow{n: n.Row, sub: subs[n.Row-1]})
+		}
+	}
+	return ""
+}
+
+// bunchCard is a bunch of a task's approvals: Deny all and Allow all answer
+// them together; a request the task's mode does not lift has a Deny and an
+// Allow on its phone's row instead. A bunch of handoffs is handoffsCard.
+func (a *app) bunchCard(c *mg.Context, b needBunch, mode policy.Mode) {
 	first := b.needs[0]
+	if first.Kind == gateway.NeedHandoff {
+		a.handoffsCard(c, b)
+		return
+	}
 	left := ""
 	if d := b.earliest(); !d.IsZero() {
 		left = locales.PanelDeniesIn(elapsed(countdown(c, d)))
 	}
-	head := cmp.Or(first.Rule, first.App, first.DeviceName)
+	head := locales.NeedsApprovalEyebrow()
 	if len(b.needs) > 1 {
-		head = locales.NeedsSame(head, len(b.needs))
+		head = joinDot(head, locales.NeedsOnPhones(len(b.needs)))
 	}
-	bulk := b.bulk(mode)
-	needTile(c, "bunch-"+b.key, false, func() {
-		tileHead(c, head, left, false)
-		title := needTitle(first)
-		mg.Text(c, title).FontWeight(fwSemibold).LineHeight(1.35).MaxLines(2).Margin(2, 0, 0, 0)
-		if len(b.needs) == 1 || !bulk {
-			for _, n := range b.needs {
-				mg.Row(c.Key("phone-"+n.ID)).Gap(sp2).AlignItems(mg.Center).Margin(sp1, 0, 0, 0).Children(func() {
-					mg.Text(c, a.needWhere(n)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).MinWidth(0)
-					if button(c, locales.NeedsDeny(), btnOpt{small: true}).Clicked() {
-						a.decide(n, gateway.Deny, "")
-					}
-					if button(c, locales.NeedsAllow(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-						a.decide(n, gateway.AllowOnce, "")
-					}
-				})
+	each := len(b.needs) > 1 && !b.bulk(mode)
+	askCard(c, "bunch-"+b.key, toneAnswer, func() {
+		askHead(c, toneAnswer, head, left)
+		askWhat(c, needTitle(first), joinDot(first.App, ruleName(first.Rule)))
+		var answer func(n gateway.NeedView)
+		if each {
+			answer = func(n gateway.NeedView) {
+				if button(c, locales.NeedsDeny(), btnOpt{small: true}).Clicked() {
+					a.decide(n, gateway.Deny, "")
+				}
+				if button(c, locales.NeedsAllow(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+					a.decide(n, gateway.AllowOnce, "")
+				}
 			}
-			if len(b.needs) > 1 && button(c, locales.NeedsDenyAll(), btnOpt{small: true}).AlignSelf(mg.End).Margin(sp1, 0, 0, 0).Clicked() {
-				a.decideAll(b, gateway.Deny)
-			}
+		}
+		a.phoneRows(c, b.needs, answer)
+		if each {
 			return
 		}
-		mg.Text(c, a.bunchPhones(b)).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)
-		mg.Row(c).Gap(sp2).Justify(mg.End).Margin(sp2, 0, 0, 0).Children(func() {
-			if button(c, locales.NeedsDenyAll(), btnOpt{small: true}).Clicked() {
+		mg.Grid(c).Columns(2).Gap(8).Margin(10, 0, 0, 0).Children(func() {
+			if len(b.needs) == 1 {
+				if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
+					a.decide(first, gateway.Deny, "")
+				}
+				a.allowButton(c, first)
+				return
+			}
+			if button(c, locales.NeedsDenyAll(), btnOpt{}).Clicked() {
 				a.decideAll(b, gateway.Deny)
 			}
-			if button(c, locales.NeedsAllowAll(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				a.decideAll(b, gateway.AllowOnce)
-			}
+			a.allowAllButton(c, b)
 		})
+	})
+}
+
+// allowAllButton is Allow all, with a menu for the rest of the task where
+// every request of the bunch takes that.
+func (a *app) allowAllButton(c *mg.Context, b needBunch) {
+	task := true
+	for _, n := range b.needs {
+		task = task && n.AllowTask
+	}
+	if !task {
+		if button(c, locales.NeedsAllowAll(), btnOpt{kind: btnPrimary}).Clicked() {
+			a.decideAll(b, gateway.AllowOnce)
+		}
+		return
+	}
+	splitButton(c, locales.NeedsAllowAll(), func() { a.decideAll(b, gateway.AllowOnce) }, func(m *mg.Menu) {
+		if m.Item(locales.NeedsAllowOnce()).Chosen() {
+			a.decideAll(b, gateway.AllowOnce)
+		}
+		if m.Item(locales.NeedsAllowTask()).Chosen() {
+			a.decideAll(b, gateway.AllowTask)
+		}
+	})
+}
+
+// handoffsCard is what a task's agent asks the person to do on its phones,
+// the same on each: the phones, and One by one, which goes through them
+// (Go for one).
+func (a *app) handoffsCard(c *mg.Context, b needBunch) {
+	first := b.needs[0]
+	head := locales.NeedsAskEyebrow(agentOf(first))
+	act := locales.OthersNeedGo()
+	if len(b.needs) > 1 {
+		head = joinDot(head, locales.NeedsOnPhones(len(b.needs)))
+		act = locales.NeedsOneByOne()
+	}
+	left := ""
+	if d := b.earliest(); !d.IsZero() {
+		left = locales.PanelEndsIn(elapsed(countdown(c, d)))
+	}
+	askCard(c, "bunch-"+b.key, toneAct, func() {
+		askHead(c, toneAct, head, left)
+		askWhat(c, needTitle(first), "")
+		a.phoneRows(c, b.needs, nil)
+		if button(c, act, btnOpt{kind: btnPrimary}).Margin(10, 0, 0, 0).FillWidth().Clicked() {
+			a.startQueue(b.needs, needTitle(first))
+		}
 	})
 }
 
@@ -207,30 +316,9 @@ func (a *app) decideAll(b needBunch, d gateway.Decision) {
 	}
 }
 
-// needWhere is the phone a request is on, and the row it is for.
-func (a *app) needWhere(n gateway.NeedView) string {
-	where := n.DeviceName
-	if j, ok := a.jobs.job(n.Job); ok && n.Row >= 1 {
-		if subs := latestSubs(j); n.Row <= len(subs) {
-			where += " · " + rowName(n.Row, subs[n.Row-1])
-		}
-	}
-	return where
-}
-
-// bunchPhones names the phones of a bunch.
-func (a *app) bunchPhones(b needBunch) string {
-	names := make([]string, 0, len(b.needs))
-	for _, n := range b.needs {
-		names = append(names, n.DeviceName)
-	}
-	return joinList(names)
-}
-
 // heldCard is a row held for the person's answer (D5): what it asked, the
-// time left, Allow and Deny.
+// time left, Deny and Allow.
 func (a *app) heldCard(c *mg.Context, j operator.Job, r jobRow) {
-	p := pal(c)
 	h := r.sub.Held
 	if h == nil {
 		h = &operator.Held{}
@@ -239,15 +327,14 @@ func (a *app) heldCard(c *mg.Context, j operator.Job, r jobRow) {
 	if !h.Until.IsZero() {
 		left = locales.JobsHeldLeft(elapsed(countdown(c, h.Until)))
 	}
-	needTile(c, "held-"+j.ID+"-"+strconv.Itoa(r.n), false, func() {
-		tileHead(c, rowTitle(r), left, false)
-		mg.Text(c, cmp.Or(h.Title, h.Rule)).FontWeight(fwSemibold).LineHeight(1.35).MaxLines(2).Margin(2, 0, 0, 0)
-		mg.Text(c, joinDot(r.sub.DeviceName, h.App, h.Rule)).FontSize(fsSmall).TextColor(p.ink2).SingleLine()
-		mg.Row(c).Gap(sp2).Justify(mg.End).Margin(sp2, 0, 0, 0).Children(func() {
-			if button(c, locales.NeedsDeny(), btnOpt{small: true}).Clicked() {
+	askCard(c, "held-"+j.ID+"-"+strconv.Itoa(r.n), toneAnswer, func() {
+		askHead(c, toneAnswer, locales.NeedsHeldEyebrow(), left)
+		askWhat(c, cmp.Or(h.Title, h.Rule), joinDot(rowTitle(r), r.sub.DeviceName, h.App))
+		mg.Grid(c).Columns(2).Gap(8).Margin(10, 0, 0, 0).Children(func() {
+			if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
 				a.answerHeld(j.ID, r.n, false)
 			}
-			if button(c, locales.NeedsAllow(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+			if button(c, locales.NeedsAllow(), btnOpt{kind: btnPrimary}).Clicked() {
 				a.answerHeld(j.ID, r.n, true)
 			}
 		})
@@ -255,10 +342,9 @@ func (a *app) heldCard(c *mg.Context, j operator.Job, r jobRow) {
 }
 
 // reviewCard is a row done with a value the model was unsure of: the
-// fields, Open for the row's drawer and Accept. A number or yes/no the
-// model could not read is typed in the drawer, which Accept opens.
+// fields, View for the row's drawer and Looks right. A number or yes/no the
+// model could not read is typed in the drawer, which Looks right opens.
 func (a *app) reviewCard(c *mg.Context, j operator.Job, r jobRow) {
-	p := pal(c)
 	var unsure []string
 	typed := false
 	for _, f := range j.Spec.Outputs {
@@ -267,15 +353,14 @@ func (a *app) reviewCard(c *mg.Context, j operator.Job, r jobRow) {
 			typed = typed || f.Type == operator.FieldNumber && v.Number == nil || f.Type == operator.FieldBool && v.Bool == nil
 		}
 	}
-	needTile(c, "review-"+j.ID+"-"+strconv.Itoa(r.n), true, func() {
-		tileHead(c, rowTitle(r), locales.JobsStateReview(), true)
-		mg.Text(c, locales.JobsUnsureFields(joinList(unsure))).FontWeight(fwSemibold).LineHeight(1.35).MaxLines(2).Margin(2, 0, 0, 0)
-		mg.Text(c, r.sub.DeviceName).FontSize(fsSmall).TextColor(p.ink2).SingleLine()
-		mg.Row(c).Gap(sp2).Justify(mg.End).Margin(sp2, 0, 0, 0).Children(func() {
-			if button(c, locales.JobsOpen(), btnOpt{small: true}).Clicked() {
+	askCard(c, "review-"+j.ID+"-"+strconv.Itoa(r.n), toneCheck, func() {
+		askHead(c, toneCheck, locales.NeedsReviewEyebrow(), rowTitle(r))
+		askWhat(c, locales.JobsUnsureFields(joinList(unsure)), r.sub.DeviceName)
+		mg.Grid(c).Columns(2).Gap(8).Margin(10, 0, 0, 0).Children(func() {
+			if button(c, locales.NeedsView(), btnOpt{}).Clicked() {
 				a.openRow(j.ID, r.n)
 			}
-			if button(c, locales.JobsAccept(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+			if button(c, locales.NeedsLooksRight(), btnOpt{kind: btnPrimary}).Clicked() {
 				if typed {
 					a.openRow(j.ID, r.n)
 				} else {
@@ -300,39 +385,118 @@ func joinDot(parts ...string) string {
 	return strings.Join(out, " · ")
 }
 
-// jobNeedCards are the cards of what a task needs, in a strip that wraps:
-// its approvals, merged, then its held rows and its rows in review.
-func (a *app) jobNeedCards(c *mg.Context, j operator.Job, rows []jobRow) bool {
-	bunches := mergeNeeds(a.needsOfJob(j.ID))
-	var held, review []jobRow
+// jobAsks is what a task waits for: its approvals merged, its handoffs
+// bunched by what they ask, its held rows and its rows in review.
+type jobAsks struct {
+	bunches      []needBunch
+	held, review []jobRow
+}
+
+func (a *app) jobAsks(j operator.Job, rows []jobRow) jobAsks {
+	k := jobAsks{bunches: mergeNeeds(a.needsOfJob(j.ID))}
 	for _, r := range rows {
 		switch r.kind {
 		case rowHeld:
-			held = append(held, r)
+			k.held = append(k.held, r)
 		case rowReview:
-			review = append(review, r)
+			k.review = append(k.review, r)
 		}
 	}
-	if len(bunches)+len(held)+len(review) == 0 {
-		return false
+	return k
+}
+
+// handoffs are the task's requests to act on its phones.
+func (k jobAsks) handoffs() []gateway.NeedView {
+	var out []gateway.NeedView
+	for _, b := range k.bunches {
+		for _, n := range b.needs {
+			if n.Kind == gateway.NeedHandoff {
+				out = append(out, n)
+			}
+		}
 	}
+	return out
+}
+
+// jobNeedCards are the cards of what a task needs, in a strip that wraps.
+func (a *app) jobNeedCards(c *mg.Context, j operator.Job, k jobAsks) {
 	mode := a.jobMode(j.ID)
 	mg.Row(c.Key("needs-" + j.ID)).Gap(sp3).Wrap().AlignItems(mg.Start).Shrink(0).Label(locales.NeedsSection()).Children(func() {
-		for _, b := range bunches {
-			if n := b.needs[0]; n.Kind != gateway.NeedApproval {
+		for _, b := range k.bunches {
+			if n := b.needs[0]; n.Kind != gateway.NeedApproval && n.Kind != gateway.NeedHandoff {
 				mg.Column(c.Key("need-" + n.ID)).Basis(300).Grow(1).MinWidth(260).MaxWidth(460).Children(func() { a.needCard(c, n, false) })
 				continue
 			}
 			a.bunchCard(c, b, mode)
 		}
-		for _, r := range held {
+		for _, r := range k.held {
 			a.heldCard(c, j, r)
 		}
-		for _, r := range review {
+		for _, r := range k.review {
 			a.reviewCard(c, j, r)
 		}
 	})
-	return true
+}
+
+// jobNeedsLine is a task's page's one line of what the task waits for: how
+// many, of which kinds, One by one for its handoffs, and Go, which opens
+// Needs you on the task.
+func (a *app) jobNeedsLine(c *mg.Context, j operator.Job, rows []jobRow) {
+	p := pal(c)
+	k := a.jobAsks(j, rows)
+	acts := k.handoffs()
+	approvals := 0
+	for _, b := range k.bunches {
+		approvals += len(b.needs)
+	}
+	approvals -= len(acts)
+	total := approvals + len(acts) + len(k.held) + len(k.review)
+	if total == 0 {
+		return
+	}
+	var kinds []string
+	if approvals > 0 {
+		kinds = append(kinds, locales.NeedsKindApprovals(approvals))
+	}
+	if len(acts) > 0 {
+		kinds = append(kinds, locales.NeedsKindAct(len(acts)))
+	}
+	if len(k.held) > 0 {
+		kinds = append(kinds, locales.NeedsKindHeld(len(k.held)))
+	}
+	if len(k.review) > 0 {
+		kinds = append(kinds, locales.NeedsKindReview(len(k.review)))
+	}
+	mg.Row(c.Key("needs-"+j.ID)).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, 12).Radius(10).Shrink(0).
+		Background(p.amberTint).Border(1, p.amberLine).Label(locales.NeedsSection()).Children(func() {
+		dot(c, p.amberDot, false)
+		mg.Text(c, locales.NeedsThings(total)).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.amber).SingleLine().Shrink(0)
+		mg.Text(c, joinDot(kinds...)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).MinWidth(0)
+		if len(acts) > 1 && button(c, locales.NeedsOneByOne(), btnOpt{small: true}).Clicked() {
+			a.startQueue(acts, sameTitle(acts, j.Spec.Heading()))
+		}
+		if button(c, locales.OthersNeedGo(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
+			a.openNeeds(j.ID)
+		}
+	})
+}
+
+// sameTitle is what the requests ask when they all ask the same, else or.
+func sameTitle(needs []gateway.NeedView, or string) string {
+	for _, n := range needs[1:] {
+		if needTitle(n) != needTitle(needs[0]) {
+			return or
+		}
+	}
+	return needTitle(needs[0])
+}
+
+// needsPhones is Needs you's filter for what phones ask outside tasks.
+const needsPhones = "\x00phones"
+
+// openNeeds opens Needs you on a task's requests ("" for all of them).
+func (a *app) openNeeds(job string) {
+	a.page, a.needsShown = pageNeeds, job
 }
 
 // needsCount is how many things wait for the person: open requests, and
@@ -354,18 +518,22 @@ func (a *app) needsCount() int {
 }
 
 // needsPage is Needs you: what each task waits for under its title, then
-// what phones ask outside tasks.
+// what phones ask outside tasks, with a filter for each when there are
+// several.
 func (a *app) needsPage(c *mg.Context) {
 	p := pal(c)
 	if a.opt.Pilot != nil {
 		a.readJobs()
 		a.jobsAfter(c)
 	}
-	pageHeader(c, func() { pageTitle(c, locales.NeedsSection()) })
-	var jobs []operator.Job
+	type group struct {
+		job   operator.Job
+		count int
+	}
+	var jobs []group
 	for _, j := range a.jobs.list {
-		if a.jobNeedCount(j) > 0 {
-			jobs = append(jobs, j)
+		if n := a.jobNeedCount(j); n > 0 {
+			jobs = append(jobs, group{j, n})
 		}
 	}
 	var other []gateway.NeedView
@@ -374,15 +542,42 @@ func (a *app) needsPage(c *mg.Context) {
 			other = append(other, n)
 		}
 	}
+	known := a.needsShown == "" || a.needsShown == needsPhones && len(other) > 0
+	for _, g := range jobs {
+		known = known || g.job.ID == a.needsShown
+	}
+	if !known {
+		a.needsShown = ""
+	}
+	pageHeader(c, func() { pageTitle(c, locales.NeedsSection()) })
 	if len(jobs)+len(other) == 0 {
 		mg.Column(c).Grow(1).MinHeight(0).Padding(sp6).Children(func() {
 			emptyWell(c, icInbox, locales.NeedsNothing(), nil)
 		})
 		return
 	}
+	if len(jobs)+min(1, len(other)) > 1 {
+		mg.Row(c).Gap(6).Wrap().AlignItems(mg.Center).Padding(sp3, sp6, 0, sp6).Shrink(0).Children(func() {
+			if wallChip(c, "all", locales.WallAll(), a.needsCount(), a.needsShown == "").Clicked() {
+				a.needsShown = ""
+			}
+			for _, g := range jobs {
+				if wallChip(c, "job-"+g.job.ID, g.job.Spec.Heading(), g.count, a.needsShown == g.job.ID).Clicked() {
+					a.needsShown = g.job.ID
+				}
+			}
+			if len(other) > 0 && wallChip(c, "phones", locales.NeedsOutsideTasks(), len(other), a.needsShown == needsPhones).Clicked() {
+				a.needsShown = needsPhones
+			}
+		})
+	}
 	mg.Scroll(c.Key("needs")).Grow(1).MinHeight(0).Padding(sp4, sp6, sp6, sp6).Label(locales.NeedsSection()).Children(func() {
 		mg.Column(c).Gap(sp6).Children(func() {
-			for _, j := range jobs {
+			for _, g := range jobs {
+				j := g.job
+				if a.needsShown != "" && a.needsShown != j.ID {
+					continue
+				}
 				mg.Column(c.Key("job-" + j.ID)).Gap(sp3).Children(func() {
 					mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
 						mg.Text(c, j.Spec.Heading()).FontSize(fsHeadline).FontWeight(fwSemibold).Role(mg.RoleHeading).SingleLine().Shrink(1).MinWidth(0)
@@ -393,10 +588,10 @@ func (a *app) needsPage(c *mg.Context) {
 							a.openJob(j.ID)
 						}
 					})
-					a.jobNeedCards(c, j, a.jobRows(j))
+					a.jobNeedCards(c, j, a.jobAsks(j, a.jobRows(j)))
 				})
 			}
-			if len(other) == 0 {
+			if len(other) == 0 || a.needsShown != "" && a.needsShown != needsPhones {
 				return
 			}
 			mg.Column(c.Key("phones")).Gap(sp3).Children(func() {

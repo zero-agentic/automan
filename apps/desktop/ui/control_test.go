@@ -46,19 +46,19 @@ func controlCases() []controlCase {
 		{name: "Automan asks, no task yet", status: gateway.DeviceIdle, conv: &operator.Status{ID: "c2", Waiting: operator.WaitApproval},
 			state: ctlAnswer, bold: "Automan waits for your answer", stop: true},
 		{name: "waiting for you", status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff,
-			state: ctlWaiting, bold: "Claude Code needs you: ", rest: strings.TrimSuffix(reason, "."), takeOver: true, done: true, stop: true},
+			state: ctlWaiting, bold: "Claude Code needs you: ", rest: strings.TrimSuffix(reason, "."), done: true, stop: true},
 		{name: "needs setup", status: gateway.DeviceNeedsSetup, task: gateway.TaskWaiting, need: gateway.NeedHandoff,
 			state: ctlSetup, bold: "Phone needs setup", stop: true},
 		{name: "in control", status: gateway.DeviceInControl, task: gateway.TaskPaused,
 			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused", handBack: true, stop: true},
 		{name: "in control, a handoff open", status: gateway.DeviceNeedsYou, task: gateway.TaskPaused, need: gateway.NeedHandoff,
-			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused · " + strings.TrimSuffix(reason, "."), handBack: true, stop: true},
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused · " + strings.TrimSuffix(reason, "."), done: true, stop: true},
 		{name: "waiting for you, the agent left", status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff, left: true,
-			state: ctlWaiting, bold: "Claude Code left", rest: " · hand back and it can continue when it returns", takeOver: true, done: true, stop: true},
+			state: ctlWaiting, bold: "Claude Code left", rest: " · hand back and it can continue when it returns", done: true, stop: true},
 		{name: "handed back, the agent left", status: gateway.DeviceWorking, task: gateway.TaskWorking, left: true,
 			state: ctlWorking, bold: "Claude Code left", rest: " · it can continue when it returns", takeOver: true, stop: true},
 		{name: "in control, the agent left", status: gateway.DeviceNeedsYou, task: gateway.TaskPaused, need: gateway.NeedHandoff, left: true,
-			state: ctlInControl, bold: "You're in control", rest: " · Claude Code left · " + strings.TrimSuffix(reason, "."), handBack: true, stop: true},
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code left · " + strings.TrimSuffix(reason, "."), done: true, stop: true},
 		{name: "in control, no task", status: gateway.DeviceInControl,
 			state: ctlInControlIdle, bold: "You're in control", handBack: true},
 		{name: "locked", status: gateway.DeviceLocked, task: gateway.TaskWorking, unlock: true,
@@ -127,10 +127,10 @@ func TestHandoffCardAgentLeft(t *testing.T) {
 		cc := controlCase{status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff, left: true}
 		tk := cc.set(ta, &d)
 		ta.devices[0] = d
-		card := mg.NewTester(func(c *mg.Context) { ta.handoffControls(c, ta.needs[0]) }, 420, 400)
+		card := mg.NewTester(func(c *mg.Context) { ta.needCard(c, ta.needs[0], false) }, 420, 400)
 		card.Frame()
-		if want := locales.ControlLeft("Claude Code") + " · " + locales.ControlLeftBack(); !hasText(card, want) || hasText(card, locales.NeedsHandoffHowTo()) {
-			t.Errorf("%s: the card reads %q, want %q", lang, card.Texts(), want)
+		if !hasText(card, locales.ControlLeft("Claude Code")) || !hasText(card, locales.ControlLeftShort()) || hasText(card, locales.NeedsAskEyebrow("Claude Code")) {
+			t.Errorf("%s: the card reads %q, want %q and %q", lang, card.Texts(), locales.ControlLeft("Claude Code"), locales.ControlLeftShort())
 		}
 		th := thread{ref: threadRef{Task: tk.ID}, task: tk}
 		run := mg.NewTester(func(c *mg.Context) { ta.threadPane(c, d, th) }, 400, 500)
@@ -141,8 +141,8 @@ func TestHandoffCardAgentLeft(t *testing.T) {
 	}
 }
 
-// TestControlSameButtonsEverywhere: in each state the banner, the phone's
-// window, the right panel's bar, the tile and the job row offer the same of
+// TestControlSameButtonsEverywhere: in each state the header's chip, the
+// phone's window, the tile and the job row offer the same of
 // Take over, Done and Hand back.
 func TestControlSameButtonsEverywhere(t *testing.T) {
 	inLanguage(t, "en")
@@ -182,18 +182,17 @@ func TestControlSameButtonsEverywhere(t *testing.T) {
 				"tile":   shown(func(c *mg.Context) { ta.phoneTile(c, d, 320, ta.devices) }, 400, 700),
 				"window": shown(func(c *mg.Context) { ta.phoneWindowBar(c, d, true, 600) }, 600, 60),
 			}
-			if ctl.banner() {
-				surfaces["banner"] = shown(func(c *mg.Context) { ta.controlBanner(c, d.Info.ID, ctl, 460) }, 500, 200)
+			if ctl.offers() {
+				surfaces["chip"] = shown(func(c *mg.Context) { ta.controlChip(c, d.Info.ID, ctl) }, 500, 60)
 			}
 			if cc.task != "" {
-				surfaces["bar"] = shown(func(c *mg.Context) { ta.statusBar(c, d) }, 420, 60)
 				ta.jobs.row = 1
 				rows := []jobRow{{n: 1, kind: rowRunning, sub: operator.SubTask{Device: d.Info.ID, DeviceName: d.Info.Name}}}
 				surfaces["job row"] = shown(func(c *mg.Context) { ta.rowDrawer(c, operator.Job{ID: "j1"}, rows) }, 900, 700)
 			}
 			for where, got := range surfaces {
-				if where == "window" && !ctl.banner() {
-					continue // the window's bar shows the banner's buttons only
+				if where == "window" && !ctl.offers() {
+					continue // the window's bar shows the control's buttons only
 				}
 				if !slices.Equal(got, want) {
 					t.Errorf("%s shows %q, want %q", where, got, want)
@@ -205,7 +204,7 @@ func TestControlSameButtonsEverywhere(t *testing.T) {
 
 // TestHandBackWithANote: while the person holds the phone during an outside
 // agent's task, the box under the thread hands back with its words as the
-// note; the banner's Hand back first brings the person to it.
+// note; Hand back hands back at once.
 func TestHandBackWithANote(t *testing.T) {
 	inLanguage(t, "en")
 	ta := newTestApp(t, fakeapi.OnePhone)
@@ -226,17 +225,10 @@ func TestHandBackWithANote(t *testing.T) {
 		return strings.Join(out, "\n")
 	}
 
-	// The banner's first Hand back focuses the box, in the panel though it
-	// was hidden; the person writes and hands back with Enter; Shift+Enter
-	// and Alt+Enter break the line.
-	ta.settings.HideRightPanel = true
-	tt.Frame()
-	if err := tt.Click(locales.PhoneHandBack()); err != nil {
+	// The person writes and hands back with Enter; Shift+Enter and
+	// Alt+Enter break the line.
+	if err := tt.Click("Note for Claude Code"); err != nil {
 		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.Focused("Note for Claude Code") || ta.devices[0].Status != gateway.DeviceInControl {
-		t.Fatal("the first Hand back did not focus the box, or handed back")
 	}
 	tt.Type("I changed the note to “no onions”")
 	tt.Frame()
@@ -266,14 +258,13 @@ func TestHandBackWithANote(t *testing.T) {
 		t.Errorf("the box kept %q", dr.text)
 	}
 
-	// An empty box hands back too.
+	// Hand back, with an empty box, hands back at once.
 	ta.takeOver(id)
 	ta.waitFor(t, "control again", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
 	tt.Frame()
-	if err := tt.Click("Note for Claude Code"); err != nil {
+	if err := tt.Click(locales.PhoneHandBack()); err != nil {
 		t.Fatal(err)
 	}
-	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the second hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 }
 
@@ -315,9 +306,10 @@ func TestComposerTurnsToHandBack(t *testing.T) {
 	if dr := ta.draftOf("c1"); dr.text != "Use the red one" {
 		t.Errorf("the box holds %q", dr.text)
 	}
-	// Automan's own task has its Stop in the box, and no bar.
-	if _, ok := tt.AccessByRole(mg.RoleButton, locales.TasksStop()); !ok {
-		t.Errorf("no Stop beside Hand back: %q", tt.Texts())
+	// The box sends its words with Hand back; Stop takes the send
+	// button's place once it is empty.
+	if _, ok := tt.AccessByRole(mg.RoleButton, locales.PhoneHandBack()); !ok {
+		t.Errorf("no Hand back in the box: %q", tt.Texts())
 	}
 	if _, ok := tt.Access(locales.DockStop("Automan")); ok {
 		t.Errorf("a bar with Stop: %q", tt.Texts())

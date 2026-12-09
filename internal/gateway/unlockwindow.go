@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -38,8 +39,8 @@ import (
 // no task runs on the phone, while the person has taken it over or paused
 // it, while an approval waits for them on it, for a task on a background
 // display (background.go), or for a run
-// nobody started (a schedule's, AgentInfo.Unattended): Automan never unlocks
-// a phone for a schedule. The PIN goes in as from the computer: only on
+// nobody started (a schedule's, AgentInfo.Unattended): a window never
+// unlocks a phone for a schedule. The PIN goes in as from the computer: only on
 // the lock screen, with no agent action meanwhile and nothing of the PIN
 // pad recorded. Every unlock, done or failed, is a step of the task. A
 // phone that does not accept the PIN is never tried again, since phones
@@ -52,6 +53,17 @@ import (
 // shows until the person unlocks the phone, on it or from the computer. An
 // iPhone that just restarted is not ready for Automan until it is unlocked on
 // it.
+//
+// Full access unlocks the same way (2026-12-09): a lease whose mode is Full
+// access (modeOf) gets its locked phone unlocked as if a window were open.
+// The PIN is read for each unlock without asking (Options.UnlockPIN, which
+// answers only while Settings › Unlock from this computer is on and a PIN is
+// saved) and forgotten after it. Every rule above holds but two: it also
+// unlocks for a run nobody started, since the person chose Full access for
+// it, and there is no window to end. A phone where an unlock failed, or whose
+// PIN could not be read, is left to the person instead (fullOff) until it is
+// seen unlocked, and a PIN the phone refused is never entered again
+// (pinRefused). An open window goes first.
 
 // UnlockWindowLengths are the lengths an unlock window may have.
 var UnlockWindowLengths = []time.Duration{time.Hour, 4 * time.Hour, 8 * time.Hour, 12 * time.Hour, 24 * time.Hour}
@@ -68,8 +80,12 @@ const windowActWait = 10 * time.Second
 // unlock window was open.
 const windowFailedNote = "Automan could not unlock the phone with its saved PIN, so unlocking without asking has ended."
 
+// fullFailedNote tells the agent why it got device_locked although the task
+// runs in Full access.
+const fullFailedNote = "Automan could not unlock the phone with its saved PIN, so it will not try again until the phone is unlocked."
+
 // windowRestartNote tells the agent why it got device_locked although an
-// unlock window is open.
+// unlock window is open or the task runs in Full access.
 const windowRestartNote = "The phone has not been unlocked since it restarted, and that first unlock is the person's, so Automan did not unlock it."
 
 // bootCheckWait bounds asking the phone whether it was unlocked since it
@@ -94,19 +110,24 @@ type unlockWindow struct {
 	timer *time.Timer
 }
 
-// windowResult is what an unlock window did for a locked phone.
+// windowResult is what an unlock window, or Full access, did for a locked
+// phone.
 type windowResult int
 
 const (
-	windowUnused    windowResult = iota // no window applies: the phone stays locked
-	windowUnlocked                      // Automan entered the PIN and the phone is unlocked
+	windowUnused    windowResult = iota // nothing unlocks without asking: the phone stays locked
+	windowUnlocked                      // Automan entered the window's PIN and the phone is unlocked
+	fullUnlocked                        // Automan entered the PIN Full access read and the phone is unlocked
 	windowNoNeed                        // the phone turned out to be unlocked already: nothing was entered
 	windowFailed                        // the phone stayed locked, and the window ended
+	fullFailed                          // the phone stayed locked, and Full access leaves it to the person
 	windowRestarted                     // the phone has not been unlocked since it started, which is the person's to do: nothing was entered, and the window stays open
 )
 
 // unlocked reports whether the phone is unlocked after r.
-func (r windowResult) unlocked() bool { return r == windowUnlocked || r == windowNoNeed }
+func (r windowResult) unlocked() bool {
+	return r == windowUnlocked || r == fullUnlocked || r == windowNoNeed
+}
 
 // windowUse says how a gate may use an unlock window.
 type windowUse int
@@ -237,28 +258,41 @@ func (g *Gateway) endWindowLocked(id, why string) {
 func (g *Gateway) dropWindowLocked(id string) {
 	g.endWindowLocked(id, "the phone was removed")
 	delete(g.pinRefused, id)
+	delete(g.fullOff, id)
 }
 
-// windowForLocked returns the unlock window that may unlock the lease's
-// phone now, or nil. approvalID is the approval the call holds, if any: an
-// approval that waits for the person on the phone keeps it locked, the
-// call's own once the person answered it does not.
-func (g *Gateway) windowForLocked(l *lease, approvalID string) *unlockWindow {
-	w := g.windowOpenForLocked(l)
-	if w == nil {
-		return nil
+// autoUnlockLocked reports whether the lease's locked phone may be unlocked
+// without asking now, and how: with its unlock window's PIN (w), or, with
+// w nil, as Full access lets it (full: the lease runs in Full access), with
+// the PIN Options.UnlockPIN reads. approvalID is the approval the call
+// holds, if any: an approval that waits for the person on the phone keeps
+// it locked, the call's own once the person answered it does not.
+func (g *Gateway) autoUnlockLocked(l *lease, approvalID string, full bool) (w *unlockWindow, ok bool) {
+	if l == nil || !g.unlockableLocked(l) {
+		return nil, false
 	}
 	if busy, ok := g.approvals.Busy(l.dev.id); ok && (busy.ID != approvalID || busy.State == approval.Open) {
-		return nil
+		return nil, false
 	}
-	return w
+	if w = g.windowOpenForLocked(l); w != nil {
+		return w, true
+	}
+	id := l.dev.id
+	return nil, full && g.opt.UnlockPIN != nil && !g.fullOff[id] && !g.pinRefused[id]
 }
 
-// windowOpenForLocked is windowForLocked without the approvals.
+// unlocksItselfLocked reports whether the next step of the lease unlocks
+// its locked phone without asking, for the unlock card: by the task's mode
+// as last resolved (task.mode), since modeOf does not run under g.mu.
+func (g *Gateway) unlocksItselfLocked(l *lease) bool {
+	_, ok := g.autoUnlockLocked(l, "", l.task.mode == policy.ModeFull)
+	return ok
+}
+
+// windowOpenForLocked returns the phone's unlock window when it is open and
+// may unlock the phone for the lease, approvals aside; nil otherwise. A
+// window never unlocks for a run nobody started.
 func (g *Gateway) windowOpenForLocked(l *lease) *unlockWindow {
-	if l == nil {
-		return nil
-	}
 	d := l.dev
 	w := g.windows[d.id]
 	if w == nil || w.dev != d {
@@ -268,46 +302,60 @@ func (g *Gateway) windowOpenForLocked(l *lease) *unlockWindow {
 		g.endWindowLocked(d.id, "it ran out")
 		return nil
 	}
-	switch {
-	case l.ended, d.lease != l, d.person, g.paused[d.id], !d.online, d.dev == nil:
-		return nil
-	case l.background():
-		// The task works on a background display, which the lock does not
-		// hold up.
-		return nil
-	case l.session == nil || l.session.agent.Unattended:
-		return nil
-	}
-	if _, ok := d.dev.(driver.Unlocker); !ok {
+	if l.session.agent.Unattended {
 		return nil
 	}
 	return w
 }
 
-// windowUnlock enters the PIN of the phone's unlock window, when one may
-// unlock the locked phone for the lease now (windowForLocked). held says
-// whether the caller holds d.act; without it the unlock waits for the
-// action that runs, as long as windowActWait. The PIN goes in only on the
-// lock screen, once: a phone that does not take it ends the window. It
+// unlockableLocked reports whether anything may unlock the lease's phone
+// without asking now, approvals aside: the lease is the phone's and works
+// on its own screen, the person does not hold the phone, and its driver
+// enters PINs.
+func (g *Gateway) unlockableLocked(l *lease) bool {
+	d := l.dev
+	switch {
+	case l.ended, d.lease != l, d.person, g.paused[d.id], !d.online, d.dev == nil, l.session == nil:
+		return false
+	case l.background():
+		// The task works on a background display, which the lock does not
+		// hold up.
+		return false
+	}
+	_, ok := d.dev.(driver.Unlocker)
+	return ok
+}
+
+// windowUnlock enters the saved PIN on the lease's locked phone, when its
+// unlock window or the lease's Full access may unlock it now
+// (autoUnlockLocked). held says whether the caller holds d.act; without it
+// the unlock waits for the action that runs, as long as windowActWait. The
+// PIN goes in only on the lock screen, once: a phone that does not take it
+// ends the window, and Full access leaves it to the person (fullOff). It
 // never goes in for the first unlock after the phone restarts
 // (firstUnlockWaits).
 func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowResult {
 	d := l.dev
+	full := l.session != nil && g.fullAccess(l)
 	g.mu.Lock()
-	w := g.windowForLocked(l, approvalID)
-	var dev driver.Device
-	var until time.Time
-	if w != nil {
-		dev, until = d.dev, w.until
-	}
+	w, ok := g.autoUnlockLocked(l, approvalID, full)
+	dev := d.dev
 	g.mu.Unlock()
-	if w == nil {
+	if !ok {
 		return windowUnused
 	}
 	// Asked first, so that a phone left to the person gets no input and the
 	// step does not wait for the action that runs.
-	if g.firstUnlockWaits(l, dev, until) {
+	if g.firstUnlockWaits(l, dev, w) {
 		return windowRestarted
+	}
+	var pin string
+	if w == nil {
+		// Full access reads the PIN for this unlock only.
+		var err error
+		if pin, err = g.fullAccessPIN(d); err != nil {
+			return windowUnused
+		}
 	}
 	release := func() {}
 	if !held {
@@ -319,14 +367,18 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	// As for Unlock: the phone's own screen shows the PIN pad, so nothing
 	// of it is recorded, and no agent action runs meanwhile.
 	g.mu.Lock()
-	if w = g.windowForLocked(l, approvalID); w == nil {
+	now, ok := g.autoUnlockLocked(l, approvalID, full)
+	if !ok || (now == nil) != (w == nil) {
 		g.mu.Unlock()
 		release()
 		return windowUnused
 	}
+	w = now
 	dev = d.dev
-	u := dev.(driver.Unlocker) // windowForLocked checked
-	pin, until := string(w.pin), w.until
+	u := dev.(driver.Unlocker) // autoUnlockLocked checked
+	if w != nil {
+		pin = string(w.pin)
+	}
 	g.inputLocked(d)
 	if l.bg == nil {
 		g.pauseVideoLocked(d)
@@ -341,6 +393,7 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	// Only a lock screen gets the PIN: a phone unlocked meanwhile would
 	// take it as typing in whatever app is in front.
 	if locked, known := g.lockedNow(ctx, dev); known && !locked {
+		pin = ""
 		release()
 		g.log.Info("unlock without asking: the phone is already unlocked", "device", d.id)
 		g.setLocked(d, false)
@@ -360,22 +413,28 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	release()
 	if err != nil {
 		// Drivers never put the PIN in their errors.
-		g.log.Info("unlock without asking", "device", d.id, "ok", false, "err", err.Error())
+		g.log.Info("unlock without asking", "device", d.id, "full_access", w == nil, "ok", false, "err", err.Error())
 	} else {
-		g.log.Info("unlock without asking", "device", d.id, "ok", true)
+		g.log.Info("unlock without asking", "device", d.id, "full_access", w == nil, "ok", true)
 	}
-	g.recordWindowUnlock(l, start, until, err)
+	g.recordWindowUnlock(l, start, w, err)
 	if err != nil {
 		g.mu.Lock()
 		if errors.Is(err, driver.ErrLocked) {
 			// The unlock card says the phone did not take the PIN.
 			g.pinRefused[d.id] = true
 		}
-		// Never again with this PIN: the window ends, whichever it is now.
+		// Never again with this PIN: the window ends, whichever it is now,
+		// and Full access leaves the phone to the person.
 		g.endWindowLocked(d.id, "the unlock failed")
+		g.fullOff[d.id] = true
 		g.mu.Unlock()
+		g.emit(Event{Kind: EventNeeds, DeviceID: d.id})
 		if errors.Is(err, driver.ErrLocked) {
 			g.setLocked(d, true)
+		}
+		if w == nil {
+			return fullFailed
 		}
 		return windowFailed
 	}
@@ -383,17 +442,40 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 	g.setLocked(d, false)
 	g.checkLock(ctx, d)
 	g.answerUnlockHandoffs(d)
+	if w == nil {
+		return fullUnlocked
+	}
 	return windowUnlocked
 }
 
+// fullAccessPIN reads the saved PIN of d for one unlock in Full access. A
+// phone whose PIN cannot be read (none is saved, Settings › Unlock from
+// this computer is off) is left to the person until it is seen unlocked
+// (fullOff), and the unlock card shows.
+func (g *Gateway) fullAccessPIN(d *device) (string, error) {
+	ctx, cancel := context.WithTimeout(g.ctx, unlockPINTimeout)
+	pin, err := g.opt.UnlockPIN(ctx, d.id)
+	cancel()
+	if err == nil {
+		return pin, nil
+	}
+	g.log.Info("unlock in Full access: no PIN", "device", d.id, "err", err.Error())
+	g.mu.Lock()
+	g.fullOff[d.id] = true
+	g.mu.Unlock()
+	g.emit(Event{Kind: EventNeeds, DeviceID: d.id})
+	return "", err
+}
+
 // firstUnlockWaits reports whether the lease's phone has not been unlocked
-// since it started (driver.BootUnlockReporter), an unlock that unlock
-// windows leave to the person. It keeps the answer on the device, where it
-// shows the unlock card although a window is open, and the first time it
-// finds the phone so also adds a step to the task. A phone that cannot
+// since it started (driver.BootUnlockReporter), an unlock that unlocking
+// without asking leaves to the person. It keeps the answer on the device,
+// where it shows the unlock card although the phone would unlock itself
+// otherwise, and the first time it finds the phone so also adds a step to
+// the task, for the window w or, w nil, Full access. A phone that cannot
 // tell counts as unlocked since then: refusing there would keep unlocking
 // without asking from ever working on it.
-func (g *Gateway) firstUnlockWaits(l *lease, dev driver.Device, until time.Time) bool {
+func (g *Gateway) firstUnlockWaits(l *lease, dev driver.Device, w *unlockWindow) bool {
 	br, ok := dev.(driver.BootUnlockReporter)
 	if !ok {
 		return false
@@ -414,7 +496,7 @@ func (g *Gateway) firstUnlockWaits(l *lease, dev driver.Device, until time.Time)
 		g.emit(Event{Kind: EventNeeds, DeviceID: d.id})
 		if !since {
 			g.log.Info("unlock without asking: the phone has not been unlocked since it started; that unlock is the person's", "device", d.id)
-			g.recordWindowUnlock(l, time.Now(), until, errFirstUnlock)
+			g.recordWindowUnlock(l, time.Now(), w, errFirstUnlock)
 		}
 	}
 	return !since
@@ -434,19 +516,14 @@ func windowEnd(start, until time.Time) string {
 	return until.Format("2006-01-02 15:04")
 }
 
-// recordWindowUnlock adds an unlock without asking to the lease's task.
-func (g *Gateway) recordWindowUnlock(l *lease, start, until time.Time, err error) {
-	st := StepView{Text: fmt.Sprintf("Unlocked without asking (until %s)", windowEnd(start, until)),
-		Status: string(StatusSettled), At: start, Elapsed: time.Since(start)}
-	switch {
-	case errors.Is(err, driver.ErrLocked):
-		st.Text, st.Status = "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended", "wrong_pin"
-	case errors.Is(err, driver.ErrPINNotEntered):
-		st.Text, st.Status = "Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"
-	case errors.Is(err, errFirstUnlock):
-		st.Text, st.Status = "Did not unlock without asking: the phone has not been unlocked since it restarted, and that first unlock is yours", string(StatusLocked)
-	case err != nil:
-		st.Text, st.Status = "Unlocking without asking failed. Unlock without asking has ended", string(ErrInternal)
+// recordWindowUnlock adds an unlock without asking to the lease's task: by
+// the window w, or, w nil, in Full access.
+func (g *Gateway) recordWindowUnlock(l *lease, start time.Time, w *unlockWindow, err error) {
+	st := StepView{At: start, Elapsed: time.Since(start)}
+	if w == nil {
+		st.Text, st.Status = fullUnlockStep(err)
+	} else {
+		st.Text, st.Status = windowUnlockStep(start, w.until, err)
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -456,8 +533,40 @@ func (g *Gateway) recordWindowUnlock(l *lease, start, until time.Time, err error
 	g.addStepLocked(l.task, st, "", "")
 }
 
+// windowUnlockStep is the text and status of the step of a window's unlock
+// at start that ended with err.
+func windowUnlockStep(start, until time.Time, err error) (text, status string) {
+	switch {
+	case errors.Is(err, driver.ErrLocked):
+		return "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended", "wrong_pin"
+	case errors.Is(err, driver.ErrPINNotEntered):
+		return "Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended", "pin_not_entered"
+	case errors.Is(err, errFirstUnlock):
+		return "Did not unlock without asking: the phone has not been unlocked since it restarted, and that first unlock is yours", string(StatusLocked)
+	case err != nil:
+		return "Unlocking without asking failed. Unlock without asking has ended", string(ErrInternal)
+	}
+	return fmt.Sprintf("Unlocked without asking (until %s)", windowEnd(start, until)), string(StatusSettled)
+}
+
+// fullUnlockStep is the text and status of the step of an unlock in Full
+// access that ended with err.
+func fullUnlockStep(err error) (text, status string) {
+	switch {
+	case errors.Is(err, driver.ErrLocked):
+		return "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the phone is unlocked", "wrong_pin"
+	case errors.Is(err, driver.ErrPINNotEntered):
+		return "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try again until the phone is unlocked", "pin_not_entered"
+	case errors.Is(err, errFirstUnlock):
+		return "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours", string(StatusLocked)
+	case err != nil:
+		return "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked", string(ErrInternal)
+	}
+	return "Unlocked (Full access)", string(StatusSettled)
+}
+
 // windowRead unlocks the phone when cur, a read of its own screen, shows it
-// locked and an unlock window may unlock it (windowUnlock), and then reads
+// locked and an unlock window or Full access may unlock it (windowUnlock), and then reads
 // it again with read. It returns the screen to go on with: cur when the
 // phone stayed locked.
 func (g *Gateway) windowRead(l *lease, approvalID string, held bool, cur *screen.Screen,
@@ -474,12 +583,14 @@ func (g *Gateway) windowRead(l *lease, approvalID string, held bool, cur *screen
 }
 
 // lockedNote is msg, the agent's word that the phone is locked, with why
-// the unlock window did not help when it failed or left the unlock to the
-// person.
+// the unlock window or Full access did not help when it failed or left the
+// unlock to the person.
 func lockedNote(r windowResult, msg string) string {
 	switch r {
 	case windowFailed:
 		return windowFailedNote + " " + msg
+	case fullFailed:
+		return fullFailedNote + " " + msg
 	case windowRestarted:
 		return windowRestartNote + " " + msg
 	}

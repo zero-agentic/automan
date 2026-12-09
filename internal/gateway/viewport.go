@@ -20,6 +20,10 @@ type viewportLine struct {
 	Role   string
 	Source screen.Source
 	Bounds screen.Rect
+	// code is Text with the one-time codes Automan masked in it shown
+	// (screen.Element.Unmasked), "" when none was; only an agent in Full
+	// access reads it.
+	code string
 }
 
 // collectViewport returns the labelled content whose centres are inside
@@ -48,6 +52,9 @@ func collectViewportIn(s *screen.Screen, area screen.Rect, excludeRef int) []vie
 			continue
 		}
 		line := viewportLine{Text: text, Role: e.Role, Source: e.Source, Bounds: e.Bounds}
+		if e.Masked && e.Unmasked != "" {
+			line.code = cleanViewportText(e.Unmasked)
+		}
 		// A few platform trees repeat the same visible node at exactly the
 		// same place. Keep equal labels elsewhere, but discard those exact
 		// duplicates before they affect overlap detection.

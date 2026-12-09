@@ -30,7 +30,8 @@ const (
 	modeNewOnly                        // the thread cannot go on: starts a conversation
 	modeBlocked                        // the phone is busy or away
 	modeHandBack                       // a note as the person hands the phone back
-	modeDone                           // a note as the person answers the agent's handoff
+	modeDone                           // a reply as the person answers the agent's handoff
+	modeAnswer                         // a reason as the person denies the approval that waits
 )
 
 // composerIn is what decides the box's mode.
@@ -78,11 +79,13 @@ func chooseMode(in composerIn) composerMode {
 // task, or the agent waits for them on it, the box is for their note,
 // whoever's the task and whatever the thread shows.
 func (a *app) composerFor(d gateway.DeviceView, th thread) (mode composerMode, dr *draft, why string) {
-	switch ctl := a.controlAt(d); ctl.state {
-	case ctlInControl:
+	switch ctl := a.controlAt(d); {
+	case ctl.state == ctlInControl:
 		return modeHandBack, a.backDraft(d.Info.ID, ctl), ""
-	case ctlWaiting:
+	case ctl.state == ctlWaiting:
 		return modeDone, a.backDraft(d.Info.ID, ctl), ""
+	case ctl.state == ctlAnswer && a.approvalOn(d.Info.ID):
+		return modeAnswer, a.backDraft(d.Info.ID, ctl), ""
 	}
 	ready, known := a.askReady()
 	in := composerIn{
@@ -140,8 +143,25 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		}
 	}
 	p := pal(c)
+	// stops: Automan's conversation or an outside agent's task runs on the
+	// phone, and the box has its Stop, whichever thread shows.
+	_, stops := a.activeConv(d.Info.ID)
+	who := "Automan"
+	if t := a.taskOf(d.Info.ID); !stops && t != nil && running(t.State) {
+		stops, who = true, nonEmpty(t.Agent, locales.AgentGenericStart())
+	}
 	switch mode {
 	case modeNone:
+		if stops {
+			// No box, as Ask Automan is off: Stop alone.
+			mg.Row(c).Shrink(0).Padding(sp2, sp3, sp3, sp3).Children(func() {
+				mg.Spacer(c)
+				if stopControl(c, mg.Element{}, true, who) {
+					a.stop(d.Info.ID)
+				}
+			})
+			return
+		}
 		mg.Box(c).Height(sp3).Shrink(0) // the dock's bottom edge
 		return
 	case modeSetupModel, modeSetupKey:
@@ -149,8 +169,9 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		return
 	}
 	blocked := mode == modeBlocked
-	// back: the box holds the note of a hand-back or of Done.
-	back := mode == modeHandBack || mode == modeDone
+	// back: the box holds the note of a hand-back or of Done, or the
+	// reason of a Deny.
+	back := mode == modeHandBack || mode == modeDone || mode == modeAnswer
 	// cont: the box is for the next message of the thread's conversation.
 	cont := mode == modeContinue || blocked && th.conv != nil && th.conv.Continuable
 	note := func(ic *mg.SVG, text string, col mg.Color) {
@@ -178,8 +199,11 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 	case back:
 		ctl := a.controlAt(d)
 		label, placeholder, action = locales.NeedsNoteFor(ctl.who), locales.ComposerHandBackPlaceholder(ctl.who), locales.PhoneHandBack()
-		if mode == modeDone {
-			placeholder, action = locales.NeedsHandoffNotePlaceholder(), locales.NeedsDone()
+		switch {
+		case mode == modeAnswer:
+			placeholder, action = locales.ComposerDenyPlaceholder(ctl.who), locales.NeedsDeny()
+		case ctl.done: // a handoff waits, held or not
+			placeholder, action = locales.ComposerReplyPlaceholder(ctl.who), locales.NeedsDone()
 		}
 	case mode == modeRunning:
 		label, placeholder, action = locales.AskSteerField(), locales.AskSteerPlaceholder(), locales.AskSend()
@@ -202,9 +226,6 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		note(nil, locales.ComposerKeysNow(sendKeys(), action), p.accentInk)
 	}
 	attach := !blocked && !back && dr.sched == nil
-	// stops: Automan's conversation runs on the phone, and the box has its
-	// Stop, whichever thread shows.
-	_, stops := a.activeConv(d.Info.ID)
 	menus := a.ask.menuOpen()
 	var area mg.Element
 	box := mg.Column(c.Key("composer")).Label(locales.AskTitle()).Role(mg.RoleGroup).Margin(sp2, sp3, sp3, sp3).Padding(sp2).Radius(rSheet).Border(1, p.line2).Background(p.card)
@@ -245,16 +266,18 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 		}
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
 			if back {
+				// The card and the header have the answer without words;
+				// the box sends it with them.
 				mg.Spacer(c)
-				if stops && stopControl(c, area, menus) {
+				words := strings.TrimSpace(dr.text) != ""
+				if stops && !words && stopControl(c, area, menus, who) {
 					a.stop(d.Info.ID)
 				}
-				b := button(c.Key("send"), action, btnOpt{small: true, kind: btnPrimary}).Tooltip(action + "  " + sendKeys())
-				if stops {
-					b.Margin(0, 0, 0, 6)
-				}
-				if enter := dr.takeEnter(); b.Clicked() || enter || area.Shortcut(mg.Cmd, mg.KeyEnter) {
-					a.send(mode, d, th, dr)
+				if !stops || words {
+					b := sendButton(c, action, action+"  "+sendKeys(), false, words)
+					if enter := dr.takeEnter(); words && (b.Clicked() || enter || area.Shortcut(mg.Cmd, mg.KeyEnter)) {
+						a.send(mode, d, th, dr)
+					}
 				}
 				return
 			}
@@ -287,8 +310,11 @@ func (a *app) composer(c *mg.Context, d gateway.DeviceView, th thread) {
 				a.ask.fit = fit
 				c.AnimationFrame()
 			}
-			if stops && stopControl(c, area, menus) {
+			if stops && stopControl(c, area, menus, who) {
 				a.stop(d.Info.ID)
+			}
+			if blocked && stops {
+				return // another's task runs: Stop alone
 			}
 			switch a.sendControl(c, area, dr.takeEnter(), action, dr.sched != nil, !blocked && a.canSend(dr), stops) {
 			case sendNow:
@@ -409,9 +435,9 @@ func sendButton(c *mg.Context, action, tip string, sched, can bool) mg.Element {
 // stopControl is the round Stop that holds the send button's place while
 // Automan's conversation runs, as in pi's composer: it reports a click, or
 // Esc in the box while none of its menus shows.
-func stopControl(c *mg.Context, area mg.Element, menus bool) bool {
+func stopControl(c *mg.Context, area mg.Element, menus bool, who string) bool {
 	p := pal(c)
-	b := mg.ButtonBase(c.Key("stop")).Size(32, 32).Radius(16).Center().Label(locales.TasksStop()).Tooltip(locales.DockStop("Automan") + "  " + stopKeys).Shrink(0)
+	b := mg.ButtonBase(c.Key("stop")).Size(32, 32).Radius(16).Center().Label(locales.TasksStop()).Tooltip(locales.DockStop(who) + "  " + stopKeys).Shrink(0)
 	bg := p.card
 	switch {
 	case b.Pressed():
@@ -513,6 +539,13 @@ func (a *app) send(mode composerMode, d gateway.DeviceView, th thread, dr *draft
 	switch mode {
 	case modeHandBack, modeDone:
 		a.giveBack(d.Info.ID, a.controlAt(d))
+	case modeAnswer:
+		for _, n := range a.needs {
+			if n.DeviceID == d.Info.ID && n.Kind == gateway.NeedApproval {
+				a.denyNeed(n)
+				break
+			}
+		}
 	case modeRunning:
 		a.queue(th, dr, dr.extra(), a.opt.Pilot.Steer)
 	case modeContinue:

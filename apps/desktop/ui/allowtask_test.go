@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"slices"
-	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -12,7 +11,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// TestGatewayAgentQuestionMenu: on the agent's own questions, More options
+// TestGatewayAgentQuestionMenu: on the agent's own questions, Allow's menu
 // offers no Allow for this task, on the card nor in the floating panel, and
 // the next question asks again. The payment after them still offers it,
 // and the panel then says payments in Dinely are allowed until the task
@@ -39,18 +38,19 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 		}
 		return ag.ReorderLunch(ctx) // the same task: it keeps the lease
 	})
-	// moreOptions opens More options, returns its items and closes it.
+	// moreOptions opens the menu beside Allow, returns its items and closes
+	// it.
 	moreOptions := func(name string, tt *mg.Tester) []string {
 		t.Helper()
 		if tt == panel {
 			tt.SetSize(ga.panelSize()) // as fitPanel sizes the window
 		}
 		tt.Frame()
-		if err := tt.Click("More options"); err != nil {
+		if err := tt.Click("More ways to allow"); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		texts := tt.Texts()
-		if err := tt.Click("More options"); err != nil {
+		if err := tt.Click("More ways to allow"); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		return texts
@@ -65,15 +65,15 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 		if n.Rule != "Agent request" || n.AllowTask || n.AlwaysAllow {
 			t.Fatalf("question %+v", n)
 		}
+		// The agent's question takes a yes for itself only: Allow has no
+		// menu.
 		for _, v := range views {
-			texts := moreOptions(v.name, v.tt)
-			if !slices.Contains(texts, "Take over") || !slices.Contains(texts, "Deny with a note") {
-				t.Fatalf("%s: More options: %q", v.name, texts)
+			if v.tt == panel {
+				v.tt.SetSize(ga.panelSize())
 			}
-			for _, s := range texts {
-				if s == "Allow for this task" || strings.HasPrefix(s, "Always allow") {
-					t.Errorf("%s: More options offers %q for the agent's question", v.name, s)
-				}
+			v.tt.Frame()
+			if _, ok := v.tt.Find("More ways to allow"); ok {
+				t.Errorf("%s: Allow has a menu for the agent's question: %q", v.name, v.tt.Texts())
 			}
 		}
 		if err := ga.w.Gateway.Decide(n.ID, gateway.AllowOnce, ""); err != nil {
@@ -90,12 +90,12 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 		t.Fatalf("payment approval %+v", pay)
 	}
 	for _, v := range views {
-		if texts := moreOptions(v.name, v.tt); !slices.Contains(texts, "Allow for this task") {
-			t.Fatalf("%s: More options on the payment: %q", v.name, texts)
+		if texts := moreOptions(v.name, v.tt); !slices.Contains(texts, "Allow for this task") || !slices.Contains(texts, "Allow this time only") {
+			t.Fatalf("%s: Allow's menu on the payment: %q", v.name, texts)
 		}
 	}
 	panel.Frame()
-	if err := panel.Click("More options"); err != nil {
+	if err := panel.Click("More ways to allow"); err != nil {
 		t.Fatal(err)
 	}
 	if err := panel.Click("Allow for this task"); err != nil {

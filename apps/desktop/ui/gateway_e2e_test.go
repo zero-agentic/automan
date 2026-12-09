@@ -204,28 +204,21 @@ func TestGatewayLunch(t *testing.T) {
 	// above the person's control.
 	ga.waitFor(t, "the agent to wait for the person", func() bool { _, ok := ga.handoffFor(pixel); return ok })
 	tt.Frame()
-	for _, want := range []string{"You're in control · Claude Code is paused · Hand the phone back when you're done", "Hand back", "You're in control. Hand back when you're done."} {
+	// Handing back answers the handoff: Done, not Hand back.
+	for _, want := range []string{"You're in control · Claude Code is paused · Hand the phone back when you're done", "Done", "Claude Code asks you to use the phone"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "Take over") {
-		t.Errorf("Take over shows while the person is in control: %q", tt.Texts())
+	if hasText(tt, "Take over") || hasText(tt, "Hand back") {
+		t.Errorf("Take over or Hand back shows while a handoff waits for the person in control: %q", tt.Texts())
 	}
 	if _, ok := ga.need(isPayment); ok {
 		t.Error("the payment approval is still open after the takeover")
 	}
 
-	// Hand back from the banner: the first click focuses the box for a
-	// note, the second hands back; the agent looks again and asks again.
-	if err := tt.Click("Hand back"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !tt.Focused("Note for Claude Code") {
-		t.Error("the first Hand back did not focus the box for the note")
-	}
-	if err := tt.Click("Hand back"); err != nil {
+	// Done hands back at once; the agent looks again and asks again.
+	if err := tt.Click("Done"); err != nil {
 		t.Fatal(err)
 	}
 	ga.waitFor(t, "the payment approval again", func() (ok bool) { pay, ok = ga.need(isPayment); return })
@@ -646,17 +639,24 @@ func TestGatewayHandoff(t *testing.T) {
 		_, ok := ga.need(func(n gateway.NeedView) bool { return n.Kind == gateway.NeedHandoff })
 		return ok
 	})
+	ga.selectPhone("fake-iphone-17")
 	tt := mg.NewTester(ga.view, 1280, 820)
-	for _, want := range []string{"Sign in to Dinely, please", "Do it on the phone and click Done, or take over to do it here.", "Done", "Take over", "Decline", "Add a note"} {
+	for _, want := range []string{"Sign in to Dinely, please", "Claude Code asks you to use the phone", "Done"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Add a note"); err != nil {
+	for _, not := range []string{"Take over", "Decline", "Add a note"} {
+		if hasText(tt, not) {
+			t.Errorf("%q shows while the agent waits for the person: %q", not, tt.Texts())
+		}
+	}
+	// What the box holds goes with the card's Done.
+	if err := tt.Click("Note for Claude Code"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
 	tt.Type("Signed in as Kim")
+	tt.Frame()
 	if err := tt.Click("Done"); err != nil {
 		t.Fatal(err)
 	}
@@ -700,12 +700,13 @@ func TestGatewayLockedHandoff(t *testing.T) {
 			t.Errorf("a separate unlock card shows: %+v", n)
 		}
 	}
+	ga.selectPhone("fake-iphone-17")
 	tt := mg.NewTester(ga.view, 1280, 820)
 	// The demo iPhone can be unlocked from the computer (driver.Unlocker),
 	// but no PIN is saved: the card offers to save one.
 	for _, want := range []string{"Unlock the phone, please",
 		"The phone is locked. Save the phone's PIN to unlock it from this computer, or unlock it on the phone, then click Done.",
-		"Save PIN…", "Decline", "Done"} {
+		"Save PIN…", "Done"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}

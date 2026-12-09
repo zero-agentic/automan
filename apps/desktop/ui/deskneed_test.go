@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -43,22 +42,19 @@ func TestDeskQuestion(t *testing.T) {
 					t.Errorf("%q at %v (found %v) is not in the panel: %q", s, r, ok, tt.Texts())
 				}
 			}
-			if hasText(tt, locales.NeedsMoreOptions()) || !hasText(tt, "+Oslo, Rome") || !hasText(tt, "Automan") {
+			if hasText(tt, locales.NeedsAllowMore()) || !hasText(tt, "+Oslo, Rome") || !hasText(tt, "Automan") {
 				t.Errorf("the panel: %q", tt.Texts())
 			}
 			card := mg.NewTester(func(c *mg.Context) { ta.needCard(c, n, false) }, 360, 700)
 			inLanguage(t, lang, card)
 			card.Frame()
-			if hasText(card, locales.NeedsMoreOptions()) || !hasText(card, "-Oslo") {
+			if hasText(card, locales.NeedsAllowMore()) || !hasText(card, "-Oslo") {
 				t.Errorf("the card: %q", card.Texts())
 			}
 			tt.Key(0, mg.KeyEnter)
 			tt.Frame()
 			if len(ta.answered) != 1 || ta.answered[0].d != gateway.AllowOnce {
 				t.Errorf("Return: %+v", ta.answered)
-			}
-			if line := needLine(n); !strings.HasPrefix(line, "Automan · ") {
-				t.Errorf("its line: %q", line)
 			}
 		})
 	}

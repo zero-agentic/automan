@@ -94,6 +94,9 @@ type Element struct {
 	// Masked is set when Automan masked a one-time code in Label (policy);
 	// pictures of the screen cover Bounds. It is never shown to agents.
 	Masked bool
+	// Unmasked is, on a Masked element, Label as the phone gave it, with
+	// the code. Only an agent in Full access reads it; nothing keeps it.
+	Unmasked string `json:"-"`
 	// Hidden is set on the element that stands in for what Automan hid from
 	// agents on another app's screen: a blocked app's notification in the
 	// shade, or its card in recent apps. Label says so; pictures of the
@@ -178,6 +181,10 @@ type Event struct {
 	Kind EventKind
 	App  string // the posting app, for notifications
 	Text string
+	// Unmasked is Text as the phone gave it, when Automan masked a one-time
+	// code in Text (policy). Only an agent in Full access reads it; nothing
+	// keeps it.
+	Unmasked string `json:"-"`
 }
 
 // Line renders the event, e.g. `toast: "Added to cart"`.

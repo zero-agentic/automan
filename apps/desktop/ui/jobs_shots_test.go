@@ -137,9 +137,20 @@ func TestJobScreenshots(t *testing.T) {
 			post2.ID, post2.DeviceName, post2.Row = "m2", "Galaxy S25", 8
 			ta.needs = []gateway.NeedView{post, post2, need("p1", "iPhone 17", 11, policy.AskPayment, "pay"), need("p2", "Xiaomi 15", 12, policy.AskPayment, "pay"),
 				{ID: "o1", Kind: gateway.NeedApproval, DeviceID: device, DeviceName: "Pixel 9", Agent: "Claude Code", App: "Demo App", Title: words[5], Rule: words[6]}}
+			code := gateway.NeedView{ID: "h1", Kind: gateway.NeedHandoff, DeviceID: device, DeviceName: "Pixel 9", Job: "job1", Row: 9, Agent: "Automan", Title: words[3]}
+			code2 := code
+			code2.ID, code2.DeviceID, code2.DeviceName, code2.Row = "h2", "p3", "Galaxy S25", 3
+			ta.needs = append(ta.needs, code, code2)
 			ta.page = pageNeeds
 			tt.Frame()
 			shot(tt, name("needs"))
+			ta.page = pageTasks
+			tt.Frame()
+			shot(tt, name("needs-line"))
+			ta.startQueue([]gateway.NeedView{code, code2}, words[3])
+			tt.Frame()
+			shot(tt, name("one-by-one"))
+			ta.oneByOne = nil
 			ta.page, ta.needs = pageTasks, nil
 			tt.Frame()
 

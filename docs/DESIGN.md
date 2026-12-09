@@ -77,7 +77,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Devices | Setup checks with fixes: Developer Mode, USB debugging, vendor notes (Xiaomi, Huawei) | M1 |
 | Devices | Device card: connection, battery, lock state, foreground app, controlling agent | M1 |
 | Devices | Wake the phone before an agent's step; never keep it awake (owner: burn-in and heat) | M1 |
-| Devices | Unlock from the computer: the PIN is saved in the OS keychain and entered after Touch ID or Windows Hello; agents never see it | M1 |
+| Devices | Unlock from the computer: the PIN is saved in the OS keychain and entered after Touch ID or Windows Hello (in Full access, without asking); agents never see it | M1 |
 | Devices | iPhone pairing over USB, then over Wi-Fi with a PIN where possible | M3 |
 | Devices | iOS setup checks: Developer Mode, trust, developer disk image, tunnel prerequisites | M3 |
 | Devices | Remote gateway on a home Mac mini or NAS, over Tailscale or a relay | M4 |
@@ -93,7 +93,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Agent access | Live screen inside MCP hosts that support MCP Apps | M4 |
 | Safety | Default policy: commit detection, Ask categories, blocked finance apps; approval panel with Allow once, Deny and Take over; no answer in 60 s denies | M1 |
 | Safety | Emergency stop (global shortcut and Stop all); a permission mode per chat and agent; per-task app allow-list | M1 |
-| Safety | Typing into password and code fields refused; one-time codes masked on the screen and in notifications, and covered in screenshots; notifications from blocked apps hidden | M1 |
+| Safety | Typing into password and code fields refused; one-time codes masked on the screen and in notifications, and covered in screenshots, except for agents in Full access; notifications from blocked apps hidden | M1 |
 | Safety | Rules editor, per-app rules, "Allow for this task" and "Always allow this kind" | M2 |
 | Safety | Credentials filled from the OS keychain; wider redaction | M2 |
 | Safety | Approve from a notification, a phone push or a chat app (first: a page on the tailnet, [notes/remote-approvals.md](notes/remote-approvals.md)) | M4 |
@@ -129,8 +129,8 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 | Part | Always | Only with 2+ phones |
 | --- | --- | --- |
 | Sidebar | One row per phone with a status dot and a plain status line; "+ Add phone" under the rows; Activity, Settings and Stop all at the bottom | An "All phones" row at the top |
-| Center | The selected phone's mirror, showing state only (the target, an amber outline, locked, you're in control) and never approval buttons | All phones shows live tiles at lower resolution; clicking one selects it, and a toolbar floats over the wall while phones are selected |
-| Right panel | On a phone's page. "Needs you": approval and unlock cards, each naming its phone. "Tasks": the selected phone's task, expanded, with Take over and Stop | On All phones, the conversation with Automan about files, datasets and phones, and "Needs you" |
+| Center | The selected phone's mirror, showing state only (the target, the bezel outlined in the color of what waits, locked) and never approval buttons; who has the phone, with Take over, Done or Hand back, is a chip in the page's header | All phones shows live tiles at lower resolution, a tile that waits for the person with a halo and a label (Needs approval, Your turn), and a chip "N need you" in the header that opens Needs you; clicking a tile selects it, and a toolbar floats over the wall while phones are selected |
+| Right panel | On a phone's page: the phone's thread with Automan and the agents; the phone's requests as cards just above the message box (amber for an approval, violet for something to do on the phone); one line under the head for other phones' requests. The box replies to what waits: a note with Hand back or Done, a reason with Deny; its round Stop ends the task | On All phones, the conversation with Automan about files, datasets and phones, with the requests about no phone (a new agent, its own questions) |
 
 | Screen | Purpose |
 | --- | --- |
@@ -138,7 +138,7 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 | All phones | See several phones at once |
 | Phone, locked | Unlock from the computer with Touch ID, or on the phone |
 | Phone, you're in control | Pass control back and forth |
-| Approval panel | The same Needs you card, floating when the window is not in front, plus the screenshot, since the mirror is out of view: the whole screen with the target marked, beside the part around the target large enough to read, and larger on a click |
+| Approval panel | The same request card, floating when the window is not in front, plus the screenshot, since the mirror is out of view: the whole screen with the target marked, beside the part around the target large enough to read, and larger on a click |
 | Menu bar flyout | The same sections as the right panel, plus Stop all |
 | Activity | Review past tasks by day, with the phone on each row |
 | Settings | Phones, Agents, Safety (default mode, rules), Privacy, Advanced |
@@ -151,14 +151,14 @@ First run, in order:
 3. Connect an agent with one click; Automan writes its MCP config and skill file.
 4. The agent's first connection asks the person for approval and a scope.
 5. The person gives the agent a task; the Phone screen shows each step.
-6. A commit such as Pay or Send appears as a Needs you card, and the person decides.
+6. A commit such as Pay or Send appears as a card above the message box, and the person decides.
 7. The task lands in Activity, ready to review or export.
 
 Interaction rules:
 
-- Everything that needs the person, approvals and unlocks alike, appears in one place: the Needs you section, or the floating panel when the window is not in front. The panel never takes keyboard focus; after the person clicks it, Return means Allow once and Esc means Deny.
-- Touching the mirror pauses the agent and shows the "you're in control" banner. On Android, touches on the phone itself do too; on iPhone they cannot be detected, so the person uses the mirror or Stop.
-- Nothing Automan draws hides a part of the phone's screen the person may click. The "you're in control" banner sits above the mirror, which shrinks to leave it room, and comes or goes only between the person's gestures; a locked phone's dimming and pill give way while the pointer is on the mirror.
+- Everything that needs the person, approvals and unlocks alike, appears as a card above that phone's message box, and all of it together in Needs you, which groups it by task with similar approvals merged (Deny all, Allow all) and a task's identical handoffs on many phones bunched for One by one, which opens each phone in turn. When the window is not in front the floating panel asks instead. The panel never takes keyboard focus; after the person clicks it, Return means Allow once and Esc means Deny.
+- Touching the mirror pauses the agent, and the header says "You're in control". On Android, touches on the phone itself do too; on iPhone they cannot be detected, so the person uses the mirror or Stop.
+- Nothing Automan draws hides a part of the phone's screen the person may click. Who has the phone, with Take over, Done or Hand back, is a chip in the page's header, so the mirror never moves as control changes; a locked phone's dimming and pill give way while the pointer is on the mirror.
 - Developer mode adds a Details toggle to the expanded task card, with the tool calls and what the agent sees.
 - Closing the main window keeps the gateway running in the menu bar.
 
@@ -292,7 +292,7 @@ Each Ask Automan chat and each outside agent has a mode; one without its own fol
 - Ask rules are the person's: none by default. Settings › Safety › Rules › Add common rule adds Messages, Commits, Installs and links, Calls or Settings changes. They ask only in Rules; Deny rules hold in every mode.
 - Allow for this task and Always allow apply to the asks the mode leaves.
 - A step that ran on an ask its mode lifted says so on its second line, `Full access: “Payments” not asked` or `Auto: “Send in Chatter” not asked`, in Activity, on the task card and in the history export.
-- Full access has no exceptions: recordings and unattended runs included.
+- Full access has no exceptions: recordings and unattended runs included. Its agents also read one-time codes as they are, and a locked phone unlocks itself with its saved PIN ([Locked phones](#locked-phones)); history keeps the codes masked.
 
 Decisions (owner):
 
@@ -341,7 +341,7 @@ Edits of `rules.yaml` and `apps.yaml` made by hand while Automan runs take effec
 ### Approval panel and transport
 
 - A floating panel that never takes focus shows the screenshot with the target highlighted, the agent's `intent`, the matched rule, the task and the agent. A system notification appears too; clicking it opens the panel.
-- Choices: Allow (once) and Deny, and under More options: Allow for this task, Always allow *payments* in *Dinely*, Take over, Deny with a note.
+- Choices: Deny and Allow (once), and in the menu beside Allow: Allow this time only, Allow for this task, Always allow *payments* in *Dinely*, each where the request takes it. Words typed in the phone's message box while an approval waits deny it, with them as the reason. Take over is the header chip's, not the approval's.
 - The timeout runs from when the panel opens: 60 s by default, then Deny. A tool call blocks for at most 45 s and then returns `approval_pending`; a decision made while no call is open is kept for the next call with that id until the timeout. An agent's first connection waits 5 minutes, and a handoff 15. The person's Allow of a first connection and their hand-back count without a call: an agent that ended its turn, as one in a chat does, gets them whenever it comes back ([mcp.md](mcp.md#approvals)).
 - While an approval is open, the device accepts no other action; `phone_observe` and `phone_wait_for` still work.
 - An `approval_id` is single-use and bound to the device, lease, tool and arguments; a call with other arguments is refused.
@@ -375,7 +375,7 @@ always_allow:
 - A per-task app allow-list (M1), such as "this task may only use Dinely"; typing into any other app is Ask.
 - Emergency stop: a global shortcut (Option-Command-Period on macOS, Ctrl+Alt+Period elsewhere) and Stop all in the menu bar. It ends every lease and cancels every pending action.
 - Credentials never reach the model unless the person gives them. The gateway refuses `phone_type` into password and one-time-code fields (`blocked_by_policy`, rule: credentials) and tells the agent to call `phone_handoff` (M1). For signing in with test accounts whose passwords and codes the person puts in the task, they may allow it: on virtual phones (Settings › Safety › Allow passwords on virtual phones) such typing goes through; on phones (Allow passwords on phones) each one asks under the credentials rule, and Always allow keeps it for one app. Both are off by default. On a phone, Automan never types where the field may take the phone's own passcode (a locked phone, the lock screen and system apps, Settings, the system's passcode prompts, an app it cannot name, or a screen that names the phone's passcode), never taps an app's hidden passcode keypad, and never types without `ref` beside a password field. From M2 the client can fill the value from the OS keychain, and the agent only learns that it was filled.
-- Notifications from blocked apps are never listed, matched by the app's id or name. Where another screen shows a blocked app (its notification in the shade, on the lock screen or as a heads-up banner, its card in recent apps), the agent gets one hidden element in its place, covered in screenshots. One-time codes are masked by default, on the screen (elements and OCR lines) and in notifications, and covered in the screenshots agents get and history keeps; recordings are not covered, so an agent gets one only when the person allows it on a card each time it exports a task's report.
+- Notifications from blocked apps are never listed, matched by the app's id or name. Where another screen shows a blocked app (its notification in the shade, on the lock screen or as a heads-up banner, its card in recent apps), the agent gets one hidden element in its place, covered in screenshots. One-time codes are masked by default, on the screen (elements and OCR lines) and in notifications, and covered in the screenshots agents get and history keeps; agents in Full access get them as they are, and history still keeps them masked; recordings are not covered, so an agent gets one only when the person allows it on a card each time it exports a task's report.
 - `phone_files` reaches only the phone's `Automan/` folder. Writing to the phone is Ask, and Read only turns it off.
 - `phone_app` installs only from the phone's folder on the computer, and installing, uninstalling and clearing data ask in every mode but Full access; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling and clearing data have no Always allow, and clearing has no Allow for this task. It never touches Automan's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
 - `phone_logs` reads one app's own lines and crash reports, never another process's, and only of apps in the agent's scope and the task's list; never of blocked, finance, password-manager, system or Automan's own apps. The first read of an app in a task is Ask (rule `App logs`) unless the app is a development build; history keeps the count, not the text.
@@ -480,11 +480,11 @@ A phone that locks mid-task stops the agent, so Automan avoids the lock where it
 | Work on a virtual display | Android 13+ | Yes | scrcpy creates its displays with the always-unlocked flag ([source](https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/video/NewDisplayCapture.java)), so apps there should keep running while the phone itself stays locked. Step 0 verifies it; if it holds, background mode moves to M1 |
 | Stay awake while plugged in, screen off | Android | Yes | Not used: phones keep their own timeout and lock (owner decision). Automan wakes a phone before a step (`driver.Waker`), and on Android 13 and later works on a background display by default (`driver.BackgroundDefaulter`) |
 | iPhone Mirroring backend | iOS 18+ with macOS 15+ | Yes | Apple keeps the iPhone locked during mirroring, and the person authenticates on the Mac ([Apple](https://support.apple.com/120421)) |
-| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, and only the person can allow an unlock: they confirm each unlock, or confirm once to open an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked, except for the phone's first unlock after it restarts, which the window leaves to the person. Every unlock is logged |
+| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, and only the person can allow an unlock: they confirm each unlock, or confirm once to open an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked, except for the phone's first unlock after it restarts, which the window leaves to the person. Choosing Full access for a chat or agent allows the same for its tasks, scheduled runs included, with the PIN read from the keychain for each unlock without Touch ID or Windows Hello, while Unlock from this computer is on. Every unlock is logged |
 | Extend Unlock with the computer as a trusted Bluetooth device | Android | After one unlock | Keeps the phone unlocked for up to 4 hours at a time ([Google](https://support.google.com/android/answer/9075927)) |
 | No lock screen | Any | Yes | Only for a spare phone used just for automation |
 
-When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen. During an unlock window the gateway unlocks the phone and goes on with the action instead, and answers a `phone_handoff` that asks only for the unlock at once; the agent gets `device_locked` only when that unlock failed, which ends the window, or where the window does not apply, such as while an approval waits on the phone, for a scheduled run, or for the first unlock after the phone restarted.
+When the phone is locked anyway, actions return `device_locked`; the agent calls `phone_handoff`, and the client shows the locked-phone screen. During an unlock window, and in Full access, the gateway unlocks the phone and goes on with the action instead, and answers a `phone_handoff` that asks only for the unlock at once; the agent gets `device_locked` only when that unlock failed, which ends the window and stops Full access from trying until the phone is unlocked, or where neither applies, such as while an approval waits on the phone, for a scheduled run outside Full access, without a saved PIN, or for the first unlock after the phone restarted.
 
 ### Screen model and OCR
 

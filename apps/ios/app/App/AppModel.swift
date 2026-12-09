@@ -587,16 +587,21 @@ final class AppModel: ObservableObject {
 
     /// Answers a need. Allowing asks for Face ID or the passcode first: an
     /// injected touch cannot pass that, on top of the core refusing input
-    /// while Automan is in front.
-    func decide(_ n: Need, _ decision: String) async {
+    /// while Automan is in front. The note goes with it: a denial's reason,
+    /// or what the person says with Done. Reports whether the core took it.
+    @discardableResult
+    func decide(_ n: Need, _ decision: String, note: String = "") async -> Bool {
         problem = nil
         if decision != "deny" {
             let ctx = LAContext()
             let ok = (try? await ctx.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: n.title)) ?? false
-            guard ok else { return }
+            guard ok else { return false }
         }
-        let r = await call(["cmd": "decide", "need": n.id, "decision": decision])
+        var req: [String: Any] = ["cmd": "decide", "need": n.id, "decision": decision]
+        if !note.isEmpty { req["note"] = note }
+        let r = await call(req)
         if !r.ok { problem = L.refused(r.code, r.error) }
+        return r.ok
     }
 
     /// Sets the default permission mode, for tasks without one of their own.

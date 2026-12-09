@@ -139,7 +139,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 				c.AnimationFrame()
 			}
 			running := mode == modeRunning
-			if running && stopControl(c, area, menus) {
+			if running && stopControl(c, area, menus, "Automan") {
 				a.opt.Pilot.StopDesk(th.conv.ID)
 			}
 			switch a.sendControl(c, area, dr.takeEnter(), action, false, a.canSend(dr), running) {

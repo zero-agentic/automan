@@ -269,9 +269,10 @@ func (g *Gateway) Needs() []NeedView {
 		}
 	}
 	for _, d := range g.sortedDevicesLocked() {
-		// None while an unlock window unlocks the phone at the next step,
-		// which it does not for the first unlock after a restart.
-		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && (g.windowForLocked(l, "") == nil || d.firstUnlock) {
+		// None while an unlock window or Full access unlocks the phone at
+		// the next step, which neither does for the first unlock after a
+		// restart.
+		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && (!g.unlocksItselfLocked(l) || d.firstUnlock) {
 			out = append(out, NeedView{ID: unlockNeedPrefix + d.id, Kind: NeedUnlock, DeviceID: d.id, DeviceName: d.name(),
 				Agent: l.session.agent.Name, TaskID: l.task.id, Title: "Unlock " + d.name(),
 				Detail:  fmt.Sprintf("%s is waiting for the phone to unlock · %s", l.session.agent.Name, l.task.title),

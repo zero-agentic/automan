@@ -7,7 +7,8 @@ import UIKit
 /// core (apps/ios/README.md). Scenarios: setup (unpaired), vpn (paired, the VPN
 /// off: in the lite build, LocalDevVPN; -automanDemoTunnelIP 10.7.1.1 shows
 /// it on with another Tunnel IP), model (the last setup step), ready,
-/// running, asks, ended, computer, steer (running, with a message the model
+/// running, asks (an approval waits), handoff (Automan waits for the person
+/// to use the phone), ended, computer, steer (running, with a message the model
 /// read, one sent now and one when done that it has not, and one being
 /// typed), continue (stopped at a limit, so it can go on), returned
 /// (stopped, with two messages Stop gave back for the box), live (the answer being
@@ -147,9 +148,20 @@ enum Demo {
                 Step(text: w("Waiting for you: tap “Send”", "等你处理：点按“发送”"), status: "approval_pending", ms: 0),
             ])
             st.needs = [Need(id: "demo", kind: "approval", title: pay,
-                             detail: w("Messages · “I'll be home by seven”", "信息 ·“我七点前到家”"),
-                             app: "Messages", rule: w("Sending messages", "发送消息"),
+                             detail: w("“I'll be home by seven”", "“我七点前到家”"),
+                             app: w("Messages", "信息"), rule: w("Sending messages", "发送消息"),
                              deadline_ms: now + 5 * minute, allow_task: true)]
+        case "handoff":
+            agent.task = w("Renew my library books", "续借我在图书馆借的书")
+            agent.steps = 4
+            st.agent = agent
+            st.task = TaskState(title: agent.task, state: "working", steps: [
+                Step(text: w("Open Library", "打开图书馆"), status: "settled", ms: 900),
+                Step(text: w("Tap “Sign in”", "点按“登录”"), status: "settled", ms: 1100),
+                Step(text: w("Asked you to take over: Type your library card PIN", "请你接手：输入借书证密码"), status: "approval_pending", ms: 0),
+            ])
+            st.needs = [Need(id: "demo", kind: "handoff", title: w("Type your library card PIN", "输入借书证密码"),
+                             app: w("Library", "图书馆"), deadline_ms: now + 15 * minute)]
         case "ended":
             agent.running = false
             agent.end = "done"

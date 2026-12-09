@@ -4,7 +4,9 @@ import SwiftUI
 /// (apps/desktop/ui/composer.go): what goes with the message, the field, and the
 /// toolbar with Attach, Reasoning, the permission mode, the model, the
 /// context meter and Send (or the mic; while the task runs, Stop). One box
-/// for a new task, a message while the task runs, and Continue (BoxMode).
+/// for a new task, a message while the task runs, Continue, and the answer
+/// to a request that waits, which has only the field, Stop and Send
+/// (BoxMode).
 struct MessageBox: View {
     @EnvironmentObject var m: AppModel
     let mode: BoxMode
@@ -40,7 +42,7 @@ struct MessageBox: View {
     var body: some View {
         let focused = typing.wrappedValue
         VStack(alignment: .leading, spacing: 0) {
-            if !x.isEmpty || x.loading > 0 || (mode == .start && !shared.isEmpty) {
+            if !mode.answers && (!x.isEmpty || x.loading > 0 || (mode == .start && !shared.isEmpty)) {
                 HStack(spacing: 6) {
                     AttachmentChips(x: $x)
                     if mode == .start && !shared.isEmpty { sharedChip }
@@ -89,6 +91,8 @@ struct MessageBox: View {
         case .start: "What should Automan do on this iPhone?"
         case .send: "Add or change instructions…"
         case .continue: "Tell Automan what to do next…"
+        case .deny: "Tell Automan what to do instead…"
+        case .done: "Reply to Automan…"
         }
     }
 
@@ -97,6 +101,7 @@ struct MessageBox: View {
         case .start: Text("What should Automan do on this iPhone?")
         case .send: Text("Message for Automan")
         case .continue: Text("Next message for Automan")
+        case .deny, .done: Text("Note for Automan")
         }
     }
 
@@ -123,7 +128,24 @@ struct MessageBox: View {
 
     // MARK: The toolbar
 
-    private var toolbar: some View {
+    @ViewBuilder private var toolbar: some View {
+        if mode.answers {
+            // As the desktop's: the card answers without words, the box
+            // with them; Stop while it holds none.
+            HStack(spacing: 6) {
+                Spacer(minLength: 0)
+                if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                    StopButton { Task { await m.stop() } }
+                } else {
+                    SendButton(mode: mode, can: can) { send() }
+                }
+            }
+        } else {
+            tools
+        }
+    }
+
+    private var tools: some View {
         HStack(spacing: 0) {
             AttachButton(x: $x, problem: $problem).fixedSize()
             ReasoningButton(levels: levels, current: level) { setLevel($0) }.fixedSize()
@@ -243,6 +265,10 @@ struct MessageBox: View {
         guard can else { return }
         dictation.stop()
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if mode.answers {
+            answer(t)
+            return
+        }
         let x = x
         let s = mode == .start ? shared : ""
         let dm = mode == .start ? draftMode : ""
@@ -281,7 +307,24 @@ struct MessageBox: View {
                     restore(t, x, s)
                     problem = why
                 }
+            case .deny, .done:
+                break // answer
             }
+        }
+    }
+
+    /// Answers the request that waits with the box's words: Deny with them
+    /// as the reason, or Done with them as the note. They come back when
+    /// the answer did not go (Face ID cancelled, the core refused).
+    private func answer(_ t: String) {
+        guard let need = m.state?.needs.first else { return }
+        let decision = mode == .deny ? "deny" : "allow_once"
+        sending = true
+        text = ""
+        typing.wrappedValue = false
+        Task {
+            defer { sending = false }
+            if !(await m.decide(need, decision, note: t)), text.isEmpty { text = t }
         }
     }
 
@@ -397,6 +440,8 @@ struct SendButton: View {
         case .start: Text("Start")
         case .send: Text("Send now")
         case .continue: Text("Continue")
+        case .deny: Text("Deny")
+        case .done: Text("Done")
         }
     }
 }

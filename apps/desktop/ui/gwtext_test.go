@@ -54,6 +54,11 @@ var gatewaySteps = []string{
 	"Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended",
 	"Unlocking without asking failed. Unlock without asking has ended",
 	"Did not unlock without asking: the phone has not been unlocked since it restarted, and that first unlock is yours",
+	"Unlocked (Full access)",
+	"Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the phone is unlocked",
+	"Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try again until the phone is unlocked",
+	"Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours",
+	"Unlocking (Full access) failed. Automan will not try again until the phone is unlocked",
 	"Listed the phone's Automan folder (3 files)",
 	"Copied 2 files from the phone: a.txt, b.png",
 	"Copied 7 files to the phone: a, b, c, d, e, and 2 more",
@@ -250,6 +255,13 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Failed: install “Dinely”":                                                  zh.GwStepFailed(zh.GwDoInstallAppBare("Dinely")),
 		"Failed: install from “base.apk” and 1 more file":                           zh.GwStepFailed(zh.GwDoInstallFrom(zh.GwAppFilesMore("base.apk", "1"))),
 		"Waiting for you: Stop “Dinely” on Pixel 9":                                 zh.GwStepWaiting(zh.GwDoOnPhone(zh.GwDoStopApp("Dinely"), "Pixel 9")),
+
+		// Unlocks in Full access.
+		"Unlocked (Full access)": zh.GwStepUnlockedFull(),
+		"Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the phone is unlocked":                 zh.GwStepUnlockFullWrongPIN(),
+		"Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try again until the phone is unlocked": zh.GwStepUnlockFullNoPad(),
+		"Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours":                                    zh.GwStepUnlockFullRestarted(),
+		"Unlocking (Full access) failed. Automan will not try again until the phone is unlocked":                                                              zh.GwStepUnlockFullFailed(),
 	}
 	for in, out := range want {
 		if got := stepText(in); got != out {

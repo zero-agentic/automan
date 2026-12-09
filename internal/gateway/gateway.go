@@ -88,6 +88,11 @@ type Options struct {
 	// for the gateway to keep in memory while the window is open
 	// (unlockwindow.go). Nil means no unlock windows.
 	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
+	// UnlockPIN returns a phone's saved PIN without asking the person, for
+	// an unlock in Full access (unlockwindow.go): the gateway reads it for
+	// that one unlock and forgets it. Nil means Full access does not unlock
+	// phones.
+	UnlockPIN func(ctx context.Context, deviceID string) (string, error)
 
 	// Automan's traffic capture (capture.go). TrafficPort is the proxy's
 	// port, default TrafficPort; TrafficSetupPort the port of its setup
@@ -207,10 +212,13 @@ type Gateway struct {
 	// windows are the open unlock windows by phone (unlockwindow.go);
 	// pinRefused the phones that did not accept the PIN one entered, until
 	// the person unlocks them, saves the PIN again or opens a window.
+	// fullOff are the phones Full access does not unlock until they are
+	// seen unlocked: an unlock without asking failed there, or found no PIN.
 	// windowEpoch counts the ends of windows, so a window the person
 	// confirms while it is ended does not open.
 	windows     map[string]*unlockWindow
 	pinRefused  map[string]bool
+	fullOff     map[string]bool
 	windowEpoch uint64
 	// groups and tags are the store's groups of phones and their tags
 	// (groups.go); groupsMu makes their changes take turns.
@@ -261,6 +269,7 @@ func New(o Options) (*Gateway, error) {
 		trafficRoute:     map[string]bool{},
 		windows:          map[string]*unlockWindow{},
 		pinRefused:       map[string]bool{},
+		fullOff:          map[string]bool{},
 	}
 	if g.policy == nil {
 		g.policy = policy.Default()
@@ -1069,9 +1078,10 @@ func (g *Gateway) setLockedLocked(d *device, locked bool) {
 	d.lockSeq++
 	if !locked {
 		// Whoever unlocked it, the unlock card no longer says the phone
-		// did not take the PIN, and the phone has been unlocked since it
-		// started (unlockwindow.go).
+		// did not take the PIN, Full access may unlock it again, and the
+		// phone has been unlocked since it started (unlockwindow.go).
 		delete(g.pinRefused, d.id)
+		delete(g.fullOff, d.id)
 		d.firstUnlock = false
 	}
 	if d.locked == locked {

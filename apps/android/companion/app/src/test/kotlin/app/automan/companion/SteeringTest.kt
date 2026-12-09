@@ -13,9 +13,14 @@ class SteeringTest {
 
     @Test
     fun oneBoxForANewTaskAMessageOrContinue() {
-        val m = Steering::mode
+        fun m(running: Boolean, continuable: Boolean, ready: Boolean, setUp: Boolean, need: String = "") =
+            Steering.mode(running, continuable, ready, setUp, need)
         // A running task takes messages, even while Automan is not ready.
         assertEquals(Steering.Mode.STEER, m(true, false, false, false))
+        // While it waits for the person, the box answers: an approval, a handoff; other requests leave it for messages.
+        assertEquals(Steering.Mode.DENY, m(true, false, true, true, "approval"))
+        assertEquals(Steering.Mode.DONE, m(true, false, true, true, "handoff"))
+        assertEquals(Steering.Mode.STEER, m(true, false, true, true, "unlock"))
         assertEquals(Steering.Mode.CONTINUE, m(false, true, true, true))
         assertEquals(Steering.Mode.NEW, m(false, false, true, true))
         // Going on or starting needs Automan ready and set up.
@@ -35,6 +40,12 @@ class SteeringTest {
             assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), busy = false, computer = false))
         }
         assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, busy = false, computer = false))
+        // An answer goes with words only, also while a computer holds the phone.
+        for (mode in listOf(Steering.Mode.DENY, Steering.Mode.DONE)) {
+            assertTrue(Steering.canSend(mode, "use the other chat", none, busy = false, computer = true))
+            assertFalse(Steering.canSend(mode, " ", Steering.Extra(screen = true), busy = false, computer = false))
+            assertFalse(Steering.canSend(mode, "use the other chat", none, busy = true, computer = false))
+        }
     }
 
     @Test
@@ -45,6 +56,10 @@ class SteeringTest {
         // Else Send shows unless the mic takes its place.
         assertTrue(Steering.showsSend(Steering.Mode.NEW, "", none, voice = false))
         assertFalse(Steering.showsSend(Steering.Mode.CONTINUE, "", none, voice = true))
+        // An answer: Stop alone, Send once there are words; never the mic.
+        assertFalse(Steering.showsSend(Steering.Mode.DENY, "", none, voice = false))
+        assertTrue(Steering.showsSend(Steering.Mode.DONE, "done, it's sent", none, voice = true))
+        assertFalse(Steering.showsMic(Steering.Mode.DENY, "", none, voice = true))
     }
 
     @Test

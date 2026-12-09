@@ -1,9 +1,10 @@
 import XCTest
 
 final class BoxTests: XCTestCase {
-    private func state(_ agent: String?, ready: Bool = true, computer: Bool = false) throws -> CoreState {
+    private func state(_ agent: String?, ready: Bool = true, computer: Bool = false, need: String? = nil) throws -> CoreState {
+        let needs = need.map { #"[{"id":"n","kind":"\#($0)","title":"t"}]"# } ?? "[]"
         let json = """
-        {"device":{"ready":\(ready)},"mode":"auto","needs":[]\(computer ? #","computer":{"stoppable":false}"# : "")\(agent.map { ",\"agent\":" + $0 } ?? "")}
+        {"device":{"ready":\(ready)},"mode":"auto","needs":\(needs)\(computer ? #","computer":{"stoppable":false}"# : "")\(agent.map { ",\"agent\":" + $0 } ?? "")}
         """
         return try JSONDecoder().decode(CoreState.self, from: Data(json.utf8))
     }
@@ -21,6 +22,9 @@ final class BoxTests: XCTestCase {
         XCTAssertEqual(mode(try state(done)), .start)
         XCTAssertEqual(mode(try state(running)), .send)
         XCTAssertEqual(mode(try state(running), setUp: false), .send)
+        // While a request waits, the box answers it.
+        XCTAssertEqual(mode(try state(running, need: "approval")), .deny)
+        XCTAssertEqual(mode(try state(running, need: "handoff")), .done)
         XCTAssertEqual(mode(try state(continuable)), .continue)
         XCTAssertEqual(mode(try state(continuable, computer: true)), .start)
         XCTAssertEqual(mode(try state(continuable), setUp: false), nil)
@@ -42,5 +46,8 @@ final class BoxTests: XCTestCase {
         XCTAssertFalse(BoxMode.send.canSend(text: "and copy it", pic, computer: false))
         // Continue needs words or pictures.
         XCTAssertFalse(BoxMode.continue.canSend(text: "", none, computer: false))
+        // An answer takes words; the task's pictures stay with the task.
+        XCTAssertFalse(BoxMode.deny.canSend(text: " ", none, computer: false))
+        XCTAssertTrue(BoxMode.done.canSend(text: "signed in", pic, computer: false))
     }
 }

@@ -40,7 +40,7 @@ A run started by a schedule is **unattended**; Run now is not (the person presse
 
   | Reason | Desktop | Android | What happens |
   | --- | --- | --- | --- |
-  | `locked` | The phone reports locked | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Automan never unlocks a phone, turns its screen on, or types a PIN for a schedule, not even while the person lets Automan unlock the phone without asking: the gateway does not use an unlock window for an unattended run (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before. |
+  | `locked` | The phone reports locked | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Automan never unlocks a phone, turns its screen on, or types a PIN to start a schedule, not even while the person lets Automan unlock the phone without asking. During a run the gateway does not use an unlock window for it (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before, unless the run is in Full access, which unlocks it with the saved PIN as for any task. |
   | `in_use` | The person took over | Screen on, unlocked, touched less than 60 s ago | Waits up to 15 minutes, looking again every minute, then skipped. |
   | `busy` | Another task or agent has the phone | Another task runs | Waits up to 15 minutes, then skipped. |
   | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Skipped at once. |

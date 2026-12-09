@@ -19,7 +19,6 @@
     <string name="phone_setup_service">在无障碍设置中开启 Automan</string>
     <string name="phone_setup_model_step">选择 AI 模型并添加 API 密钥</string>
     <string name="phone_setup_model_body">Automan 用你选择并付费的模型来思考：通过 Anthropic 的 API 使用 Claude，或通过兼容 OpenAI 的服务使用其他模型。</string>
-    <string name="phone_task_footer">Automan 会离开这个界面，到其他 App 里操作。你可以随时旁观、在它询问时回答，也可以随时停止它。</string>
     <string name="phone_setup">Automan 可以借助你选择的 AI 模型，自己在手机上完成简单的任务。</string>
     <string name="phone_setup_key">添加 API 密钥</string>
     <string name="phone_setup_model">选择模型</string>
@@ -31,8 +30,6 @@
     <string name="phone_start">开始</string>
     <string name="phone_task_limit">每个任务最多 %1$s</string>
     <string name="phone_task_working">Automan 正在处理</string>
-    <string name="phone_waiting_for">等你处理：%1$s</string>
-    <string name="phone_waiting_hint">请在屏幕底部的卡片上回答。</string>
     <string name="phone_stop">停止</string>
     <string name="phone_dismiss">关闭</string>
     <string name="phone_task_steps">步骤</string>
@@ -120,14 +117,18 @@
     <string name="phone_pill_dot">Automan：%1$s</string>
     <string name="phone_pill_expand">展开</string>
     <string name="phone_close">关闭</string>
-    <string name="phone_asks">Automan 想确认</string>
-    <string name="phone_rule">规则：%1$s</string>
-    <string name="phone_deadline">%1$d 秒内不回答就会拒绝</string>
+    <string name="phone_needs_approval">需要你批准</string>
+    <string name="phone_needs_ask">Automan 请你操作手机</string>
+    <string name="phone_denies_in">%1$s后自动拒绝</string>
+    <string name="phone_ends_in">%1$s后自动结束</string>
     <string name="phone_deny">拒绝</string>
+    <string name="phone_allow">允许</string>
+    <string name="phone_allow_more">更多允许方式</string>
+    <string name="phone_allow_once">只允许这一次</string>
     <string name="phone_allow_task">在此任务中允许</string>
-    <string name="phone_allow_once">允许</string>
-    <string name="phone_decline">拒绝</string>
-    <string name="phone_hand_back">完成</string>
+    <string name="phone_done">完成</string>
+    <string name="phone_deny_hint">告诉 Automan 换个做法…</string>
+    <string name="phone_reply_hint">回复 Automan…</string>
     <string name="phone_err_answer">无法发送你的回答，请再试一次。</string>
 
     <string name="phone_section_model">AI 模型</string>

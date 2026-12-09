@@ -31,13 +31,14 @@ func stillMirror(ta *testApp, id string, img image.Image) *mirror {
 	return m
 }
 
-// phoneBoxes are where the Phone screen draws the phone and its banner.
+// phoneBoxes are where the Phone screen draws the phone and the control's
+// chip in its header.
 type phoneBoxes struct {
 	fig, screen mg.Rect // the phone with its bezel, and its screen
-	text, hand  mg.Rect // the banner's words and its last button
+	text, hand  mg.Rect // the chip and its last button
 	keys        mg.Rect // the Home key under the phone
-	banner      bool
-	words       string // the banner's words
+	chip        bool
+	words       string // the chip's words
 }
 
 // findPhone finds the Phone screen's parts for the phone named name.
@@ -54,17 +55,17 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 	if b.keys, ok = tt.Find(locales.PhoneKeyHome()); !ok {
 		t.Fatalf("no Home key: %q", tt.Texts())
 	}
-	// The banner's last button, not the right panel's.
+	// The chip's last button, not the right panel's.
 	panel, _ := tt.Find(locales.NeedsAndTasksLabel())
 	for _, x := range tt.AccessAll() {
 		if (x.Name == locales.PhoneTakeOver() || x.Name == locales.PhoneHandBack() || x.Name == locales.NeedsDone()) && x.Bounds.X+x.Bounds.W <= panel.X {
-			b.hand, b.banner = x.Bounds, true
+			b.hand, b.chip = x.Bounds, true
 		}
 	}
 	words := []string{locales.ControlInControl(), locales.ControlNeedsYou(""), locales.DockWorking(""), locales.ControlAnswer("")}
 	for _, x := range tt.AccessAll() {
 		s, r := x.Name, x.Bounds
-		if r.X <= sidebarWidth || r.X+r.W > panel.X {
+		if r.X <= sidebarWidth || r.X+r.W > panel.X || r.W == 0 {
 			continue
 		}
 		for _, w := range words {
@@ -73,8 +74,8 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 			}
 		}
 	}
-	if b.banner && b.text.H == 0 {
-		t.Fatalf("a button without the banner's words: %q", tt.Texts())
+	if b.chip && b.text.H == 0 {
+		t.Fatalf("a button without the chip's words: %q", tt.Texts())
 	}
 	return b
 }
@@ -98,15 +99,14 @@ func nearPoint(p screen.Point, x, y int) bool {
 	return p.X >= x-1 && p.X <= x+1 && p.Y >= y-1 && p.Y <= y+1
 }
 
-// TestControlBannerAboveTheScreen: the "You're in control" and "Your turn"
-// banners sit above the phone, which shrinks to leave them room, and every
-// part of its screen takes a click: the top included, which the banner
-// used to cover (its top 7% in the window's default size, more in the
-// smallest), where apps put their back buttons and menus. In each of the
-// client's languages, in the default, smallest, a tall and a wide window,
-// and in the smallest made smaller still, as the helper reminder's test
-// draws its own.
-func TestControlBannerAboveTheScreen(t *testing.T) {
+// TestControlChipInTheHeader: who has the phone, with Take over, Done or
+// Hand back, is a chip in the header, so nothing is drawn above or over the
+// phone: it takes the stage's whole height, every part of its screen takes
+// a click, and it stays where it is as a touch turns a handoff into the
+// person's control. In each of the client's languages, in the default,
+// smallest, a tall and a wide window, and in the smallest made smaller
+// still.
+func TestControlChipInTheHeader(t *testing.T) {
 	for _, lang := range testLanguages() {
 		for _, sc := range []fakeapi.Scenario{fakeapi.Takeover, fakeapi.Handoff} {
 			for _, size := range [][2]int{{1280, 820}, {1040, 620}, {1100, 1300}, {1900, 820}} {
@@ -127,33 +127,33 @@ func TestControlBannerAboveTheScreen(t *testing.T) {
 					inLanguage(t, lang, tt)
 					tt.Frame()
 					b := findPhone(t, tt, "Pixel 9")
-					if !b.banner {
-						t.Fatalf("no banner: %q", tt.Texts())
-					}
-					checkBanner(t, b, w, h)
+					checkChip(t, b, w, h)
+					first := b.screen
 
 					// Clicks along the top of the screen and down its
 					// middle reach the phone where they land on its
 					// picture.
 					for _, fy := range []float32{0.01, 0.035, 0.065, 0.5, 0.97} {
 						for _, fx := range []float32{0.04, 0.5, 0.96} {
-							scr := b.screen
-							down, up := clickScreen(t, ta, tt, scr, fx, fy)
+							down, up := clickScreen(t, ta, tt, b.screen, fx, fy)
 							x, y := int(fx*float32(m.picW)), int(fy*float32(m.picH))
 							if !nearPoint(down, x, y) || down != up {
 								t.Errorf("a click at %.2f, %.2f of the screen touched %v to %v, want %d, %d", fx, fy, down, up, x, y)
 							}
 							// A handoff turns into the person's control at
-							// the first touch, with a banner of its own.
+							// the first touch; the phone stays put.
 							ta.sync()
 							tt.Frame()
 							b = findPhone(t, tt, "Pixel 9")
-							checkBanner(t, b, w, h)
+							checkChip(t, b, w, h)
+							if b.screen != first {
+								t.Errorf("the screen moved from %v to %v", first, b.screen)
+							}
 						}
 					}
 					if size == [2]int{1040, 620} {
 						tt.SetSize(900, 600)
-						checkBanner(t, findPhone(t, tt, "Pixel 9"), 900, 600)
+						checkChip(t, findPhone(t, tt, "Pixel 9"), 900, 600)
 					}
 				})
 			}
@@ -161,107 +161,52 @@ func TestControlBannerAboveTheScreen(t *testing.T) {
 	}
 }
 
-// checkBanner checks the banner is above the phone and the phone and its
-// keys fit the window: the banner's words and Hand back above the phone's
-// bezel, the keys under it, all within the middle's padding.
-func checkBanner(t *testing.T, b phoneBoxes, w, h float32) {
+// checkChip checks the chip is in the header, left of the right panel, and
+// the phone and its keys fit the stage under it.
+func checkChip(t *testing.T, b phoneBoxes, w, h float32) {
 	t.Helper()
 	const eps = 0.5
-	if !b.banner {
-		t.Fatal("no banner")
+	if !b.chip {
+		t.Fatal("no chip")
 	}
-	top := min(b.text.Y, b.hand.Y) - bannerPadY - 1 // the banner's padding and border
-	bottom := max(b.text.Y+b.text.H, b.hand.Y+b.hand.H) + bannerPadY + 1
-	if bottom+stageGap > b.fig.Y+eps {
-		t.Errorf("the banner (down to %.1f) reaches the phone (from %.1f)", bottom, b.fig.Y)
+	for _, r := range []mg.Rect{b.text, b.hand} {
+		if r.Y < 0 || r.Y+r.H > headerHeight+eps || r.X < sidebarWidth || r.X+r.W > w-rightPanelWidth+eps {
+			t.Errorf("the chip's %v is not in the header of a window %.0f wide", r, w)
+		}
+	}
+	if b.fig.Y < headerHeight+stagePad-eps || b.keys.Y+b.keys.H > h-stagePad+eps {
+		t.Errorf("the phone from %.1f and the keys down to %.1f overflow the stage of a window %.0f high", b.fig.Y, b.keys.Y+b.keys.H, h)
 	}
 	if b.screen.Y < b.fig.Y || b.screen.Y+b.screen.H > b.fig.Y+b.fig.H {
 		t.Errorf("the screen %v is not in the phone %v", b.screen, b.fig)
 	}
-	if top < headerHeight+stagePad-eps || b.keys.Y+b.keys.H > h-stagePad+eps {
-		t.Errorf("the banner from %.1f and the keys down to %.1f overflow the window's %.0f", top, b.keys.Y+b.keys.H, h)
-	}
 	if b.fig.Y+b.fig.H+stageGap > b.keys.Y+eps {
 		t.Errorf("the phone (down to %.1f) reaches the keys (from %.1f)", b.fig.Y+b.fig.H, b.keys.Y)
 	}
-	if b.hand.X+b.hand.W > w-rightPanelWidth-stagePad+eps {
-		t.Errorf("Hand back %v reaches into the right panel of a window %.0f wide", b.hand, w)
-	}
 }
 
-// TestControlBannerHeight: the banner is as tall as its words, which wrap
-// within it at any width, up to three lines; longer words end with an
-// ellipsis rather than push the phone down.
-func TestControlBannerHeight(t *testing.T) {
-	long := "open Settings, then Passwords, find the Dinely account and copy its one-time code into the sign-in page, then wait for the order to load"
-	for _, lang := range testLanguages() {
-		// A line of the banner's words in this language, in this system's
-		// fonts: where another font draws the language's script (Noto Sans
-		// CJK on Linux), its lines are taller than a line of Latin letters.
-		inLanguage(t, lang)
-		words := "Ag " + locales.ControlInControl()
-		lt := mg.NewTester(func(c *mg.Context) { mg.RichText(c, mg.Span{Text: words, Size: 14}) }, 2000, 100)
-		inLanguage(t, lang, lt)
-		lt.Frame()
-		line, ok := lt.Find(words)
-		if !ok || line.H == 0 {
-			t.Fatal("no line to measure")
-		}
-		for _, reason := range []string{"Sign in to Dinely, please", long} {
-			inLanguage(t, lang)
-			ta := newTestAppTimeout(t, fakeapi.Handoff, 10*time.Minute)
-			ta.waitFor(t, "the handoff", func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
-			for i := range ta.needs {
-				if ta.needs[i].Kind == gateway.NeedHandoff {
-					ta.needs[i].Title = reason
-				}
-			}
-			img, _ := fakeCheckout(t, 360, 800, 3, lang != "en")
-			stillMirror(ta, "pixel-9", img)
-			for w := 1040; w <= 1500; w += 9 {
-				tt := mg.NewTester(ta.view, w, 820)
-				inLanguage(t, lang, tt)
-				tt.Frame()
-				b := findPhone(t, tt, "Pixel 9")
-				checkBanner(t, b, float32(w), 820)
-				// The banner's height, from Hand back in its middle and
-				// the phone stageGap below it.
-				mid := b.hand.Y + b.hand.H/2
-				bh := 2 * (b.fig.Y - stageGap - mid)
-				top := mid - bh/2
-				if b.text.Y < top+bannerPadY+1-0.5 || b.text.Y+b.text.H > top+bh-bannerPadY-1+0.5 {
-					t.Errorf("%s, %d wide: the words %v spill out of the banner %.1f to %.1f", lang, w, b.text, top, top+bh)
-				}
-				if lines := b.text.H / line.H; lines > controlLines+0.5 {
-					t.Errorf("%s, %d wide: the words take %.1f lines", lang, w, lines)
-				}
-			}
-		}
-	}
-}
-
-// TestControlBannerWaitsForTheFinger: a touch on the mirror takes the
-// phone over, and the banner that says so replaces the agent's once the
-// finger lifts: the mirror stays where it is under the finger, and the
-// touch ends where it started.
-func TestControlBannerWaitsForTheFinger(t *testing.T) {
+// TestTouchTakesOverInPlace: a touch on the mirror takes the phone over;
+// the chip says so at once and the mirror stays under the finger, so the
+// touch ends where it started and the mirror keeps the keyboard. Hand back
+// gives the phone back.
+func TestTouchTakesOverInPlace(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
 	img, _ := fakeCheckout(t, 360, 800, 3, false)
-	m := stillMirror(ta, "pixel-9", img)
+	stillMirror(ta, "pixel-9", img)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
 	before := findPhone(t, tt, "Pixel 9")
-	if !before.banner || strings.HasPrefix(before.words, locales.ControlInControl()) {
-		t.Fatalf("no banner with Take over while the agent works: %q", tt.Texts())
+	if !before.chip || strings.HasPrefix(before.words, locales.ControlInControl()) {
+		t.Fatalf("no chip with Take over while the agent works: %q", tt.Texts())
 	}
 	x, y := before.screen.X+before.screen.W/2, before.screen.Y+before.screen.H*0.3
 	tt.Press(x, y)
 	ta.waitFor(t, "the takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
 	tt.Frame()
 	held := findPhone(t, tt, "Pixel 9")
-	if held.words != before.words || held.screen != before.screen {
-		t.Errorf("the finger is down, yet the banner says %q or the mirror moved from %v to %v", held.words, before.screen, held.screen)
+	if !strings.HasPrefix(held.words, locales.ControlInControl()) || held.screen != before.screen {
+		t.Errorf("the finger is down: the chip says %q, the mirror moved from %v to %v", held.words, before.screen, held.screen)
 	}
 	tt.Release(x, y)
 	var got []fakeapi.Input
@@ -270,40 +215,22 @@ func TestControlBannerWaitsForTheFinger(t *testing.T) {
 		t.Errorf("the touch moved: %+v", got)
 	}
 	tt.Frame()
-	after := findPhone(t, tt, "Pixel 9")
-	if !strings.HasPrefix(after.words, locales.ControlInControl()) {
-		t.Errorf("after the finger lifted the banner says %q", after.words)
-	}
-	checkBanner(t, after, 1280, 820)
-	// The mirror the click focused keeps the keyboard as the banner
-	// comes: what the person types goes to the phone.
 	if !tt.Focused(locales.MirrorScreenLabel("Pixel 9")) {
-		t.Error("the mirror lost the keyboard to the banner")
+		t.Error("the mirror lost the keyboard")
 	}
 	tt.Type("hi")
 	ta.waitFor(t, "the text", func() bool { got = ta.api.Inputs(); return len(got) >= 3 })
 	if got[2].Kind != "text" || got[2].Text != "hi" {
 		t.Errorf("typing sent %+v", got[2:])
 	}
-
-	// A wheel or touchpad gesture holds the banner too, until it ends; and
-	// Hand back, clicked twice, takes it away once the gesture is over.
-	for range 2 {
-		if err := tt.Click(locales.PhoneHandBack()); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
+	if err := tt.Click(locales.PhoneHandBack()); err != nil {
+		t.Fatal(err)
 	}
-	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
-	m.scrolling = true
 	tt.Frame()
-	if b := findPhone(t, tt, "Pixel 9"); !strings.HasPrefix(b.words, locales.ControlInControl()) {
-		t.Errorf("the banner changed during a scroll: %q", b.words)
-	}
-	m.scrolling = false
+	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	tt.Frame()
 	if b := findPhone(t, tt, "Pixel 9"); strings.HasPrefix(b.words, locales.ControlInControl()) || b.screen != before.screen {
-		t.Errorf("after the scroll: the banner says %q, the screen %v (was %v)", b.words, b.screen, before.screen)
+		t.Errorf("after the hand back: the chip says %q, the screen %v (was %v)", b.words, b.screen, before.screen)
 	}
 }
 
@@ -404,14 +331,14 @@ func fakePinPad(t *testing.T, w, h int, scale float32, zh bool) image.Image {
 	return tt.Image()
 }
 
-// TestControlBannerScreenshots draws the banner above the mirror and the
+// TestControlChipScreenshots draws the control's chip in the header and the
 // lock giving way under the pointer into $AUTOMAN_SCREENSHOTS, in light and
 // dark, in each of the client's languages: mirror-bar-<lang>-<theme>.png has
-// the Phone screen's middle in four states side by side (in control; a
-// handoff's "Your turn"; locked; locked with the pointer on the mirror), and
-// takeover-<theme>.png the whole window in control, in English. The mirrors
-// show pages drawn in the test.
-func TestControlBannerScreenshots(t *testing.T) {
+// the Phone screen's middle with its header in five states side by side (an
+// agent waiting for an answer; in control; a handoff; locked; locked with the
+// pointer on the mirror), and takeover-<theme>.png the whole window in
+// control, in English. The mirrors show pages drawn in the test.
+func TestControlChipScreenshots(t *testing.T) {
 	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
 	if dir == "" {
 		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
@@ -488,9 +415,8 @@ func TestControlBannerScreenshots(t *testing.T) {
 			if lang == "en" {
 				write("takeover-"+theme(dark)+".png", shots[1])
 			}
-			// The middle of the Phone screen, around the phone and its
-			// banner, below the header.
-			crop := image.Rect(340*scale, 58*scale, 840*scale, 820*scale)
+			// The middle of the Phone screen, with its header.
+			crop := image.Rect(sidebarWidth*scale, 0, (1280-rightPanelWidth)*scale, 820*scale)
 			gap := 24 * scale
 			out := image.NewRGBA(image.Rect(0, 0, len(shots)*crop.Dx()+(len(shots)-1)*gap, crop.Dy()))
 			bg := lightPalette.bg

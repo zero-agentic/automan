@@ -5,6 +5,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
+	"slices"
 	"strings"
 
 	"github.com/zero-agentic/automan/internal/driver"
@@ -30,6 +31,61 @@ import (
 //     history keeps it covered.
 //   - Recordings are not covered: they stay on this computer, are never
 //     sent to agents, and show the screen as it was.
+//
+// An agent in Full access gets the codes as they are (2026-12-09): its
+// screens and events show them (withCodes, from screen.Element.Unmasked and
+// screen.Event.Unmasked), and its screenshots are not covered over them.
+// Everything else still gets the masked read: history, approvals, refs,
+// the agent's baseline, and the transcript of Automan's own agent (Kept).
+
+// withCodes returns s with the one-time codes Automan masked in its
+// elements and events shown, as an agent in Full access reads it: a copy
+// when anything was masked, else s.
+func withCodes(s *screen.Screen) *screen.Screen {
+	if s == nil {
+		return nil
+	}
+	var els []screen.Element
+	for i, e := range s.Elements {
+		if !e.Masked || e.Unmasked == "" {
+			continue
+		}
+		if els == nil {
+			els = slices.Clone(s.Elements)
+		}
+		els[i].Label, els[i].Masked, els[i].Unmasked = e.Unmasked, false, ""
+	}
+	var evs []screen.Event
+	for i, ev := range s.Events {
+		if ev.Unmasked == "" {
+			continue
+		}
+		if evs == nil {
+			evs = slices.Clone(s.Events)
+		}
+		evs[i].Text, evs[i].Unmasked = ev.Unmasked, ""
+	}
+	if els == nil && evs == nil {
+		return s
+	}
+	cp := *s
+	if els != nil {
+		cp.Elements = els
+	}
+	if evs != nil {
+		cp.Events = evs
+	}
+	return &cp
+}
+
+// forAgent returns s as the lease's agent reads it: with its one-time codes
+// in Full access (withCodes), else as it is.
+func (g *Gateway) forAgent(l *lease, s *screen.Screen) *screen.Screen {
+	if s == nil || !g.fullAccess(l) {
+		return s
+	}
+	return withCodes(s)
+}
 
 // codeFill is the color of the boxes over codes.
 var codeFill = color.RGBA{0x8E, 0x8E, 0x93, 0xFF}

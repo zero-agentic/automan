@@ -26,8 +26,9 @@ import java.util.concurrent.TimeUnit
  * person asks Automan for a task, follows it and stops it, as in desktop
  * Automan's Ask Automan (apps/desktop/ui/ask.go), and finds the tasks that ended under
  * Activity (PastTasks), and schedules tasks (SchedulesActivity). Approvals and handoffs are answered on the card
- * over other apps (Overlays); the model, its key and a task's limits are
- * in SettingsActivity.
+ * over other apps (Overlays), and here on the same card above the box
+ * (NeedCard), whose words answer it too; the model, its key and a task's
+ * limits are in SettingsActivity.
  *
  * The agent cannot use this screen: the gateway refuses every action
  * while it is in front and hides what it shows (policy.IsAutomanScreen),
@@ -73,8 +74,7 @@ class TaskActivity : Activity() {
     private lateinit var runCard: View
     private lateinit var runTask: TextView
     private lateinit var runUsage: TextView
-    private lateinit var runWaiting: TextView
-    private lateinit var runHint: TextView
+    private lateinit var needCard: NeedCard // the request the task waits for, above the box
     private lateinit var endCard: EndCard
     // The message box pinned to the bottom: a new task, a message to the
     // running task (steer), or going on with the one that ended (continue).
@@ -87,7 +87,6 @@ class TaskActivity : Activity() {
     private var visible = false // between onStart and onStop
     private var hidden: CountDownLatch? = null // counted down once the screen went to the back (leaveFirst)
     private lateinit var suggestions: Suggestions
-    private lateinit var readyNote: TextView
     private var usedToday: String? = null // what the model used today (ModelUsage.today), as last read
     private lateinit var stepsHeading: TextView
     private lateinit var steps: StepList
@@ -131,8 +130,6 @@ class TaskActivity : Activity() {
         suggestions = Suggestions(this, look) { i, keep -> decideNote(i, keep) }
         endCard.view.addView(suggestions.view, look.matchWrap())
         col.addView(endCard.view, look.below(12))
-        readyNote = look.note(getString(R.string.phone_task_footer))
-        col.addView(readyNote, look.matchWrap())
         stepsHeading = look.section(getString(R.string.phone_task_steps))
         col.addView(stepsHeading, look.matchWrap())
         steps = StepList(this, look)
@@ -153,6 +150,8 @@ class TaskActivity : Activity() {
             override fun editQueued() = takeBack("clear_queue")
         })
         composer.restore(savedInstanceState, lastNonConfigurationInstance)
+        needCard = NeedCard(this, look) { n, d -> decide(n.optString("id"), d, "") { why -> if (why != null) needCard.error(why) } }
+        composer.top(needCard.view)
         look.setScreen(col, composer.view)
     }
 
@@ -232,7 +231,7 @@ class TaskActivity : Activity() {
             // computer, and this screen says only that.
             for (v in listOf(
                 updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, endCard.view,
-                readyNote, stepsHeading, steps.group, historyHeading, historyGroup,
+                stepsHeading, steps.group, historyHeading, historyGroup,
             )) v.shown(false)
             composer.show(Composer.State())
             return
@@ -251,6 +250,7 @@ class TaskActivity : Activity() {
         if (startingCore) main.postDelayed(rerender, CORE_GRACE_MS - (now - notReadySince))
         val agent = st?.optJSONObject("agent")
         val running = agent?.optBoolean("running") == true
+        val need = if (running) st?.optJSONArray("needs")?.optJSONObject(0) else null
         val setUp = hasKey && settings.model().isNotEmpty()
 
         val u = update
@@ -295,9 +295,6 @@ class TaskActivity : Activity() {
         if (agent != null && running) {
             runTask.say(agent.optString("task"))
             runUsage.say(Words.usage(resources, agent))
-            val need = st?.optJSONArray("needs")?.optJSONObject(0)
-            runWaiting.say(need?.let { getString(R.string.phone_waiting_for, Words.shown(it, "title")) })
-            runHint.shown(need != null)
         }
 
         endCard.view.shown(agent != null && !running)
@@ -305,11 +302,11 @@ class TaskActivity : Activity() {
             endCard.show(agent)
             suggestions.show(agent)
         }
-        readyNote.shown(ready && setUp && agent == null)
 
         // The box: while a task runs, its messages; once it ended and can go
         // on, Continue; else, once Automan is set up, a new task.
-        mode = Steering.mode(running, Steering.continuable(agent), ready, setUp)
+        mode = Steering.mode(running, Steering.continuable(agent), ready, setUp, need?.optString("kind").orEmpty())
+        needCard.show(need)
         composer.show(boxState(agent))
         // What Stop gave back comes into the box.
         if (mode != Steering.Mode.NONE && Steering.returned(agent)) takeBack("take_returned")
@@ -358,6 +355,7 @@ class TaskActivity : Activity() {
             stopping = stopping,
             computer = computer,
             modelEnabled = mode == Steering.Mode.STEER || !sending,
+            need = state?.optJSONArray("needs")?.optJSONObject(0)?.optString("id").orEmpty(),
         )
     }
 
@@ -380,7 +378,35 @@ class TaskActivity : Activity() {
             Steering.Mode.NEW -> startTask(d, x)
             Steering.Mode.STEER -> sendSteer(d, x, whenDone)
             Steering.Mode.CONTINUE -> continueTask(d, x)
+            Steering.Mode.DENY -> answer(d, "deny")
+            Steering.Mode.DONE -> answer(d, "allow_once")
             Steering.Mode.NONE -> {}
+        }
+    }
+
+    // A request's answer.
+
+    /** Answers the request the box answers with its words: the reason of a Deny, the note of Done. */
+    private fun answer(d: Composer.Draft, decision: String) {
+        val need = state?.optJSONArray("needs")?.optJSONObject(0)?.optString("id").orEmpty()
+        if (need.isEmpty()) return
+        sending = true
+        composer.error("")
+        render()
+        decide(need, decision, composer.text.trim()) { why ->
+            sending = false
+            if (why == null) composer.clear(d) else composer.error(why)
+            render()
+        }
+    }
+
+    /** Sends the core the person's answer to a request; done gets why it did not go, or null, on the main thread. */
+    private fun decide(need: String, decision: String, note: String, done: (String?) -> Unit) {
+        val req = CoreClient.cmd("decide", "need" to need, "decision" to decision)
+        if (note.isNotEmpty()) req.put("note", note)
+        CoreClient.send(req) { err ->
+            if (err != null) Log.w(TAG, "could not answer", err)
+            main.post { done(err?.let { getString(R.string.phone_err_answer) }) }
         }
     }
 
@@ -1015,11 +1041,9 @@ class TaskActivity : Activity() {
         )
         runTask = look.text("", Look.BODY, look.ink).apply { setPadding(0, look.dp(8), 0, 0) }
         runUsage = look.text("", Look.SMALL, look.ink2).apply { setPadding(0, look.dp(4), 0, 0) }
-        runWaiting = look.text("", Look.BODY, look.amber, 600).apply { setPadding(0, look.dp(10), 0, 0) }
-        runHint = look.text(getString(R.string.phone_waiting_hint), Look.SMALL, look.ink3).apply { setPadding(0, look.dp(2), 0, 0) }
         val c = look.card(look.accentTint)
         c.addView(top, look.matchWrap())
-        for (v in listOf(runTask, runUsage, runWaiting, runHint)) c.addView(v, look.matchWrap())
+        for (v in listOf(runTask, runUsage)) c.addView(v, look.matchWrap())
         runCard = c
         return c
     }

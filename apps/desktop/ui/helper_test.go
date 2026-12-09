@@ -693,10 +693,11 @@ func TestLayoutReminder(t *testing.T) {
 	}
 }
 
-// TestIPhoneHelperReminderGivesWay: while the person is in control, the
-// banner takes the reminder's place above the phone; once they hand the
-// phone back, the reminder is back. Neither covers the phone.
-func TestIPhoneHelperReminderGivesWay(t *testing.T) {
+// TestIPhoneHelperReminderWithControl: the reminder above the phone and
+// the control's chip in the header show together: before, while the person
+// is in control, and after they hand the phone back. Neither covers the
+// phone.
+func TestIPhoneHelperReminderWithControl(t *testing.T) {
 	exp := helperDate()
 	clockAt(t, exp.Add(-20*time.Hour))
 	ta, id, _ := helperApp(t)
@@ -704,37 +705,26 @@ func TestIPhoneHelperReminderGivesWay(t *testing.T) {
 	ta.sync()
 	d := ta.iphoneView(t)
 	form := reminderForms(d.Info.Name, exp)[0]
-	soon := form.words
 	img := image.NewRGBA(image.Rect(0, 0, 1170, 2532))
 	stillMirror(ta, id, img)
 	ta.selectPhone(id)
 	const w, h = 1280, 820
 	tt := mg.NewTester(ta.view, w, h)
 	tt.Frame()
-	reminderShows := func(what string) {
-		t.Helper()
-		if findPhone(t, tt, d.Info.Name).banner {
-			t.Fatalf("%s: the banner shows with the reminder: %q", what, tt.Texts())
-		}
-		reminderFits(t, tt, what, w, h, d, form)
-	}
-	reminderShows("before")
+	reminderFits(t, tt, "before", w, h, d, form)
 
 	ta.takeOver(id)
 	ta.waitFor(t, "the person in control", func() bool { return ta.iphoneView(t).Status == gateway.DeviceInControl })
 	tt.Frame()
 	tt.Frame()
-	b := findPhone(t, tt, d.Info.Name)
-	if hasText(tt, soon) {
-		t.Fatalf("the reminder shows with the banner: %q", tt.Texts())
-	}
-	checkBanner(t, b, w, h)
+	reminderFits(t, tt, "in control", w, h, d, form)
+	checkChip(t, findPhone(t, tt, d.Info.Name), w, h)
 
 	ta.handBack(id)
 	ta.waitFor(t, "the phone handed back", func() bool { return ta.iphoneView(t).Status != gateway.DeviceInControl })
 	tt.Frame()
 	tt.Frame()
-	reminderShows("after Hand back")
+	reminderFits(t, tt, "after Hand back", w, h, d, form)
 }
 
 // TestIPhoneHelperRanOut: once the helper's signature ran out, the iPhone

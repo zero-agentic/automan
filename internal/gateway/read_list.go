@@ -150,6 +150,8 @@ type readState struct {
 	raw      []viewportLine // the same with them
 	full     []viewportLine // every line of the last screen, for fixed controls
 	pinned   []viewportLine
+	// codes: the agent reads one-time codes as they are (Full access).
+	codes bool
 }
 
 func (g *Gateway) readList(ctx context.Context, l *lease, req ReadListRequest) *Result {
@@ -160,7 +162,7 @@ func (g *Gateway) readList(ctx context.Context, l *lease, req ReadListRequest) *
 	if res := g.gate(l, "", true); res != nil {
 		return res
 	}
-	st := &readState{req: req, view: &ScanView{}}
+	st := &readState{req: req, view: &ScanView{}, codes: g.fullAccess(l)}
 	var cursor *readCursor
 	if req.Continuation != "" {
 		c, res := g.takeCursor(l, req)
@@ -672,7 +674,7 @@ func (st *readState) take(s *screen.Screen, first bool) bool {
 		// screen of its own.
 		page--
 	}
-	if !appendScanLines(view, page, fresh, req.Direction, scanMasker(s)) {
+	if !appendScanLines(view, page, fresh, req.Direction, scanMasker(s), st.codes) {
 		view.Truncated = true
 		view.Stop = "output_limit"
 		if view.Lines == 0 {
@@ -1089,8 +1091,9 @@ func scanMasker(s *screen.Screen) func(viewportLine) string {
 
 // appendScanLines adds the lines of a new screen to view's section for the
 // page. mask, when not nil, makes the form of each line the transcript
-// keeps (view.keptSections, which mirrors Sections).
-func appendScanLines(view *ScanView, page int, lines []viewportLine, direction string, mask func(viewportLine) string) bool {
+// keeps (view.keptSections, which mirrors Sections), which keeps one-time
+// codes masked; codes shows them in Sections (Full access).
+func appendScanLines(view *ScanView, page int, lines []viewportLine, direction string, mask func(viewportLine) string, codes bool) bool {
 	if len(lines) == 0 {
 		return true
 	}
@@ -1106,6 +1109,9 @@ func appendScanLines(view *ScanView, page int, lines []viewportLine, direction s
 		keptText := text
 		if mask != nil {
 			keptText = strings.TrimSpace(mask(line))
+		}
+		if codes && line.code != "" {
+			text = line.code
 		}
 		text, clipped := truncateRunesMarked(text, 1000)
 		keptText, _ = truncateRunesMarked(keptText, 1000)

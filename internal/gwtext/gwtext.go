@@ -616,6 +616,16 @@ func stepText(s string) string {
 		return locales.GwStepUnlockWindowRestarted()
 	case "Unlocking without asking failed. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowFailed()
+	case "Unlocked (Full access)":
+		return locales.GwStepUnlockedFull()
+	case "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the phone is unlocked":
+		return locales.GwStepUnlockFullWrongPIN()
+	case "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try again until the phone is unlocked":
+		return locales.GwStepUnlockFullNoPad()
+	case "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours":
+		return locales.GwStepUnlockFullRestarted()
+	case "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked":
+		return locales.GwStepUnlockFullFailed()
 	case "You took over":
 		return locales.GwStepYouTookOver()
 	case "You stopped the task":

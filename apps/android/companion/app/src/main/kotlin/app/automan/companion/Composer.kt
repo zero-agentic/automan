@@ -45,11 +45,18 @@ import android.widget.TextView
  * now) beside it once the box holds something; a long press on Send offers
  * Send now and Send when done.
  *
+ * While the running task waits for the person, the box answers the
+ * request shown above it (NeedCard), as desktop's box does: its words deny
+ * an approval as the reason (Steering.Mode.DENY), or answer a handoff with
+ * Done as the note (DONE); the toolbar then holds only Stop, and Send once
+ * there are words.
+ *
  * It keeps two drafts, a new task's and the task's (its messages and
  * Continue share one, so that a message the task ended under stays for
  * Continue), and shows the one its mode is for. Once the box is a new
  * task's again, what was left for the task moves to the new task's draft.
- * A new task's permission mode belongs to its draft.
+ * A new task's permission mode belongs to its draft. An answer has a draft
+ * of its own, emptied for each request.
  */
 class Composer(private val activity: Activity, private val look: Look, request: Int, private val host: Host) {
 
@@ -82,6 +89,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val stopping: Boolean = false, // a stop on its way
         val computer: Boolean = false, // Automan on a computer uses the phone
         val modelEnabled: Boolean = true,
+        val need: String = "", // the request the box answers (DENY, DONE)
     )
 
     /** A draft: the words and what goes with them. */
@@ -96,6 +104,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     private var state = State()
     private val newDraft = Draft()
     private val taskDraft = Draft()
+    private val answerDraft = Draft()
+    private var answering = "" // the request answerDraft is for
     private var shown: Draft? = null
     private val voice = QuickAccess.voiceAvailable(activity)
 
@@ -301,6 +311,9 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         setOnClickListener { host.stop() }
     }
 
+    private val divider = View(activity).apply { setBackgroundColor(look.line) }
+    private val middleFrame = FrameLayout(activity) // the model chip and the meter
+
     private val box = LinearLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         // The frame's focus ring takes RING on each side (frame).
@@ -318,7 +331,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             addView(reason, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)))
             addView(modeButton, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)))
             addView(
-                View(activity).apply { setBackgroundColor(look.line) },
+                divider,
                 LinearLayout.LayoutParams(look.dp(1), look.dp(16)).apply {
                     marginStart = look.dp(6 - (TOOL_W - 28) / 2)
                     marginEnd = look.dp(6)
@@ -331,12 +344,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
                 addView(chip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(TOUCH), 1f))
                 addView(meter, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, look.dp(TOUCH)))
             }
-            addView(
-                FrameLayout(activity).apply {
-                    addView(middle, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
-                },
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
-            )
+            middleFrame.addView(middle, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL))
+            addView(middleFrame, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             addView(mic, LinearLayout.LayoutParams(look.dp(TOOL_W), look.dp(TOUCH)).apply { marginEnd = -look.dp((TOOL_W - 28) / 2) })
             addView(stop, LinearLayout.LayoutParams(look.dp(40), look.dp(TOUCH)))
             addView(send, LinearLayout.LayoutParams(look.dp(40), look.dp(TOUCH)).apply { marginEnd = -look.dp(4) })
@@ -369,6 +378,11 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         view.shown(false)
     }
 
+    /** Puts v at the top of the dock, above what waits and the box. */
+    fun top(v: View) {
+        view.addView(v, 0, look.matchWrap().apply { setMargins(look.dp(RING), 0, look.dp(RING), look.dp(6)) })
+    }
+
     /** The draft the box shows, for the screen to clear once what it sent went. */
     val draft: Draft? get() = shown
 
@@ -379,12 +393,22 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         state = s
         view.shown(s.mode != Steering.Mode.NONE)
         if (s.mode == Steering.Mode.NONE) return
+        val answers = s.mode.answers
         val forTask = s.mode != Steering.Mode.NEW
-        val d = if (forTask) taskDraft else newDraft
+        if (answers && s.need != answering) {
+            answering = s.need
+            answerDraft.text = ""
+            if (shown === answerDraft) shown = null
+        }
+        val d = when {
+            answers -> answerDraft
+            forTask -> taskDraft
+            else -> newDraft
+        }
         if (d !== shown) {
             keep()
             shown = d
-            if (!forTask && !taskDraft.empty) {
+            if (s.mode == Steering.Mode.NEW && !taskDraft.empty) {
                 newDraft.text = Steering.joined(newDraft.text, taskDraft.text)
                 newDraft.extra = newDraft.extra.and(taskDraft.extra)
                 taskDraft.text = ""
@@ -399,6 +423,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             when (s.mode) {
                 Steering.Mode.STEER -> R.string.phone_steer_hint
                 Steering.Mode.CONTINUE -> R.string.phone_continue_hint
+                Steering.Mode.DENY -> R.string.phone_deny_hint
+                Steering.Mode.DONE -> R.string.phone_reply_hint
                 else -> R.string.phone_task_hint
             },
         )
@@ -406,10 +432,15 @@ class Composer(private val activity: Activity, private val look: Look, request: 
             when (s.mode) {
                 Steering.Mode.STEER -> R.string.phone_send_now
                 Steering.Mode.CONTINUE -> R.string.phone_continue
+                Steering.Mode.DENY -> R.string.phone_deny
+                Steering.Mode.DONE -> R.string.phone_done
                 else -> R.string.phone_start
             },
         )
         send.tooltipText = send.contentDescription
+        // An answer goes with words alone.
+        for (v in listOf(clip, reason, modeButton, divider)) v.shown(!answers)
+        middleFrame.visibility = if (answers) View.INVISIBLE else View.VISIBLE
 
         showQueued(s)
         strip.shown(s.mode == Steering.Mode.CONTINUE)
@@ -525,8 +556,8 @@ class Composer(private val activity: Activity, private val look: Look, request: 
     private fun update() {
         val s = state
         val x = attach.extra
-        mic.shown(Steering.showsMic(input.text, x, voice))
-        stop.shown(s.mode == Steering.Mode.STEER)
+        mic.shown(Steering.showsMic(s.mode, input.text, x, voice))
+        stop.shown(s.mode == Steering.Mode.STEER || s.mode.answers)
         look.enable(stop, !s.stopping)
         val sends = Steering.showsSend(s.mode, input.text, x, voice)
         send.shown(sends)

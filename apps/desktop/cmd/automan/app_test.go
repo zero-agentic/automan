@@ -333,6 +333,25 @@ func TestUnlockWindowPIN(t *testing.T) {
 	}
 }
 
+// An unlock in Full access reads the PIN without a prompt, and only with the
+// setting on and a PIN saved.
+func TestFullAccessPIN(t *testing.T) {
+	ctx := context.Background()
+	store := &secret.Memory{Confirm: func(string) error { t.Fatal("a prompt"); return nil }}
+	p := pinSource{store: store}
+	store.Save(secret.PINAccount("pixel"), "4711")
+	if _, err := p.fullAccessPIN(ctx, "pixel"); !errors.Is(err, errUnlockOff) {
+		t.Fatalf("with the setting off: %v", err)
+	}
+	p.on.Store(true)
+	if pin, err := p.fullAccessPIN(ctx, "pixel"); err != nil || pin != "4711" {
+		t.Fatalf("PIN %q, %v", pin, err)
+	}
+	if _, err := p.fullAccessPIN(ctx, "ipad"); !errors.Is(err, secret.ErrNotFound) {
+		t.Fatalf("no saved PIN: %v", err)
+	}
+}
+
 // Turning Settings › Unlock from this computer off ends unlock without
 // asking on every phone.
 func TestUnlockOffEndsUnlockWindows(t *testing.T) {

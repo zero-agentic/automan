@@ -54,7 +54,8 @@ func (e *Engine) MaskScreen(s *screen.Screen) int {
 }
 
 // MaskElements masks the one-time codes in the labels of elements on one
-// screen, whatever the setting, and marks the elements it changed Masked.
+// screen, whatever the setting, and marks the elements it changed Masked,
+// with the label as it was in Unmasked.
 // It returns els itself when nothing changed, else a copy, and how many
 // elements it masked.
 func MaskElements(els []screen.Element) ([]screen.Element, int) {
@@ -63,6 +64,9 @@ func MaskElements(els []screen.Element) ([]screen.Element, int) {
 	set := func(i int, label string) {
 		if out == nil {
 			out = append([]screen.Element(nil), els...)
+		}
+		if !out[i].Masked {
+			out[i].Unmasked = els[i].Label
 		}
 		out[i].Label, out[i].Masked = label, true
 		n++

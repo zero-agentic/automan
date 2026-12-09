@@ -319,10 +319,18 @@ func (c *Core) State() State {
 		st.Task = &TaskState{ID: task.ID, Title: task.Title, State: string(task.State), Steps: stepsOf(*task)}
 	}
 	st.Needs = []Need{}
+	var titles []string
+	if task != nil {
+		titles = append(titles, task.Title)
+	}
+	if st.Agent != nil {
+		titles = append(titles, st.Agent.Task)
+	}
 	for _, n := range c.G.Needs() {
 		if ok && n.DeviceID != d.Info.ID {
 			continue
 		}
+		n.Detail = phoneDetail(n, titles)
 		need := Need{ID: n.ID, Kind: string(n.Kind), Title: n.Title, Detail: n.Detail, App: n.App, Rule: n.Rule,
 			AllowTask: n.AllowTask}
 		need.TitleShown, need.DetailShown, need.RuleShown = needShown(n)
@@ -333,6 +341,22 @@ func (c *Core) State() State {
 	}
 	st.Notices = c.pendingNotices()
 	return st
+}
+
+// phoneDetail is a request's detail without what the phone's screens show
+// already: the agent, Automan itself, and the task's words.
+func phoneDetail(n gateway.NeedView, titles []string) string {
+	d := n.Detail
+	if n.Agent != "" {
+		if d == n.Agent {
+			return ""
+		}
+		d = strings.TrimPrefix(d, n.Agent+" · ")
+	}
+	if slices.Contains(titles, d) {
+		return ""
+	}
+	return d
 }
 
 func (c *Core) agentState(s operator.Status) *AgentState {
