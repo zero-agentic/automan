@@ -1,7 +1,6 @@
 #!/bin/sh
 # Summarizes what Automan's telemetry Worker has stored, from its D1
-# database, with the global wrangler (through the 1Password plugin when
-# `op` is there; WRANGLER overrides the command).
+# database, with cf (README.md).
 #
 #   worker/report.sh [--local] [days]     installs, versions, systems, top counters, crashes
 #   worker/report.sh [--local] crashes    the latest crash reports, one line each
@@ -9,27 +8,24 @@
 #   worker/report.sh [--local] sql "<SQL>"
 set -eu
 cd "$(dirname "$0")"
-if [ -z "${WRANGLER:-}" ]; then
-	if command -v op >/dev/null 2>&1; then
-		WRANGLER="op plugin run -- wrangler"
-	else
-		WRANGLER=wrangler
-	fi
-fi
-where=--remote
+db=$(sed -n 's/.*id: "\([0-9a-f-]*\)".*/\1/p' cloudflare.config.ts | head -1)
+where=
 if [ "${1:-}" = "--local" ]; then
 	where=--local
 	shift
 fi
 
-# show prints wrangler's JSON results as a table, or one field a line with
+# show prints cf d1 raw's JSON results as a table, or one field a line with
 # "record" (for a crash's stack).
 show() {
 	node -e '
 let s = "";
 process.stdin.on("data", (d) => (s += d)).on("end", () => {
   let rows;
-  try { rows = JSON.parse(s)[0].results; } catch { process.stdout.write(s); return; }
+  try {
+    const { columns, rows: raw } = JSON.parse(s)[0].results;
+    rows = raw.map((r) => Object.fromEntries(columns.map((c, i) => [c, r[i]])));
+  } catch { process.stdout.write(s); return; }
   if (!rows.length) return console.log("(none)");
   const cols = Object.keys(rows[0]);
   if (process.argv[1] === "record") {
@@ -45,7 +41,7 @@ process.stdin.on("data", (d) => (s += d)).on("end", () => {
 
 q() { # q <title> <sql> [record]
 	printf '\n== %s\n' "$1"
-	$WRANGLER d1 execute automan-telemetry "$where" --json --command "$2" 2>/dev/null | show "${3:-table}"
+	cf d1 raw "$db" $where --sql "$2" 2>/dev/null | show "${3:-table}"
 }
 
 case "${1:-}" in

@@ -2,8 +2,16 @@
   "name": "automan-telemetry",
   "private": true,
   "type": "module",
-  "description": "Automan's telemetry backend, a Cloudflare Worker. No dependencies: deploy with the global wrangler.",
+  "description": "Automan's telemetry backend, a Cloudflare Worker, deployed with cf.",
   "scripts": {
     "test": "node --test"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.1",
+    "cf": "^1.0.0",
+    "vite": "^8.4.2"
+  },
+  "allowScripts": {
+    "workerd@1.20261207.1": true
   }
 }

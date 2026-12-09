@@ -8,27 +8,27 @@ A Cloudflare Worker that takes the usage reports and crash reports Automan sends
 - A cron at 03:23 UTC deletes usage reports older than 400 days and crash reports older than 180.
 - No IP address, request header or Workers Logs are kept.
 
-Not deployed for Automan yet. The `database_id` in [wrangler.jsonc](wrangler.jsonc) is the D1 database Pinky used in the RSS3 account: in Automan's Cloudflare account, `wrangler d1 create automan-telemetry` and put its id there, deploy, then set `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go) to the Worker's address, which is empty until then.
+Deployed with [`cf`](https://developers.cloudflare.com/cf/) in Automan's Cloudflare account ([cloudflare.config.ts](cloudflare.config.ts) names it) as `automan-telemetry` at https://automan-telemetry.telanflow.workers.dev, with the D1 database `automan-telemetry` (APAC). The app's address is `telemetry.Endpoint` in [internal/telemetry/telemetry.go](../internal/telemetry/telemetry.go).
 
-It has no dependencies. Use the global `wrangler` (not `npx`), from this folder:
+`cf` builds it with the Cloudflare Vite plugin ([vite.config.ts](vite.config.ts)). Install the tools once (`npm install`; `cf auth login` before the first remote command), then, from this folder:
 
 ```sh
 node --test                                        # the validator's tests
-wrangler d1 migrations apply automan-telemetry --local
-wrangler dev                                       # http://127.0.0.1:8787, with a local database
+cf d1 migrations apply <database id> --local
+cf dev -- --port 8787 --host 127.0.0.1            # with a local database
 ./smoke.sh                                         # what it takes and refuses (test reports only)
 AUTOMAN_TELEMETRY_TEST_URL=http://127.0.0.1:8787 go test -run TestAgainstTheWorker ../internal/telemetry   # real reports from the Go client
 ```
 
-Deploying:
+The database id is the one in cloudflare.config.ts. Deploying:
 
 ```sh
-wrangler d1 migrations apply automan-telemetry --remote   # new files in migrations/ first
-wrangler deploy
-./smoke.sh https://<the Worker's address>
+cf d1 migrations apply <database id>   # new files in migrations/ first
+cf deploy
+./smoke.sh https://automan-telemetry.telanflow.workers.dev
 ```
 
-Reading what came in (`--local` reads the local database; `WRANGLER=…` picks the command, which is `op plugin run -- wrangler` when `op` is installed):
+Reading what came in (`--local` reads the local database):
 
 ```sh
 ./report.sh            # the last 7 days: installs, versions, systems, counters, crashes
