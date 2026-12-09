@@ -1,6 +1,7 @@
 <p align="center"><img src="assets/icon/automan-macos-1024.png" width="112" alt=""></p>
 <h1 align="center">Automan</h1>
 <p align="center"><b>让 AI 智能体操作你的 iPhone 和 Android 手机。你看着、批准、随时接管。</b></p>
+<p align="center"><a href="https://github.com/zero-agentic/automan/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zero-agentic/automan?style=flat-square&color=orange" alt="License"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/github/v/release/zero-agentic/automan?style=flat-square&color=orange" alt="Release"></a> <a href="https://github.com/zero-agentic/automan/releases"><img src="https://img.shields.io/github/downloads/zero-agentic/automan/total?style=flat-square&color=brightgreen" alt="Downloads"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform: macOS, Windows, Linux"></a></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">下载</a> · <a href="#开始使用">开始使用</a> · <a href="#常见问题">常见问题</a></p>
 <p align="center"><a href="README.md">English</a> · 简体中文 · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
 <p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="「交给 Automan」在一个点单 App 里付咖啡订单，Automan 扣住“Pay $8.50”，等你点「允许」后才下单"><br><sub>Android 模拟器，店是编的。付款等你点「允许」。</sub></p>
