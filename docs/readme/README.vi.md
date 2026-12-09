@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">Tải xuống</a> · <a href="#bắt-đầu">Bắt đầu</a> · <a href="#câu-hỏi-thường-gặp">Câu hỏi thường gặp</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.tr.md">Türkçe</a> · Tiếng Việt</p>
 <p align="center"><sub>README này là bản dịch của cộng đồng. Nội dung mới nhất xem ở bản tiếng Anh <a href="../../README.md">README.md</a>.</sub></p>
-<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Một agent đặt lại bữa trưa trong một ứng dụng đồ ăn; Automan giữ lần chạm Place order cho đến khi Allow được nhấp, rồi đơn hàng mới được đặt"><br><sub>Một điện thoại demo với dữ liệu bịa (<code>--fake</code>). Khoản thanh toán chờ Allow.</sub></p>
+<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan thanh toán một đơn cà phê trong một ứng dụng cửa hàng; Automan giữ lần chạm Pay $8.50 cho đến khi Allow được nhấp, rồi đơn hàng mới được đặt"><br><sub>Một trình giả lập Android với một cửa hàng bịa. Khoản thanh toán chờ Allow.</sub></p>
 
 Claude Code, Codex, Cursor hoặc bất kỳ agent MCP nào điều khiển một điện thoại thật qua Automan. Các bước rủi ro chờ bạn phê duyệt, do Automan thực thi, không dựa vào những gì agent được dặn. Không có agent? Automan tự làm nhiệm vụ, với một mô hình bạn chọn.
 
@@ -18,16 +18,16 @@ Claude Code, Codex, Cursor hoặc bất kỳ agent MCP nào điều khiển mộ
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/card-approval.jpg" width="100%" alt="Cửa sổ Automan giữ lần chạm Place order của agent; thẻ Needs you hỏi Pay $12.80? với Deny và Allow"><br><b>Bạn phê duyệt những gì quan trọng.</b> Thanh toán chờ bạn nhấp, dù agent được dặn gì. Nhận ra bằng 10 ngôn ngữ.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-modes.jpg" width="100%" alt="Menu Permission mode của ô tin nhắn, và Settings › Safety với Auto là chế độ mặc định cùng các ứng dụng bị chặn"><br><b>Bạn chọn nó được làm đến đâu.</b> Read only, Rules, Auto hoặc Full access, theo từng cuộc trò chuyện hoặc từng agent (<a href="#chế-độ-quyền">chế độ</a>). Ứng dụng ngân hàng, ví và mật khẩu bị ẩn ở mọi chế độ.</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-approval.jpg" width="100%" alt="Automan giữ lần chạm Pay $8.50 của agent; thẻ Needs your approval phía trên ô tin nhắn hỏi Pay: “Pay $8.50”? với Deny và Allow"><br><b>Bạn phê duyệt những gì quan trọng.</b> Thanh toán chờ bạn nhấp, dù agent được dặn gì. Nhận ra bằng 10 ngôn ngữ.</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-modes.jpg" width="100%" alt="Menu Permission mode của ô tin nhắn, và Settings › Safety với Auto là chế độ mặc định"><br><b>Bạn chọn nó được làm đến đâu.</b> Read only, Rules, Auto hoặc Full access, theo từng cuộc trò chuyện hoặc từng agent (<a href="#chế-độ-quyền">chế độ</a>). Ứng dụng ngân hàng, ví và mật khẩu bị ẩn ở mọi chế độ.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="../../assets/readme/card-second-screen.jpg" width="100%" alt="Claude Code làm việc trên màn hình riêng của nó ở chế độ nền trong khi màn hình của điện thoại vẫn khóa"><br><b>Điện thoại vẫn là của bạn.</b> Trên Android 13 trở lên, agent làm việc trên một màn hình thứ hai ẩn trong khi điện thoại vẫn khóa.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-take-over.jpg" width="100%" alt="Bạn đang điều khiển: Claude Code tạm dừng trong khi bạn sửa ghi chú, có Hand back"><br><b>Tiếp quản bất cứ lúc nào.</b> Chạm vào màn hình và agent tạm dừng cho đến khi <b>Hand back</b>. <b>Stop all</b>: ⌥⌘. (Ctrl+Alt+. trên Windows và Linux).</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-take-over.jpg" width="100%" alt="Bạn đang điều khiển: Automan tạm dừng trong khi bạn dùng Messages, có Hand back ở đầu trang và bên dưới cuộc trò chuyện"><br><b>Tiếp quản bất cứ lúc nào.</b> Chạm vào màn hình và agent tạm dừng cho đến khi <b>Hand back</b>. <b>Stop all</b>: ⌥⌘. (Ctrl+Alt+. trên Windows và Linux).</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="../../assets/readme/card-recording.jpg" width="100%" alt="Activity: các bước của một nhiệm vụ đã xong bên cạnh bản ghi màn hình, dừng ở khoản thanh toán đã được cho phép"><br><b>Mọi lần chạy đều được ghi lại.</b> Các bước, ảnh chụp màn hình và bản ghi màn hình, xuất được ra HTML. Lưu trên máy tính của bạn.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan đặt báo thức 7:00 trong Đồng hồ: nhiệm vụ, sáu bước và câu trả lời của Automan"><br><b>Hoặc để Automan làm.</b> Gõ một nhiệm vụ bên cạnh điện thoại. Cùng quy tắc (<a href="#hỏi-automan">Hỏi Automan</a>).</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan đã thanh toán một đơn cà phê: màn hình Order placed của ứng dụng cửa hàng, nhiệm vụ, các bước và câu trả lời của Automan"><br><b>Hoặc để Automan làm.</b> Gõ một nhiệm vụ bên cạnh điện thoại. Cùng quy tắc (<a href="#hỏi-automan">Hỏi Automan</a>).</td>
 </tr>
 </table>
 

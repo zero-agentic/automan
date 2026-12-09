@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">ダウンロード</a> · <a href="#はじめに">はじめに</a> · <a href="#よくある質問">よくある質問</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · 日本語 · <a href="README.tr.md">Türkçe</a> · <a href="README.vi.md">Tiếng Việt</a></p>
 <p align="center"><sub>この README はコミュニティによる翻訳です。最新の内容は英語版の <a href="../../README.md">README.md</a> を参照してください。</sub></p>
-<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="エージェントがフードアプリでランチを再注文する。Automan は「許可」がクリックされるまで Place order のタップを保留し、そのあと注文が通る"><br><sub>架空のデータを入れたデモ用スマホ（<code>--fake</code>）。支払いは「許可」を待ちます。</sub></p>
+<p align="center"><img src="../../assets/readme/demo-ja.gif" width="760" alt="「Automan に任せる」がショップアプリでコーヒーの注文を支払う。Automan は「許可」がクリックされるまで “Pay $8.50” のタップを保留し、そのあと注文が通る"><br><sub>架空のショップを入れた Android エミュレータ。支払いは「許可」を待ちます。</sub></p>
 
 Claude Code、Codex、Cursor など、どの MCP エージェントでも Automan を通して本物のスマホを操作できます。危険な操作はあなたの承認を待ち、それを強制するのはエージェントへの指示ではなく Automan です。エージェントがない？ Automan があなたの選んだモデルで自分でタスクをこなします。
 
@@ -18,16 +18,16 @@ Claude Code、Codex、Cursor など、どの MCP エージェントでも Automa
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/card-approval.jpg" width="100%" alt="Automan のウィンドウがエージェントの Place order のタップを保留し、「対応が必要」のカードが「拒否」と「許可」で Pay $12.80? と尋ねている"><br><b>大事なことはあなたが承認。</b> 支払いは、エージェントが何を指示されていても、あなたのクリックを待ちます。10 言語で見分けます。</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-modes.jpg" width="100%" alt="メッセージ欄の「権限モード」メニューと、デフォルトのモードが「自動」でブロック中のアプリが並ぶ「設定 › 安全」"><br><b>どこまで任せるかはあなたが決める。</b> 「読み取り専用」「ルール」「自動」「フルアクセス」を、チャットごとかエージェントごとに（<a href="#権限モード">モード</a>）。銀行、ウォレット、パスワードのアプリはどのモードでも隠れたままです。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-approval-ja.jpg" width="100%" alt="Automan がエージェントの “Pay $8.50” のタップを保留し、メッセージ欄の上の「承認が必要です」カードが「拒否」と「許可」で「支払い：“Pay $8.50”？」と尋ねている"><br><b>大事なことはあなたが承認。</b> 支払いは、エージェントが何を指示されていても、あなたのクリックを待ちます。10 言語で見分けます。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-modes-ja.jpg" width="100%" alt="メッセージ欄の「権限モード」メニューと、デフォルトのモードが「自動」の「設定 › 安全」"><br><b>どこまで任せるかはあなたが決める。</b> 「読み取り専用」「ルール」「自動」「フルアクセス」を、チャットごとかエージェントごとに（<a href="#権限モード">モード</a>）。銀行、ウォレット、パスワードのアプリはどのモードでも隠れたままです。</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/card-second-screen.jpg" width="100%" alt="Claude Code はバックグラウンドの自分の画面で作業し、スマホ自体の画面はロックされたまま"><br><b>スマホはあなたのもの。</b> Android 13 以降では、エージェントは隠れた 2 つ目の画面で作業し、スマホはロックされたままです。</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-take-over.jpg" width="100%" alt="操作しているのはあなた：メモを編集している間 Claude Code は一時停止し、「返す」がある"><br><b>いつでも引き継げる。</b> 画面に触れると、エージェントは「返す」まで一時停止します。「すべて停止」：⌥⌘.（Windows と Linux では Ctrl+Alt+.）。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-second-screen-ja.jpg" width="100%" alt="Claude Code はバックグラウンドの自分の画面で作業し、スマホ自体の画面はロックされたまま"><br><b>スマホはあなたのもの。</b> Android 13 以降では、エージェントは隠れた 2 つ目の画面で作業し、スマホはロックされたままです。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-take-over-ja.jpg" width="100%" alt="いまはあなたが操作中：あなたがメッセージを使っている間 Automan は一時停止し、ページの上部と会話の下に「返す」がある"><br><b>いつでも引き継げる。</b> 画面に触れると、エージェントは「返す」まで一時停止します。「すべて停止」：⌥⌘.（Windows と Linux では Ctrl+Alt+.）。</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/card-recording.jpg" width="100%" alt="アクティビティ：終わったタスクの手順と画面録画。許可した支払いのところで一時停止している"><br><b>すべての実行を記録。</b> 手順、スクリーンショット、画面録画。HTML で書き出せます。パソコンに保存されます。</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan.jpg" width="100%" alt="「Automan に任せる」が時計に 7:00 のアラームを設定：タスク、6 つの手順、Automan の返答"><br><b>Automan に任せることも。</b> スマホの横にタスクを入力します。ルールは同じです（<a href="#automan-に任せる">Automan に任せる</a>）。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-recording-ja.jpg" width="100%" alt="アクティビティ：終わったタスクの手順と画面録画。許可した支払いのところで一時停止している"><br><b>すべての実行を記録。</b> 手順、スクリーンショット、画面録画。HTML で書き出せます。パソコンに保存されます。</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan-ja.jpg" width="100%" alt="「Automan に任せる」がコーヒーの注文を支払った：ショップアプリの Order placed 画面、タスク、手順、Automan の返答"><br><b>Automan に任せることも。</b> スマホの横にタスクを入力します。ルールは同じです（<a href="#automan-に任せる">Automan に任せる</a>）。</td>
 </tr>
 </table>
 
@@ -61,8 +61,8 @@ Automan を開いて「スマホを追加」を選びます。「チェック」
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/add-android.png" width="100%" alt="「スマホを追加 › Android」で Xiaomi を選んだところ：開発者向けオプションと USB デバッグのスイッチの場所"><br><sub>「スマホを追加 › Android」、Xiaomi を選んだところ。</sub></td>
-<td width="50%" valign="top"><img src="../../assets/readme/checkup.png" width="100%" alt="Redmi の「チェック」：adb、接続、デバッグは問題なし。スマホの Automan とタップは直す必要がある"><br><sub>Redmi の「チェック」。直すところが 2 つあります。</sub></td>
+<td width="50%" valign="top"><img src="../../assets/readme/add-android-ja.png" width="100%" alt="「スマホを追加 › Android」で Xiaomi を選んだところ：開発者向けオプションと USB デバッグのスイッチの場所"><br><sub>「スマホを追加 › Android」、Xiaomi を選んだところ。</sub></td>
+<td width="50%" valign="top"><img src="../../assets/readme/checkup-ja.png" width="100%" alt="Pixel の「チェック」：adb、接続、デバッグ、タップと入力は問題なし。スマホの Automan はインストールが必要"><br><sub>Pixel（エミュレータ）の「チェック」。直すところが 1 つあります。</sub></td>
 </tr>
 </table>
 
@@ -92,7 +92,7 @@ Apple のデベロッパディスクイメージは Xcode に付属している�
 
 「設定 › エージェント › 接続」で、Automan を Claude Code、Claude Desktop、Codex、Cursor、VS Code、Copilot CLI、Windsurf、Gemini CLI に追加します。エージェント向けのガイド [SKILL.md](../SKILL.md) も一緒です。
 
-<p align="center"><img src="../../assets/readme/agents.png" width="620" alt="「設定 › エージェント › エージェントを接続」：Claude Code は接続済み。Claude Desktop、Codex、Cursor、VS Code には「接続」がある"></p>
+<p align="center"><img src="../../assets/readme/agents-ja.png" width="620" alt="「設定 › エージェント › エージェントを接続」：Claude Code、Codex、VS Code に「接続」がある"></p>
 
 ほかのエージェント：「エージェントを手動で追加」がコマンドを表示します。Linux のパッケージでは：
 

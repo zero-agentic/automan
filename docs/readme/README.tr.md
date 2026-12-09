@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">İndir</a> · <a href="#başlarken">Başlarken</a> · <a href="#sss">SSS</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · Türkçe · <a href="README.vi.md">Tiếng Việt</a></p>
 <p align="center"><sub>Bu README bir topluluk çevirisidir. En güncel içerik için İngilizce <a href="../../README.md">README.md</a> dosyasına bakın.</sub></p>
-<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Bir ajan bir yemek uygulamasında öğle yemeğini yeniden sipariş ediyor; Automan, Allow’a tıklanana kadar Place order dokunuşunu bekletiyor, ardından sipariş veriliyor"><br><sub>Uydurma verilerle bir demo telefon (<code>--fake</code>). Ödeme Allow’u bekler.</sub></p>
+<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan bir dükkân uygulamasında kahve siparişini ödüyor; Automan, Allow’a tıklanana kadar Pay $8.50 dokunuşunu bekletiyor, ardından sipariş veriliyor"><br><sub>Uydurma bir dükkânla bir Android emülatörü. Ödeme Allow’u bekler.</sub></p>
 
 Claude Code, Codex, Cursor ya da herhangi bir MCP ajanı, Automan üzerinden gerçek bir telefonu kullanır. Riskli adımlar onayınızı bekler; bunu ajana söylenenler değil, Automan sağlar. Ajanınız yok mu? Automan görevi seçtiğiniz bir modelle kendisi yapar.
 
@@ -18,16 +18,16 @@ Claude Code, Codex, Cursor ya da herhangi bir MCP ajanı, Automan üzerinden ger
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/card-approval.jpg" width="100%" alt="Automan’ın penceresi ajanın Place order dokunuşunu bekletiyor; Needs you kartı Deny ve Allow ile Pay $12.80? diye soruyor"><br><b>Önemli olanı siz onaylarsınız.</b> Ajana ne söylenirse söylensin, ödemeler sizin tıklamanızı bekler. 10 dilde tanınır.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-modes.jpg" width="100%" alt="Mesaj kutusunun Permission mode menüsü ve varsayılan mod olarak Auto ile engellenen uygulamaları gösteren Settings › Safety"><br><b>Ne kadarını yapabileceğini siz seçersiniz.</b> Read only, Rules, Auto ya da Full access; sohbet başına ya da ajan başına (<a href="#izin-modları">modlar</a>). Bankacılık, cüzdan ve parola uygulamaları her modda gizli kalır.</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-approval.jpg" width="100%" alt="Automan ajanın Pay $8.50 dokunuşunu bekletiyor; mesaj kutusunun üstündeki Needs your approval kartı Deny ve Allow ile Pay: “Pay $8.50”? diye soruyor"><br><b>Önemli olanı siz onaylarsınız.</b> Ajana ne söylenirse söylensin, ödemeler sizin tıklamanızı bekler. 10 dilde tanınır.</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-modes.jpg" width="100%" alt="Mesaj kutusunun Permission mode menüsü ve varsayılan mod olarak Auto’yu gösteren Settings › Safety"><br><b>Ne kadarını yapabileceğini siz seçersiniz.</b> Read only, Rules, Auto ya da Full access; sohbet başına ya da ajan başına (<a href="#izin-modları">modlar</a>). Bankacılık, cüzdan ve parola uygulamaları her modda gizli kalır.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="../../assets/readme/card-second-screen.jpg" width="100%" alt="Claude Code arka planda kendi ekranında çalışıyor, telefonun kendi ekranı kilitli kalıyor"><br><b>Telefonunuz sizin kalır.</b> Android 13 ve sonrasında ajanlar gizli ikinci bir ekranda çalışır, telefon kilitli kalır.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-take-over.jpg" width="100%" alt="Kontrol sizde: notu siz düzenlerken Claude Code duraklatılmış, yanında Hand back"><br><b>İstediğiniz an devralın.</b> Ekrana dokunun, ajan <b>Hand back</b>’e kadar duraklar. <b>Stop all</b>: ⌥⌘. (Windows ve Linux’ta Ctrl+Alt+.).</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-take-over.jpg" width="100%" alt="Kontrol sizde: siz Messages’ı kullanırken Automan duraklatılmış; Hand back sayfa başlığında ve sohbetin altında"><br><b>İstediğiniz an devralın.</b> Ekrana dokunun, ajan <b>Hand back</b>’e kadar duraklar. <b>Stop all</b>: ⌥⌘. (Windows ve Linux’ta Ctrl+Alt+.).</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="../../assets/readme/card-recording.jpg" width="100%" alt="Activity: biten bir görevin adımları ve ekran kaydı, izin verilen ödemede duraklatılmış"><br><b>Her çalışma kayıtta.</b> Adımlar, ekran görüntüleri ve ekran kaydı, HTML olarak dışa aktarılabilir. Bilgisayarınızda saklanır.</td>
-<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan, Saat’te 7:00 alarmı kurdu: görev, altı adımı ve Automan’ın yanıtı"><br><b>Ya da Automan yapsın.</b> Telefonun yanına bir görev yazın. Kurallar aynı (<a href="#ask-automan">Ask Automan</a>).</td>
+<td width="50%" valign="top"><img src="../../assets/readme/card-ask-automan.jpg" width="100%" alt="Ask Automan bir kahve siparişini ödedi: dükkân uygulamasının Order placed ekranı, görev, adımları ve Automan’ın yanıtı"><br><b>Ya da Automan yapsın.</b> Telefonun yanına bir görev yazın. Kurallar aynı (<a href="#ask-automan">Ask Automan</a>).</td>
 </tr>
 </table>
 
