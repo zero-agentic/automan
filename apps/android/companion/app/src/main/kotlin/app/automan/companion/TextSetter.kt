@@ -426,7 +426,7 @@ class TextSetter(private val service: AutomanAccessibilityService) {
         const val METHOD_PASTE = "paste"
 
         /** ClipDescription.EXTRA_IS_SENSITIVE, which some phones honour before Android 13 too. */
-        private const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
+        const val EXTRA_IS_SENSITIVE = "android.content.extra.IS_SENSITIVE"
 
         private const val CONNECT_MS = 1000L
         private const val LAND_MS = 1500L

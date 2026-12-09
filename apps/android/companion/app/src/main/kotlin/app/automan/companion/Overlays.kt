@@ -105,8 +105,11 @@ class Overlays(
     /** What the pill is about, and so which button it has. */
     private enum class Pill {
         TASK, // the task runs: Stop
+        OVERLAY, // the task runs on the overlay display: Take over, Stop
+        YOURS, // the person took over, and no floating window shows: Hand back, Stop
         ENDED, // the task ended: Close
         COMPUTER, // Automan on a computer drives the phone: Stop
+        AGENT, // an agent on this phone works (state.remote): Stop
     }
 
     private class Window(val root: View, val text: TextView, val buttons: LinearLayout) {
@@ -202,18 +205,45 @@ class Overlays(
         if (stopped) return
         val agent = st.optJSONObject("agent")
         val computer = st.optJSONObject("computer")
+        val remote = st.optJSONObject("remote")
         val needs = st.optJSONArray("needs")
         val need = if (needs != null && needs.length() > 0) needs.getJSONObject(0) else null
+        val task = st.optJSONObject("task")
+        val running = agent?.optBoolean("running") == true
+        val route = st.optString("background_route")
+        // The floating window has its own Take over and Hand back. Android
+        // shows the overlay display in a window that takes no touches: the
+        // pill takes the task over instead.
+        val window = route == BackgroundScreen.ROUTE_DISPLAY && (running || remote != null)
+        val overlay = route == BackgroundScreen.ROUTE_OVERLAY
         when {
-            agent?.optBoolean("running") == true -> {
+            running -> {
                 ended = null
+                val yours = task?.optString("state") == "paused" && !window
                 val step = lastStep(st)
                 val line = when {
+                    yours -> service.getString(R.string.phone_bg_window_yours)
                     need != null -> service.getString(R.string.phone_pill_waiting)
                     step != null -> service.getString(R.string.phone_pill_working, step)
                     else -> service.getString(R.string.phone_pill_starting)
                 }
-                showPill(line, Pill.TASK, waiting = need != null)
+                val mode = when {
+                    yours -> Pill.YOURS
+                    overlay -> Pill.OVERLAY
+                    else -> Pill.TASK
+                }
+                showPill(line, mode, waiting = need != null)
+            }
+            remote != null -> {
+                if (agent != null) ended = endKey(agent)
+                val yours = remote.optString("state") == "paused" && !window
+                val line = if (yours) service.getString(R.string.phone_bg_window_yours) else service.getString(R.string.phone_pill_agent, remote.optString("agent"))
+                val mode = when {
+                    yours -> Pill.YOURS
+                    overlay -> Pill.OVERLAY
+                    else -> Pill.AGENT
+                }
+                showPill(line, mode, waiting = need != null)
             }
             // Automan on a computer drives the phone (its claim): say so, and
             // offer Stop. A task that ended before it is old news once the
@@ -236,11 +266,10 @@ class Overlays(
             }
         }
         if (need != null) showCard(need) else hideCard()
-        val task = st.optJSONObject("task")
         agentWindow.update(
-            st.optBoolean("background") && agent?.optBoolean("running") == true,
-            task?.optString("id")?.ifEmpty { null } ?: agent?.optString("task"),
-            task?.optString("state") == "paused",
+            window,
+            remote?.optString("id") ?: task?.optString("id")?.ifEmpty { null } ?: agent?.optString("task"),
+            (remote ?: task)?.optString("state") == "paused",
         )
         followShell(st.optJSONObject("shell"))
     }
@@ -314,10 +343,21 @@ class Overlays(
             w.mode = mode
             // A locked phone stops the task, and a person waiting on a card
             // is not touching the screen: keep it on while the task runs.
-            w.root.keepScreenOn = mode == Pill.TASK
+            w.root.keepScreenOn = mode == Pill.TASK || mode == Pill.AGENT || mode == Pill.OVERLAY || mode == Pill.YOURS
             w.buttons.removeAllViews()
             when (mode) {
-                Pill.TASK -> w.buttons.addView(stopButton(CoreClient.cmd("stop")))
+                Pill.TASK, Pill.AGENT -> w.buttons.addView(stopButton(CoreClient.cmd("stop")))
+                Pill.OVERLAY, Pill.YOURS -> {
+                    val take = if (mode == Pill.OVERLAY) "takeover" else "handback"
+                    val label = if (mode == Pill.OVERLAY) R.string.phone_bg_take_over else R.string.phone_bg_hand_back
+                    w.buttons.addView(
+                        button(service.getString(label)) { b ->
+                            b.isEnabled = false
+                            CoreClient.send(CoreClient.cmd(take)) { main.post { b.isEnabled = true } }
+                        },
+                    )
+                    w.buttons.addView(stopButton(CoreClient.cmd("stop")))
+                }
                 Pill.COMPUTER -> w.buttons.addView(stopButton(CoreClient.cmd("stop", "computer" to true)))
                 Pill.ENDED -> w.buttons.addView(button(service.getString(R.string.phone_close)) { hidePill() })
             }

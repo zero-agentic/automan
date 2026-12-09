@@ -54,3 +54,24 @@ func (c *Core) claimLost() {
 	c.log.Warn("standalone: the task lost its claim on the phone; stopping it")
 	c.Stop()
 }
+
+// claimLocked claims the phone for the core's task, under startMu:
+// ErrComputer while a computer holds it. A claim an agent on the phone held
+// is the task's from then on.
+func (c *Core) claimLocked(task string) error {
+	cl := c.opt.Claims
+	if cl == nil {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(c.ctx, claimWait)
+	busy, err := cl.Claim(ctx, task)
+	cancel()
+	if err != nil {
+		return err
+	}
+	if busy {
+		return ErrComputer
+	}
+	c.remote = ""
+	return nil
+}

@@ -105,8 +105,7 @@ func (a *app) needCard(c *mg.Context, n gateway.NeedView, floating bool) {
 		mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.35).Margin(6, 0, 0, 0)
 		detail := needDetail(n)
 		if newAgentNeed(n) {
-			_, picker := a.api.(agentScoper)
-			detail = agentRequestDetail(n, picker)
+			detail = agentRequestDetail(n)
 		}
 		if detail != "" {
 			mg.Text(c, detail).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)

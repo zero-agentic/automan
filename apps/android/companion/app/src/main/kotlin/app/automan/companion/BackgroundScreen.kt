@@ -15,6 +15,10 @@ object BackgroundScreen {
     /** The first Android whose virtual displays the feature uses: 13. */
     const val MIN_SDK = 33
 
+    /** The core's state.background_route, the display open now: Wireless debugging's, or Android's overlay display (OverlayDisplay). */
+    const val ROUTE_DISPLAY = "display"
+    const val ROUTE_OVERLAY = "overlay"
+
     /** Where the setup stands, from the core's state.shell.status (wadb.Status). */
     enum class Status {
         OFF, // the person has not turned it on

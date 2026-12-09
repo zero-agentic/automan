@@ -1052,7 +1052,9 @@ func (e *LinkChoiceError) Error() string {
 // BackgroundDefaulter says whether agents should work on a background
 // display unless the person chooses otherwise: true where that display keeps
 // working while the phone is off and locked (Android 13 and later), so the
-// phone's own screen can stay off during tasks.
+// phone's own screen can stay off during tasks, and on Android's overlay
+// display, which the person set up for it and which turns off with the
+// phone's screen.
 type BackgroundDefaulter interface {
 	BackgroundByDefault() bool
 }

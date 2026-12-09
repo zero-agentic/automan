@@ -17,6 +17,7 @@ type fakeClaims struct {
 	computer *ComputerState // a computer's claim
 	held     bool           // the core's claim, for task
 	task     string
+	fail     error // Claim fails with it
 	asked    int // Claim calls
 	releases int // Release calls that gave the core's claim back
 }
@@ -35,6 +36,9 @@ func (f *fakeClaims) Claim(_ context.Context, task string) (bool, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.asked++
+	if f.fail != nil {
+		return false, f.fail
+	}
 	if f.computer != nil {
 		return true, nil
 	}

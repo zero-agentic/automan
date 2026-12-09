@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/driver"
@@ -75,6 +76,7 @@ func (p *Provider) List(ctx context.Context) ([]driver.Info, error) {
 			State: driver.StateNeedsSetup, Detail: "Turn on Automan in Accessibility settings.",
 		}}, nil
 	}
+	d.refreshOverlay()
 	return []driver.Info{d.Info()}, nil
 }
 
@@ -111,11 +113,13 @@ type Device struct {
 	appsAt time.Time
 
 	// Background displays (background.go).
-	sdk          int  // the phone's API level
-	displayInput bool // the service takes input on other displays
-	bgMu         sync.Mutex
-	shell        Shell
-	bg           *Background
+	sdk           int  // the phone's API level
+	displayInput  bool // the service takes input on other displays
+	bgMu          sync.Mutex
+	shell         Shell
+	overlay       companion.OverlayDisplay // the last state the app reported (overlay.go)
+	overlayAsking atomic.Bool
+	bg            driver.Device // the open background, *Background or *OverlayBackground
 }
 
 // Open connects to the service and reads the phone's details.
@@ -355,7 +359,7 @@ func (d *Device) Launch(ctx context.Context, app string) error {
 	if err != nil {
 		return err
 	}
-	if err := d.c.Call(ctx, "launch", map[string]any{"package": pkg}, nil); err != nil {
+	if _, err := d.c.Launch(ctx, pkg, 0); err != nil {
 		return d.wrap(err)
 	}
 	return nil

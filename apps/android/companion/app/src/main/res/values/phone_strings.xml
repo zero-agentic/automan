@@ -147,6 +147,8 @@
     <string name="phone_pill_waiting">Waiting for you</string>
     <!-- Short: the pill stays over the screen Automan on a computer works on. -->
     <string name="phone_pill_computer">In use by your computer</string>
+    <!-- Short: %1$s is the agent's name, such as "Claude Code". -->
+    <string name="phone_pill_agent">%1$s is using the phone</string>
     <!-- Read out for the pill shrunk to a dot; %1$s is the pill's line, such as "In use by your computer". -->
     <string name="phone_pill_dot">Automan: %1$s</string>
     <!-- What a tap on the dot does: shows the whole pill with its Stop. -->
@@ -277,6 +279,22 @@
     <string name="phone_battery_desc">Unrestricted keeps Automan running through a long task.</string>
     <string name="phone_autostart">Autostart</string>
     <string name="phone_autostart_desc">Lets Automan start again when this phone stops it.</string>
+    <!-- Settings: agents on this phone (internal/standalone/agents.go). -->
+    <string name="phone_section_agents">Agents on this phone</string>
+    <string name="phone_agents">Let agents connect</string>
+    <string name="phone_agents_desc">For an agent that runs on this phone, such as Claude Code in Termux.</string>
+    <string name="phone_agents_confirm_title">Let agents on this phone use Automan?</string>
+    <string name="phone_agents_confirm_message">An agent that runs on this phone, such as Claude Code in Termux, can then connect to Automan with the command you copy here. Automan asks you before each new agent, and your rules and approvals apply to it. Allow is remembered: Automan then lets an agent of that name connect without asking again, even after a new token. Other apps on this phone can reach Automan too, but get nothing without the token.</string>
+    <string name="phone_agents_turn_on">Turn On</string>
+    <string name="phone_agents_copy">Copy command for Claude Code</string>
+    <string name="phone_agents_copy_desc">Paste it in Termux. It holds the token: keep it to yourself.</string>
+    <string name="phone_agents_copied">Copied</string>
+    <string name="phone_agents_new_token">New token</string>
+    <string name="phone_agents_new_token_desc">Agents that use the old token are disconnected.</string>
+    <string name="phone_agents_new_token_done">New token made. Copy the command again.</string>
+    <!-- %1$s is the error, such as "address already in use". -->
+    <string name="phone_agents_err">Couldn\'t start: %1$s</string>
+    <string name="phone_agents_failed">Couldn\'t change this. Try again.</string>
     <string name="phone_section_about">About</string>
     <string name="phone_version">Version</string>
     <string name="phone_update_check">Check for updates</string>
@@ -333,13 +351,13 @@
     <string name="phone_bg_needs_13">Needs Android 13 or later. Tasks run on the phone\'s screen.</string>
     <string name="phone_bg_core_down">Turn on Automan to change this.</string>
     <string name="phone_bg_unavailable">This version of Automan can\'t use a background screen.</string>
-    <string name="phone_bg_status_off">Off. Tasks run on the phone\'s screen.</string>
+    <string name="phone_bg_status_off">Off.</string>
     <string name="phone_bg_status_unpaired">Pair Automan with Wireless debugging to finish.</string>
-    <string name="phone_bg_status_no_port">Wireless debugging is off. Tasks run on the phone\'s screen until you turn it on.</string>
+    <string name="phone_bg_status_no_port">Wireless debugging is off.</string>
     <string name="phone_bg_status_ready">Ready. Tasks run on the background screen.</string>
     <string name="phone_bg_status_connected">Connected. Tasks run on the background screen.</string>
     <string name="phone_bg_status_refused">The phone no longer knows Automan. Pair Automan again.</string>
-    <string name="phone_bg_status_failed">Couldn\'t connect: %1$s. Tasks run on the phone\'s screen.</string>
+    <string name="phone_bg_status_failed">Couldn\'t connect: %1$s.</string>
     <string name="phone_bg_steps">Set up</string>
     <string name="phone_bg_step_dev">Developer options</string>
     <string name="phone_bg_step_dev_desc">If it\'s off: in About phone, tap Build number seven times.</string>
@@ -379,6 +397,13 @@
     <string name="phone_bg_window_smaller">Smaller</string>
     <string name="phone_bg_take_over">Take over</string>
     <string name="phone_bg_hand_back">Hand back</string>
+    <string name="phone_bg_overlay">Without Wireless debugging</string>
+    <string name="phone_bg_overlay_grant">Permission</string>
+    <string name="phone_bg_overlay_granted">Granted</string>
+    <string name="phone_bg_overlay_not_granted">Not granted</string>
+    <string name="phone_bg_overlay_copy">Copy command</string>
+    <string name="phone_bg_overlay_switch">Use the overlay display</string>
+    <string name="phone_bg_value_overlay">Overlay display</string>
 
     <!-- Quick ways to Automan (QuickEntry, AskActivity, QuickTiles.kt). -->
     <string name="phone_bubble">Automan floating button</string>

@@ -172,9 +172,6 @@ func TestGatewayLunch(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "Allowing gives it") {
-		t.Errorf("the scope sentence shows next to the scope picker: %q", tt.Texts())
-	}
 	if err := tt.Click("Allow"); err != nil {
 		t.Fatal(err)
 	}

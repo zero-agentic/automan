@@ -67,7 +67,8 @@ import (
 // it follows the answer's end.
 //
 // display.go has the commands of background displays (shell, video,
-// takeover, handback, touch).
+// takeover, handback, touch), and agents.go those of agents on the phone
+// (agents).
 //
 // Any command may name the language Automan's screens show, "locale":
 // "zh-Hans", "ja" or "en"; the state and the history then say the
@@ -96,8 +97,8 @@ type request struct {
 	Text      string `json:"text"`
 	Index     int    `json:"index"`
 	DeliverAs string `json:"deliver_as"`
-	// shell (display.go): what to do, Wireless debugging's port and the
-	// pairing code.
+	// shell (display.go) and agents (agents.go): what to do; Wireless
+	// debugging's port and the pairing code.
 	Op   string `json:"op"`
 	Port int    `json:"port"`
 	Code string `json:"code"`
@@ -141,6 +142,8 @@ type reply struct {
 	Upcoming  []int64             `json:"upcoming,omitempty"`
 	// Memories answers the notes' commands, empty or not.
 	Memories *[]MemoryState `json:"memories,omitempty"`
+	// Token answers the agents command (agents.go).
+	Token string `json:"token,omitempty"`
 }
 
 // The queues of steer's deliver_as.
@@ -208,6 +211,8 @@ func codeOf(err error) string {
 		return CodeTooLong
 	case errors.Is(err, ErrNoShell):
 		return CodeNoShell
+	case errors.Is(err, ErrNoDisplay):
+		return CodeNoDisplay
 	case errors.Is(err, ErrWrongCode):
 		return CodeWrongCode
 	}
@@ -332,6 +337,8 @@ func (c *Core) handle(r request) reply {
 		err = c.SetThinking(r.Level)
 	case "shell":
 		err = c.shell(r)
+	case "agents":
+		return c.agents(r)
 	case "takeover":
 		err = c.TakeOver()
 	case "handback":

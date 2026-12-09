@@ -437,51 +437,105 @@ const (
 // returns what the agent hears of it, "" when nothing was to move, or a
 // result when the handoff cannot open now. The caller holds nothing.
 func (g *Gateway) moveForHandoff(ctx context.Context, l *lease) (string, *Result) {
+	moved, res, err := g.moveToOwnScreen(ctx, l, false, "")
+	switch {
+	case res != nil:
+		return "", res
+	case err != nil:
+		g.log.Warn("moving the apps on the background display for a handoff", "device", l.dev.id, "moved", moved, "err", err)
+		return fmt.Sprintf(handoffStuckNote, err), nil
+	case moved == 0:
+		return "", nil
+	}
+	g.log.Info("moved the apps on the background display to the phone's own screen for a handoff", "device", l.dev.id, "apps", moved)
+	return handoffMovedNote, nil
+}
+
+// moveToOwnScreen moves the apps open on the lease's background display
+// to the phone's own screen (driver.AppMover) and, once any moved, leaves
+// the display for the rest of the task, for why, and turns the phone's
+// screen on. person is whether the person must hold the phone meanwhile:
+// a takeover moves for them, a handoff never while they hold it. It
+// returns how many moved: 0 with a nil error when the display moves no
+// apps, has none open, or it or the person changed meanwhile. The result
+// is set when no action lock could be had. The caller holds nothing.
+func (g *Gateway) moveToOwnScreen(ctx context.Context, l *lease, person bool, why string) (int, *Result, error) {
 	d := l.dev
 	g.mu.Lock()
 	bg := l.bg
-	skip := bg == nil || d.person || l.ended
+	skip := bg == nil || d.person != person || l.ended
 	g.mu.Unlock()
 	m, ok := bg.(driver.AppMover)
 	if skip || !ok {
-		return "", nil
+		return 0, nil, nil
 	}
 	// No action reads or acts on the display meanwhile.
 	if !lockAct(ctx, d) {
 		if ctx.Err() != nil {
-			return "", errResult(ErrInternal, "The call was cancelled. Nothing was done.")
+			return 0, errResult(ErrInternal, "The call was cancelled. Nothing was done."), nil
 		}
-		return "", busyOutOfTime(g.opt.CallBudget)
+		return 0, busyOutOfTime(g.opt.CallBudget), nil
 	}
 	g.mu.Lock()
-	same := l.bg == bg && !d.person && !l.ended
+	same := l.bg == bg && d.person == person && !l.ended
 	g.mu.Unlock()
 	if !same {
 		d.act.Unlock()
-		return "", nil
+		return 0, nil, nil
 	}
 	mctx, cancel := context.WithTimeout(ctx, moveAppsTimeout)
 	moved, err := m.MoveAppsToMain(mctx)
 	cancel()
-	if err != nil {
+	if err != nil || moved == 0 {
 		d.act.Unlock()
-		g.log.Warn("moving the apps on the background display for a handoff", "device", d.id, "moved", moved, "err", err)
-		return fmt.Sprintf(handoffStuckNote, err), nil
-	}
-	if moved == 0 {
-		d.act.Unlock()
-		return "", nil
+		return moved, nil, err
 	}
 	g.mu.Lock()
 	if l.bg == bg {
 		// Closing the display closes what is left on it.
-		g.leaveBackgroundLocked(l, "")
+		g.leaveBackgroundLocked(l, why)
 	}
 	g.mu.Unlock()
 	d.act.Unlock()
-	g.log.Info("moved the apps on the background display to the phone's own screen for a handoff", "device", d.id, "apps", moved)
 	g.wake(ctx, d)
-	return handoffMovedNote, nil
+	return moved, nil, nil
+}
+
+// takeOverMovedNote is what the agent hears once the person took over a
+// task whose display they could not touch (TakeOverToOwnScreen).
+const takeOverMovedNote = "The person took over, and the apps open on the background display moved to the phone's own screen, " +
+	"where the task continues."
+
+// TakeOverToOwnScreen is Take over for a task on a background display that
+// takes no touches (Android's overlay display): the agent pauses as with
+// TakeOver, and the apps open on the display move to the phone's own
+// screen (driver.AppMover), where the person has them and the task
+// continues once they hand it back. An app that could not move stays on
+// the display; the error says so, and the person is in control all the
+// same.
+func (g *Gateway) TakeOverToOwnScreen(deviceID string) error {
+	d, err := g.device(deviceID)
+	if err != nil {
+		return err
+	}
+	g.takeOver(d, false)
+	g.mu.Lock()
+	l := d.lease
+	g.mu.Unlock()
+	if l == nil {
+		return nil
+	}
+	moved, res, err := g.moveToOwnScreen(g.ctx, l, true, takeOverMovedNote)
+	switch {
+	case res != nil:
+		return errors.New(res.Message)
+	case err != nil:
+		g.log.Warn("moving the apps on the background display for a takeover", "device", d.id, "moved", moved, "err", err)
+		return fmt.Errorf("the apps on the background display could not move to the phone's own screen: %w", err)
+	case moved > 0:
+		g.log.Info("moved the apps on the background display to the phone's own screen for a takeover", "device", d.id, "apps", moved)
+	}
+	return nil
 }
 
 // takeMovedNote returns what the agent heard when handoff id opened of the

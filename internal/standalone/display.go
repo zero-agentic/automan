@@ -24,12 +24,15 @@ import (
 //	{"cmd":"shell","op":"pair","port":N,"code":"..."}  → {"ok":true}  pair with the code and pairing port
 //	{"cmd":"shell","op":"forget"}                      → {"ok":true}  drop the key
 //	{"cmd":"video"}                                    → a reply line, then the display's video (video)
-//	{"cmd":"takeover"}                                 → {"ok":true}  the person takes the task over
+//	{"cmd":"takeover"}                                 → {"ok":true}  the person takes the task over (on the overlay display: with its apps)
 //	{"cmd":"handback","note":"..."}                    → {"ok":true}  and gives it back
 //	{"cmd":"touch","action":"down","x":0,"y":0}        → {"ok":true}  the person's finger in the floating window
 //
 // State.Shell says where the feature stands, State.Background whether
-// tasks use a background display.
+// tasks use a background display, and State.BackgroundRoute the route of
+// the one open. On Android's overlay display
+// (docs/notes/android-overlay-display.md), which Android shows itself,
+// video and touch answer no_display.
 
 // Shell is the app's adb connection to its own phone: package wadb's
 // Manager on Android, adapted by libcore.
@@ -52,6 +55,12 @@ type ShellState struct {
 	Error  string `json:"error,omitempty"`
 }
 
+// Routes of a background display (Options.BackgroundRoute).
+const (
+	RouteDisplay = "display" // a virtual display over Wireless debugging, which the floating window shows
+	RouteOverlay = "overlay" // Android's overlay display, which Android shows itself
+)
+
 // The codes of the background display's errors.
 const (
 	CodeNoShell   = "no_shell"   // the core has no Shell: not on Android
@@ -62,6 +71,10 @@ const (
 
 // ErrNoShell is a shell command to a core without one.
 var ErrNoShell = errors.New("standalone: background displays are not available here")
+
+// ErrNoDisplay is a touch while no background display shows in the
+// floating window.
+var ErrNoDisplay = errors.New("standalone: no background display takes touches now")
 
 // ErrWrongCode is a pairing with a wrong code; the Shell wraps it.
 var ErrWrongCode = errors.New("standalone: wrong pairing code")
@@ -97,8 +110,24 @@ func (c *Core) deviceID() string {
 	return c.opt.Device
 }
 
-// TakeOver puts the person in control of the task: the agent pauses.
-func (c *Core) TakeOver() error { return c.G.TakeOver(c.deviceID()) }
+// TakeOver puts the person in control of the task: the agent pauses. On
+// the overlay display, which takes no touches, the task's apps move to
+// the phone's own screen with them.
+func (c *Core) TakeOver() error {
+	if c.backgroundRoute() == RouteOverlay {
+		return c.G.TakeOverToOwnScreen(c.deviceID())
+	}
+	return c.G.TakeOver(c.deviceID())
+}
+
+// backgroundRoute is the route of the background display open now; ""
+// for none.
+func (c *Core) backgroundRoute() string {
+	if f := c.opt.BackgroundRoute; f != nil {
+		return f()
+	}
+	return ""
+}
 
 // HandBack gives the task back to the agent, with the person's note.
 func (c *Core) HandBack(note string) error { return c.G.HandBack(c.deviceID(), note) }
@@ -108,6 +137,9 @@ func (c *Core) HandBack(note string) error { return c.G.HandBack(c.deviceID(), n
 func (c *Core) Touch(action driver.TouchAction, p screen.Point) error {
 	if c.opt.BackgroundTouch == nil {
 		return ErrNoShell
+	}
+	if c.backgroundRoute() == RouteOverlay {
+		return ErrNoDisplay
 	}
 	if action == driver.TouchDown {
 		if err := c.TakeOver(); err != nil {
@@ -139,6 +171,10 @@ const (
 // and frameKeyFrame in its top bits) and the data's length (big-endian, 4
 // bytes). It starts with a configuration packet.
 func (c *Core) video(ctx context.Context, w io.Writer, enc *json.Encoder) {
+	if c.backgroundRoute() == RouteOverlay {
+		_ = enc.Encode(reply{Error: "the overlay display shows in Android's own window", Code: CodeNoDisplay})
+		return
+	}
 	s, err := c.G.AgentStream(ctx, c.deviceID(), driver.StreamOptions{})
 	if err != nil {
 		code := CodeNoDisplay

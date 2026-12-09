@@ -12,6 +12,11 @@ What changed for people in each release of Automan, newest first. Versions are s
 - In Full access, a locked phone with a saved PIN unlocks itself without Touch ID, scheduled runs included; a PIN the phone refuses is never entered again.
 - In Full access, agents see one-time codes on the screen, in notifications and in screenshots; history still keeps them hidden.
 - Automan on the phone (Android and iPhone) shows requests the same way: Deny, or Allow with a menu for the rest of the task; when Automan asks you to do something, only Done. Type in the box to deny with a reason or to reply.
+- Android: agents on the phone itself, such as Claude Code in Termux, can use Automan: Settings › Agents on this phone. Off by default; each new agent asks you first.
+- Android 16 and later: tasks can run on a background screen without Wireless debugging, shown in Android's own small window, once you grant one permission from a computer. Take over moves the app to your screen.
+- iPhone: the keyboard is recognized on numbers, symbols and emoji layouts.
+- Agents' commands are found in the newest Node version that nvm or fnm installed, also where newer nvm and fnm keep them.
+- A step that starts with a character such as 你 or Ä is no longer garbled in a list of steps.
 
 ## 0.0.5 (2026-12-09)
 

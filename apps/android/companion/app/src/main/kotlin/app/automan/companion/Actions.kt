@@ -2,6 +2,7 @@ package app.automan.companion
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.app.ActivityOptions
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -282,6 +283,16 @@ class Actions(private val service: AutomanAccessibilityService) {
         val ok = if (display != Display.DEFAULT_DISPLAY) {
             when (name) {
                 "back" -> {
+                    // On the overlay display Android sends back to the main
+                    // display, the person's, even while accessibility says
+                    // the overlay display has the focus (Pixel, Android 17).
+                    if (display == service.overlayDisplay.current()) {
+                        throw RequestError(
+                            "unsupported",
+                            "back would go to the person's screen, not display $display: " +
+                                "use the app's own back or up button, or tap outside an open menu",
+                        )
+                    }
                     val focused = focusedDisplay()
                     if (focused != display) {
                         throw RequestError(
@@ -423,19 +434,47 @@ class Actions(private val service: AutomanAccessibilityService) {
         throw RequestError("busy", "Android kept refusing screenshots as too frequent")
     }
 
-    /** launch: opens an app by package name, as its launcher icon does. */
-    fun launch(req: JSONObject): String {
+    /**
+     * launch: opens an app by package name, as its launcher icon does, on
+     * `display` (0 by default). Another display must be one Android lets an
+     * ordinary app start activities on, such as the overlay display
+     * (OverlayDisplay). There the reply names the display the app's window
+     * shows on within LANDED_WAIT_MS, if any, as landedOn reads it: an app
+     * that refuses a second display lands on the main one.
+     */
+    fun launch(req: JSONObject, landedOn: (String) -> Int?): String {
         val pkg = req.getString("package")
         if (pkg == service.packageName) throw RequestError("own_ui", OwnUI.REFUSAL)
         val intent = service.packageManager.getLaunchIntentForPackage(pkg)
             ?: throw RequestError("not_found", "$pkg is not installed or has no launcher icon")
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+        val display = req.optInt("display", Display.DEFAULT_DISPLAY)
+        service.displays.check(display)
         val t0 = SystemClock.uptimeMillis()
-        service.startActivity(intent)
+        if (display == Display.DEFAULT_DISPLAY) {
+            service.startActivity(intent)
+        } else {
+            val options = ActivityOptions.makeBasic().setLaunchDisplayId(display)
+            try {
+                service.startActivity(intent, options.toBundle())
+            } catch (e: SecurityException) {
+                throw RequestError("unsupported", "Android does not let Automan start apps on display $display: ${e.message}")
+            }
+        }
+        val took = SystemClock.uptimeMillis() - t0
+        var landed: Int? = null
+        if (display != Display.DEFAULT_DISPLAY) {
+            val deadline = t0 + LANDED_WAIT_MS
+            while (landed == null && SystemClock.uptimeMillis() < deadline) {
+                Thread.sleep(LANDED_POLL_MS)
+                landed = landedOn(pkg)
+            }
+        }
         val j = Json()
         j.beginObject()
         j.field("package", pkg)
-        j.field("took_ms", SystemClock.uptimeMillis() - t0)
+        landed?.let { j.field("display", it) }
+        j.field("took_ms", took)
         j.endObject()
         return j.toString()
     }
@@ -470,6 +509,8 @@ class Actions(private val service: AutomanAccessibilityService) {
         private const val HOLD_MAX_MS = 30_000L
         private const val SHOT_TIMEOUT_MS = 5_000L
         private const val SHOT_INTERVAL_MS = 340L
+        private const val LANDED_WAIT_MS = 2_000L
+        private const val LANDED_POLL_MS = 100L
 
         // AccessibilityService.ERROR_TAKE_SCREENSHOT_SECURE_WINDOW, Android 14.
         private const val ERROR_SECURE_WINDOW = 5

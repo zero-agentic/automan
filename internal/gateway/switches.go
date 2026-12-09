@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -698,11 +699,16 @@ func joinSteps(steps []string) string {
 	return strings.Join(out, "; ")
 }
 
+// lower lowercases the first character of s.
 func lower(s string) string {
 	if s == "" {
 		return s
 	}
-	return strings.ToLower(s[:1]) + s[1:]
+	r, size := utf8.DecodeRuneInString(s)
+	if r == utf8.RuneError && size == 1 {
+		return s // not UTF-8
+	}
+	return strings.ToLower(string(r)) + s[size:]
 }
 
 func switchNoun(name string) string {

@@ -115,6 +115,7 @@
     <string name="phone_pill_starting">開始しています</string>
     <string name="phone_pill_waiting">あなたの対応待ち</string>
     <string name="phone_pill_computer">パソコンから操作中</string>
+    <string name="phone_pill_agent">%1$s がスマホを使用中</string>
     <string name="phone_pill_dot">Automan：%1$s</string>
     <string name="phone_pill_expand">表示</string>
     <string name="phone_close">閉じる</string>
@@ -233,6 +234,21 @@
     <string name="phone_battery_desc">「制限なし」にすると、長いタスクの途中でも Automan が動き続けます。</string>
     <string name="phone_autostart">自動起動</string>
     <string name="phone_autostart_desc">このスマホが Automan を停止したときに、もう一度起動できるようにします。</string>
+    <!-- Settings: agents on this phone (internal/standalone/agents.go). -->
+    <string name="phone_section_agents">このスマホ上のエージェント</string>
+    <string name="phone_agents">エージェントの接続を許可</string>
+    <string name="phone_agents_desc">このスマホ上で動くエージェント（Termux の Claude Code など）向けです。</string>
+    <string name="phone_agents_confirm_title">このスマホ上のエージェントに Automan の使用を許可しますか？</string>
+    <string name="phone_agents_confirm_message">オンにすると、このスマホ上で動くエージェント（Termux の Claude Code など）が、ここでコピーするコマンドで Automan に接続できます。新しいエージェントが初めて接続するときは毎回確認され、ルールと承認もそのまま適用されます。許可は記憶されます。以後、同じ名前のエージェントが接続するときは、新しいトークンにしても再び確認されません。このスマホのほかのアプリも Automan に届きますが、トークンがなければ何もできません。</string>
+    <string name="phone_agents_turn_on">オンにする</string>
+    <string name="phone_agents_copy">Claude Code 用のコマンドをコピー</string>
+    <string name="phone_agents_copy_desc">Termux に貼り付けてください。トークンを含むため、他人に教えないでください。</string>
+    <string name="phone_agents_copied">コピーしました</string>
+    <string name="phone_agents_new_token">新しいトークン</string>
+    <string name="phone_agents_new_token_desc">古いトークンを使うエージェントは切断されます。</string>
+    <string name="phone_agents_new_token_done">新しいトークンを作成しました。コマンドをもう一度コピーしてください。</string>
+    <string name="phone_agents_err">開始できませんでした：%1$s</string>
+    <string name="phone_agents_failed">変更できませんでした。もう一度お試しください。</string>
     <string name="phone_section_about">情報</string>
     <string name="phone_version">バージョン</string>
     <string name="phone_update_check">アップデートを確認</string>
@@ -282,13 +298,13 @@
     <string name="phone_bg_needs_13">Android 13 以降が必要です。タスクはスマホの画面で実行されます。</string>
     <string name="phone_bg_core_down">変更するには Automan をオンにしてください。</string>
     <string name="phone_bg_unavailable">このバージョンの Automan ではバックグラウンド画面を使えません。</string>
-    <string name="phone_bg_status_off">オフ。タスクはスマホの画面で実行されます。</string>
+    <string name="phone_bg_status_off">オフ。</string>
     <string name="phone_bg_status_unpaired">Automan をワイヤレスデバッグとペア設定すると完了です。</string>
-    <string name="phone_bg_status_no_port">ワイヤレスデバッグがオフです。オンにするまで、タスクはスマホの画面で実行されます。</string>
+    <string name="phone_bg_status_no_port">ワイヤレスデバッグがオフです。</string>
     <string name="phone_bg_status_ready">準備完了。タスクはバックグラウンド画面で実行されます。</string>
     <string name="phone_bg_status_connected">接続済み。タスクはバックグラウンド画面で実行されます。</string>
     <string name="phone_bg_status_refused">スマホが Automan を認識しなくなりました。もう一度ペア設定してください。</string>
-    <string name="phone_bg_status_failed">接続できませんでした：%1$s。タスクはスマホの画面で実行されます。</string>
+    <string name="phone_bg_status_failed">接続できませんでした：%1$s。</string>
     <string name="phone_bg_steps">設定手順</string>
     <string name="phone_bg_step_dev">開発者向けオプション</string>
     <string name="phone_bg_step_dev_desc">オフの場合は、「デバイス情報」で「ビルド番号」を 7 回タップします。</string>
@@ -328,6 +344,13 @@
     <string name="phone_bg_window_smaller">縮小</string>
     <string name="phone_bg_take_over">引き継ぐ</string>
     <string name="phone_bg_hand_back">返す</string>
+    <string name="phone_bg_overlay">ワイヤレスデバッグなし</string>
+    <string name="phone_bg_overlay_grant">権限</string>
+    <string name="phone_bg_overlay_granted">許可済み</string>
+    <string name="phone_bg_overlay_not_granted">未許可</string>
+    <string name="phone_bg_overlay_copy">コマンドをコピー</string>
+    <string name="phone_bg_overlay_switch">オーバーレイディスプレイを使う</string>
+    <string name="phone_bg_value_overlay">オーバーレイディスプレイ</string>
 
     <!-- Quick ways to Automan (QuickEntry, AskActivity, QuickTiles.kt). -->
     <string name="phone_bubble">Automan フローティングボタン</string>

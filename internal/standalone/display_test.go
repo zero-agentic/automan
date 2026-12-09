@@ -7,10 +7,13 @@ import (
 	"fmt"
 	"io"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -167,6 +170,119 @@ func TestTouchTakesOver(t *testing.T) {
 	}
 	if r := c.do(map[string]any{"cmd": "takeover"}); !r.OK {
 		t.Fatalf("takeover: %+v", r)
+	}
+}
+
+// The route the screens show is the open display's, also while Wireless
+// debugging is ready.
+func TestBackgroundRoute(t *testing.T) {
+	sh := &fakeShell{st: ShellState{On: true, Status: "ready"}}
+	var mu sync.Mutex
+	open := ""
+	h := newHarness(t, func(o *Options) {
+		o.Shell = sh
+		o.BackgroundRoute = func() string {
+			mu.Lock()
+			defer mu.Unlock()
+			return open
+		}
+	})
+	c := h.dial(t)
+	for _, want := range []string{"", RouteOverlay, RouteDisplay} {
+		mu.Lock()
+		open = want
+		mu.Unlock()
+		if r := c.do(map[string]any{"cmd": "state"}).State.BackgroundRoute; r != want {
+			t.Fatalf("route %q, want %q", r, want)
+		}
+	}
+}
+
+// moverPhone is a demo phone whose background displays move their apps
+// to its own screen (driver.AppMover), as the overlay display does.
+type moverPhone struct {
+	*demo.Provider
+	moves atomic.Int32
+}
+
+func (p *moverPhone) Open(ctx context.Context, id string) (driver.Device, error) {
+	d, err := p.Provider.Open(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	return moverDevice{d.(demo.Android), p}, nil
+}
+
+type moverDevice struct {
+	demo.Android
+	p *moverPhone
+}
+
+func (d moverDevice) OpenBackground(ctx context.Context, opt driver.BackgroundOptions) (driver.Device, error) {
+	bg, err := d.Android.OpenBackground(ctx, opt)
+	if err != nil {
+		return nil, err
+	}
+	return moverDisplay{bg.(*demo.Device), d.p}, nil
+}
+
+type moverDisplay struct {
+	*demo.Device
+	p *moverPhone
+}
+
+func (d moverDisplay) MoveAppsToMain(context.Context) (int, error) {
+	d.p.moves.Add(1)
+	return 0, nil
+}
+
+// Take over on the overlay route moves the task's apps to the phone's own
+// screen; on Wireless debugging's display it leaves them there.
+func TestTakeOverByRoute(t *testing.T) {
+	for _, c := range []struct {
+		route string
+		moves int32
+	}{{RouteOverlay, 1}, {RouteDisplay, 0}} {
+		var p *moverPhone
+		h := newHarness(t, func(o *Options) {
+			p = &moverPhone{Provider: o.Providers[0].(*demo.Provider)}
+			o.Providers = []driver.Provider{p}
+			o.BackgroundRoute = func() string { return c.route }
+		})
+		if err := h.core.G.SetBackground("pixel", true); err != nil {
+			t.Fatal(err)
+		}
+		s := h.core.G.OpenSession(gateway.AgentInfo{Name: "Claude Code", Trusted: true})
+		t.Cleanup(s.Close)
+		if res := s.Connect(context.Background(), gateway.ConnectRequest{Task: "Lunch"}); res.IsError() {
+			t.Fatalf("connect: %+v", res)
+		}
+		if r := h.dial(t).do(map[string]any{"cmd": "takeover"}); !r.OK {
+			t.Fatalf("%s: takeover: %+v", c.route, r)
+		}
+		if n := p.moves.Load(); n != c.moves {
+			t.Errorf("%s: %d moves, want %d", c.route, n, c.moves)
+		}
+	}
+}
+
+// Android shows the overlay display itself: no video for the floating
+// window, and no touches from it.
+func TestOverlayRouteHasNoWindow(t *testing.T) {
+	touched := false
+	h := newHarness(t, func(o *Options) {
+		o.BackgroundRoute = func() string { return RouteOverlay }
+		o.BackgroundTouch = func(context.Context, driver.TouchAction, screen.Point) error {
+			touched = true
+			return nil
+		}
+	})
+	c := h.dial(t)
+	if r := c.do(map[string]any{"cmd": "touch", "action": "down", "x": 1, "y": 2}); r.OK || r.Code != CodeNoDisplay || touched {
+		t.Fatalf("touch: %+v, touched %v", r, touched)
+	}
+	if r := h.dial(t).do(map[string]any{"cmd": "video"}); r.OK || r.Code != CodeNoDisplay {
+		t.Fatalf("video: %+v", r)
 	}
 }
 

@@ -33,6 +33,12 @@
         android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"
         tools:ignore="BatteryLife" />
 
+    <!-- The overlay display (OverlayDisplay), once the person grants it:
+         adb shell pm grant <package> android.permission.WRITE_SECURE_SETTINGS -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
     <!-- Lets the service resolve the display name of launchable apps, and
          Automan on the phone list and open them. -->
     <queries>

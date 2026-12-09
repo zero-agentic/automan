@@ -75,7 +75,7 @@ func TestHasFeatures(t *testing.T) {
 }
 
 func TestUntrackedDisplayReadsAsEmptyAfterALaunch(t *testing.T) {
-	b := &Background{w: 1080, h: 2400}
+	b := &Background{display: display{w: 1080, h: 2400}}
 	now := time.Now()
 	if !b.untracked(now) {
 		t.Fatal("before any launch an untracked display is empty")
@@ -197,7 +197,7 @@ func TestBackgroundEmptyOnceItsAppLeft(t *testing.T) {
 		return b
 	}
 
-	b := launched(&Background{d: d, display: 7, w: 1080, h: 2400})
+	b := launched(&Background{display: display{d: d, id: 7, w: 1080, h: 2400}})
 	s, err := b.Observe(ctx, driver.ObserveOptions{})
 	if err != nil || s.App.ID != "com.android.settings" {
 		t.Fatalf("first read = %+v, %v", s, err)
@@ -214,7 +214,7 @@ func TestBackgroundEmptyOnceItsAppLeft(t *testing.T) {
 		t.Errorf("%d nudges for a display whose app left", b.nudges)
 	}
 
-	never := launched(&Background{d: d, display: 8, w: 1080, h: 2400})
+	never := launched(&Background{display: display{d: d, id: 8, w: 1080, h: 2400}})
 	if _, err := never.Observe(ctx, driver.ObserveOptions{}); !errors.Is(err, driver.ErrUnsupported) {
 		t.Fatalf("display never read: %v, want ErrUnsupported", err)
 	}

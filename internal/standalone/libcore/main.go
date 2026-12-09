@@ -80,7 +80,18 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 		Claims:          local.NewClaims(app),
 		Shell:           sh,
 		BackgroundTouch: provider.BackgroundTouch,
-		Log:             log,
+		BackgroundRoute: func() string {
+			switch provider.BackgroundRoute() {
+			case local.RouteDisplay:
+				return standalone.RouteDisplay
+			case local.RouteOverlay:
+				return standalone.RouteOverlay
+			}
+			return ""
+		},
+		// Agents on the phone itself, once the person turns them on.
+		Agents: true,
+		Log:    log,
 	})
 	if err != nil {
 		sh.Close()

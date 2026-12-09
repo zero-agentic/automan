@@ -15,6 +15,7 @@ Changes since the first version, all additive:
 | 2026-11-11 | `on_phone` in `ping`; the `on_phone` command; the commands that act ([android-app.md](android-app.md)): `gesture`, `global`, `screenshot`, `launch` and `apps` | `gesture`, `global`, `screenshot`, `launch`, `apps`, `own_ui` and `on_phone` |
 | 2026-11-11, GitHub issue #48 | `gesture` and `global` in every build, for Xiaomi phones that drop adb's input on a background display; `gesture` takes `segments` of one finger that `hold` and `continue` across calls; `global` takes `display` (`back` and `enter`) | `gesture`, `global` and `own_ui` in every build; `display_input` (Android 11+) |
 | 2026-11-12 | `claim`: one client at a time holds the phone, Automan on a computer or Automan on the phone, and the others get `busy` with the holder; `claim` events; `claim` in `ping` | `claim`, in every build |
+| 2026-12-09 | `overlay_display` opens and closes a display Android simulates for the app ([android-overlay-display.md](android-overlay-display.md)); `launch` takes `display` and answers where the app landed; `global` `back` on that display answers `unsupported` | none: `overlay_display` `state` says whether it is `available`; an older app answers `unknown_command` |
 
 ## Transport
 
@@ -38,7 +39,7 @@ Changes since the first version, all additive:
 
 Every command that reads or writes the screen takes `display`, an Android display id; 0, the main display, is the default. Other displays are for background work: the driver opens a virtual display with scrcpy and starts an app there (`internal/driver/android/background.go`), so an agent can work in it while the person uses the main screen.
 
-- **Android 11 and later** (`ping` lists the feature `displays`): any display Android opens to accessibility services, which includes the main display and public virtual displays such as scrcpy's. Android leaves out private virtual displays and overlay displays (the developer option "Simulate secondary displays"); asking for one gives `unsupported`.
+- **Android 11 and later** (`ping` lists the feature `displays`): any display Android opens to accessibility services, which includes the main display and public virtual displays such as scrcpy's. Android leaves out private virtual displays and overlay displays (the developer option "Simulate secondary displays"): before Android 16 every overlay display, from Android 16 those that mirror the main one; asking for one gives `unsupported`. From Android 16, an overlay display with `own_content_only`, as `overlay_display` opens, is open to them ([android-overlay-display.md](android-overlay-display.md)).
 - **Android 10**: the main display only. Any other display gives `unsupported`: Android 10 gives accessibility services the main display's windows only, and its events do not say which display they came from.
 - A display that does not exist, or no longer does, gives `not_found`. A negative id gives `bad_request`.
 - Bounds, and the `x` and `y` of a `set_text` target, are pixels of that display.
@@ -254,10 +255,11 @@ A `gesture` with a point on Automan's pill, card or one of its windows, a `launc
 
 ### Commands for Automan on the phone
 
-Builds with `on_phone_ui` (every build; [android-app.md](android-app.md#what-is-in-which-build)) serve these; `ping` lists each in `features`. Elsewhere `screenshot`, `launch` and `apps` give `unknown_command`, and `on_phone` gives `unsupported`. Automan on a computer does not use them.
+Builds with `on_phone_ui` (every build; [android-app.md](android-app.md#what-is-in-which-build)) serve these; `ping` lists each but `overlay_display` in `features`. Elsewhere `screenshot`, `launch`, `apps` and `overlay_display` give `unknown_command`, and `on_phone` gives `unsupported`. Automan on a computer does not use them.
 
 - `screenshot` (Android 11+): `display`, `format` (`jpeg` or `png`, default `jpeg`), `quality` (1–100, default 80). Result: `width`, `height`, `format`, `capture_ms`, `encode_ms`, `bytes` and `data` (base64). `secure` when an app on the screen forbids screenshots, `busy` when Android kept refusing them as too frequent.
-- `launch`: `package`. Starts the app's launcher activity. Result: `package`, `took_ms`.
+- `launch`: `package`, and `display` for another display than 0, which Android must let ordinary apps start activities on (trusted and public, such as the overlay display; else `unsupported`). Starts the app's launcher activity. Result: `package`, `took_ms`, and on another display `display`: the display the app's window shows on within 2 s (0 when the app refused the display), left out when none showed.
+- `overlay_display`: `op` is `open`, with `width`, `height` and `density_dpi`, `close`, with the `display` to close (else whichever the app opened), or `state`. Open writes Android's `overlay_display_devices` (Simulate secondary displays) with `own_content_only` and waits up to 5 s for the display, or returns the one already open; it answers `busy` when the person uses that developer option, and `unsupported` before Android 16 (through Android 15, accessibility does not track overlay displays), without `WRITE_SECURE_SETTINGS` or with the person's switch off (Settings › Background screen). Close ignores a `display` that is not the app's, empties the setting while it holds what the app wrote, and waits up to 3 s until Android removed the display. Only the app's own uid may send it; adb gets `forbidden`. Result: `available`, `busy`, and while a display is open `display`, `trusted` and `private`. `global` `back` on that display answers `unsupported`: Android would send it to display 0.
 - `apps`: the launchable apps, `apps`: `[{"package", "label", "system"}]`.
 - `on_phone`: `enabled`. Turns on-phone mode on or off. Only the app's own uid may send it; adb gets `forbidden`. Result: `on_phone`.
 
@@ -279,7 +281,7 @@ Builds with `on_phone_ui` (every build; [android-app.md](android-app.md#what-is-
 | `not_focused` | `back` on a display that does not have the phone's focus |
 | `not_held` | `continue` without a finger held on the display |
 | `secure` | An app on the screen forbids screenshots |
-| `busy` | Android kept refusing screenshots as too frequent, or another connection holds the phone (`claim`; the error names the holder) |
+| `busy` | Android kept refusing screenshots as too frequent, another connection holds the phone (`claim`; the error names the holder), or the person uses Simulate secondary displays (`overlay_display`) |
 | `internal` | An unexpected exception; the message has its text |
 
 The Go client maps `not_found` to `driver.ErrNotFound` and `unsupported` to `driver.ErrUnsupported`. `busy` from `claim` is an `*Error` whose `Claim` names the holder.

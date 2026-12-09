@@ -271,3 +271,37 @@ func TestSetupHandoffMovesNothing(t *testing.T) {
 		t.Errorf("MoveAppsToMain called %d times", n)
 	}
 }
+
+// TestTakeOverToOwnScreen: Take over on a background display the person
+// cannot touch pauses the agent and moves the apps open there to the
+// phone's own screen, where the task continues once they hand it back.
+func TestTakeOverToOwnScreen(t *testing.T) {
+	ctx := context.Background()
+	x, g, s, bg := bgTask(t, "Dinely")
+	if err := g.TakeOverToOwnScreen("pixel"); err != nil {
+		t.Fatal(err)
+	}
+	if x.Current() != "dinely" || bg.Current() != "home" || bg.moveCount() != 1 {
+		t.Fatalf("phone %q, background display %q, %d moves", x.Current(), bg.Current(), bg.moveCount())
+	}
+	if cur, off := taskDisplay(g); cur != nil || !off {
+		t.Fatalf("the task did not leave its display: %v, left %v", cur, off)
+	}
+	waitUntil(t, "the background display to close", bg.isClosed)
+	res := s.Act(ctx, Call{}, Action{Tool: "key", Key: "back"})
+	mustStatus(t, res, StatusTookOver)
+	if x.Current() != "dinely" {
+		t.Fatalf("the paused agent pressed back: phone %q", x.Current())
+	}
+	if !strings.Contains(res.Message, takeOverMovedNote) {
+		t.Errorf("the agent was not told where the task went: %q", res.Message)
+	}
+
+	if err := g.HandBack("pixel", ""); err != nil {
+		t.Fatal(err)
+	}
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "key", Key: "back"}), StatusSettled)
+	if x.Current() != "home" || len(x.backgrounds()) != 1 {
+		t.Fatalf("phone %q, %d background displays", x.Current(), len(x.backgrounds()))
+	}
+}

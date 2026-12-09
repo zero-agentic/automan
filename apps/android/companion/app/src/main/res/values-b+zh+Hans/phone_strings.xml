@@ -114,6 +114,7 @@
     <string name="phone_pill_starting">正在开始</string>
     <string name="phone_pill_waiting">等你处理</string>
     <string name="phone_pill_computer">电脑正在使用这台手机</string>
+    <string name="phone_pill_agent">%1$s 正在使用这台手机</string>
     <string name="phone_pill_dot">Automan：%1$s</string>
     <string name="phone_pill_expand">展开</string>
     <string name="phone_close">关闭</string>
@@ -232,6 +233,21 @@
     <string name="phone_battery_desc">设为不受限制后，Automan 在较长的任务中也能保持运行。</string>
     <string name="phone_autostart">自启动</string>
     <string name="phone_autostart_desc">这台手机停止 Automan 后，允许它重新启动。</string>
+    <!-- Settings: agents on this phone (internal/standalone/agents.go). -->
+    <string name="phone_section_agents">本机上的智能体</string>
+    <string name="phone_agents">允许智能体连接</string>
+    <string name="phone_agents_desc">供在这台手机上运行的智能体使用，例如 Termux 中的 Claude Code。</string>
+    <string name="phone_agents_confirm_title">允许本机上的智能体使用 Automan？</string>
+    <string name="phone_agents_confirm_message">开启后，在这台手机上运行的智能体（例如 Termux 中的 Claude Code）可以用你在这里复制的命令连接 Automan。每个新智能体首次连接前 Automan 都会询问你，你的规则和审批同样适用。允许会被记住：此后同名的智能体再连接时，Automan 不会再询问，即使更换了令牌也一样。这台手机上的其他应用也能访问 Automan，但没有令牌什么也做不了。</string>
+    <string name="phone_agents_turn_on">开启</string>
+    <string name="phone_agents_copy">复制 Claude Code 命令</string>
+    <string name="phone_agents_copy_desc">在 Termux 中粘贴。命令里含有令牌，请勿外传。</string>
+    <string name="phone_agents_copied">已复制</string>
+    <string name="phone_agents_new_token">更换令牌</string>
+    <string name="phone_agents_new_token_desc">使用旧令牌的智能体会被断开。</string>
+    <string name="phone_agents_new_token_done">已生成新令牌，请重新复制命令。</string>
+    <string name="phone_agents_err">无法启动：%1$s</string>
+    <string name="phone_agents_failed">无法更改，请重试。</string>
     <string name="phone_section_about">关于</string>
     <string name="phone_version">版本</string>
     <string name="phone_update_check">检查更新</string>
@@ -281,13 +297,13 @@
     <string name="phone_bg_needs_13">需要 Android 13 或更高版本。任务在手机屏幕上运行。</string>
     <string name="phone_bg_core_down">打开 Automan 后才能更改。</string>
     <string name="phone_bg_unavailable">这个版本的 Automan 不能使用后台屏幕。</string>
-    <string name="phone_bg_status_off">已关闭。任务在手机屏幕上运行。</string>
+    <string name="phone_bg_status_off">已关闭。</string>
     <string name="phone_bg_status_unpaired">把 Automan 与无线调试配对即可完成。</string>
-    <string name="phone_bg_status_no_port">无线调试已关闭。打开之前，任务在手机屏幕上运行。</string>
+    <string name="phone_bg_status_no_port">无线调试已关闭。</string>
     <string name="phone_bg_status_ready">已就绪。任务在后台屏幕上运行。</string>
     <string name="phone_bg_status_connected">已连接。任务在后台屏幕上运行。</string>
     <string name="phone_bg_status_refused">手机已不认识 Automan，请重新配对。</string>
-    <string name="phone_bg_status_failed">无法连接：%1$s。任务在手机屏幕上运行。</string>
+    <string name="phone_bg_status_failed">无法连接：%1$s。</string>
     <string name="phone_bg_steps">设置步骤</string>
     <string name="phone_bg_step_dev">开发者选项</string>
     <string name="phone_bg_step_dev_desc">如果未开启：在“关于手机”中连续点按“版本号”七次。</string>
@@ -327,6 +343,13 @@
     <string name="phone_bg_window_smaller">缩小</string>
     <string name="phone_bg_take_over">接管</string>
     <string name="phone_bg_hand_back">交还</string>
+    <string name="phone_bg_overlay">不用无线调试</string>
+    <string name="phone_bg_overlay_grant">权限</string>
+    <string name="phone_bg_overlay_granted">已授予</string>
+    <string name="phone_bg_overlay_not_granted">未授予</string>
+    <string name="phone_bg_overlay_copy">复制命令</string>
+    <string name="phone_bg_overlay_switch">使用叠加显示屏</string>
+    <string name="phone_bg_value_overlay">叠加显示屏</string>
 
     <!-- Quick ways to Automan (QuickEntry, AskActivity, QuickTiles.kt). -->
     <string name="phone_bubble">Automan 悬浮按钮</string>

@@ -712,7 +712,7 @@ func (a *app) settingsAgents(c *mg.Context) {
 			})
 			mg.Column(c).Gap(sp1).Children(func() {
 				mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold)
-				if d := agentRequestDetail(n, canScope); d != "" {
+				if d := agentRequestDetail(n); d != "" {
 					mg.Text(c, d).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
 				}
 			})

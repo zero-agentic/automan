@@ -68,6 +68,14 @@ type Options struct {
 	// BackgroundTouch sends the person's finger on the floating window to
 	// the background display the task works on.
 	BackgroundTouch func(ctx context.Context, a driver.TouchAction, p screen.Point) error
+	// Agents serves the MCP tools over HTTP to agents on the phone itself
+	// while the person has them on (agents.go), at AgentsAddr, a loopback
+	// address; empty is DefaultAgentsAddr.
+	Agents     bool
+	AgentsAddr string
+	// BackgroundRoute reports the route of the background display open
+	// now: RouteDisplay, RouteOverlay or "" for none.
+	BackgroundRoute func() string
 	Log             *slog.Logger
 }
 
@@ -105,6 +113,12 @@ type Core struct {
 	sc        *schedule.Scheduler
 	notices   []Notice
 	noticeSeq int64
+
+	// local serves agents on the phone (agents.go); nil without
+	// Options.Agents. remote is the task of theirs the core holds the
+	// phone for, under startMu.
+	local  *localAgents
+	remote string
 }
 
 // Errors of the control commands.
@@ -145,6 +159,16 @@ func New(o Options) (*Core, error) {
 		cancel()
 		g.Close()
 		return nil, err
+	}
+	if o.Agents {
+		a, err := newLocalAgents(c, o.DataDir, o.AgentsAddr)
+		if err != nil {
+			cancel()
+			c.sc.Close()
+			g.Close()
+			return nil, err
+		}
+		c.local = a
 	}
 	popt := o.Pilot
 	popt.Server, popt.Version, popt.Notify, popt.Streamed = c.MCP, o.Version, c.changed, c.streamed
@@ -202,16 +226,31 @@ func New(o Options) (*Core, error) {
 
 // Close stops the task and the gateway.
 func (c *Core) Close() {
+	if c.local != nil {
+		c.local.close()
+	}
 	c.cancel()
 	c.sc.Close()
 	c.pilot.Close()
 	c.G.Close()
 }
 
-// follow turns the gateway's events into state changes for subscribers.
+// follow turns the gateway's events into state changes for subscribers,
+// and claims the phone for an agent on it (followRemote).
 func (c *Core) follow() {
+	var remote chan struct{}
+	if c.local != nil && c.opt.Claims != nil {
+		remote = make(chan struct{}, 1)
+		go c.followRemote(remote)
+	}
 	for range c.G.Subscribe(c.ctx) {
 		c.changed()
+		if remote != nil {
+			select {
+			case remote <- struct{}{}:
+			default:
+			}
+		}
 	}
 }
 
@@ -369,20 +408,13 @@ func (c *Core) start(r StartRequest, sched *operator.Scheduled) (string, error) 
 	c.startMu.Lock()
 	defer c.startMu.Unlock()
 	// The running task holds the claim: claiming again would rename it,
-	// and the failed start would give it back.
-	if _, ok := c.pilot.Active(d.Info.ID); ok {
+	// and the failed start would give it back. An agent on the phone holds
+	// it too, and the gateway would refuse the task its lease.
+	if _, ok := c.pilot.Active(d.Info.ID); ok || c.remoteRuns(d.Info.ID) {
 		return "", operator.ErrBusy
 	}
-	if cl := c.opt.Claims; cl != nil {
-		ctx, cancel := context.WithTimeout(c.ctx, claimWait)
-		busy, err := cl.Claim(ctx, task)
-		cancel()
-		if err != nil {
-			return "", err
-		}
-		if busy {
-			return "", ErrComputer
-		}
+	if err := c.claimLocked(task); err != nil {
+		return "", err
 	}
 	c.mu.Lock()
 	c.key = key
@@ -468,7 +500,7 @@ func (c *Core) Continue(text, key string, x operator.Extra) error {
 		// The task's own service, whatever the settings say now
 		// (AgentState.KeyName).
 		return ErrNoKey
-	case has && s.Running():
+	case has && s.Running(), c.remoteRuns(d.Info.ID):
 		return operator.ErrBusy
 	case !has || !s.Continuable:
 		return operator.ErrCannotContinue
@@ -478,16 +510,8 @@ func (c *Core) Continue(text, key string, x operator.Extra) error {
 	if _, err := x.Check(); err != nil {
 		return err
 	}
-	if cl := c.opt.Claims; cl != nil {
-		ctx, cancel := context.WithTimeout(c.ctx, claimWait)
-		busy, err := cl.Claim(ctx, s.Task)
-		cancel()
-		if err != nil {
-			return err
-		}
-		if busy {
-			return ErrComputer
-		}
+	if err := c.claimLocked(s.Task); err != nil {
+		return err
 	}
 	c.mu.Lock()
 	c.key = key
@@ -612,7 +636,8 @@ func (c *Core) endedLocked(run int) {
 		c.key = ""
 	}
 	c.mu.Unlock()
-	if current && c.opt.Claims != nil {
+	// An agent on the phone may hold the claim since.
+	if current && c.remote == "" && c.opt.Claims != nil {
 		// Not c.ctx: the claim must not outlive the task when the core
 		// closes either.
 		ctx, cancel := context.WithTimeout(context.Background(), claimWait)

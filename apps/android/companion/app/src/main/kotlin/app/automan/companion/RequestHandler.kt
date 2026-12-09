@@ -78,6 +78,19 @@ class RequestHandler(
                     Reply(ok(id, service.setOnPhone(req.getBoolean("enabled"))))
                 }
                 "claim" -> Reply(ok(id, claim(req, conn)))
+                // The display the app landed on is read from the windows, on
+                // the worker.
+                "launch" -> {
+                    if (!service.onPhoneBuild) throw RequestError("unknown_command", "unknown command: $cmd")
+                    Reply(ok(id, service.actions.launch(req) { pkg -> onWorker(null) { service.displays.appDisplays()[pkg] } }))
+                }
+                // On the connection's thread: opening and closing wait for
+                // Android.
+                "overlay_display" -> {
+                    if (!service.onPhoneBuild) throw RequestError("unknown_command", "unknown command: $cmd")
+                    if (!conn.own) throw RequestError("forbidden", "only Automan on the phone may change its overlay display")
+                    Reply(ok(id, service.overlayDisplay.handle(req)))
+                }
                 "debug_model" -> Reply(ok(id, debugModel(req, conn)))
                 else -> service.actionCommand(cmd, req)?.let { Reply(ok(id, it)) }
                     ?: throw RequestError("unknown_command", "unknown command: $cmd")

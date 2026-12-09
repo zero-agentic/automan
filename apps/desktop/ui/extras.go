@@ -524,15 +524,9 @@ func (a *app) handoffFor(deviceID string) (gateway.NeedView, bool) {
 	return gateway.NeedView{}, false
 }
 
-// agentRequestDetail is a New agent request's second line. With a scope
-// picker under it, the gateway's "Allowing gives it … access." would
-// contradict the choice, so it is left out.
-func agentRequestDetail(n gateway.NeedView, picker bool) string {
-	if picker {
-		if i := strings.Index(n.Detail, " Allowing gives it"); i >= 0 {
-			n.Detail = n.Detail[:i]
-		}
-	}
+// agentRequestDetail is a New agent request's second line, with the time
+// it was asked.
+func agentRequestDetail(n gateway.NeedView) string {
 	d := needDetail(n)
 	if !n.Created.IsZero() {
 		d = strings.TrimSpace(locales.SentencePair(d, locales.AgentRequestAskedAt(n.Created.Format("15:04"))))

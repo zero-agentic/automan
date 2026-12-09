@@ -48,6 +48,9 @@ class AutomanAccessibilityService : AccessibilityService() {
     val ownUI = OwnUI(this)
     val actions = Actions(this)
 
+    /** The background screen without Wireless debugging (OverlayDisplay). */
+    val overlayDisplay = OverlayDisplay(this)
+
     /** Automan's pill and approval card, while on-phone mode is on. */
     var overlays: Overlays? = null
 
@@ -103,6 +106,8 @@ class AutomanAccessibilityService : AccessibilityService() {
         // its clients' last activity; one that was turned on starts now.
         if (!restarted) IdleClock.touch()
         restarted = false
+        // An overlay display that a crash or a reboot left behind.
+        if (onPhoneBuild) overlayDisplay.cleanUp()
         server?.stop()
         server = CompanionServer(this).also { it.start() }
         // Which display each open app is on, for toasts that come before
@@ -166,7 +171,6 @@ class AutomanAccessibilityService : AccessibilityService() {
      */
     fun actionCommand(cmd: String, req: JSONObject): String? = if (!onPhoneBuild) null else when (cmd) {
         "screenshot" -> actions.screenshot(req)
-        "launch" -> actions.launch(req)
         "apps" -> actions.apps()
         else -> null
     }
@@ -276,6 +280,7 @@ class AutomanAccessibilityService : AccessibilityService() {
 
     private fun shutdown() {
         stopOnPhone()
+        if (onPhoneBuild) overlayDisplay.close()
         main.removeCallbacks(watchdog)
         server?.stop()
         server = null

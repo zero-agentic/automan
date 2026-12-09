@@ -2,6 +2,8 @@ package app.automan.companion
 
 import android.Manifest
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +26,12 @@ import java.io.Closeable
  * and pairing, and shows where it stands. Automan never turns a system
  * setting on by itself; it opens the page and the person does it.
  *
+ * On Android 16 and later, a second route needs no Wireless debugging:
+ * Android's overlay display, once the person granted Automan
+ * WRITE_SECURE_SETTINGS from a computer (OverlayDisplay,
+ * docs/notes/android-overlay-display.md). This screen shows the grant,
+ * copies the adb line, and holds the person's switch for it.
+ *
  * In the screens' process (":ui"), closed to agents like the others (Look).
  */
 class BackgroundActivity : Activity() {
@@ -43,6 +51,10 @@ class BackgroundActivity : Activity() {
     private lateinit var pairRow: Look.Row
     private lateinit var codeRow: Look.Row
     private lateinit var forgetGroup: LinearLayout
+    private lateinit var overlay: OverlayDisplay
+    private lateinit var grantRow: Look.Row
+    private lateinit var copyRow: Look.Row
+    private lateinit var overlayRow: Look.Row
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,6 +90,20 @@ class BackgroundActivity : Activity() {
             look.row(getString(R.string.phone_bg_forget), desc = getString(R.string.phone_bg_forget_desc)) { forget() }.view,
         )
         col.addView(forgetGroup, look.below(24))
+
+        overlay = OverlayDisplay(this)
+        grantRow = look.row(getString(R.string.phone_bg_overlay_grant))
+        copyRow = look.row(getString(R.string.phone_bg_overlay_copy), desc = GRANT) { copyGrant() }
+        overlayRow = look.row(getString(R.string.phone_bg_overlay_switch)) {
+            overlay.setOn(!overlay.on())
+            render()
+        }
+        if (Build.VERSION.SDK_INT >= OverlayDisplays.MIN_SDK) {
+            col.addView(look.section(getString(R.string.phone_bg_overlay)), look.matchWrap())
+            val og = look.group()
+            for (r in listOf(grantRow, copyRow, overlayRow)) look.addRow(og, r.view)
+            col.addView(og, look.matchWrap())
+        }
 
         col.addView(look.section(getString(R.string.phone_bg_safety)), look.matchWrap())
         val safety = look.group()
@@ -174,6 +200,17 @@ class BackgroundActivity : Activity() {
         codeRow.view.shown(needsPairing)
         codeRow.desc.say(pairingNote() ?: getString(R.string.phone_bg_code_desc))
         forgetGroup.shown(coreUp && shell != null && !needsPairing && st != Status.OFF)
+
+        val granted = overlay.granted()
+        grantRow.value.say(getString(if (granted) R.string.phone_bg_overlay_granted else R.string.phone_bg_overlay_not_granted))
+        look.showRow(copyRow.view, !granted)
+        overlayRow.value.say(getString(if (granted && overlay.on()) R.string.phone_on else R.string.phone_off))
+        look.enable(overlayRow.view, granted)
+    }
+
+    private fun copyGrant() {
+        getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText(getString(R.string.phone_bg_overlay_copy), GRANT))
     }
 
     // Wireless debugging's setting, where Android lets apps read it.
@@ -270,5 +307,9 @@ class BackgroundActivity : Activity() {
 
     companion object {
         private const val REQUEST_NOTIFY = 1
+
+        // What the person runs from a computer for the overlay display.
+        private const val GRANT =
+            "adb shell pm grant ${BuildConfig.APPLICATION_ID} android.permission.WRITE_SECURE_SETTINGS"
     }
 }

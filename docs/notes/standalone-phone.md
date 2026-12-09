@@ -11,7 +11,7 @@ Automan's phone apps run their tasks with no computer, on a Go core, `internal/s
 
 ## Decisions
 
-- The agent loop runs in the core and calls a cloud model with the person's key. No outside agent reaches the phone over MCP (cloud agents would need a public address and a relay), and no on-device model: Gemini Nano is blocked in the background, small GUI-agent models score far below cloud models, and Apple's on-device model has 8,192 tokens of context.
+- The agent loop runs in the core and calls a cloud model with the person's key. No agent off the phone reaches it over MCP (cloud agents would need a public address and a relay); an agent on the phone itself may ([below](#agents-on-this-phone)). No on-device model: Gemini Nano is blocked in the background, small GUI-agent models score far below cloud models, and Apple's on-device model has 8,192 tokens of context.
 - Android: one app, the companion grown up, distributed outside Google Play, whose accessibility policy has banned autonomous agents since 2026-01-28.
 - iPhone: sideloaded only. Acting on other apps takes Apple's developer services, which App Review never allows (2.5.1, 2.5.2).
 - The answer being written streams to the task screen only, not to the Live Activity, the pill or the floating window.
@@ -33,6 +33,24 @@ Consequences built into the Android driver:
 - The card goes away before an approved step acts and sends the answer once its window is gone (at most 500 ms later), so the gateway's re-read before acting does not find the target covered and refuse it as `stale`.
 
 Stop needs no protection: the agent pressing it only stops itself. A locked phone pauses the task. Automan on the phone keeps no passcode and never unlocks.
+
+## Agents on this phone
+
+Android only (`internal/standalone/agents.go`). The core serves its MCP tools over Streamable HTTP on `127.0.0.1:7465`, the endpoint desktop Automan's Remote agents use ([mcp.md](../mcp.md#over-http)), for an agent on the phone itself, such as Claude Code in Termux.
+
+- **Off by default.** Settings › Agents on this phone › Let agents connect asks first. Off ends every session, with its task and approvals. The choice and the token are kept in `agents.json` (0600). A listen error (the port taken, by another build of Automan too) shows under the switch.
+- **A token.** Every request needs it as a bearer token; other apps on the phone reach the port but get `401`. Copy command for Claude Code puts the `claude mcp add` line on the clipboard, marked sensitive. New token ends the sessions of the old one (`mcp.HTTP.SetToken`).
+- **The gateway's rules.** Each agent's first connection waits on the card; the approval names no phone, so the phone's state lists it. Allow is kept under the agent's name (with " (remote)"), with the default mode and scope, also after a new token: the token decides who may connect, the name whether the card shows. The phone has no list of agents to narrow or remove.
+- **One driver at a time.** While a remote agent's task runs, the core claims the phone for it and gives it back when the task ends, as for its own task; a claim that fails stops the task. Meanwhile `start` and `continue` fail with `busy`. While Automan on a computer holds the phone, requests get `503`.
+- **The screens.** `state.agents` is `{on, url, error}`; `state.remote` is `{id, agent, task, state}` while an agent's task runs. The pill says "<agent> is using the phone" with Stop and keeps the screen on; the floating window shows its task on the background screen.
+
+```
+{"cmd":"agents","op":"on"|"off"}  → {"ok":true}
+{"cmd":"agents","op":"token"}     → {"ok":true,"token":"..."}
+{"cmd":"agents","op":"new_token"} → {"ok":true,"token":"..."}
+```
+
+Tested by `agents_test.go`. Not tried on a phone: Claude Code in Termux end to end, battery, Android stopping the service while Termux works.
 
 ## The screens' contract
 

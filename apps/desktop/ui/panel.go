@@ -294,8 +294,7 @@ func (a *app) panelView(c *mg.Context) {
 			mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(6, 0, 0, 0).Role(mg.RoleHeading)
 			detail := needDetail(n)
 			if newAgentNeed(n) {
-				_, picker := a.api.(agentScoper)
-				detail = agentRequestDetail(n, picker)
+				detail = agentRequestDetail(n)
 			}
 			if detail != "" {
 				mg.Text(c, detail).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)

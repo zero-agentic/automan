@@ -27,11 +27,18 @@ type State struct {
 	// Shell is the background displays' setup (display.go); nil without
 	// a Shell.
 	Shell *ShellState `json:"shell,omitempty"`
-	// Background says tasks run on a background display, which the
-	// floating window shows (the video command).
-	Background bool `json:"background,omitempty"`
+	// Background says tasks run on a background display, and
+	// BackgroundRoute the route of the one open now (display.go):
+	// RouteDisplay, which the floating window shows (the video command),
+	// RouteOverlay, or "" while none is open.
+	Background      bool   `json:"background,omitempty"`
+	BackgroundRoute string `json:"background_route,omitempty"`
 	// Notices are scheduled runs to tell the person of (schedules.go).
 	Notices []Notice `json:"notices,omitempty"`
+	// Agents is the endpoint for agents on the phone, and Remote the task
+	// one of them runs (agents.go); nil without them.
+	Agents *AgentsState `json:"agents,omitempty"`
+	Remote *RemoteState `json:"remote,omitempty"`
 }
 
 // ComputerState is Automan on a computer while it holds the phone: the
@@ -293,6 +300,14 @@ func (c *Core) State() State {
 	if ok {
 		st.Background = c.G.Background(d.Info.ID)
 	}
+	if c.local != nil {
+		a := c.local.state()
+		st.Agents = &a
+		if ok {
+			st.Remote = remoteTask(c.G.Tasks(), d.Info.ID)
+		}
+	}
+	st.BackgroundRoute = c.backgroundRoute()
 	if cl := c.opt.Claims; cl != nil {
 		if task, stoppable, held := cl.Computer(); held {
 			st.Computer = &ComputerState{Task: task, Stoppable: stoppable}
@@ -327,7 +342,8 @@ func (c *Core) State() State {
 		titles = append(titles, st.Agent.Task)
 	}
 	for _, n := range c.G.Needs() {
-		if ok && n.DeviceID != d.Info.ID {
+		// An agent's first connection names no phone.
+		if ok && n.DeviceID != d.Info.ID && n.DeviceID != "" {
 			continue
 		}
 		n.Detail = phoneDetail(n, titles)
@@ -344,10 +360,11 @@ func (c *Core) State() State {
 }
 
 // phoneDetail is a request's detail without what the phone's screens show
-// already: the agent, Automan itself, and the task's words.
+// already: Automan's own agent, and the task's words. Another agent's name
+// stays.
 func phoneDetail(n gateway.NeedView, titles []string) string {
 	d := n.Detail
-	if n.Agent != "" {
+	if n.Agent == gateway.BuiltinAgent {
 		if d == n.Agent {
 			return ""
 		}

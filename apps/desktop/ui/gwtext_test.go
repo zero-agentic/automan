@@ -367,8 +367,8 @@ func TestGatewayWordsInChinese(t *testing.T) {
 	if got, want := needDetail(agent), wants; got != want {
 		t.Errorf("new agent detail: %q, want %q", got, want)
 	}
-	if got, want := agentRequestDetail(agent, true), zh.SentencePair(wants, zh.AgentRequestAskedAt("03:51")); got != want {
-		t.Errorf("new agent detail with the picker: %q, want %q", got, want)
+	if got, want := agentRequestDetail(agent), zh.SentencePair(wants, zh.AgentRequestAskedAt("03:51")); got != want {
+		t.Errorf("new agent request detail: %q, want %q", got, want)
 	}
 	status := map[string]string{
 		"Offline":                                         zh.GwStatusOffline(),

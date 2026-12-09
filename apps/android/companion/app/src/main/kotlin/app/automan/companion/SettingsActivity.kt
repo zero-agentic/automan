@@ -1,10 +1,14 @@
 package app.automan.companion
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.util.Log
 import android.view.View
 import android.widget.LinearLayout
@@ -18,8 +22,8 @@ import java.io.IOException
  * Settings for Automan on the phone, in the task screen's process (":ui"),
  * as desktop Automan has them in Settings › Ask Automan and Settings ›
  * Approvals (apps/desktop/ui/ask.go): the AI model, its key and its address; a task's
- * limits; the default permission mode; Automan's settings in Android; its
- * version and updates.
+ * limits; the default permission mode; Automan's settings in Android; agents
+ * on this phone; its version and updates.
  *
  * The model, its address and the limits are kept here (TaskSettings), the
  * keys in Secrets, each per service. The model's check and what it used
@@ -37,6 +41,7 @@ class SettingsActivity : Activity() {
 
     private var coreUp = false // the core answers, so the default mode can change
     private var backgroundOn = false // the core's state.shell.on
+    private var agents: JSONObject? = null // the core's state.agents
     private var known = false // the core answered, or could not be reached, at least once
     private var mode = "" // the core's default mode (policy.Mode); "" until it says
     private var askRules = 0 // the person's ask rules, which Rules asks about
@@ -69,6 +74,9 @@ class SettingsActivity : Activity() {
     private lateinit var backgroundRow: Look.Row
     private lateinit var floatingRow: Look.Row
     private lateinit var updateRow: Look.Row
+    private lateinit var agentsRow: Look.Row
+    private lateinit var agentsCopyRow: Look.Row
+    private lateinit var agentsTokenRow: Look.Row
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -141,6 +149,15 @@ class SettingsActivity : Activity() {
         phoneRows += appInfo.view
         addGroup(col, R.string.phone_section_phone, *phoneRows.toTypedArray())
 
+        agentsRow = look.row(getString(R.string.phone_agents), desc = getString(R.string.phone_agents_desc)) { onAgentsRow() }
+        agentsCopyRow = look.row(getString(R.string.phone_agents_copy), desc = getString(R.string.phone_agents_copy_desc)) {
+            copyAgentsCommand()
+        }
+        agentsTokenRow = look.row(getString(R.string.phone_agents_new_token), desc = getString(R.string.phone_agents_new_token_desc)) {
+            agentsCommand("new_token") { toast(getString(R.string.phone_agents_new_token_done)) }
+        }
+        addGroup(col, R.string.phone_section_agents, agentsRow.view, agentsCopyRow.view, agentsTokenRow.view)
+
         val version = look.row(getString(R.string.phone_version), "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
         updateRow = look.row(getString(R.string.phone_update_check)) { onUpdateRow() }
         addGroup(col, R.string.phone_section_about, version.view, updateRow.view)
@@ -182,6 +199,7 @@ class SettingsActivity : Activity() {
             Open.TIME -> chooseTime()
             Open.COST -> chooseCost()
             Open.FULL -> confirmFull()
+            Open.AGENTS -> confirmAgents()
             null -> {}
         }
     }
@@ -208,12 +226,14 @@ class SettingsActivity : Activity() {
         val m = PermissionMode.default(st)
         val rules = PermissionMode.askRules(st)
         val bg = st.optJSONObject("shell")?.optBoolean("on") == true
-        if (coreUp && m == mode && rules == askRules && bg == backgroundOn) return
+        val ag = st.optJSONObject("agents")
+        if (coreUp && m == mode && rules == askRules && bg == backgroundOn && ag?.toString() == agents?.toString()) return
         coreUp = true
         known = true
         mode = m
         askRules = rules
         backgroundOn = bg
+        agents = ag
         render()
     }
 
@@ -272,7 +292,26 @@ class SettingsActivity : Activity() {
         val unrestricted = Battery.unrestricted(this)
         batteryRow.value.say(getString(if (unrestricted) R.string.phone_battery_unrestricted else R.string.phone_battery_optimized))
         batteryRow.value.setTextColor(if (unrestricted) look.ink3 else look.accent)
-        backgroundRow.value.say(getString(if (backgroundOn) R.string.phone_on else R.string.phone_off))
+        backgroundRow.value.say(
+            getString(
+                when {
+                    backgroundOn -> R.string.phone_bg_step_wireless
+                    OverlayDisplay(this).available() -> R.string.phone_bg_value_overlay
+                    else -> R.string.phone_off
+                },
+            ),
+        )
+
+        val ag = agents
+        val agentsOn = ag?.optBoolean("on") == true
+        val agentsErr = ag?.optString("error").orEmpty()
+        agentsRow.value.say(getString(if (agentsOn) R.string.phone_on else R.string.phone_off))
+        agentsRow.desc.say(
+            if (agentsOn && agentsErr.isNotEmpty()) getString(R.string.phone_agents_err, agentsErr) else getString(R.string.phone_agents_desc),
+        )
+        look.enable(agentsRow.view, coreUp && ag != null)
+        look.enable(agentsCopyRow.view, coreUp && agentsOn && ag?.optString("url").orEmpty().isNotEmpty())
+        look.enable(agentsTokenRow.view, coreUp && agentsOn)
 
         updateRow.desc.say(if (UpdateCheck.enabled) updateNote else getString(R.string.phone_update_dev))
         updateRow.value.say(if (updateFound != null) getString(R.string.phone_update_download) else "")
@@ -630,6 +669,64 @@ class SettingsActivity : Activity() {
         }
     }
 
+    // Agents on this phone (internal/standalone/agents.go).
+
+    private fun onAgentsRow() {
+        if (agents?.optBoolean("on") == true) agentsCommand("off") else confirmAgents()
+    }
+
+    private fun confirmAgents() {
+        open = Open.AGENTS
+        look.confirm(
+            getString(R.string.phone_agents_confirm_title),
+            getString(R.string.phone_agents_confirm_message),
+            getString(R.string.phone_agents_turn_on),
+        ) { agentsCommand("on") }
+    }
+
+    /** Sends an agents command; done runs on the main thread once it went through. */
+    private fun agentsCommand(op: String, done: () -> Unit = {}) {
+        CoreClient.send(CoreClient.cmd("agents", "op" to op)) { err ->
+            main.post {
+                if (err != null) {
+                    Log.w(TAG, "agents $op", err)
+                    toast(getString(R.string.phone_agents_failed))
+                } else if (!isDestroyed) {
+                    done()
+                }
+            }
+        }
+    }
+
+    // The command for Claude Code, with the token: on the clipboard only,
+    // marked sensitive.
+    private fun copyAgentsCommand() {
+        val url = agents?.optString("url").orEmpty()
+        if (url.isEmpty()) return
+        CoreClient.background {
+            val token = try {
+                CoreClient.call(CoreClient.cmd("agents", "op" to "token")).optString("token")
+            } catch (e: Exception) {
+                Log.w(TAG, "agents token", e)
+                ""
+            }
+            main.post {
+                if (token.isEmpty()) {
+                    toast(getString(R.string.phone_agents_failed))
+                    return@post
+                }
+                val clip = ClipData.newPlainText(
+                    "Automan",
+                    "claude mcp add --transport http automan $url --header \"Authorization: Bearer $token\"",
+                )
+                clip.description.extras = PersistableBundle().apply { putBoolean(TextSetter.EXTRA_IS_SENSITIVE, true) }
+                getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)
+                // Android 13 and later say so themselves.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) toast(getString(R.string.phone_agents_copied))
+            }
+        }
+    }
+
     // Updates.
 
     private fun onUpdateRow() {
@@ -676,7 +773,7 @@ class SettingsActivity : Activity() {
     }
 
     // The dialogs, as the screen keeps the one open when it is made anew.
-    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, REASONING, URL, STEPS, TIME, COST, FULL }
+    private enum class Open { SERVICE, KEY_MENU, KEY, MODEL, REASONING, URL, STEPS, TIME, COST, FULL, AGENTS }
 
     companion object {
         private const val TAG = "AutomanScreens"
