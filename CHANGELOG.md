@@ -99,6 +99,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 #### Fixed
 
+- Adding a phone to a running batch task no longer sometimes skips that phone's row.
+- On Windows, saving a dataset that changed after you opened it is refused again instead of overwriting the change.
 - Read only no longer lets Send, Delete and similar buttons through when no rule asks about them, including ones shown only as text on web pages.
 - iPhone apps in landscape on a phone that reports portrait: the screen is read as the app shows it, and taps and swipes are refused until the phone is upright.
 - Colors on some Android phones, including the Xiaomi Mi 10 Pro.
