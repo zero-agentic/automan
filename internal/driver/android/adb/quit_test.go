@@ -24,7 +24,7 @@ func TestStopAutomanADB(t *testing.T) {
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
-	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	useCache(t)
 	t.Setenv("AUTOMAN_FAKE_ADB", "1")
 	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0p1-automan")
 	dir, err := cacheDir()

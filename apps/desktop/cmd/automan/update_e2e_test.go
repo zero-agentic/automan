@@ -15,7 +15,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -41,7 +41,7 @@ func TestUpdateEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(tmp) })
-	home := filepath.Join(tmp, "h")
+	hdir := filepath.Join(tmp, "h")
 	apps := filepath.Join(tmp, "Applications")
 	installed := filepath.Join(apps, "Automan.app")
 	const oldV, newV = "0.1.1", "0.1.2"
@@ -74,13 +74,13 @@ func TestUpdateEndToEnd(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	sock := filepath.Join(tmp, "ui.sock")
-	t.Setenv(api.HomeEnv, home)
-	dirs, err := api.DefaultDirs()
+	t.Setenv(home.Env, hdir)
+	dirs, err := home.Resolve()
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command(filepath.Join(installed, "Contents", "MacOS", "Automan"), "--fake", "--background")
-	cmd.Env = append(os.Environ(), api.HomeEnv+"="+home, update.FeedEnv+"="+srv.URL+"/latest.json", "MYGO_AUTOMATION="+sock)
+	cmd := exec.Command(filepath.Join(installed, "Contents", "MacOS", "Automan"), "--background")
+	cmd.Env = append(os.Environ(), home.Env+"="+hdir, "AUTOMAN_DEVICES=none", update.FeedEnv+"="+srv.URL+"/latest.json", "MYGO_AUTOMATION="+sock)
 	logf, _ := os.Create(filepath.Join(tmp, "old.log"))
 	cmd.Stdout, cmd.Stderr = logf, logf
 	if err := cmd.Start(); err != nil {
@@ -92,7 +92,7 @@ func TestUpdateEndToEnd(t *testing.T) {
 		quitAutoman(dirs)
 		cmd.Process.Kill()
 		if t.Failed() {
-			for _, name := range []string{"old.log", filepath.Join("h", "data", "automan.log"), filepath.Join("h", "data", "update.log")} {
+			for _, name := range []string{"old.log", filepath.Join("h", "logs", "automan.log"), filepath.Join("h", "logs", "update.log")} {
 				if b, err := os.ReadFile(filepath.Join(tmp, name)); err == nil {
 					t.Logf("%s:\n%s", name, tail(string(b), 4000))
 				}
@@ -116,7 +116,7 @@ func TestUpdateEndToEnd(t *testing.T) {
 		left, _ := filepath.Glob(filepath.Join(apps, ".Automan.app.update-*"))
 		return len(left) == 0
 	})
-	st := update.LoadState(filepath.Join(dirs.Config, "update.json"))
+	st := update.LoadState(dirs.UpdateState())
 	if st.LastRun != newV || st.NotesFrom != oldV {
 		t.Errorf("update.json: %+v", st)
 	}

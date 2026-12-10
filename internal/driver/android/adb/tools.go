@@ -468,25 +468,15 @@ func automanFiles(goos string) []string {
 	return []string{"adb"}
 }
 
-// cacheDir is where copies of Automan's own adb go: the user's cache folder
-// (Automan, or automan on Linux), or $AUTOMAN_HOME/cache.
+// CacheDir is where copies of Automan's own adb go, the home's cache/adb,
+// set once at start; empty leaves Automan's own adb unused.
+var CacheDir string
+
 func cacheDir() (string, error) {
-	if h := os.Getenv("AUTOMAN_HOME"); h != "" {
-		abs, err := filepath.Abs(h)
-		if err != nil {
-			return "", err
-		}
-		return filepath.Join(abs, "cache", "adb"), nil
+	if CacheDir == "" {
+		return "", errors.New("no cache folder for Automan's own adb")
 	}
-	base, err := os.UserCacheDir()
-	if err != nil {
-		return "", err
-	}
-	name := "Automan"
-	if runtime.GOOS != "darwin" && runtime.GOOS != "windows" {
-		name = "automan"
-	}
-	return filepath.Join(base, name, "adb"), nil
+	return CacheDir, nil
 }
 
 // stage copies Automan's own adb (and on Windows the DLLs it loads) into a

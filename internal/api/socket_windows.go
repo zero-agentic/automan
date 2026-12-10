@@ -14,7 +14,7 @@ import (
 // it, and the pipe refuses clients on other computers. The first instance
 // of a pipe name is exclusive, so a second gateway cannot listen beside a
 // running one even where the lock file does not hold (Windows has no flock).
-func listenSocket(d Dirs) (net.Listener, func(), error) {
+func listenSocket(socket string) (net.Listener, func(), error) {
 	sid, err := userSID()
 	if err != nil {
 		return nil, nil, err
@@ -22,8 +22,7 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	// Owner and the only access entry: the user. An elevated Automan would
 	// otherwise own the pipe as Administrators, and clients check the owner.
 	sd := "O:" + sid.String() + "D:P(A;;GA;;;" + sid.String() + ")"
-	path := d.Socket()
-	ln, err := winio.ListenPipe(path, &winio.PipeConfig{
+	ln, err := winio.ListenPipe(address(socket), &winio.PipeConfig{
 		SecurityDescriptor: sd,
 		// Message mode lets the shim close its sending side alone (CloseWrite)
 		// when the agent ends its input, as on a Unix socket.
@@ -41,8 +40,8 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 }
 
 // dialSocket connects to the named pipe.
-func dialSocket(d Dirs, timeout time.Duration) (net.Conn, error) {
-	c, err := winio.DialPipe(d.Socket(), &timeout)
+func dialSocket(socket string, timeout time.Duration) (net.Conn, error) {
+	c, err := winio.DialPipe(address(socket), &timeout)
 	if err != nil {
 		return nil, err
 	}

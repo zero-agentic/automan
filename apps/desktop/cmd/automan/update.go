@@ -11,21 +11,22 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
-// newUpdater is the updater for this installation of Automan: its state in
-// update.json next to the settings, downloads in the data folder (or the
-// person's Downloads, where Automan cannot replace itself) and the helper's
-// log in update.log.
-func newUpdater(dirs api.Dirs, log *slog.Logger) *update.Updater {
+// newUpdater is the updater for this installation of Automan: its state and
+// downloads in the home's updates (downloads in the person's Downloads,
+// where Automan cannot replace itself), and the helper's log in update.log.
+func newUpdater(h home.Home, log *slog.Logger) *update.Updater {
 	return &update.Updater{
-		Version:   version,
-		Cache:     filepath.Join(dirs.Data, "updates"),
-		Downloads: downloadsDir(),
-		StatePath: filepath.Join(dirs.Config, "update.json"),
-		HelperLog: filepath.Join(dirs.Data, "update.log"),
-		Log:       log,
+		Version:       version,
+		Cache:         h.Updates(),
+		Downloads:     downloadsDir(),
+		StatePath:     h.UpdateState(),
+		RestartMarker: h.RestartMarker(),
+		HelperLog:     h.UpdateLog(),
+		Log:           log,
 	}
 }
 
@@ -62,7 +63,7 @@ func startedUpdate(u *update.Updater, log *slog.Logger) *update.Swapped {
 	}
 	u.Change(func(s *update.State) { s.Launched(version) })
 	if u.StatePath != "" {
-		update.RestartDone(filepath.Dir(u.StatePath))
+		update.RestartDone(u.RestartMarker)
 	}
 	return sw
 }
@@ -138,14 +139,14 @@ func runUpdate(args []string) error {
 	if !update.IsRelease(version) {
 		return fmt.Errorf("this is a development build (%s), which doesn't update itself", version)
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(false)
 	if err != nil {
 		return err
 	}
-	if err := dirs.Ensure(); err != nil {
+	if err := h.Ensure(); err != nil {
 		return err
 	}
-	u := newUpdater(dirs, slog.New(slog.DiscardHandler))
+	u := newUpdater(h, slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	r, err := u.Check(ctx)
@@ -171,7 +172,7 @@ func runUpdate(args []string) error {
 		loc.Method = update.MethodInstaller
 		u.Location = loc
 	}
-	if ctl, err := api.DialControl(dirs); err == nil {
+	if ctl, err := api.DialControl(h.Socket()); err == nil {
 		ctl.Close()
 		return errors.New("Automan is running: it installs updates itself (Settings › Advanced), or quit it first with `automan quit`")
 	}
@@ -201,7 +202,7 @@ func runUpdate(args []string) error {
 	}
 	// Hold the gateway's lock while swapping, so no Automan starts from the
 	// bundle meanwhile (an agent's `automan mcp` may start one at any time).
-	ln, err := api.Listen(dirs)
+	ln, err := api.Listen(h.Socket(), h.Lock())
 	if err != nil {
 		p.Staged.Discard()
 		var running *api.RunningError

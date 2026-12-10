@@ -13,7 +13,7 @@ import (
 // Removing a phone from Automan (the client's Remove this phone). The phone
 // leaves the list with its record and its settings and, when the person
 // asks, its history; its saved PIN is the client's to delete, as the client
-// keeps it in the keychain. The gateway remembers that the person removed
+// saves it. The gateway remembers that the person removed
 // it, so a phone that a driver keeps listing over the network by itself
 // (an Android phone the adb server reconnects) stays off the list. It
 // comes back when the person adds it again: pairs it (StartPairing,

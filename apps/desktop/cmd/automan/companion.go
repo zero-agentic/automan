@@ -8,11 +8,9 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/android"
 	"github.com/zero-agentic/automan/internal/driver/android/companion"
@@ -101,8 +99,8 @@ func runCompanion(args []string) error {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	logPath := ""
-	if dirs, err := api.DefaultDirs(); err == nil && dirs.Ensure() == nil {
-		logPath = filepath.Join(dirs.Data, "automan.log")
+	if h, err := resolveHome(false); err == nil && h.Ensure() == nil {
+		logPath = h.AppLog()
 	}
 	cfg, closeLog := companionConfig(logPath, os.Stderr)
 	defer closeLog()
@@ -182,8 +180,8 @@ func companionInstallError(err error, phone string, replace bool) error {
 // companionConfig is the Android driver's configuration for `automan
 // companion install`. What the driver keeps in the log at any level
 // (Config.Infof), such as the line about what the install, update or
-// reinstall did, goes to the app's log at logPath, automan.log in Automan's
-// data folder, which Send Feedback attaches, and to fallback when that
+// reinstall did, goes to the app's log at logPath, automan.log in the
+// home's logs, which Send Feedback attaches, and to fallback when that
 // can't be opened. The log is appended to, never started over: the app may
 // be writing to it. closeLog closes it.
 func companionConfig(logPath string, fallback io.Writer) (cfg android.Config, closeLog func()) {

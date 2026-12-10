@@ -101,7 +101,7 @@ func TestAgentSetupInTheApp(t *testing.T) {
 		!strings.Contains(string(got), `"command": "`+self+`"`) {
 		t.Fatalf("mcp.json:\n%s", got)
 	}
-	copies, _ := filepath.Glob(filepath.Join(home, "data", "agents", "backups", "cursor", "*-mcp.json"))
+	copies, _ := filepath.Glob(filepath.Join(home, "fake", "integrations", "backups", "cursor", "*-mcp.json"))
 	if len(copies) != 1 {
 		t.Fatalf("copies of mcp.json: %v", copies)
 	}
@@ -143,7 +143,7 @@ func TestAgentSetupInTheApp(t *testing.T) {
 	}
 
 	// The next start finds them as they are: two connected, one not.
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 	app = startApp(t, bin, home, backend.URL, filepath.Join(home, "opened.txt"),
 		"HOME="+userHome, agents.PathEnv+"="+fakeBin, "MYGO_LOCALE=en")
@@ -153,6 +153,6 @@ func TestAgentSetupInTheApp(t *testing.T) {
 	if app.hasText(t, win, "Automan found") {
 		t.Error("the card shows with agents connected")
 	}
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 }

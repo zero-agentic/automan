@@ -24,7 +24,6 @@ import (
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // panelWords are what the person, Automan and the phone say in the panel's
@@ -411,7 +410,7 @@ func TestThreadScreenshots(t *testing.T) {
 		ta.newThread(id)
 		ta.devices[0].Status = gateway.DeviceLocked
 		ps.take(ta, "locked-nopin", false, false)
-		if err := ta.opt.Secrets.Save(secret.PINAccount(id), "2468"); err != nil {
+		if err := ta.opt.PINs.Save(id, "2468"); err != nil {
 			t.Fatal(err)
 		}
 		ta.pin.saved[id] = true

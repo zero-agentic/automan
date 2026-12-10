@@ -121,16 +121,20 @@ type Options struct {
 	// answer, by the task's id (gateway.Gateway.Unanswered): an unattended
 	// row that ends on one is held for the person. Nil reports none.
 	Unanswered func(taskID string) (Unanswered, bool)
-	// Ask asks the person a question of a conversation, with no phone
+	// Ask asks the person a question of a conversation
 	// (gateway.Gateway.AskDesk): its extensions' Confirm. Nil asks nobody,
 	// and the extensions have no UI.
 	Ask func(ctx context.Context, r approval.Request) (approval.Outcome, error)
 	// OwnDirs are Automan's own folders (its data and config), which the
-	// file tools never write into, but for a desk conversation's own folder.
+	// file tools never write into, but for a conversation's own folder.
 	OwnDirs []string
-	// DeskDir is the folder of the desk conversations' folders, where their
-	// file tools work (<data>/desk); empty keeps no desk.
-	DeskDir string
+	// WorkspacesDir is the folder of the conversations' and batch tasks'
+	// folders (<id>/), the extensions' cwd; a batch task's rows share the
+	// task's. Empty keeps none, and a definition with files does not start.
+	WorkspacesDir string
+	// Extensions are the capabilities the Runner runs for a definition that
+	// names them (Capabilities); nil runs none.
+	Extensions []string
 }
 
 // Unanswered is an approval nobody answered in time, as the gateway
@@ -254,19 +258,7 @@ func (r *Runner) runtimeOptions() runtime.Options {
 // Runner counts none.
 func (r *Runner) Usage(since string) []runtime.UsageRow { return r.opt.Usage.Rows(since) }
 
-// Stop ends the task that runs on a phone at once, cancelling a model
-// request in flight. Stop the gateway's task first (gateway.API.Stop): a
-// task whose MCP session just goes away counts as done in Activity.
-func (r *Runner) Stop(device string) {
-	r.mu.Lock()
-	ru := r.runs[r.active[device]]
-	r.mu.Unlock()
-	if ru != nil {
-		ru.stop()
-	}
-}
-
-// StopAll stops every task, as Stop does, and every job.
+// StopAll stops every conversation, as Stop does, and every job.
 func (r *Runner) StopAll() {
 	r.stopJobs()
 	r.mu.Lock()

@@ -551,7 +551,7 @@ func TestStop(t *testing.T) {
 	<-asked
 	// As the app does: the gateway's task first, then the run.
 	h.g.Stop("pixel")
-	h.r.Stop("pixel")
+	stopPhone(h.r, "pixel")
 	if st := h.wait(t); st.End != runtime.Stopped {
 		t.Fatalf("status: %+v", st)
 	}

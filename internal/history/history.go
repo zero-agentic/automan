@@ -207,8 +207,9 @@ type Store struct {
 	mu         sync.RWMutex // held for writing during Wipe and Prune
 }
 
-// Open opens or creates the store in dir: dir/automan.db and dir/media/.
-func Open(dir string) (*Store, error) {
+// Open opens or creates the store in dir, dir/automan.db and dir/media/,
+// with Automan's own recordings in recordings.
+func Open(dir, recordings string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
@@ -234,7 +235,7 @@ func Open(dir string) (*Store, error) {
 		return nil, err
 	}
 	_ = os.Chmod(path, 0o600)
-	return &Store{db: db, dir: dir, mediaDir: media, recDir: filepath.Join(dir, "recordings")}, nil
+	return &Store{db: db, dir: dir, mediaDir: media, recDir: recordings}, nil
 }
 
 // Close closes the database.

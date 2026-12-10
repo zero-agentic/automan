@@ -72,8 +72,11 @@ const maxFilesShown = 5
 // FilesDir returns the folder on the computer that a phone's Automan folder
 // is copied to, or "" without a data folder.
 func (g *Gateway) FilesDir(deviceID string) string {
-	if g.opt.DataDir == "" {
+	switch {
+	case g.opt.DataDir == "":
 		return ""
+	case g.opt.PhoneFilesDir != "":
+		return filepath.Join(g.opt.PhoneFilesDir, safeName(deviceID))
 	}
 	return filepath.Join(g.opt.DataDir, "files", safeName(deviceID))
 }

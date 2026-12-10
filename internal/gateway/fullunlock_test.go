@@ -13,7 +13,7 @@ import (
 // Full access unlocks a locked phone with the saved PIN, read for each
 // unlock without asking (unlockwindow.go).
 
-// pinReads is an Options.UnlockPIN that hands out pin (an error when err is
+// pinReads is an Options.PIN that hands out pin (an error when err is
 // set) and counts the reads.
 type pinReads struct {
 	mu  sync.Mutex
@@ -40,8 +40,7 @@ func (p *pinReads) count() int {
 func fullGateway(t *testing.T, pins *pinReads, mode policy.Mode) (*Gateway, *extraDev) {
 	t.Helper()
 	g, x := windowGateway(t, "", func(o *Options) {
-		o.UnlockWindowPIN = nil
-		o.UnlockPIN = pins.read
+		o.PIN = pins.read
 	})
 	if err := g.SetAgentMode(agent.Name, mode); err != nil {
 		t.Fatal(err)

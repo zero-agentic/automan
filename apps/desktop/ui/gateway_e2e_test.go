@@ -708,7 +708,7 @@ func TestGatewayLockedHandoff(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if label, _ := unlockWords(); hasText(tt, label) {
+	if label := locales.UnlockButton(); hasText(tt, label) {
 		t.Errorf("an unlock button shows for a phone without a saved PIN: %q", tt.Texts())
 	}
 }

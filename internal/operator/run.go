@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -35,8 +36,8 @@ type run struct {
 	// read, without the passages they quoted: with the task, what a said
 	// note may quote.
 	said []string
-	// context is what the person's latest message to a desk that had one
-	// was about (deskcontext.go).
+	// context is what the person's latest message that had one was about
+	// (deskcontext.go).
 	context *deskContext
 	// cancelled is set when the agent that handed Automan the task
 	// cancelled it: it ends as Cancelled, released as cancelled.
@@ -96,12 +97,19 @@ type run struct {
 	// asked is the text of the skills the person's words asked for
 	// (askedSkills), which the first message carries; they are in guided.
 	asked string
-	// folder is a desk conversation's own folder, where its file tools
-	// work; "" for one on a phone. prompt is a desk's part of its system
-	// prompt (deskPrompt).
+	// folder is the conversation's folder, the extensions' cwd: its own, or
+	// a row's job's; "" for a Runner that keeps none. prompt is the built
+	// system prompt's part of a conversation without a phone (deskPrompt).
 	folder string
 	prompt extensions.BuildSystemPromptOptions
 }
+
+// hasPhone reports whether the conversation works on a phone: its
+// definition has the phone extension.
+func (ru *run) hasPhone() bool { return ru.req.Device != "" }
+
+// names reports whether the conversation's definition names the extension.
+func (ru *run) names(ext string) bool { return slices.Contains(ru.exts, ext) }
 
 // conversation is a conversation of Automan's on a phone.
 type conversation = runtime.AgentSession[taskState]
@@ -109,7 +117,6 @@ type conversation = runtime.AgentSession[taskState]
 // taskState is Automan's part of a conversation's status
 // (runtime.Status.App): what Status shows besides the runtime's.
 type taskState struct {
-	Desk      bool
 	Device    string
 	Screen    bool
 	Pictures  int
@@ -125,7 +132,7 @@ type taskState struct {
 	Agent     string
 	Skills    []string
 	Mode      policy.Mode
-	// TaskLimits are, for a desk, the limits of the tasks it starts: those
+	// TaskLimits are, with tasks, the limits of the tasks it starts: those
 	// the person gave it as it started.
 	TaskLimits Limits
 	// Cause is why a row's attempt ended when a stretch knows it
@@ -154,7 +161,7 @@ func configOf(c runtime.Config, a taskState) Config {
 // statusOf is a conversation's status as Status shows it.
 func statusOf(st runtime.Status[taskState]) Status {
 	a := st.App
-	return Status{Desk: a.Desk, Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Context: st.Context,
+	return Status{Device: a.Device, Task: st.Task, Config: configOf(st.Config, a), Thinking: st.Thinking, Context: st.Context,
 		Compacting: st.Compacting, Compactions: st.Compactions, CompactFailed: st.CompactFailed, CompactFailedAt: st.CompactFailedAt, Started: st.Started, Ended: st.Ended,
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Steering: st.Steering, FollowUp: st.FollowUp, Returned: st.Returned, Continues: st.Continues, Continuable: st.Continuable,

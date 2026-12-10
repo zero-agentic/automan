@@ -256,11 +256,11 @@ func ReadOutline(path string, resolve func(ai.Model) ai.Model) (Outline, error) 
 			o.Calls = append(o.Calls, c.Call)
 		}
 	}
-	pending, err := queue.pending(filesDir(path))
+	pending, err := queue.pending(picturesDir(path))
 	if err != nil {
 		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
-	returned, err := queue.returnedList(filesDir(path))
+	returned, err := queue.returnedList(picturesDir(path))
 	if err != nil {
 		return Outline{}, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}

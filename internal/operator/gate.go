@@ -184,10 +184,44 @@ const maxDiff = 64 << 10
 // permissionGateExtension asks the person, or refuses, as the mode says of
 // each call's tool (policy.ToolVerdict), as pi's permission-gate.ts asks
 // before a dangerous command: through ctx.UI().Confirm, with the diff a
-// write or an edit would make, and blocking when nobody can answer. The
-// phone's tools pass: the gateway's policy gates them.
+// write or an edit would make, and blocking when nobody can answer. While
+// the mode is Read only it offers only the tools whose definitions are
+// read-only, as pi's plan mode does: before the agent starts, and again at
+// the end of a turn after the mode changed. The phone's tools pass and stay
+// offered: the gateway's policy gates them.
 func permissionGateExtension(g gate) extensions.Extension {
 	return func(api *extensions.API) {
+		// full are the tools that were active before Read only narrowed them.
+		var full []string
+		apply := func() {
+			switch ro := g.mode() == policy.ModeReadOnly; {
+			case ro && full == nil:
+				full = api.GetActiveTools()
+				all := api.GetAllTools()
+				var names []string
+				for _, n := range full {
+					i := slices.IndexFunc(all, func(t extensions.ToolInfo) bool { return t.Name == n })
+					if i < 0 {
+						continue
+					}
+					if t := all[i]; t.SourceInfo.Path == extPhone || t.Annotations.ReadOnlyHint != nil && *t.Annotations.ReadOnlyHint {
+						names = append(names, n)
+					}
+				}
+				api.SetActiveTools(names)
+			case !ro && full != nil:
+				api.SetActiveTools(full)
+				full = nil
+			}
+		}
+		api.OnBeforeAgentStart(func(extensions.Context, extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+			apply()
+			return nil, nil
+		})
+		api.OnTurnEnd(func(extensions.Context, extensions.TurnEndEvent) (*extensions.BoundaryResult, error) {
+			apply()
+			return nil, nil
+		})
 		api.OnToolCall(func(ctx extensions.Context, e *extensions.ToolCallEvent) (*extensions.ToolCallEventResult, error) {
 			all := api.GetAllTools()
 			i := slices.IndexFunc(all, func(t extensions.ToolInfo) bool { return t.Name == e.ToolName })

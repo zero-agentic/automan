@@ -16,7 +16,6 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // TestRound3Screenshots renders round three's screens in light and dark
@@ -133,12 +132,12 @@ func TestRound3Screenshots(t *testing.T) {
 
 	// A locked phone whose PIN is not saved yet, with the form open.
 	ta = newTestApp(t, fakeapi.Locked)
-	ta.waitFor(t, "the unlock card", func() bool { return len(ta.needs) == 1 && ta.pin.ready })
+	ta.waitFor(t, "the unlock card", func() bool { return len(ta.needs) == 1 && ta.pinsKnown() })
 	pixelShot = testSource(ta, "pixel-9")
 	ta.pin.editing, ta.pin.where, ta.pin.value = "pixel-9", "card", "2468"
 	shoot(ta, "unlock-pin", func() { still(ta, "pixel-9", "pixel-9", pixelShot, false) })
 	ta.pin.editing, ta.pin.value = "", ""
-	ta.opt.Secrets.Save(secret.PINAccount("pixel-9"), "2468")
+	ta.opt.PINs.Save("pixel-9", "2468")
 	ta.pin.saved["pixel-9"] = true
 	shoot(ta, "unlock-touch-id", func() { still(ta, "pixel-9", "pixel-9", pixelShot, false) })
 

@@ -6,7 +6,7 @@ import "slices"
 // of jobs. Who has it is its claim: the conversation that runs on it, or a
 // job while one of its rows starts. Who wants it while it is claimed waits in
 // its queue, in the order they asked: the jobs' rows (wantLocked) behind the
-// asks that go first (a schedule's, a planner's task), so that a phone
+// asks that go first (a schedule's), so that a phone
 // alternates between jobs row by row and a single task never loses to the
 // next row.
 
@@ -100,7 +100,7 @@ func (r *Runner) claimLocked(device, who string, front bool) bool {
 }
 
 // takeLocked gives the phone to a conversation that starts: the one who
-// claimed it for it (a job's row, a planner's task) hands it on, and any
+// claimed it for it (a job's row) hands it on, and any
 // other task takes it when nobody has it, ahead of whoever waits, leaving
 // the queue if it waited there (from). The caller holds r.mu.
 func (r *Runner) takeLocked(device, from, id string) bool {
@@ -185,8 +185,7 @@ func (r *Runner) AskPhone(device, who string) bool {
 // UnaskPhone takes who out of the phone's queue.
 func (r *Runner) UnaskPhone(device, who string) { r.release(device, who) }
 
-// Queued is how many wait for the phone: rows of jobs, a schedule, a
-// planner's task.
+// Queued is how many wait for the phone: rows of jobs, a schedule.
 func (r *Runner) Queued(device string) int {
 	r.mu.Lock()
 	defer r.mu.Unlock()

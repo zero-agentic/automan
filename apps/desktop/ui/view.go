@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"runtime"
 	"strconv"
 	"time"
 
@@ -126,6 +125,7 @@ func (a *app) sidebar(c *mg.Context) {
 
 		mg.Spacer(c)
 		a.agentCard(c)
+		a.oldHomeCard(c)
 		a.updateCards(c)
 		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
 			if a.batch() {
@@ -352,22 +352,5 @@ func pageTitle(c *mg.Context, text string) mg.Element {
 	return mg.Text(c, text).FontSize(fsTitle3).FontWeight(fwSemibold)
 }
 
-// unlockWords names the platform's way to prove presence and keep the PIN.
-func unlockWords() (button, keep string) {
-	switch runtime.GOOS {
-	case "darwin":
-		return locales.PlatformUnlockMac(), locales.PlatformUnlockKeepMac()
-	case "windows":
-		return locales.PlatformUnlockWindows(), locales.PlatformUnlockKeepWindows()
-	}
-	return locales.PlatformUnlockOther(), locales.PlatformUnlockKeepOther()
-}
-
-// unlockIcon is the icon of Unlock: a fingerprint where it says Touch ID,
-// an open lock where Windows Hello or the keyring asks.
-func unlockIcon() *mg.SVG {
-	if runtime.GOOS == "darwin" {
-		return icTouchID
-	}
-	return icUnlock
-}
+// unlockIcon is the icon of Unlock.
+func unlockIcon() *mg.SVG { return icUnlock }

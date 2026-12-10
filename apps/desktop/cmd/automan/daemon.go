@@ -9,8 +9,6 @@ import (
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
-	"runtime"
 	"syscall"
 	"time"
 
@@ -20,9 +18,9 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/tailnet"
 	"github.com/zero-agentic/automan/internal/telemetry"
 	"github.com/zero-agentic/automan/internal/update"
@@ -45,13 +43,22 @@ func runDaemon(args []string) error {
 		return err
 	}
 	c.Log = newLogger(os.Stderr, *verbose)
-	if dirs, err := api.DefaultDirs(); err == nil && dirs.Ensure() == nil {
-		crashes := captureCrashes(dirs, "daemon", c.Log)
-		// Not a plain Stop: a panic runs deferred calls, and a Stop removed the
-		// crash file before the runtime wrote the panic to it.
-		defer func() { crashes.Exit(recover()) }()
-		c.Crashes = crashes
+	h, err := resolveHome(c.Fake)
+	if err != nil {
+		return err
 	}
+	if err := h.Ensure(); err != nil {
+		return err
+	}
+	c.Home = h
+	if oldHomeApplies(c.Fake) {
+		leaveOldHome(h, home.FindOld(), c.Log)
+	}
+	crashes := captureCrashes(h, "daemon", c.Log)
+	// Not a plain Stop: a panic runs deferred calls, and a Stop removed the
+	// crash file before the runtime wrote the panic to it.
+	defer func() { crashes.Exit(recover()) }()
+	c.Crashes = crashes
 
 	rg, err := startGateway(c)
 	if err != nil {
@@ -60,7 +67,7 @@ func runDaemon(args []string) error {
 	// Once the gateway has closed, as the app's settings say then.
 	var restarting bool
 	defer func() {
-		s := loadSettings(filepath.Join(rg.Dirs.Config, "settings.json"), c.Log)
+		s := loadSettings(h.Settings(), c.Log)
 		stopADBAtQuit(s.StopADBOnQuit, c.Fake, restarting, c.Log)
 	}()
 	defer rg.Close()
@@ -69,7 +76,7 @@ func runDaemon(args []string) error {
 	// The network proxy, recording and its folder, retention, iPhones over
 	// Wi-Fi and usage statistics follow the app's settings, when there are
 	// any.
-	s := loadSettings(filepath.Join(rg.Dirs.Config, "settings.json"), c.Log)
+	s := loadSettings(h.Settings(), c.Log)
 	applyProxy(s, c.Log)
 	if err := rg.G.SetRecordingsDir(s.RecordingsDir); err != nil {
 		c.Log.Warn("settings: recordings folder", "err", err)
@@ -112,42 +119,39 @@ func runDaemon(args []string) error {
 	rg.srv.Quit = stop
 	// The app takes over from a daemon when the person opens it.
 	rg.srv.Kind = api.KindDaemon
-	upd := newUpdater(rg.Dirs, c.Log)
+	upd := newUpdater(h, c.Log)
 	if err := startedUpdate(upd, c.Log).Confirm(); err != nil {
 		c.Log.Warn("update: confirm", "err", err)
 	}
-	if !*noUpdates {
+	if !*noUpdates && !c.Fake {
 		go daemonUpdates(ctx, upd, c.Log)
 	}
 	err = rg.Serve(ctx)
-	restarting = update.Restarting(rg.Dirs.Config)
+	restarting = update.Restarting(h.RestartMarker())
 	c.Log.Info("gateway stopping")
 	return err
 }
 
 // gatewayConfig is what the daemon and the app share.
 type gatewayConfig struct {
+	// Home is where the gateway keeps everything: ~/.automan, or its fake
+	// home with Fake.
+	Home            home.Home
 	Fake            bool
 	ApprovalTimeout time.Duration
 	IdleTimeout     time.Duration
 	NoScreenshots   bool
 	Log             *slog.Logger
-	// PIN hands out a phone's saved PIN for unlocking from the computer;
-	// nil turns that off (the daemon has no one to confirm it).
+	// PIN hands out a phone's saved PIN for unlocking it from the
+	// computer (gateway.Options.PIN); nil turns that off, as in the daemon,
+	// which has no Settings to turn it on.
 	PIN func(ctx context.Context, deviceID string) (string, error)
-	// UnlockWindowPIN hands out a phone's saved PIN for unlocking it without
-	// asking for a while (gateway.Options.UnlockWindowPIN); nil turns that
-	// off, as for PIN.
-	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
-	// UnlockPIN reads a phone's saved PIN without asking, for an unlock in
-	// Full access (gateway.Options.UnlockPIN); nil turns that off.
-	UnlockPIN func(ctx context.Context, deviceID string) (string, error)
 	// Crashes is the process's crash capture, for usage statistics.
 	Crashes *telemetry.Crashes
 }
 
 func (c *gatewayConfig) flags(fs *flag.FlagSet) {
-	fs.BoolVar(&c.Fake, "fake", false, "use scripted fake phones; their history goes to a separate folder")
+	fs.BoolVar(&c.Fake, "fake", false, "use scripted fake phones, in a home of their own")
 	fs.DurationVar(&c.ApprovalTimeout, "approval-timeout", 60*time.Second, "how long the person has to answer an approval")
 	fs.DurationVar(&c.IdleTimeout, "idle-timeout", 10*time.Minute, "end a lease after this long without calls")
 	fs.BoolVar(&c.NoScreenshots, "no-screenshots", false, "do not store before and after screenshots of each step")
@@ -164,10 +168,9 @@ func newLogger(w *os.File, verbose bool) *slog.Logger {
 // runningGateway is a gateway with its socket, ready to serve agents and
 // clients.
 type runningGateway struct {
-	Dirs    api.Dirs
-	DataDir string
-	Policy  *policy.Engine
-	G       *gateway.Gateway
+	Home   home.Home
+	Policy *policy.Engine
+	G      *gateway.Gateway
 	// Remote serves MCP over HTTP while remote agents are on.
 	Remote *remoteAgents
 	// MCP serves agents, over the socket and HTTP.
@@ -184,55 +187,48 @@ type runningGateway struct {
 // gateway with real or fake phones.
 func startGateway(c gatewayConfig) (*runningGateway, error) {
 	log := c.Log
-	dirs, err := api.DefaultDirs()
-	if err != nil {
-		return nil, err
-	}
-	ln, err := api.Listen(dirs)
+	h := c.Home
+	ln, err := api.Listen(h.Socket(), h.Lock())
 	if err != nil {
 		var running *api.RunningError
 		if errors.As(err, &running) {
 			return nil, err
 		}
-		return nil, fmt.Errorf("listen on %s: %w", dirs.Socket(), err)
+		return nil, fmt.Errorf("listen on %s: %w", h.Socket(), err)
 	}
-	pol, err := policy.Load(dirs.Rules(), dirs.Apps())
+	pol, err := policy.Load(h.Rules(), h.Apps())
 	if err != nil {
 		ln.Close()
 		return nil, fmt.Errorf("rules: %w", err)
 	}
 	var providers []driver.Provider
-	dataDir := dirs.Data
 	if c.Fake {
 		providers, _ = demo.World()
 		for cat, e := range demo.PolicyApps() {
 			pol.AddApps(cat, e)
 		}
-		dataDir = filepath.Join(dirs.Data, "fake")
 	} else {
-		providers = realProviders(log)
+		providers = realProviders(h, log)
 		if len(providers) == 0 {
 			log.Warn("no device provider could start (adb server, usbmuxd); start an iOS Simulator or Android emulator from the app's Add phone, or use --fake to try Automan with fake phones")
 		}
 	}
 
 	g, err := gateway.New(gateway.Options{
-		Providers: providers, DataDir: dataDir, Policy: pol, Logger: log,
+		Providers: providers, Policy: pol, Logger: log,
+		DataDir: h.History(), RecordingsDir: h.Recordings(), PhoneFilesDir: h.PhoneFiles(), TrafficDir: h.Root(),
 		ApprovalTimeout: c.ApprovalTimeout, IdleTimeout: c.IdleTimeout, NoScreenshots: c.NoScreenshots,
 		// Fake phones cannot hurt anything, so agents need no first approval
 		// and socket clients may answer approvals (for scripted tests).
-		TrustNewAgents:  c.Fake,
-		PIN:             c.PIN,
-		UnlockWindowPIN: c.UnlockWindowPIN,
-		UnlockPIN:       c.UnlockPIN,
-		TrafficKeys:     trafficKeys(c.Fake),
-		TrafficTailnet:  trafficTailnet(c.Fake),
+		TrustNewAgents: c.Fake,
+		PIN:            c.PIN,
+		TrafficTailnet: trafficTailnet(c.Fake),
 	})
 	if err != nil {
 		ln.Close()
 		return nil, err
 	}
-	tok, err := api.EnsureToken(dirs.TokenFile())
+	tok, err := api.EnsureToken(h.AgentToken())
 	if err != nil {
 		g.Close()
 		ln.Close()
@@ -240,10 +236,10 @@ func startGateway(c gatewayConfig) (*runningGateway, error) {
 	}
 	m := mcp.New(g, version)
 	srv := &api.Server{Gateway: g, MCP: m, Token: tok, Trusted: c.Fake, Version: version, Log: log}
-	log.Info("gateway ready", "socket", dirs.Socket(), "data", dataDir, "devices", len(g.Devices()), "fake", c.Fake, "pid", os.Getpid())
+	log.Info("gateway ready", "home", h.Root(), "devices", len(g.Devices()), "fake", c.Fake, "pid", os.Getpid())
 	// Automan runs again, however it started (quitmark.go).
-	gatewayUp(dirs, c.Fake, log)
-	return &runningGateway{Dirs: dirs, DataDir: dataDir, Policy: pol, G: g, Remote: newRemoteAgents(m, tok, log), MCP: m,
+	gatewayUp(h, c.Fake, log)
+	return &runningGateway{Home: h, Policy: pol, G: g, Remote: newRemoteAgents(m, tok, log), MCP: m,
 		Mirror: newWebMirror(g, log), ln: ln, srv: srv, log: log}, nil
 }
 
@@ -258,7 +254,7 @@ func (r *runningGateway) Serve(ctx context.Context) error {
 // sessions end; agents connected over the socket stay, and those that
 // connect again read the new token from the file.
 func (r *runningGateway) NewToken() (string, error) {
-	tok, err := api.NewToken(r.Dirs.TokenFile())
+	tok, err := api.NewToken(r.Home.AgentToken())
 	if err != nil {
 		return "", err
 	}
@@ -282,9 +278,6 @@ func (r *runningGateway) Close() {
 	r.ln.Close()
 }
 
-// trafficKeys is where Automan keeps its traffic certificate's private key:
-// the keychain on macOS; elsewhere, and for fake phones, a file in the
-// data folder that only this user reads (docs/notes/traffic-capture.md).
 // trafficTailnet reads Tailscale on this computer, so the traffic proxy
 // takes a phone at a Tailscale address only when it is a peer; fake
 // phones have none.
@@ -293,11 +286,4 @@ func trafficTailnet(fake bool) func(context.Context) (tailnet.Status, error) {
 		return nil
 	}
 	return tailnet.Read
-}
-
-func trafficKeys(fake bool) secret.Store {
-	if fake || runtime.GOOS != "darwin" || !secret.Supported(secret.System()) {
-		return nil
-	}
-	return secret.System()
 }

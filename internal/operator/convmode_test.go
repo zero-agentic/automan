@@ -170,44 +170,6 @@ func TestForPersonStartsAtTheAgentsMode(t *testing.T) {
 	}
 }
 
-// The tasks and batches of a job with a goal run in the job's mode, which
-// read_only narrows and nothing the orchestrator asks for widens.
-func TestSubtasksRunInTheJobsMode(t *testing.T) {
-	for _, c := range []struct {
-		name     string
-		job      policy.Mode
-		readOnly bool
-		want     string
-	}{
-		{"the job's", policy.ModeReadOnly, false, "Permission mode: Read only (the person chose it for this conversation)."},
-		{"narrowed", policy.ModeFull, true, "Permission mode: Read only (this task was started read-only)."},
-		{"not narrowed", policy.ModeFull, false, "Permission mode: Full access (the person chose it for this conversation)."},
-	} {
-		t.Run(c.name, func(t *testing.T) {
-			g := newGoalRig(t, 1)
-			ds := g.dataset("pizza")
-			g.play(g.block())
-			spec := planSpec("Look up dinner", "p1")
-			spec.Mode = c.job
-			id := g.goal(spec)
-			o := g.orchOf(id)
-			tk := task("p1", "Search for pizza")
-			if c.readOnly {
-				tk["read_only"] = true
-			}
-			sub := g.start(o, "single", tk)[0]
-			poll(t, "the task", g.subIs(id, sub, SubDone))
-			if firsts := g.opFirsts(); len(firsts) != 1 || !strings.Contains(firsts[0], c.want) {
-				t.Errorf("the operator was told %q", firsts)
-			}
-			batch, _ := g.r.Job(g.propose(o, dishes(ds, "p1")))
-			if batch.Spec.Mode != c.job {
-				t.Errorf("the batch's mode %q", batch.Spec.Mode)
-			}
-		})
-	}
-}
-
 // While the agent that handed a task drives it, the person's choice only
 // narrows the agent's mode: a looser one waits for the person's stretch, a
 // stricter one holds at once.

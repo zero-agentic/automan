@@ -1,6 +1,7 @@
 package history
 
 import (
+	"path/filepath"
 	"context"
 	"testing"
 	"time"
@@ -9,7 +10,7 @@ import (
 func TestDeleteAgent(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestDeleteAgent(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	s, err = Open(dir)
+	s, err = Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -29,10 +29,10 @@ func newWindowApp(t *testing.T) *testApp {
 	t.Helper()
 	clockAt(t, wallTime(2026, 11, 26, 14, 30))
 	ta := newTestApp(t, fakeapi.Locked)
-	if err := ta.opt.Secrets.Save(secret.PINAccount(uwPhone), "0000"); err != nil {
+	if err := ta.opt.PINs.Save(uwPhone, "0000"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the saved PIN", func() bool { return ta.pin.ready && ta.pin.saved[uwPhone] && ta.device(uwPhone) != nil })
+	ta.waitFor(t, "the saved PIN", func() bool { return ta.pin.saved[uwPhone] && ta.device(uwPhone) != nil })
 	return ta
 }
 
@@ -264,11 +264,11 @@ func TestUntilWords(t *testing.T) {
 	}
 }
 
-// TestUnlockWindowConfirm: while the person confirms, the switch stays on,
-// takes no flip and says it waits. Cancelling Touch ID leaves it off
-// without a word; a window ended while the person confirmed does not open,
-// and the client says so.
-func TestUnlockWindowConfirm(t *testing.T) {
+// TestUnlockWindowOpening: while the gateway opens the window, the switch
+// stays on and takes no flip. A window that did not open leaves it off and
+// says why; one ended while it opened does not open either, and the client
+// says so.
+func TestUnlockWindowOpening(t *testing.T) {
 	ta := newWindowApp(t)
 	asked := make(chan string, 1)
 	answer := make(chan error)
@@ -288,35 +288,31 @@ func TestUnlockWindowConfirm(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := <-asked; got != uwPhone+" 1h0m0s" {
-		t.Errorf("asked to confirm %q", got)
+		t.Errorf("opened %q", got)
 	}
 	tt.Frame()
-	if !hasText(tt, locales.UnlockWindowConfirming()) {
-		t.Errorf("no word that it waits for the person: %q", tt.Texts())
-	}
 	if sw := uwSwitch(t, tt); !sw.Checked || !sw.Disabled {
-		t.Errorf("while the person confirms the switch is %+v, want on and disabled", sw)
+		t.Errorf("while it opens the switch is %+v, want on and disabled", sw)
 	}
 	_ = tt.Click(locales.UnlockWindowTitle()) // takes no flip meanwhile
 	if ta.uw.choosing != "" || !ta.uw.want[uwPhone] {
-		t.Errorf("a click while confirming: choosing %q, want %v", ta.uw.choosing, ta.uw.want[uwPhone])
+		t.Errorf("a click while it opens: choosing %q, want %v", ta.uw.choosing, ta.uw.want[uwPhone])
 	}
-	toasts := len(ta.toasts)
-	answer <- fmt.Errorf("touch id: %w", secret.ErrCancelled)
-	ta.windowSettled(t, "the cancel", false)
-	if len(ta.toasts) != toasts {
-		t.Errorf("a cancel says %q", ta.toasts[toasts:])
+	answer <- fmt.Errorf("pins.json: %w", secret.ErrNotFound)
+	ta.windowSettled(t, "the failure", false)
+	if want := locales.UnlockErrNoPIN(uwName); !slices.Contains(ta.toasts, want) {
+		t.Errorf("no %q in %q", want, ta.toasts)
 	}
 	if got := ta.api.UnlockWindowsOpened(); len(got) != 0 {
-		t.Errorf("a cancelled window opened: %v", got)
+		t.Errorf("a failed window opened: %v", got)
 	}
 	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled {
-		t.Errorf("after a cancel the switch is %+v", sw)
+		t.Errorf("after a failure the switch is %+v", sw)
 	}
 
-	// Ended while the person confirmed: Unlock from this computer was
-	// turned off, or the phone's PIN changed, meanwhile.
+	// Ended while it opened: Unlock from this computer was turned off, or
+	// the phone's PIN changed, meanwhile.
 	ta.api.SetUnlockWindowConfirm(func(id string, _ time.Duration) error { return ta.api.EndUnlockWindow(id) })
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
 		t.Fatal(err)
@@ -349,7 +345,6 @@ func TestUnlockWindowNeeds(t *testing.T) {
 		why       string
 	}{
 		{"unlocking from this computer off", func() { ta.settings.UnlockFromComputer = false }, func() { ta.settings.UnlockFromComputer = true }, locales.UnlockWindowOff()},
-		{"no keychain", func() { ta.pin.supported = false }, func() { ta.pin.supported = true }, locales.UnlockNotAvailable()},
 		{"no PIN", func() { ta.pin.saved[uwPhone] = false }, func() { ta.pin.saved[uwPhone] = true }, locales.UnlockWindowNoPIN()},
 		{"a refused PIN", func() { ta.pin.wrong[uwPhone] = true }, func() { delete(ta.pin.wrong, uwPhone) }, locales.UnlockWindowWrongPIN()},
 	} {
@@ -445,7 +440,7 @@ func TestUnlockWindowInMenu(t *testing.T) {
 // with no window open the PIN changes without a word about one.
 func TestUnlockWindowEndsWithPIN(t *testing.T) {
 	ta := newWindowApp(t)
-	store := ta.opt.Secrets.(*secret.Memory)
+	store := ta.opt.PINs.(*secret.Memory)
 	if end, open := ta.windowEnder(uwPhone); end != nil || open {
 		t.Errorf("with no window windowEnder gives %v, %v", end != nil, open)
 	}
@@ -462,8 +457,8 @@ func TestUnlockWindowEndsWithPIN(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the new PIN", func() bool { return !ta.pin.busy && !windowOn(*ta.device(uwPhone)) })
-	if pin, err := store.Reveal(context.Background(), secret.PINAccount(uwPhone), "test"); err != nil || pin != "9999" {
-		t.Fatalf("the keychain has %q, %v", pin, err)
+	if pin, err := store.Get(context.Background(), uwPhone); err != nil || pin != "9999" {
+		t.Fatalf("the store has %q, %v", pin, err)
 	}
 	if !slices.Contains(ta.toasts, ended) {
 		t.Errorf("no %q in %q", ended, ta.toasts)
@@ -475,8 +470,8 @@ func TestUnlockWindowEndsWithPIN(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the PIN to go", func() bool { return !ta.pin.saved[uwPhone] && !windowOn(*ta.device(uwPhone)) })
-	if store.Has(secret.PINAccount(uwPhone)) {
-		t.Error("the keychain still has the PIN")
+	if store.Has(uwPhone) {
+		t.Error("the store still has the PIN")
 	}
 	if !slices.Contains(ta.toasts, ended) {
 		t.Errorf("no %q in %q", ended, ta.toasts)
@@ -511,7 +506,7 @@ func TestUnlockWindowRefusedPIN(t *testing.T) {
 	ta.selectPhone(uwPhone)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
-	if label, _ := unlockWords(); hasText(tt, label) {
+	if label := locales.UnlockButton(); hasText(tt, label) {
 		t.Errorf("Unlock offered after the phone refused the PIN: %q", tt.Texts())
 	}
 	if !hasText(tt, locales.UnlockTryAgain()) {
@@ -620,8 +615,7 @@ func TestUnlockWindowLeft(t *testing.T) {
 	}
 }
 
-// TestUnlockWindowErrors says why a window did not open, and nothing when
-// the person cancelled.
+// TestUnlockWindowErrors says why a window did not open.
 func TestUnlockWindowErrors(t *testing.T) {
 	const name = "Mi 10 Pro"
 	for _, c := range []struct {
@@ -629,13 +623,11 @@ func TestUnlockWindowErrors(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{fmt.Errorf("touch id: %w", secret.ErrCancelled), ""},
 		{gateway.ErrUnlockWindowEnded, locales.UnlockWindowChanged(name)},
 		{gateway.ErrNoUnlock, locales.UnlockWindowFailed(name, locales.UnlockWindowNoUnlock())},
-		{fmt.Errorf("keychain: %w", secret.ErrNotFound), locales.UnlockErrNoPIN(name)},
-		{secret.ErrUnsupported, locales.UnlockNotAvailable()},
+		{fmt.Errorf("pins.json: %w", secret.ErrNotFound), locales.UnlockErrNoPIN(name)},
 		{fmt.Errorf("pixel: %w", driver.ErrOffline), locales.UnlockErrOffline(name)},
-		{errors.New("the keyring is locked"), locales.UnlockWindowFailed(name, "the keyring is locked")},
+		{errors.New("pins.json: permission denied"), locales.UnlockWindowFailed(name, "pins.json: permission denied")},
 	} {
 		if got := windowError(c.err, name); got != c.want {
 			t.Errorf("windowError(%v) = %q, want %q", c.err, got, c.want)

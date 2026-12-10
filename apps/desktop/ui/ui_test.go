@@ -9,11 +9,11 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // testApp is the client without windows: the views run in a ui.Tester,
@@ -56,13 +56,19 @@ func newTestAppWith(t *testing.T, opt fakeapi.Options) *testApp {
 	return ta
 }
 
-// testHooks keeps a test's client off the computer: no keychain (PINs go
-// to a Memory store), no power assertions, and exports in a temporary
-// folder.
-func testHooks(t *testing.T, a *app) {
-	if a.opt.Secrets == nil {
-		a.opt.Secrets = &secret.Memory{}
+// pinsKnown reports whether every phone's PIN was looked up.
+func (ta *testApp) pinsKnown() bool {
+	for _, d := range ta.devices {
+		if _, ok := ta.pin.saved[d.Info.ID]; !ok {
+			return false
+		}
 	}
+	return true
+}
+
+// testHooks keeps a test's client off the computer: no power assertions,
+// and exports in a temporary folder.
+func testHooks(t *testing.T, a *app) {
 	a.awake = func(bool) {}
 	a.awayAwake = func(bool) {}
 	dir := t.TempDir()
@@ -203,14 +209,14 @@ func TestTakeOverAndHandBack(t *testing.T) {
 
 func TestLockedCard(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Locked)
-	if err := ta.opt.Secrets.Save(secret.PINAccount("pixel-9"), "2468"); err != nil {
+	if err := ta.opt.PINs.Save("pixel-9", "2468"); err != nil {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the unlock card", func() bool {
-		return len(ta.needs) == 1 && ta.needs[0].Kind == gateway.NeedUnlock && ta.pin.ready
+		return len(ta.needs) == 1 && ta.needs[0].Kind == gateway.NeedUnlock && ta.pinsKnown()
 	})
 	tt := mg.NewTester(ta.view, 1280, 820)
-	label, keep := unlockWords()
+	label, keep := locales.UnlockButton(), locales.PinKept()
 	for _, want := range []string{"Pixel 9 is locked", "Claude Code is waiting to reply to Sam.", label, "or unlock it on the phone", keep, "Locked"} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())

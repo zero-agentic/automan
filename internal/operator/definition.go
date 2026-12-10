@@ -48,24 +48,10 @@ const (
 	maxCost        = 50.0
 )
 
-// Kind is what a definition does.
-type Kind string
-
-// The kinds of definition. An operator does one task on one phone. The
-// orchestrator splits a goal and hands tasks to operators (orchestrator.go);
-// the desk (KindDesk, desk.go) works with files, datasets and tasks without
-// a phone. Both are Automan's own, and a person's file of either kind is
-// refused.
-const (
-	KindOperator     Kind = "operator"
-	KindOrchestrator Kind = "orchestrator"
-)
-
 // Definition is an agent: how a task is done, as a file says it.
 type Definition struct {
 	Name        string
 	Description string
-	Kind        Kind
 	// Tools are the patterns of the file: names, with * and ? globs, and
 	// -name to take out what an earlier one put in.
 	Tools []string
@@ -77,7 +63,8 @@ type Definition struct {
 	// Skills are the person's skills the agent has; nil is all of them.
 	Skills []string
 	// Extensions are the names of the agent's extensions, in the order
-	// they run: at least one, each of its kind's (ExtensionNames).
+	// they run: at least one, of ExtensionNames. With phone it works on a
+	// phone.
 	Extensions []string
 	// Body is the system prompt, which may hold the words {{rules}} and
 	// {{steps}}.
@@ -131,8 +118,8 @@ var builtins = sync.OnceValue(func() []Definition {
 		}
 	}
 	// The operator first, the agent people's own definitions are made like.
-	kinds := []Kind{KindOperator, KindOrchestrator, KindDesk}
-	slices.SortStableFunc(out, func(a, b Definition) int { return slices.Index(kinds, a.Kind) - slices.Index(kinds, b.Kind) })
+	order := []string{operatorName, deskName}
+	slices.SortStableFunc(out, func(a, b Definition) int { return slices.Index(order, a.Name) - slices.Index(order, b.Name) })
 	return out
 })
 
@@ -143,8 +130,7 @@ func isBuiltin(name string) bool {
 	return err == nil
 }
 
-// List returns the definitions, the built-ins first (the orchestrator among
-// them), then the person's by name, and the person's files that were refused.
+// List returns the definitions, the built-ins first, then the person's by name, and the person's files that were refused.
 func (d *Definitions) List() (defs []Definition, problems []DefProblem) {
 	defs = slices.Clone(builtins())
 	if d.dir == "" {
@@ -318,7 +304,6 @@ func (d *Definitions) file(name string) (string, error) {
 // defFile is the header of a definition's file.
 type defFile struct {
 	Name        string     `yaml:"name"`
-	Kind        string     `yaml:"kind,omitempty"`
 	Description string     `yaml:"description"`
 	Tools       []string   `yaml:"tools,omitempty"`
 	Model       string     `yaml:"model,omitempty"`
@@ -363,7 +348,7 @@ func (l *defLimits) UnmarshalYAML(n *yaml.Node) error {
 }
 
 func fileOf(d Definition) defFile {
-	f := defFile{Name: d.Name, Kind: string(d.Kind), Description: d.Description, Tools: d.Tools, Model: d.Model, Extensions: d.Extensions}
+	f := defFile{Name: d.Name, Description: d.Description, Tools: d.Tools, Model: d.Model, Extensions: d.Extensions}
 	if d.Steps != 0 || d.Minutes != 0 || d.Cost != 0 {
 		f.Limits = &defLimits{Steps: d.Steps, Minutes: d.Minutes, Cost: d.Cost}
 	}
@@ -385,7 +370,7 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 	if err := frontmatter.Decode(head, &f, true); err != nil {
 		return Definition{}, err
 	}
-	def := Definition{Name: f.Name, Kind: Kind(f.Kind), Description: f.Description, Tools: f.Tools, Model: f.Model,
+	def := Definition{Name: f.Name, Description: f.Description, Tools: f.Tools, Model: f.Model,
 		Extensions: f.Extensions, Body: string(body), Builtin: builtin}
 	if f.Limits != nil {
 		def.Steps, def.Minutes, def.Cost = f.Limits.Steps, f.Limits.Minutes, f.Limits.Cost
@@ -407,8 +392,7 @@ func ParseDefinition(file string, data []byte, builtin bool) (Definition, error)
 
 // check is where a definition is judged, whether it was read from a file or
 // written in Settings. It returns the definition tidied (trimmed, "inherit"
-// as empty, the kind as the operator when it says none), or why it is
-// refused.
+// as empty), or why it is refused.
 func check(d Definition) (Definition, error) {
 	d.Name, d.Description = strings.TrimSpace(d.Name), strings.TrimSpace(d.Description)
 	d.Model, d.Body = strings.TrimSpace(d.Model), strings.TrimSpace(d.Body)
@@ -417,17 +401,6 @@ func check(d Definition) (Definition, error) {
 	}
 	if !d.Builtin && isBuiltin(d.Name) {
 		return d, fmt.Errorf("name %q is built in", d.Name)
-	}
-	switch d.Kind {
-	case "":
-		d.Kind = KindOperator
-	case KindOperator:
-	case KindOrchestrator, KindDesk:
-		if !d.Builtin {
-			return d, fmt.Errorf("kind %s is Automan's own", d.Kind)
-		}
-	default:
-		return d, fmt.Errorf("kind %q: only operator", d.Kind)
 	}
 	switch n := utf8.RuneCountInString(d.Description); {
 	case n == 0:
@@ -446,7 +419,7 @@ func check(d Definition) (Definition, error) {
 	d.Tools = slices.Clone(d.Tools)
 	for i, p := range d.Tools {
 		d.Tools[i] = strings.TrimSpace(p)
-		if err := checkTool(d.Kind, d.Tools[i]); err != nil {
+		if err := checkTool(d.Tools[i]); err != nil {
 			return d, err
 		}
 	}
@@ -465,18 +438,17 @@ func check(d Definition) (Definition, error) {
 	case !(d.Cost >= 0 && d.Cost <= maxCost): // also true for NaN
 		return d, fmt.Errorf("cost: up to US$%.0f", maxCost)
 	}
-	if err := checkExtensions(d.Kind, d.Extensions); err != nil {
+	if err := checkExtensions(d.Extensions); err != nil {
 		return d, err
 	}
 	return d, nil
 }
 
 // checkTool refuses a pattern of a definition's tools that names what
-// Automan never grants, or a tool the kind does not have: an operator has the
-// MCP server's tools and its own three, an orchestrator its own
-// (orchestratorNames) and skill and finish. A glob never matches what is
-// never granted: the task leaves it out (Definition.tools).
-func checkTool(kind Kind, p string) error {
+// Automan never grants, or a tool that is neither the MCP server's nor one
+// of Automan's own three. A glob never matches what is never granted: the
+// task leaves it out (Definition.tools).
+func checkTool(p string) error {
 	name := strings.TrimPrefix(p, "-")
 	if name == "" {
 		return errors.New("tools: an empty entry")
@@ -485,14 +457,8 @@ func checkTool(kind Kind, p string) error {
 		return fmt.Errorf("tools: %q is not a pattern", p)
 	}
 	switch {
-	case kind == KindDesk:
-		return errors.New("tools: a desk's tools are its extensions'")
 	case strings.ContainsAny(name, `*?[\`):
 		return nil
-	case kind == KindOrchestrator:
-		if name != skillName && name != finishName && !slices.Contains(orchestratorNames, name) {
-			return fmt.Errorf("tools: no tool named %q", name)
-		}
 	case forbidden(name) && !strings.HasPrefix(p, "-"):
 		return fmt.Errorf("tools: Automan never gives %s to a task", name)
 	case name != rememberName && name != skillName && name != finishName && !slices.Contains(mcp.ToolNames(), name):

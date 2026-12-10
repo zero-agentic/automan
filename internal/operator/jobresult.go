@@ -150,9 +150,6 @@ func (r *Runner) RetryRows(id string, rows []int) error {
 	if err != nil {
 		return err
 	}
-	if jr.snapshot().Planned() {
-		return jr.retryPlanned(rows)
-	}
 	gr := r.regrant(jr)
 	if err := r.retry(jr, rows, gr); err != nil {
 		gr.end()

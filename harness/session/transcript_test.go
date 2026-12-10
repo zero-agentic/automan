@@ -306,7 +306,7 @@ func TestQueuedMessages(t *testing.T) {
 
 func TestQueuedPictures(t *testing.T) {
 	tr, _ := create(t, testHeader())
-	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".pictures")
 	gif := ai.ImageContent{Data: []byte("gif"), MimeType: "image/gif"}
 	webp := ai.ImageContent{Data: []byte("webp"), MimeType: "image/webp"}
 	details := json.RawMessage(`{"screen":true}`)
@@ -674,7 +674,7 @@ func TestPermissions(t *testing.T) {
 	}
 	tr, dir := create(t, testHeader())
 	appendAll(t, tr, msgs(user("m1", kindTask, "go", ai.ImageContent{Data: png, MimeType: "image/png"}))...)
-	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".pictures")
 	for path, want := range map[string]os.FileMode{
 		dir: 0o700, filepath.Dir(tr.Path()): 0o700, tr.Path(): 0o600, files: 0o700, filepath.Join(files, "1.png"): 0o600,
 	} {
@@ -701,7 +701,7 @@ func TestPicturesAndRemove(t *testing.T) {
 	}
 	defer tr.Close()
 	appendAll(t, tr, msgs(user("m2", agent.KindSaid, "more", ai.ImageContent{Data: []byte("gif"), MimeType: "image/gif"}))...)
-	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files")
+	files := filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".pictures")
 	entries, _ := os.ReadDir(files)
 	var names []string
 	for _, e := range entries {

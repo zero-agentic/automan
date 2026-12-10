@@ -17,17 +17,17 @@ import (
 // unlockWindows is the fake's part of unlock without asking. Guarded by
 // API.mu.
 type unlockWindows struct {
-	// confirm stands for the person's Touch ID: it runs without the lock,
-	// and its error is OpenUnlockWindow's.
+	// confirm stands for reading the PIN: it runs without the lock, and
+	// its error is OpenUnlockWindow's.
 	confirm func(deviceID string, length time.Duration) error
-	// epoch counts ended windows, so one ended while the person confirmed
-	// does not open, as in the gateway.
+	// epoch counts ended windows, so one ended while it opens does not
+	// open, as in the gateway.
 	epoch int
 	opens []time.Duration // the lengths OpenUnlockWindow opened
 }
 
 // SetUnlockWindowConfirm sets what OpenUnlockWindow calls before it opens a
-// window, in place of the person's confirmation; nil opens at once.
+// window, in place of reading the PIN; nil opens at once.
 func (a *API) SetUnlockWindowConfirm(fn func(deviceID string, length time.Duration) error) {
 	a.mu.Lock()
 	a.uw.confirm = fn

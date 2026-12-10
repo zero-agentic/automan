@@ -4699,7 +4699,7 @@ func (msgs Messages) AskRefused() string {
 // Ask Automan while its task runs: the name of the box's send button, which
 // Automan reads with its next request (after the step in flight), and the
 // first item of its menu; also the label of such a message as it waits
-// above the box. In a job's page, the button that tells the orchestrator.
+// above the box.
 func AskSend() string { return In(i18n.Locale()).AskSend() }
 
 // AskSend says "Send now"
@@ -4708,7 +4708,7 @@ func AskSend() string { return In(i18n.Locale()).AskSend() }
 // Ask Automan while its task runs: the name of the box's send button, which
 // Automan reads with its next request (after the step in flight), and the
 // first item of its menu; also the label of such a message as it waits
-// above the box. In a job's page, the button that tells the orchestrator.
+// above the box.
 func (msgs Messages) AskSend() string {
 	return Catalog.Format(msgs.locale, "askSend", nil)
 }
@@ -23356,15 +23356,15 @@ func (msgs Messages) PinChangeLabel(name string) string {
 // PinErrRemove says "Couldn't remove the PIN: {detail}"
 // in the language the app shows.
 //
-// A notice when the keychain could not remove the PIN. detail is the
-// system's error, in English.
+// A notice when the PIN could not be removed. detail is the error, in
+// English.
 func PinErrRemove(detail string) string { return In(i18n.Locale()).PinErrRemove(detail) }
 
 // PinErrRemove says "Couldn't remove the PIN: {detail}"
 // in the language of msgs.
 //
-// A notice when the keychain could not remove the PIN. detail is the
-// system's error, in English.
+// A notice when the PIN could not be removed. detail is the error, in
+// English.
 func (msgs Messages) PinErrRemove(detail string) string {
 	return Catalog.Format(msgs.locale, "pinErrRemove", map[string]any{"detail": detail})
 }
@@ -23372,15 +23372,15 @@ func (msgs Messages) PinErrRemove(detail string) string {
 // PinErrSave says "Couldn't save the PIN: {detail}"
 // in the language the app shows.
 //
-// The PIN form: the error when the keychain could not save the PIN. detail
-// is the system's error, in English.
+// The PIN form: the error when the PIN could not be saved. detail is the
+// error, in English.
 func PinErrSave(detail string) string { return In(i18n.Locale()).PinErrSave(detail) }
 
 // PinErrSave says "Couldn't save the PIN: {detail}"
 // in the language of msgs.
 //
-// The PIN form: the error when the keychain could not save the PIN. detail
-// is the system's error, in English.
+// The PIN form: the error when the PIN could not be saved. detail is the
+// error, in English.
 func (msgs Messages) PinErrSave(detail string) string {
 	return Catalog.Format(msgs.locale, "pinErrSave", map[string]any{"detail": detail})
 }
@@ -23480,15 +23480,13 @@ func (msgs Messages) PinRemovedToast(name string) string {
 // PinSave says "Save PIN"
 // in the language the app shows.
 //
-// The PIN form: the button that saves the PIN typed in the system's
-// keychain.
+// The PIN form: the button that saves the PIN typed.
 func PinSave() string { return In(i18n.Locale()).PinSave() }
 
 // PinSave says "Save PIN"
 // in the language of msgs.
 //
-// The PIN form: the button that saves the PIN typed in the system's
-// keychain.
+// The PIN form: the button that saves the PIN typed.
 func (msgs Messages) PinSave() string {
 	return Catalog.Format(msgs.locale, "pinSave", nil)
 }
@@ -23555,90 +23553,36 @@ func (msgs Messages) PinSavedToast(name string) string {
 	return Catalog.Format(msgs.locale, "pinSavedToast", map[string]any{"name": name})
 }
 
-// PlatformUnlockKeepMac says "Your PIN stays in your Mac's Keychain. Agents never see it."
+// PinKept says "Automan keeps the PIN in a file in ~/.automan and enters it without asking. Programs and agents on this computer can …"
 // in the language the app shows.
 //
-// macOS: where a saved phone PIN is kept, under the PIN field.
-func PlatformUnlockKeepMac() string { return In(i18n.Locale()).PlatformUnlockKeepMac() }
+// Under the PIN field and the unlock button: where a saved phone PIN is
+// kept. ~/.automan is Automan's folder in the person's home folder: keep it
+// as it is.
+func PinKept() string { return In(i18n.Locale()).PinKept() }
 
-// PlatformUnlockKeepMac says "Your PIN stays in your Mac's Keychain. Agents never see it."
+// PinKept says "Automan keeps the PIN in a file in ~/.automan and enters it without asking. Programs and agents on this computer can …"
 // in the language of msgs.
 //
-// macOS: where a saved phone PIN is kept, under the PIN field.
-func (msgs Messages) PlatformUnlockKeepMac() string {
-	return Catalog.Format(msgs.locale, "platformUnlockKeepMac", nil)
+// Under the PIN field and the unlock button: where a saved phone PIN is
+// kept. ~/.automan is Automan's folder in the person's home folder: keep it
+// as it is.
+func (msgs Messages) PinKept() string {
+	return Catalog.Format(msgs.locale, "pinKept", nil)
 }
 
-// PlatformUnlockKeepOther says "Your PIN stays in your keyring. Agents never see it."
+// UnlockButton says "Unlock from this computer"
 // in the language the app shows.
 //
-// Linux: where a saved phone PIN is kept, under the PIN field.
-func PlatformUnlockKeepOther() string { return In(i18n.Locale()).PlatformUnlockKeepOther() }
+// The button that unlocks a locked phone with its saved PIN.
+func UnlockButton() string { return In(i18n.Locale()).UnlockButton() }
 
-// PlatformUnlockKeepOther says "Your PIN stays in your keyring. Agents never see it."
+// UnlockButton says "Unlock from this computer"
 // in the language of msgs.
 //
-// Linux: where a saved phone PIN is kept, under the PIN field.
-func (msgs Messages) PlatformUnlockKeepOther() string {
-	return Catalog.Format(msgs.locale, "platformUnlockKeepOther", nil)
-}
-
-// PlatformUnlockKeepWindows says "Your PIN stays in Windows Credential Manager. Agents never see it."
-// in the language the app shows.
-//
-// Windows: where a saved phone PIN is kept, under the PIN field.
-func PlatformUnlockKeepWindows() string { return In(i18n.Locale()).PlatformUnlockKeepWindows() }
-
-// PlatformUnlockKeepWindows says "Your PIN stays in Windows Credential Manager. Agents never see it."
-// in the language of msgs.
-//
-// Windows: where a saved phone PIN is kept, under the PIN field.
-func (msgs Messages) PlatformUnlockKeepWindows() string {
-	return Catalog.Format(msgs.locale, "platformUnlockKeepWindows", nil)
-}
-
-// PlatformUnlockMac says "Unlock with Touch ID"
-// in the language the app shows.
-//
-// macOS: the button that unlocks a locked phone with its saved PIN, after
-// Touch ID or the Mac's password.
-func PlatformUnlockMac() string { return In(i18n.Locale()).PlatformUnlockMac() }
-
-// PlatformUnlockMac says "Unlock with Touch ID"
-// in the language of msgs.
-//
-// macOS: the button that unlocks a locked phone with its saved PIN, after
-// Touch ID or the Mac's password.
-func (msgs Messages) PlatformUnlockMac() string {
-	return Catalog.Format(msgs.locale, "platformUnlockMac", nil)
-}
-
-// PlatformUnlockOther says "Unlock from this computer"
-// in the language the app shows.
-//
-// Linux: the button that unlocks a locked phone with its saved PIN.
-func PlatformUnlockOther() string { return In(i18n.Locale()).PlatformUnlockOther() }
-
-// PlatformUnlockOther says "Unlock from this computer"
-// in the language of msgs.
-//
-// Linux: the button that unlocks a locked phone with its saved PIN.
-func (msgs Messages) PlatformUnlockOther() string {
-	return Catalog.Format(msgs.locale, "platformUnlockOther", nil)
-}
-
-// PlatformUnlockWindows says "Unlock with Windows Hello"
-// in the language the app shows.
-//
-// Windows: the button that unlocks a locked phone with its saved PIN.
-func PlatformUnlockWindows() string { return In(i18n.Locale()).PlatformUnlockWindows() }
-
-// PlatformUnlockWindows says "Unlock with Windows Hello"
-// in the language of msgs.
-//
-// Windows: the button that unlocks a locked phone with its saved PIN.
-func (msgs Messages) PlatformUnlockWindows() string {
-	return Catalog.Format(msgs.locale, "platformUnlockWindows", nil)
+// The button that unlocks a locked phone with its saved PIN.
+func (msgs Messages) UnlockButton() string {
+	return Catalog.Format(msgs.locale, "unlockButton", nil)
 }
 
 // RecordingEnded says "The recording ended."
@@ -25002,8 +24946,8 @@ func (msgs Messages) RemovePhoneMenu() string {
 // RemovePhonePINFailed says "Removed {name}, but its saved PIN couldn't be deleted: {error}"
 // in the language the app shows.
 //
-// A notice when the phone was removed but deleting its PIN from the
-// system's keychain failed. error is in English.
+// A notice when the phone was removed but deleting its saved PIN failed.
+// error is in English.
 func RemovePhonePINFailed(name string, error string) string {
 	return In(i18n.Locale()).RemovePhonePINFailed(name, error)
 }
@@ -25011,8 +24955,8 @@ func RemovePhonePINFailed(name string, error string) string {
 // RemovePhonePINFailed says "Removed {name}, but its saved PIN couldn't be deleted: {error}"
 // in the language of msgs.
 //
-// A notice when the phone was removed but deleting its PIN from the
-// system's keychain failed. error is in English.
+// A notice when the phone was removed but deleting its saved PIN failed.
+// error is in English.
 func (msgs Messages) RemovePhonePINFailed(name string, error string) string {
 	return Catalog.Format(msgs.locale, "removePhonePINFailed", map[string]any{"name": name, "error": error})
 }
@@ -27236,8 +27180,8 @@ func (msgs Messages) SettingsAskKeyAdd() string {
 // SettingsAskKeyErrRemove says "Couldn't remove the key: {detail}"
 // in the language the app shows.
 //
-// Settings › Agents › Ask Automan, in red: the keychain did not remove
-// the API key.
+// Settings › Agents › Ask Automan, in red: the API key could not be
+// removed.
 func SettingsAskKeyErrRemove(detail string) string {
 	return In(i18n.Locale()).SettingsAskKeyErrRemove(detail)
 }
@@ -27245,8 +27189,8 @@ func SettingsAskKeyErrRemove(detail string) string {
 // SettingsAskKeyErrRemove says "Couldn't remove the key: {detail}"
 // in the language of msgs.
 //
-// Settings › Agents › Ask Automan, in red: the keychain did not remove
-// the API key.
+// Settings › Agents › Ask Automan, in red: the API key could not be
+// removed.
 func (msgs Messages) SettingsAskKeyErrRemove(detail string) string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyErrRemove", map[string]any{"detail": detail})
 }
@@ -27254,8 +27198,8 @@ func (msgs Messages) SettingsAskKeyErrRemove(detail string) string {
 // SettingsAskKeyErrSave says "Couldn't save the key: {detail}"
 // in the language the app shows.
 //
-// Settings › Agents › Ask Automan, in red: the keychain did not save
-// the API key.
+// Settings › Agents › Ask Automan, in red: the API key could not be
+// saved.
 func SettingsAskKeyErrSave(detail string) string {
 	return In(i18n.Locale()).SettingsAskKeyErrSave(detail)
 }
@@ -27263,58 +27207,26 @@ func SettingsAskKeyErrSave(detail string) string {
 // SettingsAskKeyErrSave says "Couldn't save the key: {detail}"
 // in the language of msgs.
 //
-// Settings › Agents › Ask Automan, in red: the keychain did not save
-// the API key.
+// Settings › Agents › Ask Automan, in red: the API key could not be
+// saved.
 func (msgs Messages) SettingsAskKeyErrSave(detail string) string {
 	return Catalog.Format(msgs.locale, "settingsAskKeyErrSave", map[string]any{"detail": detail})
 }
 
-// SettingsAskKeyKeepMac says "Stored in the Keychain, sent only to the service."
+// SettingsAskKeyKept says "Kept in ~/.automan/auth.json, sent only to the service."
 // in the language the app shows.
 //
-// Settings › Agents › Ask Automan, on a Mac: the line under
-// settingsAskKey.
-func SettingsAskKeyKeepMac() string { return In(i18n.Locale()).SettingsAskKeyKeepMac() }
+// Settings › Agents › Ask Automan: the line under settingsAskKey.
+// ~/.automan/auth.json is the file: keep it as it is.
+func SettingsAskKeyKept() string { return In(i18n.Locale()).SettingsAskKeyKept() }
 
-// SettingsAskKeyKeepMac says "Stored in the Keychain, sent only to the service."
+// SettingsAskKeyKept says "Kept in ~/.automan/auth.json, sent only to the service."
 // in the language of msgs.
 //
-// Settings › Agents › Ask Automan, on a Mac: the line under
-// settingsAskKey.
-func (msgs Messages) SettingsAskKeyKeepMac() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyKeepMac", nil)
-}
-
-// SettingsAskKeyKeepOther says "Stored in your keyring, sent only to the service."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan, on Linux: the line under
-// settingsAskKey.
-func SettingsAskKeyKeepOther() string { return In(i18n.Locale()).SettingsAskKeyKeepOther() }
-
-// SettingsAskKeyKeepOther says "Stored in your keyring, sent only to the service."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan, on Linux: the line under
-// settingsAskKey.
-func (msgs Messages) SettingsAskKeyKeepOther() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyKeepOther", nil)
-}
-
-// SettingsAskKeyKeepWindows says "Stored in Windows Credential Manager, sent only to the service."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan, on Windows: the line under
-// settingsAskKey.
-func SettingsAskKeyKeepWindows() string { return In(i18n.Locale()).SettingsAskKeyKeepWindows() }
-
-// SettingsAskKeyKeepWindows says "Stored in Windows Credential Manager, sent only to the service."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan, on Windows: the line under
-// settingsAskKey.
-func (msgs Messages) SettingsAskKeyKeepWindows() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyKeepWindows", nil)
+// Settings › Agents › Ask Automan: the line under settingsAskKey.
+// ~/.automan/auth.json is the file: keep it as it is.
+func (msgs Messages) SettingsAskKeyKept() string {
+	return Catalog.Format(msgs.locale, "settingsAskKeyKept", nil)
 }
 
 // SettingsAskKeyPlaceholder says "Paste the API key"
@@ -27387,22 +27299,6 @@ func SettingsAskKeySavedToast() string { return In(i18n.Locale()).SettingsAskKey
 // A toast after the API key of Ask Automan is saved.
 func (msgs Messages) SettingsAskKeySavedToast() string {
 	return Catalog.Format(msgs.locale, "settingsAskKeySavedToast", nil)
-}
-
-// SettingsAskKeyUnsupported says "API keys can't be kept safely on this system, so Ask Automan isn't available."
-// in the language the app shows.
-//
-// Settings › Agents › Ask Automan, under settingsAskKey, on a system
-// without a keychain.
-func SettingsAskKeyUnsupported() string { return In(i18n.Locale()).SettingsAskKeyUnsupported() }
-
-// SettingsAskKeyUnsupported says "API keys can't be kept safely on this system, so Ask Automan isn't available."
-// in the language of msgs.
-//
-// Settings › Agents › Ask Automan, under settingsAskKey, on a system
-// without a keychain.
-func (msgs Messages) SettingsAskKeyUnsupported() string {
-	return Catalog.Format(msgs.locale, "settingsAskKeyUnsupported", nil)
 }
 
 // SettingsAskModel says "Model"
@@ -27843,54 +27739,6 @@ func SettingsDefsInherit() string { return In(i18n.Locale()).SettingsDefsInherit
 // or its limits when it sets none and the person's own are used.
 func (msgs Messages) SettingsDefsInherit() string {
 	return Catalog.Format(msgs.locale, "settingsDefsInherit", nil)
-}
-
-// SettingsDefsKind says "Kind"
-// in the language the app shows.
-//
-// Settings › Agents › Definitions: the label of the kind of a
-// definition in the form.
-func SettingsDefsKind() string { return In(i18n.Locale()).SettingsDefsKind() }
-
-// SettingsDefsKind says "Kind"
-// in the language of msgs.
-//
-// Settings › Agents › Definitions: the label of the kind of a
-// definition in the form.
-func (msgs Messages) SettingsDefsKind() string {
-	return Catalog.Format(msgs.locale, "settingsDefsKind", nil)
-}
-
-// SettingsDefsKindOperator says "Operator"
-// in the language the app shows.
-//
-// Settings › Agents › Definitions: the kind of a definition that does
-// one task on one phone.
-func SettingsDefsKindOperator() string { return In(i18n.Locale()).SettingsDefsKindOperator() }
-
-// SettingsDefsKindOperator says "Operator"
-// in the language of msgs.
-//
-// Settings › Agents › Definitions: the kind of a definition that does
-// one task on one phone.
-func (msgs Messages) SettingsDefsKindOperator() string {
-	return Catalog.Format(msgs.locale, "settingsDefsKindOperator", nil)
-}
-
-// SettingsDefsKindOrchestrator says "Orchestrator"
-// in the language the app shows.
-//
-// Settings › Agents › Definitions: the kind of Automan's own definition
-// that splits a goal over the phones and hands the parts to operators.
-func SettingsDefsKindOrchestrator() string { return In(i18n.Locale()).SettingsDefsKindOrchestrator() }
-
-// SettingsDefsKindOrchestrator says "Orchestrator"
-// in the language of msgs.
-//
-// Settings › Agents › Definitions: the kind of Automan's own definition
-// that splits a goal over the phones and hands the parts to operators.
-func (msgs Messages) SettingsDefsKindOrchestrator() string {
-	return Catalog.Format(msgs.locale, "settingsDefsKindOrchestrator", nil)
 }
 
 // SettingsDefsLimits says "Limits"
@@ -30933,56 +30781,22 @@ func (msgs Messages) SettingsSafetyUnblockApp(app string) string {
 	return Catalog.Format(msgs.locale, "settingsSafetyUnblockApp", map[string]any{"app": app})
 }
 
-// SettingsSafetyUnlockDescMac says "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones."
+// SettingsSafetyUnlockDesc says "PINs are kept in a file in ~/.automan, which programs and agents on this computer can read. Save them in Settings …"
 // in the language the app shows.
 //
-// Settings › Safety, on a Mac: the line under Unlock from this computer.
-// The Keychain is macOS's; Settings › Phones is where each phone's PIN is
-// entered.
-func SettingsSafetyUnlockDescMac() string { return In(i18n.Locale()).SettingsSafetyUnlockDescMac() }
+// Settings › Safety: the line under Unlock from this computer. ~/.automan
+// is Automan's folder: keep it as it is. Settings › Phones is where each
+// phone's PIN is entered.
+func SettingsSafetyUnlockDesc() string { return In(i18n.Locale()).SettingsSafetyUnlockDesc() }
 
-// SettingsSafetyUnlockDescMac says "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones."
+// SettingsSafetyUnlockDesc says "PINs are kept in a file in ~/.automan, which programs and agents on this computer can read. Save them in Settings …"
 // in the language of msgs.
 //
-// Settings › Safety, on a Mac: the line under Unlock from this computer.
-// The Keychain is macOS's; Settings › Phones is where each phone's PIN is
-// entered.
-func (msgs Messages) SettingsSafetyUnlockDescMac() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDescMac", nil)
-}
-
-// SettingsSafetyUnlockDescOther says "PINs stay in your keyring"
-// in the language the app shows.
-//
-// Settings › Safety, on Linux: the line under Unlock from this computer.
-// The keyring is the system's store of passwords.
-func SettingsSafetyUnlockDescOther() string { return In(i18n.Locale()).SettingsSafetyUnlockDescOther() }
-
-// SettingsSafetyUnlockDescOther says "PINs stay in your keyring"
-// in the language of msgs.
-//
-// Settings › Safety, on Linux: the line under Unlock from this computer.
-// The keyring is the system's store of passwords.
-func (msgs Messages) SettingsSafetyUnlockDescOther() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDescOther", nil)
-}
-
-// SettingsSafetyUnlockDescWindows says "PINs stay in Windows Credential Manager"
-// in the language the app shows.
-//
-// Settings › Safety, on Windows: the line under Unlock from this
-// computer.
-func SettingsSafetyUnlockDescWindows() string {
-	return In(i18n.Locale()).SettingsSafetyUnlockDescWindows()
-}
-
-// SettingsSafetyUnlockDescWindows says "PINs stay in Windows Credential Manager"
-// in the language of msgs.
-//
-// Settings › Safety, on Windows: the line under Unlock from this
-// computer.
-func (msgs Messages) SettingsSafetyUnlockDescWindows() string {
-	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDescWindows", nil)
+// Settings › Safety: the line under Unlock from this computer. ~/.automan
+// is Automan's folder: keep it as it is. Settings › Phones is where each
+// phone's PIN is entered.
+func (msgs Messages) SettingsSafetyUnlockDesc() string {
+	return Catalog.Format(msgs.locale, "settingsSafetyUnlockDesc", nil)
 }
 
 // SettingsSave says "Save"
@@ -33480,15 +33294,15 @@ func (msgs Messages) ToastCouldNot(action string, error string) string {
 // UnlockBusy says "Unlocking…"
 // in the language the app shows.
 //
-// The unlock button while it unlocks the phone; it reads "Unlock with Touch
-// ID" (or the platform's word) otherwise.
+// The unlock button while it unlocks the phone; it reads "Unlock from this
+// computer" otherwise.
 func UnlockBusy() string { return In(i18n.Locale()).UnlockBusy() }
 
 // UnlockBusy says "Unlocking…"
 // in the language of msgs.
 //
-// The unlock button while it unlocks the phone; it reads "Unlock with Touch
-// ID" (or the platform's word) otherwise.
+// The unlock button while it unlocks the phone; it reads "Unlock from this
+// computer" otherwise.
 func (msgs Messages) UnlockBusy() string {
 	return Catalog.Format(msgs.locale, "unlockBusy", nil)
 }
@@ -33523,54 +33337,6 @@ func UnlockEnd() string { return In(i18n.Locale()).UnlockEnd() }
 // messages) when nothing follows them: a full stop.
 func (msgs Messages) UnlockEnd() string {
 	return Catalog.Format(msgs.locale, "unlockEnd", nil)
-}
-
-// UnlockErrAccountRestricted says "Windows wouldn't check your password, so {name} wasn't unlocked. Most likely your Windows account has no password: se…"
-// in the language the app shows.
-//
-// A notice on Windows when confirming the person failed because Windows
-// refused to check the password of their Windows account (account
-// restrictions, most often the policy that keeps accounts without a
-// password from signing in this way) and Automan could not confirm the
-// account has no password. The Settings path is Windows' own. name is the
-// phone's name.
-func UnlockErrAccountRestricted(name string) string {
-	return In(i18n.Locale()).UnlockErrAccountRestricted(name)
-}
-
-// UnlockErrAccountRestricted says "Windows wouldn't check your password, so {name} wasn't unlocked. Most likely your Windows account has no password: se…"
-// in the language of msgs.
-//
-// A notice on Windows when confirming the person failed because Windows
-// refused to check the password of their Windows account (account
-// restrictions, most often the policy that keeps accounts without a
-// password from signing in this way) and Automan could not confirm the
-// account has no password. The Settings path is Windows' own. name is the
-// phone's name.
-func (msgs Messages) UnlockErrAccountRestricted(name string) string {
-	return Catalog.Format(msgs.locale, "unlockErrAccountRestricted", map[string]any{"name": name})
-}
-
-// UnlockErrMicrosoftAccount says "To unlock {name}, type your Microsoft account password when Windows asks for it. Your Windows account is a Microsoft …"
-// in the language the app shows.
-//
-// A notice on Windows when confirming the person failed because they typed
-// nothing, or only wrong passwords (most likely the PIN they sign in with),
-// in Windows' password dialog, and their Windows account is connected to a
-// Microsoft account. name is the phone's name.
-func UnlockErrMicrosoftAccount(name string) string {
-	return In(i18n.Locale()).UnlockErrMicrosoftAccount(name)
-}
-
-// UnlockErrMicrosoftAccount says "To unlock {name}, type your Microsoft account password when Windows asks for it. Your Windows account is a Microsoft …"
-// in the language of msgs.
-//
-// A notice on Windows when confirming the person failed because they typed
-// nothing, or only wrong passwords (most likely the PIN they sign in with),
-// in Windows' password dialog, and their Windows account is connected to a
-// Microsoft account. name is the phone's name.
-func (msgs Messages) UnlockErrMicrosoftAccount(name string) string {
-	return Catalog.Format(msgs.locale, "unlockErrMicrosoftAccount", map[string]any{"name": name})
 }
 
 // UnlockErrNoPIN says "No PIN is saved for {name}. Save it in Settings › Phones."
@@ -33723,24 +33489,6 @@ func (msgs Messages) UnlockLocked(name string) string {
 	return Catalog.Format(msgs.locale, "unlockLocked", map[string]any{"name": name})
 }
 
-// UnlockNotAvailable says "Unlocking from this computer is not available on this system."
-// in the language the app shows.
-//
-// Where the system has no keychain Automan can use, so phones cannot be
-// unlocked from this computer: in the PIN form's place, and as a notice
-// when unlocking fails.
-func UnlockNotAvailable() string { return In(i18n.Locale()).UnlockNotAvailable() }
-
-// UnlockNotAvailable says "Unlocking from this computer is not available on this system."
-// in the language of msgs.
-//
-// Where the system has no keychain Automan can use, so phones cannot be
-// unlocked from this computer: in the PIN form's place, and as a notice
-// when unlocking fails.
-func (msgs Messages) UnlockNotAvailable() string {
-	return Catalog.Format(msgs.locale, "unlockNotAvailable", nil)
-}
-
 // UnlockNotNow says "Not now"
 // in the language the app shows.
 //
@@ -33789,24 +33537,6 @@ func UnlockOnPhone(end string) string { return In(i18n.Locale()).UnlockOnPhone(e
 // Needs you has a Done button, in the app's language.
 func (msgs Messages) UnlockOnPhone(end string) string {
 	return Catalog.Format(msgs.locale, "unlockOnPhone", map[string]any{"end": end})
-}
-
-// UnlockOnPhoneNotAvailable says "Unlocking from this computer is not available on this system. Unlock it on the phone{end}"
-// in the language the app shows.
-//
-// The locked phone's card, when the system has no keychain Automan can use.
-// end as in unlockOnPhone.
-func UnlockOnPhoneNotAvailable(end string) string {
-	return In(i18n.Locale()).UnlockOnPhoneNotAvailable(end)
-}
-
-// UnlockOnPhoneNotAvailable says "Unlocking from this computer is not available on this system. Unlock it on the phone{end}"
-// in the language of msgs.
-//
-// The locked phone's card, when the system has no keychain Automan can use.
-// end as in unlockOnPhone.
-func (msgs Messages) UnlockOnPhoneNotAvailable(end string) string {
-	return Catalog.Format(msgs.locale, "unlockOnPhoneNotAvailable", map[string]any{"end": end})
 }
 
 // UnlockOnPhoneOff says "Unlock it on the phone{end} Unlocking from this computer is off in Settings › Safety."
@@ -33877,70 +33607,36 @@ func (msgs Messages) UnlockOrOnPhone() string {
 	return Catalog.Format(msgs.locale, "unlockOrOnPhone", nil)
 }
 
-// UnlockPitchMac says "Save its PIN and you can unlock it from this computer with Touch ID when an agent needs it, without picking the phone…"
+// UnlockPitch says "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up."
 // in the language the app shows.
 //
-// macOS: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func UnlockPitchMac() string { return In(i18n.Locale()).UnlockPitchMac() }
+// The locked phone's card when no PIN is saved for it, above the button
+// Save PIN…. The card is in a narrow side panel.
+func UnlockPitch() string { return In(i18n.Locale()).UnlockPitch() }
 
-// UnlockPitchMac says "Save its PIN and you can unlock it from this computer with Touch ID when an agent needs it, without picking the phone…"
+// UnlockPitch says "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up."
 // in the language of msgs.
 //
-// macOS: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func (msgs Messages) UnlockPitchMac() string {
-	return Catalog.Format(msgs.locale, "unlockPitchMac", nil)
-}
-
-// UnlockPitchOther says "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up."
-// in the language the app shows.
-//
-// Linux: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func UnlockPitchOther() string { return In(i18n.Locale()).UnlockPitchOther() }
-
-// UnlockPitchOther says "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up."
-// in the language of msgs.
-//
-// Linux: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func (msgs Messages) UnlockPitchOther() string {
-	return Catalog.Format(msgs.locale, "unlockPitchOther", nil)
-}
-
-// UnlockPitchWindows says "Save its PIN and you can unlock it from this computer with Windows Hello when an agent needs it, without picking the …"
-// in the language the app shows.
-//
-// Windows: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func UnlockPitchWindows() string { return In(i18n.Locale()).UnlockPitchWindows() }
-
-// UnlockPitchWindows says "Save its PIN and you can unlock it from this computer with Windows Hello when an agent needs it, without picking the …"
-// in the language of msgs.
-//
-// Windows: the locked phone's card when no PIN is saved for it, above the
-// button Save PIN…. The card is in a narrow side panel.
-func (msgs Messages) UnlockPitchWindows() string {
-	return Catalog.Format(msgs.locale, "unlockPitchWindows", nil)
+// The locked phone's card when no PIN is saved for it, above the button
+// Save PIN…. The card is in a narrow side panel.
+func (msgs Messages) UnlockPitch() string {
+	return Catalog.Format(msgs.locale, "unlockPitch", nil)
 }
 
 // UnlockTryAgain says "Try again"
 // in the language the app shows.
 //
 // A button on a locked phone's card after the phone refused its saved PIN:
-// it enters the saved PIN once more, after Touch ID or Windows Hello.
-// Automan never tries it again by itself, as phones lock out after repeated
-// wrong PINs.
+// it enters the saved PIN once more. Automan never tries it again by
+// itself, as phones lock out after repeated wrong PINs.
 func UnlockTryAgain() string { return In(i18n.Locale()).UnlockTryAgain() }
 
 // UnlockTryAgain says "Try again"
 // in the language of msgs.
 //
 // A button on a locked phone's card after the phone refused its saved PIN:
-// it enters the saved PIN once more, after Touch ID or Windows Hello.
-// Automan never tries it again by itself, as phones lock out after repeated
-// wrong PINs.
+// it enters the saved PIN once more. Automan never tries it again by
+// itself, as phones lock out after repeated wrong PINs.
 func (msgs Messages) UnlockTryAgain() string {
 	return Catalog.Format(msgs.locale, "unlockTryAgain", nil)
 }
@@ -33995,52 +33691,32 @@ func (msgs Messages) UnlockWindowCancel() string {
 	return Catalog.Format(msgs.locale, "unlockWindowCancel", nil)
 }
 
-// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while you confirmed."
+// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while it turned on."
 // in the language the app shows.
 //
-// A notice when unlock without asking did not turn on: while the person
-// confirmed with Touch ID, Windows Hello or the keyring's password, it was
-// ended, Unlock from this computer was turned off, or the phone was
+// A notice when unlock without asking did not turn on: while it turned on,
+// it was ended, Unlock from this computer was turned off, or the phone was
 // removed. name is the phone's name.
 func UnlockWindowChanged(name string) string { return In(i18n.Locale()).UnlockWindowChanged(name) }
 
-// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while you confirmed."
+// UnlockWindowChanged says "Unlock without asking is still off for {name}: it was turned off, or something changed, while it turned on."
 // in the language of msgs.
 //
-// A notice when unlock without asking did not turn on: while the person
-// confirmed with Touch ID, Windows Hello or the keyring's password, it was
-// ended, Unlock from this computer was turned off, or the phone was
+// A notice when unlock without asking did not turn on: while it turned on,
+// it was ended, Unlock from this computer was turned off, or the phone was
 // removed. name is the phone's name.
 func (msgs Messages) UnlockWindowChanged(name string) string {
 	return Catalog.Format(msgs.locale, "unlockWindowChanged", map[string]any{"name": name})
 }
 
-// UnlockWindowConfirming says "Waiting for you to confirm…"
-// in the language the app shows.
-//
-// Under the switch Unlock without asking (unlockWindowTitle) while the
-// system asks the person to confirm with Touch ID, Windows Hello or the
-// keyring's password.
-func UnlockWindowConfirming() string { return In(i18n.Locale()).UnlockWindowConfirming() }
-
-// UnlockWindowConfirming says "Waiting for you to confirm…"
-// in the language of msgs.
-//
-// Under the switch Unlock without asking (unlockWindowTitle) while the
-// system asks the person to confirm with Touch ID, Windows Hello or the
-// keyring's password.
-func (msgs Messages) UnlockWindowConfirming() string {
-	return Catalog.Format(msgs.locale, "unlockWindowConfirming", nil)
-}
-
-// UnlockWindowDesc says "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Automan unlocks the phone for tasks for up to 24 hours, without asking each time."
 // in the language the app shows.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
 // › Phones and in the ⋯ menu under a phone's mirror, while it is off.
 func UnlockWindowDesc() string { return In(i18n.Locale()).UnlockWindowDesc() }
 
-// UnlockWindowDesc says "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN."
+// UnlockWindowDesc says "Automan unlocks the phone for tasks for up to 24 hours, without asking each time."
 // in the language of msgs.
 //
 // Under the switch Unlock without asking (unlockWindowTitle), in Settings
@@ -34279,20 +33955,18 @@ func (msgs Messages) UnlockWindowOnToast(time_ string, name string) string {
 // in the language the app shows.
 //
 // A switch per phone, in Settings › Phones and in the ⋯ menu under its
-// mirror: once the person confirms with Touch ID, Windows Hello or the
-// keyring's password, Automan enters the phone's saved PIN for 1, 4, 8, 12
-// or 24 hours whenever an agent's step finds the phone locked, without
-// asking each time.
+// mirror: Automan enters the phone's saved PIN for 1, 4, 8, 12 or 24 hours
+// whenever an agent's step finds the phone locked, without asking each
+// time.
 func UnlockWindowTitle() string { return In(i18n.Locale()).UnlockWindowTitle() }
 
 // UnlockWindowTitle says "Unlock without asking"
 // in the language of msgs.
 //
 // A switch per phone, in Settings › Phones and in the ⋯ menu under its
-// mirror: once the person confirms with Touch ID, Windows Hello or the
-// keyring's password, Automan enters the phone's saved PIN for 1, 4, 8, 12
-// or 24 hours whenever an agent's step finds the phone locked, without
-// asking each time.
+// mirror: Automan enters the phone's saved PIN for 1, 4, 8, 12 or 24 hours
+// whenever an agent's step finds the phone locked, without asking each
+// time.
 func (msgs Messages) UnlockWindowTitle() string {
 	return Catalog.Format(msgs.locale, "unlockWindowTitle", nil)
 }
@@ -39553,22 +39227,6 @@ func (msgs Messages) JobsErrNoAgent() string {
 	return Catalog.Format(msgs.locale, "jobsErrNoAgent", nil)
 }
 
-// JobsErrNoTranscript says "The orchestrator's conversation was not kept"
-// in the language the app shows.
-//
-// Tasks: why a job with a goal cannot go on after a restart: the
-// orchestrator's conversation is not on disk.
-func JobsErrNoTranscript() string { return In(i18n.Locale()).JobsErrNoTranscript() }
-
-// JobsErrNoTranscript says "The orchestrator's conversation was not kept"
-// in the language of msgs.
-//
-// Tasks: why a job with a goal cannot go on after a restart: the
-// orchestrator's conversation is not on disk.
-func (msgs Messages) JobsErrNoTranscript() string {
-	return Catalog.Format(msgs.locale, "jobsErrNoTranscript", nil)
-}
-
 // JobsErrAgentGone says "That agent is gone"
 // in the language the app shows.
 //
@@ -39726,15 +39384,15 @@ func (msgs Messages) JobsStateSkipped() string {
 // JobsStateProposed says "Proposed"
 // in the language the app shows.
 //
-// Tasks: the state of a batch task an orchestrator proposed, which waits
-// for the person to start it or discard it.
+// Tasks: the state of a batch task Automan proposed, which waits for the
+// person to start it or discard it.
 func JobsStateProposed() string { return In(i18n.Locale()).JobsStateProposed() }
 
 // JobsStateProposed says "Proposed"
 // in the language of msgs.
 //
-// Tasks: the state of a batch task an orchestrator proposed, which waits
-// for the person to start it or discard it.
+// Tasks: the state of a batch task Automan proposed, which waits for the
+// person to start it or discard it.
 func (msgs Messages) JobsStateProposed() string {
 	return Catalog.Format(msgs.locale, "jobsStateProposed", nil)
 }
@@ -39893,22 +39551,6 @@ func (msgs Messages) JobsMeta(phones int, rows int) string {
 	return Catalog.Format(msgs.locale, "jobsMeta", map[string]any{"phones": phones, "rows": rows})
 }
 
-// JobsMetaGoal says "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}"
-// in the language the app shows.
-//
-// Tasks: under the title of a task with a goal, who runs it and over how
-// many phones and how many tasks the orchestrator handed out.
-func JobsMetaGoal(phones int, tasks int) string { return In(i18n.Locale()).JobsMetaGoal(phones, tasks) }
-
-// JobsMetaGoal says "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}"
-// in the language of msgs.
-//
-// Tasks: under the title of a task with a goal, who runs it and over how
-// many phones and how many tasks the orchestrator handed out.
-func (msgs Messages) JobsMetaGoal(phones int, tasks int) string {
-	return Catalog.Format(msgs.locale, "jobsMetaGoal", map[string]any{"phones": phones, "tasks": tasks})
-}
-
 // JobsPause says "Pause"
 // in the language the app shows.
 //
@@ -40061,282 +39703,16 @@ func (msgs Messages) JobsNoRows() string {
 	return Catalog.Format(msgs.locale, "jobsNoRows", nil)
 }
 
-// JobsNoTasks says "No tasks yet"
-// in the language the app shows.
-//
-// The page of a task with a goal, where the orchestrator has handed out no
-// task yet.
-func JobsNoTasks() string { return In(i18n.Locale()).JobsNoTasks() }
-
-// JobsNoTasks says "No tasks yet"
-// in the language of msgs.
-//
-// The page of a task with a goal, where the orchestrator has handed out no
-// task yet.
-func (msgs Messages) JobsNoTasks() string {
-	return Catalog.Format(msgs.locale, "jobsNoTasks", nil)
-}
-
-// JobsInstruction says "Instruction"
-// in the language the app shows.
-//
-// The page of a planned task: the label of the instruction the person
-// wrote.
-func JobsInstruction() string { return In(i18n.Locale()).JobsInstruction() }
-
-// JobsInstruction says "Instruction"
-// in the language of msgs.
-//
-// The page of a planned task: the label of the instruction the person
-// wrote.
-func (msgs Messages) JobsInstruction() string {
-	return Catalog.Format(msgs.locale, "jobsInstruction", nil)
-}
-
-// JobsPlan says "Plan"
-// in the language the app shows.
-//
-// The page of a task with a goal: the label of the list of tasks the
-// orchestrator handed out.
-func JobsPlan() string { return In(i18n.Locale()).JobsPlan() }
-
-// JobsPlan says "Plan"
-// in the language of msgs.
-//
-// The page of a task with a goal: the label of the list of tasks the
-// orchestrator handed out.
-func (msgs Messages) JobsPlan() string {
-	return Catalog.Format(msgs.locale, "jobsPlan", nil)
-}
-
-// JobsLog says "Log"
-// in the language the app shows.
-//
-// The page of a task with a goal: the label of the list of what the
-// orchestrator did.
-func JobsLog() string { return In(i18n.Locale()).JobsLog() }
-
-// JobsLog says "Log"
-// in the language of msgs.
-//
-// The page of a task with a goal: the label of the list of what the
-// orchestrator did.
-func (msgs Messages) JobsLog() string {
-	return Catalog.Format(msgs.locale, "jobsLog", nil)
-}
-
-// JobsTell says "Tell the orchestrator"
-// in the language the app shows.
-//
-// The page of a task with a goal: the accessible name and placeholder of
-// the field where the person writes to the orchestrator while it works.
-func JobsTell() string { return In(i18n.Locale()).JobsTell() }
-
-// JobsTell says "Tell the orchestrator"
-// in the language of msgs.
-//
-// The page of a task with a goal: the accessible name and placeholder of
-// the field where the person writes to the orchestrator while it works.
-func (msgs Messages) JobsTell() string {
-	return Catalog.Format(msgs.locale, "jobsTell", nil)
-}
-
-// JobsLogPhones says "Looked at {count, plural, one {# phone} other {# phones}}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator looked at the
-// phones of the job; count is how many.
-func JobsLogPhones(count int) string { return In(i18n.Locale()).JobsLogPhones(count) }
-
-// JobsLogPhones says "Looked at {count, plural, one {# phone} other {# phones}}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator looked at the
-// phones of the job; count is how many.
-func (msgs Messages) JobsLogPhones(count int) string {
-	return Catalog.Format(msgs.locale, "jobsLogPhones", map[string]any{"count": count})
-}
-
-// JobsLogRows says "Read rows {from} to {to} of “{name}”"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator read these rows
-// of one of the person's tables.
-func JobsLogRows(name string, from int, to int) string {
-	return In(i18n.Locale()).JobsLogRows(name, from, to)
-}
-
-// JobsLogRows says "Read rows {from} to {to} of “{name}”"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator read these rows
-// of one of the person's tables.
-func (msgs Messages) JobsLogRows(name string, from int, to int) string {
-	return Catalog.Format(msgs.locale, "jobsLogRows", map[string]any{"name": name, "from": from, "to": to})
-}
-
-// JobsLogWait says "Waited {duration} for {count, plural, one {# task} other {# tasks}}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator waited for
-// tasks or batch tasks to end; duration is how long it waited, as 2 min 10
-// s.
-func JobsLogWait(count int, duration string) string {
-	return In(i18n.Locale()).JobsLogWait(count, duration)
-}
-
-// JobsLogWait says "Waited {duration} for {count, plural, one {# task} other {# tasks}}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator waited for
-// tasks or batch tasks to end; duration is how long it waited, as 2 min 10
-// s.
-func (msgs Messages) JobsLogWait(count int, duration string) string {
-	return Catalog.Format(msgs.locale, "jobsLogWait", map[string]any{"count": count, "duration": duration})
-}
-
-// JobsLogSingle says "Handed out a task: {ids}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator handed one task
-// to an agent; ids is the task's id.
-func JobsLogSingle(ids string) string { return In(i18n.Locale()).JobsLogSingle(ids) }
-
-// JobsLogSingle says "Handed out a task: {ids}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator handed one task
-// to an agent; ids is the task's id.
-func (msgs Messages) JobsLogSingle(ids string) string {
-	return Catalog.Format(msgs.locale, "jobsLogSingle", map[string]any{"ids": ids})
-}
-
-// JobsLogParallel says "Handed out tasks to several phones: {ids}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator handed a task
-// to each of several phones at once; ids are the tasks' ids, separated by
-// commas.
-func JobsLogParallel(ids string) string { return In(i18n.Locale()).JobsLogParallel(ids) }
-
-// JobsLogParallel says "Handed out tasks to several phones: {ids}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator handed a task
-// to each of several phones at once; ids are the tasks' ids, separated by
-// commas.
-func (msgs Messages) JobsLogParallel(ids string) string {
-	return Catalog.Format(msgs.locale, "jobsLogParallel", map[string]any{"ids": ids})
-}
-
-// JobsLogChain says "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator handed out
-// tasks that run one after the other; ids are the tasks' ids, separated by
-// commas.
-func JobsLogChain(count int, ids string) string { return In(i18n.Locale()).JobsLogChain(count, ids) }
-
-// JobsLogChain says "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator handed out
-// tasks that run one after the other; ids are the tasks' ids, separated by
-// commas.
-func (msgs Messages) JobsLogChain(count int, ids string) string {
-	return Catalog.Format(msgs.locale, "jobsLogChain", map[string]any{"count": count, "ids": ids})
-}
-
-// JobsLogBatch says "Proposed the task “{name}”"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator proposed a
-// batch task, which waits for the person to start it.
-func JobsLogBatch(name string) string { return In(i18n.Locale()).JobsLogBatch(name) }
-
-// JobsLogBatch says "Proposed the task “{name}”"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator proposed a
-// batch task, which waits for the person to start it.
-func (msgs Messages) JobsLogBatch(name string) string {
-	return Catalog.Format(msgs.locale, "jobsLogBatch", map[string]any{"name": name})
-}
-
-// JobsLogCancel says "Stopped {id}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator stopped a task
-// or batch task; id is its id.
-func JobsLogCancel(id string) string { return In(i18n.Locale()).JobsLogCancel(id) }
-
-// JobsLogCancel says "Stopped {id}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator stopped a task
-// or batch task; id is its id.
-func (msgs Messages) JobsLogCancel(id string) string {
-	return Catalog.Format(msgs.locale, "jobsLogCancel", map[string]any{"id": id})
-}
-
-// JobsLogSteer says "Told {id}: {text}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator sent a message
-// to a task that runs; id is the task's id and text what it wrote.
-func JobsLogSteer(id string, text string) string { return In(i18n.Locale()).JobsLogSteer(id, text) }
-
-// JobsLogSteer says "Told {id}: {text}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator sent a message
-// to a task that runs; id is the task's id and text what it wrote.
-func (msgs Messages) JobsLogSteer(id string, text string) string {
-	return Catalog.Format(msgs.locale, "jobsLogSteer", map[string]any{"id": id, "text": text})
-}
-
-// JobsLogDone says "Finished: {summary}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator ended the job,
-// saying it was done; summary is what it wrote.
-func JobsLogDone(summary string) string { return In(i18n.Locale()).JobsLogDone(summary) }
-
-// JobsLogDone says "Finished: {summary}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator ended the job,
-// saying it was done; summary is what it wrote.
-func (msgs Messages) JobsLogDone(summary string) string {
-	return Catalog.Format(msgs.locale, "jobsLogDone", map[string]any{"summary": summary})
-}
-
-// JobsLogFailed says "Could not finish: {summary}"
-// in the language the app shows.
-//
-// The page of a task with a goal, the log: the orchestrator ended the job,
-// saying it could not do the goal; summary is what it wrote.
-func JobsLogFailed(summary string) string { return In(i18n.Locale()).JobsLogFailed(summary) }
-
-// JobsLogFailed says "Could not finish: {summary}"
-// in the language of msgs.
-//
-// The page of a task with a goal, the log: the orchestrator ended the job,
-// saying it could not do the goal; summary is what it wrote.
-func (msgs Messages) JobsLogFailed(summary string) string {
-	return Catalog.Format(msgs.locale, "jobsLogFailed", map[string]any{"summary": summary})
-}
-
 // JobsDiscard says "Discard"
 // in the language the app shows.
 //
-// Tasks: the button that takes back a batch task an orchestrator proposed.
+// Tasks: the button that takes back a batch task Automan proposed.
 func JobsDiscard() string { return In(i18n.Locale()).JobsDiscard() }
 
 // JobsDiscard says "Discard"
 // in the language of msgs.
 //
-// Tasks: the button that takes back a batch task an orchestrator proposed.
+// Tasks: the button that takes back a batch task Automan proposed.
 func (msgs Messages) JobsDiscard() string {
 	return Catalog.Format(msgs.locale, "jobsDiscard", nil)
 }
@@ -40454,15 +39830,15 @@ func (msgs Messages) JobsCallResume() string {
 // JobsCallStart says "start the task"
 // in the language the app shows.
 //
-// The action in "Couldn't {action}: {error}" when Start of a batch task an
-// orchestrator proposed fails.
+// The action in "Couldn't {action}: {error}" when Start of a batch task
+// Automan proposed fails.
 func JobsCallStart() string { return In(i18n.Locale()).JobsCallStart() }
 
 // JobsCallStart says "start the task"
 // in the language of msgs.
 //
-// The action in "Couldn't {action}: {error}" when Start of a batch task an
-// orchestrator proposed fails.
+// The action in "Couldn't {action}: {error}" when Start of a batch task
+// Automan proposed fails.
 func (msgs Messages) JobsCallStart() string {
 	return Catalog.Format(msgs.locale, "jobsCallStart", nil)
 }
@@ -44615,22 +43991,6 @@ func (msgs Messages) JobsErrNotInJob() string {
 	return Catalog.Format(msgs.locale, "jobsErrNotInJob", nil)
 }
 
-// JobsErrProposal says "Each part of the plan needs words and a phone of the task"
-// in the language the app shows.
-//
-// A planned task's plan: in red when an edit of the plan leaves a part
-// without words or phones.
-func JobsErrProposal() string { return In(i18n.Locale()).JobsErrProposal() }
-
-// JobsErrProposal says "Each part of the plan needs words and a phone of the task"
-// in the language of msgs.
-//
-// A planned task's plan: in red when an edit of the plan leaves a part
-// without words or phones.
-func (msgs Messages) JobsErrProposal() string {
-	return Catalog.Format(msgs.locale, "jobsErrProposal", nil)
-}
-
 // JobsErrColumnTaken says "The dataset has columns of its own: {columns}"
 // in the language the app shows.
 //
@@ -45645,124 +45005,6 @@ func NeedsTogether() string { return In(i18n.Locale()).NeedsTogether() }
 // card answers them all.
 func (msgs Messages) NeedsTogether() string {
 	return Catalog.Format(msgs.locale, "needsTogether", nil)
-}
-
-// JobsRunPlan says "Run the plan"
-// in the language the app shows.
-//
-// A planned task whose plan waits for the person: the button that confirms
-// the plan and runs it.
-func JobsRunPlan() string { return In(i18n.Locale()).JobsRunPlan() }
-
-// JobsRunPlan says "Run the plan"
-// in the language of msgs.
-//
-// A planned task whose plan waits for the person: the button that confirms
-// the plan and runs it.
-func (msgs Messages) JobsRunPlan() string {
-	return Catalog.Format(msgs.locale, "jobsRunPlan", nil)
-}
-
-// JobsEditPlan says "Edit plan"
-// in the language the app shows.
-//
-// A planned task whose plan waits for the person: the button that edits the
-// plan.
-func JobsEditPlan() string { return In(i18n.Locale()).JobsEditPlan() }
-
-// JobsEditPlan says "Edit plan"
-// in the language of msgs.
-//
-// A planned task whose plan waits for the person: the button that edits the
-// plan.
-func (msgs Messages) JobsEditPlan() string {
-	return Catalog.Format(msgs.locale, "jobsEditPlan", nil)
-}
-
-// JobsSavePlan says "Save plan"
-// in the language the app shows.
-//
-// Editing a plan: the button that saves it.
-func JobsSavePlan() string { return In(i18n.Locale()).JobsSavePlan() }
-
-// JobsSavePlan says "Save plan"
-// in the language of msgs.
-//
-// Editing a plan: the button that saves it.
-func (msgs Messages) JobsSavePlan() string {
-	return Catalog.Format(msgs.locale, "jobsSavePlan", nil)
-}
-
-// JobsPlanAdd says "Add a part"
-// in the language the app shows.
-//
-// Editing a plan: the button that adds a part (some phones and what they
-// do).
-func JobsPlanAdd() string { return In(i18n.Locale()).JobsPlanAdd() }
-
-// JobsPlanAdd says "Add a part"
-// in the language of msgs.
-//
-// Editing a plan: the button that adds a part (some phones and what they
-// do).
-func (msgs Messages) JobsPlanAdd() string {
-	return Catalog.Format(msgs.locale, "jobsPlanAdd", nil)
-}
-
-// JobsPlanRemove says "Remove part {number}"
-// in the language the app shows.
-//
-// Editing a plan: the button that removes a part, as its tooltip.
-func JobsPlanRemove(number int) string { return In(i18n.Locale()).JobsPlanRemove(number) }
-
-// JobsPlanRemove says "Remove part {number}"
-// in the language of msgs.
-//
-// Editing a plan: the button that removes a part, as its tooltip.
-func (msgs Messages) JobsPlanRemove(number int) string {
-	return Catalog.Format(msgs.locale, "jobsPlanRemove", map[string]any{"number": number})
-}
-
-// JobsPlanPart says "Part {number}"
-// in the language the app shows.
-//
-// A part of a plan: some phones and what they do, by its number.
-func JobsPlanPart(number int) string { return In(i18n.Locale()).JobsPlanPart(number) }
-
-// JobsPlanPart says "Part {number}"
-// in the language of msgs.
-//
-// A part of a plan: some phones and what they do, by its number.
-func (msgs Messages) JobsPlanPart(number int) string {
-	return Catalog.Format(msgs.locale, "jobsPlanPart", map[string]any{"number": number})
-}
-
-// JobsPlanPhones says "Phones"
-// in the language the app shows.
-//
-// Editing a plan: the menu of the phones a part runs on.
-func JobsPlanPhones() string { return In(i18n.Locale()).JobsPlanPhones() }
-
-// JobsPlanPhones says "Phones"
-// in the language of msgs.
-//
-// Editing a plan: the menu of the phones a part runs on.
-func (msgs Messages) JobsPlanPhones() string {
-	return Catalog.Format(msgs.locale, "jobsPlanPhones", nil)
-}
-
-// JobsCallRunPlan says "run the plan"
-// in the language the app shows.
-//
-// What could not be done, in toastCouldNot: confirming a plan.
-func JobsCallRunPlan() string { return In(i18n.Locale()).JobsCallRunPlan() }
-
-// JobsCallRunPlan says "run the plan"
-// in the language of msgs.
-//
-// What could not be done, in toastCouldNot: confirming a plan.
-func (msgs Messages) JobsCallRunPlan() string {
-	return Catalog.Format(msgs.locale, "jobsCallRunPlan", nil)
 }
 
 // JobsRunAgain says "Run again"
@@ -46831,20 +46073,6 @@ func (msgs Messages) SendByData() string {
 	return Catalog.Format(msgs.locale, "sendByData", nil)
 }
 
-// SendPlanner says "Planner"
-// in the language the app shows.
-//
-// Send task, How to split: an orchestrator splits the task.
-func SendPlanner() string { return In(i18n.Locale()).SendPlanner() }
-
-// SendPlanner says "Planner"
-// in the language of msgs.
-//
-// Send task, How to split: an orchestrator splits the task.
-func (msgs Messages) SendPlanner() string {
-	return Catalog.Format(msgs.locale, "sendPlanner", nil)
-}
-
 // SendData says "Data"
 // in the language the app shows.
 //
@@ -47709,42 +46937,6 @@ func (msgs Messages) NeedsChange() string {
 	return Catalog.Format(msgs.locale, "needsChange", nil)
 }
 
-// SettingsDefsKindDesk says "Desk"
-// in the language the app shows.
-//
-// Settings › Agents › Definitions: the kind of Automan's own definition
-// that works with the person's files, datasets and tasks in the panel of
-// All phones, without a phone of its own.
-func SettingsDefsKindDesk() string { return In(i18n.Locale()).SettingsDefsKindDesk() }
-
-// SettingsDefsKindDesk says "Desk"
-// in the language of msgs.
-//
-// Settings › Agents › Definitions: the kind of Automan's own definition
-// that works with the person's files, datasets and tasks in the panel of
-// All phones, without a phone of its own.
-func (msgs Messages) SettingsDefsKindDesk() string {
-	return Catalog.Format(msgs.locale, "settingsDefsKindDesk", nil)
-}
-
-// JobsNotRead says "Not read"
-// in the language the app shows.
-//
-// A task's page, the pane of the AI that plans a goal over the phones: the
-// label over the person's messages it had not read when it stopped, which
-// come back here.
-func JobsNotRead() string { return In(i18n.Locale()).JobsNotRead() }
-
-// JobsNotRead says "Not read"
-// in the language of msgs.
-//
-// A task's page, the pane of the AI that plans a goal over the phones: the
-// label over the person's messages it had not read when it stopped, which
-// come back here.
-func (msgs Messages) JobsNotRead() string {
-	return Catalog.Format(msgs.locale, "jobsNotRead", nil)
-}
-
 // DeskLabel says "Automan"
 // in the language the app shows.
 //
@@ -47759,6 +46951,24 @@ func DeskLabel() string { return In(i18n.Locale()).DeskLabel() }
 // conversation with Automan about the person's files, datasets and phones.
 func (msgs Messages) DeskLabel() string {
 	return Catalog.Format(msgs.locale, "deskLabel", nil)
+}
+
+// DeskAgent says "Agent"
+// in the language the app shows.
+//
+// All phones' message box: the tooltip of the button that chooses which
+// agent without a phone a new conversation runs; shown when the person has
+// more than one.
+func DeskAgent() string { return In(i18n.Locale()).DeskAgent() }
+
+// DeskAgent says "Agent"
+// in the language of msgs.
+//
+// All phones' message box: the tooltip of the button that chooses which
+// agent without a phone a new conversation runs; shown when the person has
+// more than one.
+func (msgs Messages) DeskAgent() string {
+	return Catalog.Format(msgs.locale, "deskAgent", nil)
 }
 
 // DeskHistory says "Automan's conversations"
@@ -47983,4 +47193,52 @@ func WallSelectAll() string { return In(i18n.Locale()).WallSelectAll() }
 // selected, that selects every phone the wall shows.
 func (msgs Messages) WallSelectAll() string {
 	return Catalog.Format(msgs.locale, "wallSelectAll", nil)
+}
+
+// OldHomeTitle says "Automan moved to ~/.automan"
+// in the language the app shows.
+//
+// A card in the sidebar, once after updating to the version that keeps
+// everything in ~/.automan: its title. ~/.automan is a folder: keep it as
+// it is.
+func OldHomeTitle() string { return In(i18n.Locale()).OldHomeTitle() }
+
+// OldHomeTitle says "Automan moved to ~/.automan"
+// in the language of msgs.
+//
+// A card in the sidebar, once after updating to the version that keeps
+// everything in ~/.automan: its title. ~/.automan is a folder: keep it as
+// it is.
+func (msgs Messages) OldHomeTitle() string {
+	return Catalog.Format(msgs.locale, "oldHomeTitle", nil)
+}
+
+// OldHomeBody says "Everything Automan keeps now lives in ~/.automan. Your old data stays in the folders below. Add your phones, their PI…"
+// in the language the app shows.
+//
+// The card oldHomeTitle: what changed and what the person does again. The
+// old folders are listed under it.
+func OldHomeBody() string { return In(i18n.Locale()).OldHomeBody() }
+
+// OldHomeBody says "Everything Automan keeps now lives in ~/.automan. Your old data stays in the folders below. Add your phones, their PI…"
+// in the language of msgs.
+//
+// The card oldHomeTitle: what changed and what the person does again. The
+// old folders are listed under it.
+func (msgs Messages) OldHomeBody() string {
+	return Catalog.Format(msgs.locale, "oldHomeBody", nil)
+}
+
+// OldHomeDismissLabel says "Dismiss the notice that Automan moved"
+// in the language the app shows.
+//
+// The close button of the card oldHomeTitle, for screen readers.
+func OldHomeDismissLabel() string { return In(i18n.Locale()).OldHomeDismissLabel() }
+
+// OldHomeDismissLabel says "Dismiss the notice that Automan moved"
+// in the language of msgs.
+//
+// The close button of the card oldHomeTitle, for screen readers.
+func (msgs Messages) OldHomeDismissLabel() string {
+	return Catalog.Format(msgs.locale, "oldHomeDismissLabel", nil)
 }

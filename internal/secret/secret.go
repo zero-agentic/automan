@@ -1,213 +1,166 @@
-// Package secret keeps phone PINs in the operating system's keychain and
-// hands one out after the person confirms with Touch ID (or the Mac's
-// password), Windows Hello, or the system's equivalent (Reveal). The one
-// exception is an unlock in Full access, where the person chose that agents
-// work without them: there Automan reads the PIN without asking (GetPIN).
-// Automan never writes a PIN anywhere else, never logs it and never gives
-// it to agents.
-//
-// It also keeps the API keys of the model services Automan's own agent uses
-// (ModelKeyAccount), and on macOS the private key of the certificate
-// authority Automan's traffic proxy signs with (TrafficCAKeyAccount). Those
-// are read without asking the person (Get): Automan sends the API keys to the
-// service the person chose, and the CA key never leaves Automan.
+// Package secret keeps Automan's secrets in files in its home, each 0600:
+// the model services' credentials in auth.json, in pi's format (Auth), and
+// each phone's PIN or lock-screen passcode in phones/pins.json (PINs).
+// Automan reads them without asking anyone, and so may any program or
+// agent on this computer. Value and Masker keep a secret out of text that
+// is shown or logged.
 package secret
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
-	"log/slog"
-	"strings"
+	"fmt"
+	"os"
 	"sync"
-	"sync/atomic"
+
+	"github.com/zero-agentic/automan/internal/home"
 )
 
-// Errors.
-var (
-	ErrNotFound    = errors.New("secret: nothing saved")
-	ErrUnsupported = errors.New("secret: no supported keychain on this system")
-	ErrCancelled   = errors.New("secret: the person cancelled")
-	// ErrMicrosoftAccount: Windows asked for the password of an account
-	// connected to a Microsoft account and got none, or only wrong ones.
-	// Such an account always has a password, even when the person signs
-	// in with a PIN or Windows Hello.
-	ErrMicrosoftAccount = errors.New("secret: this Windows account is a Microsoft account, which has a password even when you sign in with a PIN or Windows Hello: type the Microsoft account's password")
-	// ErrAccountRestricted: Windows would not check the password of the
-	// account Automan runs as (ERROR_ACCOUNT_RESTRICTION), and Automan could
-	// not confirm that the account has no password. Most likely it has
-	// none and Windows' blank-password policy is in the way; a password or
-	// a Windows Hello PIN for the account makes confirming work.
-	ErrAccountRestricted = errors.New("secret: Windows won't check this account's password, most likely because it has no password: set a password or a Windows Hello PIN for it")
-)
+// ErrNotFound means nothing is saved under the name.
+var ErrNotFound = errors.New("secret: nothing saved")
 
-var logger atomic.Pointer[slog.Logger]
-
-// SetLogger sends what the system's checks decide to l: which way the
-// person confirmed, and why a check failed. It never logs a secret or a
-// password.
-func SetLogger(l *slog.Logger) { logger.Store(l) }
-
-func log() *slog.Logger {
-	if l := logger.Load(); l != nil {
-		return l
-	}
-	return slog.New(slog.DiscardHandler)
-}
-
-// Store holds secrets by account name.
+// Store holds secrets by name. Only the process that runs the gateway and
+// the window writes one.
 type Store interface {
-	// Has reports whether a secret is saved, without asking the person.
-	Has(account string) bool
-	Save(account, secret string) error
-	Delete(account string) error
-	// Reveal asks the person to confirm, with reason in the system's
-	// prompt ("unlock Mi 10 Pro"), then returns the secret. It returns
-	// ErrCancelled when they cancel or fail, and ErrNotFound when nothing
-	// is saved.
-	Reveal(ctx context.Context, account, reason string) (string, error)
+	Has(name string) bool
+	Get(ctx context.Context, name string) (string, error)
+	Save(name, secret string) error
+	Delete(name string) error
 }
 
-// Service is the keychain service (the Credential Manager's target
-// prefix on Windows) Automan's secrets are saved under.
-const Service = "app.automan.desktop"
+// file is a JSON object in a file, read again for each call. Writes go
+// whole, one at a time.
+type file struct {
+	path string
+	mu   sync.Mutex
+}
 
-// System returns the operating system's keychain, or a Store whose methods
-// return ErrUnsupported where Automan has none.
-func System() Store { return system() }
-
-// Supported reports whether a store can keep secrets on this system,
-// without asking the person anything.
-func Supported(s Store) bool {
-	if v, ok := s.(interface{ Supported() bool }); ok {
-		return v.Supported()
+// read returns the file's entries; none when it is not there.
+func (f *file) read() (map[string]json.RawMessage, error) {
+	b, err := os.ReadFile(f.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return map[string]json.RawMessage{}, nil
 	}
-	return true
-}
-
-// PINAccount is the account a phone's PIN is saved under.
-func PINAccount(deviceID string) string { return "pin:" + deviceID }
-
-// modelKeyPrefix starts the account of every API key of a model service.
-const modelKeyPrefix = "model-key:"
-
-// ModelKeyAccount is the account the API key of a model service
-// ("anthropic", "openai") is saved under.
-func ModelKeyAccount(service string) string { return modelKeyPrefix + service }
-
-// TrafficCAKeyAccount is the account the traffic proxy's CA private key is
-// saved under (docs/notes/traffic-capture.md).
-const TrafficCAKeyAccount = "traffic-ca-key"
-
-// ErrNotModelKey is what Get returns for an account that is neither a model
-// service's API key nor the traffic CA's key: every other secret goes
-// through Reveal and the person's confirmation, and a PIN through Reveal or
-// GetPIN.
-var ErrNotModelKey = errors.New("secret: only model API keys and the traffic CA key can be read without confirmation")
-
-// Getter is a Store that can return a secret without asking the person to
-// confirm: Automan's API keys and the traffic CA's key (Get), and a PIN for
-// an unlock in Full access (GetPIN).
-type Getter interface {
-	Get(ctx context.Context, account string) (string, error)
-}
-
-// Get returns a secret without asking the person, where the store can
-// (where the system keeps Automan's secrets locked, as Linux's Secret Service
-// does, it may still ask to unlock them). It returns ErrNotFound when
-// nothing is saved, ErrUnsupported for a store that can only Reveal, and
-// ErrNotModelKey for an account other than one ModelKeyAccount made and
-// TrafficCAKeyAccount.
-func Get(ctx context.Context, s Store, account string) (string, error) {
-	if !strings.HasPrefix(account, modelKeyPrefix) && account != TrafficCAKeyAccount {
-		return "", ErrNotModelKey
+	if err != nil {
+		return nil, err
 	}
-	if g, ok := s.(Getter); ok {
-		return g.Get(ctx, account)
+	b = trimBOM(b)
+	var m map[string]json.RawMessage
+	if err := json.Unmarshal(b, &m); err != nil {
+		return nil, fmt.Errorf("%s: %w", f.path, err)
 	}
-	return "", ErrUnsupported
+	if m == nil {
+		return nil, fmt.Errorf("%s: expected an object", f.path)
+	}
+	return m, nil
 }
 
-// GetPIN returns a phone's saved PIN without asking the person, where the
-// store can, as Get does. It is only for an unlock in Full access
-// (internal/gateway, unlockwindow.go), which reads the PIN for that one
-// unlock; every other unlock reveals it after the person confirms.
-func GetPIN(ctx context.Context, s Store, deviceID string) (string, error) {
-	if g, ok := s.(Getter); ok {
-		return g.Get(ctx, PINAccount(deviceID))
+// change reads the file, lets fn change its entries, and writes them back
+// when fn reports a change.
+func (f *file) change(fn func(m map[string]json.RawMessage) (bool, error)) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	m, err := f.read()
+	if err != nil {
+		return err
 	}
-	return "", ErrUnsupported
+	changed, err := fn(m)
+	if err != nil || !changed {
+		return err
+	}
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	return home.WriteFile(f.path, b, 0o600)
 }
 
-// Memory is a Store in memory, for tests. Confirm stands in for the
-// system's prompt; nil confirms.
+func trimBOM(b []byte) []byte {
+	if len(b) >= 3 && b[0] == 0xEF && b[1] == 0xBB && b[2] == 0xBF {
+		return b[3:]
+	}
+	return b
+}
+
+// PINs keeps each phone's PIN or lock-screen passcode by device id:
+// {"<device id>": "<PIN>"}.
+type PINs struct{ f file }
+
+// OpenPINs is the PINs in the file at path, phones/pins.json.
+func OpenPINs(path string) *PINs { return &PINs{f: file{path: path}} }
+
+func (p *PINs) Has(deviceID string) bool {
+	_, err := p.Get(context.Background(), deviceID)
+	return err == nil
+}
+
+func (p *PINs) Get(_ context.Context, deviceID string) (string, error) {
+	m, err := p.f.read()
+	if err != nil {
+		return "", err
+	}
+	raw, ok := m[deviceID]
+	if !ok {
+		return "", ErrNotFound
+	}
+	var pin string
+	if err := json.Unmarshal(raw, &pin); err != nil || pin == "" {
+		return "", fmt.Errorf("%s: the PIN of %s is not a text", p.f.path, deviceID)
+	}
+	return pin, nil
+}
+
+func (p *PINs) Save(deviceID, pin string) error {
+	return p.f.change(func(m map[string]json.RawMessage) (bool, error) {
+		b, err := json.Marshal(pin)
+		m[deviceID] = b
+		return true, err
+	})
+}
+
+func (p *PINs) Delete(deviceID string) error {
+	return p.f.change(func(m map[string]json.RawMessage) (bool, error) {
+		_, ok := m[deviceID]
+		delete(m, deviceID)
+		return ok, nil
+	})
+}
+
+// Memory is a Store in memory, for tests and the UI demo.
 type Memory struct {
-	Confirm func(reason string) error
-
 	mu sync.Mutex
 	m  map[string]string
 }
 
-// Supported implements the optional method Supported looks for.
-func (s *Memory) Supported() bool { return true }
-
-func (s *Memory) Has(account string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	_, ok := s.m[account]
-	return ok
+func (s *Memory) Has(name string) bool {
+	_, err := s.Get(context.Background(), name)
+	return err == nil
 }
 
-func (s *Memory) Save(account, secret string) error {
+func (s *Memory) Get(_ context.Context, name string) (string, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v, ok := s.m[name]
+	if !ok {
+		return "", ErrNotFound
+	}
+	return v, nil
+}
+
+func (s *Memory) Save(name, secret string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.m == nil {
 		s.m = map[string]string{}
 	}
-	s.m[account] = secret
+	s.m[name] = secret
 	return nil
 }
 
-func (s *Memory) Delete(account string) error {
+func (s *Memory) Delete(name string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	delete(s.m, account)
+	delete(s.m, name)
 	return nil
 }
-
-// Get implements Getter.
-func (s *Memory) Get(ctx context.Context, account string) (string, error) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	v, ok := s.m[account]
-	if !ok {
-		return "", ErrNotFound
-	}
-	return v, nil
-}
-
-func (s *Memory) Reveal(ctx context.Context, account, reason string) (string, error) {
-	s.mu.Lock()
-	v, ok := s.m[account]
-	s.mu.Unlock()
-	if !ok {
-		return "", ErrNotFound
-	}
-	if s.Confirm != nil {
-		if err := s.Confirm(reason); err != nil {
-			return "", err
-		}
-	}
-	return v, nil
-}
-
-// unsupported is the Store of systems without a keychain Automan can use.
-type unsupported struct{}
-
-func (unsupported) Supported() bool           { return false }
-func (unsupported) Has(string) bool           { return false }
-func (unsupported) Save(string, string) error { return ErrUnsupported }
-func (unsupported) Delete(string) error       { return ErrUnsupported }
-func (unsupported) Reveal(context.Context, string, string) (string, error) {
-	return "", ErrUnsupported
-}
-func (unsupported) Get(context.Context, string) (string, error) { return "", ErrUnsupported }

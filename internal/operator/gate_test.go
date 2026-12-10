@@ -16,7 +16,7 @@ import (
 func TestProtectedPaths(t *testing.T) {
 	home := t.TempDir()
 	data := filepath.Join(home, "Library", "Application Support", "Automan")
-	own := filepath.Join(data, "desk", "t1")
+	own := filepath.Join(data, "workspaces", "t1")
 	for _, d := range []string{own, filepath.Join(home, "Library", "LaunchAgents"), filepath.Join(home, "elsewhere")} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)

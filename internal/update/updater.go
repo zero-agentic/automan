@@ -49,6 +49,9 @@ type Updater struct {
 	HelperLog string
 	// StatePath is update.json; "" keeps the state in memory.
 	StatePath string
+	// RestartMarker is the file that says Automan quits to restart
+	// (MarkRestart); "" for none.
+	RestartMarker string
 	Log       *slog.Logger
 
 	mu      sync.Mutex

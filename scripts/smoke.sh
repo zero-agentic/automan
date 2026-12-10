@@ -5,11 +5,11 @@
 #   scripts/smoke.sh [outdir]
 #
 # It builds automan and scripts/mcpcall into outdir (build/smoke), starts
-# `automan daemon --fake` with its own AUTOMAN_HOME there, lists the phones
-# with `automan devices`, and drives a short task through `automan mcp` as an
-# agent would, with a file it hands Automan and pushes to the phone (the
-# person's approval comes from `automan decide`). The daemon's log and the
-# outputs stay in outdir.
+# `automan daemon --fake` with its own AUTOMAN_HOME there (the fake home is
+# its fake/), lists the phones with `automan devices --fake`, and drives a
+# short task through `automan mcp --fake` as an agent would, with a file it
+# hands Automan and pushes to the phone (the person's approval comes from
+# `automan decide --fake`). The daemon's log and the outputs stay in outdir.
 set -euo pipefail
 
 out=${1:-build/smoke}
@@ -47,19 +47,19 @@ if ! grep -q "gateway ready" "$out/daemon.log"; then
 	exit 1
 fi
 
-echo "== automan devices"
-"$automan" devices | tee "$out/devices.txt"
+echo "== automan devices --fake"
+"$automan" devices --fake | tee "$out/devices.txt"
 grep -q "fake-pixel-9" "$out/devices.txt"
 grep -q "fake-iphone-17" "$out/devices.txt"
 
-echo "== automan mcp"
+echo "== automan mcp --fake"
 # Pushing a file to the phone asks the person: answer for them, as they
 # would in the app.
 (
 	for _ in $(seq 1 120); do
-		id=$("$automan" needs | awk 'NR > 1 && /Files/ { print $1; exit }')
+		id=$("$automan" needs --fake | awk 'NR > 1 && /Files/ { print $1; exit }')
 		if [ -n "$id" ]; then
-			"$automan" decide "$id" allow
+			"$automan" decide --fake "$id" allow
 			exit 0
 		fi
 		sleep 0.5
@@ -68,7 +68,7 @@ echo "== automan mcp"
 	exit 1
 ) &
 approver=$!
-"$mcpcall" -automan "$automan" -delay 100ms \
+"$mcpcall" -automan "$automan" -fake -delay 100ms \
 	phone_connect '{"task":"Smoke run","device":"fake-pixel-9"}' \
 	phone_launch '{"app":"Calculator"}' \
 	phone_observe '{}' \
@@ -88,8 +88,8 @@ grep -q "Released Pixel 9 (fake)" "$out/mcp.txt"
 
 # `automan quit` ends the daemon on every system, Windows included, which
 # has no signal for it.
-echo "== automan quit"
-"$automan" quit
+echo "== automan quit --fake"
+"$automan" quit --fake
 for _ in $(seq 1 30); do
 	kill -0 "$daemon" 2>/dev/null || break
 	sleep 0.5

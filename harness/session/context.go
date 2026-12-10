@@ -152,7 +152,7 @@ func Load(path string, compose func([]agent.Message) ai.UserMessage) (*Loaded, e
 	}
 
 	// The pictures, and the marks.
-	files := filesDir(path)
+	files := picturesDir(path)
 	for i := range log {
 		le := &log[i]
 		free := le.send != "" && cleared[le.send]

@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // TestRemoveEmulatorOverWiFi removes a phone on the real adb server and
@@ -31,7 +32,7 @@ func TestRemoveEmulatorOverWiFi(t *testing.T) {
 	dir := t.TempDir()
 	open := func() *gateway.Gateway {
 		t.Helper()
-		p, err := newAndroidProvider(log)
+		p, err := newAndroidProvider(home.At(t.TempDir()), log)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -226,7 +226,7 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 		}
 		select {
 		case <-ctx.Done():
-			a.opt.Pilot.Stop(s.Device)
+			a.opt.Pilot.Stop(id)
 			r.End, r.Reason = string(runtime.Error), schedule.Interrupted
 			return r
 		case <-t.C:

@@ -5,8 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui"
-	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/telemetry"
 )
 
@@ -15,17 +15,17 @@ import (
 // gateway counts usage and sends it with the crash reports, while
 // Settings › Privacy allows. Scripted fake phones count nothing.
 
-// captureCrashes starts capturing this process's crashes in the data
-// folder. Call Stop on a clean exit.
-func captureCrashes(dirs api.Dirs, process string, log *slog.Logger) *telemetry.Crashes {
-	return telemetry.CaptureCrashes(telemetry.CrashOptions{Dir: dirs.Data, Process: process, Version: version, Log: log})
+// captureCrashes starts capturing this process's crashes in the home.
+// Call Stop on a clean exit.
+func captureCrashes(h home.Home, process string, log *slog.Logger) *telemetry.Crashes {
+	return telemetry.CaptureCrashes(telemetry.CrashOptions{Dir: h.Root(), LogDir: h.Logs(), Process: process, Version: version, Log: log})
 }
 
 // startTelemetry opens usage statistics for the process that holds the
 // gateway: it counts what agents and the person do and sends what is due
 // until ctx ends. Close it when the gateway stops.
 func startTelemetry(ctx context.Context, rg *runningGateway, cr *telemetry.Crashes, s ui.Settings, process string, fake bool, log *slog.Logger) *telemetry.Client {
-	tel := telemetry.Open(telemetry.Options{Dir: rg.Dirs.Data, Version: version, Process: process, Crashes: cr,
+	tel := telemetry.Open(telemetry.Options{Dir: rg.Home.Root(), LogDir: rg.Home.Logs(), Version: version, Process: process, Crashes: cr,
 		Usage: s.UsageStats, Log: log})
 	telemetry.SetDefault(tel)
 	if !fake {

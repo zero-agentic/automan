@@ -12,9 +12,7 @@ const operatorName = "operator"
 
 // meta is Automan's part of a transcript's header (session.Header.Meta).
 type meta struct {
-	// Desk says the conversation is the desk's: it has no device.
-	Desk bool `json:"desk,omitempty"`
-	// TaskLimits are a desk's limits of the tasks it starts.
+	// TaskLimits are the limits of the tasks it starts, with tasks.
 	TaskLimits Limits   `json:"task_limits,omitzero"`
 	Device     string   `json:"device"`
 	NoMemory   bool     `json:"no_memory"`

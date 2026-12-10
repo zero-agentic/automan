@@ -85,17 +85,6 @@ func (st *defsState) rows() []defRow {
 	return rows
 }
 
-// defKind is what a definition does, in words.
-func defKind(d operator.Definition) string {
-	switch d.Kind {
-	case operator.KindOrchestrator:
-		return locales.SettingsDefsKindOrchestrator()
-	case operator.KindDesk:
-		return locales.SettingsDefsKindDesk()
-	}
-	return locales.SettingsDefsKindOperator()
-}
-
 // defModel is the model a definition sets, or Inherit.
 func defModel(d operator.Definition) string {
 	if d.Model == "" {
@@ -168,7 +157,7 @@ func (a *app) defRow(c *mg.Context, r defRow, on, last bool) {
 	p := pal(c)
 	var words, trailing func()
 	if r.def != nil {
-		words = paneWords(c, r.name, defKind(*r.def)+" · "+defModel(*r.def), "", r.def.Builtin, false, false)
+		words = paneWords(c, r.name, defModel(*r.def), "", r.def.Builtin, false, false)
 		trailing = func() {
 			who := locales.SettingsSkillsYours()
 			if r.def.Builtin {
@@ -199,8 +188,7 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 	d := *r.def
 	paneHead(c, d.Name, d.Builtin, func() {
 		if d.Builtin {
-			// A person's orchestrator is refused, so its copy would be too.
-			if d.Kind == operator.KindOperator && button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
+			if button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
 				a.duplicateDefinition(d)
 			}
 			return
@@ -212,9 +200,8 @@ func (a *app) defDetail(c *mg.Context, r defRow) {
 			st.del.ask(d.Name)
 		}
 	})
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() { chip(c, defKind(d), nil, false) })
 	paneLabel(c, locales.SettingsDefsFields(), "")
-	kv := [][2]string{{"name", d.Name}, {"kind", string(d.Kind)}, {"description", d.Description},
+	kv := [][2]string{{"name", d.Name}, {"description", d.Description}, {"extensions", strings.Join(d.Extensions, ", ")},
 		{"tools", strings.Join(d.Tools, ", ")}, {"model", defModel(d)}, {"limits", defLimits(d)}, {"skills", defSkills(d)}}
 	p := pal(c)
 	mg.Column(c).Gap(sp2).Shrink(0).Children(func() {
@@ -246,8 +233,10 @@ func (a *app) openDefForm(d operator.Definition, old string) {
 	*f = defForm{open: true, old: old, name: d.Name, desc: d.Description, tools: strings.Join(d.Tools, ", "), model: d.Model,
 		body: d.Body, all: d.Skills == nil, exts: d.Extensions, gen: f.gen + 1}
 	if d.Extensions == nil {
-		// A new definition names the extensions of Automan's own.
-		f.exts = operator.ExtensionNames(operator.KindOperator)
+		// A new definition names the extensions of Automan's operator.
+		if op, ok := a.opt.Pilot.Definitions().Get(""); ok {
+			f.exts = op.Extensions
+		}
 	}
 	if d.Steps > 0 {
 		f.steps = strconv.Itoa(d.Steps)
@@ -293,7 +282,7 @@ func (f *defForm) skillList() []string {
 // definition reads the form into a definition. A limit left empty is 0,
 // which keeps the person's own.
 func (f *defForm) definition() (operator.Definition, error) {
-	d := operator.Definition{Name: strings.TrimSpace(f.name), Description: f.desc, Kind: operator.KindOperator,
+	d := operator.Definition{Name: strings.TrimSpace(f.name), Description: f.desc,
 		Tools: idList(f.tools), Model: f.model, Body: f.body, Skills: f.skillList(), Extensions: f.exts}
 	for _, l := range []struct {
 		label, text string
@@ -348,10 +337,6 @@ func (a *app) defFormSheet(c *mg.Context, store *operator.Definitions) {
 		mg.Scroll(c).Width(600).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
 			field(c, locales.SettingsName(), func() {
 				mg.TextInput(key("name"), &f.name).Label(locales.SettingsName()).Font("monospace").AutoFocus()
-			})
-			field(c, locales.SettingsDefsKind(), func() {
-				kind := locales.SettingsDefsKindOperator()
-				mg.Select(key("kind"), &kind, []string{kind}).Label(locales.SettingsDefsKind()).MaxWidth(240)
 			})
 			field(c, locales.SettingsDescription(), func() {
 				mg.TextInput(key("desc"), &f.desc).Label(locales.SettingsDescription())

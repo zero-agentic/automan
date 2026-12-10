@@ -198,17 +198,6 @@ func TestJobSpecResolve(t *testing.T) {
 			t.Errorf("%+v, %v", res, err)
 		}
 	})
-	t.Run("a planned job is no source", func(t *testing.T) {
-		j := Job{ID: "j00000000000000aa", Spec: JobSpec{Dist: DistPlan, Instructions: instr("Look up dinner")}, State: JobDone,
-			Subs: []SubTask{{Row: 1, Attempt: 1, State: SubDone, Order: &Order{Task: "Search"}}}}
-		r.jmu.Lock()
-		r.jobs[j.ID] = newJobRun(r, j)
-		r.jmu.Unlock()
-		s := JobSpec{Dist: DistRows, Instructions: instr("Search"), Source: Source{Kind: SourceJob, Job: j.ID}, Target: Target{Phones: []string{"a"}}}
-		if _, err := r.Resolve(s); !errors.Is(err, ErrSource) {
-			t.Errorf("error %v", err)
-		}
-	})
 }
 
 func TestRowName(t *testing.T) {

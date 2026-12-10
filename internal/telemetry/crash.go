@@ -66,8 +66,11 @@ type crashHeader struct {
 
 // CrashOptions configure CaptureCrashes.
 type CrashOptions struct {
-	// Dir is Automan's data folder; crash files go in Dir/crashes.
-	Dir     string
+	// Dir is Automan's home; crash files go in Dir/crashes.
+	Dir string
+	// LogDir holds the processes' logs, which a fatal error's message may
+	// be read from.
+	LogDir  string
 	Process string // "app" or "daemon"
 	Version string
 	Log     *slog.Logger
@@ -76,11 +79,12 @@ type CrashOptions struct {
 
 // Crashes is this process's crash capture, with what earlier runs left.
 type Crashes struct {
-	dir  string
-	log  *slog.Logger
-	mu   sync.Mutex // guards file and path, which Stop clears
-	file *os.File
-	path string
+	dir    string
+	logDir string
+	log    *slog.Logger
+	mu     sync.Mutex // guards file and path, which Stop clears
+	file   *os.File
+	path   string
 
 	found   []CrashReport // reports made from earlier runs at this start
 	unclean []string      // processes of earlier runs that ended without quitting
@@ -105,7 +109,7 @@ func CaptureCrashes(opt CrashOptions) *Crashes {
 	if opt.Process == "" {
 		opt.Process = "app"
 	}
-	c := &Crashes{dir: filepath.Join(opt.Dir, "crashes"), log: opt.Log}
+	c := &Crashes{dir: filepath.Join(opt.Dir, "crashes"), logDir: opt.LogDir, log: opt.Log}
 	if opt.Dir == "" {
 		return c
 	}
@@ -288,7 +292,7 @@ func (c *Crashes) scanRun(path, id string) {
 	if strings.HasPrefix(r.Reason, "goroutine ") {
 		// A fatal error, whose message the runtime printed before the
 		// copy to the crash file began.
-		r.Reason = fatalReason(r.Stack, filepath.Join(filepath.Dir(c.dir), h.Process+".log"), crashed)
+		r.Reason = fatalReason(r.Stack, filepath.Join(c.logDir, h.Process+".log"), crashed)
 	}
 	out, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {

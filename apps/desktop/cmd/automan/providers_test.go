@@ -8,6 +8,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // pairingProvider lists the phones it paired.
@@ -60,9 +61,9 @@ func TestDeviceFilterKeepsPairing(t *testing.T) {
 	saved := providerFactories
 	t.Cleanup(func() { providerFactories = saved })
 	providerFactories = providerFactories[:0:0]
-	providerFactories = append(providerFactories, func(*slog.Logger) (driver.Provider, error) { return under, nil })
+	providerFactories = append(providerFactories, func(home.Home, *slog.Logger) (driver.Provider, error) { return under, nil })
 
-	ps := realProviders(slog.New(slog.DiscardHandler))
+	ps := realProviders(home.At(t.TempDir()), slog.New(slog.DiscardHandler))
 	if len(ps) != 1 {
 		t.Fatalf("%d providers", len(ps))
 	}
@@ -122,10 +123,10 @@ func TestDeviceFilterMayUse(t *testing.T) {
 	t.Setenv("AUTOMAN_DEVICES", "usb-phone")
 	saved := providerFactories
 	t.Cleanup(func() { providerFactories = saved })
-	providerFactories = []func(*slog.Logger) (driver.Provider, error){
-		func(*slog.Logger) (driver.Provider, error) { return &pairingProvider{}, nil },
+	providerFactories = []func(home.Home, *slog.Logger) (driver.Provider, error){
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return &pairingProvider{}, nil },
 	}
-	ps := realProviders(slog.New(slog.DiscardHandler))
+	ps := realProviders(home.At(t.TempDir()), slog.New(slog.DiscardHandler))
 	u, ok := ps[0].(interface{ MayUse(id string) bool })
 	if !ok {
 		t.Fatalf("%T does not say which phones Automan may use", ps[0])
@@ -166,11 +167,11 @@ func TestDeviceFilterKeepsServerRestart(t *testing.T) {
 	saved := providerFactories
 	t.Cleanup(func() { providerFactories = saved })
 	under := &restartingProvider{}
-	providerFactories = []func(*slog.Logger) (driver.Provider, error){
-		func(*slog.Logger) (driver.Provider, error) { return under, nil },
-		func(*slog.Logger) (driver.Provider, error) { return &pairingProvider{}, nil },
+	providerFactories = []func(home.Home, *slog.Logger) (driver.Provider, error){
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return under, nil },
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return &pairingProvider{}, nil },
 	}
-	ps := realProviders(slog.New(slog.DiscardHandler))
+	ps := realProviders(home.At(t.TempDir()), slog.New(slog.DiscardHandler))
 	ctx := context.Background()
 	r, ok := ps[0].(driver.ServerRestarter)
 	if !ok {
@@ -195,10 +196,10 @@ func TestDeviceFilterKeepsServerRestartFor(t *testing.T) {
 	saved := providerFactories
 	t.Cleanup(func() { providerFactories = saved })
 	under := &restartingProvider{}
-	providerFactories = []func(*slog.Logger) (driver.Provider, error){
-		func(*slog.Logger) (driver.Provider, error) { return under, nil },
+	providerFactories = []func(home.Home, *slog.Logger) (driver.Provider, error){
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return under, nil },
 	}
-	g, err := gateway.New(gateway.Options{Providers: realProviders(slog.New(slog.DiscardHandler)), DataDir: t.TempDir(), NoScreenshots: true})
+	g, err := gateway.New(gateway.Options{Providers: realProviders(home.At(t.TempDir()), slog.New(slog.DiscardHandler)), DataDir: t.TempDir(), NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -224,11 +225,11 @@ func TestDeviceFilterReachesProvider(t *testing.T) {
 	t.Setenv("AUTOMAN_DEVICES", "usb-phone")
 	saved := providerFactories
 	t.Cleanup(func() { providerFactories = saved })
-	providerFactories = []func(*slog.Logger) (driver.Provider, error){
-		func(*slog.Logger) (driver.Provider, error) { return a, nil },
-		func(*slog.Logger) (driver.Provider, error) { return b, nil },
+	providerFactories = []func(home.Home, *slog.Logger) (driver.Provider, error){
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return a, nil },
+		func(home.Home, *slog.Logger) (driver.Provider, error) { return b, nil },
 	}
-	ps := realProviders(slog.New(slog.DiscardHandler))
+	ps := realProviders(home.At(t.TempDir()), slog.New(slog.DiscardHandler))
 	if len(ps) != 2 || a.allowed == nil || b.allowed == nil {
 		t.Fatalf("%d providers, limited: %v %v", len(ps), a.allowed != nil, b.allowed != nil)
 	}

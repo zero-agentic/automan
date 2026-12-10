@@ -86,10 +86,16 @@ type Options struct {
 	Hidden bool
 	// Providers keeps Settings › Providers; nil keeps them in memory.
 	Providers *models.Store
-	// Secrets keeps the phones' PINs for unlocking from this computer; nil
-	// is the system keychain (secret.System). The client only saves and
-	// removes them: the gateway reads one, after Touch ID, to unlock.
-	Secrets secret.Store
+	// PINs keeps the phones' PINs for unlocking from this computer, and
+	// Auth the model services' API keys; nil keeps them in memory. The
+	// client only saves and removes them: the gateway reads a PIN to
+	// unlock, and Ask Automan a key to run.
+	PINs, Auth secret.Store
+	// OldHome lists the folders of Automan's layout before ~/.automan that
+	// are still there, for a notice until the person dismisses it, which
+	// OldHomeTold notes.
+	OldHome     []string
+	OldHomeTold func()
 	// AgentToken is the token agents present, which Settings › Agents shows
 	// for remote agents as their bearer token; empty leaves it out.
 	AgentToken string
@@ -147,19 +153,18 @@ type Options struct {
 }
 
 // Pilot runs Automan's own agent, one task a phone at a time and the
-// desk's conversations, as operator.Runner does. A conversation is one task, by its id
-// (operator.Status.ID), with every time it was continued. The client calls it
-// on the main thread: each call returns at once.
+// conversations without a phone, as operator.Runner does. A conversation is
+// one task, by its id (operator.Status.ID), with every time it was
+// continued. The client calls it on the main thread: each call returns at
+// once.
 type Pilot interface {
-	// Start starts a conversation on a phone: its id, or why it did not
-	// start.
+	// Start starts a conversation, on a phone when its agent has one: its
+	// id, or why it did not start. Stop stops one that runs.
 	Start(cfg operator.Config, req operator.Request) (string, error)
-	Stop(device string)
+	Stop(id string)
 	StopAll()
-	// Desks are the desk's conversations, which have no phone, newest
-	// first; StopDesk stops one that runs.
+	// Desks are the conversations without a phone, newest first.
 	Desks() []operator.Status
-	StopDesk(id string)
 	// Active is the conversation that runs on a phone; Latest is the id of
 	// the phone's newest one. Conversation is one the runner holds; Open
 	// reads one that it does not from its transcript, off the main thread,
@@ -223,18 +228,13 @@ type Pilot interface {
 	// Resume, Stop, RetryRows and Delete act on one; ResumeJob and RetryRows
 	// block while they ask the person to authorize the job again
 	// (Job.NeedsGrant), so the client calls them off the main thread.
-	// SteerJob tells the orchestrator of a job with a goal something;
-	// ConfirmJob starts a batch it proposed (StopJob takes it back) and blocks
+	// ConfirmJob starts a proposed batch (StopJob takes it back) and blocks
 	// as ResumeJob does.
 	Jobs() []operator.Job
 	Job(id string) (operator.Job, bool)
 	PauseJob(id string) error
 	ResumeJob(id string) error
 	StopJob(id string)
-	SteerJob(id, text string) (hrt.Message, error)
-	// TakeReturnedJob takes the person's messages the orchestrator gave
-	// back as it stopped.
-	TakeReturnedJob(id string) ([]hrt.Message, error)
 	ConfirmJob(id string) error
 	RetryRows(id string, rows []int) error
 	DeleteJob(id string) error
@@ -262,7 +262,6 @@ type Pilot interface {
 	AnswerHeld(id string, row int, allow bool) error
 	WriteBack(id string, fields []string, replace bool) (dataset.Written, error)
 	UndoWriteBack(ds string) error
-	EditProposal(id string, p operator.Proposal) error
 	Queued(device string) int
 	// TargetOf is the phones a task goes to: those selected, else the
 	// group the wall shows, else the idle phones.
@@ -463,6 +462,9 @@ type app struct {
 	ctx context.Context
 	end context.CancelFunc
 
+	// oldHomeTold: the person dismissed the old home's notice.
+	oldHomeTold bool
+
 	main   *mygo.Window
 	panel  *mygo.Window
 	flyout *mygo.Window
@@ -646,6 +648,12 @@ func Run(api gateway.API, opt Options) error {
 }
 
 func newApp(api gateway.API, opt Options) *app {
+	if opt.PINs == nil {
+		opt.PINs = &secret.Memory{}
+	}
+	if opt.Auth == nil {
+		opt.Auth = &secret.Memory{}
+	}
 	ctx, end := context.WithCancel(context.Background())
 	a := &app{
 		api: api, opt: opt, ctx: ctx, end: end,
@@ -1226,7 +1234,9 @@ func (a *app) stop(id string) {
 	a.call(id, locales.CallStop(), func() error {
 		err := a.api.Stop(id)
 		if a.opt.Pilot != nil {
-			a.opt.Pilot.Stop(id)
+			if st, ok := a.opt.Pilot.Active(id); ok {
+				a.opt.Pilot.Stop(st.ID)
+			}
 		}
 		return err
 	})

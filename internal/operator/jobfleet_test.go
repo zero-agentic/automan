@@ -123,8 +123,8 @@ func TestAnAskGoesAheadOfTheJobsRows(t *testing.T) {
 	}
 }
 
-// A restart interrupts what ran, queues what waited for a phone, skips the
-// tasks a planner's orchestrator had queued, and ends a hold whose time is up.
+// A restart interrupts what ran, queues what waited for a phone, and ends a
+// hold whose time is up.
 func TestRestartMapsTheRows(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
@@ -137,13 +137,8 @@ func TestRestartMapsTheRows(t *testing.T) {
 		{ID: "t4", Row: 4, Attempt: 1, State: SubHeld, Held: &Held{Rule: "x", Until: now.Add(time.Hour)}},
 		{ID: "t5", Row: 5, Attempt: 1, State: SubQueued},
 	}
-	plan := Job{ID: "j0000000000000002", Spec: planSpec("Look", "pixel"), Config: Config{Model: "m"}.Normalize(), State: JobRunning, Created: now, Started: now,
-		Orch: &Orchestrator{}, Proposal: &Proposal{Tasks: []ProposedTask{{Phones: []string{"pixel"}, Instruction: "Look"}}, Confirmed: true},
-		Subs: []SubTask{{ID: "t6", Row: 1, Attempt: 1, State: SubQueued, Device: "pixel"}, {ID: "t7", Row: 2, Attempt: 1, State: SubWaiting, Device: "pixel"}}}
-	for _, x := range []Job{j, plan} {
-		if err := (jobStore{dir}).save(x, true); err != nil {
-			t.Fatal(err)
-		}
+	if err := (jobStore{dir}).save(j, true); err != nil {
+		t.Fatal(err)
 	}
 	r := New(Options{JobsDir: dir})
 	defer r.Close()
@@ -159,12 +154,6 @@ func TestRestartMapsTheRows(t *testing.T) {
 	}
 	if s := got.Subs[0]; s.Cause != CauseSystem || s.End != "interrupted" {
 		t.Errorf("the row that ran: %+v", s)
-	}
-	got, _ = r.Job(plan.ID)
-	for _, s := range got.Subs {
-		if got.State != JobInterrupted || s.State != SubSkipped || s.Summary != skipClosed {
-			t.Errorf("%s: a planned task %+v", got.State, s)
-		}
 	}
 }
 
@@ -471,91 +460,6 @@ func TestHeldRowRunsOutOfTime(t *testing.T) {
 	if j := rig.settled(id); j.State != JobFailed || j.Subs[0].State != SubUnattended || len(j.Subs) != 1 {
 		t.Errorf("%s: %+v", j.State, j.Subs)
 	}
-}
-
-// A planner proposes what each phone does; the person may change the plan,
-// and confirms it; the orchestrator then reads it and works on its phones
-// only, a busy one taking its task once it is free.
-func TestPlannedJob(t *testing.T) {
-	g := newGoalRig(t, 3)
-	bad := proposes([]string{"p9"}, "Look")
-	good := calls(tool("p", proposeName, map[string]any{"note": "p3 stays idle",
-		"tasks": []any{map[string]any{"phones": []any{"p1", "p2"}, "instruction": "Search for pizza"}}}))
-	g.planner = []turn{bad, good}
-	g.play(g.block())
-	id := g.plan(anthropic, planSpec("Look up dinner", "p1", "p2", "p3"))
-	j := g.settled(id)
-	want := Proposal{Tasks: []ProposedTask{{Phones: []string{"p1", "p2"}, Instruction: "Search for pizza"}}, Note: "p3 stays idle"}
-	if j.State != JobProposed || j.Proposal == nil || !reflect.DeepEqual(*j.Proposal, want) || g.orchOf(id) != nil {
-		t.Fatalf("%s: %+v", j.State, j.Proposal)
-	}
-	g.mu.Lock()
-	told := lastText(g.plans[1].body)
-	g.mu.Unlock()
-	if !strings.Contains(told, "Give 1 to") {
-		t.Errorf("the planner was told %q", told)
-	}
-
-	many := make([]ProposedTask, maxPlanTasks+1)
-	for i := range many {
-		many[i] = ProposedTask{Phones: []string{"p1"}, Instruction: "x"}
-	}
-	for _, c := range []struct {
-		name string
-		id   string
-		p    Proposal
-		want error
-	}{
-		{"no job", "j0000000000000000", want, ErrNoJob},
-		{"no task", id, Proposal{}, ErrProposal},
-		{"no words", id, Proposal{Tasks: []ProposedTask{{Phones: []string{"p1"}, Instruction: " "}}}, ErrProposal},
-		{"no phone", id, Proposal{Tasks: []ProposedTask{{Instruction: "x"}}}, ErrProposal},
-		{"a phone of no plan", id, Proposal{Tasks: []ProposedTask{{Phones: []string{"p9"}, Instruction: "x"}}}, ErrProposal},
-		{"too many tasks", id, Proposal{Tasks: many}, ErrProposal},
-	} {
-		if err := g.r.EditProposal(c.id, c.p); !errors.Is(err, c.want) {
-			t.Errorf("%s: %v", c.name, err)
-		}
-	}
-	edited := Proposal{Tasks: []ProposedTask{{Phones: []string{"p2", "p3", "p2"}, Instruction: " Search for sushi "}}}
-	if err := g.r.EditProposal(id, edited); err != nil {
-		t.Fatal(err)
-	}
-
-	hold := make(chan struct{})
-	g.model.setHold(hold)
-	if _, err := g.r.Start(anthropic, Request{Device: "p3", Task: "Search for mine"}); err != nil {
-		t.Fatal(err)
-	}
-	if err := g.r.ConfirmJob(id); err != nil {
-		t.Fatal(err)
-	}
-	j, _ = g.r.Job(id)
-	if j.State != JobRunning || !j.Proposal.Confirmed || !slices.Equal(j.Proposal.Tasks[0].Phones, []string{"p2", "p3"}) {
-		t.Fatalf("%s: %+v", j.State, j.Proposal)
-	}
-	if err := g.r.EditProposal(id, edited); !errors.Is(err, ErrJobState) {
-		t.Errorf("editing a plan that runs: %v", err)
-	}
-	eventually(t, "the orchestrator asks", func() bool { return len(g.orchRequests()) == 1 })
-	if first := firstText(g.orchRequests()[0].body); !strings.Contains(first, "<plan>\n1. On p2, p3: Search for sushi\n</plan>") {
-		t.Errorf("the orchestrator read %q", first)
-	}
-	o := g.orchOf(id)
-	if res, _ := o.subagent(t.Context(), subagentArgs("single", task("p1", "x"))); !res.IsError || !strings.Contains(res.Text(), "not a phone of the plan") {
-		t.Errorf("a phone of the job outside the plan: %q", res.Text())
-	}
-	res, _ := o.subagent(t.Context(), subagentArgs("single", task("p3", "Search for sushi")))
-	ids := idsIn(res.Text())
-	if res.IsError || len(ids) != 1 || !strings.Contains(res.Text(), "waits for the phone") {
-		t.Fatalf("a busy phone: %q", res.Text())
-	}
-	if s := g.sub(id, ids[0]); s.State != SubWaiting {
-		t.Errorf("the task is %s", s.State)
-	}
-	g.model.setHold(nil)
-	close(hold)
-	eventually(t, "the task runs once the phone is free", g.subIs(id, ids[0], SubDone))
 }
 
 // firstText is the text of a request's first message.

@@ -253,14 +253,13 @@ func writeFiles(t *testing.T, dir, tag string) string {
 }
 
 func TestStage(t *testing.T) {
-	home := t.TempDir()
-	t.Setenv("AUTOMAN_HOME", home)
+	base := useCache(t)
 	src := writeFiles(t, filepath.Join(t.TempDir(), "app"), "one")
 	got, err := stage(src)
 	if err != nil {
 		t.Fatal(err)
 	}
-	base := filepath.Join(home, "cache", "adb")
+
 	if filepath.Dir(filepath.Dir(got)) != base || filepath.Base(got) != filepath.Base(src) {
 		t.Fatalf("staged at %s, want a folder of %s", got, base)
 	}
@@ -336,7 +335,7 @@ func fakeADB(t *testing.T, dir string) string {
 }
 
 func TestCheck(t *testing.T) {
-	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	useCache(t)
 	t.Setenv("AUTOMAN_FAKE_ADB", "1")
 	ctx := context.Background()
 	adb := fakeADB(t, filepath.Join(t.TempDir(), "Helpers"))
@@ -346,7 +345,7 @@ func TestCheck(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Version != "37.0.0p1-automan" || !strings.HasPrefix(got.Path, filepath.Join(os.Getenv("AUTOMAN_HOME"), "cache", "adb")) {
+	if got.Version != "37.0.0p1-automan" || !strings.HasPrefix(got.Path, CacheDir) {
 		t.Errorf("Automan's: %+v", got)
 	}
 
@@ -382,7 +381,7 @@ func TestStartServer(t *testing.T) {
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))
-	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	useCache(t)
 	t.Setenv("AUTOMAN_FAKE_ADB", "1")
 	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0-fake")
 	adb := fakeADB(t, t.TempDir())
@@ -532,4 +531,12 @@ func testToolsWindows(t *testing.T) {
 	if got := toolList(e.tools()); got != want {
 		t.Errorf("Windows:\n%s\nwant\n%s", got, want)
 	}
+}
+
+// useCache gives Automan's own adb a cache folder of the test's.
+func useCache(t *testing.T) string {
+	old := CacheDir
+	CacheDir = filepath.Join(t.TempDir(), "adb")
+	t.Cleanup(func() { CacheDir = old })
+	return CacheDir
 }

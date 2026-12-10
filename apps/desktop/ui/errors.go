@@ -11,7 +11,6 @@ import (
 	"github.com/zero-agentic/automan/internal/history"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Why a dataset, a task, a template, a schedule or a group was refused, in
@@ -63,7 +62,6 @@ func label(f func() string) func(*app, error) string { return func(*app, error) 
 func silent(*app, error) string { return "" }
 
 var errorTable = []errEntry{
-	sentinel(secret.ErrCancelled, placeStart, silent),
 	sentinel(context.Canceled, placeStart, silent),
 	sentinel(operator.ErrNoModel, placeStart, silent),
 	sentinel(operator.ErrTooLong, placeStart, label(locales.ComposerErrTooLong)),
@@ -144,9 +142,7 @@ var errorTable = []errEntry{
 	sentinel(operator.ErrNoJob, placeStart, label(locales.JobsErrGone)),
 	sentinel(operator.ErrJobState, placeStart, label(locales.JobsErrState)),
 	sentinel(operator.ErrRowState, placeStart, label(locales.JobsErrRows)),
-	sentinel(operator.ErrNoTranscript, placeStart, label(locales.JobsErrNoTranscript)),
 	sentinel(operator.ErrNotInJob, placeStart, label(locales.JobsErrNotInJob)),
-	sentinel(operator.ErrProposal, placeStart, label(locales.JobsErrProposal)),
 	typed(placeStart, func(_ *app, e *operator.ColumnTakenError) string {
 		return locales.JobsErrColumnTaken(joinList(e.Columns))
 	}),

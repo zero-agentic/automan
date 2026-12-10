@@ -273,3 +273,10 @@ func needsApproval(t *testing.T, h *harness) (gateway.NeedView, bool) {
 func placeOrder(t *testing.T, id, last string) call {
 	return tool(id, "phone_tap", map[string]any{"ref": refOf(t, last, "Place order · $12.80")})
 }
+
+// stopPhone stops the conversation that runs on device.
+func stopPhone(r *Runner, device string) {
+	if st, ok := r.Active(device); ok {
+		r.Stop(st.ID)
+	}
+}

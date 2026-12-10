@@ -12,7 +12,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// The logs diagnostics end with, in the data folder, and how much of each.
+// The logs diagnostics end with, in LogDir, and how much of each.
 var diagnosticLogs = []string{"automan.log", "daemon.log"}
 
 const (
@@ -73,9 +73,9 @@ func (c *Client) Diagnostics(phones []driver.Info, extra ...string) Diagnostics 
 		red.Phone(p.ID, p.Name, p.Model)
 	}
 	var d Diagnostics
-	if c != nil && c.opt.Dir != "" {
+	if c != nil && c.opt.LogDir != "" {
 		for _, name := range diagnosticLogs {
-			tail, err := readTail(filepath.Join(c.opt.Dir, name), logTailBytes, logTailLines)
+			tail, err := readTail(filepath.Join(c.opt.LogDir, name), logTailBytes, logTailLines)
 			if err != nil || strings.TrimSpace(tail) == "" {
 				continue
 			}

@@ -651,7 +651,9 @@ func (c *Core) endedLocked(run int) {
 func (c *Core) Stop() {
 	if d, ok := c.device(); ok {
 		_ = c.G.Stop(d.Info.ID)
-		c.pilot.Stop(d.Info.ID)
+		if st, ok := c.pilot.Active(d.Info.ID); ok {
+			c.pilot.Stop(st.ID)
+		}
 	} else {
 		_ = c.G.StopAll()
 		c.pilot.StopAll()

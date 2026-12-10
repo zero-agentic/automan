@@ -22,8 +22,8 @@ import (
 // Send task is the one way to give phones a task (docs/notes/fleet-tasks.md,
 // D2): the composer under the phone wall, and Expand's full page with the
 // same state. Its phones are the wall's selection, else the group the wall
-// shows, else the idle phones. How to split it: Every phone, By data (free
-// phones pull rows) or Planner. Data is pasted, a file, a dataset or an
+// shows, else the idle phones. How to split it: Every phone or By data (free
+// phones pull rows). Data is pasted, a file, a dataset or an
 // ended task's result. A task for one phone, split Every phone, with no
 // outputs and no trial is an ordinary chat task on that phone.
 
@@ -43,7 +43,7 @@ const (
 )
 
 // The splits, in their order.
-var sendDists = []operator.Dist{operator.DistEach, operator.DistRows, operator.DistPlan}
+var sendDists = []operator.Dist{operator.DistEach, operator.DistRows}
 
 // The assigns, in their order.
 var sendAssigns = []operator.Assign{operator.AssignQueue, operator.AssignColumn, operator.AssignRoundRobin}
@@ -433,7 +433,7 @@ func (a *app) endedJobs() []operator.Job {
 	a.readJobs()
 	var out []operator.Job
 	for _, j := range a.jobs.list {
-		if !j.State.Live() && j.State != operator.JobProposed && j.Spec.Dist != operator.DistPlan && len(j.Subs) > 0 {
+		if !j.State.Live() && j.State != operator.JobProposed && len(j.Subs) > 0 {
 			out = append(out, j)
 		}
 		if len(out) == maxEnded {
@@ -676,8 +676,6 @@ func distLabel(d operator.Dist) string {
 	switch d {
 	case operator.DistRows:
 		return locales.SendByData()
-	case operator.DistPlan:
-		return locales.SendPlanner()
 	}
 	return locales.SendEveryPhone()
 }
@@ -732,7 +730,7 @@ func (a *app) sendPage(c *mg.Context) {
 			})
 			sendCard(c, "split", locales.SendSplit(), nil, func() {
 				i := slices.Index(sendDists, nonDist(f.dist))
-				if segmented(c.Key("send-dist"), &i, locales.SendEveryPhone(), locales.SendByData(), locales.SendPlanner()).Label(locales.SendSplit()).AlignSelf(mg.Start).Changed() {
+				if segmented(c.Key("send-dist"), &i, locales.SendEveryPhone(), locales.SendByData()).Label(locales.SendSplit()).AlignSelf(mg.Start).Changed() {
 					a.setDist(sendDists[i])
 				}
 			})

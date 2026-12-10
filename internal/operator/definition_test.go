@@ -35,7 +35,7 @@ func operator(t *testing.T) Definition {
 func defText(head, body string) string { return "---\n" + head + "---\n" + body + "\n" }
 
 // opExts are the extensions of an operator's definition.
-var opExts = ExtensionNames(KindOperator)
+var opExts = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish}
 
 func writeFile(t *testing.T, dir, name, text string) {
 	t.Helper()
@@ -60,8 +60,7 @@ func TestParseDefinitionRefuses(t *testing.T) {
 		{"a doubled hyphen", "my--agent.md", "name: my--agent\ndescription: d\n", "", "none doubled"},
 		{"a name that is not the file's", "other.md", ok, "", "not the file's name"},
 		{"a built-in's name", "operator.md", "name: operator\ndescription: d\n", "", "built in"},
-		{"the orchestrator", "mine.md", ok + "kind: orchestrator\n", "", "Automan's own"},
-		{"another kind", "mine.md", ok + "kind: pirate\n", "", "only operator"},
+		{"a kind", "mine.md", ok + "kind: operator\n", "", `unknown field "kind"`},
 		{"no description", "mine.md", "name: mine\n", "", "no description"},
 		{"a long description", "mine.md", "name: mine\ndescription: " + strings.Repeat("x", 301) + "\n", "", "300 at most"},
 		{"no prompt", "mine.md", ok, " ", "no prompt"},
@@ -98,7 +97,7 @@ skills: []
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Definition{Name: "quick-look", Description: "Looks and reports.", Kind: KindOperator,
+	want := Definition{Name: "quick-look", Description: "Looks and reports.",
 		Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 12, Minutes: 5, Cost: 0.5,
 		Extensions: []string{"phone", "finish"}, Skills: []string{}, Body: "Look.", Path: "/data/agents/quick-look.md"}
 	if !reflect.DeepEqual(got, want) {
@@ -138,7 +137,7 @@ func TestDefinitionsList(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name)
 	}
-	if strings.Join(names, " ") != "operator orchestrator desk apple zebra" || !defs[0].Builtin || !defs[2].Builtin || defs[3].Builtin || defs[3].Path != filepath.Join(dir, "apple.md") {
+	if strings.Join(names, " ") != "operator desk apple zebra" || !defs[0].Builtin || !defs[1].Builtin || defs[2].Builtin || defs[2].Path != filepath.Join(dir, "apple.md") {
 		t.Errorf("definitions %v: %+v", names, defs)
 	}
 	got := map[string]string{}
@@ -152,7 +151,7 @@ func TestDefinitionsList(t *testing.T) {
 	// No folder, or none yet: the built-ins, and nothing to report.
 	for _, d := range []string{"", filepath.Join(dir, "none")} {
 		defs, problems := OpenDefinitions(d).List()
-		if len(defs) != 3 || defs[0].Name != operatorName || defs[1].Name != orchestratorName || defs[2].Name != deskName || len(problems) != 0 {
+		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != deskName || len(problems) != 0 {
 			t.Errorf("%q: %v, %v", d, defs, problems)
 		}
 	}
@@ -174,7 +173,7 @@ func TestDefinitionsWriteAndDelete(t *testing.T) {
 		t.Errorf("the folder holds %d files, want the one", len(es))
 	}
 	got, ok := d.Get("quick-look")
-	def.Kind, def.Path = KindOperator, file
+	def.Path = file
 	if !ok || !reflect.DeepEqual(got, def) {
 		t.Errorf("read back %+v, wrote %+v", got, def)
 	}
@@ -211,7 +210,6 @@ func TestDefinitionsRefusals(t *testing.T) {
 		{"a built-in's name", func(d *Definition) { d.Name = "operator" }, "built in"},
 		{"a built-in's name marked as one", func(d *Definition) { d.Name, d.Builtin = "operator", true }, "built in"},
 		{"a tool never granted", func(d *Definition) { d.Tools = []string{"phone_release"} }, "never gives"},
-		{"the orchestrator", func(d *Definition) { d.Kind = "orchestrator" }, "Automan's own"},
 		{"a name that leaves the folder", func(d *Definition) { d.Name = "../mine" }, "name"},
 	} {
 		def := ok
@@ -457,11 +455,6 @@ func TestDefinitionTools(t *testing.T) {
 		if got[len(got)-1] != finishName || slices.Index(got, finishName) != len(got)-1 {
 			t.Errorf("%s: finish is not last, once: %v", c.name, got)
 		}
-		for _, n := range orchestratorNames {
-			if slices.Contains(got, n) {
-				t.Errorf("%s: the orchestrator's %s in %v", c.name, n, got)
-			}
-		}
 		for _, n := range c.has {
 			if !slices.Contains(got, n) {
 				t.Errorf("%s: no %s in %v", c.name, n, got)
@@ -549,8 +542,7 @@ func TestATaskNamingAnUnrunnableDefinitionFails(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "broken.md", defText("name: broken\ndescription: d\nrules: off\n", "Be brief."))
 	h := newHarnessWith(t, func(o *Options) { o.Definitions = OpenDefinitions(dir) })
-	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`,
-		orchestratorName: "does no task on a phone"} {
+	for agent, want := range map[string]string{"gone": `no agent named "gone"`, "broken": `unknown field "rules"`} {
 		st := h.run(t, Config{Provider: providers.Anthropic, Agent: agent}, "Look at the screen")
 		if st.End != hrt.Error || !strings.Contains(st.Summary, want) {
 			t.Errorf("%s: %v %q, want an error with %q", agent, st.End, st.Summary, want)
@@ -619,8 +611,7 @@ func TestRestoreSkipsAMissingDefinition(t *testing.T) {
 }
 
 // An operator has the tools of Automan's server and its own three: a name
-// that is neither is refused, the names of the orchestrator's tools included,
-// and what Automan never grants is refused by name, not as a removal.
+// that is neither is refused, and what Automan never grants is refused by name, not as a removal.
 func TestOperatorToolNames(t *testing.T) {
 	for _, c := range []struct{ tool, want string }{
 		{"phone_tap", ""},
@@ -633,12 +624,6 @@ func TestOperatorToolNames(t *testing.T) {
 		{"phone_connect", "never gives phone_connect"},
 		{"phone_task_run", "never gives phone_task_run"},
 		{"phones", `no tool named "phones"`},
-		{"rows", `no tool named "rows"`},
-		{"subagent", `no tool named "subagent"`},
-		{"batch", `no tool named "batch"`},
-		{"wait", `no tool named "wait"`},
-		{"steer", `no tool named "steer"`},
-		{"cancel", `no tool named "cancel"`},
 		{"-subagent", `no tool named "subagent"`},
 	} {
 		_, err := check(Definition{Name: "mine", Description: "d", Extensions: opExts, Body: "b", Tools: []string{c.tool}})
@@ -648,64 +633,6 @@ func TestOperatorToolNames(t *testing.T) {
 		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
 			t.Errorf("%s: error %v, want one with %q", c.tool, err, c.want)
 		}
-	}
-}
-
-// The built-in orchestrator has exactly its own tools, in the order a request
-// lists them, and no tool of a phone; its limits are its own.
-func TestBuiltinOrchestrator(t *testing.T) {
-	def, ok := OpenDefinitions("").Get(orchestratorName)
-	if !ok || def.Kind != KindOrchestrator || !def.Builtin {
-		t.Fatalf("%+v", def)
-	}
-	want := append(slices.Clone(orchestratorNames), skillName, finishName)
-	if got := toolNames(def.orchestratorTools()); !slices.Equal(got, want) {
-		t.Errorf("tools %v, want %v", got, want)
-	}
-	if def.Steps != 60 || def.Minutes != 30 || def.Cost != 1 {
-		t.Errorf("limits %d steps, %d minutes, US$%v", def.Steps, def.Minutes, def.Cost)
-	}
-	if cfg, _ := def.apply(Config{Provider: providers.Anthropic, MaxSteps: 100}.Normalize(), nil); cfg.MaxSteps != 60 || cfg.MaxTime != 30*time.Minute || cfg.MaxCost != 1 {
-		t.Errorf("config %+v", cfg)
-	}
-	// A pattern of phone tools picks none of them, and a removal drops one.
-	narrow := Definition{Tools: []string{"*", "-wait"}}.orchestratorTools()
-	if got := toolNames(narrow); slices.Contains(got, waitName) || !slices.Contains(got, subagentName) || slices.ContainsFunc(got, forbidden) {
-		t.Errorf("tools %v", got)
-	}
-}
-
-// An orchestrator's tools are its own: a phone's tool, one Automan never
-// grants and the operator's note are refused whatever the file says, and the
-// kind is Automan's: a person's file of it is refused.
-func TestOrchestratorToolNames(t *testing.T) {
-	for _, c := range []struct{ tool, want string }{
-		{"phones", ""},
-		{"subagent", ""},
-		{"-wait", ""},
-		{"skill", ""},
-		{"finish", ""},
-		{"*", ""},
-		{"phone_*", ""},
-		{"phone_tap", `no tool named "phone_tap"`},
-		{"phone_connect", `no tool named "phone_connect"`},
-		{"phone_task_run", `no tool named "phone_task_run"`},
-		{"-phone_tap", `no tool named "phone_tap"`},
-		{"remember", `no tool named "remember"`},
-	} {
-		_, err := check(Definition{Name: "orchestrator", Kind: KindOrchestrator, Builtin: true, Description: "d", Extensions: ExtensionNames(KindOrchestrator), Body: "b", Tools: []string{c.tool}})
-		switch {
-		case c.want == "" && err != nil:
-			t.Errorf("%s: refused: %v", c.tool, err)
-		case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
-			t.Errorf("%s: error %v, want one with %q", c.tool, err, c.want)
-		}
-	}
-	dir := t.TempDir()
-	writeFile(t, dir, "mine.md", defText("name: mine\nkind: orchestrator\ndescription: d\n", "Be brief."))
-	defs, problems := OpenDefinitions(dir).List()
-	if len(problems) != 1 || len(defs) != 3 {
-		t.Errorf("%d definitions, problems %v", len(defs), problems)
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"net/netip"
 	"net/url"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
@@ -189,7 +190,7 @@ func TestPhoneTraffic(t *testing.T) {
 	setupAt := "127.0.0.1:" + strconv.Itoa(g.trafficSetupPort())
 	if setup.Proxies[0] != "127.0.0.1:"+strconv.Itoa(g.trafficPort()) || setup.PACURL != "http://"+setupAt+"/proxy.pac" ||
 		setup.CertURL != "http://"+setupAt+"/automan-ca.crt" || !strings.HasPrefix(setup.CAName, "Automan Traffic CA ") || setup.CanRoute ||
-		setup.KeyPlace != traffic.KeyInFile || setup.CARenewed || time.Until(setup.CAExpires) < 300*24*time.Hour {
+		setup.CARenewed || time.Until(setup.CAExpires) < 300*24*time.Hour {
 		t.Fatalf("setup %+v", setup)
 	}
 	phone := phoneClient(setup.Proxies[0])
@@ -648,7 +649,7 @@ func TestTrafficRoute(t *testing.T) {
 func TestTrafficRouteRestoredAfterCrash(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	st, err := history.Open(dir)
+	st, err := history.Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -753,7 +754,7 @@ func TestTrafficRouteNeverRestoresAutoman(t *testing.T) {
 		rp.setting = automan
 		if noted != "" {
 			// An earlier route whose undoing failed: the phone was away.
-			st, err := history.Open(dir)
+			st, err := history.Open(dir, filepath.Join(dir, "recordings"))
 			if err != nil {
 				t.Fatal(err)
 			}

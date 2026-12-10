@@ -396,7 +396,7 @@ func TestTaskSummaryLines(t *testing.T) {
 // TestTaskUsage: wrong flags and arguments exit 2, before connecting.
 func TestTaskUsage(t *testing.T) {
 	saved := taskSession
-	taskSession = func(context.Context, string, *stepLog) (*sdk.ClientSession, error) {
+	taskSession = func(context.Context, bool, string, *stepLog) (*sdk.ClientSession, error) {
 		t.Fatal("connected for a usage error")
 		return nil, nil
 	}

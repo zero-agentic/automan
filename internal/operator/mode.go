@@ -204,7 +204,7 @@ func (s *stretch) modeNote() []agent.Message {
 	}
 	s.modeTold = m
 	text := modeText(m, from)
-	if s.ru.desk() {
+	if !s.ru.hasPhone() {
 		text = deskModeText(m, from)
 	}
 	return []agent.Message{{Kind: kindMode, Message: ai.UserText(text), Details: modeRecord{Mode: m}.raw()}}

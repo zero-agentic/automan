@@ -86,12 +86,12 @@ func (c *deskContext) text() string {
 	return "<context>\n" + strings.Join(lines, "\n") + "\n</context>\n"
 }
 
-// deskMessage is a message of the person's to the desk whose folder is
-// folder: its words and pictures, its files copied into the folder, and its
-// context.
+// deskMessage is a message of the person's to a conversation without a
+// phone whose folder is folder: its words and pictures, its files copied
+// into the folder (none without one), and its context.
 func (r *Runner) deskMessage(folder, text string, quotes []string, x Extra) (runtime.Message, error) {
 	x, err := x.Check()
-	if err != nil || x.Screen || x.Shared != "" {
+	if err != nil || x.Screen || x.Shared != "" || folder == "" && len(x.Files)+len(x.Pasted) > 0 {
 		return runtime.Message{}, ErrExtra
 	}
 	// Words or quotes first, so a message the runtime refuses leaves no files.

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -27,9 +28,57 @@ func forbidden(name string) bool {
 // against Config.MaxTime.
 var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": true}
 
+// freeTool reports whether a tool is one of Automan's own that are no
+// steps: remember, skill and finish.
+func freeTool(name string) bool {
+	return name == rememberName || name == skillName || name == finishName
+}
+
+// phoneTool reports whether a tool is the phone's: one of the MCP server's.
+func phoneTool(name string) bool { return slices.Contains(mcp.ToolNames(), name) }
+
 // finishText is the answer to a finish call: the outcome it gave ends the
 // task unless something follows it.
 const finishText = "settled\nThe task ends with this outcome."
+
+// fail is a tool's error result, in the form the operators' tools use.
+func fail(code, message string) agent.AgentToolResult {
+	return answerOf("error: " + code + "\n" + message)
+}
+
+// answerOf is a result of text, an error when the text says so.
+func answerOf(text string) agent.AgentToolResult {
+	r := agent.TextResult(text)
+	r.IsError = strings.HasPrefix(text, "error: ")
+	return r
+}
+
+func argString(m map[string]any, key string) string {
+	s, _ := m[key].(string)
+	return strings.TrimSpace(s)
+}
+
+func argStrings(m map[string]any, key string) []string {
+	var out []string
+	list, _ := m[key].([]any)
+	for _, v := range list {
+		if s, _ := v.(string); strings.TrimSpace(s) != "" {
+			out = append(out, strings.TrimSpace(s))
+		}
+	}
+	return out
+}
+
+// argInt is a number argument, def when it is not there.
+func argInt(m map[string]any, key string, def int) int {
+	switch n := m[key].(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	}
+	return def
+}
 
 // finished is what the model's finish call said: how the task ended.
 type finished struct {

@@ -74,7 +74,7 @@ Each counter counts within the report's period. `<platform>` is `android`, `ios`
 | `needs.approval.rule.<rule>` | approvals by the rule that asked, for Automan's built-in rules (`payments`, `messages`, `commits`, `installs_and_links`, `calls`, `settings_changes`, `phone_settings`, …); the person's own rules count as `custom` |
 | `needs.<kind>.<answer>` | how the person answered: `allow_once`, `allow_task`, `allow_always`, `deny`, `take_over`, or `error` |
 | `needs.<kind>.unanswered` | needs that went away without an answer (timed out, or the agent left) |
-| `unlock.<result>` | unlocking a phone from the computer: `ok`, `wrong_pin`, `no_pin`, `cancelled`, `no_keychain`, `unavailable`, `locked`, `offline`, `not_found`, `timeout`, `unsupported`, `failed` |
+| `unlock.<result>` | unlocking a phone from the computer: `ok`, `wrong_pin`, `no_pin`, `unavailable`, `locked`, `offline`, `not_found`, `timeout`, `unsupported`, `failed` |
 | `person.take_over`, `.hand_back`, `.stop`, `.stop_all` | the person taking a phone over, handing it back, stopping a task, and Stop all |
 | `pairing.qr.started`, `.paired`, `.cancelled`; `pairing.code.paired` | pairing a phone over Wi-Fi, by QR code or with a code; a failure counts as `pairing.qr.<error>` or `pairing.code.<error>` |
 | `companion.installed`, `companion.install.<error>` | installing the Android companion app |
@@ -89,7 +89,7 @@ A phone counts once a period in each bucket. To tell phones apart, Automan keeps
 
 ## Crash reports
 
-Each Automan process that runs the gateway (the app, or `automan daemon`) asks the Go runtime to copy any crash (an unrecovered panic or a fatal error) to a file of its own in the data folder (`runtime/debug.SetCrashOutput`). A clean exit removes the file. At the next start Automan finds the files of processes that are gone; those with a crash in them become crash reports, which go out at once while the setting is on, and the others count as `exits.unclean.*`. A report holds:
+Each Automan process that runs the gateway (the app, or `automan daemon`) asks the Go runtime to copy any crash (an unrecovered panic or a fatal error) to a file of its own in `~/.automan/crashes` (`runtime/debug.SetCrashOutput`). A clean exit removes the file. At the next start Automan finds the files of processes that are gone; those with a crash in them become crash reports, which go out at once while the setting is on, and the others count as `exits.unclean.*`. A report holds:
 
 | Field | |
 | --- | --- |
@@ -100,7 +100,7 @@ Each Automan process that runs the gateway (the app, or `automan daemon`) asks t
 | `reason` | the crash's first line, such as `panic: runtime error: index out of range [3] with length 3` or `SIGSEGV: segmentation violation`. For fatal errors the runtime prints its message before the copy starts, so the reason is then the function that failed, or the line from `daemon.log` for a daemon that `automan mcp` started |
 | `stack` | what the runtime printed (up to 256 KB): function names, Automan's source files and line numbers |
 
-The home folder, the user's name, e-mail and IP addresses, long hex strings (tokens) and similar are taken out of the reason and the stack before the report is saved. With the setting off, reports stay in the data folder, where feedback's diagnostics mention the last one; at most 10 are kept, none longer than 30 days.
+The home folder, the user's name, e-mail and IP addresses, long hex strings (tokens) and similar are taken out of the reason and the stack before the report is saved. With the setting off, reports stay in `~/.automan/crashes`, where feedback's diagnostics mention the last one; at most 10 are kept, none longer than 30 days.
 
 ## Feedback
 
@@ -112,13 +112,13 @@ Diagnostics hold:
 - the settings that change how Automan behaves (the default mode, the agents with a mode of their own and the running tasks' modes, unlocking from the computer, hiding codes, recording, how long activity is kept, remote agents, developer mode) and the video decoder;
 - each connected phone's platform, system version, model, connection, backend and state;
 - Tailscale's state on the computer, the Android devices on its tailnet (online or not, which are Automan's phones, by model, and whether Automan reaches them), and each Android phone's **Use away from home** (on or off, and what keeps it from being set up); the tailnet's name and the devices' names are left out;
-- the end of `automan.log` and `daemon.log`, as much as fits in the issue's address (the last 300 lines at most).
+- the end of `logs/automan.log` and `logs/daemon.log`, as much as fits in the issue's address (the last 300 lines at most).
 
 Phone ids and the names people give their phones, the home folder, the user's name, e-mail and IP addresses, long hex strings, adb's Wi-Fi names for phones, and the values of log fields that may name apps, tasks, files or what a screen showed (`app=`, `task=`, `name=`, `path=`, …) are replaced with placeholders such as `<phone-1>` and `<redacted>`. A link to GitHub holds about 7 KB, so older log lines are left out when they do not fit; **Copy** puts the message and the whole diagnostics on the clipboard, to paste into the issue or send another way.
 
 ## Where it is kept
 
-In Automan's data folder (macOS `~/Library/Application Support/Automan`, Linux `~/.local/share/automan`, Windows `%LOCALAPPDATA%\Automan`, or `$AUTOMAN_HOME/data`):
+In `~/.automan` (`%USERPROFILE%\.automan` on Windows):
 
 | File | |
 | --- | --- |

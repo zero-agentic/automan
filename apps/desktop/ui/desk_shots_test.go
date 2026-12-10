@@ -51,10 +51,10 @@ func deskDemo(fp *fakePilot, cfg operator.Config, w deskWords, phones []string) 
 	}
 	fp.mu.Lock()
 	defer fp.mu.Unlock()
-	fp.status[""] = operator.Status{ID: "d1", Desk: true, Task: w.ask, Config: cfg, Started: at(6), Resumed: at(6), Ended: at(4.5),
+	fp.status[""] = operator.Status{ID: "d1", Task: w.ask, Config: cfg, Started: at(6), Resumed: at(6), Ended: at(4.5),
 		End: runtime.Done, Summary: w.reply, Continuable: true, Steps: 5, Cost: 0.08, Priced: true, Mode: policy.ModeAuto, Log: steps,
 		Stretches: []runtime.Stretch{{Started: at(6), Ended: at(4.5), End: runtime.Done, Summary: w.reply, Opening: w.ask, Steps: 5, Cost: 0.08}}}
-	fp.older = append(fp.older, operator.Status{ID: "d0", Desk: true, Task: "Merge the two contact lists", Started: at(60 * 26), Ended: at(60*26 - 3),
+	fp.older = append(fp.older, operator.Status{ID: "d0", Task: "Merge the two contact lists", Started: at(60 * 26), Ended: at(60*26 - 3),
 		End: runtime.Done, Continuable: true})
 	fp.status[phones[0]] = operator.Status{ID: "ct1", Device: phones[0], Task: w.instruction, Config: cfg, Started: at(4.8), Resumed: at(4.8),
 		Steps: 2, Log: []operator.Step{{At: at(4.5), Tool: "phone_app", Intent: w.running, Status: "settled"}}}

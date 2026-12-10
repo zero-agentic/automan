@@ -49,7 +49,7 @@ func (s *AgentSession[A]) create(ref string) {
 		ID: id, Agent: s.req.Agent, Ref: ref, Words: s.st.Task, Created: s.st.Started,
 		Model: fileModel(cfg.Model), Thinking: cfg.Thinking,
 		Limits:  session.Limits{Steps: cfg.Limits.Steps, TimeMS: cfg.Limits.Time.Milliseconds(), Cost: cfg.Limits.Cost},
-		Session: s.session, By: s.req.By,
+		Session: s.session, By: s.req.By, Cwd: s.o.Cwd,
 	}
 	s.mu.Unlock()
 	if s.h.Meta != nil {

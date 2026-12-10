@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -11,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"sort"
 	"strings"
 	"sync/atomic"
@@ -31,6 +29,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -61,14 +60,25 @@ func runApp(args []string) error {
 		}
 		return err
 	}
-	dirs, err := api.DefaultDirs()
+	// The file tools never write in the real home, also with --fake.
+	realHome, err := resolveHome(false)
 	if err != nil {
 		return failed(err)
 	}
-	if err := dirs.Ensure(); err != nil {
+	h := realHome
+	if c.Fake {
+		h = realHome.Fake()
+	}
+	if err := h.Ensure(); err != nil {
 		return failed(err)
 	}
-	logPath = filepath.Join(dirs.Data, "automan.log")
+	c.Home = h
+	// MyGo's own files too: its crash log, its cache, and the window's
+	// state and the language picked where the system keeps none.
+	mygo.App.SetPath(mygo.PathUserData, h.UI())
+	mygo.App.SetPath(mygo.PathLogs, h.Logs())
+	mygo.App.SetPath(mygo.PathCache, h.Cache())
+	logPath = h.AppLog()
 	logFile, err := openLog(logPath)
 	if err != nil {
 		return failed(err)
@@ -79,8 +89,7 @@ func runApp(args []string) error {
 		level = slog.LevelDebug
 	}
 	c.Log = slog.New(slog.NewTextHandler(logWriter{file: logFile, console: os.Stderr}, &slog.HandlerOptions{Level: level}))
-	secret.SetLogger(c.Log)
-	crashes := captureCrashes(dirs, "app", c.Log)
+	crashes := captureCrashes(h, "app", c.Log)
 	// Not a plain Stop: a panic runs deferred calls, and a Stop removed the
 	// crash file before the runtime wrote the panic to it.
 	defer func() { crashes.Exit(recover()) }()
@@ -91,14 +100,21 @@ func runApp(args []string) error {
 	mygo.App.WhenReady(crashes.Reclaim)
 	// Opened by the person, Automan may be started by agents again
 	// (quitmark.go), even when another Automan shows its window instead.
-	appStarted(dirs, *background, c.Fake, c.Log)
+	appStarted(h, *background, c.Fake, c.Log)
 
-	settingsPath := filepath.Join(dirs.Config, "settings.json")
-	settings := loadSettings(settingsPath, c.Log)
+	var oldHome []string
+	if oldHomeApplies(c.Fake) {
+		oldHome = leaveOldHome(h, home.FindOld(), c.Log)
+	}
+	settingsFile, settings := openSettings(h.Settings(), c.Log)
 	applyProxy(settings, c.Log)
-	var unlock pinSource
+	// Secrets are files in the home: the phones' PINs, and the model
+	// services' keys in auth.json.
+	pins := secret.OpenPINs(h.PINs())
+	auth := secret.OpenAuth(h.Auth())
+	unlock := pinSource{store: pins}
 	unlock.on.Store(settings.UnlockFromComputer)
-	c.PIN, c.UnlockWindowPIN, c.UnlockPIN = unlock.pin, unlock.windowPIN, unlock.fullAccessPIN
+	c.PIN = unlock.pin
 	// Set when `automan daemon` takes this app's place (below); it starts
 	// once the gateway here has let go of the socket.
 	var daemon func()
@@ -110,7 +126,7 @@ func runApp(args []string) error {
 	rg, err := startGateway(c)
 	if running := (*api.RunningError)(nil); errors.As(err, &running) {
 		// An agent's `automan daemon`, or another Automan window.
-		rg, err = takeOver(c, dirs, *background, startGateway)
+		rg, err = takeOver(c, *background, startGateway)
 		if errors.Is(err, errShownOther) {
 			c.Log.Info("Automan is already open: showed its window")
 			return nil
@@ -136,9 +152,15 @@ func runApp(args []string) error {
 	}
 	unlock.names = rg.G
 	startSettings(rg, settings, c.Log)
-	upd := newUpdater(dirs, c.Log)
+	upd := newUpdater(h, c.Log)
 	swapped := startedUpdate(upd, c.Log)
-	go upd.Where() // codesign takes a moment; look while the window opens
+	// A fake home never updates itself.
+	updates := upd
+	if c.Fake {
+		updates = nil
+	} else {
+		go upd.Where() // codesign takes a moment; look while the window opens
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -148,14 +170,13 @@ func runApp(args []string) error {
 	rg.srv.Quit = func() { mygo.App.Quit() }
 
 	// Ask Automan: Automan's own agent, a client of the same MCP server as
-	// any agent. Its API keys stay in the keychain until a task starts;
-	// the notes the person keeps for it are this computer's own.
-	memories, err := operator.OpenMemories(filepath.Join(dirs.Data, "memory.json"))
+	// any agent. The notes the person keeps for it are this computer's own.
+	memories, err := operator.OpenMemories(h.Memory())
 	if err != nil {
 		c.Log.Error("memory", "err", err)
 		memories, _ = operator.OpenMemories("")
 	}
-	templates, err := operator.OpenTemplates(filepath.Join(dirs.Data, "templates.json"))
+	templates, err := operator.OpenTemplates(h.Templates())
 	if err != nil {
 		c.Log.Error("templates", "err", err)
 		templates, _ = operator.OpenTemplates("")
@@ -163,7 +184,7 @@ func runApp(args []string) error {
 	// The model providers of Settings › Providers, and the ones tasks go
 	// through: those Automan knows and those the person added.
 	catalog := providers.NewModels()
-	provs, err := models.Open(filepath.Join(dirs.Config, "providers.json"), catalog)
+	provs, err := models.Open(h.Providers(), catalog)
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
@@ -182,9 +203,7 @@ func runApp(args []string) error {
 			}
 		},
 		Version: version,
-		Key: func(ctx context.Context, name string) (string, error) {
-			return secret.Get(ctx, secret.System(), secret.ModelKeyAccount(name))
-		},
+		Key:     auth.Get,
 		// An agent definition's model of a provider (provider/model).
 		Model: func(ref string) (ai.Model, bool) {
 			return provs.List().Resolve(models.ParseRef(ref))
@@ -194,25 +213,25 @@ func runApp(args []string) error {
 		Describe: ui.DescribePilot,
 		// Each task keeps a transcript of its conversation here, on this
 		// computer only.
-		TranscriptDir: filepath.Join(dirs.Data, "transcripts"),
+		TranscriptDir: h.Sessions(),
 		// A task that was cut off when Automan closed is Interrupted in
 		// Activity too, and a transcript goes with its tasks.
 		Tasks: rg.G,
 		// What it used, by day, service and model, on this computer only.
-		Usage:    runtime.OpenUsageLog(filepath.Join(dirs.Data, "model-usage.json"), catalog),
+		Usage:    runtime.OpenUsageLog(h.ModelUsage(), catalog),
 		Memories: memories,
 		// The agents the person defined, for Ask Automan to run.
-		Definitions: operator.OpenDefinitions(filepath.Join(dirs.Data, "agents")),
-		Skills:      operator.OpenSkills(filepath.Join(dirs.Data, "skills")),
+		Definitions: operator.OpenDefinitions(h.Agents()),
+		Skills:      operator.OpenSkills(h.Skills()),
 		// Batch tasks: the person's tables and templates, each job's file, and the
 		// phones they run on.
-		Datasets:  dataset.Open(filepath.Join(dirs.Data, "datasets")),
+		Datasets:  dataset.Open(h.Datasets()),
 		Templates: templates,
-		JobsDir:   filepath.Join(dirs.Data, "jobs"),
+		JobsDir:   h.Jobs(),
 		Phones:    rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
-		Learned: ai.OpenLearned(filepath.Join(dirs.Data, "model-learned.json")),
+		Learned: ai.OpenLearned(h.ModelLearned()),
 		Models:  catalog,
 		Blocked: func(a screen.App) bool {
 			_, blocked := rg.Policy.Blocked(a)
@@ -226,12 +245,13 @@ func runApp(args []string) error {
 			return operator.Unanswered(u), ok
 		},
 		// What the person is asked of a conversation, as a question with no
-		// phone; and Automan's own folders, which its file tools never
-		// write into.
+		// phone; and Automan's home, which its file tools never write
+		// into.
 		Ask:     rg.G.AskDesk,
-		OwnDirs: []string{dirs.Data, dirs.Config},
-		// The desk's conversations work in folders of their own here.
-		DeskDir: filepath.Join(dirs.Data, "desk"),
+		OwnDirs: []string{realHome.Root()},
+		// Conversations and batch tasks work in folders of their own here.
+		WorkspacesDir: h.Workspaces(),
+		Extensions:    operator.Capabilities(),
 	})
 	defer ask.Close()
 	// Held rows of the person's tasks show on the approvals page too.
@@ -262,7 +282,7 @@ func runApp(args []string) error {
 	go refreshSkills(c.Log)
 	gatewaySettings(&settings, rg)
 	// Ask Automan's scheduled tasks; they run while the app runs.
-	schedules, err := schedule.Open(filepath.Join(dirs.Data, "schedules.json"))
+	schedules, err := schedule.Open(h.Schedules())
 	if err != nil {
 		c.Log.Warn("open the scheduled tasks", "err", err)
 	}
@@ -287,6 +307,12 @@ func runApp(args []string) error {
 		Theme:      *theme,
 		Hidden:     *background,
 		Settings:   &settings,
+		PINs:       pins,
+		Auth:       auth,
+		OldHome:    oldHome,
+		OldHomeTold: func() {
+			oldHomeTold(h, c.Log)
+		},
 		// The client's own lines, as the app's log: what the person's
 		// feedback carries.
 		Log:       c.Log,
@@ -303,7 +329,7 @@ func runApp(args []string) error {
 			applySettings(rg, old, s, c.Log)
 			applyTelemetry(tel, s)
 			stopADB.Store(s.StopADBOnQuit)
-			if err := saveSettings(settingsPath, s); err != nil {
+			if err := settingsFile.save(s); err != nil {
 				c.Log.Warn("save settings", "err", err)
 			}
 		},
@@ -311,9 +337,9 @@ func runApp(args []string) error {
 		AgentToken:      rg.srv.Token,
 		NewAgentToken:   rg.NewToken,
 		Telemetry:       tel,
-		Updates:         upd,
+		Updates:         updates,
 		Changelog:       automan.Changelog,
-		AgentSetup:      agentSetup(dirs),
+		AgentSetup:      agentSetup(h),
 		// For phones that refuse installs over USB.
 		CompanionAPK:  bundledCompanion,
 		RemoteTailnet: remoteTailnet,
@@ -345,21 +371,21 @@ func runApp(args []string) error {
 			if c.Fake {
 				mode = fakeMode
 			}
-			if _, err := startDaemon(dirs, mode); err != nil {
+			if _, err := startDaemon(h, mode); err != nil {
 				c.Log.Error("start automan daemon", "err", err)
-				update.RestartDone(filepath.Dir(upd.StatePath))
+				update.RestartDone(upd.RestartMarker)
 			}
 		}
 	}
 	// Read after MarkRestart above, so a handover keeps adb for the daemon.
-	restarting = update.Restarting(dirs.Config)
+	restarting = update.Restarting(h.RestartMarker())
 	select {
 	case <-signals:
 		quit.signalled()
 	default:
 	}
 	// Before the gateway closes, so no new shim starts Automan meanwhile.
-	afterQuit(dirs, &quit, restarting, c.Fake, err, c.Log)
+	afterQuit(h, &quit, restarting, c.Fake, err, c.Log)
 	return err
 }
 
@@ -391,33 +417,6 @@ func openLog(path string) (*os.File, error) {
 		flags |= os.O_TRUNC
 	}
 	return os.OpenFile(path, flags, 0o600)
-}
-
-// loadSettings reads the client's settings, or starts from the defaults.
-// What the gateway keeps (the default mode, hiding codes and blocked
-// apps) comes from the gateway instead; see gatewaySettings.
-func loadSettings(path string, log *slog.Logger) ui.Settings {
-	s := ui.DefaultSettings()
-	if data, err := os.ReadFile(path); err == nil {
-		if err := json.Unmarshal(data, &s); err != nil {
-			log.Warn("settings file unreadable; using the defaults", "path", path, "err", err)
-			s = ui.DefaultSettings()
-		}
-	}
-	return s
-}
-
-func saveSettings(path string, s ui.Settings) error {
-	s.BlockedApps = nil // kept in the rules and apps files
-	data, err := json.MarshalIndent(s, "", "  ")
-	if err != nil {
-		return err
-	}
-	tmp := path + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
-		return err
-	}
-	return os.Rename(tmp, path)
 }
 
 // gatewaySettings fills in what the policy keeps in rules.yaml and
@@ -514,91 +513,40 @@ func remoteAddr(s ui.Settings) string {
 	return ui.DefaultRemoteAddr
 }
 
-// pinSource hands out saved PINs from the system keychain, which asks the
-// person to confirm (Touch ID), and only while Settings › Unlock from this
-// computer is on. An unlock in Full access reads the PIN without asking
-// (fullAccessPIN).
+// pinSource hands out the phones' saved PINs, without asking, while
+// Settings › Unlock from this computer is on.
 type pinSource struct {
 	on    atomic.Bool
 	names interface{ Devices() []gateway.DeviceView }
-	store secret.Store // nil: the system keychain
+	store secret.Store
 }
 
 // errUnlockOff answers a PIN asked for while Settings › Unlock from this
 // computer is off.
 var errUnlockOff = errors.New("unlocking from this computer is off in Settings; unlock on the phone")
 
-// pin hands out the phone's PIN for one unlock (gateway's Unlock).
+// pin hands out the phone's PIN (gateway's Options.PIN).
 func (p *pinSource) pin(ctx context.Context, deviceID string) (string, error) {
-	name, store, err := p.saved(deviceID)
-	if err != nil {
-		return "", err
-	}
-	return store.Reveal(ctx, secret.PINAccount(deviceID), "unlock "+name)
-}
-
-// windowPIN hands out the phone's PIN for an unlock window of length
-// (gateway's OpenUnlockWindow): the prompt names the phone and how long
-// Automan may unlock it without asking.
-func (p *pinSource) windowPIN(ctx context.Context, deviceID string, length time.Duration) (string, error) {
-	name, store, err := p.saved(deviceID)
-	if err != nil {
-		return "", err
-	}
-	pin, err := store.Reveal(ctx, secret.PINAccount(deviceID), "unlock "+name+" without asking "+forHours(length))
-	if err != nil {
-		return "", err
-	}
-	// Turned off while the person confirmed: no window opens.
 	if !p.on.Load() {
 		return "", errUnlockOff
 	}
-	return pin, nil
+	pin, err := p.store.Get(ctx, deviceID)
+	if errors.Is(err, secret.ErrNotFound) {
+		return "", fmt.Errorf("no PIN is saved for %s; save it in the phone's settings in Automan: %w", p.name(deviceID), err)
+	}
+	return pin, err
 }
 
-// fullAccessPIN hands out the phone's PIN for one unlock in Full access
-// (gateway's Options.UnlockPIN), without asking the person: they chose that
-// agents work without them.
-func (p *pinSource) fullAccessPIN(ctx context.Context, deviceID string) (string, error) {
-	_, store, err := p.saved(deviceID)
-	if err != nil {
-		return "", err
-	}
-	return secret.GetPIN(ctx, store, deviceID)
-}
-
-// saved returns the phone's name and the store that holds its PIN, without
-// asking the person, or why there is no PIN to hand out.
-func (p *pinSource) saved(deviceID string) (string, secret.Store, error) {
-	if !p.on.Load() {
-		return "", nil, errUnlockOff
-	}
-	name := deviceID
+// name is the phone's name, for errors.
+func (p *pinSource) name(deviceID string) string {
 	if p.names != nil {
 		for _, d := range p.names.Devices() {
 			if d.Info.ID == deviceID && d.Info.Name != "" {
-				name = d.Info.Name
+				return d.Info.Name
 			}
 		}
 	}
-	store := p.store
-	if store == nil {
-		store = secret.System()
-	}
-	// Without a saved PIN there is nothing to confirm: say so without a
-	// Touch ID prompt.
-	if !store.Has(secret.PINAccount(deviceID)) {
-		return "", nil, fmt.Errorf("no PIN is saved for %s; save it in the phone's settings in Automan: %w", name, secret.ErrNotFound)
-	}
-	return name, store, nil
-}
-
-// forHours says how long an unlock window lasts, for the prompt.
-func forHours(d time.Duration) string {
-	if h := int(d / time.Hour); h != 1 {
-		return fmt.Sprintf("for the next %d hours", h)
-	}
-	return "for the next hour"
+	return deviceID
 }
 
 // applyProxy routes Automan's requests to the internet as Settings ›

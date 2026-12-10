@@ -8,7 +8,7 @@ One new tool, `phone_app`, with `action: install | uninstall | stop`, rather tha
 
 - `phone_apps` is annotated read-only, and some agent hosts run read-only tools without asking the person at their end. An install or uninstall must not ride on that hint, so the actions go in a tool annotated destructive.
 - One tool with three actions adds one line to the tool list, where three tools would add three.
-- `install` takes `paths`: one `.apk`, `.ipa` or `.app` folder, or the split APKs of one app together, relative to the phone's folder on the computer (`<data>/files/<phone id>/`, the folder `phone_files` uses). Nothing outside that folder: no absolute paths, no `..`, no symbolic links on the way. An agent on another computer uploads the file there first with `phone_files` `upload`; `phone_files` `list` and `upload` work for iPhones too now, on the computer's side only (an iPhone has no Automan folder to copy to).
+- `install` takes `paths`: one `.apk`, `.ipa` or `.app` folder, or the split APKs of one app together, relative to the phone's folder on the computer (`~/.automan/phone-files/<phone id>/`, the folder `phone_files` uses). Nothing outside that folder: no absolute paths, no `..`, no symbolic links on the way. An agent on another computer uploads the file there first with `phone_files` `upload`; `phone_files` `list` and `upload` work for iPhones too now, on the computer's side only (an iPhone has no Automan folder to copy to).
 - `uninstall` and `stop` take `app`, an installed app's name or id, matched as `phone_launch` matches it.
 - `device`, `intent` and `approval_id` work as on the screen tools.
 

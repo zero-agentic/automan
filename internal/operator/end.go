@@ -23,8 +23,8 @@ func (s *stretch) end(_ context.Context, end runtime.End, summary string, ran *a
 	defer s.close()
 	ru := s.ru
 	ru.waiting("")
-	if ru.desk() {
-		return s.deskEnd(end, summary, ran)
+	if !ru.hasPhone() {
+		return s.localEnd(end, summary, ran)
 	}
 	if end == runtime.Stopped {
 		return ru.stoppedEnd()

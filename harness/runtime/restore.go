@@ -57,6 +57,7 @@ func Restore[A any](ctx context.Context, o Options, path string, open func(ol se
 	if err != nil {
 		return nil, err
 	}
+	o.Cwd = h.Cwd
 	s := newSession(ctx, o, Request{ID: h.ID, FileID: h.ID, Agent: h.Agent, Task: h.Words, By: h.By, Config: cfg}, hooks)
 	s.st, s.started, s.begun, s.restored, s.path, s.closed = st, true, true, true, ol.Path, true
 	s.returned = ol.Returned

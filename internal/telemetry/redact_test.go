@@ -102,7 +102,7 @@ func TestDiagnostics(t *testing.T) {
 	os.WriteFile(filepath.Join(dir, "daemon.log"), []byte("\n\n"), 0o600)
 
 	t.Setenv("DO_NOT_TRACK", "")
-	c := Open(Options{Dir: dir, Version: "1.2.3", Usage: true})
+	c := Open(Options{Dir: dir, LogDir: dir, Version: "1.2.3", Usage: true})
 	phones := []driver.Info{
 		{ID: "3e8be48e", Platform: driver.Android, Name: "Ada’s Mi", Model: "Mi 10 Pro", OSVersion: "17", Connection: "wifi", Backend: "scrcpy", State: driver.StateOnline},
 		{ID: "00008110-001E30C9262A801E", Platform: driver.IOS, Name: "Ada’s iPhone", Model: "iPhone 13 mini", OSVersion: "27.1", Connection: "usb", State: driver.StateOnline,

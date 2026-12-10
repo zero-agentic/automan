@@ -889,3 +889,22 @@ func writeAtomic(path string, data []byte) error {
 	}
 	return os.Rename(tmp.Name(), path)
 }
+
+// tableNamed is the table with that id, or that name, which tables do not share.
+func (r *Runner) tableNamed(name string) (dataset.Info, bool) {
+	list, _ := r.opt.Datasets.List()
+	i := slices.IndexFunc(list, func(in dataset.Info) bool { return in.ID == name || in.Name == name })
+	if i < 0 {
+		return dataset.Info{}, false
+	}
+	return list[i], true
+}
+
+// columnList is a table's columns.
+func columnList(cols []dataset.Column) string {
+	names := make([]string, len(cols))
+	for i, c := range cols {
+		names[i] = c.Name
+	}
+	return strings.Join(names, ", ")
+}

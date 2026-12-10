@@ -14,14 +14,13 @@ import (
 	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // composerMode is what the box under a thread does.
 type composerMode uint8
 
 const (
-	modeNone       composerMode = iota // no box: Ask Automan is off, or the keychain has not answered
+	modeNone       composerMode = iota // no box: Ask Automan is off, or the key was not looked up yet
 	modeSetupModel                     // no model is chosen
 	modeSetupKey                       // the model's provider has no key
 	modeNew                            // starts a conversation
@@ -38,7 +37,7 @@ const (
 type composerIn struct {
 	Pilot    bool // Ask Automan is on
 	Model    bool // a model is chosen
-	KeyKnown bool // the keychain answered
+	KeyKnown bool // the key was looked up
 	Key      bool // the model's provider has the key it needs
 	// Thread says the thread shows a conversation of Automan's (an outside
 	// agent's task was never one to go on); Running that it runs,
@@ -709,7 +708,7 @@ func (a *app) intoBox(dr *draft, ms []hrt.Message) {
 	dr.addPictures(pics, why)
 }
 
-// recheckKey has the keychain asked again, once, after the thread's
+// recheckKey has the key looked up again, once, after the thread's
 // conversation ended for want of a working key: the key may have changed
 // since.
 func (a *app) recheckKey(th thread) {
@@ -722,8 +721,8 @@ func (a *app) recheckKey(th thread) {
 }
 
 // askKey reports whether an API key is saved under a name
-// (operator.Config.KeyName), and whether that is known yet: the keychain is
-// asked once, off the main thread.
+// (operator.Config.KeyName), and whether that is known yet: auth.json is
+// read once, off the main thread.
 func (a *app) askKey(name string) (has, known bool) {
 	st := &a.ask
 	if st.keys == nil {
@@ -734,9 +733,9 @@ func (a *app) askKey(name string) (has, known bool) {
 	}
 	if !st.checking[name] {
 		st.checking[name] = true
-		store := a.secrets()
+		store := a.opt.Auth
 		go func() {
-			has := store.Has(secret.ModelKeyAccount(name))
+			has := store.Has(name)
 			a.post(func() {
 				st.checking[name] = false
 				st.keys[name] = has
@@ -746,7 +745,7 @@ func (a *app) askKey(name string) (has, known bool) {
 	return false, false
 }
 
-// forgetKey has the keychain asked again, as after the API refused the
+// forgetKey has the key looked up again, as after the API refused the
 // key or found none.
 func (a *app) forgetKey(name string) {
 	if a.ask.keys != nil && !a.ask.checking[name] {
@@ -756,7 +755,7 @@ func (a *app) forgetKey(name string) {
 
 // askReady reports whether Ask Automan can start a task: a model is
 // picked and on, and its provider has the key it needs. known is false
-// while the keychain has not answered.
+// while the key was not looked up yet.
 func (a *app) askReady() (ready, known bool) {
 	cfg := a.pilotConfig()
 	if cfg.NoModel() {

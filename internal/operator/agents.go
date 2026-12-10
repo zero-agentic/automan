@@ -226,11 +226,11 @@ func (ru *run) logMessages(msgs []runtime.Message) {
 	})
 }
 
-// messageStep is the step of a message the model read: a desk's with its
-// words whole and what its context attached and selected.
+// messageStep is the step of a message the model read, with what its
+// context attached and selected.
 func (ru *run) messageStep(at time.Time, text, from string, quoted, pictures int, screen bool, details json.RawMessage) Step {
 	s := Step{At: at, Tool: gateway.PersonStep, Status: "read", Note: ru.noteOf(text), From: from, Quoted: quoted, Pictures: pictures, Screen: screen}
-	if c := contextOf(details); c != nil && ru.desk() {
+	if c := contextOf(details); c != nil {
 		for _, f := range c.Files {
 			s.Files = append(s.Files, path.Base(f.Path))
 		}
@@ -301,10 +301,10 @@ func (ru *run) logStep(c ai.ToolCall, status, intent string, card deskCard) {
 	ru.mu.Unlock()
 }
 
-// noteOf is the words of an answer as its first step keeps them: a desk's
-// whole, the others' cut.
+// noteOf is the words of an answer as its first step keeps them: whole
+// without a phone, cut on one.
 func (ru *run) noteOf(text string) string {
-	if ru.desk() {
+	if !ru.hasPhone() {
 		return strings.TrimSpace(text)
 	}
 	return noteOf(text)

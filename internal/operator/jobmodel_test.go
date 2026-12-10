@@ -33,6 +33,7 @@ type jobModel struct {
 	fails    map[string]int
 	errs     map[string]int
 	firsts   []string // the first message of each row, as it came
+	systems  []string // the system prompt of each row, as it came
 	tools    []string // the tools of the first request
 	requests int
 	// hold, when set, makes a row's second request wait for it to close.
@@ -60,6 +61,7 @@ func (m *jobModel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	m.requests++
 	if assistant == 0 {
 		m.firsts = append(m.firsts, first)
+		m.systems = append(m.systems, fmt.Sprint(body["system"]))
 		if m.tools == nil {
 			m.tools = q.toolNames()
 		}

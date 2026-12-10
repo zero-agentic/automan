@@ -6,7 +6,7 @@ The person gives Automan's own agent (Ask Automan) a task to run at set times: o
 
 | Piece | Where | What it does |
 | --- | --- | --- |
-| Schedules and their store | `internal/schedule` (`schedule.go`, `store.go`) | The `Schedule` and `Run` types, validation, the next times (`Next`, `Upcoming` for the preview of the next three), the last 10 runs (`MaxRuns`), and whether a run is told (`notify`). Kept in `schedules.json` in Automan's data folder. |
+| Schedules and their store | `internal/schedule` (`schedule.go`, `store.go`) | The `Schedule` and `Run` types, validation, the next times (`Next`, `Upcoming` for the preview of the next three), the last 10 runs (`MaxRuns`), and whether a run is told (`notify`). Kept in `~/.automan/schedules.json`. |
 | Scheduler | `internal/schedule/scheduler.go` | `Tick(now, Host)` runs or skips what is due, one task at a time; `RunNow`; `NextTick` for the host's timer or alarm. |
 | Agent | `internal/operator/scheduled.go` | `StartScheduled` with `Scheduled{Unattended, Condition, Zone, Last, LastMet}`: the system prompt's rules for a run nobody watches, finish's `condition_met`, and the last result and the last result whose condition held, for the agent to compare with. The run keeps a transcript like every task (`Scheduled` is in its header), so one that Automan's closing cut off can be continued (see [Steer and Continue](#steer-and-continue)). |
 | Desktop | `apps/desktop/ui/schedules.go`, `apps/desktop/cmd/automan/app.go` | The Schedules screen of Ask Automan, the host (`schedHost`) and its notifications. |

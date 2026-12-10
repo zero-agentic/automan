@@ -4,13 +4,12 @@ import (
 	"errors"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/egoist/mygo"
 
-	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // Quitting Automan is how the person stops every agent, so a quit they chose
@@ -18,7 +17,7 @@ import (
 // Automan quits waits for it (shimconn.go, awaitReopen), but agents start new
 // shims all the time: a new session, a subagent, a client restarting its
 // MCP servers. Those used to start Automan in the background again
-// (launchGateway). Now the app leaves a marker in the data folder when the
+// (launchGateway). Now the app leaves a marker in the home's run folder when the
 // person quits it, and while it is there `automan mcp` and `automan task` do
 // not start Automan:
 //
@@ -32,24 +31,19 @@ import (
 //     --background), and whenever a gateway with real phones starts, so it
 //     never outlives the next Automan that runs.
 //
-// --fake neither reads nor removes it.
-
-// quitMarkerName is the marker's name in the data folder.
-const quitMarkerName = "quit-by-person"
-
-func quitMarker(dirs api.Dirs) string { return filepath.Join(dirs.Data, quitMarkerName) }
+// --fake neither reads nor removes it: the fake home keeps no marker.
 
 // markQuit notes that the person quit Automan on purpose.
-func markQuit(dirs api.Dirs) error {
-	if err := dirs.Ensure(); err != nil {
+func markQuit(h home.Home) error {
+	if err := h.Ensure(); err != nil {
 		return err
 	}
-	return os.WriteFile(quitMarker(dirs), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
+	return os.WriteFile(h.QuitMarker(), []byte(time.Now().UTC().Format(time.RFC3339)+"\n"), 0o600)
 }
 
 // clearQuit removes the marker: Automan runs again.
-func clearQuit(dirs api.Dirs) error {
-	if err := os.Remove(quitMarker(dirs)); err != nil && !errors.Is(err, os.ErrNotExist) {
+func clearQuit(h home.Home) error {
+	if err := os.Remove(h.QuitMarker()); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	return nil
@@ -57,8 +51,8 @@ func clearQuit(dirs api.Dirs) error {
 
 // quitByPerson reports whether the person quit Automan and has not opened it
 // since.
-func quitByPerson(dirs api.Dirs) bool {
-	_, err := os.Stat(quitMarker(dirs))
+func quitByPerson(h home.Home) bool {
+	_, err := os.Stat(h.QuitMarker())
 	return err == nil
 }
 
@@ -70,19 +64,19 @@ var errPersonQuit = errors.New("Automan is not running: the person quit it, and 
 // appStarted removes the marker when the person opened the app, that is
 // when it starts without --background. Automan has no login item of its own;
 // one the person adds starts it so too.
-func appStarted(dirs api.Dirs, background, fake bool, log *slog.Logger) {
+func appStarted(h home.Home, background, fake bool, log *slog.Logger) {
 	if !background {
-		gatewayUp(dirs, fake, log)
+		gatewayUp(h, fake, log)
 	}
 }
 
 // gatewayUp removes the marker once a gateway runs, unless it has fake
 // phones.
-func gatewayUp(dirs api.Dirs, fake bool, log *slog.Logger) {
+func gatewayUp(h home.Home, fake bool, log *slog.Logger) {
 	if fake {
 		return
 	}
-	if err := clearQuit(dirs); err != nil && log != nil {
+	if err := clearQuit(h); err != nil && log != nil {
 		log.Warn("remove the quit marker", "err", err)
 	}
 }
@@ -150,11 +144,11 @@ func (q *quitIntent) byPerson() bool {
 // afterQuit leaves the marker when the person quit the app: the client
 // quit without an error, not to restart for an update, and neither the
 // system nor a signal made it quit.
-func afterQuit(dirs api.Dirs, q *quitIntent, restarting, fake bool, runErr error, log *slog.Logger) {
+func afterQuit(h home.Home, q *quitIntent, restarting, fake bool, runErr error, log *slog.Logger) {
 	if fake || restarting || runErr != nil || !q.byPerson() {
 		return
 	}
-	if err := markQuit(dirs); err != nil {
+	if err := markQuit(h); err != nil {
 		log.Warn("mark the quit", "err", err)
 		return
 	}

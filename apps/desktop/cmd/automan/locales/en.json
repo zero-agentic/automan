@@ -1616,7 +1616,7 @@
   },
   "askSend": "Send now",
   "@askSend": {
-    "description": "Ask Automan while its task runs: the name of the box's send button, which Automan reads with its next request (after the step in flight), and the first item of its menu; also the label of such a message as it waits above the box. In a job's page, the button that tells the orchestrator."
+    "description": "Ask Automan while its task runs: the name of the box's send button, which Automan reads with its next request (after the step in flight), and the first item of its menu; also the label of such a message as it waits above the box."
   },
   "askSendWhenDone": "Send when done",
   "@askSendWhenDone": {
@@ -8768,7 +8768,7 @@
   },
   "pinErrRemove": "Couldn't remove the PIN: {detail}",
   "@pinErrRemove": {
-    "description": "A notice when the keychain could not remove the PIN. detail is the system's error, in English.",
+    "description": "A notice when the PIN could not be removed. detail is the error, in English.",
     "placeholders": {
       "detail": {
         "type": "String",
@@ -8778,7 +8778,7 @@
   },
   "pinErrSave": "Couldn't save the PIN: {detail}",
   "@pinErrSave": {
-    "description": "The PIN form: the error when the keychain could not save the PIN. detail is the system's error, in English.",
+    "description": "The PIN form: the error when the PIN could not be saved. detail is the error, in English.",
     "placeholders": {
       "detail": {
         "type": "String",
@@ -8836,7 +8836,7 @@
   },
   "pinSave": "Save PIN",
   "@pinSave": {
-    "description": "The PIN form: the button that saves the PIN typed in the system's keychain."
+    "description": "The PIN form: the button that saves the PIN typed."
   },
   "pinSaveLabel": "Save the PIN for {name}",
   "@pinSaveLabel": {
@@ -8866,29 +8866,13 @@
       }
     }
   },
-  "platformUnlockKeepMac": "Your PIN stays in your Mac's Keychain. Agents never see it.",
-  "@platformUnlockKeepMac": {
-    "description": "macOS: where a saved phone PIN is kept, under the PIN field."
+  "pinKept": "Automan keeps the PIN in a file in ~/.automan and enters it without asking. Programs and agents on this computer can read that file.",
+  "@pinKept": {
+    "description": "Under the PIN field and the unlock button: where a saved phone PIN is kept. ~/.automan is Automan's folder in the person's home folder: keep it as it is."
   },
-  "platformUnlockKeepOther": "Your PIN stays in your keyring. Agents never see it.",
-  "@platformUnlockKeepOther": {
-    "description": "Linux: where a saved phone PIN is kept, under the PIN field."
-  },
-  "platformUnlockKeepWindows": "Your PIN stays in Windows Credential Manager. Agents never see it.",
-  "@platformUnlockKeepWindows": {
-    "description": "Windows: where a saved phone PIN is kept, under the PIN field."
-  },
-  "platformUnlockMac": "Unlock with Touch ID",
-  "@platformUnlockMac": {
-    "description": "macOS: the button that unlocks a locked phone with its saved PIN, after Touch ID or the Mac's password."
-  },
-  "platformUnlockOther": "Unlock from this computer",
-  "@platformUnlockOther": {
-    "description": "Linux: the button that unlocks a locked phone with its saved PIN."
-  },
-  "platformUnlockWindows": "Unlock with Windows Hello",
-  "@platformUnlockWindows": {
-    "description": "Windows: the button that unlocks a locked phone with its saved PIN."
+  "unlockButton": "Unlock from this computer",
+  "@unlockButton": {
+    "description": "The button that unlocks a locked phone with its saved PIN."
   },
   "recordingEnded": "The recording ended.",
   "@recordingEnded": {
@@ -9292,7 +9276,7 @@
   },
   "removePhonePINFailed": "Removed {name}, but its saved PIN couldn't be deleted: {error}",
   "@removePhonePINFailed": {
-    "description": "A notice when the phone was removed but deleting its PIN from the system's keychain failed. error is in English.",
+    "description": "A notice when the phone was removed but deleting its saved PIN failed. error is in English.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -9996,7 +9980,7 @@
   },
   "settingsAskKeyErrRemove": "Couldn't remove the key: {detail}",
   "@settingsAskKeyErrRemove": {
-    "description": "Settings › Agents › Ask Automan, in red: the keychain did not remove the API key.",
+    "description": "Settings › Agents › Ask Automan, in red: the API key could not be removed.",
     "placeholders": {
       "detail": {
         "type": "String",
@@ -10006,7 +9990,7 @@
   },
   "settingsAskKeyErrSave": "Couldn't save the key: {detail}",
   "@settingsAskKeyErrSave": {
-    "description": "Settings › Agents › Ask Automan, in red: the keychain did not save the API key.",
+    "description": "Settings › Agents › Ask Automan, in red: the API key could not be saved.",
     "placeholders": {
       "detail": {
         "type": "String",
@@ -10014,17 +9998,9 @@
       }
     }
   },
-  "settingsAskKeyKeepMac": "Stored in the Keychain, sent only to the service.",
-  "@settingsAskKeyKeepMac": {
-    "description": "Settings › Agents › Ask Automan, on a Mac: the line under settingsAskKey."
-  },
-  "settingsAskKeyKeepOther": "Stored in your keyring, sent only to the service.",
-  "@settingsAskKeyKeepOther": {
-    "description": "Settings › Agents › Ask Automan, on Linux: the line under settingsAskKey."
-  },
-  "settingsAskKeyKeepWindows": "Stored in Windows Credential Manager, sent only to the service.",
-  "@settingsAskKeyKeepWindows": {
-    "description": "Settings › Agents › Ask Automan, on Windows: the line under settingsAskKey."
+  "settingsAskKeyKept": "Kept in ~/.automan/auth.json, sent only to the service.",
+  "@settingsAskKeyKept": {
+    "description": "Settings › Agents › Ask Automan: the line under settingsAskKey. ~/.automan/auth.json is the file: keep it as it is."
   },
   "settingsAskKeyPlaceholder": "Paste the API key",
   "@settingsAskKeyPlaceholder": {
@@ -10045,10 +10021,6 @@
   "settingsAskKeySavedToast": "API key saved",
   "@settingsAskKeySavedToast": {
     "description": "A toast after the API key of Ask Automan is saved."
-  },
-  "settingsAskKeyUnsupported": "API keys can't be kept safely on this system, so Ask Automan isn't available.",
-  "@settingsAskKeyUnsupported": {
-    "description": "Settings › Agents › Ask Automan, under settingsAskKey, on a system without a keychain."
   },
   "settingsAskModel": "Model",
   "@settingsAskModel": {
@@ -10177,18 +10149,6 @@
   "settingsDefsInherit": "Inherit",
   "@settingsDefsInherit": {
     "description": "Settings › Agents › Definitions: what a definition says for its model or its limits when it sets none and the person's own are used."
-  },
-  "settingsDefsKind": "Kind",
-  "@settingsDefsKind": {
-    "description": "Settings › Agents › Definitions: the label of the kind of a definition in the form."
-  },
-  "settingsDefsKindOperator": "Operator",
-  "@settingsDefsKindOperator": {
-    "description": "Settings › Agents › Definitions: the kind of a definition that does one task on one phone."
-  },
-  "settingsDefsKindOrchestrator": "Orchestrator",
-  "@settingsDefsKindOrchestrator": {
-    "description": "Settings › Agents › Definitions: the kind of Automan's own definition that splits a goal over the phones and hands the parts to operators."
   },
   "settingsDefsLimits": "Limits",
   "@settingsDefsLimits": {
@@ -11180,17 +11140,9 @@
       }
     }
   },
-  "settingsSafetyUnlockDescMac": "PINs stay in the Keychain, unlocked with Touch ID. Save them in Settings › Phones.",
-  "@settingsSafetyUnlockDescMac": {
-    "description": "Settings › Safety, on a Mac: the line under Unlock from this computer. The Keychain is macOS's; Settings › Phones is where each phone's PIN is entered."
-  },
-  "settingsSafetyUnlockDescOther": "PINs stay in your keyring",
-  "@settingsSafetyUnlockDescOther": {
-    "description": "Settings › Safety, on Linux: the line under Unlock from this computer. The keyring is the system's store of passwords."
-  },
-  "settingsSafetyUnlockDescWindows": "PINs stay in Windows Credential Manager",
-  "@settingsSafetyUnlockDescWindows": {
-    "description": "Settings › Safety, on Windows: the line under Unlock from this computer."
+  "settingsSafetyUnlockDesc": "PINs are kept in a file in ~/.automan, which programs and agents on this computer can read. Save them in Settings › Phones.",
+  "@settingsSafetyUnlockDesc": {
+    "description": "Settings › Safety: the line under Unlock from this computer. ~/.automan is Automan's folder: keep it as it is. Settings › Phones is where each phone's PIN is entered."
   },
   "settingsSave": "Save",
   "@settingsSave": {
@@ -12048,7 +12000,7 @@
   },
   "unlockBusy": "Unlocking…",
   "@unlockBusy": {
-    "description": "The unlock button while it unlocks the phone; it reads \"Unlock with Touch ID\" (or the platform's word) otherwise."
+    "description": "The unlock button while it unlocks the phone; it reads \"Unlock from this computer\" otherwise."
   },
   "unlockCallWhat": "unlock the phone",
   "@unlockCallWhat": {
@@ -12057,26 +12009,6 @@
   "unlockEnd": ".",
   "@unlockEnd": {
     "description": "Ends the hints that say how to unlock a phone on it (the unlockOnPhone messages) when nothing follows them: a full stop."
-  },
-  "unlockErrAccountRestricted": "Windows wouldn't check your password, so {name} wasn't unlocked. Most likely your Windows account has no password: set a password or a Windows Hello PIN in Windows Settings › Accounts › Sign-in options, then try again.",
-  "@unlockErrAccountRestricted": {
-    "description": "A notice on Windows when confirming the person failed because Windows refused to check the password of their Windows account (account restrictions, most often the policy that keeps accounts without a password from signing in this way) and Automan could not confirm the account has no password. The Settings path is Windows' own. name is the phone's name.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Pixel 9"
-      }
-    }
-  },
-  "unlockErrMicrosoftAccount": "To unlock {name}, type your Microsoft account password when Windows asks for it. Your Windows account is a Microsoft account, which has a password even if you sign in with a PIN or Windows Hello.",
-  "@unlockErrMicrosoftAccount": {
-    "description": "A notice on Windows when confirming the person failed because they typed nothing, or only wrong passwords (most likely the PIN they sign in with), in Windows' password dialog, and their Windows account is connected to a Microsoft account. name is the phone's name.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Pixel 9"
-      }
-    }
   },
   "unlockErrNoPIN": "No PIN is saved for {name}. Save it in Settings › Phones.",
   "@unlockErrNoPIN": {
@@ -12166,10 +12098,6 @@
       }
     }
   },
-  "unlockNotAvailable": "Unlocking from this computer is not available on this system.",
-  "@unlockNotAvailable": {
-    "description": "Where the system has no keychain Automan can use, so phones cannot be unlocked from this computer: in the PIN form's place, and as a notice when unlocking fails."
-  },
   "unlockNotNow": "Not now",
   "@unlockNotNow": {
     "description": "The locked phone's card: the quiet button that hides the card for this phone."
@@ -12187,16 +12115,6 @@
   "unlockOnPhone": "Unlock it on the phone{end}",
   "@unlockOnPhone": {
     "description": "The locked phone's card: how to unlock it when this computer cannot. end is a full stop (unlockEnd), or \", then click Done.\" when the card in Needs you has a Done button, in the app's language.",
-    "placeholders": {
-      "end": {
-        "type": "String",
-        "example": "."
-      }
-    }
-  },
-  "unlockOnPhoneNotAvailable": "Unlocking from this computer is not available on this system. Unlock it on the phone{end}",
-  "@unlockOnPhoneNotAvailable": {
-    "description": "The locked phone's card, when the system has no keychain Automan can use. end as in unlockOnPhone.",
     "placeholders": {
       "end": {
         "type": "String",
@@ -12238,21 +12156,13 @@
   "@unlockOrOnPhone": {
     "description": "The locked phone's card in Needs you: the small line under the button that unlocks it from this computer."
   },
-  "unlockPitchMac": "Save its PIN and you can unlock it from this computer with Touch ID when an agent needs it, without picking the phone up.",
-  "@unlockPitchMac": {
-    "description": "macOS: the locked phone's card when no PIN is saved for it, above the button Save PIN…. The card is in a narrow side panel."
-  },
-  "unlockPitchOther": "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up.",
-  "@unlockPitchOther": {
-    "description": "Linux: the locked phone's card when no PIN is saved for it, above the button Save PIN…. The card is in a narrow side panel."
-  },
-  "unlockPitchWindows": "Save its PIN and you can unlock it from this computer with Windows Hello when an agent needs it, without picking the phone up.",
-  "@unlockPitchWindows": {
-    "description": "Windows: the locked phone's card when no PIN is saved for it, above the button Save PIN…. The card is in a narrow side panel."
+  "unlockPitch": "Save its PIN and you can unlock it from this computer when an agent needs it, without picking the phone up.",
+  "@unlockPitch": {
+    "description": "The locked phone's card when no PIN is saved for it, above the button Save PIN…. The card is in a narrow side panel."
   },
   "unlockTryAgain": "Try again",
   "@unlockTryAgain": {
-    "description": "A button on a locked phone's card after the phone refused its saved PIN: it enters the saved PIN once more, after Touch ID or Windows Hello. Automan never tries it again by itself, as phones lock out after repeated wrong PINs."
+    "description": "A button on a locked phone's card after the phone refused its saved PIN: it enters the saved PIN once more. Automan never tries it again by itself, as phones lock out after repeated wrong PINs."
   },
   "unlockTryAgainLabel": "Try the saved PIN on {name} again",
   "@unlockTryAgainLabel": {
@@ -12278,9 +12188,9 @@
   "@unlockWindowCancel": {
     "description": "Beside the lengths of unlock without asking (unlockWindowFor): leaves it off, asking for nothing."
   },
-  "unlockWindowChanged": "Unlock without asking is still off for {name}: it was turned off, or something changed, while you confirmed.",
+  "unlockWindowChanged": "Unlock without asking is still off for {name}: it was turned off, or something changed, while it turned on.",
   "@unlockWindowChanged": {
-    "description": "A notice when unlock without asking did not turn on: while the person confirmed with Touch ID, Windows Hello or the keyring's password, it was ended, Unlock from this computer was turned off, or the phone was removed. name is the phone's name.",
+    "description": "A notice when unlock without asking did not turn on: while it turned on, it was ended, Unlock from this computer was turned off, or the phone was removed. name is the phone's name.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -12288,11 +12198,7 @@
       }
     }
   },
-  "unlockWindowConfirming": "Waiting for you to confirm…",
-  "@unlockWindowConfirming": {
-    "description": "Under the switch Unlock without asking (unlockWindowTitle) while the system asks the person to confirm with Touch ID, Windows Hello or the keyring's password."
-  },
-  "unlockWindowDesc": "Confirm once and Automan unlocks the phone for tasks for up to 24 hours. Agents never see the PIN.",
+  "unlockWindowDesc": "Automan unlocks the phone for tasks for up to 24 hours, without asking each time.",
   "@unlockWindowDesc": {
     "description": "Under the switch Unlock without asking (unlockWindowTitle), in Settings › Phones and in the ⋯ menu under a phone's mirror, while it is off."
   },
@@ -12410,7 +12316,7 @@
   },
   "unlockWindowTitle": "Unlock without asking",
   "@unlockWindowTitle": {
-    "description": "A switch per phone, in Settings › Phones and in the ⋯ menu under its mirror: once the person confirms with Touch ID, Windows Hello or the keyring's password, Automan enters the phone's saved PIN for 1, 4, 8, 12 or 24 hours whenever an agent's step finds the phone locked, without asking each time."
+    "description": "A switch per phone, in Settings › Phones and in the ⋯ menu under its mirror: Automan enters the phone's saved PIN for 1, 4, 8, 12 or 24 hours whenever an agent's step finds the phone locked, without asking each time."
   },
   "unlockWindowTomorrow": "{time} tomorrow",
   "@unlockWindowTomorrow": {
@@ -14314,10 +14220,6 @@
   "@jobsErrNoAgent": {
     "description": "Send task: in red under the agent when its definition is not one that works on a phone."
   },
-  "jobsErrNoTranscript": "The orchestrator's conversation was not kept",
-  "@jobsErrNoTranscript": {
-    "description": "Tasks: why a job with a goal cannot go on after a restart: the orchestrator's conversation is not on disk."
-  },
   "jobsErrAgentGone": "That agent is gone",
   "@jobsErrAgentGone": {
     "description": "Send task: in red under the agent when the one chosen was deleted."
@@ -14372,7 +14274,7 @@
   },
   "jobsStateProposed": "Proposed",
   "@jobsStateProposed": {
-    "description": "Tasks: the state of a batch task an orchestrator proposed, which waits for the person to start it or discard it."
+    "description": "Tasks: the state of a batch task Automan proposed, which waits for the person to start it or discard it."
   },
   "jobsDoneToday": "Done today",
   "@jobsDoneToday": {
@@ -14430,20 +14332,6 @@
       }
     }
   },
-  "jobsMetaGoal": "Automan · {phones, plural, one {# phone} other {# phones}} · {tasks, plural, one {# task} other {# tasks}}",
-  "@jobsMetaGoal": {
-    "description": "Tasks: under the title of a task with a goal, who runs it and over how many phones and how many tasks the orchestrator handed out.",
-    "placeholders": {
-      "phones": {
-        "type": "int",
-        "example": "4"
-      },
-      "tasks": {
-        "type": "int",
-        "example": "5"
-      }
-    }
-  },
   "jobsPause": "Pause",
   "@jobsPause": {
     "description": "A batch task's page: the button that starts no new row; the rows at work finish."
@@ -14490,159 +14378,9 @@
   "@jobsNoRows": {
     "description": "A batch task's page: what the table says when no row has the state the filter names."
   },
-  "jobsNoTasks": "No tasks yet",
-  "@jobsNoTasks": {
-    "description": "The page of a task with a goal, where the orchestrator has handed out no task yet."
-  },
-  "jobsInstruction": "Instruction",
-  "@jobsInstruction": {
-    "description": "The page of a planned task: the label of the instruction the person wrote."
-  },
-  "jobsPlan": "Plan",
-  "@jobsPlan": {
-    "description": "The page of a task with a goal: the label of the list of tasks the orchestrator handed out."
-  },
-  "jobsLog": "Log",
-  "@jobsLog": {
-    "description": "The page of a task with a goal: the label of the list of what the orchestrator did."
-  },
-  "jobsTell": "Tell the orchestrator",
-  "@jobsTell": {
-    "description": "The page of a task with a goal: the accessible name and placeholder of the field where the person writes to the orchestrator while it works."
-  },
-  "jobsLogPhones": "Looked at {count, plural, one {# phone} other {# phones}}",
-  "@jobsLogPhones": {
-    "description": "The page of a task with a goal, the log: the orchestrator looked at the phones of the job; count is how many.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
-      }
-    }
-  },
-  "jobsLogRows": "Read rows {from} to {to} of “{name}”",
-  "@jobsLogRows": {
-    "description": "The page of a task with a goal, the log: the orchestrator read these rows of one of the person's tables.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Accounts"
-      },
-      "from": {
-        "type": "int",
-        "example": "1"
-      },
-      "to": {
-        "type": "int",
-        "example": "20"
-      }
-    }
-  },
-  "jobsLogWait": "Waited {duration} for {count, plural, one {# task} other {# tasks}}",
-  "@jobsLogWait": {
-    "description": "The page of a task with a goal, the log: the orchestrator waited for tasks or batch tasks to end; duration is how long it waited, as 2 min 10 s.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "4"
-      },
-      "duration": {
-        "type": "String",
-        "example": "2 min 10 s"
-      }
-    }
-  },
-  "jobsLogSingle": "Handed out a task: {ids}",
-  "@jobsLogSingle": {
-    "description": "The page of a task with a goal, the log: the orchestrator handed one task to an agent; ids is the task's id.",
-    "placeholders": {
-      "ids": {
-        "type": "String",
-        "example": "t1a2b3c4d5e6"
-      }
-    }
-  },
-  "jobsLogParallel": "Handed out tasks to several phones: {ids}",
-  "@jobsLogParallel": {
-    "description": "The page of a task with a goal, the log: the orchestrator handed a task to each of several phones at once; ids are the tasks' ids, separated by commas.",
-    "placeholders": {
-      "ids": {
-        "type": "String",
-        "example": "t1a2b3c4d5e6, t7f8a9b0c1d2"
-      }
-    }
-  },
-  "jobsLogChain": "Handed out a chain of {count, plural, one {# task} other {# tasks}}: {ids}",
-  "@jobsLogChain": {
-    "description": "The page of a task with a goal, the log: the orchestrator handed out tasks that run one after the other; ids are the tasks' ids, separated by commas.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "3"
-      },
-      "ids": {
-        "type": "String",
-        "example": "t1a2b3c4d5e6, t7f8a9b0c1d2"
-      }
-    }
-  },
-  "jobsLogBatch": "Proposed the task “{name}”",
-  "@jobsLogBatch": {
-    "description": "The page of a task with a goal, the log: the orchestrator proposed a batch task, which waits for the person to start it.",
-    "placeholders": {
-      "name": {
-        "type": "String",
-        "example": "Sign-in regression"
-      }
-    }
-  },
-  "jobsLogCancel": "Stopped {id}",
-  "@jobsLogCancel": {
-    "description": "The page of a task with a goal, the log: the orchestrator stopped a task or batch task; id is its id.",
-    "placeholders": {
-      "id": {
-        "type": "String",
-        "example": "t1a2b3c4d5e6"
-      }
-    }
-  },
-  "jobsLogSteer": "Told {id}: {text}",
-  "@jobsLogSteer": {
-    "description": "The page of a task with a goal, the log: the orchestrator sent a message to a task that runs; id is the task's id and text what it wrote.",
-    "placeholders": {
-      "id": {
-        "type": "String",
-        "example": "t1a2b3c4d5e6"
-      },
-      "text": {
-        "type": "String",
-        "example": "Skip the email method"
-      }
-    }
-  },
-  "jobsLogDone": "Finished: {summary}",
-  "@jobsLogDone": {
-    "description": "The page of a task with a goal, the log: the orchestrator ended the job, saying it was done; summary is what it wrote.",
-    "placeholders": {
-      "summary": {
-        "type": "String",
-        "example": "All four sign-ins work"
-      }
-    }
-  },
-  "jobsLogFailed": "Could not finish: {summary}",
-  "@jobsLogFailed": {
-    "description": "The page of a task with a goal, the log: the orchestrator ended the job, saying it could not do the goal; summary is what it wrote.",
-    "placeholders": {
-      "summary": {
-        "type": "String",
-        "example": "The code never arrived"
-      }
-    }
-  },
   "jobsDiscard": "Discard",
   "@jobsDiscard": {
-    "description": "Tasks: the button that takes back a batch task an orchestrator proposed."
+    "description": "Tasks: the button that takes back a batch task Automan proposed."
   },
   "jobsStopTitle": "Stop “{title}”?",
   "@jobsStopTitle": {
@@ -14680,7 +14418,7 @@
   },
   "jobsCallStart": "start the task",
   "@jobsCallStart": {
-    "description": "The action in \"Couldn't {action}: {error}\" when Start of a batch task an orchestrator proposed fails."
+    "description": "The action in \"Couldn't {action}: {error}\" when Start of a batch task Automan proposed fails."
   },
   "jobsCallStop": "stop the task",
   "@jobsCallStop": {
@@ -16254,10 +15992,6 @@
   "@jobsErrNotInJob": {
     "description": "A task's page: in red when Rejoin or Remove finds the phone not in the task."
   },
-  "jobsErrProposal": "Each part of the plan needs words and a phone of the task",
-  "@jobsErrProposal": {
-    "description": "A planned task's plan: in red when an edit of the plan leaves a part without words or phones."
-  },
   "jobsErrColumnTaken": "The dataset has columns of its own: {columns}",
   "@jobsErrColumnTaken": {
     "description": "A task's results: in red when writing back would overwrite columns the person made; Replace writes over all of them.",
@@ -16710,50 +16444,6 @@
   "@needsTogether": {
     "description": "A phone's approval card in a task: opens Needs you on the task, where one card answers them all."
   },
-  "jobsRunPlan": "Run the plan",
-  "@jobsRunPlan": {
-    "description": "A planned task whose plan waits for the person: the button that confirms the plan and runs it."
-  },
-  "jobsEditPlan": "Edit plan",
-  "@jobsEditPlan": {
-    "description": "A planned task whose plan waits for the person: the button that edits the plan."
-  },
-  "jobsSavePlan": "Save plan",
-  "@jobsSavePlan": {
-    "description": "Editing a plan: the button that saves it."
-  },
-  "jobsPlanAdd": "Add a part",
-  "@jobsPlanAdd": {
-    "description": "Editing a plan: the button that adds a part (some phones and what they do)."
-  },
-  "jobsPlanRemove": "Remove part {number}",
-  "@jobsPlanRemove": {
-    "description": "Editing a plan: the button that removes a part, as its tooltip.",
-    "placeholders": {
-      "number": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
-  "jobsPlanPart": "Part {number}",
-  "@jobsPlanPart": {
-    "description": "A part of a plan: some phones and what they do, by its number.",
-    "placeholders": {
-      "number": {
-        "type": "int",
-        "example": "2"
-      }
-    }
-  },
-  "jobsPlanPhones": "Phones",
-  "@jobsPlanPhones": {
-    "description": "Editing a plan: the menu of the phones a part runs on."
-  },
-  "jobsCallRunPlan": "run the plan",
-  "@jobsCallRunPlan": {
-    "description": "What could not be done, in toastCouldNot: confirming a plan."
-  },
   "jobsRunAgain": "Run again",
   "@jobsRunAgain": {
     "description": "A task that ended: the button that starts it again with the same phones, data and instruction."
@@ -17150,10 +16840,6 @@
   "@sendByData": {
     "description": "Send task, How to split: a row of the data for each run."
   },
-  "sendPlanner": "Planner",
-  "@sendPlanner": {
-    "description": "Send task, How to split: an orchestrator splits the task."
-  },
   "sendData": "Data",
   "@sendData": {
     "description": "Send task: the button and card of the data."
@@ -17520,17 +17206,13 @@
   "@needsChange": {
     "description": "The accessibility label of the box that shows, on Automan's question before it changes a file, the lines it adds and removes: in the window and on the page that answers approvals in a browser."
   },
-  "settingsDefsKindDesk": "Desk",
-  "@settingsDefsKindDesk": {
-    "description": "Settings › Agents › Definitions: the kind of Automan's own definition that works with the person's files, datasets and tasks in the panel of All phones, without a phone of its own."
-  },
-  "jobsNotRead": "Not read",
-  "@jobsNotRead": {
-    "description": "A task's page, the pane of the AI that plans a goal over the phones: the label over the person's messages it had not read when it stopped, which come back here."
-  },
   "deskLabel": "Automan",
   "@deskLabel": {
     "description": "The accessibility label of the right panel of All phones: the conversation with Automan about the person's files, datasets and phones."
+  },
+  "deskAgent": "Agent",
+  "@deskAgent": {
+    "description": "All phones' message box: the tooltip of the button that chooses which agent without a phone a new conversation runs; shown when the person has more than one."
   },
   "deskHistory": "Automan's conversations",
   "@deskHistory": {
@@ -17631,5 +17313,17 @@
   "wallSelectAll": "Select all",
   "@wallSelectAll": {
     "description": "All phones: the button of the toolbar over the wall, while phones are selected, that selects every phone the wall shows."
+  },
+  "oldHomeTitle": "Automan moved to ~/.automan",
+  "@oldHomeTitle": {
+    "description": "A card in the sidebar, once after updating to the version that keeps everything in ~/.automan: its title. ~/.automan is a folder: keep it as it is."
+  },
+  "oldHomeBody": "Everything Automan keeps now lives in ~/.automan. Your old data stays in the folders below. Add your phones, their PINs and your model keys again, and restart the agents that use Automan.",
+  "@oldHomeBody": {
+    "description": "The card oldHomeTitle: what changed and what the person does again. The old folders are listed under it."
+  },
+  "oldHomeDismissLabel": "Dismiss the notice that Automan moved",
+  "@oldHomeDismissLabel": {
+    "description": "The close button of the card oldHomeTitle, for screen readers."
   }
 }

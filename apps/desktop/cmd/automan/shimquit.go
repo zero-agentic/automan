@@ -10,6 +10,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -28,12 +29,12 @@ import (
 // the shim session moves the agent's session to Automan as after any quit
 // (shimSession.run, awaitReopen): it replays the agent's initialize, and
 // tells the agent when the tools differ.
-func runQuitShim(dirs api.Dirs, stdin io.Reader, stdout io.Writer) error {
-	tok, err := api.EnsureToken(dirs.TokenFile())
+func runQuitShim(h home.Home, stdin io.Reader, stdout io.Writer) error {
+	tok, err := api.EnsureToken(h.AgentToken())
 	if err != nil {
 		return err
 	}
-	return runWithoutAutoman(newShimSession(dirs, tok, stdout), stdin)
+	return runWithoutAutoman(newShimSession(h, tok, stdout), stdin)
 }
 
 // runWithoutAutoman runs the shim session on a server of its own until a
@@ -52,7 +53,7 @@ func runWithoutAutoman(s *shimSession, stdin io.Reader) error {
 				return
 			case <-time.After(s.poll):
 			}
-			if c, err := api.Dial(s.dirs); err == nil {
+			if c, err := api.Dial(s.home.Socket()); err == nil {
 				c.Close()
 				conn.CloseWrite() // the session ends here; run reconnects, to Automan
 				return

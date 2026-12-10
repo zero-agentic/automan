@@ -91,7 +91,7 @@ func (ru *run) hooks() runtime.Hooks[taskState] {
 		Filed:    ru.filed,
 		Ended:    ru.ended,
 		Redact:   ru.red,
-		Local:    ru.desk(),
+		Local:    !ru.hasPhone(),
 	}
 }
 
@@ -123,10 +123,8 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 	s.memory = !cfg.NoMemory && ru.r.opt.Memories != nil
 	sh = runtime.StretchHooks{On: s.on, End: s.end, OnError: ru.extensionError, UI: s.uiOf()}
 	defer func() {
-		if err == nil && ru.desk() {
-			sh.Extensions, sh.Prompt = stretchExtensions(ru.exts, s.deskRegistry()), ru.prompt
-		} else if err == nil {
-			sh.Extensions = stretchExtensions(ru.exts, s.registry())
+		if err == nil {
+			sh.Extensions, sh.Prompt = s.stretchExtensions(ru.exts), ru.prompt
 		}
 	}()
 	if !s.fresh {
@@ -137,33 +135,11 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		return sh, err
 	}
 	switch {
-	case ru.desk() && def.Kind != KindDesk:
-		return sh, fmt.Errorf("agent %s is no desk", def.Name)
-	case !ru.desk() && def.Kind != KindOperator:
+	case ru.hasPhone() && !def.has(extPhone):
 		return sh, fmt.Errorf("agent %s does no task on a phone", def.Name)
+	case !ru.hasPhone() && def.has(extPhone):
+		return sh, fmt.Errorf("agent %s needs a phone", def.Name)
 	}
-	if ru.desk() {
-		began := st.App.Skills
-		if rs := ru.restored; rs != nil {
-			began = rs.skills
-		}
-		if s.first {
-			if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
-				return sh, err
-			}
-			c := cfg.runtimeConfig()
-			sh.Config = &c
-		}
-		s.def = def
-		s.deskStretch(def, cfg, began)
-		ru.setting.Lock()
-		ru.renewSkills()
-		ru.setting.Unlock()
-		return sh, nil
-	}
-	s.def = def
-	ru.exts = def.Extensions
-	ru.free = def.tools(nil, s.specSched(), ru.req.job, s.memory)
 	if s.first {
 		if cfg, err = def.apply(cfg, ru.r.opt.Model); err != nil {
 			return sh, err
@@ -174,6 +150,30 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		c := cfg.runtimeConfig()
 		sh.Config = &c
 	}
+	s.def = def
+	ru.exts = def.Extensions
+	if ru.hasPhone() {
+		// The phone's tools and system prompt are made as it connects.
+		ru.free = def.tools(nil, s.specSched(), ru.req.job, s.memory)
+		return sh, nil
+	}
+	ru.free = deskFree(s.memory && def.has(extMemory))
+	ru.mu.Lock()
+	ru.only = def.Skills
+	ru.mu.Unlock()
+	began := st.App.Skills
+	if rs := ru.restored; rs != nil {
+		began = rs.skills
+	}
+	set := ru.skillsOf(began)
+	ru.prompt = ru.deskPrompt(def, cfg, slices.ContainsFunc(ru.free, func(t ai.Tool) bool { return t.Name == rememberName }), skillsSection(set))
+	ru.prompted, ru.told = skillNames(set), skillNames(set)
+	if s.told != nil {
+		ru.told = *s.told
+	}
+	ru.setting.Lock()
+	ru.renewSkills()
+	ru.setting.Unlock()
 	return sh, nil
 }
 
@@ -381,6 +381,10 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 	extra := scheduledMessage(s.sch) + ru.asked
 	if j := ru.req.job; j != nil {
 		extra += j.intro + "\n\n"
+		if ru.names(extFiles) && ru.r.offers(extFiles) {
+			// The rows share the job's folder, and one system prompt.
+			extra += fmt.Sprintf("Put the files you make in out/%d/ of your folder.\n\n", j.row)
+		}
 	}
 	if extra != "" {
 		text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
@@ -467,13 +471,19 @@ func (s *stretch) on(e agent.Event) {
 		// away: it is told again from the system prompt's.
 		ru.told = ru.prompted
 	case agent.ToolExecutionEnd:
-		if ru.desk() {
-			text := ai.ToolResultMessage{Content: e.Result.Content}.Text()
-			ru.logStep(e.Call, deskStepStatus(e.Result.IsError, text), deskStepIntent(e.Call), deskCardOf(e.Call.Name, text))
+		// A call that ran is a step, but Automan's own (remember, skill,
+		// finish) and those the loop answered itself.
+		if freeTool(e.Call.Name) {
 			return
 		}
-		// A phone's call that ran is a step of the task.
 		res, ok := e.Result.Details.(phoneResult)
+		if !phoneTool(e.Call.Name) {
+			text := ai.ToolResultMessage{Content: e.Result.Content}.Text()
+			if status := deskStepStatus(e.Result.IsError, text); e.Call.ArgumentsError == "" && status != "unknown_tool" {
+				ru.logStep(e.Call, status, deskStepIntent(e.Call), deskCardOf(e.Call.Name, text))
+			}
+			return
+		}
 		if !ok {
 			return
 		}
@@ -486,7 +496,7 @@ func (s *stretch) on(e agent.Event) {
 			ru.mu.Lock()
 			ru.note, ru.thinking, ru.answered, ru.first = e.Message.Text(), thinkingOf(e.Message.Content), time.Now(), 0
 			ru.mu.Unlock()
-			if ru.desk() {
+			if !ru.names(extFinish) {
 				s.idle = strings.TrimSpace(e.Message.Text())
 			}
 		}
@@ -510,8 +520,8 @@ func (ru *run) hear(m agent.Message) {
 		ru.mu.Unlock()
 	}
 	switch {
-	case ru.desk():
-		// No gateway task keeps the desk's steps.
+	case !ru.hasPhone():
+		// No gateway task keeps its steps.
 	case m.From != "":
 		_ = ru.r.opt.Server.AgentSaid(ru.req.Device, m.From, m.Text())
 	default:
@@ -571,7 +581,7 @@ func (s *stretch) screenNote(ctx context.Context) []agent.Message {
 // meta is Automan's part of the file's header.
 func (ru *run) meta() json.RawMessage {
 	st := ru.s.Status()
-	m := meta{Desk: st.App.Desk, Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
+	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
 		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images), TaskLimits: st.App.TaskLimits}
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
@@ -603,17 +613,16 @@ func (ru *run) filed(b session.Brief) {
 // ended shows the end of a stretch, and lets go of the phone and of what no
 // longer needs holding.
 func (ru *run) ended(show func()) {
-	if ru.desk() {
-		ru.deskEnded(show)
-		return
-	}
 	r := ru.r
 	r.mu.Lock()
 	show()
-	if r.active[ru.req.Device] == ru.id {
-		delete(r.active, ru.req.Device)
+	freed := false
+	if ru.hasPhone() {
+		if r.active[ru.req.Device] == ru.id {
+			delete(r.active, ru.req.Device)
+		}
+		freed = r.releaseLocked(ru.req.Device, ru.id)
 	}
-	freed := r.releaseLocked(ru.req.Device, ru.id)
 	ru.used = time.Now()
 	r.trimLocked()
 	r.mu.Unlock()

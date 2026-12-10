@@ -73,7 +73,7 @@ func runGateway(theme, page string, dev, hidden, withVideo bool, timeout time.Du
 		StartPage: page,
 		Hidden:    hidden,
 		Menus:     []*mygo.MenuItem{menu},
-		Secrets:   &secret.Memory{},
+		PINs:      &secret.Memory{},
 		// The demo's gateway serves no HTTP; the token only fills Settings.
 		AgentToken: demoToken,
 	})

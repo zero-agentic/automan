@@ -123,7 +123,7 @@ func buildThread(in threadInput) []item {
 		}
 	}
 	desk := make([][]operator.Step, len(stretches))
-	if in.Conv != nil && in.Conv.Desk {
+	if in.Conv != nil && !in.Conv.HasPhone() {
 		for _, s := range in.Conv.Log {
 			if s.Tool != gateway.PersonStep {
 				k := stretchAt(stretches, s.At)
@@ -194,7 +194,7 @@ func buildThread(in threadInput) []item {
 			it.Pictures, it.Screen, it.Files, it.Phones = s.Pictures, s.Screen, s.Files, s.Phones
 			k, sec := placeAt(stretches, s.At, live)
 			// A desk's message read before its stretch's first call opens it.
-			if in.Conv.Desk && sec == secDuring && !slices.ContainsFunc(desk[k], func(d operator.Step) bool { return d.At.Before(s.At) }) {
+			if !in.Conv.HasPhone() && sec == secDuring && !slices.ContainsFunc(desk[k], func(d operator.Step) bool { return d.At.Before(s.At) }) {
 				sec = secOpening
 			}
 			add(it, k, sec)
@@ -244,7 +244,7 @@ func buildThread(in threadInput) []item {
 // deskLogged reports a desk conversation whose log has the person's first
 // message, which it queues as any other.
 func deskLogged(s *operator.Status) bool {
-	return s != nil && s.Desk && slices.ContainsFunc(s.Log, func(st operator.Step) bool { return st.Tool == gateway.PersonStep })
+	return s != nil && !s.HasPhone() && slices.ContainsFunc(s.Log, func(st operator.Step) bool { return st.Tool == gateway.PersonStep })
 }
 
 // replyOf reports whether a stretch that ended has a reply: the model's

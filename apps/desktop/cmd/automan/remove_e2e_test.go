@@ -14,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // buildE2E builds the e2e build of the app.
@@ -125,11 +126,11 @@ type gatewayOf struct {
 	ctl *api.Control
 }
 
-func dialGateway(t *testing.T, d api.Dirs) *gatewayOf {
+func dialGateway(t *testing.T, d home.Home) *gatewayOf {
 	t.Helper()
 	var ctl *api.Control
 	waitFor(t, "the control socket", 20*time.Second, func() bool {
-		c, err := api.DialControl(d)
+		c, err := api.DialControl(d.Socket())
 		ctl = c
 		return err == nil
 	})
@@ -180,14 +181,14 @@ func (g *gatewayOf) tasksOn(id string) int {
 func TestRemovePhoneInTheApp(t *testing.T) {
 	bin := buildE2E(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	backend := newFakeBackend(t)
 	app := startApp(t, bin, home, backend.URL, filepath.Join(home, "opened.txt"))
 	win := app.window(t)
 	app.waitText(t, win, "iPhone 17 (fake)")
 	gw := dialGateway(t, d)
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	for _, phone := range []string{"iPhone 17 (fake)", "Pixel 9 (fake)"} {
 		if text, isErr := agent.call(t, "phone_connect", map[string]any{"device": phone, "task": "Look at the home screen"}); isErr {
 			t.Fatalf("connect to %s:\n%s", phone, text)
@@ -229,7 +230,7 @@ func TestRemovePhoneInTheApp(t *testing.T) {
 	if n := gw.tasksOn("fake-pixel-9"); n != 1 {
 		t.Errorf("the Pixel's history: %d tasks, want it kept", n)
 	}
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 	log := app.out.String()
 	for _, want := range []string{`msg="device removed" device=fake-iphone-17`, `msg="device removed" device=fake-pixel-9`,

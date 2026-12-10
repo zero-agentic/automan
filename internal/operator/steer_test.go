@@ -473,7 +473,7 @@ func TestContinueAfterStop(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.g.Stop("pixel")
-	h.r.Stop("pixel")
+	stopPhone(h.r, "pixel")
 	st := h.wait(t)
 	if st.End != runtime.Stopped || !st.Continuable || len(st.Steering) != 0 || len(st.Returned) != 1 {
 		t.Fatalf("status: %+v", st)

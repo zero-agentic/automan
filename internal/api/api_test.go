@@ -16,12 +16,13 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
-// shortDirs returns dirs under /tmp (the temporary folder on Windows,
+// shortHome returns a home under /tmp (the temporary folder on Windows,
 // which has no /tmp): Unix socket paths must stay short.
-func shortDirs(t *testing.T) Dirs {
+func shortHome(t *testing.T) home.Home {
 	t.Helper()
 	tmp := "/tmp"
 	if runtime.GOOS == "windows" {
@@ -32,19 +33,23 @@ func shortDirs(t *testing.T) Dirs {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(base) })
-	return Dirs{Config: filepath.Join(base, "c"), Data: filepath.Join(base, "d"), Run: filepath.Join(base, "r")}
+	h := home.At(base)
+	if err := h.Ensure(); err != nil {
+		t.Fatal(err)
+	}
+	return h
 }
 
-func startServer(t *testing.T, d Dirs, trusted bool) (*gateway.Gateway, *Listener) {
+func startServer(t *testing.T, d home.Home, trusted bool) (*gateway.Gateway, *Listener) {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	return startServerWith(t, d, trusted, demo.NewProvider(driver.Android, dev))
 }
 
 // startServerWith serves a gateway with this provider's phones.
-func startServerWith(t *testing.T, d Dirs, trusted bool, p driver.Provider) (*gateway.Gateway, *Listener) {
+func startServerWith(t *testing.T, d home.Home, trusted bool, p driver.Provider) (*gateway.Gateway, *Listener) {
 	t.Helper()
-	ln, err := Listen(d)
+	ln, err := Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +58,7 @@ func startServerWith(t *testing.T, d Dirs, trusted bool, p driver.Provider) (*ga
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, err := EnsureToken(d.TokenFile())
+	tok, err := EnsureToken(d.AgentToken())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -71,15 +76,15 @@ func startServerWith(t *testing.T, d Dirs, trusted bool, p driver.Provider) (*ga
 }
 
 func TestSingleGatewayAndPermissions(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	startServer(t, d, false)
-	if _, err := Listen(d); !errors.As(err, new(*RunningError)) {
+	if _, err := Listen(d.Socket(), d.Lock()); !errors.As(err, new(*RunningError)) {
 		t.Fatalf("second gateway: %v", err)
 	}
 	if runtime.GOOS == "windows" {
 		return
 	}
-	for path, want := range map[string]os.FileMode{d.Run: 0o700, d.Socket(): 0o600, d.TokenFile(): 0o600} {
+	for path, want := range map[string]os.FileMode{d.Run(): 0o700, d.Socket(): 0o600, d.AgentToken(): 0o600} {
 		st, err := os.Stat(path)
 		if err != nil {
 			t.Fatal(err)
@@ -95,7 +100,7 @@ func TestSingleGatewayAndPermissions(t *testing.T) {
 // does). Accept fails while the listener is still closing, so Serve must
 // wait for Close to finish.
 func TestServeFreesTheLock(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, NoScreenshots: true})
 	if err != nil {
@@ -103,7 +108,7 @@ func TestServeFreesTheLock(t *testing.T) {
 	}
 	defer g.Close()
 	for i := range 20 {
-		ln, err := Listen(d)
+		ln, err := Listen(d.Socket(), d.Lock())
 		if err != nil {
 			t.Fatalf("round %d: %v", i, err)
 		}
@@ -112,7 +117,7 @@ func TestServeFreesTheLock(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { done <- srv.Serve(ctx, ln) }()
 		// One client first, so Serve is blocked in Accept when it stops.
-		ctl, err := DialControl(d)
+		ctl, err := DialControl(d.Socket())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,11 +130,11 @@ func TestServeFreesTheLock(t *testing.T) {
 }
 
 func TestMCPOverSocket(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	startServer(t, d, false)
 
 	// A wrong token is refused.
-	c, err := Dial(d)
+	c, err := Dial(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -138,11 +143,11 @@ func TestMCPOverSocket(t *testing.T) {
 	}
 	c.Close()
 
-	c, err = Dial(d)
+	c, err = Dial(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, _ := EnsureToken(d.TokenFile())
+	tok, _ := EnsureToken(d.AgentToken())
 	br, _, err := Greet(c, Hello{Role: RoleMCP, Token: tok})
 	if err != nil {
 		t.Fatal(err)
@@ -167,8 +172,8 @@ func TestMCPOverSocket(t *testing.T) {
 // and one made with the old token goes on: only this user's processes reach
 // the socket, and agents there read the new token when they connect again.
 func TestSetToken(t *testing.T) {
-	d := shortDirs(t)
-	ln, err := Listen(d)
+	d := shortHome(t)
+	ln, err := Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +183,7 @@ func TestSetToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	old, err := EnsureToken(d.TokenFile())
+	old, err := EnsureToken(d.AgentToken())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +199,7 @@ func TestSetToken(t *testing.T) {
 	})
 	connect := func(tok string) (*sdk.ClientSession, error) {
 		t.Helper()
-		c, err := Dial(d)
+		c, err := Dial(d.Socket())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -217,7 +222,7 @@ func TestSetToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tok, err := NewToken(d.TokenFile())
+	tok, err := NewToken(d.AgentToken())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,9 +242,9 @@ func TestSetToken(t *testing.T) {
 }
 
 func TestControl(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	g, _ := startServer(t, d, false)
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,9 +290,9 @@ func TestControl(t *testing.T) {
 }
 
 func TestTrustedControl(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	g, _ := startServer(t, d, true)
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,9 +333,9 @@ func TestTrustedControl(t *testing.T) {
 // agent's call stopped waiting. The agent's next call, with the approval_id
 // or without, gets the answer, and the person is not asked again.
 func TestTrustedControlLateDecision(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	g, _ := startServer(t, d, true)
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -382,19 +387,6 @@ func TestEnsureToken(t *testing.T) {
 	}
 }
 
-func TestDefaultDirsHome(t *testing.T) {
-	t.Setenv(HomeEnv, "/tmp/automan-x")
-	d, err := DefaultDirs()
-	home, _ := filepath.Abs("/tmp/automan-x") // D:\tmp\automan-x on Windows
-	sock := filepath.Join(home, "run", "automan.sock")
-	if runtime.GOOS == "windows" {
-		sock = pipeName(filepath.Join(home, "run"))
-	}
-	if err != nil || d.Socket() != sock || d.Rules() != filepath.Join(home, "config", "rules.yaml") {
-		t.Fatalf("%+v %v", d, err)
-	}
-}
-
 // TestPipeName: each runtime folder has its own pipe, the same whatever the
 // case of its path, as Windows paths ignore case.
 func TestPipeName(t *testing.T) {
@@ -411,7 +403,7 @@ func TestPipeName(t *testing.T) {
 }
 
 // TestSocketPathTooLong: a socket path the system cannot take fails with an
-// error that says so and names AUTOMAN_HOME, not with "invalid argument".
+// error that names it, not with "invalid argument".
 func TestSocketPathTooLong(t *testing.T) {
 	if socketPathLimit("linux") != 107 || socketPathLimit("darwin") != 103 {
 		t.Fatal("limits")
@@ -419,23 +411,28 @@ func TestSocketPathTooLong(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("Windows listens on a named pipe")
 	}
-	d := shortDirs(t)
-	d.Run = filepath.Join(d.Run, strings.Repeat("x", 120))
+	base := shortHome(t)
+	d := home.At(filepath.Join(base.Root(), strings.Repeat("x", 120)))
+	if err := d.Ensure(); err != nil {
+		t.Fatal(err)
+	}
 	var long *PathTooLongError
-	if _, err := Listen(d); !errors.As(err, &long) || !strings.Contains(err.Error(), HomeEnv) || long.Path != d.Socket() {
+	if _, err := Listen(d.Socket(), d.Lock()); !errors.As(err, &long) || long.Path != d.Socket() || !strings.Contains(err.Error(), d.Socket()) {
 		t.Fatalf("listen: %v", err)
 	}
-	if _, err := Dial(d); !errors.As(err, &long) {
+	if _, err := Dial(d.Socket()); !errors.As(err, &long) {
 		t.Fatalf("dial: %v", err)
 	}
-	// One byte within the limit still listens.
-	d = shortDirs(t)
-	pad := socketPathLimit(runtime.GOOS) - len(filepath.Join(d.Run, "x", "automan.sock")) + 1
-	d.Run = filepath.Join(d.Run, strings.Repeat("x", pad))
+	// At the limit it still listens.
+	pad := socketPathLimit(runtime.GOOS) - len(base.Socket()) - 1
+	d = home.At(filepath.Join(base.Root(), strings.Repeat("y", pad)))
+	if err := d.Ensure(); err != nil {
+		t.Fatal(err)
+	}
 	if len(d.Socket()) != socketPathLimit(runtime.GOOS) {
 		t.Fatalf("socket path is %d bytes", len(d.Socket()))
 	}
-	ln, err := Listen(d)
+	ln, err := Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatalf("at the limit: %v", err)
 	}
@@ -445,7 +442,7 @@ func TestSocketPathTooLong(t *testing.T) {
 // TestQuit ends the process hosting the gateway on request, which Windows
 // needs (it has no signal for that), and refuses where nothing can quit.
 func TestQuit(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, NoScreenshots: true})
 	if err != nil {
@@ -453,7 +450,7 @@ func TestQuit(t *testing.T) {
 	}
 	defer g.Close()
 	serve := func(quit func()) (context.CancelFunc, chan error) {
-		ln, err := Listen(d)
+		ln, err := Listen(d.Socket(), d.Lock())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -467,7 +464,7 @@ func TestQuit(t *testing.T) {
 		return cancel, done
 	}
 	call := func() error {
-		ctl, err := DialControl(d)
+		ctl, err := DialControl(d.Socket())
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -498,14 +495,14 @@ func TestQuit(t *testing.T) {
 // The version method says what hosts the gateway, and show brings the
 // app's window up, so that opening Automan again finds the running one.
 func TestKindAndShow(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer g.Close()
-	ln, err := Listen(d)
+	ln, err := Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -517,7 +514,7 @@ func TestKindAndShow(t *testing.T) {
 	go func() { done <- srv.Serve(ctx, ln) }()
 	defer func() { cancel(); <-done; ln.Close() }()
 
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -85,7 +85,7 @@ func TestQueuedMessagesComeBackAfterARestart(t *testing.T) {
 		t.Fatalf("the transcript: %+v, %v", o, err)
 	}
 	// The pictures taken back are gone, and the one read is kept once.
-	if files, _ := os.ReadDir(strings.TrimSuffix(path, ".jsonl") + ".files"); len(files) != 1 {
+	if files, _ := os.ReadDir(strings.TrimSuffix(path, ".jsonl") + ".pictures"); len(files) != 1 {
 		t.Fatalf("files: %v", files)
 	}
 }

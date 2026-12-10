@@ -21,8 +21,8 @@ import (
 )
 
 // OCR with Windows.Media.Ocr, the recognizer Windows 10 and 11 carry,
-// called through its WinRT interfaces with syscall, as Automan has no cgo
-// (the same way internal/secret reaches Windows Hello). It reads the
+// called through its WinRT interfaces with syscall, as Automan has no cgo.
+// It reads the
 // languages whose OCR packs are installed, which come with the languages
 // in Windows' settings: Automan takes the first of Languages that is
 // installed (Chinese reads English too), else the person's own, once, and

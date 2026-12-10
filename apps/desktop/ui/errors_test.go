@@ -16,7 +16,6 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // shownElsewhere are the exported errors of internal/dataset,
@@ -31,7 +30,7 @@ var shownElsewhere = map[string]string{
 	"operator.ErrLooserMode":         "an agent's message over MCP (phone_task_steer), never the person's",
 	"operator.ErrClosed":             "the runner is closed when Automan quits",
 	"operator.ErrNotFound":           "a conversation deleted already (panelstate.go)",
-	"operator.ErrEmpty":              "Send is off while a message is empty (composer.go, orchestra.go)",
+	"operator.ErrEmpty":              "Send is off while a message is empty (composer.go)",
 	"operator.ErrNotRunning":         "Ask Automan's box (composer.go)",
 	"operator.ErrNotLoaded":          "Continue goes on once the runner holds the conversation (composer.go)",
 	"operator.ErrNoKey":              "the box's model menu offers only providers with a key (composermenus.go)",
@@ -210,7 +209,6 @@ func TestErrorText(t *testing.T) {
 		{&operator.DatasetInUseError{Job: "j1", Title: "Check stores"}, locales.JobsErrDatasetInUse("Check stores")},
 		{&dataset.CellValueError{Row: 3, Column: "Price", Kind: dataset.KindNumber}, locales.DatasetsErrCellValue(3, "Price", locales.DatasetsKindNumber())},
 		{fmt.Errorf("adding: %w", gateway.ErrUnknownGroup), locales.GroupsErrGone()},
-		{fmt.Errorf("saving: %w", secret.ErrCancelled), ""},
 		{context.Canceled, ""},
 	} {
 		if got := ta.errorText(c.err); got != c.want {

@@ -231,7 +231,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
     | `files` | pi's file tools (T7) | `registerTool`, `setActiveTools` |
     | `datasets`, `tasks` | The desk's tools (§8, §9) | `registerTool` |
 
-  - The phone agent is `phone, limits, protectedPaths, permissionGate, guides, notes, skills, memory, finish`; the orchestrator and its subs use the same extensions, so the copy in `orch.go` goes. The desk is `limits, protectedPaths, permissionGate, files, datasets, tasks, skills, memory, notes` (T19).
+  - The phone agent names `phone, guides, notes, memory, skills, finish`; the desk `files, datasets, tasks, skills, memory, notes` (T19). The guards `protectedPaths`, `permissionGate` and `limits` run first on every stretch and are not named ([one-agent-home.md](one-agent-home.md) §1).
   - **The move changes no request.** The goldens (`TestRecordedRequests`, `TestRecordedRunner`, `TestRecordedOperator`) are pinned first, and the hooks move over with no byte changed. The notes keep their order: guide, mode, skills, screen. What changes on purpose is listed per decision, each in a commit of its own.
 - **T3. pi's boundaries carry every message the app adds.**
   - `AgentSession.SendMessage(CustomMessage, SendOptions{TriggerTurn, DeliverAs})` is the one way the app's own texts reach the model, as pi's `sendCustomMessage`. A `CustomMessage` keeps our message kinds as pi's `customType` (`guide`, `nudge`, `mode`, `skills`, `screen`), and `Compose` stays our `convertToLlm`.
@@ -278,13 +278,13 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - **The tool set.** In Read only the `files` extension calls `setActiveTools` with the tools whose definitions are read-only, as pi's plan mode does; the other modes offer every tool. The phone tools stay offered in every mode: the gateway's policy gates them.
   - **`permissionGate`**, a `tool_call` handler built like `permission-gate.ts`, reads the mode at each call and asks through `ctx.UI().Confirm(title, message)` where the table says ask, with the diff for `write` and `edit`. Without a UI (`ctx.HasUI()` false: a scheduled or unattended task) it blocks, as pi's does. It passes the phone extension's tools, which the gateway gates. After a change to Read only in the middle of a stretch it blocks every tool the table refuses at once, and `setActiveTools` removes them from the next turn.
   - **`protectedPaths`**, a second handler built like pi's `protected-paths.ts`, runs before `permissionGate` in every mode, Full access too. It blocks `write`, `edit` and `dataset_export` into:
-    - Automan's own data folder, except the conversation's own folder;
+    - `~/.automan`, except the conversation's own folder;
     - `~/Library/LaunchAgents`;
     - the shell's startup files: `.zshrc`, `.zprofile`, `.zshenv`, `.zlogin`, `.zlogout`, the same names under `$ZDOTDIR`, `.bashrc`, `.bash_profile`, `.profile`, and `~/.config/fish`;
     - `~/.ssh`.
 
     Writing there would run code later, open the machine to others, or change Automan's own permissions.
-  - **How both handlers see a path:** resolved by `path_utils` as the tool will, then to its real path through its deepest existing folder (a target that does not exist yet, under a symlinked folder, is caught), then compared case-folded and NFC-normalized, as APFS compares names. The scratch exception compares real paths too. Automan's desktop app runs on macOS and Windows; on Windows the list is Automan's data folder and the Startup folder.
+  - **How both handlers see a path:** resolved by `path_utils` as the tool will, then to its real path through its deepest existing folder (a target that does not exist yet, under a symlinked folder, is caught), then compared case-folded and NFC-normalized, as APFS compares names. The scratch exception compares real paths too. Automan's desktop app runs on macOS and Windows; on Windows the list is `~/.automan` and the Startup folder.
   - The tools themselves stay pi's.
 
 ### Messages while the agent works
@@ -354,7 +354,7 @@ Built as planned, then changed on 2026-12-09: the banner above the mirror became
 ### Files, datasets and tasks
 
 - **T19. The desk conversation** is Ask Automan without a phone: an agent definition (`agents/desk.md`) with its own extensions, run by the same session and stretch as a phone conversation.
-  - Its extensions: `limits, protectedPaths, permissionGate, files, datasets, tasks, skills, memory, notes` (T2). **No `phone`, no `finish`**: it reaches phones through tasks.
+  - Its extensions: `files, datasets, tasks, skills, memory, notes`, after the guards every stretch runs (T2). **No `phone`, no `finish`**: it reaches phones through tasks. There is no kind: what a definition does follows from its extensions.
   - **A turn of text ends the Run, as in pi**: the text is the desk's reply, with no nudge (the phone agent's "Nobody reads your text", `prompt.go:36`, is not the desk's), and the end is Done.
   - It starts with `Runner.Start` and goes on with `Continue`, as any conversation; there is no `StartDesk` or `ContinueDesk`. A definition without `phone` needs no device. Merging `Start`, `Continue` and `Steer` into pi's `prompt` waits for phase 5.
   - It keeps its transcript and has a history of its own (no `Once`).
@@ -787,8 +787,7 @@ Superseded in part on 2026-12-09; see the note at T14.
 ### 7. The desk conversation (`internal/operator`)
 
 - **A definition, not a path.** `agents/desk.md`:
-  - kind `desk`;
-  - `extensions: limits, protectedPaths, permissionGate, files, datasets, tasks, skills, memory, notes` (T19);
+  - `extensions: files, datasets, tasks, skills, memory, notes` (T19);
   - limits of 60 steps, 30 minutes and US$1, like the orchestrator's (T5).
 - **Starting and continuing.** `Runner.Start(cfg, Request{Agent: "desk", Task, Extra, Context})` and `Continue`, `Steer`, `FollowUp` and `ClearQueue` as for any conversation (T19).
   - `Runner.start` refuses an empty `Device` only for a definition with the `phone` extension.
@@ -804,7 +803,7 @@ Superseded in part on 2026-12-09; see the note at T14.
   - the dataset open on the Datasets page.
 
   In a task tool, `selection` means these phones.
-- **Its folder.** `<data>/desk/<conversation>/` is the tools' `cwd`:
+- **Its folder.** `~/.automan/workspaces/<conversation>/` is the tools' `cwd`:
   - attachments are copied in as `files/<name>`;
   - what the agent makes goes in `out/`.
 

@@ -22,7 +22,6 @@ import (
 	"github.com/zero-agentic/automan/internal/history"
 	"github.com/zero-agentic/automan/internal/ocr"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/tailnet"
 	"github.com/zero-agentic/automan/internal/traffic"
 )
@@ -36,6 +35,13 @@ type Options struct {
 	// DataDir holds the history database and media. Empty keeps history in
 	// memory only.
 	DataDir string
+	// RecordingsDir, PhoneFilesDir and TrafficDir hold Automan's own screen
+	// recordings, the files copied from phones (a folder per phone) and the
+	// traffic proxy's certificate authority. Empty puts them in DataDir:
+	// recordings/, files/ and DataDir itself.
+	RecordingsDir string
+	PhoneFilesDir string
+	TrafficDir    string
 	// Policy decides actions; nil uses the bundled rules.
 	Policy *policy.Engine
 
@@ -78,29 +84,19 @@ type Options struct {
 	TrustNewAgents bool
 	// DefaultScope is what a newly approved agent may do; default everything.
 	DefaultScope Scope
-	// PIN returns a phone's saved PIN when the person asks to unlock it
-	// from the computer, after they confirm (Touch ID); the gateway enters
-	// it through driver.Unlocker and forgets it. Nil means unlocking from
+	// PIN returns a phone's saved PIN, for the gateway to enter it through
+	// driver.Unlocker and forget it: when the person unlocks the phone from
+	// the computer (wake.go), opens an unlock window (unlockwindow.go), or a
+	// task in Full access finds the phone locked. Nil means unlocking from
 	// the computer is not available.
 	PIN func(ctx context.Context, deviceID string) (string, error)
-	// UnlockWindowPIN returns a phone's saved PIN when the person opens an
-	// unlock window of length for it, after they confirm once (Touch ID),
-	// for the gateway to keep in memory while the window is open
-	// (unlockwindow.go). Nil means no unlock windows.
-	UnlockWindowPIN func(ctx context.Context, deviceID string, length time.Duration) (string, error)
-	// UnlockPIN returns a phone's saved PIN without asking the person, for
-	// an unlock in Full access (unlockwindow.go): the gateway reads it for
-	// that one unlock and forgets it. Nil means Full access does not unlock
-	// phones.
-	UnlockPIN func(ctx context.Context, deviceID string) (string, error)
 
 	// Automan's traffic capture (capture.go). TrafficPort is the proxy's
 	// port, default TrafficPort; TrafficSetupPort the port of its setup
 	// files (the certificate and the PAC file), default TrafficPort+1.
 	// TrafficCA is its certificate authority; nil loads (or makes) the one
-	// in DataDir, or one in memory without DataDir. TrafficKeys keeps that
-	// authority's private key (the macOS keychain); nil keeps it in a file
-	// in DataDir. TrafficTransport sends the requests on, nil directly.
+	// in TrafficDir, or one in memory without DataDir. TrafficTransport
+	// sends the requests on, nil directly.
 	// TrafficInterfaces lists this computer's addresses; nil asks the
 	// system. TrafficTailnet reads Tailscale on this computer, to tell a
 	// phone on the tailnet from one behind a carrier's NAT in the same
@@ -110,7 +106,6 @@ type Options struct {
 	TrafficPort       int
 	TrafficSetupPort  int
 	TrafficCA         *traffic.CA
-	TrafficKeys       secret.Store
 	TrafficTransport  http.RoundTripper
 	TrafficInterfaces func() ([]netip.Prefix, error)
 	TrafficTailnet    func(ctx context.Context) (tailnet.Status, error)
@@ -214,8 +209,8 @@ type Gateway struct {
 	// the person unlocks them, saves the PIN again or opens a window.
 	// fullOff are the phones Full access does not unlock until they are
 	// seen unlocked: an unlock without asking failed there, or found no PIN.
-	// windowEpoch counts the ends of windows, so a window the person
-	// confirms while it is ended does not open.
+	// windowEpoch counts the ends of windows, so a window ended while it
+	// opens does not open.
 	windows     map[string]*unlockWindow
 	pinRefused  map[string]bool
 	fullOff     map[string]bool
@@ -275,7 +270,11 @@ func New(o Options) (*Gateway, error) {
 		g.policy = policy.Default()
 	}
 	if o.DataDir != "" {
-		st, err := history.Open(filepath.Clean(o.DataDir))
+		rec := o.RecordingsDir
+		if rec == "" {
+			rec = filepath.Join(o.DataDir, "recordings")
+		}
+		st, err := history.Open(filepath.Clean(o.DataDir), filepath.Clean(rec))
 		if err != nil {
 			return nil, fmt.Errorf("history: %w", err)
 		}

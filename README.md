@@ -12,7 +12,7 @@ Claude Code, Codex, Cursor or any MCP agent operates a real phone through Automa
 - **Any agent, one click.** **Settings › Agents** connects the agents on your computer.
 - **Automan on the phone.** Tasks on Android and iPhone with your own model, no computer.
 - **Many phones.** One task across many phones, a row of your spreadsheet each.
-- **Locked phone?** Save its PIN and unlock it from the computer with Touch ID, Windows Hello or your keyring; in Full access, by itself. Agents never see the PIN.
+- **Locked phone?** Save its PIN and unlock it from the computer; in Full access, by itself. The PIN is kept in a file in `~/.automan`, which programs and agents on this computer can read.
 - **Small and native.** 16–22 MB, drawn on the GPU by [MyGo](https://github.com/egoist/mygo). No Electron.
 - **Free and open source.** Apache-2.0. No account.
 
@@ -135,7 +135,7 @@ Add a provider and its API key in **Settings › Providers** (DeepSeek, Qwen, Ki
 
 - **All phones:** a live wall of every phone, with groups and tags.
 - **Automan** beside it turns a spreadsheet into a dataset and proposes a task for the phones you select. Nothing runs until you click **Start**.
-- **Send task:** **Every phone**, **By data** (a row each, from a dataset, a pasted table or a CSV, TSV, JSON or xlsx file) or **Planner** (Automan splits the work, you confirm).
+- **Send task:** **Every phone** or **By data** (a row each, from a dataset, a pasted table or a CSV, TSV, JSON or xlsx file).
 - **Results** come back typed and can be written back to the dataset.
 - **Needs you:** every request in one place. The same approval on many phones is one card; **One by one** takes you through phones that need the same thing from you.
 - **Templates** run on a schedule, on chosen phones or a group.
@@ -172,7 +172,7 @@ No. Approvals happen in Automan, between the agent and the phone. Nothing happen
 - Blocked apps (banking, wallet and password managers by default; **Settings › Safety**): no screens, no notifications. You can allow one for a single task.
 - One-time codes: masked, except in Full access. History always masks them.
 - Password fields: closed, unless you allow them for test accounts.
-- The phone's PIN: never. Only Automan enters it, to unlock.
+- The phone's PIN: not on the phone's screen; only Automan enters it, to unlock. It is in a file in `~/.automan`, which agents with file tools on this computer can read.
 
 </details>
 

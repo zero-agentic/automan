@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // TestVirtualSimulatorInTheApp starts an iOS Simulator from Add phone ›
@@ -69,7 +69,7 @@ func TestVirtualSimulatorInTheApp(t *testing.T) {
 		},
 		screen: "General", // in Settings
 		boot:   15 * time.Minute,
-		setup: func(d api.Dirs) {
+		setup: func(d home.Home) {
 			archive := os.Getenv("AUTOMAN_E2E_WDA_ARCHIVE")
 			if archive == "" {
 				return
@@ -78,7 +78,7 @@ func TestVirtualSimulatorInTheApp(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			dir := filepath.Join(d.Data, "WebDriverAgent")
+			dir := d.WebDriverAgent()
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -153,7 +153,7 @@ type virtualCase struct {
 	running func() bool // whether it runs on the computer
 	screen  string      // a word Settings shows
 	boot    time.Duration
-	setup   func(api.Dirs) // before the app starts
+	setup   func(home.Home) // before the app starts
 }
 
 func virtualInTheApp(t *testing.T, vc virtualCase) {
@@ -163,7 +163,7 @@ func virtualInTheApp(t *testing.T, vc virtualCase) {
 	if dir := os.Getenv("AUTOMAN_SCREENSHOTS"); dir != "" {
 		// The app's log goes there too, before the home goes.
 		t.Cleanup(func() {
-			if b, err := os.ReadFile(filepath.Join(d.Data, "automan.log")); err == nil {
+			if b, err := os.ReadFile(d.AppLog()); err == nil {
 				os.WriteFile(filepath.Join(dir, vc.platform+"-virtual-automan.log"), b, 0o600)
 			}
 		})
@@ -284,7 +284,7 @@ func virtualInTheApp(t *testing.T, vc virtualCase) {
 	var videos []string
 	for deadline := time.Now().Add(30 * time.Second); len(videos) == 0 && time.Now().Before(deadline); {
 		time.Sleep(500 * time.Millisecond)
-		filepath.WalkDir(filepath.Join(d.Data, "recordings"), func(path string, e fs.DirEntry, err error) error {
+		filepath.WalkDir(d.Recordings(), func(path string, e fs.DirEntry, err error) error {
 			if err == nil && !e.IsDir() && strings.HasSuffix(path, ".mp4") {
 				videos = append(videos, path)
 			}

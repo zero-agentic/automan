@@ -37,7 +37,7 @@ var (
 	ErrTitle           = fmt.Errorf("harness: a title is at most %d characters on one line", MaxTitle)
 	ErrNoPhones        = errors.New("harness: a job needs a phone")
 	ErrPhone           = errors.New("harness: a phone is named twice or not at all")
-	ErrDist            = errors.New("harness: a job is split every phone, by data or by the planner")
+	ErrDist            = errors.New("harness: a job is split every phone or by data")
 	ErrSource          = errors.New("harness: the job's data is not one it can run over")
 	ErrNoSource        = errors.New("harness: a job split by data needs data")
 	ErrSourceAsk       = errors.New("harness: the job asks for its data when it starts")
@@ -100,9 +100,6 @@ const (
 	DistEach Dist = "each"
 	// DistRows: a row for each row of the data; free phones take them.
 	DistRows Dist = "rows"
-	// DistPlan: the orchestrator proposes tasks, and runs them once the
-	// person confirms (orch.go).
-	DistPlan Dist = "plan"
 )
 
 // SourceKind is where a job's rows come from.
@@ -342,7 +339,7 @@ func (s JobSpec) Check() error { return s.check(false) }
 // person to give when it starts (template true).
 func (s JobSpec) check(template bool) error {
 	switch s.Dist {
-	case DistEach, DistRows, DistPlan:
+	case DistEach, DistRows:
 	default:
 		return ErrDist
 	}
@@ -555,13 +552,11 @@ func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 	if s.Assign == AssignColumn && !slices.Contains(out.Columns, s.PhoneColumn) {
 		return Resolved{}, fmt.Errorf("%w: %q", ErrPhoneColumn, s.PhoneColumn)
 	}
-	if s.Dist != DistPlan {
-		for _, in := range s.Instructions {
-			for _, m := range variable.FindAllStringSubmatch(in.Text, -1) {
-				name := strings.TrimSpace(m[1])
-				if !slices.Contains(out.Columns, name) {
-					return Resolved{}, &UnknownVariableError{Name: name}
-				}
+	for _, in := range s.Instructions {
+		for _, m := range variable.FindAllStringSubmatch(in.Text, -1) {
+			name := strings.TrimSpace(m[1])
+			if !slices.Contains(out.Columns, name) {
+				return Resolved{}, &UnknownVariableError{Name: name}
 			}
 		}
 	}
@@ -665,9 +660,6 @@ func (r *Runner) resolveJob(id string, out *Resolved) error {
 		return ErrNoJob
 	case j.State.Live() || j.State == JobProposed || j.State == JobInterrupted:
 		return ErrJobState
-	case j.Planned():
-		// Its tasks are no rows of data.
-		return ErrSource
 	}
 	out.Columns = slices.Clone(j.Columns)
 	for _, f := range j.Spec.Outputs {

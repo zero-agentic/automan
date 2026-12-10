@@ -3,6 +3,7 @@ package gateway
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
@@ -83,7 +84,7 @@ func (l *limitedNet) MayUse(id string) bool { return id != l.deny }
 func TestSeenNoCard(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()
-	st, err := history.Open(dir)
+	st, err := history.Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -277,8 +277,8 @@ func (s *Server) dispatch(ctx context.Context, req rpcRequest, send func(rpcResp
 }
 
 // Dial connects to the gateway's socket.
-func Dial(d Dirs) (net.Conn, error) {
-	return dialSocket(d, 2*time.Second)
+func Dial(socket string) (net.Conn, error) {
+	return dialSocket(socket, 2*time.Second)
 }
 
 // Greet sends the hello line and reads the reply. It returns a reader that
@@ -315,8 +315,8 @@ type Control struct {
 }
 
 // DialControl connects as a control client.
-func DialControl(d Dirs) (*Control, error) {
-	c, err := Dial(d)
+func DialControl(socket string) (*Control, error) {
+	c, err := Dial(socket)
 	if err != nil {
 		return nil, err
 	}

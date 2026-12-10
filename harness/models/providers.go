@@ -2,8 +2,8 @@
 // services Automan knows (ai/providers.Services) and the ones the person
 // added, each with its address, whether it is on, and its models. Ask
 // Automan and the person's agent definitions pick a model of an enabled
-// provider by its Ref. The API keys are not here: they are in the system's
-// keychain, under each provider's ID (ai/providers.KeyName).
+// provider by its Ref. The API keys are not here: they are in auth.json,
+// under each provider's ID (ai/providers.KeyName).
 package models
 
 import (

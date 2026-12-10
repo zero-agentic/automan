@@ -2,7 +2,6 @@ package ui
 
 import (
 	"fmt"
-	"runtime"
 	"slices"
 	"strconv"
 	"time"
@@ -26,7 +25,7 @@ type askState struct {
 	keys     map[string]bool
 	checking map[string]bool
 	// rechecked is when the last task that ended for want of a working
-	// key ended, so that its note has the keychain asked once.
+	// key ended, so that its note has the key looked up once.
 	rechecked time.Time
 
 	// scroll brings Ask Automan's settings into view, from the box's setup
@@ -139,7 +138,7 @@ func (a *app) askAgentRow(c *mg.Context) {
 // whether the person has one of their own.
 func (a *app) agentNames() (names []string, builtin string, own bool) {
 	for _, d := range a.defs.list {
-		if d.Kind != operator.KindOperator {
+		if !d.HasPhone() {
 			continue
 		}
 		names = append(names, d.Name)
@@ -151,19 +150,8 @@ func (a *app) agentNames() (names []string, builtin string, own bool) {
 	return names, builtin, own
 }
 
-// keyKeep says where the key stays, in the system's words.
-func keyKeep() string {
-	switch runtime.GOOS {
-	case "darwin":
-		return locales.SettingsAskKeyKeepMac()
-	case "windows":
-		return locales.SettingsAskKeyKeepWindows()
-	}
-	return locales.SettingsAskKeyKeepOther()
-}
-
-// checkWait bounds a check from Settings: the request, and the keychain
-// before it.
+// checkWait bounds a check from Settings: the request, and reading the
+// key before it.
 const checkWait = 90 * time.Second
 
 // checkText says how a check went, in the language shown.

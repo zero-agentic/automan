@@ -13,7 +13,7 @@ Claude Code, Codex, Cursor ya da herhangi bir MCP ajanı, Automan üzerinden ger
 - **Her ajan, tek tıkla.** **Settings › Agents** bilgisayarınızdaki ajanları bağlar.
 - **Telefonda Automan.** Android ve iPhone’da kendi modelinizle görevler, bilgisayar gerekmez.
 - **Birçok telefon.** Tek görev birçok telefonda, her birine tablonuzdan bir satır.
-- **Telefon kilitli mi?** PIN’ini kaydedin ve kilidi bilgisayardan Touch ID, Windows Hello ya da anahtarlığınızla açın; Full access’te kendiliğinden. Ajanlar PIN’i asla görmez.
+- **Telefon kilitli mi?** PIN’ini kaydedin ve kilidi bilgisayardan açın; Full access’te kendiliğinden. PIN, `~/.automan` içindeki bir dosyada durur; bu bilgisayardaki programlar ve ajanlar onu okuyabilir.
 - **Küçük ve yerel.** 16–22 MB, [MyGo](https://github.com/egoist/mygo) ile GPU’da çizilir. Electron yok.
 - **Ücretsiz ve açık kaynak.** Apache-2.0. Hesap gerekmez.
 
@@ -136,7 +136,7 @@ Sohbet başına: mesaj kutusundaki **Permission mode**. Ajan başına: **Setting
 
 - **All phones:** gruplar ve etiketlerle, her telefonun canlı duvarı.
 - Yanındaki **Automan** bir tabloyu veri kümesine dönüştürür ve seçtiğiniz telefonlar için bir görev önerir. **Start**’a tıklayana kadar hiçbir şey çalışmaz.
-- **Send task:** **Every phone**, **By data** (her birine bir satır; bir veri kümesinden, yapıştırılmış bir tablodan ya da bir CSV, TSV, JSON veya xlsx dosyasından) ya da **Planner** (Automan işi böler, siz onaylarsınız).
+- **Send task:** **Every phone** ya da **By data** (her birine bir satır; bir veri kümesinden, yapıştırılmış bir tablodan ya da bir CSV, TSV, JSON veya xlsx dosyasından).
 - **Sonuçlar** tipli döner ve veri kümesine geri yazılabilir.
 - **Needs you:** her istek tek yerde. Birçok telefondaki aynı onay tek bir karttır; **One by one**, sizden aynı şeyi bekleyen telefonlarda sizi sırayla dolaştırır.
 - **Şablonlar** bir zamanlamayla, seçilen telefonlarda ya da bir grupta çalışır.
@@ -173,7 +173,7 @@ Hayır. Onaylar Automan’da, ajan ile telefon arasında gerçekleşir. Siz **Al
 - Engellenen uygulamalar (varsayılan olarak bankacılık, cüzdan ve parola yöneticileri; **Settings › Safety**): ekran yok, bildirim yok. Tek bir görev için birine izin verebilirsiniz.
 - Tek kullanımlık kodlar: Full access dışında maskelenir. Geçmiş onları her zaman maskeler.
 - Parola alanları: test hesapları için izin vermediğiniz sürece kapalı.
-- Telefonun PIN’i: asla. Kilidi açmak için onu yalnızca Automan girer.
+- Telefonun PIN’i: telefonun ekranında görünmez; kilidi açmak için onu yalnızca Automan girer. PIN, `~/.automan` içindeki bir dosyadadır; bu bilgisayarda dosya araçları olan ajanlar onu okuyabilir.
 
 </details>
 

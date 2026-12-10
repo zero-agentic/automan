@@ -12,18 +12,13 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
-// quitDirs points Automan's folders at a new temporary home.
-func quitDirs(t *testing.T) api.Dirs {
+// quitDirs is a new temporary home.
+func quitDirs(t *testing.T) home.Home {
 	t.Helper()
-	t.Setenv(api.HomeEnv, t.TempDir())
-	d, err := api.DefaultDirs()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return d
+	return home.At(t.TempDir())
 }
 
 func TestQuitMarker(t *testing.T) {

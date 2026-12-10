@@ -48,10 +48,10 @@ func (l *launcher) set(id, op string, running bool) error {
 // Scripts and e2e tests list, start and stop virtual phones over the
 // socket as Add phone does, without the person.
 func TestVirtualPhonesOverSocket(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	l := &launcher{Provider: demo.NewProvider(driver.Android, demo.NewDevice("pixel", "Pixel 9", driver.Android))}
 	startServerWith(t, d, false, l)
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,9 +109,9 @@ func TestVirtualPhonesOverSocket(t *testing.T) {
 
 // A gateway whose providers start no virtual phones lists none.
 func TestNoVirtualPhonesOverSocket(t *testing.T) {
-	d := shortDirs(t)
+	d := shortHome(t)
 	startServer(t, d, false)
-	ctl, err := DialControl(d)
+	ctl, err := DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -278,7 +278,7 @@ func (r *Runner) EditInstruction(id, text string, rerun bool) error {
 	jr.mu.Unlock()
 	j := jr.snapshot()
 	switch {
-	case j.Planned() || j.State == JobStopped || j.State == JobProposed || j.State == JobInterrupted || j.State.Live() && stopping:
+	case j.State == JobStopped || j.State == JobProposed || j.State == JobInterrupted || j.State.Live() && stopping:
 		return ErrJobState
 	}
 	if err := knownVariables(text, j.Columns); err != nil {

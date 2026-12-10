@@ -122,6 +122,7 @@ func runTask(args []string) error {
 	sub, args := args[0], args[1:]
 	fs := flag.NewFlagSet("automan task "+sub, flag.ContinueOnError)
 	as := fs.String("as", taskAgentName, "the agent name Automan shows, and asks you to allow the first time")
+	fake := fs.Bool("fake", false, "use the fake home: its gateway, with fake phones")
 	var o taskOptions
 	switch sub {
 	case "run":
@@ -179,7 +180,7 @@ func runTask(args []string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	log := &stepLog{w: os.Stderr}
-	cs, err := taskSession(ctx, *as, log)
+	cs, err := taskSession(ctx, *fake, *as, log)
 	if err != nil {
 		return &exitError{exitTaskError, err}
 	}
@@ -199,11 +200,11 @@ func taskUsageError(fs *flag.FlagSet, msg string) error {
 
 func taskUsage(w io.Writer) {
 	fmt.Fprint(w, `Usage:
-  automanctl task run [-device phone] [-apps a,b] [-read-only] [-detach] [-as name] "<task>"
-  automanctl task status [-as name] <task_id>
-  automanctl task steer [-follow-up] [-as name] <task_id> "<message>"
-  automanctl task cancel [-as name] <task_id>
-  automanctl task list [-as name]
+  automanctl task run [-device phone] [-apps a,b] [-read-only] [-detach] [-as name] [-fake] "<task>"
+  automanctl task status [-as name] [-fake] <task_id>
+  automanctl task steer [-follow-up] [-as name] [-fake] <task_id> "<message>"
+  automanctl task cancel [-as name] [-fake] <task_id>
+  automanctl task list [-as name] [-fake]
 
 Hands Ask Automan a task, as the phone_task_* tools do: Automan does it on the
 phone with the model and limits set in Settings > Agents > Ask Automan, while
@@ -213,6 +214,7 @@ steps on stderr, then print its status line and summary on stdout (run
 
 automan task is an agent named "Automan CLI", or the -as name: the first task
 under a name asks you in Automan, and its scope in Settings > Agents applies.
+-fake uses the fake home's Automan, with fake phones.
 
 Exit status: 0 when the task was done (or the call worked, for status,
 cancel and list); 1 when it ended otherwise (failed, refused, a limit,
@@ -236,20 +238,21 @@ type taskOptions struct {
 // dialTask connects to the gateway's MCP server as the agent named name,
 // starting Automan when it does not run, as `automan mcp` does (launchGateway).
 // After the person quit Automan it starts nothing and fails with
-// errPersonQuit, which says to open Automan (quitmark.go). Step
+// errPersonQuit, which says to open Automan (quitmark.go); with fake, the
+// fake home's. Step
 // notifications go to steps.
-func dialTask(ctx context.Context, name string, steps *stepLog) (*sdk.ClientSession, error) {
-	dirs, err := api.DefaultDirs()
+func dialTask(ctx context.Context, fake bool, name string, steps *stepLog) (*sdk.ClientSession, error) {
+	h, err := resolveHome(fake)
 	if err != nil {
 		return nil, err
 	}
-	conn, err := api.Dial(dirs)
+	conn, err := api.Dial(h.Socket())
 	if err != nil {
-		if conn, err = launchGateway(dirs, false); err != nil {
+		if conn, err = launchGateway(h, fake); err != nil {
 			return nil, err
 		}
 	}
-	tok, err := api.EnsureToken(dirs.TokenFile())
+	tok, err := api.EnsureToken(h.AgentToken())
 	if err != nil {
 		conn.Close()
 		return nil, err

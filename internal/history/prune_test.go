@@ -180,7 +180,7 @@ func TestDeleteTasks(t *testing.T) {
 
 func openStore(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(t.TempDir())
+	s, err := openTemp(t)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -38,34 +39,33 @@ func TestNewAgentToken(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		base = ""
 	}
-	home, err := os.MkdirTemp(base, "automan-token-")
+	dir, err := os.MkdirTemp(base, "automan-token-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(home) })
-	t.Setenv(api.HomeEnv, home)
-	d, err := api.DefaultDirs()
-	if err != nil {
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	d := home.At(dir)
+	if err := d.Ensure(); err != nil {
 		t.Fatal(err)
 	}
-	ln, err := api.Listen(d)
+	ln, err := api.Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)},
-		DataDir: d.Data, TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: 20 * time.Millisecond})
+		DataDir: d.History(), TrustNewAgents: true, NoScreenshots: true, DiscoverEvery: 20 * time.Millisecond})
 	if err != nil {
 		ln.Close()
 		t.Fatal(err)
 	}
-	old, err := api.EnsureToken(d.TokenFile())
+	old, err := api.EnsureToken(d.AgentToken())
 	if err != nil {
 		t.Fatal(err)
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	m := mcp.New(g, "test")
-	rg := &runningGateway{Dirs: d, G: g, Policy: g.Policy(), Remote: newRemoteAgents(m, old, log), MCP: m,
+	rg := &runningGateway{Home: d, G: g, Policy: g.Policy(), Remote: newRemoteAgents(m, old, log), MCP: m,
 		ln: ln, srv: &api.Server{Gateway: g, MCP: m, Token: old, Version: "test", Log: log}, log: log}
 	ctx, cancel := context.WithCancel(context.Background())
 	served := make(chan error, 1)
@@ -99,7 +99,7 @@ func TestNewAgentToken(t *testing.T) {
 		return resp.StatusCode
 	}
 	local := func(tok string) error {
-		c, err := api.Dial(d)
+		c, err := api.Dial(d.Socket())
 		if err != nil {
 			return err
 		}
@@ -140,11 +140,11 @@ func TestNewAgentToken(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if b, err := os.ReadFile(d.TokenFile()); err != nil || tok == old || string(b) != tok+"\n" {
+	if b, err := os.ReadFile(d.AgentToken()); err != nil || tok == old || string(b) != tok+"\n" {
 		t.Fatalf("token file %q (%v); new token %q, old %q", b, err, tok, old)
 	}
 	if runtime.GOOS != "windows" {
-		st, err := os.Stat(d.TokenFile())
+		st, err := os.Stat(d.AgentToken())
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -79,7 +79,7 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "without a task, the conversation's log places what was said, and an answer by its time",
 			in: threadInput{
-				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two,
+				Conv: &operator.Status{Device: "pixel", Task: "Add English", Started: at(0), Stretches: two,
 					Log: []operator.Step{{At: at(30), Tool: gateway.PersonStep, Note: "and German"}, {At: at(70), Tool: gateway.PersonStep, Note: "Now French"}}},
 				Receipts: []receipt{{Need: gateway.NeedView{ID: "n1"}, D: gateway.AllowOnce, At: at(120)}},
 				Now:      at(200),
@@ -92,7 +92,7 @@ func TestBuildThread(t *testing.T) {
 		{
 			name: "the desk's: its messages from its log, the first opening it, its calls in its run and their cards after it",
 			in: threadInput{
-				Conv: &operator.Status{Desk: true, Task: "Check stores", Started: at(0), Stretches: []runtime.Stretch{
+				Conv: &operator.Status{Task: "Check stores", Started: at(0), Stretches: []runtime.Stretch{
 					{Started: at(0), Ended: at(50), Opening: "Check stores", End: runtime.Done, Summary: "Proposed."},
 				}, Log: []operator.Step{
 					{At: at(0), Tool: gateway.PersonStep, Note: "Check stores"},

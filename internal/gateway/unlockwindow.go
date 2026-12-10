@@ -13,15 +13,13 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// Unlock without asking (issue #231). Unlocking from the computer (wake.go)
-// asks the person to confirm each unlock. For long tasks they may instead
-// confirm once to let Automan unlock one phone for agents' tasks for 1, 4, 8,
-// 12 or 24 hours: an unlock window, per phone and off by default.
+// Unlock without asking (issue #231). The person unlocks a phone from the
+// computer with a button (wake.go). For long tasks they may instead let
+// Automan unlock one phone for agents' tasks for 1, 4, 8, 12 or 24 hours: an
+// unlock window, per phone and off by default.
 //
 // Opening one (OpenUnlockWindow) takes the phone's saved PIN from
-// Options.UnlockWindowPIN, which asks the person to confirm with Touch ID,
-// Windows Hello or the keyring's password, naming the phone and the
-// length. The gateway keeps the PIN as bytes in memory only: never on disk,
+// Options.PIN. The gateway keeps the PIN as bytes in memory only: never on disk,
 // in the log or in a step. The window ends, and the bytes are zeroed, when
 // it runs out; when the person ends it (EndUnlockWindow); when they turn
 // Settings › Unlock from this computer off (EndUnlockWindows) or change or
@@ -56,8 +54,7 @@ import (
 //
 // Full access unlocks the same way (2026-12-09): a lease whose mode is Full
 // access (modeOf) gets its locked phone unlocked as if a window were open.
-// The PIN is read for each unlock without asking (Options.UnlockPIN, which
-// answers only while Settings › Unlock from this computer is on and a PIN is
+// The PIN is read for each unlock (Options.PIN, which answers only while Settings › Unlock from this computer is on and a PIN is
 // saved) and forgotten after it. Every rule above holds but two: it also
 // unlocks for a run nobody started, since the person chose Full access for
 // it, and there is no window to end. A phone where an unlock failed, or whose
@@ -69,8 +66,8 @@ import (
 var UnlockWindowLengths = []time.Duration{time.Hour, 4 * time.Hour, 8 * time.Hour, 12 * time.Hour, 24 * time.Hour}
 
 // ErrUnlockWindowEnded is returned by OpenUnlockWindow when the window was
-// ended, or the phone removed, while the person confirmed it.
-var ErrUnlockWindowEnded = errors.New("unlock without asking was turned off, or the phone removed, while you confirmed")
+// ended, or the phone removed, while it was opening.
+var ErrUnlockWindowEnded = errors.New("unlock without asking was turned off, or the phone removed, while it was turning on")
 
 // windowActWait bounds how long an unlock waits for an action that still
 // runs on the phone, for a gate that does not hold the action lock.
@@ -140,10 +137,9 @@ const (
 )
 
 // OpenUnlockWindow opens an unlock window of length for the phone, one of
-// UnlockWindowLengths, once the person confirms (Options.UnlockWindowPIN),
-// in place of one that is open. It returns ErrNoUnlock for a phone Automan
-// cannot unlock from the computer, and the PIN source's error, such as
-// secret.ErrCancelled, when the person did not confirm.
+// UnlockWindowLengths, in place of one that is open. It returns ErrNoUnlock
+// for a phone Automan cannot unlock from the computer, and the PIN source's
+// error, such as secret.ErrNotFound.
 func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error {
 	if !slices.Contains(UnlockWindowLengths, length) {
 		return fmt.Errorf("unlock without asking lasts 1, 4, 8, 12 or 24 hours, not %s", length)
@@ -152,7 +148,7 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	if err != nil {
 		return err
 	}
-	if g.opt.UnlockWindowPIN == nil {
+	if g.opt.PIN == nil {
 		return ErrNoUnlock
 	}
 	dev := g.driverOf(d)
@@ -166,7 +162,7 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	epoch := g.windowEpoch
 	g.mu.Unlock()
 	pctx, cancel := context.WithTimeout(g.ctx, unlockPINTimeout)
-	pin, err := g.opt.UnlockWindowPIN(pctx, deviceID, length)
+	pin, err := g.opt.PIN(pctx, deviceID)
 	cancel()
 	if err != nil {
 		return err
@@ -190,8 +186,8 @@ func (g *Gateway) OpenUnlockWindow(deviceID string, length time.Duration) error 
 	return nil
 }
 
-// EndUnlockWindow ends the phone's unlock window, also one the person is
-// confirming right now. A phone without one is no error.
+// EndUnlockWindow ends the phone's unlock window, also one opening right
+// now. A phone without one is no error.
 func (g *Gateway) EndUnlockWindow(deviceID string) error {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -201,15 +197,15 @@ func (g *Gateway) EndUnlockWindow(deviceID string) error {
 	return nil
 }
 
-// EndUnlockWindows ends every phone's unlock window, also the ones being
-// confirmed: Settings › Unlock from this computer was turned off.
+// EndUnlockWindows ends every phone's unlock window, also the ones
+// opening: Settings › Unlock from this computer was turned off.
 func (g *Gateway) EndUnlockWindows() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.endWindowsLocked("unlocking from this computer was turned off")
 }
 
-// endWindowsLocked ends every unlock window and the ones being confirmed.
+// endWindowsLocked ends every unlock window and the ones opening.
 func (g *Gateway) endWindowsLocked(why string) {
 	g.windowEpoch++
 	for id := range g.windows {
@@ -264,7 +260,7 @@ func (g *Gateway) dropWindowLocked(id string) {
 // autoUnlockLocked reports whether the lease's locked phone may be unlocked
 // without asking now, and how: with its unlock window's PIN (w), or, with
 // w nil, as Full access lets it (full: the lease runs in Full access), with
-// the PIN Options.UnlockPIN reads. approvalID is the approval the call
+// the PIN Options.PIN reads. approvalID is the approval the call
 // holds, if any: an approval that waits for the person on the phone keeps
 // it locked, the call's own once the person answered it does not.
 func (g *Gateway) autoUnlockLocked(l *lease, approvalID string, full bool) (w *unlockWindow, ok bool) {
@@ -278,7 +274,7 @@ func (g *Gateway) autoUnlockLocked(l *lease, approvalID string, full bool) (w *u
 		return w, true
 	}
 	id := l.dev.id
-	return nil, full && g.opt.UnlockPIN != nil && !g.fullOff[id] && !g.pinRefused[id]
+	return nil, full && g.opt.PIN != nil && !g.fullOff[id] && !g.pinRefused[id]
 }
 
 // unlocksItselfLocked reports whether the next step of the lease unlocks
@@ -454,7 +450,7 @@ func (g *Gateway) windowUnlock(l *lease, approvalID string, held bool) windowRes
 // (fullOff), and the unlock card shows.
 func (g *Gateway) fullAccessPIN(d *device) (string, error) {
 	ctx, cancel := context.WithTimeout(g.ctx, unlockPINTimeout)
-	pin, err := g.opt.UnlockPIN(ctx, d.id)
+	pin, err := g.opt.PIN(ctx, d.id)
 	cancel()
 	if err == nil {
 		return pin, nil

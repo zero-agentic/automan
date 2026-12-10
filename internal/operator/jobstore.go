@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
 )
 
 // JobState is where a job stands.
@@ -29,8 +28,8 @@ const (
 	JobDone        JobState = "done"        // every row is done
 	JobFailed      JobState = "failed"      // it ended with a row not done
 	JobStopped     JobState = "stopped"
-	// JobProposed: an orchestrator proposed it, or a planner its plan; it
-	// starts when the person confirms (ConfirmJob), and Stop takes it back.
+	// JobProposed: an agent proposed it; it starts when the person
+	// confirms (ConfirmJob), and Stop takes it back.
 	JobProposed JobState = "proposed"
 )
 
@@ -106,111 +105,12 @@ type Job struct {
 	Created    time.Time `json:"created"`
 	Started    time.Time `json:"started,omitzero"`
 	Ended      time.Time `json:"ended,omitzero"`
-	// Subs is one per attempt; for a planned job, one per task the
-	// orchestrator handed out, Row its ordinal from 1.
+	// Subs is one per attempt.
 	Subs []SubTask `json:"subs,omitempty"`
-	// Orch is the orchestrator's part of a planned job (orch.go), and
-	// Proposal the plan it proposed, which the person confirms.
-	Orch     *Orchestrator `json:"orchestrator,omitempty"`
-	Proposal *Proposal     `json:"proposal,omitempty"`
-	// Transcript is the orchestrator's conversation now, and PlanTranscript
-	// that of its planning; both go with the job.
-	Transcript     string `json:"transcript,omitempty"`
-	PlanTranscript string `json:"plan_transcript,omitempty"`
-	// Parent is the planned job whose orchestrator proposed this batch.
-	Parent string `json:"parent,omitempty"`
 }
-
-// Planned reports whether the orchestrator runs the job.
-func (j Job) Planned() bool { return j.Spec.Dist == DistPlan }
 
 // isOut reports whether the person took the phone out of the job.
 func (j Job) isOut(device string) bool { return slices.Contains(j.Out, device) }
-
-// Proposal is the plan a planner proposed: tasks for its phones, which the
-// person confirms, edits or stops.
-type Proposal struct {
-	Tasks []ProposedTask `json:"tasks"`
-	Note  string         `json:"note,omitempty"`
-	// Confirmed: the person confirmed it, and the orchestrator runs it.
-	Confirmed bool `json:"confirmed,omitempty"`
-}
-
-// ProposedTask is a part of a plan: what some phones do.
-type ProposedTask struct {
-	Phones      []string `json:"phones"`
-	Instruction string   `json:"instruction"`
-}
-
-func (p *Proposal) clone() *Proposal {
-	if p == nil {
-		return nil
-	}
-	c := *p
-	c.Tasks = make([]ProposedTask, len(p.Tasks))
-	for i, t := range p.Tasks {
-		c.Tasks[i] = ProposedTask{Phones: slices.Clone(t.Phones), Instruction: t.Instruction}
-	}
-	return &c
-}
-
-// Orchestrator is what the model of a planned job did: how it ended, what
-// it used, and what it did, a line each.
-type Orchestrator struct {
-	End     runtime.End `json:"end,omitempty"`
-	Summary string      `json:"summary,omitempty"`
-	Steps   int         `json:"steps,omitempty"`
-	Tokens  int64       `json:"tokens,omitempty"`
-	Cost    float64     `json:"cost,omitempty"`
-	// Log is what it did and what the person told it, the newest last, at
-	// most maxOrchLog lines.
-	Log []OrchLine `json:"log,omitempty"`
-}
-
-// OrchKind is what an OrchLine records: the tool the orchestrator called, or
-// the person's words to it.
-type OrchKind string
-
-// The kinds of OrchLine.
-const (
-	OrchPhones   OrchKind = phonesName
-	OrchRows     OrchKind = rowsName
-	OrchPropose  OrchKind = proposeName
-	OrchSubagent OrchKind = subagentName
-	OrchBatch    OrchKind = batchName
-	OrchWait     OrchKind = waitName
-	OrchSteer    OrchKind = steerName
-	OrchCancel   OrchKind = cancelName
-	OrchFinish   OrchKind = finishName
-	OrchMessage  OrchKind = "message"
-)
-
-// OrchLine is one thing the orchestrator did. The window words it in the
-// person's language from Kind and the fields that kind uses; the lines hold no
-// sentence of Automan's.
-type OrchLine struct {
-	At   time.Time `json:"at"`
-	Kind OrchKind  `json:"kind"`
-	// Count is the phones listed, the tasks and batches waited for, the
-	// tasks of a chain or of a plan; Seconds how long a wait took.
-	Count   int `json:"count,omitempty"`
-	Seconds int `json:"seconds,omitempty"`
-	// Mode is how a subagent call ran its tasks: single, parallel or chain.
-	Mode string `json:"mode,omitempty"`
-	// Name is the table rows read, or the title of the batch proposed; From and
-	// To are the rows read.
-	Name string `json:"name,omitempty"`
-	From int    `json:"from,omitempty"`
-	To   int    `json:"to,omitempty"`
-	// IDs are the tasks a subagent call handed out, or the task or batch a
-	// batch, cancel or steer call is about.
-	IDs []string `json:"ids,omitempty"`
-	// End is how a finish call ended the job.
-	End runtime.End `json:"end,omitempty"`
-	// Text is what was written: the person's words, what it told a task, or
-	// its summary.
-	Text string `json:"text,omitempty"`
-}
 
 // SubTask is one attempt at a row.
 type SubTask struct {
@@ -243,12 +143,9 @@ type SubTask struct {
 	// after.
 	Held *Held `json:"held,omitempty"`
 	// Allow is what the person allowed for this attempt (AnswerHeld).
-	Allow *Allowance `json:"allow,omitempty"`
-	// Order is a planned job's task: the words and the rest its operator
-	// was given, which a retry gives again.
-	Order   *Order    `json:"order,omitempty"`
-	Started time.Time `json:"started,omitzero"`
-	Ended   time.Time `json:"ended,omitzero"`
+	Allow   *Allowance `json:"allow,omitempty"`
+	Started time.Time  `json:"started,omitzero"`
+	Ended   time.Time  `json:"ended,omitzero"`
 }
 
 // Held is the approval an unattended row asked for that nobody answered.
@@ -268,14 +165,6 @@ type Allowance struct {
 	App  string `json:"app,omitempty"`
 }
 
-// Order is what an orchestrator gave a task.
-type Order struct {
-	Task     string   `json:"task"`
-	Agent    string   `json:"agent,omitempty"`
-	Apps     []string `json:"apps,omitempty"`
-	ReadOnly bool     `json:"read_only,omitempty"`
-}
-
 func (s SubTask) clone() SubTask {
 	s.Values = maps.Clone(s.Values)
 	s.Files = slices.Clone(s.Files)
@@ -286,11 +175,6 @@ func (s SubTask) clone() SubTask {
 	if s.Allow != nil {
 		a := *s.Allow
 		s.Allow = &a
-	}
-	if s.Order != nil {
-		o := *s.Order
-		o.Apps = slices.Clone(o.Apps)
-		s.Order = &o
 	}
 	return s
 }
@@ -448,8 +332,8 @@ func (s jobStore) remove(id string) error {
 // tasks are all gone (Tasks.HasTask). It keeps a job that is live or was
 // written in the last minute, one whose tasks it cannot ask about, one that
 // waits for the person (proposed, interrupted before any task, or with a row
-// held or in review), and a job whose batches it would keep, for they go
-// with it. Any other job with no task goes a day after it was written.
+// held or in review). Any other job with no task goes a day after it was
+// written.
 func (r *Runner) sweepJobs(ctx context.Context) {
 	if r.opt.JobsDir == "" || r.opt.Tasks == nil {
 		return
@@ -467,18 +351,8 @@ func (r *Runner) sweepJobs(ctx context.Context) {
 		if jr == nil {
 			continue
 		}
-		var tasks []string
-		keep := false
-		for _, g := range append([]*jobRun{jr}, r.children(f.ID)...) {
-			j := g.snapshot()
-			t, ok := sweepable(j, written[j.ID])
-			if !ok {
-				keep = true
-				break
-			}
-			tasks = append(tasks, t...)
-		}
-		if keep || !r.tasksGone(ctx, tasks) {
+		tasks, ok := sweepable(jr.snapshot(), written[f.ID])
+		if !ok || !r.tasksGone(ctx, tasks) {
 			continue
 		}
 		r.removeIfIdle(f.ID)
@@ -516,8 +390,8 @@ func (r *Runner) tasksGone(ctx context.Context, tasks []string) bool {
 	return true
 }
 
-// removeJob deletes a job's file, its orchestrator's transcripts and the
-// files its rows saved on the phones.
+// removeJob deletes a job's file, its folder, which its rows shared, and
+// the files its rows saved on the phones.
 func (r *Runner) removeJob(store jobStore, j Job) {
 	if r.opt.Phones != nil {
 		seen := map[string]bool{}
@@ -533,12 +407,9 @@ func (r *Runner) removeJob(store jobStore, j Job) {
 			}
 		}
 	}
-	for _, path := range []string{j.Transcript, j.PlanTranscript} {
-		if path == "" {
-			continue
-		}
-		if err := session.Remove(path); err != nil {
-			log.Printf("harness: removing a transcript of job %s: %v", j.ID, err)
+	if dir := r.workspace(j.ID); dir != "" {
+		if err := os.RemoveAll(dir); err != nil {
+			log.Printf("harness: removing the folder of job %s: %v", j.ID, err)
 		}
 	}
 	if err := store.remove(j.ID); err != nil {

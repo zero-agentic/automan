@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -45,15 +45,15 @@ func TestLinuxUpdate(t *testing.T) {
 	for _, v := range []string{oldV, newV, brokenV} {
 		archive[v] = buildArchive(t, tmp, v)
 	}
-	home := filepath.Join(tmp, "h")
+	hdir := filepath.Join(tmp, "h")
 	sock := filepath.Join(tmp, "ui.sock")
-	t.Setenv(api.HomeEnv, home)
-	dirs, err := api.DefaultDirs()
+	t.Setenv(home.Env, hdir)
+	dirs, err := home.Resolve()
 	if err != nil {
 		t.Fatal(err)
 	}
 	feed := newTestFeed(t)
-	base := append(os.Environ(), api.HomeEnv+"="+home, update.FeedEnv+"="+feed.srv.URL+"/latest.json",
+	base := append(os.Environ(), home.Env+"="+hdir, "AUTOMAN_DEVICES=none", update.FeedEnv+"="+feed.srv.URL+"/latest.json",
 		"AUTOMAN_E2E_CRASH_VERSION="+brokenV, "DO_NOT_TRACK=1")
 	appEnv := append(append([]string(nil), base...), "MYGO_AUTOMATION="+sock)
 
@@ -64,7 +64,7 @@ func TestLinuxUpdate(t *testing.T) {
 			app.Process.Kill()
 		}
 		if t.Failed() {
-			for _, name := range []string{filepath.Join("h", "data", "automan.log"), filepath.Join("h", "data", "update.log"), "app.log"} {
+			for _, name := range []string{filepath.Join("h", "logs", "automan.log"), filepath.Join("h", "logs", "update.log"), "app.log"} {
 				if b, err := os.ReadFile(filepath.Join(tmp, name)); err == nil {
 					t.Logf("%s:\n%s", name, tail(string(b), 6000))
 				}
@@ -85,7 +85,7 @@ func TestLinuxUpdate(t *testing.T) {
 	// Left alone, it finds the next version and installs it.
 	feed.offer(t, newV, archive[newV])
 	start := func() <-chan error {
-		app = exec.Command(exe, "--fake", "--background")
+		app = exec.Command(exe, "--background")
 		app.Env = appEnv
 		logf, _ := os.OpenFile(filepath.Join(tmp, "app.log"), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 		app.Stdout, app.Stderr = logf, logf
@@ -115,7 +115,7 @@ func TestLinuxUpdate(t *testing.T) {
 	if data, _ := os.ReadFile(filepath.Join(dir, "notes.txt")); string(data) != "the person's" {
 		t.Errorf("the person's file: %q", data)
 	}
-	st := update.LoadState(filepath.Join(dirs.Config, "update.json"))
+	st := update.LoadState(dirs.UpdateState())
 	if st.LastRun != newV || st.NotesFrom != oldV {
 		t.Errorf("update.json: %+v", st)
 	}
@@ -141,10 +141,10 @@ func TestLinuxUpdate(t *testing.T) {
 		t.Fatal("the new version did not try the broken one within four minutes")
 	}
 	waitFor(t, "the update helper to bring the new version back", 4*time.Minute, func() bool {
-		st := update.LoadState(filepath.Join(dirs.Config, "update.json"))
+		st := update.LoadState(dirs.UpdateState())
 		return gatewayVersion(dirs) == newV && st.Failed == brokenV
 	})
-	st = update.LoadState(filepath.Join(dirs.Config, "update.json"))
+	st = update.LoadState(dirs.UpdateState())
 	if !strings.Contains(st.FailedWhy, "didn't start") {
 		t.Errorf("why the update failed: %q", st.FailedWhy)
 	}
@@ -158,7 +158,7 @@ func TestLinuxUpdate(t *testing.T) {
 	if w := workFolders(apps); len(w) != 0 || gatewayVersion(dirs) != newV {
 		t.Errorf("after a tick: work folders %v, gateway %q", w, gatewayVersion(dirs))
 	}
-	logs, _ := os.ReadFile(filepath.Join(dirs.Data, "update.log"))
+	logs, _ := os.ReadFile(dirs.UpdateLog())
 	t.Logf("update.log:\n%s", tail(string(logs), 4000))
 }
 
