@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // count is how many reads in a row found the daemon silent.
@@ -123,8 +124,10 @@ func TestStuckDaemonTellsTheAgent(t *testing.T) {
 			t.Errorf("the agent's words lack %q: %s", want, msg)
 		}
 	}
-	if p.shots.Load() != 0 {
-		t.Errorf("%d screenshots, though the gateway's was fresh", p.shots.Load())
+	// The read's own picture, of an app it cannot name, was taken and read;
+	// none was taken to see.
+	if p.shots.Load() != 1 {
+		t.Errorf("%d screenshots, want the read's own alone", p.shots.Load())
 	}
 	// A new session's handshake that timed out wraps the deadline.
 	p.insp.walkErr = fmt.Errorf("%w: %w", errAXDaemon, context.DeadlineExceeded)
@@ -166,6 +169,12 @@ func TestStuckDaemonTellsTheAgent(t *testing.T) {
 	}
 }
 
+// readBlind reads the phone without a picture of its own, so that the
+// screenshots counted are the ones taken to see.
+func (p *fallbackPhone) readBlind(t *testing.T) (*screen.Screen, ObserveStats, error) {
+	return p.d.ObserveWithStats(t.Context(), driver.ObserveOptions{MayCapture: func(*screen.Screen) bool { return false }})
+}
+
 // TestStuckNeedsAPicture: without a picture of the phone lately, a read
 // takes a screenshot to see, at most every stuckShotEvery, and does not
 // read it; a phone that gives none is not found stuck. A frame of the live
@@ -185,7 +194,7 @@ func TestStuckNeedsAPicture(t *testing.T) {
 	p.stuckRun()
 	var se *axStuckError
 	for range 2 {
-		if _, _, err := p.read(t); errors.As(err, &se) || !errors.Is(err, errAXWalk) {
+		if _, _, err := p.readBlind(t); errors.As(err, &se) || !errors.Is(err, errAXWalk) {
 			t.Fatalf("read error = %v, want the walk's", err)
 		}
 	}
@@ -196,7 +205,7 @@ func TestStuckNeedsAPicture(t *testing.T) {
 	p.d.stuck.mu.Lock()
 	p.d.stuck.shotAt = time.Time{}
 	p.d.stuck.mu.Unlock()
-	if _, _, err := p.read(t); !errors.As(err, &se) {
+	if _, _, err := p.readBlind(t); !errors.As(err, &se) {
 		t.Fatalf("read error = %v, want the daemon stuck", err)
 	}
 	if p.shots.Load() != 2 || p.ocrs.Load() != 0 {
@@ -208,7 +217,7 @@ func TestStuckNeedsAPicture(t *testing.T) {
 	p.d.m = &media{}
 	p.d.m.lastFrame.Store(time.Now().UnixNano())
 	p.stuckRun()
-	if _, _, err := p.read(t); !errors.As(err, &se) {
+	if _, _, err := p.readBlind(t); !errors.As(err, &se) {
 		t.Fatalf("read error = %v, want the daemon stuck", err)
 	}
 	if p.shots.Load() != 0 {

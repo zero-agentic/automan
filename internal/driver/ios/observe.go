@@ -274,7 +274,10 @@ func (d *Device) observeWithStats(ctx context.Context, opt driver.ObserveOptions
 	s, st, err = d.observeInspector(ctx, opt, st)
 	// The daemon may be stuck, which only restarting the iPhone mends
 	// (axstuck.go).
-	return s, st, d.followStuck(ctx, st, err, lerr == nil)
+	if err = d.followStuck(ctx, st, err, lerr == nil); err != nil {
+		return nil, st, err
+	}
+	return s, st, nil
 }
 
 // The inspector walk and web pages. The walk moves the phone's
@@ -447,8 +450,8 @@ var errAppUnknown = errors.New("cannot tell which app is on screen")
 // SpringBoard only with the home screen's icons or on a locked phone; when
 // the walk names none (Automan cannot name that process, SpringBoard draws
 // over an app, or there are no elements), it is what knownFront names, and
-// the screen is partial; when neither names one, the read fails
-// (knownfront.go).
+// the screen is partial; when neither names one, the screen is partial and
+// of no app, and holds what it read (knownfront.go).
 //
 // When mayWalk says no (see "The inspector walk and web pages" above), the
 // walk is left out: the inspector is only pinged, and the screen is the
@@ -560,11 +563,6 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 	if !use {
 		lines, ocrErr = nil, nil
 	}
-	if app.ID == "" && app.Name == "" {
-		// No app to put the screen under: the gateway let it take no
-		// picture, and it is no screen to show.
-		return nil, st, unnamedError(st, walkErr)
-	}
 	if !d.hasDisplayInfo() && shotW > 0 && shotH > 0 {
 		// Without display info (below iOS 27) the screenshot, which is
 		// always upright, gives the screen's size as it is now.
@@ -575,6 +573,9 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 		s.Width, s.Height, s.Orientation = si.Width, si.Height, orientationOf(si.Width, si.Height)
 	}
 	if len(nodes) == 0 {
+		if app.ID == "" && app.Name == "" && (ocrErr != nil || len(lines) == 0) {
+			return nil, st, unnamedError(st, walkErr)
+		}
 		if ocrErr != nil || len(lines) == 0 {
 			// Nothing to show is not a screen: the phone's services did not
 			// answer (seen over Wi-Fi after a session dropped), and an
@@ -716,9 +717,9 @@ func (d *Device) appForPID(ctx context.Context, pid uint64) (driver.App, bool) {
 // pidRecheck is how long a process that is no app is not looked up again.
 const pidRecheck = 30 * time.Second
 
-// unnamedError is the error of a fallback read that names no app: the
-// inspector's when it did not answer either, else that nothing tells the
-// app, after why remoteAXService was not used.
+// unnamedError is the error of a fallback read that names no app and has
+// nothing to show: the inspector's when it did not answer either, else that
+// nothing tells the app, after why remoteAXService was not used.
 func unnamedError(st ObserveStats, inspector error) error {
 	if !st.heard && inspector != nil {
 		return inspector

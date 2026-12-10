@@ -94,12 +94,18 @@ type videoDev struct {
 	streams []*feedStream
 	opened  chan *feedStream
 	noApp   bool // reads name no app, as during a hand-over between apps
+	failing bool // reads fail
+	reads   int
 }
 
 func (v *videoDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
 	s, err := v.Device.Observe(ctx, opt)
 	v.mu.Lock()
 	defer v.mu.Unlock()
+	v.reads++
+	if v.failing {
+		return nil, errors.New("the screen could not be read")
+	}
 	if err == nil && v.noApp {
 		s.App = screen.App{}
 	}

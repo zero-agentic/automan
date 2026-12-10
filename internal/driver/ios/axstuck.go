@@ -157,19 +157,25 @@ func (d *Device) daemonAnswered() {
 // followStuck follows a read that remoteAXService failed and the inspector
 // stood in for, which ended with err; lockdownOK says lockdown answered,
 // unlocked. It returns err, or while the daemon is stuck the error that
-// tells the agent.
+// tells the agent. A read with only the picture's text, of an app nothing
+// names, may succeed with the daemon silent: it counts, and once the daemon
+// is found stuck it gives way to that error too.
 func (d *Device) followStuck(ctx context.Context, st ObserveStats, err error, lockdownOK bool) error {
 	if ctx.Err() != nil {
 		return err
 	}
-	if err == nil || st.heard {
+	if st.heard {
 		d.daemonAnswered()
 		return err
 	}
 	if !lockdownOK || !errors.Is(st.RAXError, errRAXTimeout) || !inspectorSilent(st.WalkError) {
 		return err // something else failed: it neither counts nor clears
 	}
-	due, lasted := d.stuck.silent(time.Now(), err)
+	cause := err
+	if cause == nil {
+		cause = st.WalkError
+	}
+	due, lasted := d.stuck.silent(time.Now(), cause)
 	if !due || !d.pictureFresh(ctx) {
 		return err
 	}
@@ -179,9 +185,9 @@ func (d *Device) followStuck(ctx context.Context, st ObserveStats, err error, lo
 	}
 	if newly {
 		logTo(d.log).Warn("iphone: the accessibility service stopped answering; only restarting the iPhone brings it back",
-			"device", d.info.ID, "for", lasted.Round(time.Second), "reads", reads, "err", err)
+			"device", d.info.ID, "for", lasted.Round(time.Second), "reads", reads, "err", cause)
 	}
-	return &axStuckError{For: lasted, Cause: err}
+	return &axStuckError{For: lasted, Cause: cause}
 }
 
 // inspectorSilent reports whether the inspector's error says the daemon

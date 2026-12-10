@@ -39,8 +39,11 @@ import (
 // never written, and nor are packets that arrived after it ended, however
 // late its last read comes. When packets have waited for videoConfirm and
 // no action is running, the recorder reads the screen itself, so it never
-// holds much; when the task ends, it reads once more, except after Stop,
-// which leaves the phone alone.
+// holds much, and at most once every videoConfirm: a read that fails
+// leaves the packets held, and each next packet would begin another (an
+// iPhone whose accessibility did not answer on a page playing a video was
+// read 20 times a second). When the task ends, it reads once
+// more, except after Stop, which leaves the phone alone.
 //
 // These decisions compare times: when packets arrived, when reads started,
 // when the task started and ended, when what was held was dropped. They
@@ -101,6 +104,7 @@ type taskVideo struct {
 	ready    []vpacket
 	queued   int // pictures a read moved to ready that the write loop has not written yet
 	reading  bool
+	asked    time.Time // when the recorder last set out to read the screen itself
 	stopping bool
 	reads    map[uint64]time.Time // reads in progress, by token, and when they started
 	readNext uint64
@@ -302,8 +306,8 @@ func (v *taskVideo) packet(tp timedPacket, codec driver.Codec) {
 		v.dropLocked() // no read came in time: this part is lost
 		return
 	}
-	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm {
-		v.reading = true
+	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm && tp.at.Sub(v.asked) >= videoConfirm {
+		v.reading, v.asked = true, tp.at
 		go v.confirm()
 	}
 }

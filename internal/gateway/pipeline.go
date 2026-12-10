@@ -2747,13 +2747,16 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 
 // mayCapture reports whether a driver may capture a screen it read, to
 // read its text by OCR (driver.ObserveOptions.MayCapture): not a locked
-// phone, whose lock screen can show any app's notifications, nor an app
-// Automan cannot name, nor a blocked app, unless the person allowed that app
-// for the lease's task (the person chose so on 2026-11-08). The picture
-// stays in the driver's memory and is dropped once read: only text and
-// positions come back, which the agent sees only where it sees the screen
-// (agentView). Screenshots, history and recordings still take no picture
-// of a blocked app (recordableScreen).
+// phone, whose lock screen can show any app's notifications, nor a blocked
+// app, unless the person allowed that app for the lease's task (the person
+// chose so on 2026-11-08). A screen whose app Automan cannot name may be
+// captured (the owner chose so on 2026-12-10, though it may show a blocked
+// app, such as a payment page another app opened): an iPhone whose
+// accessibility does not answer on a web page has nothing else to read. The
+// picture stays in the driver's memory and is dropped once read: only text
+// and positions come back, which the agent sees only where it sees the
+// screen (agentView). Screenshots, history and recordings still take no
+// picture of a blocked app or of one Automan cannot name (recordableScreen).
 func (g *Gateway) mayCapture(d *device, s *screen.Screen) bool {
 	if recordableScreen(g.policy, s) {
 		return true
@@ -2762,7 +2765,7 @@ func (g *Gateway) mayCapture(d *device, s *screen.Screen) bool {
 		return false
 	}
 	if _, blocked := g.policy.Blocked(s.App); !blocked {
-		return false // an app Automan cannot name
+		return true // an app Automan cannot name
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
