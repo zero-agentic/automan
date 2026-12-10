@@ -40,9 +40,17 @@ import (
 //   - the session was told of no other app coming to the foreground since,
 //     nor of that app leaving it.
 //
-// Otherwise the read names no app, the gateway lets it take no picture
-// (an app it cannot name is never captured), and it fails with what
-// failed. A read named so is partial, and does not renew the record.
+// Otherwise the read names no app. It is partial, with what it read: the
+// tree's elements, and the picture's text, which the gateway lets a screen
+// of no app take (the owner's choice of 2026-12-10, though the picture may
+// show a blocked app); with neither it fails with what failed. A read
+// named from the record is partial too, and does not renew it.
+//
+// Nothing else names the app without the accessibility daemon. CoreDevice's
+// process list gives each process's id and executable only; instruments'
+// runningProcesses lost its foregroundRunning flag in iOS 15.4 (frida-core
+// issue #415); and instruments' app state notifications are SpringBoard's
+// states, which the inspector session hears already.
 
 // inspector is what a read asks of the accessibility inspector's session
 // (axSession); tests give their own.

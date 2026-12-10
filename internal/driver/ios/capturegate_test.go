@@ -12,10 +12,10 @@ import (
 )
 
 // mayCapture answers as the gateway does for a person who blocked the bank's
-// app and allowed nothing: no locked phone, no app Automan cannot name, not
-// the bank.
+// app and allowed nothing: no locked phone, not the bank; an app Automan
+// cannot name may be captured.
 func mayCapture(s *screen.Screen) bool {
-	return !s.Locked && (s.App.ID != "" || s.App.Name != "") && s.App.ID != "com.bank.app"
+	return !s.Locked && s.App.ID != "com.bank.app"
 }
 
 var (
@@ -44,7 +44,8 @@ func TestCaptureGate(t *testing.T) {
 		{"Face ID over the bank: never", mayCapture, []*screen.Screen{homeScreen, bankScreen}, bankScreen, false, "", false},
 		{"home screen after the bank: after the read", mayCapture, []*screen.Screen{homeScreen, bankScreen}, homeScreen, true, "after the read", true},
 		{"a process Automan cannot name: after the read", mayCapture, nil, settingsScreen, true, "after the read", true},
-		{"unnamed app: never", mayCapture, nil, &screen.Screen{}, false, "", false},
+		{"unnamed app: after the read", mayCapture, nil, &screen.Screen{}, true, "after the read", true},
+		{"unnamed app, locked: never", mayCapture, nil, &screen.Screen{Locked: true}, false, "", false},
 		// The bank came in front while the read went on: the picture was
 		// taken, but its text is not used.
 		{"app changed to the bank", mayCapture, []*screen.Screen{settingsScreen}, bankScreen, true, "after the app", false},

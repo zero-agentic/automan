@@ -170,39 +170,40 @@ func screenLabels(s *screen.Screen) []string {
 	return l
 }
 
+// noteText is the picture's text, as a read of no tree gives it.
+var noteText = []string{"Shopping list", "Milk and eggs"}
+
 // TestFallbackReadNamesNoHomeScreen (#248): a read without a tree used to
 // be named from the inspector session's app states, the home screen when
-// the session had heard of none, so the gateway let it take a picture of
-// whatever was in front, a blocked app included. Without a read that named
-// the app it now names none, takes no picture, and fails with what failed;
-// the states, which iOS also gives apps it wakes in the background, name
-// nothing.
+// the session had heard of none, so it passed for the home screen whatever
+// was in front, a blocked app included. Without a read that named the app
+// it now names none: the screen is partial and of no app, with what the
+// read had, the picture's text included, which the gateway lets a screen of
+// no app take (the owner's choice of 2026-12-10). The states, which iOS
+// also gives apps it wakes in the background, name nothing.
 func TestFallbackReadNamesNoHomeScreen(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		set  func(*fakeInspector)
-		want error
+		want []string
 	}{
-		{"the daemon silent", func(f *fakeInspector) { f.walkErr = errSilentWalk }, errAXWalk},
-		{"no elements", func(f *fakeInspector) { f.walkErr = fmt.Errorf("%w: %w", errAXWalk, errAXNoHandle) }, errAppUnknown},
-		{"elements of no app", func(f *fakeInspector) { f.nodes = []axNode{owned(953, "Allow, Button")} }, errAppUnknown},
+		{"the daemon silent", func(f *fakeInspector) { f.walkErr = errSilentWalk }, noteText},
+		{"no elements", func(f *fakeInspector) { f.walkErr = fmt.Errorf("%w: %w", errAXWalk, errAXNoHandle) }, noteText},
+		{"elements of no app", func(f *fakeInspector) { f.nodes = []axNode{owned(953, "Allow, Button")} }, []string{"Allow"}},
 		{"an app the session saw come", func(f *fakeInspector) {
 			f.nodes = []axNode{owned(953, "Allow, Button")}
 			f.apps = []axApp{{id: notesApp.ID, pid: 951, state: appForeground, at: time.Now()}}
-		}, errAppUnknown},
+		}, []string{"Allow"}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newFallbackPhone()
 			c.set(p.insp)
 			s, _, err := p.read(t)
-			if s != nil || !errors.Is(err, c.want) {
-				t.Fatalf("read = %+v, %v; want no screen and %v", s, err, c.want)
+			if err != nil || s.App != (screen.App{}) || !s.Partial || !slices.Equal(screenLabels(s), c.want) {
+				t.Fatalf("read = %+v, %v; want a partial screen of no app with %q", s, err, c.want)
 			}
-			if c.want == errAppUnknown && !errors.Is(err, errRAXTimeout) {
-				t.Errorf("the error does not say why remoteAXService was not used: %v", err)
-			}
-			if n := p.shots.Load() + p.ocrs.Load(); n != 0 {
-				t.Errorf("the read took or read %d pictures", n)
+			if p.shots.Load() != 1 {
+				t.Errorf("the read took %d pictures, want one", p.shots.Load())
 			}
 			if len(p.asked) != 1 || p.asked[0] != (screen.App{}) {
 				t.Errorf("MayCapture was asked about %v, want one screen with no app", p.asked)
@@ -268,7 +269,8 @@ func TestFallbackReadNamesTheKnownApp(t *testing.T) {
 // the daemon was stuck, #248), once the session was told of another app
 // coming or of that one leaving, when the session began to listen after it
 // or stopped listening, when the daemon answers no ping, or after a read
-// found the phone locked. Such a read takes no picture and fails.
+// found the phone locked. Such a read, on the web page, names no app: it is
+// the picture's text, partial, without the walk.
 func TestFallbackReadForgetsTheApp(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
 	for _, c := range []struct {
@@ -276,35 +278,34 @@ func TestFallbackReadForgetsTheApp(t *testing.T) {
 		front screen.App
 		at    time.Duration // how long ago the read that named it began
 		set   func(*testing.T, *fallbackPhone)
-		want  error
 	}{
-		{"named too long ago", notesFront, lastFrontKeep + time.Second, nil, errAppUnknown},
-		{"a blocked app named too long ago", bankFront, lastFrontKeep + time.Second, nil, errAppUnknown},
+		{"named too long ago", notesFront, lastFrontKeep + time.Second, nil},
+		{"a blocked app named too long ago", bankFront, lastFrontKeep + time.Second, nil},
 		{"another app came", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.apps = []axApp{{id: bankApp.ID, state: appForeground, at: ago(time.Second)}}
-		}, errAppUnknown},
+		}},
 		{"the home screen came", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.apps = []axApp{{id: springBoard, state: appForeground, at: ago(time.Second)}}
-		}, errAppUnknown},
+		}},
 		{"it left", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.apps = []axApp{{id: notesApp.ID, state: 4, at: ago(time.Second)}}
-		}, errAppUnknown},
+		}},
 		{"the session listens since after it", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.since = ago(time.Second)
-		}, errAppUnknown},
+		}},
 		{"the session stopped", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.closed = true
-		}, errAppUnknown},
+		}},
 		{"no answer to the ping", notesFront, 5 * time.Second, func(_ *testing.T, p *fallbackPhone) {
 			p.insp.pingErr = fmt.Errorf("%w: no answer to a ping: %v", errAXDaemon, context.DeadlineExceeded)
-		}, errAXDaemon},
+		}},
 		{"locked since", notesFront, 5 * time.Second, func(t *testing.T, p *fallbackPhone) {
 			p.d.lockedFn = func(context.Context) (bool, error) { return true, nil }
 			if s, _, err := p.read(t); err != nil || !s.Locked {
 				t.Fatalf("the locked read = %+v, %v", s, err)
 			}
 			p.d.lockedFn = func(context.Context) (bool, error) { return false, nil }
-		}, errAppUnknown},
+		}},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newFallbackPhone()
@@ -314,11 +315,8 @@ func TestFallbackReadForgetsTheApp(t *testing.T) {
 				c.set(t, p)
 			}
 			s, _, err := p.read(t)
-			if s != nil || !errors.Is(err, c.want) {
-				t.Fatalf("read = %+v, %v; want no screen and %v", s, err, c.want)
-			}
-			if n := p.shots.Load() + p.ocrs.Load(); n != 0 {
-				t.Errorf("the read took or read %d pictures", n)
+			if err != nil || s.App != (screen.App{}) || !s.Partial || !slices.Equal(screenLabels(s), noteText) {
+				t.Fatalf("read = %+v, %v; want the picture's text under no app", s, err)
 			}
 			if walks, _ := p.insp.counts(); walks != 0 {
 				t.Errorf("a read after a web page walked %d times", walks)
@@ -385,11 +383,8 @@ func TestAXDeviceNamesTheSameWay(t *testing.T) {
 	p := newFallbackPhone()
 	a := &AXDevice{d: p.d}
 	p.insp.nodes = []axNode{owned(953, "Allow, Button")}
-	if s, err := a.Observe(t.Context(), p.opt()); s != nil || !errors.Is(err, errAppUnknown) {
-		t.Fatalf("read = %+v, %v; want no screen and errAppUnknown", s, err)
-	}
-	if p.shots.Load() != 0 {
-		t.Errorf("an unnamed read took %d screenshots", p.shots.Load())
+	if s, err := a.Observe(t.Context(), p.opt()); err != nil || s.App != (screen.App{}) || !s.Partial {
+		t.Fatalf("read = %+v, %v; want a partial screen of no app", s, err)
 	}
 	p.insp.nodes = []axNode{owned(951, "Shopping list, Heading")}
 	if s, err := a.Observe(t.Context(), p.opt()); err != nil || s.App != notesFront || s.Partial {
@@ -531,8 +526,8 @@ func TestSpringBoardOverAnApp(t *testing.T) {
 // TestSpringBoardOverAnUnknownApp: when no read named the app less than
 // lastFrontKeep before, or the session was told of another app coming
 // since (Bank, opened from the home screen, asking for Face ID), what
-// SpringBoard draws over an app names none: the read takes no picture and
-// fails, as one of a system service's alert does.
+// SpringBoard draws over an app names none: the read is partial and of no
+// app, as one of a system service's alert is, and may take its picture.
 func TestSpringBoardOverAnUnknownApp(t *testing.T) {
 	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
 	for _, r := range fallbackReads {
@@ -554,14 +549,8 @@ func TestSpringBoardOverAnUnknownApp(t *testing.T) {
 				c.set(p)
 				p.insp.nodes = overlayWalks[0].nodes
 				s, err := r.read(t, p)
-				if s != nil || !errors.Is(err, errAppUnknown) {
-					t.Fatalf("read = %+v, %v; want no screen and errAppUnknown", s, err)
-				}
-				if r.rax && !errors.Is(err, errRAXTimeout) {
-					t.Errorf("the error does not say why remoteAXService was not used: %v", err)
-				}
-				if n := p.shots.Load() + p.ocrs.Load(); n != 0 {
-					t.Errorf("the read took or read %d pictures", n)
+				if err != nil || s.App != (screen.App{}) || !s.Partial {
+					t.Fatalf("read = %+v, %v; want a partial screen of no app", s, err)
 				}
 				if len(p.asked) != 1 || p.asked[0] != (screen.App{}) {
 					t.Errorf("MayCapture was asked about %v, want one screen with no app", p.asked)

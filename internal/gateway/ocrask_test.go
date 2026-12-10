@@ -103,13 +103,16 @@ func TestObserveAsksForText(t *testing.T) {
 		t.Fatalf("message %q", res.Message)
 	}
 
-	// No pictures of a blocked app or of a locked phone, as for screenshots.
+	// No pictures of a blocked app or of a locked phone, as for screenshots;
+	// a screen of an app Automan cannot name may be read.
 	wallet := &screen.Screen{App: screen.App{Name: "Google Wallet", ID: "com.google.android.apps.walletnfcrel"}, Width: 1080, Height: 2400}
 	settings := &screen.Screen{App: screen.App{Name: "Settings", ID: "com.android.settings"}, Width: 1080, Height: 2400}
 	locked := *settings
 	locked.Locked = true
 	unknown := &screen.Screen{Width: 1080, Height: 2400}
-	if o.MayCapture(wallet) || o.MayCapture(&locked) || o.MayCapture(unknown) || !o.MayCapture(settings) {
+	lockedUnknown := *unknown
+	lockedUnknown.Locked = true
+	if o.MayCapture(wallet) || o.MayCapture(&locked) || o.MayCapture(&lockedUnknown) || !o.MayCapture(unknown) || !o.MayCapture(settings) {
 		t.Fatal("MayCapture is wrong")
 	}
 }

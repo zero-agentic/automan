@@ -582,3 +582,58 @@ func waitStatus(t *testing.T, g *Gateway, st DeviceStatus) {
 	}
 	t.Fatalf("the phone is %s, not %s", g.Devices()[0].Status, st)
 }
+
+// TestRecorderSpacesItsReads: once packets have waited videoConfirm, the
+// recorder reads the screen itself. A read that fails leaves them held,
+// and the recorder reads again videoConfirm later, not with each packet
+// that follows (a phone playing a video was read 20 times a second).
+func TestRecorderSpacesItsReads(t *testing.T) {
+	dev := newVideoDev("pixel")
+	g := newVideoGateway(t, dev)
+	connect(t, g, "Lunch")
+	dev.mu.Lock()
+	dev.failing, dev.reads = true, 0
+	dev.mu.Unlock()
+	t0 := time.Now().Add(-time.Hour)
+	v := &taskVideo{g: g, d: deviceOf(t, g, "pixel"), ctx: t.Context(), floor: t0, needKey: true}
+	v.cond = sync.NewCond(&v.mu)
+	pkts := testPackets(t)
+	send := func(p driver.Packet, ms int) {
+		t.Helper()
+		p.PTS = time.Duration(ms) * time.Millisecond
+		v.packet(timedPacket{p: p, at: t0.Add(p.PTS)}, driver.H264)
+		for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
+			v.mu.Lock()
+			reading := v.reading
+			v.mu.Unlock()
+			if !reading {
+				return
+			}
+			if time.Now().After(deadline) {
+				t.Fatal("the recorder's read did not end")
+			}
+		}
+	}
+	reads := func() int {
+		dev.mu.Lock()
+		defer dev.mu.Unlock()
+		return dev.reads
+	}
+	send(pkts[0], 1)
+	send(pkts[1], 10)
+	ms := 10
+	for i := 2; i < 12; i++ {
+		ms += int(videoConfirm/time.Millisecond) / 8
+		send(pkts[i], ms)
+	}
+	if n := reads(); n != 1 {
+		t.Fatalf("%d reads in the first %v after packets waited %v, want 1", n, videoConfirm, videoConfirm)
+	}
+	send(pkts[12], 10+2*int(videoConfirm/time.Millisecond))
+	if n := reads(); n != 2 {
+		t.Fatalf("%d reads, want another one %v after the first", n, videoConfirm)
+	}
+	if len(v.held) == 0 {
+		t.Fatal("a failed read dropped what is held")
+	}
+}

@@ -540,3 +540,26 @@ func TestAppCloneIDs(t *testing.T) {
 		}
 	}
 }
+
+// TestUnknownApp: a screen whose app the phone could not name (an iPhone
+// whose accessibility does not answer, read by OCR) matches no app's rule:
+// it is not blocked, and a plain tap passes, while rules on what is tapped
+// still ask and an agent's scope still refuses it.
+func TestUnknownApp(t *testing.T) {
+	e := Default()
+	var unknown screen.App
+	if rule, ok := e.Blocked(unknown); ok {
+		t.Fatalf("an unknown app is blocked by %q", rule)
+	}
+	if v := e.Evaluate(tap(unknown, "Next")); v.Decision != Allow {
+		t.Errorf("a plain tap: %+v", v)
+	}
+	if v := e.Evaluate(tap(unknown, "Place order · $12.80")); v.Decision != Ask || v.Rule != RulePayments {
+		t.Errorf("a payment: %+v", v)
+	}
+	in := tap(unknown, "Next")
+	in.ScopeApps = []string{dinely.ID}
+	if v := e.Evaluate(in); v.Decision != Deny || v.Rule != RuleAgentScope {
+		t.Errorf("a scoped agent's tap: %+v", v)
+	}
+}

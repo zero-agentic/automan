@@ -14,6 +14,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 - `--fake` keeps a home of its own, `~/.automan/fake`.
 - Automan on the phone (Android and iPhone) keeps its data in a new place and does not carry the old over: Activity, Memory and the default mode start empty, and on Android scheduled tasks, the background screen and agents on this phone are set up again. Your API keys stay. A notice on the task screen says so once.
 - An agent definition's `tools:` now filters every tool its extensions give it: left out, the agent has them all; a list of only `-name` entries takes those away; any other list names exactly the tools it has, `skill` and `finish` included.
+- iPhone: on a web page that iOS accessibility stops answering (a heavy page, or one playing a video), reads now show the text in a picture of the screen, even when Automan cannot tell which app is in front, instead of failing; Automan no longer reads such a phone many times a second while it records a task.
 
 ## 0.0.6 (2026-12-10)
 
