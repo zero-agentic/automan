@@ -29,7 +29,8 @@ const (
 	extFinish   = "finish"
 	extFiles    = "files"
 	extDatasets = "datasets"
-	extTasks    = "tasks"
+	extSubagent = "subagent"
+	extJobs     = "jobs"
 )
 
 // The guards, which every stretch runs first and no definition names.
@@ -44,11 +45,11 @@ var guards = []string{extProtected, extGate, extLimits}
 
 // extensionNames are the extensions a definition may name, in the order
 // Automan's own definitions name them.
-var extensionNames = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish, extFiles, extDatasets, extTasks}
+var extensionNames = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish, extFiles, extDatasets, extSubagent, extJobs}
 
 // capabilities are the extensions a Runner runs only when its embedder
 // offers them (Options.Extensions).
-var capabilities = []string{extFiles, extDatasets, extTasks}
+var capabilities = []string{extFiles, extDatasets, extSubagent, extJobs}
 
 // ExtensionNames are the extensions a definition may name, in the order
 // Automan's own definitions name them.
@@ -58,8 +59,8 @@ func ExtensionNames() []string { return slices.Clone(extensionNames) }
 func Capabilities() []string { return slices.Clone(capabilities) }
 
 // checkExtensions refuses a definition that names no extension, one that
-// is not there, or phone with tasks: an agent on a phone hands no work to
-// other phones.
+// is not there, or phone with subagent or jobs: an agent on a phone hands
+// no work to other phones.
 func checkExtensions(names []string) error {
 	if len(names) == 0 {
 		return errors.New("extensions: none named")
@@ -69,8 +70,10 @@ func checkExtensions(names []string) error {
 			return fmt.Errorf("extensions: no extension named %q", n)
 		}
 	}
-	if slices.Contains(names, extPhone) && slices.Contains(names, extTasks) {
-		return fmt.Errorf("extensions: %s and %s do not go together", extPhone, extTasks)
+	for _, n := range []string{extSubagent, extJobs} {
+		if slices.Contains(names, extPhone) && slices.Contains(names, n) {
+			return fmt.Errorf("extensions: %s and %s do not go together", extPhone, n)
+		}
 	}
 	return nil
 }
@@ -105,7 +108,7 @@ func (s *stretch) extensions() map[string]extensions.Extension {
 	ru := s.ru
 	return map[string]extensions.Extension{
 		extProtected: protectedPathsExtension(ru.r.systemProtected(ru.folder).protects),
-		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder}),
+		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder, tasks: s.phoneTasks}),
 		extLimits:    s.limitsExtension,
 		extPhone:     s.phoneExtension,
 		extGuides:    s.guidesExtension,
@@ -128,7 +131,8 @@ func (s *stretch) extensions() map[string]extensions.Extension {
 		},
 		extFiles:    filesExtension(ru.folder),
 		extDatasets: s.datasetsExtension,
-		extTasks:    s.tasksExtension,
+		extSubagent: s.subagentExtension,
+		extJobs:     s.jobsExtension,
 	}
 }
 

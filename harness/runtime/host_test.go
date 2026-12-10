@@ -190,11 +190,11 @@ func TestLocalConversationWithUI(t *testing.T) {
 	h.Stretch = func(ctx context.Context, st StretchStart) (StretchHooks, error) {
 		sh, err := stretch(ctx, st)
 		sh.UI, sh.Extensions = ui, append(sh.Extensions, ask)
-		sh.Prompt = extensions.BuildSystemPromptOptions{Preamble: "You are Desk.", Sections: []extensions.Section{{Name: "rules_of_the_house", Content: "Be kind."}}}
+		sh.Prompt = extensions.BuildSystemPromptOptions{Preamble: "You are the assistant.", Sections: []extensions.Section{{Name: "rules_of_the_house", Content: "Be kind."}}}
 		return sh, err
 	}
 	o := options(t, m)
-	o.Cwd = "/desk"
+	o.Cwd = "/work"
 	s := f.conversation(t.Context(), o, request(), h)
 	if err := s.Start(); err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestLocalConversationWithUI(t *testing.T) {
 	}); i < 0 {
 		t.Fatalf("no yes in %+v", m.sent()[1].Messages)
 	}
-	if p := m.sent()[0].SystemPrompt; !strings.HasPrefix(p, "You are Desk.\n\n<tools>\n(none)") || !strings.Contains(p, "<cwd>\n/desk\n</cwd>") ||
+	if p := m.sent()[0].SystemPrompt; !strings.HasPrefix(p, "You are the assistant.\n\n<tools>\n(none)") || !strings.Contains(p, "<cwd>\n/work\n</cwd>") ||
 		!strings.HasSuffix(p, "<rules_of_the_house>\nBe kind.\n</rules_of_the_house>") {
 		t.Fatalf("system prompt:\n%s", p)
 	}

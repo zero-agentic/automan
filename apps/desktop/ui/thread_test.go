@@ -90,7 +90,7 @@ func TestBuildThread(t *testing.T) {
 			},
 		},
 		{
-			name: "the desk's: its messages from its log, the first opening it, its calls in its run and their cards after it",
+			name: "the assistant's: its messages from its log, the first opening it, its calls in its run and their cards after it",
 			in: threadInput{
 				Conv: &operator.Status{Task: "Check stores", Started: at(0), Stretches: []runtime.Stretch{
 					{Started: at(0), Ended: at(50), Opening: "Check stores", End: runtime.Done, Summary: "Proposed."},
@@ -98,7 +98,7 @@ func TestBuildThread(t *testing.T) {
 					{At: at(0), Tool: gateway.PersonStep, Note: "Check stores"},
 					{At: at(10), Tool: "read", Status: "done"},
 					{At: at(20), Tool: "job_propose", Status: "done", Job: "j1"},
-					{At: at(30), Tool: "task_run", Status: "done", Task: "c2"},
+					{At: at(30), Tool: "subagent", Status: "done", Call: "c2"},
 				}},
 				Now: at(60),
 			},

@@ -80,3 +80,19 @@ func (ru *run) end(cs *sdk.ClientSession, end runtime.End, summary string) (runt
 	ru.call(ctx, cs, "phone_release", map[string]any{"outcome": "failed", "summary": ru.r.opt.Describe(st)})
 	return end, summary
 }
+
+// localEnd is how a stretch without a phone ends: as its finish said, or
+// with a turn of text, which is its reply: the stretch is Done with it as
+// its summary, whole.
+func (s *stretch) localEnd(end runtime.End, summary string, ran *agent.End) (runtime.End, string) {
+	if end == runtime.Stopped {
+		return s.ru.stoppedEnd()
+	}
+	if f := s.finished; f != nil {
+		return f.end, f.summary
+	}
+	if ran != nil && ran.Reason == agent.Idle {
+		return runtime.Done, s.idle
+	}
+	return end, summary
+}

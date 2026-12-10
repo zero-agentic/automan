@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/tools"
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
@@ -171,11 +173,26 @@ func realPath(path string) string {
 	return filepath.Join(append([]string{path}, rest...)...)
 }
 
-// gate is what permissionGate reads of the conversation: its mode now, and
-// its own folder, where writes need no question.
+// gate is what permissionGate reads of the conversation: its mode now, its
+// own folder, where writes need no question, and the phones and tasks a
+// subagent call would start (false when the call would fail).
 type gate struct {
-	mode func() policy.Mode
-	own  string
+	mode  func() policy.Mode
+	own   string
+	tasks func(input map[string]any) ([]approval.PhoneTask, bool)
+}
+
+// tasksKey keys, in a question's context, the phones and tasks it is about,
+// which convUI shows apart from its message.
+type tasksKey struct{}
+
+// tasksIn are the phones and tasks a question's context carries.
+func tasksIn(ctx context.Context) []approval.PhoneTask {
+	if ctx == nil {
+		return nil
+	}
+	ts, _ := ctx.Value(tasksKey{}).([]approval.PhoneTask)
+	return ts
 }
 
 // maxDiff is the most bytes of a diff a question shows.
@@ -184,7 +201,8 @@ const maxDiff = 64 << 10
 // permissionGateExtension asks the person, or refuses, as the mode says of
 // each call's tool (policy.ToolVerdict), as pi's permission-gate.ts asks
 // before a dangerous command: through ctx.UI().Confirm, with the diff a
-// write or an edit would make, and blocking when nobody can answer. While
+// write or an edit would make, or with each phone and task a subagent call
+// would start (tasksKey), and blocking when nobody can answer. While
 // the mode is Read only it offers only the tools whose definitions are
 // read-only, as pi's plan mode does: before the agent starts, and again at
 // the end of a turn after the mode changed. The phone's tools pass and stay
@@ -232,7 +250,8 @@ func permissionGateExtension(g gate) extensions.Extension {
 				return nil, nil
 			}
 			a := all[i].Annotations
-			act := policy.ToolAct{ReadOnly: a.ReadOnlyHint != nil && *a.ReadOnlyHint, Destructive: a.DestructiveHint}
+			act := policy.ToolAct{ReadOnly: a.ReadOnlyHint != nil && *a.ReadOnlyHint, Destructive: a.DestructiveHint,
+				OpenWorld: a.OpenWorldHint != nil && *a.OpenWorldHint}
 			if slices.Contains(writers[:2], e.ToolName) {
 				path, _ := e.Input["path"].(string)
 				act.Scratch = inside(path, ctx.Cwd(), g.own)
@@ -245,7 +264,7 @@ func permissionGateExtension(g gate) extensions.Extension {
 				return &extensions.ToolCallEventResult{Block: true,
 					Reason: fmt.Sprintf("%s is not allowed in the permission mode %s. Only the person changes the mode.", e.ToolName, mode.Name())}, nil
 			}
-			q, ok := question(e.ToolName, e.Input, ctx.Cwd())
+			q, ok := g.question(e.ToolName, e.Input, ctx.Cwd())
 			if !ok {
 				// The call fails without changing anything: no need to ask.
 				return nil, nil
@@ -253,7 +272,7 @@ func permissionGateExtension(g gate) extensions.Extension {
 			if !ctx.HasUI() {
 				return &extensions.ToolCallEventResult{Block: true, Reason: e.ToolName + " blocked (no UI for confirmation)"}, nil
 			}
-			yes, err := ctx.UI().Confirm(q.title, q.message(), extensions.DialogOptions{Context: ctx})
+			yes, err := ctx.UI().Confirm(q.title, q.message(), extensions.DialogOptions{Context: context.WithValue(ctx, tasksKey{}, q.tasks)})
 			if err != nil || !yes {
 				return &extensions.ToolCallEventResult{Block: true, Reason: "Blocked by the person"}, nil
 			}
@@ -271,13 +290,23 @@ func permissionGateExtension(g gate) extensions.Extension {
 }
 
 // ask is a question permissionGate asks: its title, the thing it is about
-// and the change it would make.
-type ask struct{ title, detail, diff string }
+// and the change it would make, or the tasks it would start.
+type ask struct {
+	title, detail, diff string
+	tasks               []approval.PhoneTask
+}
 
 // message is the question as Confirm takes it: the detail, then the diff
-// after a blank line (convUI).
+// or the tasks after a blank line (convUI).
 func (q ask) message() string {
-	if q.diff == "" {
+	var lines []string
+	for _, t := range q.tasks {
+		lines = append(lines, t.Phone+": "+t.Task)
+	}
+	switch {
+	case len(lines) > 0:
+		return q.detail + "\n\n" + strings.Join(lines, "\n")
+	case q.diff == "":
 		return q.detail
 	}
 	return q.detail + "\n\n" + q.diff
@@ -285,9 +314,15 @@ func (q ask) message() string {
 
 // question is what permissionGate asks of a call; false when the call would
 // fail without changing anything.
-func question(tool string, input map[string]any, cwd string) (ask, bool) {
+func (g gate) question(tool string, input map[string]any, cwd string) (ask, bool) {
 	path, _ := input["path"].(string)
 	switch tool {
+	case subagentName:
+		if g.tasks == nil {
+			return ask{}, false
+		}
+		tasks, ok := g.tasks(input)
+		return ask{title: "Start these tasks on phones?", tasks: tasks}, ok
 	case "write":
 		abs, err := tools.ResolveToCwd(path, cwd)
 		if err != nil {

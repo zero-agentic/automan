@@ -237,6 +237,9 @@ type Status struct {
 	// task's: a continued task keeps those of its earlier stretches, and
 	// MaxSuggestions counts them all.
 	Suggested []Suggestion
+	// Tasks are those the conversation handed to agents on phones, in the
+	// order it started them; their costs are not in Cost.
+	Tasks []Task
 }
 
 // What a task waits for the person to do (Status.Waiting).
@@ -252,7 +255,7 @@ type Step struct {
 	Intent string // why, in the model's words, when it gave one
 	Status string // settled, approval_denied, …, or the error's code
 	// Note is what the model wrote before it called the tool, if
-	// anything, cut to a line or two (a desk's whole); for a message
+	// anything, cut to a line or two (whole without a phone); for a message
 	// (gateway.PersonStep), its words.
 	Note string
 	// Thinking is what the model thought before it called the tool, on the
@@ -272,13 +275,13 @@ type Step struct {
 	// says it asked about the screen (Extra).
 	Pictures int
 	Screen   bool
-	// Files and Phones are, for a message to the desk, the files it
+	// Files and Phones are, for a message to a conversation without a phone, the files it
 	// attached, by name, and how many phones were selected as it was sent.
 	Files  []string `json:",omitempty"`
 	Phones int      `json:",omitempty"`
-	// Task and Job are, for a desk's task_run and job_propose, the
-	// conversation it started and the batch task it proposed.
-	Task string `json:",omitempty"`
+	// Call is, for a subagent call that started tasks, the call's id, which
+	// Status.Tasks name; Job is, for job_propose, the batch task it proposed.
+	Call string `json:",omitempty"`
 	Job  string `json:",omitempty"`
 }
 

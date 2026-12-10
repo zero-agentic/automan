@@ -157,7 +157,7 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 	return r.startJob(cfg, spec, false)
 }
 
-// startJob is StartJob. A proposed job, a desk's, waits for the person
+// startJob is StartJob. A proposed job, a conversation's, waits for the person
 // (JobProposed) rather than start.
 func (r *Runner) startJob(cfg Config, spec JobSpec, proposed bool) (string, error) {
 	cfg = cfg.Normalize()

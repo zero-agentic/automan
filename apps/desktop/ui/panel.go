@@ -19,7 +19,7 @@ const (
 	// panel: the countdown, the phone, a title and a detail of two lines
 	// each, and the buttons or the answer under them.
 	panelChrome = 254
-	// panelDiff is the room a desk question's change takes.
+	// panelDiff is the room a confirm question's change or tasks take.
 	panelDiff = 220
 	// panelFigure is the screenshot's height for a portrait screen; a
 	// landscape one takes the width, at most panelWide high, with its
@@ -39,7 +39,7 @@ const (
 // confirms: room for words of as many lines as they may take, and the
 // screenshot, which grows into what shorter words leave.
 func panelHeight(n gateway.NeedView) int {
-	if deskNeed(n) && n.Diff != "" {
+	if confirmNeed(n) && (n.Diff != "" || len(n.Tasks) > 0) {
 		return panelChrome + panelDiff
 	}
 	if n.Screenshot == nil || n.Kind != gateway.NeedApproval || newAgentNeed(n) {
@@ -313,11 +313,11 @@ func (a *app) panelView(c *mg.Context) {
 				mg.Spacer(c)
 				a.unblockControls(c, n)
 				return
-			case deskNeed(n):
-				if n.Diff == "" {
+			case confirmNeed(n):
+				if n.Diff == "" && len(n.Tasks) == 0 {
 					mg.Spacer(c)
 				}
-				a.deskControls(c, n, 0)
+				a.confirmControls(c, n, 0)
 				return
 			}
 			switch {

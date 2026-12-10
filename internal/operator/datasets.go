@@ -17,7 +17,7 @@ import (
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// The datasets extension's tools: the person's tables as the desk reads and
+// The datasets extension's tools: the person's tables as a conversation reads and
 // changes them. A table never travels through the model in bulk: Go parses
 // a file, or text the person pasted, by reference, and the model sees its
 // columns and a sample, then names the mapping. Every change goes through
@@ -186,7 +186,7 @@ func datasetsModeSentence(m policy.Mode) string {
 	return ""
 }
 
-// The annotations of the desk's tools.
+// The annotations of the extensions' own tools.
 func readOnlyHints() extensions.ToolAnnotations {
 	return extensions.ToolAnnotations{ReadOnlyHint: new(true)}
 }

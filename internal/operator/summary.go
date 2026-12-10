@@ -176,7 +176,7 @@ func approvedStepOf(at time.Time, c ai.ToolCall, r ai.ToolResultMessage) approve
 	if phoneTool(r.ToolName) {
 		return approvedStep{At: at, Tool: r.ToolName, Intent: intentOf(c), Status: resultStatus(r.Text())}
 	}
-	return approvedStep{At: at, Tool: r.ToolName, Intent: deskStepIntent(c), Status: deskStepStatus(r.IsError, r.Text())}
+	return approvedStep{At: at, Tool: r.ToolName, Intent: stepIntent(c), Status: stepStatus(r.IsError, r.Text())}
 }
 
 // resultStatus is a result's status: settled, …, or the error's code.

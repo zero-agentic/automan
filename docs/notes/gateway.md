@@ -179,7 +179,7 @@ Automan keeps everything in one folder, `~/.automan`, on macOS, Linux and Window
   templates.json, schedules.json
   jobs/
   sessions/<yyyy-mm>/             conversation transcripts
-  workspaces/                     the desk's folders
+  workspaces/                     the conversations' and batch tasks' folders
   history/                        automan.db, media/
   recordings/                     Automan's own, unless Settings › Recordings names another folder
   phone-files/<phone>/            files copied from phones

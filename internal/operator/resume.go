@@ -113,6 +113,12 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 		}
 		ru.restored = &restored{sched: sch, skills: m.Skills}
 		ru.req.Mode, ru.mode = m.Mode, lastMode(m.Mode, o.App)
+		ru.tasks = foldTasks(o.App)
+		for _, t := range ru.tasks {
+			if !t.State.Ended() {
+				ru.live.Add(1)
+			}
+		}
 		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
 			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App), Mode: ru.mode, TaskLimits: m.TaskLimits}
 		// The definition may have changed or gone since: a conversation whose
@@ -143,8 +149,8 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 				intent, _ := c.Call.Arguments["intent"].(string)
 				step.Intent, step.Status = oneLine(intent), resultStatus(c.Head)
 			} else {
-				card := deskCardOf(c.Call.Name, c.Head)
-				step.Intent, step.Status, step.Task, step.Job = deskStepIntent(c.Call), deskStepStatus(c.Error, c.Head), card.task, card.job
+				card := startedCardOf(c.Call, c.Error, c.Head)
+				step.Intent, step.Status, step.Call, step.Job = stepIntent(c.Call), stepStatus(c.Error, c.Head), card.call, card.job
 			}
 			st.App.Log = append(st.App.Log, step)
 			answer = ai.AssistantMessage{}

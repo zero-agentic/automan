@@ -122,7 +122,7 @@ type Options struct {
 	// row that ends on one is held for the person. Nil reports none.
 	Unanswered func(taskID string) (Unanswered, bool)
 	// Ask asks the person a question of a conversation
-	// (gateway.Gateway.AskDesk): its extensions' Confirm. Nil asks nobody,
+	// (gateway.Gateway.Confirm): its extensions' Confirm. Nil asks nobody,
 	// and the extensions have no UI.
 	Ask func(ctx context.Context, r approval.Request) (approval.Outcome, error)
 	// OwnDirs are Automan's own folders (its data and config), which the

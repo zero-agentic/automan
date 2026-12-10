@@ -242,6 +242,7 @@ func webApprovalsText(acceptLanguage string) (string, map[string]string) {
 		"denied":        m.WebApprovalsPageDenied(),
 		"rule":          m.WebApprovalsPageRule("{rule}"),
 		"change":        m.NeedsChange(),
+		"tasks":         m.NeedsTasks(),
 		"busy":          m.WebApprovalsPageBusy(),
 		"slowDown":      m.WebApprovalsPageSlowDown(),
 	}

@@ -41,7 +41,7 @@ func TestDefinitionsList(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
-	for _, want := range []string{"operator", "desk", locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
+	for _, want := range []string{"operator", "assistant", locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -52,14 +52,14 @@ func TestDefinitionsList(t *testing.T) {
 		}
 	}
 
-	press(t, tt, "desk")
+	press(t, tt, "assistant")
 	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
 		if _, ok := tt.Access(no); ok {
-			t.Errorf("the desk offers %q", no)
+			t.Errorf("the assistant offers %q", no)
 		}
 	}
 	if _, ok := tt.Access(locales.SettingsDefsDuplicate()); !ok {
-		t.Error("the desk lacks Duplicate")
+		t.Error("the assistant lacks Duplicate")
 	}
 
 	if err := tt.Click("careful"); err != nil {

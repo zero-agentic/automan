@@ -77,7 +77,7 @@ func (a *app) phonesPage(c *mg.Context) {
 		switch {
 		case a.settings.HideRightPanel:
 		case a.sel == allPhones:
-			a.deskPanel(c)
+			a.assistantPanel(c)
 		default:
 			a.rightPanel(c)
 		}

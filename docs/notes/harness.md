@@ -41,7 +41,7 @@
 
 Nothing under `harness/` imports `internal/*`, `ui`, `cmd` or `guides`. `harness/imports_test.go` holds the table: each package's imports, its tests' imports (`golden`, and `ai/providers` for `agent` and `session`), and the third-party modules.
 
-`internal/operator` is Ask Automan on these layers: the registry of conversations, the hooks and extensions of a conversation on a phone (phone tools, prompts, guides, notes, the nudge, the limits, how a run ends, redaction, the phone's summary), definitions, jobs, the orchestrator, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file ([model-services.md](model-services.md)).
+`internal/operator` is Ask Automan on these layers: the registry of conversations, the hooks and extensions of a conversation on a phone (phone tools, prompts, guides, notes, the nudge, the limits, how a run ends, redaction, the phone's summary), definitions, jobs, the assistant's subagent tasks, memories, schedules and templates. `internal/operator/genservices` writes the phone apps' services file ([model-services.md](model-services.md)).
 
 ## Models: `harness/ai`
 
@@ -106,7 +106,7 @@ What the model read, kept in a JSONL file, one entry a line, in the order it hap
 
 ## The runtime: `harness/runtime`
 
-`runtime.AgentSession[A]` is one conversation: its stretches (one agent run each), the messages the person sends it, its file and its model. `A` is the app's part of the status: the operator's `taskState` (phone, screen, waiting, log, job row), `struct{}` for the orchestrator.
+`runtime.AgentSession[A]` is one conversation: its stretches (one agent run each), the messages the person sends it, its file and its model. `A` is the app's part of the status: the operator's `taskState` (phone, screen, waiting, log, job row).
 
 - `New` makes a conversation from a `Request` (ids, agent, task, by, `Config`, `Once`); `Start` runs its first stretch. `Restore` reads one back from its file, and `Start` then goes on with it, reading the file again at the start of each stretch. `EndInterrupted` writes the end of a file a restart cut off.
 - `Status`, `Update`, `Changed` and `Wait` read and change the status under one lock, with a version.

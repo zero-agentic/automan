@@ -36,9 +36,11 @@ func freeTool(name string) bool {
 }
 
 // toolNames are the tools the extensions register: the phone's (the MCP
-// server's), Automan's own, pi's file tools, the datasets' and the tasks'.
+// server's), Automan's own, pi's file tools, the datasets', the subagent's
+// and the jobs'.
 func toolNames() []string {
-	return slices.Concat(mcp.ToolNames(), []string{rememberName, skillName, finishName}, tools.ToolNames, datasetToolNames, tasksToolNames)
+	return slices.Concat(mcp.ToolNames(), []string{rememberName, skillName, finishName}, tools.ToolNames, datasetToolNames, subagentToolNames,
+		jobToolNames)
 }
 
 // phoneTool reports whether a tool is the phone's: one of the MCP server's.

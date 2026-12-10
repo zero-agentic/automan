@@ -77,7 +77,7 @@ func TestWallMarqueeBelowTiles(t *testing.T) {
 }
 
 // On All phones, a phone's request shows on its tile, and the header's
-// chip counts them and opens Needs you; the desk's dock keeps to requests
+// chip counts them and opens Needs you; the assistant's dock keeps to requests
 // about no phone.
 func TestWallNeeds(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
@@ -85,13 +85,13 @@ func TestWallNeeds(t *testing.T) {
 	ta.selectPhone(allPhones)
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
-	if _, ok := tt.Find(locales.DeskLabel()); !ok {
+	if _, ok := tt.Find(locales.AssistantLabel()); !ok {
 		t.Error("All phones has no panel")
 	}
 	ta.waitFor(t, "the scenario's two requests", func() bool { ta.sync(); return len(ta.needs) == 2 })
 	tt.Frame()
 	if hasText(tt, needTitle(ta.needs[0])) {
-		t.Errorf("a phone's request in the desk's dock: %q", tt.Texts())
+		t.Errorf("a phone's request in the assistant's dock: %q", tt.Texts())
 	}
 	mustHave(t, tt, locales.WallNeedApproval(), locales.NeedsThings(2))
 	press(t, tt, locales.NeedsView())

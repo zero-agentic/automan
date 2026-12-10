@@ -26,8 +26,8 @@ func results(t *testing.T, r request) map[string]string {
 // A table file is read by reference: the preview's request holds the
 // columns and ten rows, never the rest; the import saves every row with
 // the kinds the model named, and the dataset reads back.
-func TestDeskPreviewsAndImportsATable(t *testing.T) {
-	h := deskHarness(t, func(o *Options) { o.Datasets = dataset.Open(t.TempDir()) })
+func TestAssistantPreviewsAndImportsATable(t *testing.T) {
+	h := assistantHarness(t, func(o *Options) { o.Datasets = dataset.Open(t.TempDir()) })
 	var b strings.Builder
 	b.WriteString("Shop,City,Visits\n")
 	for i := 1; i <= 50; i++ {
@@ -42,7 +42,7 @@ func TestDeskPreviewsAndImportsATable(t *testing.T) {
 		calls(tool("r1", datasetReadName, map[string]any{"dataset": "Shops", "from": 49})),
 		writes("Saved."),
 	}
-	id := h.startDesk(t, "Keep this table", policy.ModeAuto)
+	id := h.startAssistant(t, "Keep this table", policy.ModeAuto)
 	h.ended(t, id)
 	reqs := h.api.requests()
 	preview := results(t, reqs[1])["p1"]
@@ -60,15 +60,15 @@ func TestDeskPreviewsAndImportsATable(t *testing.T) {
 
 // Free text the person pasted becomes rows through a rule the model writes
 // from the sample; the lines it misses are named.
-func TestDeskImportsPastedText(t *testing.T) {
-	h := deskHarness(t, func(o *Options) { o.Datasets = dataset.Open(t.TempDir()) })
+func TestAssistantImportsPastedText(t *testing.T) {
+	h := assistantHarness(t, func(o *Options) { o.Datasets = dataset.Open(t.TempDir()) })
 	rule := map[string]any{"columns": []any{"Name", "Phone"}, "pattern": `(\w+): (\d+)`}
 	h.api.turns = []turn{
 		calls(tool("p1", datasetPreviewName, map[string]any{"source": "message", "rule": rule})),
 		calls(tool("i1", datasetImportName, map[string]any{"source": "message", "rule": rule, "name": "Contacts"})),
 		writes("Saved."),
 	}
-	id := h.startDesk(t, "Ana: 111\nBo: 222\nnot a row\nCy: 333", policy.ModeAuto)
+	id := h.startAssistant(t, "Ana: 111\nBo: 222\nnot a row\nCy: 333", policy.ModeAuto)
 	h.ended(t, id)
 	reqs := h.api.requests()
 	if got := results(t, reqs[1])["p1"]; !strings.Contains(got, "3 rows, 2 columns") || !strings.Contains(got, "1 lines do not fit the rule: 3") {
@@ -82,9 +82,9 @@ func TestDeskImportsPastedText(t *testing.T) {
 
 // Changes go through the Store and the Datasets page undoes them; a dataset
 // a batch task waits to run over is in use; export writes CSV and xlsx.
-func TestDeskChangesDatasets(t *testing.T) {
+func TestAssistantChangesDatasets(t *testing.T) {
 	store := dataset.Open(t.TempDir())
-	h := deskHarness(t, func(o *Options) { o.Datasets = store })
+	h := assistantHarness(t, func(o *Options) { o.Datasets = store })
 	t0, _ := dataset.ParseText("leads.csv", []byte("Email,City\nli@x.test,Oslo\nbo@x.test,Rome\n"))
 	t0.Name = "Leads"
 	leads, err := store.Save(t0)
@@ -102,7 +102,7 @@ func TestDeskChangesDatasets(t *testing.T) {
 			tool("e2", datasetExportName, map[string]any{"dataset": "Leads", "path": filepath.Join(out, "leads.csv")})),
 		writes("Done."),
 	}
-	id := h.startDesk(t, "Update the leads", policy.ModeFull)
+	id := h.startAssistant(t, "Update the leads", policy.ModeFull)
 	h.ended(t, id)
 	reqs := h.api.requests()
 	if got := results(t, reqs[1])["u1"]; !strings.Contains(got, "1 rows changed, 1 added; it has 3 rows") {

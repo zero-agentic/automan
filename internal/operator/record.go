@@ -7,8 +7,14 @@ import (
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// operatorName is the transcript header's agent: Automan's own.
-const operatorName = "operator"
+// The built-in definitions: operatorName, the transcript header's agent of
+// a task on a phone, Automan's own; and assistantAgent, the main agent,
+// which hands tasks to operators (agents/assistant.md). A bare assistant
+// in this package's names is a model's reply.
+const (
+	operatorName   = "operator"
+	assistantAgent = "assistant"
+)
 
 // meta is Automan's part of a transcript's header (session.Header.Meta).
 type meta struct {

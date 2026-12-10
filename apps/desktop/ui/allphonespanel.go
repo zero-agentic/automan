@@ -14,33 +14,33 @@ import (
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// The desk is Ask Automan without a phone (operator's agents/desk.md): its
+// The assistant is Ask Automan without a phone (operator's agents/assistant.md): its
 // conversation about the person's files, datasets and phones is the right
 // panel of All phones. Its panel keeps what a phone's does under the key
 // allPhones: the conversation shown, the history sheet, the runs opened.
 
-// deskAgent is the desk's definition.
-const deskAgent = "desk"
+// assistantAgent is the assistant's definition.
+const assistantAgent = "assistant"
 
-// deskPanel is All phones' right panel: the desk's head, its thread, what
+// assistantPanel is All phones' right panel: the assistant's head, its thread, what
 // waits for the person, and the box.
-func (a *app) deskPanel(c *mg.Context) {
+func (a *app) assistantPanel(c *mg.Context) {
 	p := pal(c)
 	pp := a.right.phone(allPhones)
-	th := a.readThread(a.deskRef())
+	th := a.readThread(a.assistantRef())
 	mg.Column(c).Width(rightPanelWidth).Shrink(0).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Background(p.wing).
-		Label(locales.DeskLabel()).Children(func() {
-		a.deskHead(c, pp, th)
-		a.deskThreadPane(c, pp, th)
-		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.deskDock(c) })
-		a.deskComposer(c, th)
-		a.deskSheet(c, pp, th)
+		Label(locales.AssistantLabel()).Children(func() {
+		a.assistantHead(c, pp, th)
+		a.assistantThreadPane(c, pp, th)
+		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.allPhonesDock(c) })
+		a.assistantComposer(c, th)
+		a.assistantSheet(c, pp, th)
 	})
 }
 
-// deskRef is the desk's conversation the panel shows: the one the person
+// assistantRef is the assistant's conversation the panel shows: the one the person
 // opened, else the newest; none for New, or before the first.
-func (a *app) deskRef() threadRef {
+func (a *app) assistantRef() threadRef {
 	if !a.pilotOn() {
 		return threadRef{}
 	}
@@ -51,15 +51,15 @@ func (a *app) deskRef() threadRef {
 	case pp.pick.Conv != "":
 		return pp.pick
 	}
-	if ds := a.opt.Pilot.Desks(); len(ds) > 0 {
+	if ds := a.opt.Pilot.Conversations(false); len(ds) > 0 {
 		return threadRef{Conv: ds[0].ID}
 	}
 	return threadRef{}
 }
 
-// deskHead is the panel's head: Automan and what the conversation is
-// about, the desk's history and a new conversation.
-func (a *app) deskHead(c *mg.Context, pp *phonePanel, th thread) {
+// assistantHead is the panel's head: Automan and what the conversation is
+// about, the assistant's history and a new conversation.
+func (a *app) assistantHead(c *mg.Context, pp *phonePanel, th thread) {
 	p := pal(c)
 	pad := float32(10)
 	if bar := c.TitleBar(); bar.Right > 0 {
@@ -71,11 +71,16 @@ func (a *app) deskHead(c *mg.Context, pp *phonePanel, th thread) {
 		if title := threadTitle(th); title != "" {
 			mg.Text(c, "· "+title).FontSize(fsCaption).TextColor(p.ink3).SingleLine().MinWidth(0).Shrink(1)
 		}
+		if th.conv != nil {
+			if cost := tasksCost(*th.conv); cost > 0 {
+				mg.Text(c, "· "+locales.AssistantTasksCost(dollars(cost))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
+			}
+		}
 		mg.Spacer(c)
 		if !a.pilotOn() {
 			return
 		}
-		if headButton(c, icHistory, locales.DeskHistory(), pp.sheet == sheetHistory, 0).Clicked() {
+		if headButton(c, icHistory, locales.AssistantHistory(), pp.sheet == sheetHistory, 0).Clicked() {
 			pp.sheet = toggleSheet(pp.sheet, sheetHistory)
 		}
 		if headButton(c, icPlus, locales.ThreadNew(), false, 0).Clicked() {
@@ -85,9 +90,9 @@ func (a *app) deskHead(c *mg.Context, pp *phonePanel, th thread) {
 	})
 }
 
-// deskSheet is the desk's conversations over the panel, newest first: a
+// assistantSheet is the assistant's conversations over the panel, newest first: a
 // click opens one, its menu deletes one that does not run.
-func (a *app) deskSheet(c *mg.Context, pp *phonePanel, th thread) {
+func (a *app) assistantSheet(c *mg.Context, pp *phonePanel, th thread) {
 	if pp.sheet != sheetHistory {
 		return
 	}
@@ -96,8 +101,8 @@ func (a *app) deskSheet(c *mg.Context, pp *phonePanel, th thread) {
 		return
 	}
 	p := pal(c)
-	title := locales.DeskHistory()
-	mg.Column(c.Key("sheet-desk")).Absolute().Top(headerHeight).Left(0).Right(0).Bottom(0).Background(p.wing).Label(title).Children(func() {
+	title := locales.AssistantHistory()
+	mg.Column(c.Key("sheet-assistant")).Absolute().Top(headerHeight).Left(0).Right(0).Bottom(0).Background(p.wing).Label(title).Children(func() {
 		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(10, 10, 10, 14).Children(func() {
 			mg.Text(c, title).FontSize(fsSmall).FontWeight(fwSemibold).Grow(1).MinWidth(0).SingleLine()
 			if iconButton(c, icX, locales.ActivityPanelClose(), "", false).Clicked() {
@@ -105,19 +110,19 @@ func (a *app) deskSheet(c *mg.Context, pp *phonePanel, th thread) {
 			}
 		})
 		mg.Scroll(c).Grow(1).MinHeight(0).Padding(0, sp3, sp3, sp3).Gap(6).Children(func() {
-			ds := a.opt.Pilot.Desks()
+			ds := a.opt.Pilot.Conversations(false)
 			if len(ds) == 0 {
-				emptyWell(c, icHistory, locales.DeskNoHistory(), nil)
+				emptyWell(c, icHistory, locales.AssistantNoHistory(), nil)
 			}
 			for _, s := range ds {
-				a.deskRow(c, s, th.ref)
+				a.assistantRow(c, s, th.ref)
 			}
 		})
 	})
 }
 
-// deskRow is a conversation of the desk's in its history.
-func (a *app) deskRow(c *mg.Context, s operator.Status, cur threadRef) {
+// assistantRow is a conversation of the assistant's in its history.
+func (a *app) assistantRow(c *mg.Context, s operator.Status, cur threadRef) {
 	p := pal(c)
 	at := lastRun(s)
 	meta := dayLabel(at, c.Now()) + " " + at.Format("15:04")
@@ -129,7 +134,7 @@ func (a *app) deskRow(c *mg.Context, s operator.Status, cur threadRef) {
 	}
 	title := nonEmpty(s.Name, firstLine(s.Task))
 	ref := threadRef{Conv: s.ID}
-	row := mg.ButtonBase(c.Key("desk-"+s.ID)).Gap(10).AlignItems(mg.Start).Justify(mg.Start).Padding(sp2, 10).Radius(10).
+	row := mg.ButtonBase(c.Key("conv-"+s.ID)).Gap(10).AlignItems(mg.Start).Justify(mg.Start).Padding(sp2, 10).Radius(10).
 		Border(1, p.line).Background(p.card).Label(title)
 	switch {
 	case ref == cur:
@@ -142,7 +147,7 @@ func (a *app) deskRow(c *mg.Context, s operator.Status, cur threadRef) {
 	}
 	row.ContextMenu(func(m *mg.Menu) {
 		if m.Item(locales.SettingsDelete()).Disabled(s.Running()).Chosen() {
-			a.deleteDesk(s.ID)
+			a.deleteAssistantConversation(s.ID)
 		}
 	})
 	row.Children(func() {
@@ -163,8 +168,8 @@ func (a *app) deskRow(c *mg.Context, s operator.Status, cur threadRef) {
 	})
 }
 
-// deleteDesk deletes a conversation of the desk's, with its folder.
-func (a *app) deleteDesk(id string) {
+// deleteAssistantConversation deletes a conversation of the assistant's, with its folder.
+func (a *app) deleteAssistantConversation(id string) {
 	if err := a.opt.Pilot.Delete(id); err != nil && !errors.Is(err, operator.ErrNotFound) {
 		a.toasts = append(a.toasts, locales.ActivityDeleteFailed(err.Error()))
 		return
@@ -175,9 +180,9 @@ func (a *app) deleteDesk(id string) {
 	}
 }
 
-// deskThreadPane is the desk's thread: its items, oldest first, following
+// assistantThreadPane is the assistant's thread: its items, oldest first, following
 // the end while the person is at the end.
-func (a *app) deskThreadPane(c *mg.Context, pp *phonePanel, th thread) {
+func (a *app) assistantThreadPane(c *mg.Context, pp *phonePanel, th thread) {
 	key := th.ref.key()
 	var items []item
 	if th.conv != nil {
@@ -192,7 +197,7 @@ func (a *app) deskThreadPane(c *mg.Context, pp *phonePanel, th thread) {
 	if th.conv != nil && th.conv.Running() {
 		c.After(time.Second)
 	}
-	mg.Scroll(c.Key("thread-desk")).Grow(1).MinHeight(0).TrackScroll(&pp.scroll).Padding(sp4, sp4, sp3, sp4).Gap(sp3).
+	mg.Scroll(c.Key("thread-assistant")).Grow(1).MinHeight(0).TrackScroll(&pp.scroll).Padding(sp4, sp4, sp3, sp4).Gap(sp3).
 		Label(locales.ThreadLabel()).Children(func() {
 		switch {
 		case th.failed != nil:
@@ -200,7 +205,7 @@ func (a *app) deskThreadPane(c *mg.Context, pp *phonePanel, th thread) {
 		case th.loading:
 			mg.Box(c).Grow(1).Center().Padding(sp6).Children(func() { spinner(c) })
 		case len(items) == 0:
-			a.deskEmpty(c)
+			a.assistantEmpty(c)
 		}
 		for _, it := range items {
 			a.threadItem(c.Key(key+"/"+it.ID), pp, nil, th, it)
@@ -208,9 +213,9 @@ func (a *app) deskThreadPane(c *mg.Context, pp *phonePanel, th thread) {
 	})
 }
 
-// deskEmpty is the desk before a conversation starts.
-func (a *app) deskEmpty(c *mg.Context) {
-	text := locales.DeskEmpty()
+// assistantEmpty is the assistant before a conversation starts.
+func (a *app) assistantEmpty(c *mg.Context) {
+	text := locales.AssistantEmpty()
 	if !a.pilotOn() {
 		text = locales.TasksNone()
 	}
@@ -223,33 +228,33 @@ func (a *app) deskEmpty(c *mg.Context) {
 	})
 }
 
-// --- the desk's runs ---
+// --- the assistant's runs ---
 
-// fileTools are the desk's tools whose subject is a file, which its step
+// fileTools are the assistant's tools whose subject is a file, which its step
 // names by the file's name.
 var fileTools = map[string]bool{"read": true, "ls": true, "write": true, "edit": true, "dataset_preview": true, "dataset_import": true,
 	"dataset_export": true}
 
-// deskStepText is a call of the desk's, in the app's language.
-func (a *app) deskStepText(s operator.Step) string {
+// stepText is a call of the assistant's, in the app's language.
+func (a *app) stepText(s operator.Step) string {
 	what := s.Intent
 	switch {
 	case fileTools[s.Tool] && what != "message" && strings.ContainsAny(what, `/\`):
 		what = filepath.Base(what)
-	case s.Tool == "task_run":
+	case s.Tool == "subagent":
 		if d := a.device(what); d != nil {
 			what = d.Info.Name
 		}
 	}
-	return locales.DeskStep(s.Tool, what)
+	return locales.ThreadStep(s.Tool, what)
 }
 
-// deskRunBody is an opened run of the desk's: what Automan wrote between
+// assistantRunBody is an opened run of the assistant's: what Automan wrote between
 // its calls, whole, each call with how it went, and while it runs what the
 // model writes now.
-func (a *app) deskRunBody(c *mg.Context, pp *phonePanel, th thread, it item, key string) {
+func (a *app) assistantRunBody(c *mg.Context, pp *phonePanel, th thread, it item, key string) {
 	p := pal(c)
-	steps := it.Desk
+	steps := it.Calls
 	from := 0
 	if !pp.all[key] {
 		from = max(0, len(steps)-stepsShown)
@@ -267,7 +272,7 @@ func (a *app) deskRunBody(c *mg.Context, pp *phonePanel, th thread, it item, key
 			more.Children(func() { mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(col) })
 		}
 		for i := from; i < len(steps); i++ {
-			a.deskStepRow(c.Key(i), pp, steps[i], key)
+			a.assistantStepRow(c.Key(i), pp, steps[i], key)
 		}
 		_, live := a.liveLine(th.conv)
 		if len(steps) == 0 && !(it.Live && live) {
@@ -279,9 +284,9 @@ func (a *app) deskRunBody(c *mg.Context, pp *phonePanel, th thread, it item, key
 	})
 }
 
-// deskStepRow is one call: the words before it, its thinking folded, its
+// assistantStepRow is one call: the words before it, its thinking folded, its
 // mark and what it did, and why it failed.
-func (a *app) deskStepRow(c *mg.Context, pp *phonePanel, s operator.Step, key string) {
+func (a *app) assistantStepRow(c *mg.Context, pp *phonePanel, s operator.Step, key string) {
 	p := pal(c)
 	k := key + "/" + s.At.Format(time.RFC3339Nano)
 	mg.Column(c).Gap(sp1).Role(mg.RoleListItem).Children(func() {
@@ -301,7 +306,7 @@ func (a *app) deskStepRow(c *mg.Context, pp *phonePanel, s operator.Step, key st
 				}
 			})
 			mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				mg.Text(c, a.deskStepText(s)).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
+				mg.Text(c, a.stepText(s)).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
 				if failed {
 					mg.Text(c, locales.StepFailedCode(s.Status)).FontSize(fsCaption).TextColor(p.red)
 				}
@@ -312,11 +317,13 @@ func (a *app) deskStepRow(c *mg.Context, pp *phonePanel, s operator.Step, key st
 
 // --- cards ---
 
-// cardItem is what a call of the desk's started: a task on a phone, or a
+// cardItem is what a call of the assistant's started: tasks on phones, or a
 // batch task, proposed or running.
 func (a *app) cardItem(c *mg.Context, pp *phonePanel, th thread, s operator.Step) {
-	if s.Task != "" {
-		a.taskCard(c, s)
+	if s.Call != "" {
+		if th.conv != nil {
+			a.tasksCard(c, *th.conv, s.Call)
+		}
 		return
 	}
 	a.readJobs()
@@ -324,7 +331,7 @@ func (a *app) cardItem(c *mg.Context, pp *phonePanel, th thread, s operator.Step
 	switch {
 	case !ok:
 		p := pal(c)
-		mg.Text(c, locales.DeskJobGone()).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, 0, 21)
+		mg.Text(c, locales.AssistantJobGone()).FontSize(fsCaption).TextColor(p.ink3).Margin(0, 0, 0, 21)
 	case j.State == operator.JobProposed:
 		a.planCardOf(c, j)
 	default:
@@ -332,47 +339,73 @@ func (a *app) cardItem(c *mg.Context, pp *phonePanel, th thread, s operator.Step
 	}
 }
 
-// taskCard is a task the desk started on a phone: the phone, how the task
-// stands and its last step; a click opens it in that phone's thread.
-func (a *app) taskCard(c *mg.Context, s operator.Step) {
+// tasksCard is the tasks a subagent call of conv's started: for each, its
+// phone, its step in a chain, how it stands and its last step or summary;
+// a click opens one that started in its phone's thread.
+func (a *app) tasksCard(c *mg.Context, conv operator.Status, call string) {
 	p := pal(c)
-	st, ok := a.opt.Pilot.Peek(s.Task)
-	phone := s.Intent
-	var word, last string
-	col, live := p.ink3, false
-	if ok {
-		if d := a.device(st.Device); d != nil {
-			phone = d.Info.Name
-		}
-		switch {
-		case st.Running() && st.Waiting != "":
-			word, col = locales.TasksStatusWaiting(), p.amberDot
-		case st.Running():
-			word, col, live = locales.TasksStatusWorking(), p.green, true
-		default:
-			word, _ = pilotEnd(st)
-			if st.End == hrt.Done {
-				col = p.green
+	mg.Column(c.Key("tasks-"+call)).Radius(rCard).Border(1, p.line).Background(p.card).Clip().Children(func() {
+		n := 0
+		for _, t := range conv.Tasks {
+			if t.Call != call {
+				continue
 			}
+			if n > 0 {
+				mg.Box(c.Key("line-" + t.ID)).Height(1).Background(p.line)
+			}
+			n++
+			a.taskRow(c.Key(t.ID), t)
 		}
-		for i := len(st.Log) - 1; i >= 0; i-- {
+	})
+}
+
+// taskRow is one task of a tasks card.
+func (a *app) taskRow(c *mg.Context, t operator.Task) {
+	p := pal(c)
+	phone := t.Phone
+	if d := a.device(t.Phone); d != nil {
+		phone = d.Info.Name
+	}
+	if t.Step > 0 {
+		phone = locales.AssistantTaskStep(t.Step, phone)
+	}
+	st, started := a.opt.Pilot.Peek(t.ID)
+	last := firstLine(t.Words)
+	col, live, word := p.ink3, false, ""
+	switch t.State {
+	case operator.TaskQueued:
+		word = locales.AssistantTaskQueued()
+	case operator.TaskRunning:
+		col, live, word = p.green, true, locales.TasksStatusWorking()
+	case operator.TaskNeedsYou:
+		col, word = p.amberDot, locales.TasksStatusWaiting()
+	case operator.TaskDone:
+		col, word = p.green, locales.TasksStatusDone()
+	case operator.TaskFailed:
+		col, word = p.amberDot, locales.TasksStatusFailed()
+	case operator.TaskCancelled:
+		word = locales.AssistantTaskCancelled()
+	case operator.TaskSkipped:
+		word = locales.JobsStateSkipped()
+	}
+	if started {
+		for i := len(st.Log) - 1; i >= 0 && st.Running(); i-- {
 			if l := st.Log[i]; l.Tool != gateway.PersonStep {
 				last = nonEmpty(l.Intent, l.Note)
 				break
 			}
 		}
-		if !st.Running() {
+		if !st.Running() && st.Summary != "" {
 			last = st.Summary
 		}
 	}
-	b := mg.ButtonBase(c.Key("task-"+s.Task)).Gap(10).AlignItems(mg.Start).Justify(mg.Start).Padding(10, sp3).Radius(rCard).
-		Border(1, p.line).Background(p.card).Label(locales.DeskTaskOn(phone))
-	if b.Hovered() {
+	b := mg.ButtonBase(c).Gap(10).AlignItems(mg.Start).Justify(mg.Start).Padding(10, sp3).Label(locales.AssistantTaskOn(phone))
+	if b.Hovered() && started {
 		b.Background(p.bg3)
 	}
-	if b.Clicked() && ok {
+	if b.Clicked() && started {
 		a.selectPhone(st.Device)
-		a.pickThread(st.Device, threadRef{Conv: s.Task})
+		a.pickThread(st.Device, threadRef{Conv: t.ID})
 	}
 	b.Children(func() {
 		mg.Box(c).Size(14, 18).Shrink(0).Center().Children(func() { dot(c, col, live) })
@@ -385,11 +418,22 @@ func (a *app) taskCard(c *mg.Context, s operator.Step) {
 				mg.Text(c, last).FontSize(fsCaption).TextColor(p.ink3).MaxLines(2)
 			}
 		})
-		mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3).Shrink(0).Margin(3, 0, 0, 0)
+		if started {
+			mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3).Shrink(0).Margin(3, 0, 0, 0)
+		}
 	})
 }
 
-// jobCard is a batch task the desk proposed that the person started: its
+// tasksCost is what conv's tasks on phones cost, as they last ended.
+func tasksCost(conv operator.Status) float64 {
+	var sum float64
+	for _, t := range conv.Tasks {
+		sum += t.Cost
+	}
+	return sum
+}
+
+// jobCard is a batch task the assistant proposed that the person started: its
 // rows as they stand, its state, a click that opens its page, and how many
 // things it waits for with Go, which opens Needs you on it.
 func (a *app) jobCard(c *mg.Context, j operator.Job) {
@@ -442,7 +486,7 @@ func (a *app) jobCardBody(c *mg.Context, j operator.Job, rows []jobRow, title st
 	})
 }
 
-// planCardOf is a batch task the desk proposed, waiting for the person:
+// planCardOf is a batch task the assistant proposed, waiting for the person:
 // what it does, on which phones, with what data and what it brings back;
 // Discard, Edit in Send task's form, and Start, which authorizes it first
 // where it needs that.

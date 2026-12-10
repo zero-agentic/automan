@@ -11,13 +11,13 @@ import (
 
 // dock is what waits for the person under the thread, just above the box:
 // the cards of this phone's requests, and of those about no phone (a new
-// agent, the desk); the lock card; or, while the person holds the phone
+// agent, the assistant); the lock card; or, while the person holds the phone
 // during a task, the card that hands it back. Other phones' requests are a
 // line under the head (othersStrip).
 func (a *app) dock(c *mg.Context, d gateway.DeviceView) {
 	var mine []gateway.NeedView
 	for _, n := range a.needs {
-		if n.DeviceID == d.Info.ID || n.DeviceID == "" || newAgentNeed(n) || deskNeed(n) {
+		if n.DeviceID == d.Info.ID || n.DeviceID == "" || newAgentNeed(n) || confirmNeed(n) {
 			mine = append(mine, n)
 		}
 	}
@@ -52,12 +52,12 @@ func (a *app) inControlCard(c *mg.Context, id string, ctl control) {
 	})
 }
 
-// deskDock is All phones' dock: the cards of the requests about no phone
-// (a new agent, the desk). The phones' own show on their tiles and in
+// allPhonesDock is All phones' dock: the cards of the requests about no phone
+// (a new agent, the assistant). The phones' own show on their tiles and in
 // Needs you.
-func (a *app) deskDock(c *mg.Context) {
+func (a *app) allPhonesDock(c *mg.Context) {
 	for _, n := range a.needs {
-		if n.DeviceID == "" || newAgentNeed(n) || deskNeed(n) {
+		if n.DeviceID == "" || newAgentNeed(n) || confirmNeed(n) {
 			a.needCard(c.Key("need-"+n.ID), n, false)
 		}
 	}

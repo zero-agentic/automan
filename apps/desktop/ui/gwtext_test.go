@@ -340,17 +340,18 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		}
 	}
 	for in, out := range map[string]string{
-		"Overwrite leads.csv?":                  zh.GwDeskOverwrite("leads.csv"),
-		"Create report.md?":                     zh.GwDeskCreate("report.md"),
-		"Edit notes.txt?":                       zh.GwDeskEdit("notes.txt"),
-		"Delete the dataset Stores?":            zh.GwDeskDeleteDataset("Stores"),
-		"Export Stores to stores 2.xlsx?":       zh.GwDeskExport("Stores", "stores 2.xlsx"),
-		"Stop the batch task j3f9a?":            zh.GwDeskStopJob("j3f9a"),
-		"Run the rest of the batch task j3f9a?": zh.GwDeskRunRest("j3f9a"),
-		"Allow dataset_columns?":                zh.GwDeskAllow("dataset_columns"),
+		"Overwrite leads.csv?":                  zh.GwConfirmOverwrite("leads.csv"),
+		"Create report.md?":                     zh.GwConfirmCreate("report.md"),
+		"Edit notes.txt?":                       zh.GwConfirmEdit("notes.txt"),
+		"Delete the dataset Stores?":            zh.GwConfirmDeleteDataset("Stores"),
+		"Export Stores to stores 2.xlsx?":       zh.GwConfirmExport("Stores", "stores 2.xlsx"),
+		"Stop the batch task j3f9a?":            zh.GwConfirmStopJob("j3f9a"),
+		"Run the rest of the batch task j3f9a?": zh.GwConfirmRunRest("j3f9a"),
+		"Allow dataset_columns?":                zh.GwConfirmAllow("dataset_columns"),
+		"Start these tasks on phones?":          zh.GwConfirmStartTasks(),
 	} {
-		if got := needTitle(gateway.NeedView{Kind: gateway.NeedApproval, Approval: approval.KindDesk, Title: in}); got != out {
-			t.Errorf("desk question %q: %q, want %q", in, got, out)
+		if got := needTitle(gateway.NeedView{Kind: gateway.NeedApproval, Approval: approval.KindConfirm, Title: in}); got != out {
+			t.Errorf("confirm question %q: %q, want %q", in, got, out)
 		}
 	}
 	handoff := gateway.NeedView{Kind: gateway.NeedHandoff, Title: "Sign in to Dinely?"}

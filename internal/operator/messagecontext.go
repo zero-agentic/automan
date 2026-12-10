@@ -17,13 +17,13 @@ import (
 
 // A message of the person's carries what they attached, selected or had
 // open as they wrote it, its context: the files they attached, and with
-// tasks the phones selected on All phones, the group the wall shows and the
-// dataset open on the Datasets page. It is kept in the message's details
-// and composed into it as a <context> of its own; in a task tool,
-// selection means its phones.
+// subagent or jobs the phones selected on All phones, the group the wall
+// shows and the dataset open on the Datasets page. It is kept in the
+// message's details and composed into it as a <context> of its own; in a
+// subagent or job tool, selection means its phones.
 
-// deskContext is the context of a message of the person's.
-type deskContext struct {
+// messageContext is the context of a message of the person's.
+type messageContext struct {
 	Phones  []named       `json:"phones,omitempty"`
 	Group   *named        `json:"group,omitempty"`
 	Files   []contextFile `json:"files,omitempty"`
@@ -45,7 +45,7 @@ type contextFile struct {
 }
 
 // contextOf is the context a message's details keep, nil when none.
-func contextOf(details json.RawMessage) *deskContext {
+func contextOf(details json.RawMessage) *messageContext {
 	var s said
 	if len(details) == 0 || json.Unmarshal(details, &s) != nil {
 		return nil
@@ -58,7 +58,7 @@ func contextOf(details json.RawMessage) *deskContext {
 var contextTags = tagsOf("context", "message", "quote")
 
 // text is the context as the model reads it, before the message's words.
-func (c *deskContext) text() string {
+func (c *messageContext) text() string {
 	var lines []string
 	name := func(n named) string { return defang(oneLineAll(n.Name), contextTags) + " (" + n.ID + ")" }
 	if len(c.Phones) > 0 {
@@ -94,8 +94,10 @@ func (r *Runner) takesFiles(def Definition) bool {
 }
 
 // takesSelection reports whether a conversation of def takes the phones,
-// group and dataset a message is about: it has tasks, offered.
-func (r *Runner) takesSelection(def Definition) bool { return def.has(extTasks) && r.offers(extTasks) }
+// group and dataset a message is about: it has subagent or jobs, offered.
+func (r *Runner) takesSelection(def Definition) bool {
+	return def.has(extSubagent) && r.offers(extSubagent) || def.has(extJobs) && r.offers(extJobs)
+}
 
 // checkFor returns x cleaned up for a conversation of def whose folder is
 // folder: ErrExtra past its limits, or for what def does not take: the
@@ -128,7 +130,7 @@ func (r *Runner) personMessage(def Definition, folder, text string, quotes []str
 	if blank(text, quotes) {
 		return runtime.Message{}, ErrEmpty
 	}
-	c, err := r.messageContext(folder, x)
+	c, err := r.contextFor(folder, x)
 	if err != nil {
 		return runtime.Message{}, err
 	}
@@ -141,8 +143,8 @@ func (r *Runner) personMessage(def Definition, folder, text string, quotes []str
 
 // messageContext is what a message of x is about, its files copied into
 // folder's files/; nil when it is about nothing.
-func (r *Runner) messageContext(folder string, x Extra) (*deskContext, error) {
-	c := &deskContext{}
+func (r *Runner) contextFor(folder string, x Extra) (*messageContext, error) {
+	c := &messageContext{}
 	names := map[string]string{}
 	if r.opt.Phones != nil && len(x.Phones) > 0 {
 		for _, d := range r.opt.Phones.Devices() {

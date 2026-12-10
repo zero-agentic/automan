@@ -26,7 +26,7 @@ type draft struct {
 	quotes []string
 	screen bool
 	pics   []picture
-	// files and pasted are a desk's message's: files by path, and pasted
+	// files and pasted are an assistant's message's: files by path, and pasted
 	// text too long for its words.
 	files  []string
 	pasted []string
@@ -40,7 +40,7 @@ type draft struct {
 	// "" to follow Automan's or the default.
 	mode policy.Mode
 	// agent is the agent a new conversation without a phone runs; "" is
-	// the first (deskAgents).
+	// the first (assistantAgents).
 	agent string
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
@@ -160,7 +160,7 @@ func (d *draft) words() string {
 	case len(d.pics) > 0:
 		return locales.ComposerPicturesDefault()
 	case len(d.files)+len(d.pasted) > 0:
-		return locales.DeskFilesDefault()
+		return locales.AssistantFilesDefault()
 	}
 	return d.text
 }
