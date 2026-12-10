@@ -33,7 +33,7 @@ const (
 	itemReceipt                    // the person's answer to a need of the task
 	itemModel                      // the model the person switched to
 	itemCompaction                 // where the earlier steps were summarized
-	itemCard                       // a task or batch task the desk started or proposed
+	itemCard                       // a task or batch task the assistant started or proposed
 )
 
 // item is one thing in the thread. ID stays the same while the item does,
@@ -48,7 +48,7 @@ type item struct {
 	Msg      *runtime.Message
 	Pictures int
 	Screen   bool
-	// Files and Phones are, for a message to the desk, the files it
+	// Files and Phones are, for a message to the assistant, the files it
 	// attached and how many phones were selected.
 	Files  []string
 	Phones int
@@ -57,11 +57,11 @@ type item struct {
 	// conversation.
 	N       int
 	Stretch *runtime.Stretch
-	// Steps are a run's, and Live says the run goes on. Desk are a desk's
-	// run's calls, and Card the call of a card.
+	// Steps are a run's, and Live says the run goes on. Calls are the calls
+	// of a run without a phone, and Card the call of a card.
 	Steps []gateway.StepView
 	Live  bool
-	Desk  []operator.Step
+	Calls []operator.Step
 	Card  *operator.Step
 	// Opening marks the words the conversation started with.
 	Opening    bool
@@ -122,12 +122,12 @@ func buildThread(in threadInput) []item {
 			steps[k] = append(steps[k], s)
 		}
 	}
-	desk := make([][]operator.Step, len(stretches))
+	calls := make([][]operator.Step, len(stretches))
 	if in.Conv != nil && !in.Conv.HasPhone() {
 		for _, s := range in.Conv.Log {
 			if s.Tool != gateway.PersonStep {
 				k := stretchAt(stretches, s.At)
-				desk[k] = append(desk[k], s)
+				calls[k] = append(calls[k], s)
 			}
 		}
 	}
@@ -145,7 +145,7 @@ func buildThread(in threadInput) []item {
 	}
 	for k := range stretches {
 		st := &stretches[k]
-		if k == 0 && !deskLogged(in.Conv) {
+		if k == 0 && !assistantLogged(in.Conv) {
 			open := item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
 				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}
 			if in.Conv != nil {
@@ -153,11 +153,11 @@ func buildThread(in threadInput) []item {
 			}
 			add(open, 0, secOpening)
 		}
-		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k], Desk: desk[k],
+		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k], Calls: calls[k],
 			Live: live && k == last}, k, secRun)
-		for _, s := range desk[k] {
-			if s.Task != "" || s.Job != "" {
-				add(item{ID: "card:" + s.Task + s.Job, Kind: itemCard, At: s.At, Card: &s}, k, secDuring)
+		for _, s := range calls[k] {
+			if s.Call != "" || s.Job != "" {
+				add(item{ID: "card:" + s.Call + s.Job, Kind: itemCard, At: s.At, Card: &s}, k, secDuring)
 			}
 		}
 		if in.Conv != nil && replyOf(*st) {
@@ -193,8 +193,8 @@ func buildThread(in threadInput) []item {
 			it := messageItem(runtime.Message{ID: fmt.Sprintf("l%d", s.At.UnixNano()), Text: s.Note, From: s.From, At: s.At})
 			it.Pictures, it.Screen, it.Files, it.Phones = s.Pictures, s.Screen, s.Files, s.Phones
 			k, sec := placeAt(stretches, s.At, live)
-			// A desk's message read before its stretch's first call opens it.
-			if !in.Conv.HasPhone() && sec == secDuring && !slices.ContainsFunc(desk[k], func(d operator.Step) bool { return d.At.Before(s.At) }) {
+			// An assistant's message read before its stretch's first call opens it.
+			if !in.Conv.HasPhone() && sec == secDuring && !slices.ContainsFunc(calls[k], func(d operator.Step) bool { return d.At.Before(s.At) }) {
 				sec = secOpening
 			}
 			add(it, k, sec)
@@ -241,9 +241,9 @@ func buildThread(in threadInput) []item {
 	return withDays(items, in.Now)
 }
 
-// deskLogged reports a desk conversation whose log has the person's first
+// assistantLogged reports an assistant conversation whose log has the person's first
 // message, which it queues as any other.
-func deskLogged(s *operator.Status) bool {
+func assistantLogged(s *operator.Status) bool {
 	return s != nil && !s.HasPhone() && slices.ContainsFunc(s.Log, func(st operator.Step) bool { return st.Tool == gateway.PersonStep })
 }
 

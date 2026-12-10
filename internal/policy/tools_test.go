@@ -19,6 +19,7 @@ func TestToolVerdict(t *testing.T) {
 		{"no hints", ToolAct{}, [4]Decision{D, A, A, L}},
 		{"destructive in the conversation's folder", ToolAct{Destructive: &yes, Scratch: true}, [4]Decision{D, L, L, L}},
 		{"no hints in the conversation's folder", ToolAct{Scratch: true}, [4]Decision{D, L, L, L}},
+		{"open world, not destructive", ToolAct{Destructive: &no, OpenWorld: true}, [4]Decision{D, A, L, L}},
 	} {
 		for i, m := range Modes {
 			if got := ToolVerdict(m, c.act); got != c.want[i] {

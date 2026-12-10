@@ -157,7 +157,7 @@ func TestNoNudgeAfterAFinishThatStands(t *testing.T) {
 }
 
 func TestDefinitionExtensions(t *testing.T) {
-	for _, names := range [][]string{nil, {extPhone, "nope"}, {extPhone, extGate}, {extPhone, extTasks}} {
+	for _, names := range [][]string{nil, {extPhone, "nope"}, {extPhone, extGate}, {extPhone, extSubagent}, {extPhone, extJobs}} {
 		if err := checkExtensions(names); err == nil {
 			t.Errorf("%v taken", names)
 		}

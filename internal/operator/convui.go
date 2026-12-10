@@ -31,22 +31,25 @@ func (s *stretch) uiOf() extensions.UIContext {
 
 // Confirm asks the person: title is the question, the first line of
 // message what it is about (a file), and what follows a blank line the
-// change it makes, as a unified diff.
+// change it makes, as a unified diff; a question about starting tasks has
+// each phone and its task in its context instead (tasksIn).
 func (u convUI) Confirm(title, message string, o extensions.DialogOptions) (bool, error) {
 	ru := u.ru
-	detail, diff, _ := strings.Cut(message, "\n\n")
+	r := approval.Request{Title: title, Tasks: tasksIn(o.Context)}
+	if r.Tasks == nil {
+		r.Detail, r.Diff, _ = strings.Cut(message, "\n\n")
+	}
 	ctx := o.Context
 	if ctx == nil {
 		ctx = ru.r.ctx
 	}
-	agent := ru.req.Agent.Name
-	if agent == "" {
-		agent = gateway.BuiltinAgent
+	r.TaskID, r.Agent, r.Rule, r.Timeout = ru.id, ru.req.Agent.Name, "Permission mode", o.Timeout
+	if r.Agent == "" {
+		r.Agent = gateway.BuiltinAgent
 	}
 	ru.waiting(WaitApproval)
 	defer ru.waitedSince(time.Now())
-	out, err := ru.r.opt.Ask(ctx, approval.Request{TaskID: ru.id, Agent: agent, Rule: "Permission mode", Title: title, Detail: detail, Diff: diff,
-		Timeout: o.Timeout})
+	out, err := ru.r.opt.Ask(ctx, r)
 	return err == nil && out.State == approval.Used && out.Decision.Allows(), err
 }
 

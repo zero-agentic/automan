@@ -3,6 +3,7 @@ package operator
 import (
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai"
@@ -36,8 +37,8 @@ type run struct {
 	// note may quote.
 	said []string
 	// context is what the person's latest message that had one was about
-	// (deskcontext.go).
-	context *deskContext
+	// (messagecontext.go).
+	context *messageContext
 	// cancelled is set when the agent that handed Automan the task
 	// cancelled it: it ends as Cancelled, released as cancelled.
 	cancelled bool
@@ -95,11 +96,19 @@ type run struct {
 	asked string
 	// folder is the conversation's folder, the extensions' cwd: its own, or
 	// a row's job's; "" for a Runner that keeps none. prompt is the built
-	// system prompt's part of a conversation without a phone (deskPrompt).
+	// system prompt's part of a conversation without a phone (builtPrompt).
 	// attached is what a phone's task attached, for its first message.
 	folder   string
 	prompt   extensions.BuildSystemPromptOptions
-	attached *deskContext
+	attached *messageContext
+
+	// tasks are those the conversation handed to agents on phones
+	// (subagenttasks.go), guarded by tasksMu; changing makes their changes
+	// one at a time, each with its entry; live counts those not ended.
+	tasks    []Task
+	tasksMu  sync.Mutex
+	changing sync.Mutex
+	live     atomic.Int32
 }
 
 // hasPhone reports whether the conversation works on a phone: its
@@ -175,13 +184,18 @@ func statusOf(st runtime.Status[taskState]) Status {
 		Scheduled: a.Scheduled, Met: st.Met, Job: a.Job, Row: a.Row, Name: a.Name, Suggested: a.Suggested}
 }
 
-func (ru *run) status() Status { return ru.withMode(statusOf(ru.s.Status())) }
+func (ru *run) status() Status {
+	s := ru.withMode(statusOf(ru.s.Status()))
+	s.Tasks = ru.tasksNow()
+	return s
+}
 
 // update changes the status with f.
 func (ru *run) update(f func(st *runtime.Status[taskState])) { ru.s.Update(f) }
 
-// busy reports whether ru runs or is being continued. The caller holds r.mu.
-func (ru *run) busy() bool { return ru.s.Busy() || ru.claims > 0 }
+// busy reports whether ru runs, is being continued, or has a task on a
+// phone that has not ended. The caller holds r.mu.
+func (ru *run) busy() bool { return ru.s.Busy() || ru.claims > 0 || ru.live.Load() > 0 }
 
 func (ru *run) stop() { ru.s.Stop() }
 

@@ -16,13 +16,14 @@ import (
 	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// deskHarness is a harness whose Runner keeps desk conversations, and asks
+// assistantHarness is a harness whose Runner keeps the assistant's conversations, and asks
 // the person through the gateway.
-func deskHarness(t *testing.T, more ...func(*Options)) *harness {
+func assistantHarness(t *testing.T, more ...func(*Options)) *harness {
 	t.Helper()
 	data := t.TempDir()
 	return newHarnessWith(t, func(o *Options) {
@@ -36,13 +37,13 @@ func deskHarness(t *testing.T, more ...func(*Options)) *harness {
 	}, func(*gateway.Options) {})
 }
 
-// startDesk starts a desk conversation and returns its id.
-func (h *harness) startDesk(t *testing.T, task string, mode policy.Mode) string {
+// startAssistant starts a conversation of the assistant's and returns its id.
+func (h *harness) startAssistant(t *testing.T, task string, mode policy.Mode) string {
 	t.Helper()
 	if h.r.opt.Ask == nil {
-		h.r.opt.Ask = h.g.AskDesk
+		h.r.opt.Ask = h.g.Confirm
 	}
-	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: deskName}, Request{Task: task, Mode: mode})
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: assistantAgent}, Request{Task: task, Mode: mode})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,13 +74,13 @@ func offered(r request) []string {
 	return out
 }
 
-// A desk conversation has no phone: a turn of text is its reply and ends
+// The assistant's conversation has no phone: a turn of text is its reply and ends
 // the stretch Done, with no nudge; it is continued without a gateway task,
 // also after a restart, and Delete takes its folder.
-func TestDeskConversation(t *testing.T) {
-	h := deskHarness(t)
+func TestAssistantConversation(t *testing.T) {
+	h := assistantHarness(t)
 	h.api.turns = []turn{writes("Hello. What shall we do?"), writes("Done that.")}
-	id := h.startDesk(t, "Hi there", "")
+	id := h.startAssistant(t, "Hi there", "")
 	st := h.ended(t, id)
 	if st.End != runtime.Done || st.Summary != "Hello. What shall we do?" || st.HasPhone() || st.Device != "" || st.TaskID != "" || !st.Continuable {
 		t.Fatalf("status: %+v", st)
@@ -93,8 +94,8 @@ func TestDeskConversation(t *testing.T) {
 	if !strings.Contains(text, "Permission mode: Auto") || !strings.HasSuffix(text, "The person wrote to you in Automan:\n<message>\nHi there\n</message>") {
 		t.Errorf("the first message: %q", text)
 	}
-	if list := h.r.Desks(); len(list) != 1 || list[0].ID != id {
-		t.Errorf("desks: %+v", list)
+	if list := h.r.Conversations(false); len(list) != 1 || list[0].ID != id {
+		t.Errorf("conversations: %+v", list)
 	}
 	folder := h.r.workspace(id)
 	if fi, err := os.Stat(folder); err != nil || !fi.IsDir() {
@@ -107,12 +108,12 @@ func TestDeskConversation(t *testing.T) {
 		t.Fatalf("continued: %+v", st)
 	}
 
-	// A restart: the transcript is the desk's, and it goes on.
+	// A restart: the transcript is the assistant's, and it goes on.
 	h.r.Close()
 	r := New(h.r.opt)
 	t.Cleanup(r.Close)
-	if list := r.Desks(); len(list) != 1 || list[0].ID != id || list[0].HasPhone() {
-		t.Fatalf("desks after a restart: %+v", list)
+	if list := r.Conversations(false); len(list) != 1 || list[0].ID != id || list[0].HasPhone() {
+		t.Fatalf("conversations after a restart: %+v", list)
 	}
 	r.Open(id)
 	eventually(t, "it opens", func() bool { _, ok := r.Conversation(id); return ok })
@@ -128,7 +129,7 @@ func TestDeskConversation(t *testing.T) {
 	if last := reqs[len(reqs)-1]; !strings.Contains(last.raw, "Hi there") || !strings.Contains(last.raw, "Done that.") {
 		t.Errorf("the conversation so far is not in the request: %s", last.raw)
 	}
-	// The sweep keeps a desk's transcript.
+	// The sweep keeps the assistant's transcript.
 	r.sweep(context.Background())
 	if _, ok := r.index.get(id); !ok {
 		t.Error("swept")
@@ -144,9 +145,9 @@ func TestDeskConversation(t *testing.T) {
 // A conversation read back keeps the folder its file's header names, also
 // when the Runner's folder of folders moved.
 func TestResumedConversationKeepsItsFolder(t *testing.T) {
-	h := deskHarness(t)
+	h := assistantHarness(t)
 	h.api.turns = []turn{writes("Hello.")}
-	id := h.startDesk(t, "Hi", "")
+	id := h.startAssistant(t, "Hi", "")
 	h.ended(t, id)
 	folder := h.r.workspace(id)
 	h.r.Close()
@@ -164,21 +165,21 @@ func TestResumedConversationKeepsItsFolder(t *testing.T) {
 	}
 }
 
-// TestRecordedDesk records the desk's system prompt and every tool it is
+// TestRecordedAssistant records the assistant's system prompt and every tool it is
 // offered.
-func TestRecordedDesk(t *testing.T) {
-	h := deskHarness(t)
+func TestRecordedAssistant(t *testing.T) {
+	h := assistantHarness(t)
 	h.r.opt.Memories, _ = OpenMemories("")
 	h.api.turns = []turn{writes("Hello.")}
-	id := h.startDesk(t, "Hi", "")
+	id := h.startAssistant(t, "Hi", "")
 	h.ended(t, id)
 	reqs := h.api.requests()
 	raw := strings.ReplaceAll(reqs[0].raw, filepath.ToSlash(h.r.workspace(id)), "<folder>")
-	golden.Compare(t, "testdata/operator/desk.txt", describeDesk(t, raw))
+	golden.Compare(t, "testdata/operator/assistant.txt", describeAssistant(t, raw))
 }
 
-// describeDesk is a request's system prompt and every tool in full.
-func describeDesk(t *testing.T, raw string) string {
+// describeAssistant is a request's system prompt and every tool in full.
+func describeAssistant(t *testing.T, raw string) string {
 	t.Helper()
 	var body struct {
 		System []struct{ Text string }
@@ -194,12 +195,12 @@ func describeDesk(t *testing.T, raw string) string {
 	return describeTools(t, strings.Join(system, "\n"), body.Tools, func(string) bool { return true })
 }
 
-// The permission mode decides what the desk's file tools may do: a write
+// The permission mode decides what the assistant's file tools may do: a write
 // outside its folder asks the person in Auto, with its diff, and runs on
 // their yes; in Full access it does not ask; Read only does not offer it,
 // and a change to Read only blocks it at once and takes it away from the
-// next request. A write into the desk's own folder never asks.
-func TestDeskPermissions(t *testing.T) {
+// next request. A write into its own folder never asks.
+func TestAssistantPermissions(t *testing.T) {
 	outside := t.TempDir()
 	target := filepath.Join(outside, "notes.txt")
 	write := func(id, path string) call {
@@ -207,11 +208,11 @@ func TestDeskPermissions(t *testing.T) {
 	}
 
 	t.Run("auto asks", func(t *testing.T) {
-		h := deskHarness(t)
+		h := assistantHarness(t)
 		h.api.turns = []turn{calls(write("w1", target), write("w2", "out/a.txt")), writes("Written.")}
-		id := h.startDesk(t, "Write it", policy.ModeAuto)
+		id := h.startAssistant(t, "Write it", policy.ModeAuto)
 		n, ok := needsApproval(t, h)
-		if !ok || n.Approval != "desk" || n.TaskID != id || n.Detail != target || !strings.Contains(n.Diff, "+hello") {
+		if !ok || n.Approval != approval.KindConfirm || n.TaskID != id || n.Detail != target || !strings.Contains(n.Diff, "+hello") {
 			t.Fatalf("the question: %+v", n)
 		}
 		if st, _ := h.r.Conversation(id); st.Waiting != WaitApproval {
@@ -251,9 +252,9 @@ func TestDeskPermissions(t *testing.T) {
 	})
 
 	t.Run("full access does not ask", func(t *testing.T) {
-		h := deskHarness(t)
+		h := assistantHarness(t)
 		h.api.turns = []turn{calls(write("w1", target)), writes("Written.")}
-		id := h.startDesk(t, "Write it", policy.ModeFull)
+		id := h.startAssistant(t, "Write it", policy.ModeFull)
 		h.ended(t, id)
 		if b, _ := os.ReadFile(target); string(b) != "hello\n" {
 			t.Errorf("the file: %q", b)
@@ -261,7 +262,7 @@ func TestDeskPermissions(t *testing.T) {
 	})
 
 	t.Run("read only", func(t *testing.T) {
-		h := deskHarness(t)
+		h := assistantHarness(t)
 		var id string
 		h.api.turns = []turn{
 			calls(tool("l1", "ls", map[string]any{})),
@@ -272,7 +273,7 @@ func TestDeskPermissions(t *testing.T) {
 			}, calls(write("w1", filepath.Join(outside, "late.txt")))),
 			writes("I may not."),
 		}
-		id = h.startDesk(t, "Write it", policy.ModeAuto)
+		id = h.startAssistant(t, "Write it", policy.ModeAuto)
 		h.ended(t, id)
 		reqs := h.api.requests()
 		if !slices.Contains(offered(reqs[0]), "write") || slices.Contains(offered(reqs[2]), "write") || !slices.Contains(offered(reqs[2]), "read") {
@@ -287,10 +288,10 @@ func TestDeskPermissions(t *testing.T) {
 	})
 }
 
-// Even in Full access, the desk writes neither into a shell's startup files
+// Even in Full access, the assistant writes neither into a shell's startup files
 // (Windows' Startup folder) nor into Automan's own folders, but for its own
 // folder there.
-func TestDeskProtectedPaths(t *testing.T) {
+func TestAssistantProtectedPaths(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	startup, written := "~/.ZSHRC", filepath.Join(home, ".ZSHRC")
@@ -299,14 +300,14 @@ func TestDeskProtectedPaths(t *testing.T) {
 		written = filepath.Join(home, `Microsoft\Windows\Start Menu\Programs\STARTUP\run.bat`)
 		startup = written
 	}
-	h := deskHarness(t)
+	h := assistantHarness(t)
 	h.api.turns = []turn{
 		calls(tool("w1", "write", map[string]any{"path": startup, "content": "x"}),
 			tool("w2", "write", map[string]any{"path": filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml"), "content": "x"}),
 			tool("w3", "write", map[string]any{"path": "out/ok.txt", "content": "x"})),
 		writes("Done."),
 	}
-	id := h.startDesk(t, "Write them", policy.ModeFull)
+	id := h.startAssistant(t, "Write them", policy.ModeFull)
 	h.ended(t, id)
 	if _, err := os.Stat(written); !os.IsNotExist(err) {
 		t.Error("wrote " + startup)
@@ -323,21 +324,21 @@ func TestDeskProtectedPaths(t *testing.T) {
 	}
 }
 
-// The files the person attaches and the text they paste go into the desk's
+// The files the person attaches and the text they paste go into the assistant's
 // folder, and its message says what they are and what was selected. A
 // phone's conversation takes files only when its definition has files,
 // into its first message, and never a selection.
-func TestDeskContext(t *testing.T) {
-	h := deskHarness(t)
+func TestAssistantContext(t *testing.T) {
+	h := assistantHarness(t)
 	h.r.opt.Phones = h.g
 	src := filepath.Join(t.TempDir(), "leads.csv")
 	os.WriteFile(src, []byte("Shop,City\nOslo,Rome\n"), 0o644)
 	h.api.turns = []turn{writes("Got them.")}
 	if h.r.opt.Ask == nil {
-		h.r.opt.Ask = h.g.AskDesk
+		h.r.opt.Ask = h.g.Confirm
 	}
 	x := Extra{Files: []string{src, src}, Pasted: []string{"long text"}, Phones: []string{"pixel"}}
-	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: deskName}, Request{Task: "Look at these", Extra: x})
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: assistantAgent}, Request{Task: "Look at these", Extra: x})
 	if err != nil {
 		t.Fatal(err)
 	}

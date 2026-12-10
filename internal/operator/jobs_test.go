@@ -490,7 +490,7 @@ func TestStartJobRefuses(t *testing.T) {
 		{"a spec that cannot start", Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Target: Target{Phones: []string{"p1"}}}, ErrNoInstruction, ""},
 		{"a dataset that is gone", Config{Provider: providers.Anthropic}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
 		{"an agent that is not there", Config{Provider: providers.Anthropic}, withAgent("ghost"), nil, `no agent named "ghost"`},
-		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(deskName), ErrNoAgent, ""},
+		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(assistantAgent), ErrNoAgent, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

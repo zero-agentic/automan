@@ -576,16 +576,16 @@ func TestCardsAndComputerOnly(t *testing.T) {
 	newAgent.Approval, newAgent.Rule, newAgent.Title = approval.KindAgent, "New agent", "Let Codex use your phones?"
 	unblock := payment("ap_2")
 	unblock.Rule, unblock.Unblock, unblock.Title = "Finance apps", true, "Open Bank?"
-	desk := gateway.NeedView{ID: "ap_4", Kind: gateway.NeedApproval, Approval: approval.KindDesk, Title: "Overwrite notes.txt?",
+	confirm := gateway.NeedView{ID: "ap_4", Kind: gateway.NeedApproval, Approval: approval.KindConfirm, Title: "Overwrite notes.txt?",
 		Deadline: time.Now().Add(time.Minute), Diff: "@@ -1 +1 @@\n-old\n+new\n"}
 	src := &fakeSource{noAnswer: true, needs: []gateway.NeedView{newAgent, unblock, payment("ap_3"),
-		{ID: "unlock:pixel", Kind: gateway.NeedUnlock, DeviceID: "pixel"}, desk}}
+		{ID: "unlock:pixel", Kind: gateway.NeedUnlock, DeviceID: "pixel"}, confirm}}
 	h := newHarness(t, src)
 	h.pair()
 	var needs needsResp
 	h.post("needs", nil, &needs)
 	if len(needs.Needs) != 4 || needs.Needs[0].Answerable || needs.Needs[1].Answerable || !needs.Needs[2].Answerable ||
-		needs.Needs[3].Answerable || needs.Needs[3].Diff != desk.Diff {
+		needs.Needs[3].Answerable || needs.Needs[3].Diff != confirm.Diff {
 		t.Fatalf("needs %+v", needs.Needs)
 	}
 	if needs.Needs[0].Shot != nil || needs.Needs[1].Shot != nil || needs.Needs[1].Target != nil {

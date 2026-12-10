@@ -356,17 +356,20 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	return id, nil
 }
 
-// Desks are the desk's conversations, the latest under the empty device.
-func (f *fakePilot) Desks() []operator.Status {
+// Conversations are those on phones, or the assistant's, the latest of
+// which is under the empty device.
+func (f *fakePilot) Conversations(hasPhone bool) []operator.Status {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []operator.Status
-	if s, ok := f.status[""]; ok {
-		s.ID = idOf(s)
-		out = append(out, s)
+	for d, s := range f.status {
+		if (d != "") == hasPhone {
+			s.ID = idOf(s)
+			out = append(out, s)
+		}
 	}
 	for i := len(f.older) - 1; i >= 0; i-- {
-		if !f.older[i].HasPhone() {
+		if f.older[i].HasPhone() == hasPhone {
 			out = append(out, f.older[i])
 		}
 	}

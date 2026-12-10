@@ -16,13 +16,13 @@ import (
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// The desk's box: a message to Automan, with what it is about (the phones
+// The assistant's box: a message to Automan, with what it is about (the phones
 // selected, the group the wall shows) as chips, and the files, pictures
 // and long pasted text that go with it. While the conversation runs it is
 // pi's editor, as a phone's box is.
 
-// deskMode is the desk box's mode and its draft.
-func (a *app) deskMode(th thread) (composerMode, *draft) {
+// assistantMode is the assistant box's mode and its draft.
+func (a *app) assistantMode(th thread) (composerMode, *draft) {
 	ready, known := a.askReady()
 	in := composerIn{Pilot: a.pilotOn(), Model: !a.pilotConfig().NoModel(), KeyKnown: known, Key: ready, Thread: th.conv != nil}
 	if th.conv != nil {
@@ -35,15 +35,15 @@ func (a *app) deskMode(th thread) (composerMode, *draft) {
 	return mode, a.draftOf(newDraft(allPhones))
 }
 
-// deskComposer is the desk's box under its thread.
-func (a *app) deskComposer(c *mg.Context, th thread) {
+// assistantComposer is the assistant's box under its thread.
+func (a *app) assistantComposer(c *mg.Context, th thread) {
 	a.recheckKey(th)
-	mode, dr := a.deskMode(th)
+	mode, dr := a.assistantMode(th)
 	if th.conv != nil {
 		if cd := a.drafts[th.conv.ID]; cd != nil && cd.again {
 			cd.again = false
 			if mode == modeContinue {
-				a.deskSend(mode, th, cd)
+				a.assistantSend(mode, th, cd)
 			}
 		}
 		if len(th.conv.Returned) > 0 {
@@ -68,7 +68,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 	if mode == modeNewOnly {
 		note(locales.ComposerNewOnly(), p.ink2)
 	}
-	placeholder, action := locales.DeskPlaceholder(), locales.SendSend()
+	placeholder, action := locales.AssistantPlaceholder(), locales.SendSend()
 	switch mode {
 	case modeRunning:
 		placeholder, action = locales.AskSteerPlaceholder(), locales.AskSend()
@@ -88,7 +88,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 		box.BorderColor(p.accent).Shadow(0, 0, 0, 3, p.accent.Alpha(0.15))
 	}
 	if files := box.DroppedFiles(); files != nil {
-		a.addDeskFiles(dr, files)
+		a.addAssistantFiles(dr, files)
 	}
 	if box.FileDragOver() {
 		box.Border(2, p.accent)
@@ -121,7 +121,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			a.editQueued(th.conv.ID, dr)
 		}
 		mg.Row(c).AlignItems(mg.Center).Margin(6, 0, 0, 0).Children(func() {
-			a.deskAttachButton(c, dr)
+			a.assistantAttachButton(c, dr)
 			conv := th.conv
 			if mode != modeRunning && mode != modeContinue {
 				conv = nil
@@ -130,7 +130,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			a.reasonButton(c, conv)
 			a.modeButton(c, dr, conv)
 			if conv == nil {
-				a.deskAgentButton(c, dr)
+				a.assistantAgentButton(c, dr)
 			}
 			laid := a.ask.laid
 			a.ask.laid = a.ask.fit
@@ -147,9 +147,9 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			}
 			switch a.sendControl(c, area, dr.takeEnter(), action, false, a.canSend(dr), running) {
 			case sendNow:
-				a.deskSend(mode, th, dr)
+				a.assistantSend(mode, th, dr)
 			case sendWhenDone:
-				a.queue(th, dr, a.deskExtra(dr), a.opt.Pilot.FollowUp)
+				a.queue(th, dr, a.assistantExtra(dr), a.opt.Pilot.FollowUp)
 			}
 		})
 		a.composerGrip(c, area)
@@ -198,16 +198,16 @@ func (a *app) contextChips(c *mg.Context, dr *draft) {
 			}
 		}
 		for i, t := range dr.pasted {
-			if draftChip(c, "pasted-"+strconv.Itoa(i), icAttach, locales.DeskPasted(utf8.RuneCountInString(t)), false) {
+			if draftChip(c, "pasted-"+strconv.Itoa(i), icAttach, locales.AssistantPasted(utf8.RuneCountInString(t)), false) {
 				dr.pasted = slices.Delete(slices.Clone(dr.pasted), i, i+1)
 			}
 		}
 	})
 }
 
-// deskAttachButton is the desk box's paper clip: pictures, and files of
+// assistantAttachButton is the assistant box's paper clip: pictures, and files of
 // any kind.
-func (a *app) deskAttachButton(c *mg.Context, dr *draft) {
+func (a *app) assistantAttachButton(c *mg.Context, dr *draft) {
 	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, false, 0).Expanded(a.ask.attach)
 	if b.Clicked() {
 		a.ask.attach = a.ask.closeMenus(a.ask.attach)
@@ -219,7 +219,7 @@ func (a *app) deskAttachButton(c *mg.Context, dr *draft) {
 			a.ask.attach = false
 			a.pickPictures(dr)
 		}
-		if menuRow(c, "files", icAttach, locales.DeskFiles(), locales.DeskFilesUpTo(operator.MaxFileBytes>>20), false, false).Clicked() {
+		if menuRow(c, "files", icAttach, locales.AssistantFiles(), locales.AssistantFilesUpTo(operator.MaxFileBytes>>20), false, false).Clicked() {
 			a.ask.attach = false
 			a.pickFiles(dr)
 		}
@@ -238,7 +238,7 @@ func (a *app) pickFiles(dr *draft) {
 		open = mygo.Dialog.Open
 	}
 	go func() {
-		paths, err := open(mygo.OpenDialogOptions{Title: locales.DeskFiles(), Multiple: true})
+		paths, err := open(mygo.OpenDialogOptions{Title: locales.AssistantFiles(), Multiple: true})
 		files, why := checkFiles(paths)
 		a.post(func() {
 			a.ask.picking = false
@@ -251,9 +251,9 @@ func (a *app) pickFiles(dr *draft) {
 	}()
 }
 
-// addDeskFiles adds files dropped on the desk's box: pictures as pictures,
+// addAssistantFiles adds files dropped on the assistant's box: pictures as pictures,
 // the others as files.
-func (a *app) addDeskFiles(dr *draft, paths []string) {
+func (a *app) addAssistantFiles(dr *draft, paths []string) {
 	var pics, files []string
 	for _, p := range paths {
 		if slices.Contains(pictureTypes, strings.TrimPrefix(strings.ToLower(filepath.Ext(p)), ".")) {
@@ -272,7 +272,7 @@ func (a *app) addDeskFiles(dr *draft, paths []string) {
 	}()
 }
 
-// checkFiles keeps the paths of files a desk takes, and says why the
+// checkFiles keeps the paths of files the assistant takes, and says why the
 // first it does not take is not.
 func checkFiles(paths []string) ([]string, string) {
 	var out []string
@@ -281,7 +281,7 @@ func checkFiles(paths []string) ([]string, string) {
 		fi, err := os.Stat(p)
 		if err != nil || !fi.Mode().IsRegular() || fi.Size() > operator.MaxFileBytes {
 			if why == "" {
-				why = locales.DeskFileBad(filepath.Base(p), operator.MaxFileBytes>>20)
+				why = locales.AssistantFileBad(filepath.Base(p), operator.MaxFileBytes>>20)
 			}
 			continue
 		}
@@ -296,7 +296,7 @@ func (d *draft) addFiles(paths []string, why string) {
 	d.err = why
 	for _, p := range paths {
 		if len(d.files)+len(d.pasted) >= operator.MaxFiles {
-			d.err = locales.DeskFilesMax(operator.MaxFiles)
+			d.err = locales.AssistantFilesMax(operator.MaxFiles)
 			break
 		}
 		if !slices.Contains(d.files, p) {
@@ -306,10 +306,10 @@ func (d *draft) addFiles(paths []string, why string) {
 	d.focus = true
 }
 
-// deskAgents are the agents without a phone, Automan's desk first.
-func (a *app) deskAgents() []string {
+// assistantAgents are the agents without a phone, Automan's assistant first.
+func (a *app) assistantAgents() []string {
 	if a.opt.Pilot.Definitions() == nil {
-		return []string{deskAgent}
+		return []string{assistantAgent}
 	}
 	a.readDefs()
 	var out []string
@@ -321,27 +321,27 @@ func (a *app) deskAgents() []string {
 	return out
 }
 
-// deskAgentOf is the agent a new conversation of dr runs: the one chosen,
+// assistantAgentOf is the agent a new conversation of dr runs: the one chosen,
 // while it is there, else the first.
-func (a *app) deskAgentOf(dr *draft) string {
-	switch agents := a.deskAgents(); {
+func (a *app) assistantAgentOf(dr *draft) string {
+	switch agents := a.assistantAgents(); {
 	case slices.Contains(agents, dr.agent):
 		return dr.agent
 	case len(agents) > 0:
 		return agents[0]
 	}
-	return deskAgent
+	return assistantAgent
 }
 
-// deskAgentButton chooses the agent of a new conversation, when there is
+// assistantAgentButton chooses the agent of a new conversation, when there is
 // more than one without a phone.
-func (a *app) deskAgentButton(c *mg.Context, dr *draft) {
-	agents := a.deskAgents()
+func (a *app) assistantAgentButton(c *mg.Context, dr *draft) {
+	agents := a.assistantAgents()
 	if len(agents) < 2 {
 		return
 	}
-	cur := a.deskAgentOf(dr)
-	button(c, cur, btnOpt{small: true}).Tooltip(locales.DeskAgent()).PopoverMenuButton(func(m *mg.Menu) {
+	cur := a.assistantAgentOf(dr)
+	button(c, cur, btnOpt{small: true}).Tooltip(locales.AssistantAgent()).PopoverMenuButton(func(m *mg.Menu) {
 		for _, name := range agents {
 			if m.Item(name).Checked(name == cur).Chosen() {
 				dr.agent = name
@@ -350,9 +350,9 @@ func (a *app) deskAgentButton(c *mg.Context, dr *draft) {
 	})
 }
 
-// deskExtra is what goes with the desk's message: its pictures, files and
+// assistantExtra is what goes with the assistant's message: its pictures, files and
 // pasted text, and what it is about.
-func (a *app) deskExtra(dr *draft) operator.Extra {
+func (a *app) assistantExtra(dr *draft) operator.Extra {
 	x := dr.extra()
 	x.Screen = false
 	x.Files, x.Pasted = slices.Clone(dr.files), slices.Clone(dr.pasted)
@@ -360,14 +360,14 @@ func (a *app) deskExtra(dr *draft) operator.Extra {
 	return x
 }
 
-// deskSend does what the desk's box is for: starts a conversation, sends
+// assistantSend does what the assistant's box is for: starts a conversation, sends
 // the one that runs a message, or continues the one that ended.
-func (a *app) deskSend(mode composerMode, th thread, dr *draft) {
+func (a *app) assistantSend(mode composerMode, th thread, dr *draft) {
 	if utf8.RuneCountInString(dr.text) > operator.MaxPastedChars {
 		dr.pasted, dr.text = append(slices.Clone(dr.pasted), dr.text), ""
 		dr.gen++
 	}
-	x := a.deskExtra(dr)
+	x := a.assistantExtra(dr)
 	switch mode {
 	case modeRunning:
 		a.queue(th, dr, x, a.opt.Pilot.Steer)
@@ -384,7 +384,7 @@ func (a *app) deskSend(mode composerMode, th thread, dr *draft) {
 		}
 	default:
 		cfg := a.pilotConfig()
-		cfg.Agent = a.deskAgentOf(dr)
+		cfg.Agent = a.assistantAgentOf(dr)
 		id, err := a.opt.Pilot.Start(cfg, operator.Request{Task: strings.TrimSpace(dr.words()), Skills: dr.skills, Mode: dr.mode, Extra: x})
 		switch {
 		case err == nil:

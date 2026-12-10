@@ -1,6 +1,6 @@
 # Agent tools: files, datasets, tasks, and the person in the loop
 
-Status: plan (2026-12-07); phase 3 (T21) built; phase 4 built, the backend and the desk's panel on All phones (2026-12-08). The owner settled every decision below on 2026-12-07.
+Status: plan (2026-12-07); phase 3 (T21) built; phase 4 built, the backend and the assistant's panel on All phones (2026-12-08). The owner settled every decision below on 2026-12-07.
 
 Ask Automan today works one phone at a time. Every conversation needs a device. Its tools are the phone's (`phone_*`) plus `remember`, `skill` and `finish`, and the person can attach pictures only. Datasets come in by hand, through the Datasets page or the data menu of Send task.
 
@@ -13,7 +13,7 @@ This note plans six things:
 5. **Take over and hand back, reworked.** One state of control, shown the same way everywhere, with the note going through the composer.
 6. **Datasets lose their secret columns.**
 
-Items 2 and 3 meet in a new **desk conversation**: Ask Automan without a phone. It lives in the right panel of All phones and replaces the composer of Send task under the wall ([fleet-tasks.md](fleet-tasks.md)). The desk is an agent definition that names its extensions, not a new code path.
+Items 2 and 3 meet in a new **assistant conversation**: Ask Automan without a phone. It lives in the right panel of All phones and replaces the composer of Send task under the wall ([fleet-tasks.md](fleet-tasks.md)). The assistant is an agent definition that names its extensions, not a new code path.
 
 **The rule for all of it** ([harness.md](harness.md)): port pi's own code and keep pi's names, structure and data. pi wins over a design of ours unless it breaks a constraint. What pi leaves to extensions (confirmations, a read-only mode, limits) is built as pi's extensions build it: handlers of the runner's events and a tool set per mode, without changing the tools.
 
@@ -155,7 +155,6 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - `beforeSend` adds the mode's note, the skills' note and the screen a message asks about (`operator.go:471`);
   - `finishTurn` nudges once ("Nobody reads your text") and fails the second time (`operator.go:409`);
   - `end` writes `finish`'s outcome, `Met` and the values, and releases the phone (`end.go:22-80`);
-  - the orchestrator has its own copy of most of it (`orch.go:220-306`), with a second nudge.
 - **Messages while the agent works** (`harness/agent`, `harness/runtime/inbox.go`, `operator.Runner.Steer`):
   - **One queue, with no mode.** `Steer` messages go out all at once before the next request, after every call of the turn. `Agent.FollowUp` exists but nothing calls it; `Decision.FollowUp` is the operator's nudge.
   - **Edit and withdraw.** Each pending message has Edit and Withdraw, which fail with `ErrRead` once the model has it.
@@ -191,11 +190,11 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 - **Jobs.**
   - `Runner.Start` starts one phone conversation.
   - `Runner.StartJob` starts a job. A job that types secrets, installs apps or clears data first asks for the grant (keychain or Touch ID).
-  - The orchestrator's `batch` tool already proposes and then confirms: the job waits as `JobProposed` until `ConfirmJob`.
+  - A proposed job waits as `JobProposed` until `ConfirmJob`.
 - **Path guards.**
   - `skills.Set.Read` uses `os.OpenRoot`.
   - `gateway/files.go` has `cleanRel` and `localPath`, and refuses symlinked folders.
-  - Two places take any path the model gives: the orchestrator's `batch.install` and `dataset.Store.AddFile`.
+  - Two places take any path the model gives: `job_propose`'s `install` and `dataset.Store.AddFile`.
 - **MCP** offers no dataset or job tools.
 
 ## Decisions
@@ -229,9 +228,9 @@ Results go back in the model's order. A batch with any sequential tool runs one 
     | `protectedPaths` | Blocks writes into listed paths (T10) | `tool_call` |
     | `permissionGate` | Asks the person as the mode says (T10) | `tool_call`, `ctx.UI().Confirm` |
     | `files` | pi's file tools (T7) | `registerTool`, `setActiveTools` |
-    | `datasets`, `tasks` | The desk's tools (§8, §9) | `registerTool` |
+    | `datasets`, `tasks` | The assistant's tools (§8, §9) | `registerTool` |
 
-  - The phone agent names `phone, guides, notes, memory, skills, finish`; the desk `files, datasets, tasks, skills, memory, notes` (T19). The guards `protectedPaths`, `permissionGate` and `limits` run first on every stretch and are not named ([one-agent-home.md](one-agent-home.md) §1).
+  - The phone agent names `phone, guides, notes, memory, skills, finish`; the assistant `files, datasets, tasks, skills, memory, notes` (T19). The guards `protectedPaths`, `permissionGate` and `limits` run first on every stretch and are not named ([one-agent-home.md](one-agent-home.md) §1).
   - **The move changes no request.** The goldens (`TestRecordedRequests`, `TestRecordedRunner`, `TestRecordedOperator`) are pinned first, and the hooks move over with no byte changed. The notes keep their order: guide, mode, skills, screen. What changes on purpose is listed per decision, each in a commit of its own.
 - **T3. pi's boundaries carry every message the app adds.**
   - `AgentSession.SendMessage(CustomMessage, SendOptions{TriggerTurn, DeliverAs})` is the one way the app's own texts reach the model, as pi's `sendCustomMessage`. A `CustomMessage` keeps our message kinds as pi's `customType` (`guide`, `nudge`, `mode`, `skills`, `screen`), and `Compose` stays our `convertToLlm`.
@@ -257,9 +256,9 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - Tools are registered as definitions with `PromptSnippet`, `PromptGuidelines` and `Annotations`.
   - The system prompt's tool list and rules are built from the active definitions, as `system-prompt.ts` builds them.
   - The phone agent passes its prompt as pi's forced prompt, which leaves the prompt untouched; pi's custom prompt would still append `<cwd>` and other sections. Its goldens do not change.
-  - The desk uses the built prompt, with its own preamble in place of pi's ("You are a coding assistant running inside pi…") and without pi's `docs` section: two deviations.
+  - The assistant uses the built prompt, with its own preamble in place of pi's ("You are a coding assistant running inside pi…") and without pi's `docs` section: two deviations.
   - The phone tools are definitions the phone extension registers from `ListTools`, with the gateway's texts and annotations and no snippets; the `phone_*` texts stay in the gateway.
-  - `setActiveTools` takes effect at the next turn, as in pi. The prompt stays one string for the stretch: pi's system messages in the transcript are not ported (a deviation), so the desk's built prompt is rebuilt when a stretch starts.
+  - `setActiveTools` takes effect at the next turn, as in pi. The prompt stays one string for the stretch: pi's system messages in the transcript are not ported (a deviation), so the assistant's built prompt is rebuilt when a stretch starts.
 - **T7. pi's coding tools in a new `harness/tools`, ported file by file:**
   - `truncate.go`, `path_utils.go`, `file_mutation_queue.go`, `edit_diff.go`;
   - `read.go`, `write.go`, `edit.go`, `ls.go`, `find.go`, `grep.go`.
@@ -274,7 +273,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 - **T8. No `bash`.** The agent works for people who do not read shell commands, and a question about a command they cannot read is no question. pi's `grep` and `find` run ripgrep and fd; ours do the same work in Go behind pi's `GrepOperations` and `FindOperations`. Adding `bash` later is one more file, not a change of design.
 - **T9. No path boundary, as in pi.** The tools use pi's local backend (`LocalOperations`) and resolve paths as pi does, against the conversation's own folder. Absolute paths, `~` and `..` work, and symlinks are followed. The tools reach every file the person's account can.
 - **T10. The permission mode is the gate, as pi's permission gate and plan mode are.**
-  - **What each mode asks** is one table in `internal/policy` (`policy.ToolVerdict(mode, ToolAct{ReadOnly, Destructive, Scratch})` → allow, ask or refuse), next to the phone's rules, so the modes mean one thing for phones and for the desk. §10 has the table.
+  - **What each mode asks** is one table in `internal/policy` (`policy.ToolVerdict(mode, ToolAct{ReadOnly, Destructive, Scratch})` → allow, ask or refuse), next to the phone's rules, so the modes mean one thing for phones and for the assistant. §10 has the table.
   - **The tool set.** In Read only the `files` extension calls `setActiveTools` with the tools whose definitions are read-only, as pi's plan mode does; the other modes offer every tool. The phone tools stay offered in every mode: the gateway's policy gates them.
   - **`permissionGate`**, a `tool_call` handler built like `permission-gate.ts`, reads the mode at each call and asks through `ctx.UI().Confirm(title, message)` where the table says ask, with the diff for `write` and `edit`. Without a UI (`ctx.HasUI()` false: a scheduled or unattended task) it blocks, as pi's does. It passes the phone extension's tools, which the gateway gates. After a change to Read only in the middle of a stretch it blocks every tool the table refuses at once, and `setActiveTools` removes them from the next turn.
   - **`protectedPaths`**, a second handler built like pi's `protected-paths.ts`, runs before `permissionGate` in every mode, Full access too. It blocks `write`, `edit` and `dataset_export` into:
@@ -295,22 +294,22 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - **Both queues default to `"all"`**, where pi's default is one at a time. A phone turn takes seconds to tens of seconds, and messages sent in a row usually add to one instruction; one at a time would deliver the later ones turns late, after the agent acted on the first alone.
   - The loop polls the queues where pi's does: steering at the start and after each turn's calls, also after a batch that terminates; follow-ups when the agent would stop.
   - `harness/runtime` takes `AgentSession.steer`, `followUp`, `clearQueue` and the `queue_update` event.
-  - **When the Run would end with messages queued** (queued after the last poll), the session starts another `agent.Run` in the same stretch, on the same lease, as pi's settle starts a fresh run. pi never does after an abort; we also do not after a limit, no key, a refused request or the phone gone. Then the person's messages go back to the input (T13) and the others are dropped. Job rows and orchestrator subs follow the same rule.
+  - **When the Run would end with messages queued** (queued after the last poll), the session starts another `agent.Run` in the same stretch, on the same lease, as pi's settle starts a fresh run. pi never does after an abort; we also do not after a limit, no key, a refused request or the phone gone. Then the person's messages go back to the input (T13) and the others are dropped. Job rows follow the same rule.
   - **No race with Stop.** `Runner.Stop` marks the conversation stopped before it calls the gateway (`apps/desktop/ui/run.go:1197` calls them the other way round today). The last look at the queues and the closing of the inbox to new messages happen under one hold of `s.mu`.
 - **T12. The composer works as pi's editor.**
   - While the agent runs:
     - **↩ (Enter) steers** ("Send now"): the message goes with the next request; Shift+Enter and Option+Enter break the line;
     - **⌥⌘↩ queues a follow-up** ("Send when done"): the message waits until the agent would stop.
-  - **As built, the box is pi's web composer** (p2's `Composer`, `plugins/chat/web.tsx`), on a phone's thread and on the desk:
-    - while the conversation runs, a round **Stop** holds the send button's place; it stops the conversation (`a.stop` on a phone, `Pilot.StopDesk` on the desk), and so does **Esc** in the box while none of its menus shows;
+  - **As built, the box is pi's web composer** (p2's `Composer`, `plugins/chat/web.tsx`), on a phone's thread and on the assistant:
+    - while the conversation runs, a round **Stop** holds the send button's place; it stops the conversation (`a.stop` on a phone, `Pilot.Stop` on the assistant), and so does **Esc** in the box while none of its menus shows;
     - once the box holds something, **Send now** appears beside Stop;
     - Send now's menu, opened by a right-click or ↑ while it has the focus, offers both ways to send with their keys; its tooltip says so;
-    - Automan's own conversations and the desk have no bar above the box: Take over is on the banner above the mirror (T14). An outside agent's task keeps its bar, as the box does not control it.
+    - Automan's own conversations and the assistant have no bar above the box: Take over is on the banner above the mirror (T14). An outside agent's task keeps its bar, as the box does not control it.
     - While the person holds the phone during Automan's task, or Automan waits for them, Stop sits beside Hand back or Done.
     - While the panel shows another thread of the phone, or New conversation, the box says the phone is busy and keeps the Stop of the conversation that runs there.
   - Queued messages show **above the input**, as pi shows them above its editor, not in the thread. A message joins the thread when the agent reads it.
-  - **⌥↑ or the link "Edit queued"** takes the person's queued messages back into the input, as pi's Alt+Up does. Messages from outside agents or the orchestrator stay queued: they are not the person's to edit.
-  - **Stop** gives the person's own messages (`From` empty) back to the input. Messages from outside agents or the orchestrator are not put in the person's box, which would turn them into the person's words: Stop drops them, writes `unqueued` with `stopped`, and their sender reads the task as stopped.
+  - **⌥↑ or the link "Edit queued"** takes the person's queued messages back into the input, as pi's Alt+Up does. Messages from outside agents or the assistant stay queued: they are not the person's to edit.
+  - **Stop** gives the person's own messages (`From` empty) back to the input. Messages from outside agents or the assistant are not put in the person's box, which would turn them into the person's words: Stop drops them, writes `unqueued` with `stopped`, and their sender reads the task as stopped.
   - Per-message Edit and Withdraw, and "Continue to send them", go away.
 - **T13. Queued messages survive a restart, as the inbox does now.** The `queued` and `unqueued` entries stay in the transcript (deviation 11 of [harness.md](harness.md)), now with the queue each message is in.
   - Drafts live in memory only, so messages given back are kept in the conversation, not the box: Stop, and a restore of a conversation that was running, write `unqueued` with `returned`, and `Status.Returned` holds them.
@@ -341,7 +340,7 @@ Built as planned, then changed on 2026-12-09: the banner above the mirror became
   - While the person is in control, the composer of that phone's conversation is the hand-back box:
     - the placeholder reads "Tell *Agent* what you did (optional)";
     - the button and Enter read **Hand back**, and send `HandBack(id, note)`.
-  - Every other Hand back button (banner, tile, window, job row) selects the phone and opens its page with the composer focused, so the note always has one place. On All phones, where the right panel is the desk's (T24), this means leaving the wall for the phone's page.
+  - Every other Hand back button (banner, tile, window, job row) selects the phone and opens its page with the composer focused, so the note always has one place. On All phones, where the right panel is the assistant's (T24), this means leaving the wall for the phone's page.
   - **Waiting for you** (a handoff is open, the person does not hold the phone): the box answers the handoff. Its button reads **Done** and decides the handoff with the text as its note. A steer would not be read until the handoff ends anyway, since the agent waits inside `phone_handoff` (`tools.go:163-183`).
   - **The box never changes its action silently.** Any touch on the mirror takes over, so the box can turn from steering to hand back while text is in it. The text stays, the button's label changes, and a line above the box says what Enter now does.
   - **In control with no task** there is no lease to carry a note (`HandBack` drops it). The box stays the box for a new task, and Hand back is the banner's button.
@@ -353,10 +352,10 @@ Built as planned, then changed on 2026-12-09: the banner above the mirror became
 
 ### Files, datasets and tasks
 
-- **T19. The desk conversation** is Ask Automan without a phone: an agent definition (`agents/desk.md`) with its own extensions, run by the same session and stretch as a phone conversation.
+- **T19. The assistant conversation** is Ask Automan without a phone: an agent definition (`agents/assistant.md`) with its own extensions, run by the same session and stretch as a phone conversation.
   - Its extensions: `files, datasets, tasks, skills, memory, notes`, after the guards every stretch runs (T2). **No `phone`, no `finish`**: it reaches phones through tasks. There is no kind: what a definition does follows from its extensions.
-  - **A turn of text ends the Run, as in pi**: the text is the desk's reply, with no nudge (the phone agent's "Nobody reads your text", `prompt.go:36`, is not the desk's), and the end is Done.
-  - It starts with `Runner.Start` and goes on with `Continue`, as any conversation; there is no `StartDesk` or `ContinueDesk`. A definition without `phone` needs no device. Merging `Start`, `Continue` and `Steer` into pi's `prompt` waits for phase 5.
+  - **A turn of text ends the Run, as in pi**: the text is the assistant's reply, with no nudge (the phone agent's "Nobody reads your text", `prompt.go:36`, is not the assistant's), and the end is Done.
+  - It starts with `Runner.Start` and goes on with `Continue`, as any conversation; there is no start or continue of its own. A definition without `phone` needs no device. Merging `Start`, `Continue` and `Steer` into pi's `prompt` waits for phase 5.
   - It keeps its transcript and has a history of its own (no `Once`).
 - **T20. Tables never travel through the model in bulk.**
   - `dataset_preview` and `dataset_import` read a file, or text the person pasted, **by reference**. Go parses it. The model sees the columns and a sample of at most 10 rows, then names the mapping: columns, kinds, a `Rule` for free text, and the key.
@@ -375,10 +374,10 @@ Built as planned, then changed on 2026-12-09: the banner above the mirror became
   - `job_propose` makes a job that waits as `JobProposed`.
   - The conversation shows it as a plan card: the phones, the instruction, the data and the outputs, with Start, Edit and Discard.
   - Start goes through `ConfirmJob` and the grant, as today.
-  - `task_run` on one phone has no card: the permission mode decides (T10). Read only does not offer it; the other modes start the task when the agent calls it.
-  - **No looser mode.** A task or job the desk starts may not run in a looser mode than the desk's own, the rule outside agents already have (`ErrLooserMode`, `StricterThan`). With no `mode` given, it runs in the desk's mode, not the default.
+  - `subagent` has no card: the permission mode decides (T10). Read only does not offer it; Rules asks once per call, listing each phone and its task ([one-agent-home.md](one-agent-home.md) U15); Auto and Full access start the tasks when the agent calls it.
+  - **No looser mode.** A task or job the assistant starts may not run in a looser mode than the assistant's own, the rule outside agents already have (`ErrLooserMode`, `StricterThan`). With no `mode` given, it runs in the assistant's mode, not the default.
 - **T23. Asking the person without a phone: the extensions' `UIContext`, backed by the approval center.**
-  - The operator implements `UIContext` for a conversation. `Confirm` (the one method `permissionGate` uses) asks through a new approval kind, `KindDesk`, bound to the conversation with no device (as `KindAgent` has none), through the gateway's new `AskDesk(ctx, approval.Request)`. A phone conversation's `Confirm` goes the same way.
+  - The operator implements `UIContext` for a conversation. `Confirm` (the one method `permissionGate` uses) asks through a new approval kind, `KindConfirm`, bound to the conversation with no device (as `KindAgent` has none), through the gateway's new `Confirm(ctx, approval.Request)`. A phone conversation's `Confirm` goes the same way.
   - `approval.Request` gets a `Diff` field. The card in the conversation, Needs you, the approval panel, notifications and web approvals show the title, the path and the diff.
   - Its decisions are Allow once and Deny; no Allow always, no Allow for this task, no Take over (which would call `TakeOver` with no device, `client.go:437-442`).
   - Its timeout is 5 minutes, not the default 60 s (`approval.go:199`): a diff takes reading. A timeout denies.
@@ -386,7 +385,7 @@ Built as planned, then changed on 2026-12-09: the banner above the mirror became
   - The runner emits `ui_prompt_start` and `ui_prompt_end` around it, which stop the `limits` clock (T5).
   - The phone tools' own approvals stay the gateway's: the phone extension still answers `approval_pending` by calling again (`tools.go:157-196`).
 - **T24. The All phones page** ([client.md](client.md)). It reverses [fleet-tasks.md](fleet-tasks.md) D2 and its "No right panel" row, and commit `cec90a00`; the same change updates fleet-tasks.md and client.md.
-  - The desk conversation is the right panel: head, thread, dock with what waits, and composer.
+  - The assistant conversation is the right panel: head, thread, dock with what waits, and composer.
   - Send task's composer under the wall goes (`sendComposer`), and so does its request line (the `wallNeeds` method, not the filter of the same name).
   - The selection shows as a chip above the composer ("3 phones selected ×"), and each message carries it to the agent.
   - The wall's own actions on the selection move into a floating toolbar over the wall that shows while phones are selected: Add to group, Add tag, Install app, and later Sync.
@@ -613,7 +612,7 @@ func BuildSystemPrompt(o BuildSystemPromptOptions) string                   // r
 
 - `BuildSystemPrompt` lists each active tool with its snippet, and adds its guidelines to the rules once each, in pi's order and pi's words.
 - The phone agent's `prompt.go` is passed as the forced prompt, so the builder adds nothing and its goldens stay as they are (T6).
-- The desk's prompt is built: its preamble, the tools and rules (pi's `buildRules`, which already adds "Be concise" and "Show file paths clearly"), and `desk.md`'s sections as pi's custom sections.
+- The assistant's prompt is built: its preamble, the tools and rules (pi's `buildRules`, which already adds "Be concise" and "Show file paths clearly"), and `assistant.md`'s sections as pi's custom sections.
 - The phone extension turns `ListTools` into definitions with the published `Annotations` (`mcp.ToolAnnotations` → ours), which the operator drops today.
 
 ### 4. File tools (`harness/tools`)
@@ -784,17 +783,17 @@ Superseded in part on 2026-12-09; see the note at T14.
   - In control: the card's Done is the composer's Hand back; the card says "You're in control. Hand back when you're done" and holds Decline only.
 - **Job rows** take Take over or Hand back from `controlOf`.
 
-### 7. The desk conversation (`internal/operator`)
+### 7. The assistant conversation (`internal/operator`)
 
-- **A definition, not a path.** `agents/desk.md`:
+- **A definition, not a path.** `agents/assistant.md`:
   - `extensions: files, datasets, tasks, skills, memory, notes` (T19);
-  - limits of 60 steps, 30 minutes and US$1, like the orchestrator's (T5).
-- **Starting and continuing.** `Runner.Start(cfg, Request{Agent: "desk", Task, Extra, Context})` and `Continue`, `Steer`, `FollowUp` and `ClearQueue` as for any conversation (T19).
+  - limits of 60 steps, 30 minutes and US$1 (T5).
+- **Starting and continuing.** `Runner.Start(cfg, Request{Agent: "assistant", Task, Extra, Context})` and `Continue`, `Steer`, `FollowUp` and `ClearQueue` as for any conversation (T19).
   - `Runner.start` refuses an empty `Device` only for a definition with the `phone` extension.
-  - The registry keeps desk conversations beside phone ones. `Device` stays empty, and `taskState` needs no phone.
+  - The registry keeps assistant conversations beside phone ones. `Device` stays empty, and `taskState` needs no phone.
   - What assumes a phone today, and changes:
     - `Continuable` needs a gateway task (`Ref != ""`, `agent_session.go:658`, `restore.go:52`); a conversation without the phone extension is continuable without one.
-    - `Runner.Stop` and the conversation index are keyed by device (`runner.go:249`, `index.go:101`); a desk is found by its id. `.Device` is read in about 95 places in `internal/operator`, each checked.
+    - `Runner.Stop` and the conversation index are keyed by device (`runner.go:249`, `index.go:101`); an assistant is found by its id. `.Device` is read in about 95 places in `internal/operator`, each checked.
     - Target resolution (`sendTarget`, `apps/desktop/ui/sendtask.go:147`) moves into the operator, so Send task and the task tools share it.
 - **The context of each message.** A message carries a part of a new message kind, `context`, composed into the user message. It holds:
   - the phones selected, by name and id;
@@ -808,7 +807,7 @@ Superseded in part on 2026-12-09; see the note at T14.
   - what the agent makes goes in `out/`.
 
   Deleting the conversation deletes the folder.
-- **Transcript.** As a phone conversation's (`harness/session`), with header `meta.desk: true` and an empty `device`.
+- **Transcript.** As a phone conversation's (`harness/session`), with the header's `cwd` and definition, and an empty `device`.
 - **Compaction.** One for every conversation, pi's: each result cut to 2,000 characters for the summary request ([builtin-agent.md](builtin-agent.md#compaction)).
 
 ### 8. Dataset tools
@@ -836,16 +835,16 @@ Every result is text. Errors are `error: <code>\n<message>`, with the codes `not
 
 ### 9. Task tools
 
-The `tasks` extension registers them.
+The `tasks` extension registered them. Phase O of [one-agent-home.md](one-agent-home.md) §7 split it into `subagent` (`phones_list` and pi's `subagent`, `subagent_status`, `subagent_wait`, `subagent_steer`, `subagent_cancel`, which replaced `task_run`, `task_status` and `task_wait`) and `jobs` (the `job_*` tools); [builtin-agent.md](builtin-agent.md#the-assistant) has them as built.
 
 | Tool | Annotations | Parameters | What it does |
 | --- | --- | --- | --- |
-| `phones_list` | read-only | `filter` | The orchestrator's `phones`: name, id, status, group, tags, busy or idle |
-| `task_run` | open world | `phone` (an id, a name, or `selection` with one phone), `instruction`, `mode` | Starts one conversation on one idle phone, or a locked one with nothing on it (the task unlocks it or asks the person to) (`Runner.Start`) and returns its id. `mode` is clamped to the desk's (T22) |
-| `task_status` | read-only | `task` (empty lists the last 20 the desk's transcript names) | The task's state, steps, cost, what waits for the person, and once ended its outcome and summary |
-| `task_wait` | read-only | `task`, `timeout_s` (≤600) | Waits for the task to end or to need the person, as the orchestrator's `wait` does for its subs (`orchtools.go:23`) |
+| `phones_list` | read-only | `filter` | Name, id, status, group, tags, busy or idle |
+| `task_run` | open world | `phone` (an id, a name, or `selection` with one phone), `instruction`, `mode` | Starts one conversation on one idle phone, or a locked one with nothing on it (the task unlocks it or asks the person to) (`Runner.Start`) and returns its id. `mode` is clamped to the assistant's (T22) |
+| `task_status` | read-only | `task` (empty lists the last 20 the assistant's transcript names) | The task's state, steps, cost, what waits for the person, and once ended its outcome and summary |
+| `task_wait` | read-only | `task`, `timeout_s` (≤600) | Waits for the task to end or to need the person |
 | `job_propose` | not destructive | `title`, `instruction`, `phones` (ids or names), `group` or `selection`; `split` (`each`, `rows`, `plan`); `dataset`; `columns`; `outputs[{name, type}]`; `assign`; `concurrency`; `trial`; `mode` | Builds a `JobSpec`, checks it (`Check`, `Resolve`), saves it as `JobProposed`, and puts a plan card in the conversation. Returns the id and "waiting for the person" |
-| `job_status` | read-only | `job` (empty lists the last 20 the desk's transcript names) | Reports the state, rows done, failed and waiting, the cost, the outputs of finished rows, and what waits for the person |
+| `job_status` | read-only | `job` (empty lists the last 20 the assistant's transcript names) | Reports the state, rows done, failed and waiting, the cost, the outputs of finished rows, and what waits for the person |
 | `job_wait` | read-only | `job`, `timeout_s` (≤600) | Waits for the job to end or for a row to need the person. `WaitJob` returns only at the end today (`jobedit.go:504`) and gains the second case |
 | `job_control` | not destructive | `job`, `action` (`pause`, `resume`) | Calls `PauseJob` or `ResumeJob` |
 | `job_stop` | destructive | `job` | Calls `StopJob`: the rows not done never run |
@@ -853,7 +852,7 @@ The `tasks` extension registers them.
 | `job_write_back` | not destructive | `job`, `fields`, `replace` | Writes back into the job's dataset (`WriteBack`). Undo stays on the Datasets page |
 
 - **Targets.** `selection` is the context's phones as of the person's last message. Groups and names resolve through the operator's target resolution, which Send task uses too (§7).
-- **Waits.** `task_wait` and `job_wait` announce `wait_start` and `wait_end` on `events`, so the `limits` clock stops (T5), as the orchestrator's `Waited` does today (`orchtools.go:307`).
+- **Waits.** `task_wait` and `job_wait` announce `wait_start` and `wait_end` on `events`, so the `limits` clock stops (T5).
 - **Waits wake on a message.** A steer or follow-up from the person ends `task_wait` and `job_wait` at once with "The person sent a message", so "Send now" is not held for up to 600 s.
 - **Starting a job.**
   - The person starts a proposed job on its card: Start runs `ConfirmJob`, then `authorize` (Touch ID for installs and clearing).
@@ -873,7 +872,7 @@ The `tasks` extension registers them.
 - A tool that sets neither hint counts as destructive, as MCP reads a missing `destructiveHint` when a tool is not read-only.
 - In every mode `protectedPaths` blocks its paths first (T10).
 - The phone tools are not in this table: the gateway's policy gates them, as today.
-- A task or job the desk starts runs under its own `Mode` on its phones, no looser than the desk's (T22); a proposed job still waits for Start on its card.
+- A task or job the assistant starts runs under its own `Mode` on its phones, no looser than the assistant's (T22); a proposed job still waits for Start on its card.
 
 ### 11. Attachments
 
@@ -901,21 +900,21 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 └─────────┴──────────────────────────────────────┴──────────────────────────┘
 ```
 
-- **The right panel** is `rightPanel` for the desk:
-  - `panelHead` shows "Automan", the desk history and a new conversation;
+- **The right panel** is `rightPanel` for the assistant:
+  - `panelHead` shows "Automan", the assistant history and a new conversation;
   - the thread is `threadView`, with three new items: the plan card, the job card (a live summary that opens the job page), and the task card for a `task_run` (the phone, its state and last step, opening that phone's thread, where the task's own conversation lives);
-  - the dock's `needsStack` shows every request again (since 2026-12-09 only the requests about no phone, `deskDock`; a phone's show on its tile and in Needs you);
+  - the dock's `needsStack` shows every request again (since 2026-12-09 only the requests about no phone, `allPhonesDock`; a phone's show on its tile and in Needs you);
   - the composer has context chips (the selection with ×, the attached files, the dataset) and the queues of section 5.
 - **The wall** loses `sendComposer` and `wallNeeds`.
 - **The floating toolbar** (`wallToolbar`) is a dark capsule centred at the bottom of the wall, over the tiles, while phones are selected. It holds the count, Add to group, Add tag, Install app, Select all and ✕. Esc clears the selection, as now.
 - **The Send task form** (`sendPage`) stays for Edit on a plan card, and as Tasks › New task.
 - **Without a model**, the panel shows the setup card that a phone's panel shows today.
 
-### 13. The desk's system prompt
+### 13. The assistant's system prompt
 
-`desk.md` holds the desk's own sections. `BuildSystemPrompt` adds the tools, their guidelines and pi's general rules. The sections say:
+`assistant.md` holds the assistant's own sections. `BuildSystemPrompt` adds the tools, their guidelines and pi's general rules. The sections say:
 
-- **What the desk is for:** files, datasets and tasks. It works no phone itself.
+- **What the assistant is for:** files, datasets and tasks. It works no phone itself.
 - **How a turn ends:** its text is its reply to the person, who answers in the next message (T19).
 - **Tables:** first `dataset_preview`; show the person what will be saved and end the turn; `dataset_import` when they say so. Never paste a file's rows into `dataset_create`.
 - **Work on several phones** is proposed with `job_propose`, never started.
@@ -954,10 +953,10 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 - **Gateway:**
   - a paused task stays paused through repeated `phone_handoff` calls and the other `setTaskState` calls (T15; it fails before the fix);
   - an unheard hand-back's note in the next result, an observe included (T17);
-  - `KindDesk`: its decisions, a timeout that denies, the record under the conversation's id.
+  - `KindConfirm`: its decisions, a timeout that denies, the record under the conversation's id.
 - **Operator:**
   - the move to extensions: every golden byte-identical;
-  - `TestRecordedDesk`: the prompt and the tools in full;
+  - `TestRecordedAssistant`: the prompt and the tools in full;
   - `finish`:
     - a steer after `finish`, read in the same Run with the phone still leased; nothing settled, no `Values` or `Met` written;
     - a `tap` and `finish` in one turn: another turn follows;
@@ -967,16 +966,16 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
     - the golden of a Continue after Stop;
   - the nudge: once, not after a queued follow-up, failing the second time;
   - `limits`: a blocked call is no step; the clock stops during an approval, a handoff, a `Confirm` and `task_wait`; each limit ends the stretch with its end;
-  - desk conversations through `fakePilot` and a fake model:
+  - assistant conversations through `fakePilot` and a fake model:
     - a turn of text ends the Run Done, with no nudge;
     - preview a CSV by reference: only the sample reaches the request;
     - `permissionGate` in each mode: a `write` asks in Rules, not in Full access, and is not offered in Read only; a change to Read only mid-stretch blocks it at once and removes it from the next turn; with no UI it blocks;
     - `protectedPaths` in Full access: `.zshrc`, `~/.ZSHRC`, a new file under a symlinked folder into `~/Library/LaunchAgents`, and the scratch folder allowed;
     - propose a job: a card, and no start until Confirm;
-    - `task_run` with no mode runs in the desk's; a looser one is refused;
+    - `task_run` with no mode runs in the assistant's; a looser one is refused;
     - `task_wait` and `job_wait` end on a message from the person;
     - `in_use` and `stale`;
-    - a desk continued after a restart, with no gateway task.
+    - an assistant continued after a restart, with no gateway task.
 - **UI:**
   - the composer's queues: sending now and when done, ⌥↑, Stop returning the messages, an outside agent's message staying queued;
   - `controlOf` across every state, and the same buttons on every surface;
@@ -997,8 +996,8 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 10. Both queues default to `"all"` (T11).
 11. Queued messages live in the transcript and survive a restart (harness.md deviation 11). A restored running conversation gives the person's back through `Returned` (T13). Stop and Edit queued leave outside agents' messages alone (T12).
 12. Messages queued when a Run would end start another Run only after a normal end: pi stops after an abort; we also stop after a limit or an error (T11).
-13. The system prompt is one string per stretch, not pi's system messages in the transcript; the desk's built prompt is rebuilt when a stretch starts, while `setActiveTools` takes effect at the next turn as in pi (T6).
-14. The desk's prompt has its own preamble in place of pi's and no `docs` section (T6).
+13. The system prompt is one string per stretch, not pi's system messages in the transcript; the assistant's built prompt is rebuilt when a stretch starts, while `setActiveTools` takes effect at the next turn as in pi (T6).
+14. The assistant's prompt has its own preamble in place of pi's and no `docs` section (T6).
 15. Guidelines that name a shell are dropped; our file tools set annotations, which pi's leave out (T7).
 16. The diff and glob libraries are ported inside `harness/tools`; image resizing is injected (T7).
 
@@ -1009,35 +1008,35 @@ Owners are the sessions of [WORKING.md](../WORKING.md): the Agent harness sessio
 1. **The harness port, with nothing changed for people.** *(Agent harness)*
    - **1a. Schema and pipeline.** Pin the goldens. `harness/schema`, `AgentTool`, the pipeline with validation and both tool hooks, pi's `FinishTurn`, `PrepareRequest` and `PrepareNextTurn`. The operator's tools move over; `Free`, `NotRun`, `Waited` and `Limits` stay in the loop until 1b. Only the MCP validation changes a request, in its own commit.
      - Validation is `ai.ValidateToolArguments`, after the lookup, as pi's; it changed no golden (no recorded call breaks its schema). A finish output of a number or a yes/no takes text as well, which the operator keeps unsure for review. The goldens were current; nothing to pin. Our `FinishTurn` and `Decision` went here already, as pi's `FinishTurn` takes the name: the nudge is `FinishTurn` (continue) and `PrepareNextTurn` (its message) until 1b. `PrepareRequest` and `PrepareNextTurn` change the agent's own model and level, and their `Context.Messages` stand for one request only (the agent owns the wire); `TransformContext` works on the wire; `AgentContext` carries the system prompt. `FinishTurn` is not asked after a failed request, which never joins the conversation.
-   - **1b. The runner.** `harness/extensions` with every member of §1's used-now and later columns, `ToolDefinition` with annotations, `BuildSystemPrompt`, `SendMessage`. The operator's hooks and the orchestrator's copy become the extensions of T2, `limits` included; `Free`, `NotRun`, `Waited`, `Limits`, `AfterTool`, `BeforeSend` and our `FinishTurn` go. Zero golden diff, except the limits' texts in their own commit. The phone agent's prompt is the forced prompt.
+   - **1b. The runner.** `harness/extensions` with every member of §1's used-now and later columns, `ToolDefinition` with annotations, `BuildSystemPrompt`, `SendMessage`. The operator's hooks become the extensions of T2, `limits` included; `Free`, `NotRun`, `Waited`, `Limits`, `AfterTool`, `BeforeSend` and our `FinishTurn` go. Zero golden diff, except the limits' texts in their own commit. The phone agent's prompt is the forced prompt.
      - Built with no golden changed, and with no commit for the limits' texts: a limit still ends the Run before the call, which gets the `NotRun` answer; those texts change with 2b's `Operation aborted`. `NotRun` stays until 2b, as `StretchHooks.NotRun`. The phone's connection, first message and summary stay `Connect`, `Open` and `Options.Compaction`, and its release at `agent_settled` comes with 2b; the `phone` extension registers the phone's tools with their hints and makes the definition's tools the active ones, in its order. `limits` cuts a request at the time with a timer from `turn_start` to the answer's `message_end`, checks the time at a turn's first call (a free one too) and at `turn_end`, and reads the person's waits from `Status.Waited` (the gateway tells a wait's length after the call, not its start), not from `wait_start`/`wait_end`. The `finish` extension puts the nudge after the turn's guides and before the notes, as before; the notes wait when no request follows. `before_agent_start`'s messages go after the opening, ahead of what an earlier stretch left unsent. Each stretch has a runner of its own (`session_start` `new`, then `resume`); `agent_before_settle`'s `continue` waits for 2c; `message_end`'s replacement is not applied; between stretches `SendMessage` starts none. Every definition names its extensions; none is implied. A handler's error is kept in the transcript as an app entry (`extension_error`). A Run whose context is done where it would stop ends `Aborted`; parallel calls run none once the context is done while they are prepared.
    - `harness/imports_test.go` and harness.md's Layers and Map tables gain `schema`, `extensions` and `tools`.
 2. **Messages while working; take over and hand back,** in three steps that each ship:
    - **2a. Take over and hand back.** `controlOf` across every surface, Hand back through the composer, job rows (T14, T16, T18) *(Desktop client)*; the gateway's fixes (T15, T17) *(Main)*. A fix people notice. It does not wait for phase 1 and may go first.
    - **2b. `finish` returns, the session settles** (T4): the `finish` extension's settling, the abort on `stopped`, the batch rule and its golden commit *(Agent harness)*.
-     - `finish` answers `settled\nThe task ends with this outcome.` with its `Details` and `Terminate`, and `propose` `settled\nThe plan waits for the person.`; a call a limit blocks says which (`The task reached its limit of steps.`), and those after it get `Operation aborted`, which is what the limits' texts became; a declined turn's calls get pi's `No result provided`. The orchestrator's `finish` settles the same way. A finish that stands settles after a limit's abort too, and the phone is released with it (a task at its last step that finished in the same batch is done); a Stop releases nothing. The release of an end that is no finish's stays in the `End` hook, which knows the end. The goldens changed in the finish's and the cut call's results and, in `runner-*`, a request more: the calls after a `finish` now run.
+     - `finish` answers `settled\nThe task ends with this outcome.` with its `Details` and `Terminate`, and `propose` `settled\nThe plan waits for the person.`; a call a limit blocks says which (`The task reached its limit of steps.`), and those after it get `Operation aborted`, which is what the limits' texts became; a declined turn's calls get pi's `No result provided`. A finish that stands settles after a limit's abort too, and the phone is released with it (a task at its last step that finished in the same batch is done); a Stop releases nothing. The release of an end that is no finish's stays in the `End` hook, which knows the end. The goldens changed in the finish's and the cut call's results and, in `runner-*`, a request more: the calls after a `finish` now run.
    - **2c. The queues on one agent** (T11–T13). One `Agent` per conversation, with `early` and the carry-over gone. The old inbox (`Edit`, `Withdraw`, `Pending`) and all its users go together: `harness`, `internal/operator` *(Agent harness)*; MCP's `phone_task_steer` with `deliver_as` *(Main)*; the composer *(Desktop client)*; `internal/standalone` and the iPhone app *(Phone apps)*; the Android app's side of the control socket *(Companion)*. Locales in all three languages.
-     - Go side built; the phone apps' side of the control socket waits ([standalone-phone.md](standalone-phone.md#queued-messages)). The phone extension connects at `session_start` (`SetRef`, an `EndCause` abort when it cannot) and opens at `before_agent_start` (the opening and the forced prompt), so `StretchHooks` is `Config`, `Extensions`, `OnError`, `On` and `End`. `agent_before_settle`'s `continue` runs the agent again, and `message_end` replaces the answer. The queues close at the last look before `agent_end`, under the session's lock, so a message sent during `agent_end` or `agent_before_settle` gets `ErrNotRunning`. Stop still stops the gateway's task first: the runtime closes the queues as the Run ends, so no message slips in between. The orchestrator's messages given back are taken with `Runner.TakeReturnedJob`, and the job page shows them under Not read once the orchestrator stopped. `ClearQueue` takes the person's messages only, where pi's clears all. `Continue` needs words. `automanctl task steer -follow-up` sends `deliver_as: follow_up`.
+     - Go side built; the phone apps' side of the control socket waits ([standalone-phone.md](standalone-phone.md#queued-messages)). The phone extension connects at `session_start` (`SetRef`, an `EndCause` abort when it cannot) and opens at `before_agent_start` (the opening and the forced prompt), so `StretchHooks` is `Config`, `Extensions`, `OnError`, `On` and `End`. `agent_before_settle`'s `continue` runs the agent again, and `message_end` replaces the answer. The queues close at the last look before `agent_end`, under the session's lock, so a message sent during `agent_end` or `agent_before_settle` gets `ErrNotRunning`. Stop still stops the gateway's task first: the runtime closes the queues as the Run ends, so no message slips in between. `ClearQueue` takes the person's messages only, where pi's clears all. `Continue` needs words. `automanctl task steer -follow-up` sends `deliver_as: follow_up`.
 3. **Datasets without secret columns** (T21), a change of its own, with both READMEs, the locales and [fleet-tasks.md](fleet-tasks.md); `gateway/jobmask.go` and `mcp/jobtools.go` *(Main)*, the rest *(Agent harness, Desktop client)*. The changelogs' Unreleased bullets about typing secrets are rewritten by whoever merges, keeping the two files' bullet counts equal.
-4. **Files and the desk.**
+4. **Files and the assistant.**
    - `harness/tools`; the `files`, `protectedPaths` and `permissionGate` extensions *(Agent harness)*; `policy.ToolVerdict` *(Main)*.
-   - The desk definition, the `datasets` and `tasks` extensions, file attachments *(Agent harness)*; `KindDesk`, `AskDesk` and the `UIContext` behind it *(Main, Agent harness)*.
+   - The assistant definition, the `datasets` and `tasks` extensions, file attachments *(Agent harness)*; `KindConfirm`, `Confirm` and the `UIContext` behind it *(Main, Agent harness)*.
    - The All phones page as in §12, removing Send task's composer *(Desktop client)*, with fleet-tasks.md, client.md, both READMEs (and the `-zh` pictures where they show the page) and the locales.
    - The packages' notices file gains pi, jsdiff and minimatch.
-   - One release, since the composer goes only when the desk can do its work.
-   - Backend built: `harness/tools` in the `files` extension, `protectedPaths`, `permissionGate` (phone and desk), the desk (`agents/desk.md`, `desk.go`), its attachments and the context of each message (`deskcontext.go`), the `datasets` (`datasets.go`) and `tasks` (`desktasks.go`) extensions, `KindDesk` and `AskDesk`, the operator's `UIContext` (`convui.go`), and `NOTICE.txt` in the packages. The API the panel uses is in [builtin-agent.md](builtin-agent.md#the-desk). Where it differs from this note:
+   - One release, since the composer goes only when the assistant can do its work.
+   - Backend built: `harness/tools` in the `files` extension, `protectedPaths`, `permissionGate` (phone and assistant), the assistant (`agents/assistant.md`, `allphonespanel.go`), its attachments and the context of each message (`messagecontext.go`), the `datasets` (`datasets.go`) and `tasks` (`subagent.go`, `jobtools.go`) extensions, `KindConfirm` and `Confirm`, the operator's `UIContext` (`convui.go`), and `NOTICE.txt` in the packages. The API the panel uses is in [builtin-agent.md](builtin-agent.md#the-assistant). Where it differs from this note:
      - `protectedPaths` and `permissionGate` come before `limits` in both definitions, so a blocked call is no step (T5).
-     - `job_propose` splits `each` or `rows`, not `plan`; `WaitJob` is unchanged (the schedules wait on it for the end), and `job_wait` has a loop of its own, as the orchestrator's `wait`.
-     - A wait counts as `Status.Waited`, as the orchestrator's does, and so does a `Confirm`; there are no `wait_start` and `wait_end` events.
-     - The `files` and `datasets` extensions have no `session_before_compact` of their own yet: the desk's summaries are pi's.
-     - The `tasks` extension records each task it starts and batch task it proposes with `appendEntry` (`task_started`, `job_proposed`), and `task_status` and `job_status` without an id list them from `ctx.sessionManager.getEntries()` (`Entries()`), as pi's extensions keep their state; they survive a restart. `Job.Desk` is gone. Our `Entries()` reads the file and returns an error, where pi's holds the entries in memory.
+     - `job_propose` splits `each` or `rows`, not `plan`; `WaitJob` is unchanged (the schedules wait on it for the end), and `job_wait` has a loop of its own.
+     - A wait counts as `Status.Waited`, and so does a `Confirm`; there are no `wait_start` and `wait_end` events.
+     - The `files` and `datasets` extensions have no `session_before_compact` of their own yet: the assistant's summaries are pi's.
+     - The `tasks` extension records each task it starts and batch task it proposes with `appendEntry` (`task_started`, `job_proposed`), and `task_status` and `job_status` without an id list them from `ctx.sessionManager.getEntries()` (`Entries()`), as pi's extensions keep their state; they survive a restart. Our `Entries()` reads the file and returns an error, where pi's holds the entries in memory.
      - The questions' titles are English; `internal/gwtext` says them in the app's language.
-   - The panel, as built ([client.md](client.md#all-phones-right-panel-the-desk)), where it differs from §11–§12:
-     - The words before each call are kept whole in the desk's `Status.Log` (`Step.Note`), which the opened run shows, rather than read from the transcript; the log keeps 200 steps. `Step.Task` and `Step.Job` name what `task_run` started and `job_propose` proposed, read off the result's first line, and `Step.Files` and `Step.Phones` a message's attachments and selection.
+   - The panel, as built ([client.md](client.md#all-phones-right-panel-the-assistant)), where it differs from §11–§12:
+     - The words before each call are kept whole in the assistant's `Status.Log` (`Step.Note`), which the opened run shows, rather than read from the transcript; the log keeps 200 steps. `Step.Call` names a `subagent` call's tasks and `Step.Job` what `job_propose` proposed, read off the call and the result's first line, and `Step.Files` and `Step.Phones` a message's attachments and selection.
      - No dataset chip: the panel shows only on All phones.
-     - Files of a message that Stop or Edit queued gives back stay in the desk's folder and do not come back to the box.
+     - Files of a message that Stop or Edit queued gives back stay in the assistant's folder and do not come back to the box.
      - Edit on a plan card opens Send task's page filled from the spec; a task started from there discards the proposed one.
-     - All phones, and with it the desk, shows in the sidebar from the first phone on.
+     - All phones, and with it the assistant, shows in the sidebar from the first phone on.
 5. **Later.**
    - pi's `prompt` in place of `Start`, `Continue` and `Steer`.
    - Template and schedule tools.
@@ -1054,15 +1053,15 @@ Owners are the sessions of [WORKING.md](../WORKING.md): the Agent harness sessio
 5. No path boundary, as in pi (T9).
 6. The permission mode decides what asks, as pi's gate and plan mode do (T10).
 7. No `bash` (T8).
-8. Many desk conversations, with history and New (T19).
-9. `task_run` has no card; the permission mode decides (T22).
+8. Many assistant conversations, with history and New (T19).
+9. `subagent` has no card; the permission mode decides (T22), and Rules asks.
 10. Datasets lose secret columns (T21), and sealed cells are not migrated.
 11. The Send task form stays for Edit and as Tasks › New task (T24).
-12. The desk uses Ask Automan's model and the orchestrator's limits (§7).
+12. The assistant uses Ask Automan's model and limits of its own (§7).
 13. The gateway keeps its lease, the session releases it when it settles, and `finish` is an ordinary tool with pi's end of a batch (T1, T4).
 14. The step, time and cost limits stay (T5).
 15. Messages queued when a Run would end go on only after a normal end (T11).
-16. The desk cannot start work in a looser mode than its own, and `protectedPaths` guards startup files, `~/.ssh` and Automan's data in every mode (T10, T22).
-17. pi's extension runner is ported, and the agents' business becomes extensions named by their definitions; the desk is a definition (T2, T19).
+16. The assistant cannot start work in a looser mode than its own, and `protectedPaths` guards startup files, `~/.ssh` and Automan's data in every mode (T10, T22).
+17. pi's extension runner is ported, and the agents' business becomes extensions named by their definitions; the assistant is a definition (T2, T19).
 18. The limits are an extension (T5).
 19. The extension runner is ported whole but for what Automan can never have, §1's "never" column, which includes the session tree and slash commands (T2).

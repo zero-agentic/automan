@@ -398,16 +398,16 @@ func TestApprovalShotScreenshots(t *testing.T) {
 				ta.shotOpen = ""
 			}
 		}
-		n := deskQuestion("d-1", 12)
+		n := confirmQuestion("d-1", 12)
 		ta := shotApp(t, n)
 		for _, dark := range []bool{false, true} {
-			name := "panel-desk" + suffix
+			name := "panel-confirm" + suffix
 			if dark {
 				name += "-dark"
 			}
 			shoot(name, lang, dark, ta.panelView, panelW, panelHeight(n))
 		}
-		shoot("card-desk"+suffix, lang, false, func(c *mg.Context) { ta.needCard(c, n, false) }, 360, 520)
+		shoot("card-confirm"+suffix, lang, false, func(c *mg.Context) { ta.needCard(c, n, false) }, 360, 520)
 	}
 }
 

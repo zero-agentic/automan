@@ -294,10 +294,10 @@ func TestModeText(t *testing.T) {
 		"Permission mode: Auto (the person's default). Payments and Automan's own checks ask the person; their ask rules do not. Only the person changes it."; got != want {
 		t.Errorf("the phone's:\n%s\nwant:\n%s", got, want)
 	}
-	got := modeText(policy.ModeRules, policy.ModeFromSession, []string{extFiles, extDatasets, extTasks, extSkills})
-	files, datasets, tasks := strings.Index(got, filesModeSentence(policy.ModeRules)), strings.Index(got, datasetsModeSentence(policy.ModeRules)),
-		strings.Index(got, tasksModeSentence(policy.ModeRules))
-	if !strings.HasPrefix(got, "Permission mode: Rules (the person chose it for this conversation). ") || files < 0 || datasets < files || tasks < datasets {
+	got := modeText(policy.ModeRules, policy.ModeFromSession, []string{extFiles, extDatasets, extSubagent, extJobs, extSkills})
+	files, datasets := strings.Index(got, filesModeSentence(policy.ModeRules)), strings.Index(got, datasetsModeSentence(policy.ModeRules))
+	tasks, jobs := strings.Index(got, subagentModeSentence(policy.ModeRules)), strings.Index(got, jobsModeSentence(policy.ModeRules))
+	if !strings.HasPrefix(got, "Permission mode: Rules (the person chose it for this conversation). ") || files < 0 || datasets < files || tasks < datasets || jobs < tasks {
 		t.Errorf("the assistant's: %s", got)
 	}
 }

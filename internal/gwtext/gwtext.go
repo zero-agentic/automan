@@ -986,39 +986,41 @@ func needTitle(n gateway.NeedView) string {
 		return n.Title
 	case n.Kind == gateway.NeedHandoff, n.Rule == "Agent request":
 		return n.Title // the agent's own words
-	case n.Approval == approval.KindDesk:
-		return deskTitle(n.Title)
+	case n.Approval == approval.KindConfirm:
+		return confirmTitle(n.Title)
 	}
 	return approvalText(n.Title)
 }
 
-// The desk's questions, as its permissionGate words them
+// The confirm questions, as permissionGate words them
 // (internal/operator/gate.go).
 var (
-	reDeskOverwrite = re(`^Overwrite (.+)\?$`)
-	reDeskCreate    = re(`^Create (.+)\?$`)
-	reDeskEdit      = re(`^Edit (.+)\?$`)
-	reDeskDelete    = re(`^Delete the dataset (.+)\?$`)
-	reDeskExport    = re(`^Export (.+) to (.+)\?$`)
-	reDeskStopJob   = re(`^Stop the batch task (.+)\?$`)
-	reDeskRunRest   = re(`^Run the rest of the batch task (.+)\?$`)
-	reDeskAllow     = re(`^Allow (.+)\?$`)
+	reConfirmOverwrite = re(`^Overwrite (.+)\?$`)
+	reConfirmCreate    = re(`^Create (.+)\?$`)
+	reConfirmEdit      = re(`^Edit (.+)\?$`)
+	reConfirmDelete    = re(`^Delete the dataset (.+)\?$`)
+	reConfirmExport    = re(`^Export (.+) to (.+)\?$`)
+	reConfirmStopJob   = re(`^Stop the batch task (.+)\?$`)
+	reConfirmRunRest   = re(`^Run the rest of the batch task (.+)\?$`)
+	reConfirmAllow     = re(`^Allow (.+)\?$`)
+	reStartTasks       = re(`^Start these tasks on phones\?$`)
 )
 
-// deskTitle is the title of a question of the desk's.
-func deskTitle(t string) string {
+// confirmTitle is the title of a confirm question.
+func confirmTitle(t string) string {
 	for _, c := range []struct {
 		re  *regexp.Regexp
 		say func(m []string) string
 	}{
-		{reDeskOverwrite, func(m []string) string { return locales.GwDeskOverwrite(m[1]) }},
-		{reDeskCreate, func(m []string) string { return locales.GwDeskCreate(m[1]) }},
-		{reDeskEdit, func(m []string) string { return locales.GwDeskEdit(m[1]) }},
-		{reDeskDelete, func(m []string) string { return locales.GwDeskDeleteDataset(m[1]) }},
-		{reDeskExport, func(m []string) string { return locales.GwDeskExport(m[1], m[2]) }},
-		{reDeskStopJob, func(m []string) string { return locales.GwDeskStopJob(m[1]) }},
-		{reDeskRunRest, func(m []string) string { return locales.GwDeskRunRest(m[1]) }},
-		{reDeskAllow, func(m []string) string { return locales.GwDeskAllow(m[1]) }},
+		{reConfirmOverwrite, func(m []string) string { return locales.GwConfirmOverwrite(m[1]) }},
+		{reConfirmCreate, func(m []string) string { return locales.GwConfirmCreate(m[1]) }},
+		{reConfirmEdit, func(m []string) string { return locales.GwConfirmEdit(m[1]) }},
+		{reConfirmDelete, func(m []string) string { return locales.GwConfirmDeleteDataset(m[1]) }},
+		{reConfirmExport, func(m []string) string { return locales.GwConfirmExport(m[1], m[2]) }},
+		{reConfirmStopJob, func(m []string) string { return locales.GwConfirmStopJob(m[1]) }},
+		{reConfirmRunRest, func(m []string) string { return locales.GwConfirmRunRest(m[1]) }},
+		{reConfirmAllow, func(m []string) string { return locales.GwConfirmAllow(m[1]) }},
+		{reStartTasks, func([]string) string { return locales.GwConfirmStartTasks() }},
 	} {
 		if m := c.re.FindStringSubmatch(t); m != nil {
 			return c.say(m)

@@ -165,7 +165,7 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		began = rs.skills
 	}
 	set := ru.skillsOf(began)
-	ru.prompt = ru.deskPrompt(def, cfg, s.remembers(), skillsSection(set))
+	ru.prompt = ru.builtPrompt(def, cfg, s.remembers(), skillsSection(set))
 	ru.prompted, ru.told = skillNames(set), skillNames(set)
 	if s.told != nil {
 		ru.told = *s.told
@@ -396,6 +396,9 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 	if c := ru.attached; c != nil {
 		text += "\n\n" + strings.TrimSuffix(c.text(), "\n")
 	}
+	if ru.req.parent != nil {
+		text += "\n\n" + fromAgent(assistantAgent)
+	}
 	if ru.req.Agent.Name != "" {
 		text += "\n\n" + fromAgent(ru.req.Agent.Name)
 		if kept != "" || waiting || len(ru.skillSet().List()) > 0 {
@@ -488,8 +491,8 @@ func (s *stretch) on(e agent.Event) {
 		res, ok := e.Result.Details.(phoneResult)
 		if !phoneTool(e.Call.Name) {
 			text := ai.ToolResultMessage{Content: e.Result.Content}.Text()
-			if status := deskStepStatus(e.Result.IsError, text); e.Call.ArgumentsError == "" && status != "unknown_tool" {
-				ru.logStep(e.Call, status, deskStepIntent(e.Call), deskCardOf(e.Call.Name, text))
+			if status := stepStatus(e.Result.IsError, text); e.Call.ArgumentsError == "" && status != "unknown_tool" {
+				ru.logStep(e.Call, status, stepIntent(e.Call), startedCardOf(e.Call, e.Result.IsError, text))
 			}
 			return
 		}
@@ -499,7 +502,7 @@ func (s *stretch) on(e agent.Event) {
 		// What the call typed is a secret from now on, as in the file.
 		ru.red.hidden(e.Call, map[string]agent.AgentToolResult{e.Call.ID: e.Result})
 		intent, _ := e.Call.Arguments["intent"].(string)
-		ru.logStep(e.Call, res.status, intent, deskCard{})
+		ru.logStep(e.Call, res.status, intent, startedCard{})
 	case agent.TurnEnd:
 		if e.Err == nil {
 			ru.mu.Lock()

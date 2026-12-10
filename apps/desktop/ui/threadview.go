@@ -82,7 +82,7 @@ func (a *app) receiptsOf(th thread) []receipt {
 }
 
 // threadItem is an item of a thread in panel pp, on phone d (nil for the
-// desk's).
+// assistant's).
 func (a *app) threadItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th thread, it item) {
 	switch it.Kind {
 	case itemDay:
@@ -260,7 +260,7 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 }
 
 // messageChips say what went with a message: the phones selected and the
-// files attached to the desk's, how many pictures, and a question about
+// files attached to the assistant's, how many pictures, and a question about
 // the screen.
 func messageChips(c *mg.Context, it item) {
 	if it.Pictures == 0 && !it.Screen && it.Phones == 0 && len(it.Files) == 0 {
@@ -432,8 +432,8 @@ func (a *app) runItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th t
 		if !open && rs.live {
 			if line, ok := a.liveLine(th.conv); ok {
 				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
-			} else if n := len(it.Desk); n > 0 {
-				mg.Text(c, a.deskStepText(it.Desk[n-1])).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+			} else if n := len(it.Calls); n > 0 {
+				mg.Text(c, a.stepText(it.Calls[n-1])).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
 			} else if len(run.Steps) > 0 {
 				text, _, kind := stepDisplay(run, len(run.Steps)-1)
 				tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
@@ -447,7 +447,7 @@ func (a *app) runItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th t
 		}
 		if open {
 			if d == nil {
-				a.deskRunBody(c, pp, th, it, key)
+				a.assistantRunBody(c, pp, th, it, key)
 			} else {
 				a.runBody(c, pp, *d, th, it, run, agent, key)
 			}

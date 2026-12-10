@@ -23,7 +23,7 @@ import (
 // Start starts a conversation about a task on a phone (req.Device, req.Task,
 // req.Extra) and returns its id at once; Conversation follows it.
 func (r *Runner) Start(cfg Config, req Request) (string, error) {
-	req.Agent, req.Scheduled, req.job = gateway.AgentInfo{}, nil, nil
+	req.Agent, req.Scheduled, req.job, req.parent = gateway.AgentInfo{}, nil, nil, nil
 	ru, err := r.start(cfg, req)
 	if err != nil {
 		return "", err
@@ -33,7 +33,7 @@ func (r *Runner) Start(cfg Config, req Request) (string, error) {
 
 // StartScheduled starts a scheduled task, as Start does.
 func (r *Runner) StartScheduled(cfg Config, req Request, s Scheduled) (string, error) {
-	req.Agent, req.Scheduled, req.job = gateway.AgentInfo{}, &s, nil
+	req.Agent, req.Scheduled, req.job, req.parent = gateway.AgentInfo{}, &s, nil, nil
 	ru, err := r.start(cfg, req)
 	if err != nil {
 		return "", err
@@ -41,10 +41,10 @@ func (r *Runner) StartScheduled(cfg Config, req Request, s Scheduled) (string, e
 	return ru.id, nil
 }
 
-// start starts a conversation, the person's, an agent's or a row's: on a
-// phone (req.Device) when its definition has the phone extension, and
-// without one otherwise, which only the person starts. Its folder is made
-// as it starts: its own, or a row's job's.
+// start starts a conversation, the person's, an agent's, a row's or a task
+// a conversation handed out: on a phone (req.Device) when its definition
+// has the phone extension, and without one otherwise, which only the person
+// starts. Its folder is made as it starts: its own, or a row's job's.
 func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	task := strings.TrimSpace(req.Task)
 	if task == "" {
@@ -56,12 +56,15 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	phone := defErr != nil || def.has(extPhone)
 	switch {
 	case phone && req.Device == "",
-		!phone && (req.Device != "" || req.Agent.Name != "" || req.Scheduled != nil || req.job != nil):
+		!phone && (req.Device != "" || req.Agent.Name != "" || req.Scheduled != nil || req.job != nil || req.parent != nil):
 		return nil, ErrNoTask
 	case req.Mode != "" && !req.Mode.Valid():
 		return nil, ErrBadMode
 	}
 	id := newID()
+	if p := req.parent; p != nil {
+		id = p.task
+	}
 	folder, owned := r.workspace(id), true
 	if j := req.job; j != nil {
 		folder, owned = r.workspace(j.id), false
@@ -82,7 +85,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	var asked string
 	var read []string
-	if phone && req.Agent.Name == "" && req.job == nil {
+	if phone && req.Agent.Name == "" && req.job == nil && req.parent == nil {
 		// An agent's words stay as they are, and so do a row's, which hold the
 		// data of a table; only the person's own ask for skills.
 		if asked, read, err = askedSkills(set, task); err != nil {
@@ -109,7 +112,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
 		Skills: skillNames(set), Mode: req.Mode}
-	if def.has(extTasks) {
+	if def.has(extSubagent) || def.has(extJobs) {
 		a.TaskLimits = Limits{Steps: cfg.MaxSteps, Minutes: int(cfg.MaxTime / time.Minute), Cost: cfg.MaxCost}
 	}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
@@ -123,7 +126,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	ru.s = runtime.New(r.ctx, r.conversationOptions(folder, phone), rr, ru.hooks(), a)
 	if phone {
 		// What the task attached goes with its first message.
-		if ru.attached, err = r.messageContext(folder, x); err != nil {
+		if ru.attached, err = r.contextFor(folder, x); err != nil {
 			drop()
 			return nil, err
 		}
@@ -148,12 +151,15 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		return nil, ErrClosed
 	}
 	if phone {
-		// The phone is the conversation's: a job's row has claimed it for it,
-		// and any other task takes it when it is free.
+		// The phone is the conversation's: a job's row or a conversation's
+		// task has claimed it for it, and any other task takes it when it is
+		// free.
 		from := ""
 		switch {
 		case req.job != nil:
 			from = req.job.claim
+		case req.parent != nil:
+			from = req.parent.task
 		case req.Scheduled != nil:
 			from = req.Scheduled.Claim
 		}
@@ -255,6 +261,8 @@ func (r *Runner) Open(id string) {
 		ru, err := r.openedRun(b)
 		if err != nil {
 			log.Printf("harness: opening %s: %v", id, err)
+		} else {
+			ru.settleTasks()
 		}
 		r.mu.Lock()
 		delete(r.opening, id)
@@ -633,4 +641,38 @@ func (r *Runner) decide(id string, i int, f func(*Suggestion) error) error {
 		}
 	})
 	return err
+}
+
+// Conversations returns the conversations on a phone, or those without one,
+// newest first: those the Runner holds as they are, the others as the index
+// has them (Peek).
+func (r *Runner) Conversations(hasPhone bool) []Status {
+	var out []Status
+	seen := map[string]bool{}
+	r.mu.Lock()
+	for id, ru := range r.runs {
+		if ru.hasPhone() == hasPhone {
+			out, seen[id] = append(out, ru.status()), true
+		}
+	}
+	r.mu.Unlock()
+	for _, b := range r.index.all() {
+		if (b.Device != "") == hasPhone && !seen[b.ID] {
+			out = append(out, briefStatus(b))
+		}
+	}
+	slices.SortFunc(out, func(a, b Status) int { return lastChange(b).Compare(lastChange(a)) })
+	return out
+}
+
+// lastChange is when a conversation started, was continued or ended last.
+func lastChange(s Status) time.Time {
+	at := s.Started
+	if s.Resumed.After(at) {
+		at = s.Resumed
+	}
+	if s.Ended.After(at) {
+		at = s.Ended
+	}
+	return at
 }

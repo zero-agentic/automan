@@ -10,12 +10,13 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// A question of the desk's (gateway.NeedView.Approval approval.KindDesk)
-// is about no phone: a file it would change, with the change as a diff, or
-// a dataset or batch task. It takes Allow once or Deny.
+// A confirm question (gateway.NeedView.Approval approval.KindConfirm) is
+// about no phone: a file it would change, with the change as a diff, a
+// dataset or batch task, or tasks it would start on phones. It takes Allow
+// once or Deny.
 
-// deskNeed reports a question of the desk's.
-func deskNeed(n gateway.NeedView) bool { return n.Approval == approval.KindDesk }
+// confirmNeed reports a confirm question.
+func confirmNeed(n gateway.NeedView) bool { return n.Approval == approval.KindConfirm }
 
 // maxDiffLines is how many lines of a change a card shows.
 const maxDiffLines = 400
@@ -45,15 +46,36 @@ func diffView(c *mg.Context, diff string) mg.Element {
 	})
 }
 
-// deskControls are a desk question's change and its Deny and Allow.
-func (a *app) deskControls(c *mg.Context, n gateway.NeedView, diffH float32) {
-	if n.Diff != "" {
-		d := diffView(c, n.Diff)
+// tasksView is the tasks a question would start: each phone and its task,
+// in a box that scrolls.
+func tasksView(c *mg.Context, tasks []approval.PhoneTask) mg.Element {
+	p := pal(c)
+	return mg.Scroll(c.Key("tasks")).Margin(10, 0, 0, 0).Radius(rControl).Background(p.card).Border(1, p.line).Padding(sp2, sp3).Gap(sp2).
+		Label(locales.NeedsTasks()).Children(func() {
+		for i, t := range tasks {
+			mg.Column(c.Key(i)).Gap(1).Children(func() {
+				mg.Text(c, t.Phone).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+				mg.Text(c, t.Task).FontSize(fsCaption).LineHeight(1.45).TextColor(p.ink2).Selectable()
+			})
+		}
+	})
+}
+
+// confirmControls are a confirm question's change or tasks, and its Deny and
+// Allow.
+func (a *app) confirmControls(c *mg.Context, n gateway.NeedView, diffH float32) {
+	size := func(d mg.Element) {
 		if diffH > 0 {
 			d.MaxHeight(diffH)
 		} else {
 			d.Grow(1).MinHeight(60)
 		}
+	}
+	switch {
+	case len(n.Tasks) > 0:
+		size(tasksView(c, n.Tasks))
+	case n.Diff != "":
+		size(diffView(c, n.Diff))
 	}
 	mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
 		if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {

@@ -251,7 +251,7 @@ func TestThreePhonesAndAllPhones(t *testing.T) {
 	if !hasText(tt, "Galaxy S25 is offline") || !hasText(tt, "Last seen 2 days ago.") {
 		t.Errorf("offline phone: %q", tt.Texts())
 	}
-	// Back to one phone: All phones stays, with the desk.
+	// Back to one phone: All phones stays, with the assistant.
 	ta.api.Play(fakeapi.OnePhone)
 	ta.sync()
 	tt.Frame()

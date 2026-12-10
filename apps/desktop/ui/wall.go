@@ -20,7 +20,7 @@ import (
 // its status, its tags, the row it runs and how many wait for it; filters by
 // status, tag and group; a selection made by click, Shift-click, a marquee
 // over the empty room, ⌘A or a whole group; and the selection's toolbar.
-// The desk's panel beside it takes tasks (desk.go). A double click opens
+// The assistant's panel beside it takes tasks (allphonespanel.go). A double click opens
 // the phone's page (docs/notes/fleet-tasks.md, D6 and D8).
 
 // grouper is the gateway's groups and tags of phones (gateway.Gateway).

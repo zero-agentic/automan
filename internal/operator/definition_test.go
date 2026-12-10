@@ -136,7 +136,7 @@ func TestDefinitionsList(t *testing.T) {
 	for _, d := range defs {
 		names = append(names, d.Name)
 	}
-	if strings.Join(names, " ") != "operator desk apple zebra" || !defs[0].Builtin || !defs[1].Builtin || defs[2].Builtin || defs[2].Path != filepath.Join(dir, "apple.md") {
+	if strings.Join(names, " ") != "operator assistant apple zebra" || !defs[0].Builtin || !defs[1].Builtin || defs[2].Builtin || defs[2].Path != filepath.Join(dir, "apple.md") {
 		t.Errorf("definitions %v: %+v", names, defs)
 	}
 	got := map[string]string{}
@@ -150,7 +150,7 @@ func TestDefinitionsList(t *testing.T) {
 	// No folder, or none yet: the built-ins, and nothing to report.
 	for _, d := range []string{"", filepath.Join(dir, "none")} {
 		defs, problems := OpenDefinitions(d).List()
-		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != deskName || len(problems) != 0 {
+		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != assistantAgent || len(problems) != 0 {
 			t.Errorf("%q: %v, %v", d, defs, problems)
 		}
 	}
@@ -594,7 +594,7 @@ func TestOperatorToolNames(t *testing.T) {
 		{"phone_connect", "never gives phone_connect"},
 		{"phone_task_run", "never gives phone_task_run"},
 		{"phones", `no tool named "phones"`},
-		{"-subagent", `no tool named "subagent"`},
+		{"-task_run", `no tool named "task_run"`},
 	} {
 		_, err := check(Definition{Name: "mine", Description: "d", Extensions: opExts, Body: "b", Tools: []string{c.tool}})
 		switch {

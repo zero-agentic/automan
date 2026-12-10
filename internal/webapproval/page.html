@@ -73,6 +73,10 @@ main { max-width: 560px; margin: 0 auto; padding: 16px max(16px, env(safe-area-i
 .diff .hunk { color: var(--ink3); }
 .diff .add { background: color-mix(in srgb, var(--green) 12%, transparent); color: var(--ink); }
 .diff .del { background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--ink); }
+.tasks { margin: 12px 16px 0; max-height: 320px; overflow: auto; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line);
+  padding: 8px 12px; display: flex; flex-direction: column; gap: 8px; }
+.tasks .phone { font-size: 14px; font-weight: 600; color: var(--ink); }
+.tasks .task { font-size: 13px; line-height: 1.45; color: var(--ink2); white-space: pre-wrap; }
 </style>
 </head>
 <body>
@@ -257,7 +261,8 @@ function makeCard(n) {
   if (n.detail) head.append(el("div", "detail", n.detail));
   if (n.rule) head.append(el("div", "rule", T.rule.replace("{rule}", n.rule)));
   node.append(head);
-  if (n.diff) node.append(diff(n.diff));
+  if (n.tasks) node.append(tasks(n.tasks));
+  else if (n.diff) node.append(diff(n.diff));
   if (n.shot) node.append(shot(n));
   c.msg = el("div", "msg");
   if (n.answerable) {
@@ -277,7 +282,7 @@ function makeCard(n) {
   return c;
 }
 
-// A desk question's change, as the window's card shows it: added lines
+// A confirm question's change, as the window's card shows it: added lines
 // green, removed ones red, the hunks' heads dimmed.
 function diff(text) {
   const box = el("div", "diff");
@@ -288,6 +293,20 @@ function diff(text) {
   for (const l of lines) {
     const cls = /^(\+\+\+|---|@@)/.test(l) ? "hunk" : l[0] === "+" ? "add" : l[0] === "-" ? "del" : "";
     box.append(el("div", cls, l));
+  }
+  return box;
+}
+
+// The tasks a question would start: each phone and its task.
+function tasks(list) {
+  const box = el("div", "tasks");
+  box.setAttribute("role", "list");
+  box.setAttribute("aria-label", T.tasks);
+  for (const t of list) {
+    const row = el("div");
+    row.setAttribute("role", "listitem");
+    row.append(el("div", "phone", t.phone), el("div", "task", t.task));
+    box.append(row);
   }
   return box;
 }

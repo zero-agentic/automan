@@ -163,8 +163,9 @@ type Pilot interface {
 	Start(cfg operator.Config, req operator.Request) (string, error)
 	Stop(id string)
 	StopAll()
-	// Desks are the conversations without a phone, newest first.
-	Desks() []operator.Status
+	// Conversations are those on phones, or those without one, newest
+	// first.
+	Conversations(hasPhone bool) []operator.Status
 	// Active is the conversation that runs on a phone; Latest is the id of
 	// the phone's newest one. Conversation is one the runner holds; Open
 	// reads one that it does not from its transcript, off the main thread,
@@ -1195,11 +1196,11 @@ func (a *app) selectPhone(id string) {
 }
 
 // showNeed shows the page a need is about, with the right panel its card
-// is in: its phone's, or for a desk's question All phones with its
+// is in: its phone's, or for an assistant's question All phones with its
 // conversation.
 func (a *app) showNeed(n gateway.NeedView) {
 	a.hideRightPanel(false)
-	if deskNeed(n) {
+	if confirmNeed(n) {
 		a.selectPhone(allPhones)
 		a.pickThread(allPhones, threadRef{Conv: n.TaskID})
 		return

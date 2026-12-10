@@ -12,26 +12,26 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// deskQuestion is the desk's question before it edits a file, with the
+// confirmQuestion is the assistant's question before it edits a file, with the
 // change.
-func deskQuestion(id string, lines int) gateway.NeedView {
+func confirmQuestion(id string, lines int) gateway.NeedView {
 	diff := "--- notes.txt\n+++ notes.txt\n@@ -1,3 +1,3 @@\n Shops\n-Oslo\n+Oslo, Rome\n"
 	for i := range lines {
 		diff += fmt.Sprintf("+line %d\n", i)
 	}
 	now := time.Now()
-	return gateway.NeedView{ID: id, Kind: gateway.NeedApproval, Approval: approval.KindDesk, TaskID: "c1", Agent: "Automan",
+	return gateway.NeedView{ID: id, Kind: gateway.NeedApproval, Approval: approval.KindConfirm, TaskID: "c1", Agent: "Automan",
 		Title: "Edit notes.txt?", Detail: "/Users/kim/notes.txt", Rule: "Permission mode", Diff: diff, Created: now, Deadline: now.Add(5 * time.Minute)}
 }
 
-// A question of the desk's shows the change and takes Deny or Allow only,
+// A confirm question shows the change and takes Deny or Allow only,
 // in the floating panel and on a card, whatever the language; Return
 // allows it.
-func TestDeskQuestion(t *testing.T) {
+func TestConfirmQuestion(t *testing.T) {
 	for _, lang := range testLanguages() {
 		t.Run(lang, func(t *testing.T) {
 			inLanguage(t, lang)
-			n := deskQuestion("d-1", 80)
+			n := confirmQuestion("d-1", 80)
 			ta := shotApp(t, n)
 			h := panelHeight(n)
 			tt := mg.NewTester(ta.panelView, panelW, h)

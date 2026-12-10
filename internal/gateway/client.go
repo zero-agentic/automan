@@ -254,7 +254,7 @@ func (g *Gateway) Needs() []NeedView {
 			Created: info.Created, Deadline: info.Deadline, Screenshot: info.Screenshot, Target: info.Target,
 			Point: info.Point, To: info.To, Point2: info.Point2, To2: info.To2, Path: info.Path, AlwaysAllow: g.canAlwaysAllow(info), AllowTask: canAllowTask(info),
 			Unblock: isUnblock(info), ReadOnly: askedReadOnly(info), Apps: askedApps(info),
-			Job: info.Job, Row: info.Row, Classes: info.Classes, Merge: mergeKey(info), Diff: info.Diff})
+			Job: info.Job, Row: info.Row, Classes: info.Classes, Merge: mergeKey(info), Diff: info.Diff, Tasks: info.Tasks})
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -475,7 +475,7 @@ func (g *Gateway) Decide(needID string, d Decision, note string) error {
 			g.allowAgent(AgentInfo{Name: info.Agent})
 		}
 		return nil
-	case approval.KindDesk:
+	case approval.KindConfirm:
 		// No phone to take over, and nothing lasts past the question.
 		switch {
 		case d == TakeOver:

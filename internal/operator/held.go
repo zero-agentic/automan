@@ -5,9 +5,9 @@ import (
 	"time"
 )
 
-// The conversations the Runner holds in memory (Runner.runs): those that run,
-// those agents handed Automan for a while after they ended (keepFor,
-// keepEnded), and the last few the person ran or opened (keepOpen). Rows of
+// The conversations the Runner holds in memory (Runner.runs): those that run
+// or have tasks on phones that run, those agents or conversations handed
+// Automan for a while after they ended (keepFor, keepEnded), and the last few the person ran or opened (keepOpen). Rows of
 // batch jobs are held while they run; their jobs hold them after. An ended
 // conversation that is let go is whole on disk, and Open reads it back. A
 // Runner that keeps no transcripts (the phone cores) holds, of the person's
@@ -35,9 +35,9 @@ func (r *Runner) trimLocked() {
 		case ru.busy():
 		case ru.req.job != nil:
 			rows[s.Device] = append(rows[s.Device], ru)
-		case ru.handed && time.Since(s.Ended) > keepFor:
+		case (ru.handed || ru.req.parent != nil) && time.Since(s.Ended) > keepFor:
 			delete(r.runs, id)
-		case ru.handed:
+		case ru.handed || ru.req.parent != nil:
 			handed = append(handed, ru)
 		default:
 			person = append(person, ru)

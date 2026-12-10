@@ -597,7 +597,7 @@ func (r *Runner) targetPhones(t Target) ([]string, error) {
 	return phones, nil
 }
 
-// TargetOf is the phones a task goes to, as Send task and the desk's tools
+// TargetOf is the phones a task goes to, as Send task and the job tools
 // pick them: those selected (device ids), else the group the wall shows,
 // else the idle phones.
 func (r *Runner) TargetOf(sel []string, group string) Target {

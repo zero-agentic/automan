@@ -131,7 +131,7 @@ func (x Extra) images() []ai.ImageContent {
 type said struct {
 	Screen bool `json:"screen,omitempty"`
 	// Context is what the message is about.
-	Context *deskContext `json:"context,omitempty"`
+	Context *messageContext `json:"context,omitempty"`
 }
 
 // AsksScreen reports whether a message of the person's asks about the

@@ -55,7 +55,7 @@ const (
 	KindAgent   Kind = "agent"   // an agent's first connection
 	KindRequest Kind = "request" // phone_request_approval
 	KindHandoff Kind = "handoff" // phone_handoff: the agent waits for the person
-	KindDesk    Kind = "desk"    // a question of a conversation without a phone (Gateway.AskDesk)
+	KindConfirm Kind = "confirm" // a question of a conversation without a phone (Gateway.Confirm)
 )
 
 // Binding ties an approval to the call that opened it.
@@ -99,10 +99,19 @@ type Request struct {
 	// Diff is the change a file tool would make, as a unified diff; "" for
 	// other approvals.
 	Diff string
+	// Tasks are, for a question about starting tasks on phones, each phone
+	// and its task; nil for other approvals.
+	Tasks []PhoneTask
 	// Timeout overrides the center's timeout; handoffs wait longer.
 	Timeout time.Duration
 	// Data is the gateway's own state, such as what to re-check on approval.
 	Data any
+}
+
+// PhoneTask is a task a question would start, and the phone it runs on.
+type PhoneTask struct {
+	Phone string // the phone's name
+	Task  string
 }
 
 // State is where an approval is in its life.

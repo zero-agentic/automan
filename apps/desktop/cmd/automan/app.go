@@ -247,7 +247,7 @@ func runApp(args []string) error {
 		// What the person is asked of a conversation, as a question with no
 		// phone; and Automan's home, which its file tools never write
 		// into.
-		Ask:     rg.G.AskDesk,
+		Ask:     rg.G.Confirm,
 		OwnDirs: []string{realHome.Root()},
 		// Conversations and batch tasks work in folders of their own here.
 		WorkspacesDir: h.Workspaces(),

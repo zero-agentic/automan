@@ -9,6 +9,7 @@ import (
 	"unicode"
 
 	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 )
 
@@ -266,4 +267,21 @@ func scriptLanguage(task string) string {
 		return "English"
 	}
 	return ""
+}
+
+// builtNotesPrompt is what the built system prompt says of notes, when the
+// conversation suggests them.
+const builtNotesPrompt = "When the person tells you something about themselves or how they like things done that will matter again, suggest a note with remember. " +
+	"The person decides. Suggest few, and only what is worth keeping."
+
+// builtPrompt is a conversation's part of its built system prompt, without
+// a phone: the definition's body as the preamble, then its skills and notes;
+// the runtime adds the tools, their guidelines and pi's rules.
+func (ru *run) builtPrompt(def Definition, cfg Config, notes bool, skills string) extensions.BuildSystemPromptOptions {
+	p := extensions.BuildSystemPromptOptions{Preamble: strings.ReplaceAll(def.Body, stepsMark, strconv.Itoa(cfg.MaxSteps))}
+	p.Sections = append(p.Sections, extensions.Section{Name: "skills", Content: strings.TrimSpace(skills)})
+	if notes {
+		p.Sections = append(p.Sections, extensions.Section{Name: "notes", Content: builtNotesPrompt})
+	}
+	return p
 }

@@ -184,7 +184,7 @@ func (a *app) othersNeedLine(c *mg.Context, sel string) {
 	var others []gateway.NeedView
 	phones := map[string]bool{}
 	for _, n := range a.needs {
-		if n.DeviceID == sel || n.DeviceID == "" || newAgentNeed(n) || deskNeed(n) {
+		if n.DeviceID == sel || n.DeviceID == "" || newAgentNeed(n) || confirmNeed(n) {
 			continue
 		}
 		others = append(others, n)

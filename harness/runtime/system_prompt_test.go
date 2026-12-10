@@ -34,9 +34,9 @@ func TestBuildSystemPrompt(t *testing.T) {
 		}
 	})
 	t.Run("own preamble", func(t *testing.T) {
-		p := build(t, extensions.BuildSystemPromptOptions{Preamble: "You are Desk.", SelectedTools: []string{"read"},
+		p := build(t, extensions.BuildSystemPromptOptions{Preamble: "You are the assistant.", SelectedTools: []string{"read"},
 			ToolSnippets: map[string]string{"read": "Read file contents"}, Cwd: "/tmp"})
-		if !strings.HasPrefix(p, "You are Desk.\n\n<tools>\n- read: Read file contents") || !strings.Contains(p, "<rules>") {
+		if !strings.HasPrefix(p, "You are the assistant.\n\n<tools>\n- read: Read file contents") || !strings.Contains(p, "<rules>") {
 			t.Errorf("prompt:\n%s", p)
 		}
 	})
@@ -49,10 +49,10 @@ func TestBuildSystemPrompt(t *testing.T) {
 	t.Run("sections", func(t *testing.T) {
 		p := build(t, extensions.BuildSystemPromptOptions{CustomPrompt: "You are Exact.", AppendSystemPrompt: "Additional instructions.",
 			ContextFiles: []extensions.ContextFile{{Path: "/tmp/AGENTS.md", Content: "Project instructions."}}, SelectedTools: none, Cwd: "/tmp",
-			Sections: []extensions.Section{{Name: "desk", Content: "Desk."}}})
+			Sections: []extensions.Section{{Name: "house", Content: "House."}}})
 		for _, want := range []string{"<addendum>\nAdditional instructions.\n</addendum>",
 			"<project_context>\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/tmp/AGENTS.md\">",
-			"<cwd>\n/tmp\n</cwd>\n\n<desk>\nDesk.\n</desk>"} {
+			"<cwd>\n/tmp\n</cwd>\n\n<house>\nHouse.\n</house>"} {
 			if !strings.Contains(p, want) {
 				t.Errorf("no %q in:\n%s", want, p)
 			}

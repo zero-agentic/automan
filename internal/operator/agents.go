@@ -58,6 +58,9 @@ type Request struct {
 	// job is set for a row of a batch job (jobs.go), which only the job runner
 	// starts.
 	job *jobRef
+	// parent is set for a task a conversation handed to an agent on a phone
+	// (subagenttasks.go), which only the Runner starts.
+	parent *parentRef
 }
 
 // keepFor is how long the tasks agents handed Automan stay to be asked
@@ -141,12 +144,7 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	if ru.s.Status().Running() {
-		ru.mu.Lock()
-		ru.cancelled = true
-		ru.mu.Unlock()
-		ru.s.Stop()
-	}
+	r.cancelRun(ru)
 	return ru.status(), nil
 }
 
@@ -276,13 +274,13 @@ func waitOf(tool string) string {
 // logStep adds a phone tool the model called to the task's log. The
 // answer's words and thinking go with its first call, and lose what each
 // of its calls typed in a secret field.
-func (ru *run) logStep(c ai.ToolCall, status, intent string, card deskCard) {
+func (ru *run) logStep(c ai.ToolCall, status, intent string, card startedCard) {
 	ru.mu.Lock()
 	note, thinking, answered, first := ru.note, ru.thinking, ru.answered, ru.first
 	ru.mu.Unlock()
 	note, thinking = ru.noteOf(ru.red.scrub(note)), thinkingCut(ru.red.scrub(thinking))
 	ru.update(func(st *runtime.Status[taskState]) {
-		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: status, Task: card.task, Job: card.job}
+		s := Step{At: time.Now(), Answered: answered, Tool: c.Name, Intent: oneLine(intent), Status: status, Call: card.call, Job: card.job}
 		if first == 0 {
 			s.Note, s.Thinking = note, thinking
 		} else if i := first - st.App.LogFirst; i >= 0 && i < len(st.App.Log) && (st.App.Log[i].Note != note || st.App.Log[i].Thinking != thinking) {

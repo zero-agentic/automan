@@ -13,13 +13,13 @@ import (
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// deskWords are the words of the desk's demo conversation, in each
+// assistantWords are the words of the assistant's demo conversation, in each
 // language.
-type deskWords struct {
+type assistantWords struct {
 	ask, look, plan, started, reply, title, instruction, running, column string
 }
 
-var deskShotWords = map[string]deskWords{
+var assistantShotWords = map[string]assistantWords{
 	"en": {"Check the average lunch price of every store in this file on the selected phones", "I'll look at the file first.",
 		"The file has 6 stores. Here is a batch task for the 4 phones you selected:", "Meanwhile I'm trying one store on Pixel 8a.",
 		"I proposed a batch task over the 6 stores on 4 phones: start it from its card. The trial on Pixel 8a is running.",
@@ -34,11 +34,11 @@ var deskShotWords = map[string]deskWords{
 		"ランチ価格", "Dinely で {{店舗}} を検索して平均価格を記録する", "Dinely を開いた", "店舗"},
 }
 
-// deskDemo gives the fake a desk conversation that ended: the person's
+// assistantDemo gives the fake an assistant conversation that ended: the person's
 // message with a file and four phones selected, Automan reading the file,
 // proposing a batch task and starting a task on a phone, and its reply;
 // the batch task waits as proposed, the task runs.
-func deskDemo(fp *fakePilot, cfg operator.Config, w deskWords, phones []string) {
+func assistantDemo(fp *fakePilot, cfg operator.Config, w assistantWords, phones []string) {
 	now := time.Now()
 	at := func(m float64) time.Time { return now.Add(-time.Duration(m * float64(time.Minute))) }
 	steps := []operator.Step{
@@ -46,13 +46,14 @@ func deskDemo(fp *fakePilot, cfg operator.Config, w deskWords, phones []string) 
 		{At: at(5.8), Tool: "dataset_preview", Intent: "files/stores.xlsx", Status: "done", Note: w.look},
 		{At: at(5.5), Tool: "dataset_import", Intent: "files/stores.xlsx", Status: "done"},
 		{At: at(5), Tool: "job_propose", Status: "done", Note: w.plan, Job: "jd1"},
-		{At: at(4.8), Tool: "task_run", Intent: phones[0], Status: "done", Note: w.started, Task: "ct1"},
+		{At: at(4.8), Tool: "subagent", Intent: phones[0], Status: "done", Note: w.started, Call: "c1"},
 		{At: at(4.6), Tool: "read", Intent: "files/missing.csv", Status: "not_found"},
 	}
 	fp.mu.Lock()
 	defer fp.mu.Unlock()
 	fp.status[""] = operator.Status{ID: "d1", Task: w.ask, Config: cfg, Started: at(6), Resumed: at(6), Ended: at(4.5),
 		End: runtime.Done, Summary: w.reply, Continuable: true, Steps: 5, Cost: 0.08, Priced: true, Mode: policy.ModeAuto, Log: steps,
+		Tasks:     []operator.Task{{ID: "ct1", Call: "c1", Phone: phones[0], Mode: policy.ModeAuto, Words: w.instruction, State: operator.TaskRunning}},
 		Stretches: []runtime.Stretch{{Started: at(6), Ended: at(4.5), End: runtime.Done, Summary: w.reply, Opening: w.ask, Steps: 5, Cost: 0.08}}}
 	fp.older = append(fp.older, operator.Status{ID: "d0", Task: "Merge the two contact lists", Started: at(60 * 26), Ended: at(60*26 - 3),
 		End: runtime.Done, Continuable: true})
@@ -69,8 +70,8 @@ func deskDemo(fp *fakePilot, cfg operator.Config, w deskWords, phones []string) 
 	fp.jobList = append([]operator.Job{j}, fp.jobList...)
 }
 
-// deskApp is All phones of Fleet's twelve phones with Ask Automan ready.
-func deskApp(t *testing.T) (*testApp, *fakePilot) {
+// assistantApp is All phones of Fleet's twelve phones with Ask Automan ready.
+func assistantApp(t *testing.T) (*testApp, *fakePilot) {
 	t.Helper()
 	ta := newTestApp(t, fakeapi.Fleet)
 	fp := newFakePilot(t)
@@ -82,12 +83,12 @@ func deskApp(t *testing.T) (*testApp, *fakePilot) {
 	return ta, fp
 }
 
-// TestDeskScreenshots writes All phones with the desk's panel: a new
+// TestAssistantScreenshots writes All phones with the assistant's panel: a new
 // conversation with phones selected and a file attached, the conversation
 // with its plan, task and reply, its run opened, a question with its
 // change while it runs, its history, and the box without a model, in each
 // language and theme.
-func TestDeskScreenshots(t *testing.T) {
+func TestAssistantScreenshots(t *testing.T) {
 	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
@@ -95,9 +96,9 @@ func TestDeskScreenshots(t *testing.T) {
 			if dark {
 				theme = "dark"
 			}
-			name := func(what string) string { return "desk-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
-			w := deskShotWords[langShort(lang)]
-			ta, fp := deskApp(t)
+			name := func(what string) string { return "assistant-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
+			w := assistantShotWords[langShort(lang)]
+			ta, fp := assistantApp(t)
 			sel := []string{"pixel-8a", "iphone-16e", "east-05", "east-06"}
 			tt := shotTester(t, ta, lang, dark, 1440, 900)
 			ta.grid.sel = sel
@@ -108,7 +109,7 @@ func TestDeskScreenshots(t *testing.T) {
 
 			ta.grid.sel = nil
 			dr.text, dr.files = "", nil
-			deskDemo(fp, ta.pilotConfig(), w, sel)
+			assistantDemo(fp, ta.pilotConfig(), w, sel)
 			refreshJobs(ta, tt)
 			ta.setNeeds(nil)
 			tt.Frame()
@@ -131,7 +132,7 @@ func TestDeskScreenshots(t *testing.T) {
 			s.Steering = []runtime.Message{{ID: "q1", Text: w.instruction}}
 			fp.status[""] = s
 			fp.mu.Unlock()
-			n := deskQuestion("d-1", 3)
+			n := confirmQuestion("d-1", 3)
 			n.TaskID = "d1"
 			ta.setNeeds([]gateway.NeedView{n})
 			tt.Frame()
