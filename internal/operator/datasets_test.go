@@ -133,7 +133,7 @@ func TestDeskChangesDatasets(t *testing.T) {
 	h.r.opt.Phones = h.g
 	cfg := Config{Provider: providers.Anthropic}
 	if _, err := h.r.startJob(cfg, JobSpec{Title: "Visit", Dist: DistRows, Instructions: []Instruction{{Text: "Visit {{Email}}"}},
-		Target: Target{Phones: []string{"pixel"}}, Source: Source{Kind: SourceDataset, Dataset: leads.ID}}, "j0000000000000abc", true); err != nil {
+		Target: Target{Phones: []string{"pixel"}}, Source: Source{Kind: SourceDataset, Dataset: leads.ID}}, true); err != nil {
 		t.Fatal(err)
 	}
 	h.api.turns = append(h.api.turns, calls(tool("d1", datasetDeleteName, map[string]any{"dataset": "Leads"})), writes("I cannot."))

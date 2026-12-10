@@ -17,7 +17,6 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -145,12 +144,12 @@ func TestChineseScreenshots(t *testing.T) {
 
 	// A locked phone: the PIN form, then Touch ID.
 	ta = newTestApp(t, fakeapi.Locked)
-	ta.waitFor(t, "the unlock card", func() bool { return len(ta.needs) == 1 && ta.pin.ready })
+	ta.waitFor(t, "the unlock card", func() bool { return len(ta.needs) == 1 && ta.pinsKnown() })
 	main(ta, "locked", pixel(ta))
 	ta.pin.editing, ta.pin.where, ta.pin.value = "pixel-9", "card", "2468"
 	main(ta, "unlock-pin", pixel(ta))
 	ta.pin.editing, ta.pin.value = "", ""
-	ta.opt.Secrets.Save(secret.PINAccount("pixel-9"), "2468")
+	ta.opt.PINs.Save("pixel-9", "2468")
 	ta.pin.saved["pixel-9"] = true
 	main(ta, "unlock-touch-id", pixel(ta))
 

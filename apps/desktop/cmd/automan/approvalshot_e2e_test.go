@@ -51,7 +51,7 @@ func approvalShotInTheApp(t *testing.T, bin, lang string) {
 	win := app.window(t)
 	app.waitText(t, win, phone)
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	if text, isErr := agent.call(t, "phone_connect", map[string]any{"device": phone, "task": "Lunch"}); isErr {
 		t.Fatalf("connect:\n%s", text)
 	}
@@ -110,7 +110,7 @@ func approvalShotInTheApp(t *testing.T, bin, lang string) {
 		t.Fatalf("the payment never returned\n%s", app.out.String())
 	}
 	agent.cs.Close()
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 }
 

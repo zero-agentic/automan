@@ -72,7 +72,7 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 	typeIn("Message for Automan", "for Clock")
 
 	// Words typed while it ran wait for Continue once it ended.
-	fp.Stop(id)
+	fp.stop(id)
 	frameUntil(t, ta, tt, "Next message for Automan")
 	if v := field("Next message for Automan"); v != "for Clock" {
 		t.Errorf("once Open Clock ended, the box holds %q", v)
@@ -100,7 +100,7 @@ func TestDraftsStayWithTheirConversation(t *testing.T) {
 	if v := field("Message for Automan"); v != "" {
 		t.Errorf("another conversation's box holds %q", v)
 	}
-	fp.Stop(id)
+	fp.stop(id)
 	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +331,7 @@ func TestComposerInAConversation(t *testing.T) {
 		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.PilotModel != providers.Anthropic+"/"+providers.DefaultModel {
 			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
 		}
-		fp.Stop(id)
+		fp.stop(id)
 	}
 }
 
@@ -365,7 +365,7 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics), dr.screen)
 	}
 
-	fp.Stop(id)
+	fp.stop(id)
 	frameUntil(t, ta, tt, "Next message for Automan")
 	dr := ta.draftOf(s.ID)
 	ta.waitFor(t, "the message back in the box", func() bool { tt.Frame(); return dr.screen && len(dr.pics) == 1 })

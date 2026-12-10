@@ -202,8 +202,10 @@ func (g *Gateway) proxyLocked() (*traffic.Proxy, error) {
 		var err error
 		switch {
 		case ca != nil:
+		case g.opt.TrafficDir != "":
+			ca, err = traffic.LoadCA(filepath.Clean(g.opt.TrafficDir))
 		case g.opt.DataDir != "":
-			ca, err = traffic.LoadCA(filepath.Clean(g.opt.DataDir), g.opt.TrafficKeys)
+			ca, err = traffic.LoadCA(filepath.Clean(g.opt.DataDir))
 		default:
 			ca, err = traffic.NewCA()
 		}
@@ -710,9 +712,6 @@ type TrafficSetup struct {
 	// phone has to install it again.
 	CAExpires time.Time
 	CARenewed bool
-	// KeyPlace is where the certificate's private key is kept
-	// (traffic.KeyInKeychain, KeyInFile, KeyInMemory).
-	KeyPlace string
 	// Blocklist is the hosts the person blocked for the phone, on top of
 	// traffic.BlockedHosts.
 	Blocklist []string
@@ -756,7 +755,7 @@ func (g *Gateway) TrafficSetup(deviceID string) (TrafficSetup, error) {
 	}
 	if ca := g.cap.ca; ca != nil {
 		s.CAName, s.Fingerprint = ca.Name(), ca.Fingerprint()
-		s.CAExpires, s.CARenewed, s.KeyPlace = ca.Expires(), ca.Renewed, ca.KeyPlace
+		s.CAExpires, s.CARenewed = ca.Expires(), ca.Renewed
 	}
 	if at := g.cap.setupAt[d.id]; len(at) > 0 {
 		s.PACURL = "http://" + at[0] + traffic.PACPath

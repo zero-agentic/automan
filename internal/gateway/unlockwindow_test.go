@@ -32,7 +32,7 @@ func windowGateway(t *testing.T, pin string, opts ...func(*Options)) (*Gateway, 
 	x := newExtraDev("pixel", "Pixel 9")
 	x.pin = fakePIN
 	opts = append([]func(*Options){func(o *Options) {
-		o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) { return pin, nil }
+		o.PIN = func(context.Context, string) (string, error) { return pin, nil }
 	}}, opts...)
 	g := newExtraGateway(t, x, opts...)
 	waitUntil(t, "the phone", func() bool { d := g.Devices(); return len(d) == 1 && d[0].Status != DeviceOffline })
@@ -127,20 +127,20 @@ func mustUnlockedOnce(t *testing.T, g *Gateway, x *extraDev, s *Session) {
 
 func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	var mu sync.Mutex
-	var asked []time.Duration
-	confirm := func() error { return nil }
+	asked := 0
+	read := func() error { return nil }
 	g, _ := windowGateway(t, fakePIN, func(o *Options) {
-		o.UnlockWindowPIN = func(_ context.Context, id string, length time.Duration) (string, error) {
+		o.PIN = func(context.Context, string) (string, error) {
 			mu.Lock()
-			asked = append(asked, length)
+			asked++
 			mu.Unlock()
-			if err := confirm(); err != nil {
+			if err := read(); err != nil {
 				return "", err
 			}
 			return fakePIN, nil
 		}
 	})
-	if err := g.OpenUnlockWindow("pixel", 2*time.Hour); err == nil || len(asked) != 0 {
+	if err := g.OpenUnlockWindow("pixel", 2*time.Hour); err == nil || asked != 0 {
 		t.Fatalf("2 hours: %v, asked %v", err, asked)
 	}
 	if err := g.OpenUnlockWindow("nope", time.Hour); !errors.Is(err, ErrUnknownDevice) {
@@ -180,27 +180,27 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	if err := g.EndUnlockWindow("pixel"); err != nil {
 		t.Fatalf("ending no window: %v", err)
 	}
-	if len(asked) != 2 || asked[0] != time.Hour || asked[1] != 24*time.Hour {
-		t.Fatalf("asked for %v", asked)
+	if asked != 2 {
+		t.Fatalf("read the PIN %d times", asked)
 	}
 
-	// Not confirmed: no window.
-	confirm = func() error { return secret.ErrCancelled }
-	if err := g.OpenUnlockWindow("pixel", 4*time.Hour); !errors.Is(err, secret.ErrCancelled) || !unlockUntil(g).IsZero() {
-		t.Fatalf("cancelled: %v", err)
+	// No PIN saved: no window.
+	read = func() error { return secret.ErrNotFound }
+	if err := g.OpenUnlockWindow("pixel", 4*time.Hour); !errors.Is(err, secret.ErrNotFound) || !unlockUntil(g).IsZero() {
+		t.Fatalf("no PIN: %v", err)
 	}
-	// Ended, or Settings › Unlock from this computer turned off, while the
-	// person confirmed: no window either.
+	// Ended, or Settings › Unlock from this computer turned off, while it
+	// opened: no window either.
 	for name, end := range map[string]func(){
 		"End":  func() { g.EndUnlockWindow("pixel") },
 		"Ends": g.EndUnlockWindows,
 	} {
-		confirm = func() error { end(); return nil }
+		read = func() error { end(); return nil }
 		if err := g.OpenUnlockWindow("pixel", 4*time.Hour); !errors.Is(err, ErrUnlockWindowEnded) || !unlockUntil(g).IsZero() {
-			t.Fatalf("%s while confirming: %v", name, err)
+			t.Fatalf("%s while opening: %v", name, err)
 		}
 	}
-	confirm = func() error { return nil }
+	read = func() error { return nil }
 	if err := g.OpenUnlockWindow("pixel", 4*time.Hour); err != nil {
 		t.Fatal(err)
 	}
@@ -223,7 +223,7 @@ func (p noUnlockProvider) Open(ctx context.Context, id string) (driver.Device, e
 
 func TestUnlockWindowNeedsAPINSource(t *testing.T) {
 	asked := false
-	hook := func(context.Context, string, time.Duration) (string, error) { asked = true; return fakePIN, nil }
+	hook := func(context.Context, string) (string, error) { asked = true; return fakePIN, nil }
 	x := newExtraDev("pixel", "Pixel 9")
 	g := newExtraGateway(t, x)
 	waitUntil(t, "the phone", func() bool { return len(g.Devices()) == 1 && g.Devices()[0].Status != DeviceOffline })
@@ -234,7 +234,7 @@ func TestUnlockWindowNeedsAPINSource(t *testing.T) {
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g = newExtraGateway(t, x, func(o *Options) {
 		o.Providers = []driver.Provider{noUnlockProvider{demo.NewProvider(driver.Android, dev)}}
-		o.UnlockWindowPIN = hook
+		o.PIN = hook
 	})
 	waitUntil(t, "the phone", func() bool { return len(g.Devices()) == 1 && g.Devices()[0].Status != DeviceOffline })
 	if err := g.OpenUnlockWindow("pixel", time.Hour); !errors.Is(err, ErrNoUnlock) || asked {
@@ -817,7 +817,7 @@ func TestUnlockWindowEntersThePINAsUnlockDoes(t *testing.T) {
 		g := newVideoGateway(t, u.videoDev, func(o *Options) {
 			o.Providers = []driver.Provider{videoProvider{demo.NewProvider(driver.Android, u.Device), u}}
 			o.Policy = testPolicy(t)
-			o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) { return fakePIN, nil }
+			o.PIN = func(context.Context, string) (string, error) { return fakePIN, nil }
 		})
 		g.SetRecording(true)
 		s, _ := connect(t, g, "Lunch")

@@ -108,15 +108,6 @@ func (f *fakePilot) UndoWriteBack(ds string) error {
 	return f.datasets.Undo(ds)
 }
 
-func (f *fakePilot) EditProposal(id string, p operator.Proposal) error {
-	var parts []string
-	for _, t := range p.Tasks {
-		parts = append(parts, fmt.Sprintf("%v:%s", t.Phones, t.Instruction))
-	}
-	f.call("proposal %s %s", id, strings.Join(parts, "|"))
-	return nil
-}
-
 // newFleetApp is a task's page over demoJob.
 func newFleetApp(t *testing.T, change func(*operator.Job)) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()

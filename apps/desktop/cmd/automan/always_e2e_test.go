@@ -31,7 +31,7 @@ func TestAlwaysAllowInTheApp(t *testing.T) {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	backend := newFakeBackend(t)
 	urls := filepath.Join(home, "opened.txt")
 
@@ -39,7 +39,7 @@ func TestAlwaysAllowInTheApp(t *testing.T) {
 	win := app.window(t)
 	app.waitText(t, win, "Pixel 9 (fake)")
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	if text, isErr := agent.call(t, "phone_connect", map[string]any{"device": "Pixel 9 (fake)", "task": "Lunch"}); isErr {
 		t.Fatalf("connect:\n%s", text)
 	}
@@ -96,7 +96,7 @@ func TestAlwaysAllowInTheApp(t *testing.T) {
 
 	// After a restart, Settings › Safety lists it.
 	agent.cs.Close()
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 	app = startApp(t, bin, home, backend.URL, urls)
 	win = app.window(t)
@@ -120,12 +120,12 @@ func TestAlwaysAllowInTheApp(t *testing.T) {
 	if rules, _ := os.ReadFile(d.Rules()); strings.Contains(string(rules), "\nalways_allow:") {
 		t.Fatalf("rules.yaml still always allows:\n%s", rules)
 	}
-	agent = startMCP(t, bin, home, "claude-code")
+	agent = startMCP(t, bin, home, "claude-code", "--fake")
 	if text, isErr := agent.call(t, "phone_connect", map[string]any{"device": "Pixel 9 (fake)", "task": "Lunch again"}); isErr {
 		t.Fatalf("connect:\n%s", text)
 	}
 	done = payment(agent)
-	ctl, err := api.DialControl(d)
+	ctl, err := api.DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,12 +139,12 @@ func TestAlwaysAllowInTheApp(t *testing.T) {
 	if len(needs) != 1 || needs[0].Rule != "Payments" {
 		t.Fatalf("needs after taking it back: %+v", needs)
 	}
-	run(t, bin, home, "decide", needs[0].ID, "deny")
+	run(t, bin, home, "decide", "--fake", needs[0].ID, "deny")
 	if r := got(done); !strings.HasPrefix(r.text, "approval_denied") {
 		t.Fatalf("the payment after taking it back:\n%s", r.text)
 	}
 	agent.cs.Close()
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 }
 

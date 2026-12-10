@@ -147,7 +147,7 @@ func TestScheduledContinue(t *testing.T) {
 // the window unlocks the phone for it.
 func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) {
-		o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) { return demo.PIN, nil }
+		o.PIN = func(context.Context, string) (string, error) { return demo.PIN, nil }
 	})
 	if err := h.g.OpenUnlockWindow("pixel", time.Hour); err != nil {
 		t.Fatal(err)

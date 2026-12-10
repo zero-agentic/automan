@@ -52,7 +52,8 @@ type Options struct {
 	// it begins and ends and, between, at most once every 50 ms, never
 	// under the conversation's lock; nil is not told.
 	Streamed func()
-	// Cwd is the extensions' working folder (extensions.Context.Cwd).
+	// Cwd is the extensions' working folder (extensions.Context.Cwd),
+	// which the file's header keeps; Restore takes the header's.
 	Cwd string
 	// Models is the extensions' model registry; nil is none.
 	Models *models.Store

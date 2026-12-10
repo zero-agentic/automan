@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -13,10 +14,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // filesAPI is the gateway of a test that also says where a phone's files are.
@@ -98,22 +97,6 @@ func TestJobListAndPage(t *testing.T) {
 	press(t, tt, locales.SidebarTasks())
 	if ta.jobs.open != "" {
 		t.Errorf("Tasks left the page open on %q", ta.jobs.open)
-	}
-}
-
-// What the day cost counts a job's orchestrator, as the job's own cost does.
-func TestJobCostTodayCountsTheOrchestrator(t *testing.T) {
-	ta, fp, tt, j := newJobsApp(t)
-	j.Orch = &operator.Orchestrator{Cost: 0.5}
-	j.Config = operator.Config{Provider: "anthropic", API: ai.APIAnthropicMessages, Model: "claude-opus-5-5"}
-	fp.jobList = []operator.Job{j}
-	refreshJobs(ta, tt)
-	if want := dollars(0.02 + 0.03 + 0.5); !hasText(tt, want) {
-		t.Errorf("no %q for the day: %q", want, tt.Texts())
-	}
-	press(t, tt, "Check stores")
-	if !hasText(tt, jobCost(j)) || jobCost(j) != dollars(0.55) {
-		t.Errorf("the job's cost %q: %q", jobCost(j), tt.Texts())
 	}
 }
 
@@ -211,7 +194,7 @@ func TestJobResumeAuthorizes(t *testing.T) {
 	fp.setJob("job1", func(j *operator.Job) { j.State, j.NeedsGrant = operator.JobPaused, true })
 	press(t, tt, "Check stores")
 	refreshJobs(ta, tt)
-	fp.resumeErr = secret.ErrCancelled
+	fp.resumeErr = context.Canceled
 	press(t, tt, locales.JobsResume())
 	ta.waitFor(t, "Resume to answer", func() bool { return !ta.jobs.busy })
 	if len(ta.toasts) != 0 {
@@ -316,5 +299,93 @@ func TestJobOpenPhoneAndCount(t *testing.T) {
 	press(t, tt, locales.JobsOpen())
 	if ta.page != pagePhones || ta.sel != j.Spec.Target.Phones[0] {
 		t.Errorf("Open went to page %v, phone %q", ta.page, ta.sel)
+	}
+}
+
+// newProposedApp is the page of a proposed batch beside demoJob.
+func newProposedApp(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
+	t.Helper()
+	ta, fp, tt, _ := newJobsApp(t)
+	proposeBatch(t, fp)
+	ta.openJob("batch1")
+	refreshJobs(ta, tt)
+	return ta, fp, tt
+}
+
+// proposeBatch adds a proposed batch, over a dataset, that installs a file:
+// it needs the person's authorization.
+func proposeBatch(t *testing.T, fp *fakePilot) operator.Job {
+	t.Helper()
+	info := saveDataset(t, fp, "Stores", "Name,City\nNorth Gate,Shanghai\nOld Port,Qingdao\n")
+	in, err := operator.ReadInstall(testAPK)
+	if err != nil {
+		t.Fatal(err)
+	}
+	j := operator.Job{ID: "batch1", State: operator.JobProposed, Created: time.Now(),
+		Spec:   operator.JobSpec{Title: "Check stores", Dist: operator.DistRows, Instructions: []operator.Instruction{{Text: "Open {{Name}}"}}, Source: operator.Source{Kind: operator.SourceDataset, Dataset: info.ID}, Target: operator.Target{Phones: []string{fp.jobList[0].Spec.Target.Phones[0]}}, Install: &in},
+		Config: fp.jobList[0].Config, Columns: []string{"Name", "City"}, Rows: [][]string{{"North Gate", "Shanghai"}, {"Old Port", "Qingdao"}}}
+	j.NeedsGrant = true
+	fp.jobList = slices.Insert(fp.jobList, 0, j)
+	return j
+}
+
+// A proposed batch shows on its page with what the person authorizes, and
+// starts only on Start; Discard takes it back.
+func TestProposedBatch(t *testing.T) {
+	for _, c := range []struct {
+		name, button, call string
+		state              operator.JobState
+	}{
+		{"start", locales.JobsAuthorize(), "confirm batch1", operator.JobRunning},
+		{"discard", locales.JobsDiscard(), "stop batch1", operator.JobStopped},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ta, fp, tt := newProposedApp(t)
+			for _, want := range []string{"Check stores", locales.JobsGrantTitle(), locales.JobsGrantInstall("Automan Test 1.0 (1)"), locales.JobsAuthorize(), locales.JobsDiscard()} {
+				if !hasText(tt, want) {
+					t.Errorf("no %q in %q", want, tt.Texts())
+				}
+			}
+			if len(fp.jobCalls) != 0 {
+				t.Fatalf("the batch was acted on before the person did: %v", fp.jobCalls)
+			}
+			press(t, tt, c.button)
+			ta.waitFor(t, "the answer", func() bool { return !ta.jobs.busy })
+			refreshJobs(ta, tt)
+			if got := strings.Join(fp.jobCalls, ","); got != c.call {
+				t.Errorf("calls %q, want %q", got, c.call)
+			}
+			if b, _ := fp.Job("batch1"); b.State != c.state || hasText(tt, locales.JobsGrantTitle()) {
+				t.Errorf("batch %q, and the card shows: %q", b.State, tt.Texts())
+			}
+		})
+	}
+}
+
+// The person's no to the authorization is no error; another refusal is a
+// toast and the card stays.
+func TestProposedBatchRefused(t *testing.T) {
+	ta, fp, tt := newProposedApp(t)
+	fp.confirmErr = operator.ErrDatasetChanged
+	press(t, tt, locales.JobsAuthorize())
+	want := locales.ToastCouldNot(locales.JobsCallStart(), locales.JobsErrDatasetChanged())
+	ta.waitFor(t, "the toast", func() bool { return slices.Contains(ta.toasts, want) })
+	if b, _ := fp.Job("batch1"); b.State != operator.JobProposed {
+		t.Errorf("the batch is %q", b.State)
+	}
+}
+
+// A proposed batch's page has no Delete: Discard is how it is taken back.
+func TestProposedBatchPage(t *testing.T) {
+	_, _, tt := newProposedApp(t)
+	for _, want := range []string{locales.JobsStateProposed(), locales.JobsGrantTitle(), locales.JobsDiscard()} {
+		if !hasText(tt, want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
+	}
+	for _, no := range []string{locales.SettingsDelete(), locales.JobsPause(), locales.TasksStop()} {
+		if _, ok := tt.Access(no); ok {
+			t.Errorf("a proposed batch offers %q", no)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package operator
 import (
 	"log"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -41,29 +42,30 @@ func (r *Runner) StartScheduled(cfg Config, req Request, s Scheduled) (string, e
 }
 
 // start starts a conversation, the person's, an agent's or a row's: on a
-// phone, or the desk's, whose definition has no phone.
+// phone (req.Device) when its definition has the phone extension, and
+// without one otherwise, which only the person starts. Its folder is made
+// as it starts: its own, or a row's job's.
 func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	task := strings.TrimSpace(req.Task)
 	if task == "" {
 		return nil, ErrNoTask
 	}
-	if def, err := r.opt.Definitions.load(cfg.Agent); err == nil && def.Kind == KindDesk {
-		if req.Agent.Name != "" || req.Scheduled != nil || req.job != nil {
-			return nil, ErrNoTask
-		}
-		return r.startDesk(cfg, req, task)
-	}
-	if req.Device == "" {
+	// A definition that cannot be read starts on its phone, and its stretch
+	// ends with why.
+	def, err := r.opt.Definitions.load(cfg.Agent)
+	phone := err != nil || def.has(extPhone)
+	switch {
+	case phone && req.Device == "",
+		!phone && (req.Device != "" || req.Agent.Name != "" || req.Scheduled != nil || req.job != nil):
 		return nil, ErrNoTask
-	}
-	if req.Mode != "" && !req.Mode.Valid() {
+	case req.Mode != "" && !req.Mode.Valid():
 		return nil, ErrBadMode
 	}
 	x, err := req.Extra.Check()
-	if err != nil {
+	switch {
+	case err != nil:
 		return nil, err
-	}
-	if x.forDesk() {
+	case phone && x.forDesk(), !phone && (x.Screen || x.Shared != ""):
 		return nil, ErrExtra
 	}
 	req.Extra = x
@@ -75,7 +77,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	var asked string
 	var read []string
-	if req.Agent.Name == "" && req.job == nil {
+	if phone && req.Agent.Name == "" && req.job == nil {
 		// An agent's words stay as they are, and so do a row's, which hold the
 		// data of a table; only the person's own ask for skills.
 		if asked, read, err = askedSkills(set, task); err != nil {
@@ -86,34 +88,30 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	if cfg.Model == "" {
 		return nil, ErrNoModel
 	}
-	r.mu.Lock()
-	if r.closed {
-		r.mu.Unlock()
-		return nil, ErrClosed
-	}
-	if _, busy := r.active[req.Device]; busy {
-		r.mu.Unlock()
-		return nil, ErrBusy
-	}
 	id := newID()
-	if j := req.job; j != nil && j.task != "" {
-		id = j.task
+	folder, owned := r.workspace(id), true
+	if j := req.job; j != nil {
+		folder, owned = r.workspace(j.id), false
 	}
-	// The phone is the conversation's: a job's row or a planner's task has
-	// claimed it for it, and any other task takes it when it is free.
-	from := ""
-	switch {
-	case req.job != nil:
-		from = req.job.claim
-	case req.Scheduled != nil:
-		from = req.Scheduled.Claim
+	if def.has(extFiles) && r.offers(extFiles) && folder == "" {
+		// The file tools work in a folder.
+		return nil, ErrNoTask
 	}
-	if !r.takeLocked(req.Device, from, id) {
-		r.mu.Unlock()
-		return nil, ErrBusy
+	if folder != "" {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			return nil, err
+		}
+	}
+	drop := func() {
+		if owned && folder != "" {
+			os.RemoveAll(folder)
+		}
 	}
 	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
 		Skills: skillNames(set), Mode: req.Mode}
+	if def.has(extTasks) {
+		a.TaskLimits = Limits{Steps: cfg.MaxSteps, Minutes: int(cfg.MaxTime / time.Minute), Cost: cfg.MaxCost}
+	}
 	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
 		a.Job, a.Row, a.Name = j.id, j.row, j.name
@@ -121,28 +119,83 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		// own under its task's id.
 		rr.FileID, rr.Once = session.NewID(), true
 	}
-	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor()}
-	ru.s = runtime.New(r.ctx, r.runtimeOptions(), rr, ru.hooks(), a)
+	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder}
+	ru.s = runtime.New(r.ctx, r.conversationOptions(folder, phone), rr, ru.hooks(), a)
+	if !phone {
+		// The person's words are their first message, as each Continue's are.
+		m, err := r.deskMessage(folder, task, nil, x)
+		if err == nil {
+			_, err = ru.s.Steer(m)
+		}
+		if err != nil {
+			drop()
+			return nil, own(err)
+		}
+	}
 	for _, key := range read {
 		ru.firstTime(key)
 	}
-	r.active[req.Device] = id
+	r.mu.Lock()
+	if r.closed {
+		r.mu.Unlock()
+		drop()
+		return nil, ErrClosed
+	}
+	if phone {
+		// The phone is the conversation's: a job's row has claimed it for it,
+		// and any other task takes it when it is free.
+		from := ""
+		switch {
+		case req.job != nil:
+			from = req.job.claim
+		case req.Scheduled != nil:
+			from = req.Scheduled.Claim
+		}
+		if _, busy := r.active[req.Device]; busy || !r.takeLocked(req.Device, from, id) {
+			r.mu.Unlock()
+			drop()
+			return nil, ErrBusy
+		}
+		r.active[req.Device] = id
+	}
 	r.holdLocked(ru)
 	r.mu.Unlock()
 	if err := ru.s.Start(); err != nil {
-		r.mu.Lock()
-		if r.active[req.Device] == id && !ru.s.Busy() {
-			delete(r.active, req.Device)
-		}
-		freed := r.releaseLocked(req.Device, id)
-		r.mu.Unlock()
-		if freed {
-			r.pokeJobs()
+		if phone {
+			r.mu.Lock()
+			if r.active[req.Device] == id && !ru.s.Busy() {
+				delete(r.active, req.Device)
+			}
+			freed := r.releaseLocked(req.Device, id)
+			r.mu.Unlock()
+			if freed {
+				r.pokeJobs()
+			}
 		}
 		return nil, own(err)
 	}
 	r.notify()
 	return ru, nil
+}
+
+// workspace is the folder of the conversation or batch task id; "" when the
+// Runner keeps none.
+func (r *Runner) workspace(id string) string {
+	if r.opt.WorkspacesDir == "" {
+		return ""
+	}
+	return filepath.Join(r.opt.WorkspacesDir, id)
+}
+
+// conversationOptions are a conversation's runtime options: its folder as
+// the extensions' cwd, and, without a phone, its own message and summaries.
+func (r *Runner) conversationOptions(folder string, phone bool) runtime.Options {
+	o := r.runtimeOptions()
+	o.Cwd = folder
+	if !phone {
+		o.Compose, o.Compaction = deskCompose, deskSummary
+	}
+	return o
 }
 
 // Conversation returns a conversation the Runner holds: one that runs, or
@@ -242,7 +295,7 @@ func (r *Runner) Peek(id string) (Status, bool) {
 
 // briefStatus is what Peek returns of a conversation's Brief.
 func briefStatus(b brief) Status {
-	s := Status{ID: b.ID, Desk: b.Desk, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
+	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
 		Job: b.Job, Row: b.Row}
 	if b.Ended {
 		s.Ended, s.End, s.Summary, s.Met = b.Last, runtime.End(b.End), b.Summary, b.Met
@@ -363,14 +416,14 @@ func (r *Runner) queue(id, text string, quotes []string, x Extra, add func(*conv
 }
 
 // messageFor is a message of the person's to ru (nil when the Runner does
-// not hold it), with what goes with it: a desk's keeps its files in its
-// folder and says what it is about.
+// not hold it), with what goes with it: one without a phone keeps its files
+// in its folder and says what it is about.
 func (r *Runner) messageFor(ru *run, text string, quotes []string, x Extra) (runtime.Message, error) {
 	switch {
 	case ru == nil:
 		_, err := x.Check()
 		return runtime.Message{}, err
-	case ru.desk():
+	case !ru.hasPhone():
 		return r.deskMessage(ru.folder, text, quotes, x)
 	}
 	return x.message(text, quotes)
@@ -438,11 +491,7 @@ func (r *Runner) Continue(id, text string, quotes []string, x Extra) error {
 // under r.mu, so that nothing else starts on it, and nothing lets go of ru
 // or deletes it, until the stretch started or could not.
 func (r *Runner) continueRun(ru *run, m runtime.Message) error {
-	if ru.desk() {
-		return r.continueDesk(ru, m)
-	}
 	r.mu.Lock()
-	other, busy := r.active[ru.req.Device]
 	switch {
 	case r.closed:
 		r.mu.Unlock()
@@ -450,15 +499,20 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	case r.runs[ru.id] != ru:
 		r.mu.Unlock()
 		return ErrNotFound
-	case busy && other != ru.id:
-		r.mu.Unlock()
-		return ErrBusy
-	case !busy && !r.takeLocked(ru.req.Device, "", ru.id):
-		// A job's row is starting on it.
-		r.mu.Unlock()
-		return ErrBusy
 	}
-	r.active[ru.req.Device] = ru.id
+	if ru.hasPhone() {
+		other, busy := r.active[ru.req.Device]
+		switch {
+		case busy && other != ru.id:
+			r.mu.Unlock()
+			return ErrBusy
+		case !busy && !r.takeLocked(ru.req.Device, "", ru.id):
+			// A job's row is starting on it.
+			r.mu.Unlock()
+			return ErrBusy
+		}
+		r.active[ru.req.Device] = ru.id
+	}
 	ru.used = time.Now()
 	ru.claims++
 	r.mu.Unlock()
@@ -466,7 +520,7 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	r.mu.Lock()
 	ru.claims--
 	freed := false
-	if err != nil && r.active[ru.req.Device] == ru.id && !ru.s.Busy() {
+	if err != nil && ru.hasPhone() && r.active[ru.req.Device] == ru.id && !ru.s.Busy() {
 		delete(r.active, ru.req.Device)
 		freed = r.releaseLocked(ru.req.Device, ru.id)
 	}
@@ -477,13 +531,24 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	return own(err)
 }
 
-// Delete deletes a conversation that does not run, with its transcript,
-// and a desk's folder: ErrBusy while it runs. A conversation that is not there is not an error.
+// Stop ends a conversation that runs at once, cancelling a model request
+// in flight. Stop a phone's gateway task first (gateway.API.Stop): a task
+// whose MCP session just goes away counts as done in Activity.
+func (r *Runner) Stop(id string) {
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru != nil {
+		ru.stop()
+	}
+}
+
+// Delete deletes a conversation that does not run (removeConversation):
+// ErrBusy while it runs. A conversation that is not there is not an error.
 func (r *Runner) Delete(id string) error {
 	r.mu.Lock()
-	path, desk := "", false
+	path := ""
 	if ru := r.runs[id]; ru != nil {
-		desk = ru.desk()
 		if ru.busy() {
 			r.mu.Unlock()
 			return ErrBusy
@@ -496,21 +561,30 @@ func (r *Runner) Delete(id string) error {
 		}
 	}
 	if b, ok := r.index.get(id); ok {
-		path, desk = b.Path, desk || b.Desk
+		path = b.Path
 		r.index.remove(id)
 	}
 	r.mu.Unlock()
+	if err := r.removeConversation(id, path); err != nil {
+		return err
+	}
+	r.notify()
+	return nil
+}
+
+// removeConversation lets go of conversation id and deletes its transcript
+// at path, with its pictures, and its own folder; a row's folder is its
+// job's, which goes with the job (removeJob).
+func (r *Runner) removeConversation(id, path string) error {
+	r.index.remove(id)
 	if path != "" {
 		if err := session.Remove(path); err != nil {
 			return err
 		}
 	}
-	if desk && r.opt.DeskDir != "" {
-		if err := os.RemoveAll(r.deskFolder(id)); err != nil {
-			return err
-		}
+	if dir := r.workspace(id); dir != "" {
+		return os.RemoveAll(dir)
 	}
-	r.notify()
 	return nil
 }
 

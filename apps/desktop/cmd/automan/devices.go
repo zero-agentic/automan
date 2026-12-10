@@ -26,7 +26,8 @@ const devicesUsage = `Usage: automanctl devices [--json] [--fake]
 Lists the phones, from the running gateway or from the phones themselves
 when none runs.
   --json   print them as JSON
-  --fake   list the fake phones instead, when no gateway runs
+  --fake   use the fake home: its gateway's phones, or the fake phones
+           when none runs
 `
 
 // devicesUsageError ends `automan devices` with the exit status of a usage
@@ -41,7 +42,7 @@ func devicesUsageError(fs *flag.FlagSet, word string) error {
 // providers when none runs.
 func runDevices(args []string) error {
 	fs := flag.NewFlagSet("automan devices", flag.ContinueOnError)
-	fake := fs.Bool("fake", false, "list the fake phones when no gateway runs")
+	fake := fs.Bool("fake", false, "use the fake home: its gateway's phones, or the fake phones when none runs")
 	asJSON := fs.Bool("json", false, "print JSON")
 	fs.Usage = func() { fmt.Fprint(fs.Output(), devicesUsage) }
 	if err := fs.Parse(args); err != nil {
@@ -59,13 +60,13 @@ func runDevices(args []string) error {
 	if fs.NArg() > 0 {
 		return devicesUsageError(fs, fs.Arg(0))
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(*fake)
 	if err != nil {
 		return err
 	}
 	var devs []gateway.DeviceView
 	source := "gateway"
-	if ctl, err := api.DialControl(dirs); err == nil {
+	if ctl, err := api.DialControl(h.Socket()); err == nil {
 		defer ctl.Close()
 		if err := ctl.Call("devices", nil, &devs); err != nil {
 			return err
@@ -80,7 +81,7 @@ func runDevices(args []string) error {
 			// says what a missing tool means itself, below, on the same
 			// stream. The iOS provider's hint at start-up would otherwise
 			// come twice, once timestamped and once as "ios: …".
-			providers = realProviders(slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
+			providers = realProviders(h, slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})))
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
@@ -168,7 +169,15 @@ func statusColumn(d gateway.DeviceView) string {
 
 // runNeeds lists what waits for the person. A development aid.
 func runNeeds(args []string) error {
-	ctl, err := control()
+	fs := flag.NewFlagSet("automan needs", flag.ContinueOnError)
+	fake := fs.Bool("fake", false, "use the fake home's gateway")
+	if err := fs.Parse(args); err != nil {
+		return flagError(err)
+	}
+	if err := wordsUsageError(fs); err != nil {
+		return err
+	}
+	ctl, err := control(*fake)
 	if err != nil {
 		return err
 	}
@@ -206,8 +215,14 @@ var decideDecisions = map[string]gateway.Decision{
 // runDecide answers a need. The gateway accepts it only when it runs fake
 // phones; real approvals happen in the app.
 func runDecide(args []string) error {
+	fs := flag.NewFlagSet("automan decide", flag.ContinueOnError)
+	fake := fs.Bool("fake", false, "use the fake home's gateway")
+	if err := fs.Parse(args); err != nil {
+		return flagError(err)
+	}
+	args = fs.Args()
 	if len(args) < 2 {
-		return &exitError{code: 2, err: errors.New("needs a request and a decision: automan decide <need-id> allow|allow_task|allow_always|deny|take_over [note]")}
+		return &exitError{code: 2, err: errors.New("needs a request and a decision: automan decide [--fake] <need-id> allow|allow_task|allow_always|deny|take_over [note]")}
 	}
 	// The word is checked before the gateway is looked for: as it was, a
 	// typo read as "no gateway running", and with a gateway as its "unknown
@@ -217,7 +232,7 @@ func runDecide(args []string) error {
 	if !ok {
 		return &exitError{code: 2, err: fmt.Errorf("%q is not a decision: use allow, allow_task, allow_always, deny or take_over", args[1])}
 	}
-	ctl, err := control()
+	ctl, err := control(*fake)
 	if err != nil {
 		return err
 	}
@@ -225,12 +240,12 @@ func runDecide(args []string) error {
 	return ctl.Call("decide", api.DecideParams{Need: args[0], Decision: d, Note: strings.Join(args[2:], " ")}, nil)
 }
 
-func control() (*api.Control, error) {
-	dirs, err := api.DefaultDirs()
+func control(fake bool) (*api.Control, error) {
+	h, err := resolveHome(fake)
 	if err != nil {
 		return nil, err
 	}
-	ctl, err := api.DialControl(dirs)
+	ctl, err := api.DialControl(h.Socket())
 	if err != nil {
 		return nil, fmt.Errorf("no gateway running (%w)", err)
 	}

@@ -24,7 +24,8 @@ func deskHarness(t *testing.T, more ...func(*Options)) *harness {
 	t.Helper()
 	data := t.TempDir()
 	return newHarnessWith(t, func(o *Options) {
-		o.DeskDir = filepath.Join(data, "desk")
+		o.WorkspacesDir = filepath.Join(data, "workspaces")
+		o.Extensions = Capabilities()
 		o.TranscriptDir = filepath.Join(data, "transcripts")
 		o.OwnDirs = []string{data}
 		for _, f := range more {
@@ -78,7 +79,7 @@ func TestDeskConversation(t *testing.T) {
 	h.api.turns = []turn{writes("Hello. What shall we do?"), writes("Done that.")}
 	id := h.startDesk(t, "Hi there", "")
 	st := h.ended(t, id)
-	if st.End != runtime.Done || st.Summary != "Hello. What shall we do?" || !st.Desk || st.Device != "" || st.TaskID != "" || !st.Continuable {
+	if st.End != runtime.Done || st.Summary != "Hello. What shall we do?" || st.HasPhone() || st.Device != "" || st.TaskID != "" || !st.Continuable {
 		t.Fatalf("status: %+v", st)
 	}
 	reqs := h.api.requests()
@@ -93,7 +94,7 @@ func TestDeskConversation(t *testing.T) {
 	if list := h.r.Desks(); len(list) != 1 || list[0].ID != id {
 		t.Errorf("desks: %+v", list)
 	}
-	folder := h.r.deskFolder(id)
+	folder := h.r.workspace(id)
 	if fi, err := os.Stat(folder); err != nil || !fi.IsDir() {
 		t.Fatalf("its folder: %v", err)
 	}
@@ -108,7 +109,7 @@ func TestDeskConversation(t *testing.T) {
 	h.r.Close()
 	r := New(h.r.opt)
 	t.Cleanup(r.Close)
-	if list := r.Desks(); len(list) != 1 || list[0].ID != id || !list[0].Desk {
+	if list := r.Desks(); len(list) != 1 || list[0].ID != id || list[0].HasPhone() {
 		t.Fatalf("desks after a restart: %+v", list)
 	}
 	r.Open(id)
@@ -138,6 +139,29 @@ func TestDeskConversation(t *testing.T) {
 	}
 }
 
+// A conversation read back keeps the folder its file's header names, also
+// when the Runner's folder of folders moved.
+func TestResumedConversationKeepsItsFolder(t *testing.T) {
+	h := deskHarness(t)
+	h.api.turns = []turn{writes("Hello.")}
+	id := h.startDesk(t, "Hi", "")
+	h.ended(t, id)
+	folder := h.r.workspace(id)
+	h.r.Close()
+	o := h.r.opt
+	o.WorkspacesDir = t.TempDir()
+	r := New(o)
+	t.Cleanup(r.Close)
+	r.Open(id)
+	eventually(t, "it opens", func() bool { _, ok := r.Conversation(id); return ok })
+	r.mu.Lock()
+	got := r.runs[id].folder
+	r.mu.Unlock()
+	if got != folder {
+		t.Errorf("folder %q, want %q", got, folder)
+	}
+}
+
 // TestRecordedDesk records the desk's system prompt and every tool it is
 // offered.
 func TestRecordedDesk(t *testing.T) {
@@ -147,7 +171,7 @@ func TestRecordedDesk(t *testing.T) {
 	id := h.startDesk(t, "Hi", "")
 	h.ended(t, id)
 	reqs := h.api.requests()
-	raw := strings.ReplaceAll(reqs[0].raw, filepath.ToSlash(h.r.deskFolder(id)), "<folder>")
+	raw := strings.ReplaceAll(reqs[0].raw, filepath.ToSlash(h.r.workspace(id)), "<folder>")
 	golden.Compare(t, "testdata/operator/desk.txt", describeDesk(t, raw))
 }
 
@@ -201,7 +225,7 @@ func TestDeskPermissions(t *testing.T) {
 		if !slices.ContainsFunc(st.Log, func(s Step) bool { return s.Tool == "write" && s.Intent == target && s.Status == "done" }) {
 			t.Errorf("the log: %+v", st.Log)
 		}
-		if b, err := os.ReadFile(filepath.Join(h.r.deskFolder(id), "out", "a.txt")); err != nil || string(b) != "hello\n" {
+		if b, err := os.ReadFile(filepath.Join(h.r.workspace(id), "out", "a.txt")); err != nil || string(b) != "hello\n" {
 			t.Errorf("the file in its folder: %q %v", b, err)
 		}
 		if len(h.g.Needs()) != 0 {
@@ -273,7 +297,7 @@ func TestDeskProtectedPaths(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h.r.opt.OwnDirs[0], "rules.yaml")); !os.IsNotExist(err) {
 		t.Error("wrote into Automan's folder")
 	}
-	if _, err := os.Stat(filepath.Join(h.r.deskFolder(id), "out", "ok.txt")); err != nil {
+	if _, err := os.Stat(filepath.Join(h.r.workspace(id), "out", "ok.txt")); err != nil {
 		t.Error(err)
 	}
 	reqs := h.api.requests()
@@ -303,7 +327,7 @@ func TestDeskContext(t *testing.T) {
 	if len(st.Log) == 0 || !slices.Equal(st.Log[0].Files, []string{"leads.csv", "leads (2).csv", "pasted-1.txt"}) || st.Log[0].Phones != 1 {
 		t.Errorf("the message's step: %+v", st.Log)
 	}
-	folder := h.r.deskFolder(id)
+	folder := h.r.workspace(id)
 	for _, f := range []string{"leads.csv", "leads (2).csv", "pasted-1.txt"} {
 		if _, err := os.Stat(filepath.Join(folder, "files", f)); err != nil {
 			t.Error(err)

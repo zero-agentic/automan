@@ -2,6 +2,17 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Send task's Planner is gone. To split work over phones, ask Automan in All phones: it starts tasks and proposes batch tasks.
+- An agent definition no longer has a kind: one that names the phone extension works on a phone, and one without it works in All phones' box, which offers it beside Automan's own. A definition file with `kind:` is refused.
+- Every conversation and batch task has a folder of its own, deleted with it.
+- Automan keeps everything in one folder, `~/.automan`, on macOS, Windows and Linux.
+- Your old data stays where it was and is not moved: add your phones, their PINs and your model keys again, and restart the agents that use Automan. A notice in the sidebar says where the old data is.
+- PINs and model keys are files in `~/.automan`. Unlocking asks for no Touch ID, Windows Hello or password. Programs and agents on this computer can read these files.
+- Model keys are kept in `auth.json` in pi's format; a key may be `!command` (its output) or hold `$VAR`.
+- `--fake` keeps a home of its own, `~/.automan/fake`.
+
 ## 0.0.6 (2026-12-10)
 
 - The phone page is calmer: what the agent is doing sits in a small chip in the header instead of a card over the phone. Take over shows only while the agent works; when it asks you to do something, there is only Done, and touching the screen takes over by itself.

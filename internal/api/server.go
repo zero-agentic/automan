@@ -69,24 +69,21 @@ type Listener struct {
 	once    sync.Once
 }
 
-// Listen takes the per-user lock and listens on the socket.
-func Listen(d Dirs) (*Listener, error) {
-	if err := d.Ensure(); err != nil {
-		return nil, err
-	}
-	lk, err := lock(d.LockFile())
+// Listen takes the home's lock and listens on its socket, in folders that
+// exist.
+func Listen(socket, lockFile string) (*Listener, error) {
+	lk, err := lock(lockFile)
 	if err != nil {
 		return nil, err
 	}
-	// The lock is in the data folder, so holding it does not make a socket
-	// here stale: a gateway on other data may answer on it. Leave that one
-	// alone.
-	if c, err := dialSocket(d, time.Second); err == nil {
+	// A socket that answers belongs to a gateway that holds no lock here
+	// (Windows has no flock): leave it alone.
+	if c, err := dialSocket(socket, time.Second); err == nil {
 		c.Close()
 		lk.Close()
 		return nil, &RunningError{}
 	}
-	ln, cleanup, err := listenSocket(d)
+	ln, cleanup, err := listenSocket(socket)
 	if err != nil {
 		lk.Close()
 		return nil, err

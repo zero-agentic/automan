@@ -77,7 +77,7 @@ Each feature is tagged with the milestone that first ships it (see Roadmap). A b
 | Devices | Setup checks with fixes: Developer Mode, USB debugging, vendor notes (Xiaomi, Huawei) | M1 |
 | Devices | Device card: connection, battery, lock state, foreground app, controlling agent | M1 |
 | Devices | Wake the phone before an agent's step; never keep it awake (owner: burn-in and heat) | M1 |
-| Devices | Unlock from the computer: the PIN is saved in the OS keychain and entered after Touch ID or Windows Hello (in Full access, without asking); agents never see it | M1 |
+| Devices | Unlock from the computer: the PIN is saved in a file in `~/.automan`, which programs and agents on this computer can read, and Automan enters it without asking | M1 |
 | Devices | iPhone pairing over USB, then over Wi-Fi with a PIN where possible | M3 |
 | Devices | iOS setup checks: Developer Mode, trust, developer disk image, tunnel prerequisites | M3 |
 | Devices | Remote gateway on a home Mac mini or NAS, over Tailscale or a relay | M4 |
@@ -136,7 +136,7 @@ The window has the same three parts whatever the number of phones: a sidebar lis
 | --- | --- |
 | Phone | Watch and steer the selected phone's task |
 | All phones | See several phones at once |
-| Phone, locked | Unlock from the computer with Touch ID, or on the phone |
+| Phone, locked | Unlock from the computer, or on the phone |
 | Phone, you're in control | Pass control back and forth |
 | Approval panel | The same request card, floating when the window is not in front, plus the screenshot, since the mirror is out of view: the whole screen with the target marked, beside the part around the target large enough to read, and larger on a click |
 | Menu bar flyout | The same sections as the right panel, plus Stop all |
@@ -379,7 +379,7 @@ always_allow:
 - `phone_files` reaches only the phone's `Automan/` folder. Writing to the phone is Ask, and Read only turns it off.
 - `phone_app` installs only from the phone's folder on the computer, and installing, uninstalling and clearing data ask in every mode but Full access; Allow for this task covers the same app from the same signer, and for installs Always allow does too, for one agent on one phone (above). Uninstalling and clearing data have no Always allow, and clearing has no Allow for this task. It never touches Automan's own apps, system apps, finance apps, password managers or blocked apps ([notes/apps.md](notes/apps.md)).
 - `phone_logs` reads one app's own lines and crash reports, never another process's, and only of apps in the agent's scope and the task's list; never of blocked, finance, password-manager, system or Automan's own apps. The first read of an app in a task is Ask (rule `App logs`) unless the app is a development build; history keeps the count, not the text.
-- `phone_traffic` (prototype) reads a phone's web requests only when the person turned on Read network traffic for that phone (off by default) and set the phone's proxy to Automan's proxy setup link (a PAC file that falls back to direct connections). The proxy listens only on the address the phone reaches, accepts only that phone and runs only during its tasks; outside them only the PAC file and the certificate are served. Its CA is made per install, lasts a year and is renewed a month before it ends; its key is in the macOS keychain (a file only the user reads on Linux and Windows). Banking, payment, brokerage and password-manager hosts, and the hosts the person blocks, are never decrypted. The first read in a task is Ask (rule `Network traffic`, no Always allow), and the first read of bodies asks again; credentials are redacted; nothing is recorded while the person holds the phone; captures stay in memory, bounded, and are dropped when the task ends. Automan never installs certificates on the phone, and changes an Android phone's proxy only behind a switch the person turns on, restoring it after each task and at every start ([notes/traffic-capture.md](notes/traffic-capture.md)).
+- `phone_traffic` (prototype) reads a phone's web requests only when the person turned on Read network traffic for that phone (off by default) and set the phone's proxy to Automan's proxy setup link (a PAC file that falls back to direct connections). The proxy listens only on the address the phone reaches, accepts only that phone and runs only during its tasks; outside them only the PAC file and the certificate are served. Its CA is made per install, lasts a year and is renewed a month before it ends; its key is a file in `~/.automan` that only the user reads. Banking, payment, brokerage and password-manager hosts, and the hosts the person blocks, are never decrypted. The first read in a task is Ask (rule `Network traffic`, no Always allow), and the first read of bodies asks again; credentials are redacted; nothing is recorded while the person holds the phone; captures stay in memory, bounded, and are dropped when the task ends. Automan never installs certificates on the phone, and changes an Android phone's proxy only behind a switch the person turns on, restoring it after each task and at every start ([notes/traffic-capture.md](notes/traffic-capture.md)).
 - An agent's first connection needs approval and a scope.
 
 ### Threat model
@@ -388,7 +388,7 @@ always_allow:
 | --- | --- |
 | Prompt injection through screen text, notifications or messages | Screen text is labeled untrusted; commits need approval; blocked apps stay invisible |
 | A compromised agent forging consent | Consent happens only in the client UI, never as a tool argument; agent tokens reach tool methods only |
-| An agent with shell access as the same user, calling adb or the gateway socket | Approval and policy methods accept only the in-process UI, or a client that proves user presence (Touch ID, Windows Hello). Against adb, run the agent in its own sandbox without access to adb or Automan's socket, or attach the phones to another machine and use the remote API |
+| An agent with shell access as the same user, calling adb or the gateway socket | Approval and policy methods accept only the in-process UI. Against adb, run the agent in its own sandbox without access to adb or Automan's socket, or attach the phones to another machine and use the remote API |
 | Exfiltration through actions that are not commits (search boxes, autosaved drafts, links) | The per-task app allow-list; typing outside it is Ask |
 | A reused approval or a changed screen | Single-use ids bound to the arguments; re-check before acting; `stale` |
 | Another local process or a web page calling the gateway | User-only Unix socket or named pipe; Streamable HTTP only on 127.0.0.1, with the `Origin` check the MCP spec requires; an agent token only the user can read |
@@ -411,7 +411,7 @@ Automan is one Go program that runs in three modes, with exactly one gateway per
 
 (Diagram: see the design doc at https://claude.ai/artifact/1tETTimeUQMqvjvQf5ALsn)
 
-A lock in the data folder keeps a second gateway from starting. Nothing under `internal/` imports MyGo, so the gateway runs without any UI.
+A lock in `~/.automan/run` keeps a second gateway from starting. Nothing under `internal/` imports MyGo, so the gateway runs without any UI.
 
 ### Action pipeline
 
@@ -439,7 +439,7 @@ The driver's accessibility tree is normalized into the screen format, refs are a
 
 - **Local:** a user-only Unix socket (a named pipe on Windows) carries JSON-RPC for control and a binary stream for video and events.
 - **Remote:** the same protocol over WebSocket, behind Tailscale or mutual TLS.
-- **MCP:** stdio through the shim, or Streamable HTTP on 127.0.0.1, each with the agent token. Agent tokens reach tool methods only; approval, policy and lease methods accept the in-process UI or a client that proves user presence.
+- **MCP:** stdio through the shim, or Streamable HTTP on 127.0.0.1, each with the agent token. Agent tokens reach tool methods only; approval, policy and lease methods accept only the in-process UI.
 
 ## Device drivers
 
@@ -480,7 +480,7 @@ A phone that locks mid-task stops the agent, so Automan avoids the lock where it
 | Work on a virtual display | Android 13+ | Yes | scrcpy creates its displays with the always-unlocked flag ([source](https://github.com/Genymobile/scrcpy/blob/master/server/src/main/java/com/genymobile/scrcpy/video/NewDisplayCapture.java)), so apps there should keep running while the phone itself stays locked. Step 0 verifies it; if it holds, background mode moves to M1 |
 | Stay awake while plugged in, screen off | Android | Yes | Not used: phones keep their own timeout and lock (owner decision). Automan wakes a phone before a step (`driver.Waker`), and on Android 13 and later works on a background display by default (`driver.BackgroundDefaulter`) |
 | iPhone Mirroring backend | iOS 18+ with macOS 15+ | Yes | Apple keeps the iPhone locked during mirroring, and the person authenticates on the Mac ([Apple](https://support.apple.com/120421)) |
-| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in the OS keychain and entered by the gateway after Touch ID or Windows Hello. Agents never see it, and only the person can allow an unlock: they confirm each unlock, or confirm once to open an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked, except for the phone's first unlock after it restarts, which the window leaves to the person. Choosing Full access for a chat or agent allows the same for its tasks, scheduled runs included, with the PIN read from the keychain for each unlock without Touch ID or Windows Hello, while Unlock from this computer is on. Every unlock is logged |
+| Unlock from the computer | Android; iOS if step 0 shows touches reach the passcode screen | Yes | The PIN is saved in a file in `~/.automan`, which programs and agents on this computer can read, and the gateway enters it without asking. Only the person can allow an unlock: they click Unlock each time, or turn on an unlock window for one phone of up to 24 hours (Unlock without asking), during which the gateway enters the PIN whenever an agent's step finds the phone locked, except for the phone's first unlock after it restarts, which the window leaves to the person. Choosing Full access for a chat or agent allows the same for its tasks, scheduled runs included, with the PIN read for each unlock, while Unlock from this computer is on. Every unlock is logged |
 | Extend Unlock with the computer as a trusted Bluetooth device | Android | After one unlock | Keeps the phone unlocked for up to 4 hours at a time ([Google](https://support.google.com/android/answer/9075927)) |
 | No lock screen | Any | Yes | Only for a spare phone used just for automation |
 
@@ -527,7 +527,7 @@ Device grids use lower-resolution streams.
 
 ## Data and storage
 
-Everything lives in one SQLite database and a media folder in the user data directory; nothing leaves the machine unless the person exports it or turns on remote access. Policy rules live only in the rules file.
+Everything lives in one SQLite database and a media folder in `~/.automan/history`; nothing leaves the machine unless the person exports it or turns on remote access. Policy rules live only in the rules file.
 
 | Table | Holds |
 | --- | --- |
@@ -563,7 +563,7 @@ Automan is Go end to end, with Kotlin only inside the Android companion; every d
 | Video decode | FFmpeg libavcodec, pinned, through purego | LGPL-2.1, loaded at run time | Hardware decoding on all three platforms |
 | OCR | Vision, Windows.Media.Ocr, PaddleOCR on ONNX Runtime | OS, Apache-2.0, MIT | Local and free |
 | Storage | SQLite through modernc.org/sqlite | Public domain, BSD-3-Clause | Pure Go, so the headless gateway needs no UI framework |
-| Keychain | The OS keychain through a cgo-free library, to be chosen | To check | Credentials and the history key |
+| Keychain | The OS keychain through a cgo-free library, to be chosen | To check | The history key |
 
 Automan itself is proposed as Apache-2.0 for its patent grant. No code is copied from AGPL projects (Poki, and the Sonic device-farm platform) or FSL ones (mobilecli).
 

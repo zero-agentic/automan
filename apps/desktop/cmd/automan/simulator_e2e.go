@@ -17,6 +17,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/home"
 	"howett.net/plist"
 )
 
@@ -56,9 +57,9 @@ func init() {
 		mjpeg: os.Getenv("AUTOMAN_MJPEG_URL"),
 		udid:  os.Getenv("AUTOMAN_SIM_UDID"),
 	}
-	factory := func(*slog.Logger) (driver.Provider, error) { return p, nil }
+	factory := func(home.Home, *slog.Logger) (driver.Provider, error) { return p, nil }
 	if os.Getenv("AUTOMAN_WDA_ONLY") != "" {
-		providerFactories = []func(*slog.Logger) (driver.Provider, error){factory}
+		providerFactories = []func(home.Home, *slog.Logger) (driver.Provider, error){factory}
 		return
 	}
 	providerFactories = append(providerFactories, factory)

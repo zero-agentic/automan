@@ -42,7 +42,7 @@ func TestTelemetryInTheApp(t *testing.T) {
 	}
 	home := automanHome(t)
 	backend := newFakeBackend(t)
-	data := filepath.Join(home, "data")
+	data := filepath.Join(home, "fake")
 	urls := filepath.Join(home, "opened.txt")
 
 	// The first run: no note, feedback to GitHub, then a crash.
@@ -90,7 +90,7 @@ func TestTelemetryInTheApp(t *testing.T) {
 	}
 
 	// A clean quit leaves no crash file, and the next run sends nothing.
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 	if left, _ := filepath.Glob(filepath.Join(data, "crashes", "*")); len(left) != 0 {
 		t.Fatalf("left after a clean quit: %v", left)
@@ -98,7 +98,7 @@ func TestTelemetryInTheApp(t *testing.T) {
 	app = startApp(t, bin, home, backend.URL, urls)
 	win = app.window(t)
 	app.waitText(t, win, "Pixel 9 (fake)")
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 	if n := backend.count(telemetry.PathCrash); n != 1 {
 		t.Fatalf("%d crash reports, want 1", n)

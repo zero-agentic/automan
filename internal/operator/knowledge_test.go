@@ -1302,7 +1302,7 @@ func TestGuideAfterFailedRequest(t *testing.T) {
 			if tc.end == hrt.Stopped {
 				<-asked
 				h.g.Stop("pixel")
-				h.r.Stop("pixel")
+				stopPhone(h.r, "pixel")
 			}
 			if st := h.wait(t); st.End != tc.end || !st.Continuable {
 				t.Fatalf("status: %+v", st)

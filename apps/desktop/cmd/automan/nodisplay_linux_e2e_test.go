@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // TestAppWithoutDisplay starts `automan mcp` where DISPLAY names a display
@@ -40,12 +41,12 @@ func TestAppWithoutDisplay(t *testing.T) {
 	t.Setenv("DISPLAY", ":987")
 	t.Setenv("WAYLAND_DISPLAY", "")
 	t.Setenv("GDK_BACKEND", "x11") // GTK finds a Wayland desktop without the variable
-	dirs, err := api.DefaultDirs()
+	dirs, err := home.Resolve()
 	if err != nil {
 		t.Fatal(err)
 	}
 	kind := func() string {
-		ctl, err := api.DialControl(dirs)
+		ctl, err := api.DialControl(dirs.Socket())
 		if err != nil {
 			return ""
 		}
@@ -57,14 +58,14 @@ func TestAppWithoutDisplay(t *testing.T) {
 		return v.Kind
 	}
 	t.Cleanup(func() {
-		ctl, err := api.DialControl(dirs)
+		ctl, err := api.DialControl(dirs.Socket())
 		if err != nil {
 			return
 		}
 		ctl.Call("quit", nil, nil)
 		ctl.Close()
 		for end := time.Now().Add(10 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-			c, err := api.Dial(dirs)
+			c, err := api.Dial(dirs.Socket())
 			if err != nil {
 				return // gone, before its folder goes
 			}

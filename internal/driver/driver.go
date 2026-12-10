@@ -652,10 +652,10 @@ type Waker interface {
 }
 
 // Unlocker enters the phone's PIN or passcode on its lock screen. Only the
-// person can allow it, from the client after Touch ID or the system's
-// equivalent: for one unlock, or for the agents' steps that find the phone
-// locked during an unlock window they confirmed once (gateway's
-// unlockwindow.go). Agents never reach it and never see the PIN. It wakes the
+// gateway calls it, with the PIN the person saved: when they unlock the
+// phone from the client, and for the agents' steps that find the phone
+// locked during an unlock window they opened or in Full access (gateway's
+// unlockwindow.go). Agents never call it. It wakes the
 // screen, brings up the PIN pad, enters pin and confirms, then returns nil
 // once the lock screen is gone, ErrLocked when it is still there after the
 // PIN was entered (a wrong PIN: one attempt used), or ErrPINNotEntered when

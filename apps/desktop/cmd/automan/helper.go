@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
 )
@@ -54,7 +52,7 @@ func runHelper(args []string) error {
 	if fs.NArg() > 1 {
 		return helperUsageError()
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(false)
 	if err != nil {
 		return err
 	}
@@ -63,8 +61,8 @@ func runHelper(args []string) error {
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Minute)
 	defer cancel()
 	err = ios.InstallHelper(ctx, ios.HelperInstall{
-		Dir:          filepath.Join(dirs.Data, "WebDriverAgent"),
-		DiskImageDir: filepath.Join(dirs.Data, "DeveloperDiskImages"),
+		Dir:          h.WebDriverAgent(),
+		DiskImageDir: h.DeveloperDiskImages(),
 		Phone:        fs.Arg(0),
 		Team:         *team,
 		BundleID:     *bundleID,

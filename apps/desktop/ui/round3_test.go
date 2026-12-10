@@ -28,12 +28,12 @@ import (
 // with it, and removes it in Settings › Phones. The PIN never shows.
 func TestSavePINThenUnlock(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Locked)
-	store := ta.opt.Secrets.(*secret.Memory)
+	store := ta.opt.PINs.(*secret.Memory)
 	ta.waitFor(t, "the unlock card", func() bool {
-		return len(ta.needs) == 1 && ta.needs[0].Kind == gateway.NeedUnlock && ta.pin.ready
+		return len(ta.needs) == 1 && ta.needs[0].Kind == gateway.NeedUnlock && ta.pinsKnown()
 	})
 	tt := mg.NewTester(ta.view, 1280, 820)
-	label, _ := unlockWords()
+	label := locales.UnlockButton()
 	if hasText(tt, label) {
 		t.Fatalf("an unlock button shows with no PIN saved: %q", tt.Texts())
 	}
@@ -52,8 +52,8 @@ func TestSavePINThenUnlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the PIN to be saved", func() bool { return ta.pin.saved["pixel-9"] })
-	if pin, err := store.Reveal(context.Background(), secret.PINAccount("pixel-9"), "test"); err != nil || pin != "2468" {
-		t.Fatalf("the keychain has %q, %v", pin, err)
+	if pin, err := store.Get(context.Background(), "pixel-9"); err != nil || pin != "2468" {
+		t.Fatalf("the store has %q, %v", pin, err)
 	}
 	if ta.pin.value != "" {
 		t.Errorf("the client still holds the PIN it saved")
@@ -78,8 +78,8 @@ func TestSavePINThenUnlock(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the PIN to be removed", func() bool { return !ta.pin.saved["pixel-9"] })
-	if store.Has(secret.PINAccount("pixel-9")) {
-		t.Error("the keychain still has the PIN")
+	if store.Has("pixel-9") {
+		t.Error("the store still has the PIN")
 	}
 }
 
@@ -87,7 +87,7 @@ func TestSavePINThenUnlock(t *testing.T) {
 // typed so it can be fixed.
 func TestShortPINIsKept(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Locked)
-	ta.waitFor(t, "the keychain", func() bool { return ta.pin.ready && len(ta.needs) == 1 })
+	ta.waitFor(t, "the PINs", func() bool { return len(ta.needs) == 1 && ta.pinsKnown() })
 	tt := mg.NewTester(ta.view, 1280, 820)
 	if err := tt.Click("Save the PIN for Pixel 9"); err != nil {
 		t.Fatal(err)
@@ -99,42 +99,8 @@ func TestShortPINIsKept(t *testing.T) {
 	if !hasText(tt, "at least 4 characters") || ta.pin.value != "12" {
 		t.Errorf("a short PIN: %q, value %q", tt.Texts(), ta.pin.value)
 	}
-	if ta.opt.Secrets.Has(secret.PINAccount("pixel-9")) {
+	if ta.opt.PINs.Has("pixel-9") {
 		t.Error("a short PIN was saved")
-	}
-}
-
-// unsupportedStore is a system without a keychain Automan can use.
-type unsupportedStore struct{}
-
-func (unsupportedStore) Supported() bool           { return false }
-func (unsupportedStore) Has(string) bool           { return false }
-func (unsupportedStore) Save(string, string) error { return secret.ErrUnsupported }
-func (unsupportedStore) Delete(string) error       { return secret.ErrUnsupported }
-func (unsupportedStore) Reveal(context.Context, string, string) (string, error) {
-	return "", secret.ErrUnsupported
-}
-
-// TestUnlockNotAvailable says so where the system has no keychain, on the
-// card and in Settings.
-func TestUnlockNotAvailable(t *testing.T) {
-	ta := newTestApp(t, fakeapi.Locked)
-	ta.opt.Secrets = unsupportedStore{}
-	ta.waitFor(t, "the keychain probe", func() bool { return ta.pin.ready && len(ta.needs) == 1 })
-	if ta.pin.supported {
-		t.Fatal("an unsupported store counts as a keychain")
-	}
-	tt := mg.NewTester(ta.view, 1280, 820)
-	if !hasText(tt, notAvailableHere+" Unlock it on the phone.") {
-		t.Errorf("the card: %q", tt.Texts())
-	}
-	if label, _ := unlockWords(); hasText(tt, label) || hasText(tt, "Save PIN…") {
-		t.Errorf("the card offers to unlock from here: %q", tt.Texts())
-	}
-	ta.page, ta.set.sec = pageSettings, secSafety
-	tt.Frame()
-	if !hasText(tt, notAvailableHere) {
-		t.Errorf("Settings › Safety: %q", tt.Texts())
 	}
 }
 
@@ -144,13 +110,9 @@ func TestUnlockErrors(t *testing.T) {
 		want string
 	}{
 		{nil, ""},
-		{secret.ErrCancelled, ""},
 		{errors.Join(errors.New("entered"), driver.ErrLocked), "The saved PIN didn't unlock Mi 10 Pro."},
 		{errors.Join(errors.New("no pad"), driver.ErrPINNotEntered), "Automan couldn't get to Mi 10 Pro's passcode screen, so it entered nothing."},
 		{secret.ErrNotFound, "No PIN is saved for Mi 10 Pro."},
-		{fmt.Errorf("wrapped: %w", secret.ErrMicrosoftAccount), "To unlock Mi 10 Pro, type your Microsoft account password"},
-		{fmt.Errorf("refused: %w", secret.ErrAccountRestricted), "Windows wouldn't check your password, so Mi 10 Pro wasn't unlocked."},
-		{secret.ErrUnsupported, notAvailableHere},
 		{gateway.ErrNoUnlock, "Unlocking from this computer isn't available."},
 		{driver.ErrOffline, "Mi 10 Pro is offline."},
 		{errors.New("adb: broken pipe"), "Couldn't unlock Mi 10 Pro: adb: broken pipe"},
@@ -731,7 +693,7 @@ func TestAwakeWhileTasksRun(t *testing.T) {
 // without a saved PIN, Unlock once one is saved, and Not now hides it.
 func TestLockCardOffersPIN(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phones and the keychain probe", func() bool { return ta.pin.ready && len(ta.devices) > 0 })
+	ta.waitFor(t, "the phones and their PINs", func() bool { return len(ta.devices) > 0 && ta.pinsKnown() })
 	d := ta.devices[0]
 	d.Status, d.Features.Unlock = gateway.DeviceLocked, true
 	ta.devices[0], ta.needs, ta.sel, ta.page = d, nil, d.Info.ID, pagePhones
@@ -742,12 +704,12 @@ func TestLockCardOffersPIN(t *testing.T) {
 			t.Errorf("no %q on a locked phone's page: %q", want, tt.Texts())
 		}
 	}
-	if err := ta.opt.Secrets.Save(secret.PINAccount(d.Info.ID), "1234"); err != nil {
+	if err := ta.opt.PINs.Save(d.Info.ID, "1234"); err != nil {
 		t.Fatal(err)
 	}
 	ta.pin.saved[d.Info.ID] = true
 	tt.Frame()
-	if label, _ := unlockWords(); !hasText(tt, label) || hasText(tt, "Save PIN…") {
+	if label := locales.UnlockButton(); !hasText(tt, label) || hasText(tt, "Save PIN…") {
 		t.Errorf("with a saved PIN the card should offer to unlock: %q", tt.Texts())
 	}
 	ta.pin.saved[d.Info.ID] = false
@@ -764,7 +726,7 @@ func TestLockCardOffersPIN(t *testing.T) {
 // a PIN that was never entered may be tried again.
 func TestRefusedPINIsNotRetried(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phones and the keychain probe", func() bool { return ta.pin.ready && len(ta.devices) > 0 })
+	ta.waitFor(t, "the phones and their PINs", func() bool { return len(ta.devices) > 0 && ta.pinsKnown() })
 	d := ta.devices[0]
 	d.Status, d.Features.Unlock = gateway.DeviceLocked, true
 	ta.devices[0], ta.needs, ta.sel, ta.page = d, nil, d.Info.ID, pagePhones
@@ -775,7 +737,7 @@ func TestRefusedPINIsNotRetried(t *testing.T) {
 	ta.pin.wrong[d.Info.ID] = true
 	tt := mg.NewTester(ta.view, 1280, 820)
 	tt.Frame()
-	if label, _ := unlockWords(); hasText(tt, label) {
+	if label := locales.UnlockButton(); hasText(tt, label) {
 		t.Errorf("Unlock offered again after the phone refused the PIN: %q", tt.Texts())
 	}
 	if !hasText(tt, "The saved PIN didn't unlock it, so Automan won't try it again by itself. Unlock it on the phone. If you're sure the PIN is right, click Try again; if it changed, update it in Settings › Phones.") {

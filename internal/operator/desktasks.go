@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/extensions"
@@ -42,6 +43,52 @@ const (
 	entryTaskStarted = "task_started"
 	entryJobProposed = "job_proposed"
 )
+
+// How much a status or a wait answer holds.
+const (
+	maxSummaryBytes = 8 << 10  // of one task's summary
+	maxAnswerBytes  = 64 << 10 // of the whole answer
+)
+
+// waitItem is a task or a batch a wait follows, as one look at it shows.
+type waitItem struct {
+	id      string
+	ended   bool
+	waiting bool
+	head    string
+	// summary is a task's, cut when the answer is written; body is a batch's
+	// rows, written whole.
+	summary, body string
+}
+
+// waitShare is how many bytes of a wait answer one of n items may take.
+func waitShare(n int) int {
+	return min(maxSummaryBytes, max(maxAnswerBytes/max(n, 1)-512, 256))
+}
+
+// summaryTags keep a task's summary inside the <summary> it is wrapped in.
+var summaryTags = tagsOf("summary", "message", "quote", "task", "skill")
+
+// summaryBlock is a task's summary as another agent reads it: a report
+// written after reading a phone's screen, in a tag that nothing in it can
+// end, at most limit bytes long. It is made harmless first and cut after,
+// for making it harmless makes it longer.
+func summaryBlock(id, text string, limit int) string {
+	text = cutBytes(defang(strings.TrimSpace(text), summaryTags), limit)
+	return fmt.Sprintf("<summary task=%q>\n%s\n</summary>", id, text)
+}
+
+// cutBytes shortens s to n bytes at most, ending with … when it cut.
+func cutBytes(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	n -= len("…")
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n] + "…"
+}
 
 // startedRecord is the data of those entries.
 type startedRecord struct {
@@ -305,7 +352,7 @@ func (s *stretch) taskRun(api *extensions.API, args map[string]any) agent.AgentT
 // lookTask is one look at a conversation on a phone.
 func (r *Runner) lookTask(id string) (waitItem, bool) {
 	st, ok := r.Peek(id)
-	if !ok || st.Desk {
+	if !ok || !st.HasPhone() {
 		return waitItem{}, false
 	}
 	_, names := r.phones()
@@ -498,7 +545,7 @@ func (s *stretch) jobPropose(api *extensions.API, args map[string]any) agent.Age
 	if spec.Dist == DistRows && spec.Assign == "" {
 		spec.Assign = AssignQueue
 	}
-	id, err := r.startJob(s.taskConfig(), spec, "", true)
+	id, err := r.startJob(s.taskConfig(), spec, true)
 	if err != nil {
 		return fail("invalid_argument", strings.TrimPrefix(err.Error(), "harness: ")+".")
 	}

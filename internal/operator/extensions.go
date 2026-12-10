@@ -19,56 +19,111 @@ import (
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// The extensions an agent's definition may name (extensions:).
+// The extensions a definition names (extensions:).
 const (
-	extPhone        = "phone"
-	extLimits       = "limits"
-	extGuides       = "guides"
-	extNotes        = "notes"
-	extMemory       = "memory"
-	extSkills       = "skills"
-	extFinish       = "finish"
-	extOrchestrator = "orchestrator"
-	extProtected    = "protectedPaths"
-	extGate         = "permissionGate"
+	extPhone    = "phone"
+	extGuides   = "guides"
+	extNotes    = "notes"
+	extMemory   = "memory"
+	extSkills   = "skills"
+	extFinish   = "finish"
+	extFiles    = "files"
+	extDatasets = "datasets"
+	extTasks    = "tasks"
 )
 
-// extensionNames are the extensions of each kind of agent, in the order
-// their handlers run and their tools register; a definition names those of
-// its kind.
-var extensionNames = map[Kind][]string{
-	KindOperator:     {extPhone, extProtected, extGate, extLimits, extGuides, extNotes, extMemory, extSkills, extFinish},
-	KindOrchestrator: {extOrchestrator, extLimits, extSkills, extFinish},
-	KindDesk:         {extProtected, extGate, extLimits, extFiles, extDatasets, extTasks, extSkills, extMemory, extNotes},
-}
+// The guards, which every stretch runs first and no definition names.
+const (
+	extProtected = "protectedPaths"
+	extGate      = "permissionGate"
+	extLimits    = "limits"
+)
 
-// checkExtensions refuses a definition that names no extension, or one its
-// kind has not.
-func checkExtensions(kind Kind, names []string) error {
+// guards are the guards in the order they run.
+var guards = []string{extProtected, extGate, extLimits}
+
+// extensionNames are the extensions a definition may name, in the order
+// Automan's own definitions name them.
+var extensionNames = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish, extFiles, extDatasets, extTasks}
+
+// capabilities are the extensions a Runner runs only when its embedder
+// offers them (Options.Extensions).
+var capabilities = []string{extFiles, extDatasets, extTasks}
+
+// ExtensionNames are the extensions a definition may name, in the order
+// Automan's own definitions name them.
+func ExtensionNames() []string { return slices.Clone(extensionNames) }
+
+// Capabilities are the extensions an embedder may offer (Options.Extensions).
+func Capabilities() []string { return slices.Clone(capabilities) }
+
+// checkExtensions refuses a definition that names no extension, one that
+// is not there, or phone with tasks: an agent on a phone hands no work to
+// other phones.
+func checkExtensions(names []string) error {
 	if len(names) == 0 {
 		return errors.New("extensions: none named")
 	}
 	for _, n := range names {
-		if !slices.Contains(extensionNames[kind], n) {
+		if !slices.Contains(extensionNames, n) {
 			return fmt.Errorf("extensions: no extension named %q", n)
 		}
+	}
+	if slices.Contains(names, extPhone) && slices.Contains(names, extTasks) {
+		return fmt.Errorf("extensions: %s and %s do not go together", extPhone, extTasks)
 	}
 	return nil
 }
 
-// ExtensionNames are the extensions an agent of kind k may name, in the
-// order Automan's own definition of that kind names them.
-func ExtensionNames(k Kind) []string { return slices.Clone(extensionNames[k]) }
+// has reports whether d names the extension.
+func (d Definition) has(ext string) bool { return slices.Contains(d.Extensions, ext) }
 
-// stretchExtensions are the extensions of names, of the registry reg.
-func stretchExtensions(names []string, reg map[string]extensions.Extension) []runtime.Extension {
-	out := make([]runtime.Extension, 0, len(names))
-	for _, n := range names {
-		if e := reg[n]; e != nil {
+// HasPhone reports whether an agent of d works on a phone: it names phone.
+func (d Definition) HasPhone() bool { return d.has(extPhone) }
+
+// stretchExtensions are the stretch's extensions: the guards, then those
+// names the definition names that the Runner runs, in its order.
+func (s *stretch) stretchExtensions(names []string) []runtime.Extension {
+	table := s.extensions()
+	out := make([]runtime.Extension, 0, len(guards)+len(names))
+	for _, n := range append(slices.Clone(guards), names...) {
+		if e := table[n]; e != nil && s.ru.r.offers(n) {
 			out = append(out, runtime.Extension{Path: n, Extension: e})
 		}
 	}
 	return out
+}
+
+// offers reports whether the Runner runs the extension: a capability only
+// when its embedder offers it.
+func (r *Runner) offers(ext string) bool {
+	return !slices.Contains(capabilities, ext) || slices.Contains(r.opt.Extensions, ext)
+}
+
+// extensions are every extension a stretch may run, by name.
+func (s *stretch) extensions() map[string]extensions.Extension {
+	ru := s.ru
+	return map[string]extensions.Extension{
+		extProtected: protectedPathsExtension(ru.r.systemProtected(ru.folder).protects),
+		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder}),
+		extLimits:    s.limitsExtension,
+		extPhone:     s.phoneExtension,
+		extGuides:    s.guidesExtension,
+		extNotes:     s.notesExtension,
+		extMemory:    func(api *extensions.API) { ru.register(api, rememberName, s.remember) },
+		extSkills:    func(api *extensions.API) { ru.register(api, skillName, s.skill) },
+		extFinish: func(api *extensions.API) {
+			ru.register(api, finishName, s.finish)
+			finishing(api, &s.nudged, &s.idle, nil, func() string { return nudge }, func(ctx context.Context, d any) {
+				if d, ok := d.(finishDetails); ok {
+					s.settle(ctx, d)
+				}
+			})
+		},
+		extFiles:    filesExtension(ru.folder),
+		extDatasets: s.datasetsExtension,
+		extTasks:    s.tasksExtension,
+	}
 }
 
 // definition is the tool definition of spec, which run runs.
@@ -260,29 +315,6 @@ func annotationsOf(a *sdk.ToolAnnotations) extensions.ToolAnnotations {
 	return extensions.ToolAnnotations{ReadOnlyHint: &ro, DestructiveHint: a.DestructiveHint, IdempotentHint: &idem, OpenWorldHint: a.OpenWorldHint}
 }
 
-// registry is the extensions of a phone task's stretch, by name.
-func (s *stretch) registry() map[string]extensions.Extension {
-	ru := s.ru
-	return map[string]extensions.Extension{
-		extPhone:     s.phoneExtension,
-		extProtected: protectedPathsExtension(ru.r.systemProtected(ru.folder).protects),
-		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder}),
-		extLimits:    s.limitsExtension,
-		extGuides:    s.guidesExtension,
-		extNotes:     s.notesExtension,
-		extMemory:    func(api *extensions.API) { ru.register(api, rememberName, s.remember) },
-		extSkills:    func(api *extensions.API) { ru.register(api, skillName, s.skill) },
-		extFinish: func(api *extensions.API) {
-			ru.register(api, finishName, s.finish)
-			finishing(api, &s.nudged, &s.idle, nil, func() string { return nudge }, func(ctx context.Context, d any) {
-				if d, ok := d.(finishDetails); ok {
-					s.settle(ctx, d)
-				}
-			})
-		},
-	}
-}
-
 // register registers the task's tool name, if it has it. Automan's own
 // tools change nothing outside the conversation: remember only suggests a
 // note, skill reads one, and finish says how the task ends.
@@ -302,9 +334,9 @@ func (s *stretch) mode() policy.Mode {
 
 // phoneExtension connects the stretch to the phone as the session starts,
 // registers the phone's tools with their hints, and makes the task's tools
-// the active ones, in its order; before the agent starts it gives the
-// stretch's first message and the system prompt. A connection that fails
-// ends the stretch.
+// the active ones, in its order, and the other extensions' after them;
+// before the agent starts it gives the stretch's first message and the
+// system prompt. A connection that fails ends the stretch.
 func (s *stretch) phoneExtension(api *extensions.API) {
 	ru := s.ru
 	api.OnSessionStart(func(ctx extensions.Context, _ extensions.SessionStartEvent) error {
@@ -323,6 +355,12 @@ func (s *stretch) phoneExtension(api *extensions.API) {
 			d := definition(spec, s.phone(spec.Name))
 			d.Annotations = ru.annotations[spec.Name]
 			api.RegisterTool(d)
+		}
+		// The other extensions' tools stay on.
+		for _, t := range api.GetAllTools() {
+			if t.SourceInfo.Path != extPhone && !slices.Contains(names, t.Name) {
+				names = append(names, t.Name)
+			}
 		}
 		api.SetActiveTools(names)
 		return nil
@@ -409,7 +447,7 @@ func (s *stretch) notesExtension(api *extensions.API) {
 		func(context.Context) []agent.Message { return s.modeNote() },
 		func(context.Context) []agent.Message { return s.skillsNote() },
 	}
-	if !s.ru.desk() {
+	if s.ru.hasPhone() {
 		notes = append(notes, s.screenNote)
 	}
 	for _, note := range notes {
@@ -426,7 +464,7 @@ func (s *stretch) notesExtension(api *extensions.API) {
 		if ctx.Err() != nil || s.finished != nil {
 			return nil, nil
 		}
-		if len(e.Message.ToolCalls()) == 0 && !ctx.HasPendingMessages() && (s.nudged || s.ru.desk()) {
+		if len(e.Message.ToolCalls()) == 0 && !ctx.HasPendingMessages() && (s.nudged || !s.ru.names(extFinish)) {
 			// The Run ends: the notes wait for the next request.
 			return nil, nil
 		}

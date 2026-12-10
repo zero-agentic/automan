@@ -206,50 +206,6 @@ func TestSweepDeletesJobsOfGoneTasks(t *testing.T) {
 	}
 }
 
-// A planned job goes with its batches: it is kept while one of them would
-// be, and goes with them otherwise.
-func TestSweepKeepsAJobByItsBatches(t *testing.T) {
-	old := time.Now().Add(-48 * time.Hour)
-	tests := []struct {
-		name  string
-		child func(j *Job)
-		kept  bool
-	}{
-		{"proposed", func(j *Job) { j.State, j.Subs = JobProposed, nil }, true},
-		{"a row in review", func(j *Job) { j.Subs[0].State = SubReview }, true},
-		{"a held row", func(j *Job) { j.Subs[0].State, j.Subs[0].Held = SubHeld, &Held{Until: time.Now().Add(time.Hour)} }, true},
-		{"a task that lives", func(j *Job) { j.Subs[0].TaskID = "t_alive" }, true},
-		{"done, its tasks gone", func(j *Job) {}, false},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			s := jobStore{dir}
-			parent := sampleJob("j0000000000000001", JobDone, old)
-			parent.Spec = JobSpec{Dist: DistPlan, Instructions: instr("Look up dinner"), Target: Target{Phones: []string{"pixel"}}}
-			child := sampleJob("j0000000000000002", JobDone, old, "t_gone")
-			child.Parent = parent.ID
-			tc.child(&child)
-			for _, j := range []Job{parent, child} {
-				if err := s.save(j, false); err != nil {
-					t.Fatal(err)
-				}
-				touch(t, s.path(j.ID), old)
-			}
-			r := New(Options{JobsDir: dir, Tasks: &fakeTasks{live: map[string]bool{"t_alive": true}}, Phones: fakePhones{t.TempDir()}})
-			t.Cleanup(r.Close)
-			r.sweep(context.Background())
-			want := 0
-			if tc.kept {
-				want = 2
-			}
-			if n := len(s.list()); n != want {
-				t.Errorf("%d jobs left, want %d", n, want)
-			}
-		})
-	}
-}
-
 // hasTaskHook runs before the gateway answers that a task is gone.
 type hasTaskHook struct {
 	Tasks

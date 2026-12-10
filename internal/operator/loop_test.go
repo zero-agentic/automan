@@ -359,7 +359,7 @@ func TestLoopCancelMidTurn(t *testing.T) {
 	}
 	eventually(t, "the handoff", func() bool { st, _ := h.conv(t, "pixel"); return st.Waiting == WaitHandoff })
 	h.g.Stop("pixel")
-	h.r.Stop("pixel")
+	stopPhone(h.r, "pixel")
 	st := h.wait(t)
 	if st.End != runtime.Stopped || st.Steps != 2 || !st.Continuable || st.Waiting != "" || len(h.api.requests()) != 1 {
 		t.Fatalf("status: %+v, %d requests", st, len(h.api.requests()))
@@ -646,7 +646,7 @@ func TestLoopContinueAndAnother(t *testing.T) {
 		t.Fatalf("continue while another runs on the phone: %v", err)
 	}
 	h.g.Stop("pixel")
-	h.r.Stop("pixel")
+	stopPhone(h.r, "pixel")
 	h.wait(t)
 	h.api.turns = []turn{finishes("Again.")}
 	if err := h.r.Continue(first, "Again", nil, Extra{}); err != nil {

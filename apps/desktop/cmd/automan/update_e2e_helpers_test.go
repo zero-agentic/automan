@@ -16,12 +16,13 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // gatewayVersion is the version of the gateway that answers on the
 // socket, or "".
-func gatewayVersion(d api.Dirs) string {
-	conn, err := api.Dial(d)
+func gatewayVersion(d home.Home) string {
+	conn, err := api.Dial(d.Socket())
 	if err != nil {
 		return ""
 	}
@@ -34,8 +35,8 @@ func gatewayVersion(d api.Dirs) string {
 	return reply.Version
 }
 
-func quitAutoman(d api.Dirs) {
-	ctl, err := api.DialControl(d)
+func quitAutoman(d home.Home) {
+	ctl, err := api.DialControl(d.Socket())
 	if err != nil {
 		return
 	}

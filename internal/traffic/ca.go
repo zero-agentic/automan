@@ -1,7 +1,6 @@
 package traffic
 
 import (
-	"context"
 	"crypto"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -20,23 +19,13 @@ import (
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // The certificate authority's files, in the folder LoadCA keeps them in
-// (Automan's data folder). The key file is there only where Automan keeps the
-// key in no keychain (Linux, Windows), readable by the person's user only.
+// (Automan's home), the key readable by the person's user only.
 const (
 	CACertFile = "traffic-ca.crt"
 	CAKeyFile  = "traffic-ca.key"
-)
-
-// Where a CA's private key is kept (CA.KeyPlace).
-const (
-	KeyInKeychain = "keychain"
-	KeyInFile     = "file"
-	KeyInMemory   = "memory"
 )
 
 // How long certificates last. A CA lasts a year and is replaced
@@ -62,9 +51,6 @@ type CA struct {
 	// Renewed: LoadCA made this one because the one before was about to
 	// end; the phones have to install it again.
 	Renewed bool
-	// KeyPlace is where its private key is kept: KeyInKeychain,
-	// KeyInFile or KeyInMemory.
-	KeyPlace string
 
 	mu      sync.Mutex
 	leafKey *ecdsa.PrivateKey
@@ -118,7 +104,7 @@ func newCA(der []byte, key crypto.Signer) (*CA, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &CA{cert: cert, key: key, der: der, leafKey: leafKey, leaves: map[string]*tls.Certificate{}, KeyPlace: KeyInMemory}, nil
+	return &CA{cert: cert, key: key, der: der, leafKey: leafKey, leaves: map[string]*tls.Certificate{}}, nil
 }
 
 // Expires returns when the authority ends.
@@ -130,14 +116,9 @@ func (c *CA) NeedsRenewal(now time.Time) bool { return !now.Before(c.cert.NotAft
 // LoadCA reads the certificate authority from dir, or makes one when there
 // is none, it does not match its key, or it ends within RenewBefore (a
 // renewed one has Renewed set, and has to be installed on the phones
-// again). The certificate is kept in dir as CACertFile.
-//
-// keys, when not nil, keeps the private key (the macOS keychain, under
-// secret.TrafficCAKeyAccount). Without keys the key is kept in dir as
+// again). The certificate is kept in dir as CACertFile, and its key as
 // CAKeyFile, readable by this user only.
-func LoadCA(dir string, keys secret.Store) (*CA, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+func LoadCA(dir string) (*CA, error) {
 	certPath, keyPath := filepath.Join(dir, CACertFile), filepath.Join(dir, CAKeyFile)
 	certPEM, err := os.ReadFile(certPath)
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -145,15 +126,14 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 	}
 	had := err == nil
 	if had {
-		keyPEM, place, err := readKey(ctx, keyPath, keys)
+		keyPEM, err := os.ReadFile(keyPath)
 		switch {
 		case err == nil:
 			ca, err := parseCA(certPEM, keyPEM)
 			if err == nil && !ca.NeedsRenewal(time.Now()) {
-				ca.KeyPlace = place
 				return ca, nil
 			}
-		case !errors.Is(err, os.ErrNotExist) && !errors.Is(err, secret.ErrNotFound):
+		case !errors.Is(err, os.ErrNotExist):
 			return nil, fmt.Errorf("traffic: read the certificate authority's key: %w", err)
 		}
 	}
@@ -170,37 +150,13 @@ func LoadCA(dir string, keys secret.Store) (*CA, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	if keys != nil {
-		if err := keys.Save(secret.TrafficCAKeyAccount, string(keyPEM)); err != nil {
-			return nil, fmt.Errorf("traffic: keep the certificate authority's key in the keychain: %w", err)
-		}
-		ca.KeyPlace = KeyInKeychain
-	} else {
-		if err := writeFile(keyPath, keyPEM, 0o600); err != nil {
-			return nil, err
-		}
-		ca.KeyPlace = KeyInFile
+	if err := writeFile(keyPath, keyPEM, 0o600); err != nil {
+		return nil, err
 	}
 	if err := writeFile(certPath, ca.CertPEM(), 0o600); err != nil {
 		return nil, err
 	}
 	return ca, nil
-}
-
-// readKey reads the CA's key from keys, or without keys from its file.
-func readKey(ctx context.Context, keyPath string, keys secret.Store) ([]byte, string, error) {
-	if keys != nil {
-		k, err := secret.Get(ctx, keys, secret.TrafficCAKeyAccount)
-		if err != nil {
-			return nil, "", err
-		}
-		return []byte(k), KeyInKeychain, nil
-	}
-	b, err := os.ReadFile(keyPath)
-	if err != nil {
-		return nil, "", err
-	}
-	return b, KeyInFile, nil
 }
 
 func parseCA(certPEM, keyPEM []byte) (*CA, error) {

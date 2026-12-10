@@ -59,7 +59,6 @@ var (
 	icMore     = mingcute("more_1_line")
 	icCheck    = mingcute("check_line")
 	icPerson   = mingcute("user_3_line")
-	icTouchID  = mingcute("fingerprint_line")
 	icLock     = mingcute("lock_line")
 	icUnlock   = mingcute("pro/lock_open_line")
 	icCable    = mingcute("pro/cable_line")

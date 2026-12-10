@@ -6,13 +6,13 @@ import (
 	"io"
 	"net"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -23,9 +23,9 @@ type fakeToolsGateway struct {
 	conns chan net.Conn
 }
 
-func startFakeToolsGateway(t *testing.T, d api.Dirs, version string, connectProps ...string) *fakeToolsGateway {
+func startFakeToolsGateway(t *testing.T, d home.Home, version string, connectProps ...string) *fakeToolsGateway {
 	t.Helper()
-	ln, err := api.Listen(d)
+	ln, err := api.Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,18 +108,17 @@ func TestShimToolsAfterAnUpdate(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		base = ""
 	}
-	home, err := os.MkdirTemp(base, "automan-shim-")
+	dir, err := os.MkdirTemp(base, "automan-shim-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(home) })
-	t.Setenv(api.HomeEnv, home)
-	d, err := api.DefaultDirs()
-	if err != nil {
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	d := home.At(dir)
+	if err := d.Ensure(); err != nil {
 		t.Fatal(err)
 	}
 	old := startFakeToolsGateway(t, d, "2026.1110.20", "task")
-	conn, err := api.Dial(d)
+	conn, err := api.Dial(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,7 +179,7 @@ func TestShimToolsAfterAnUpdate(t *testing.T) {
 
 	// Automan restarts for an update; the new version's phone_connect takes
 	// a connection.
-	(&update.Updater{StatePath: filepath.Join(d.Config, "update.json")}).MarkRestart()
+	(&update.Updater{RestartMarker: d.RestartMarker()}).MarkRestart()
 	old.stop()
 	cur := startFakeToolsGateway(t, d, "2026.1110.27", "task", "connection")
 	t.Cleanup(cur.stop)

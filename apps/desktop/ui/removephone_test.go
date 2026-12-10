@@ -32,8 +32,8 @@ func mustHave(t *testing.T, tt *mg.Tester, texts ...string) {
 func TestRemovePhoneFromMenu(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.waitFor(t, "the lunch task", func() bool { return ta.taskOf("pixel-9") != nil })
-	store := ta.opt.Secrets.(*secret.Memory)
-	if err := store.Save(secret.PINAccount("pixel-9"), "1234"); err != nil {
+	store := ta.opt.PINs.(*secret.Memory)
+	if err := store.Save("pixel-9", "1234"); err != nil {
 		t.Fatal(err)
 	}
 	ta.pin.saved["pixel-9"] = true
@@ -58,7 +58,7 @@ func TestRemovePhoneFromMenu(t *testing.T) {
 	if got := ta.api.Removals(); !slices.Equal(got, []fakeapi.Removal{{Device: "pixel-9"}}) {
 		t.Errorf("removals %+v", got)
 	}
-	if store.Has(secret.PINAccount("pixel-9")) || ta.pin.saved["pixel-9"] {
+	if store.Has("pixel-9") || ta.pin.saved["pixel-9"] {
 		t.Error("the Pixel's PIN stayed")
 	}
 	tt.Frame()

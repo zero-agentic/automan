@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // runMCP is the stdio shim agents launch. It forwards messages between
@@ -22,29 +23,29 @@ import (
 // Automan and waits for them to open it (shimquit.go).
 func runMCP(args []string) error {
 	fs := flag.NewFlagSet("automan mcp", flag.ContinueOnError)
-	fake := fs.Bool("fake", false, "when no gateway runs, start one with fake phones")
+	fake := fs.Bool("fake", false, "use the fake home: its gateway, with fake phones")
 	if err := fs.Parse(args); err != nil {
 		return flagError(err)
 	}
 	if err := wordsUsageError(fs); err != nil {
 		return err
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(*fake)
 	if err != nil {
 		return err
 	}
-	conn, err := api.Dial(dirs)
+	conn, err := api.Dial(h.Socket())
 	if err != nil {
-		conn, err = launchGateway(dirs, *fake)
+		conn, err = launchGateway(h, *fake)
 		if errors.Is(err, errPersonQuit) {
-			return runQuitShim(dirs, os.Stdin, os.Stdout)
+			return runQuitShim(h, os.Stdin, os.Stdout)
 		}
 		if err != nil {
 			return err
 		}
 	}
 	defer conn.Close()
-	tok, err := api.EnsureToken(dirs.TokenFile())
+	tok, err := api.EnsureToken(h.AgentToken())
 	if err != nil {
 		return err
 	}
@@ -54,7 +55,7 @@ func runMCP(args []string) error {
 	}
 	// The session survives the app restarting for an update, and being quit
 	// and opened again (shimconn.go).
-	return newShimSession(dirs, tok, os.Stdout).run(conn, br, os.Stdin)
+	return newShimSession(h, tok, os.Stdout).run(conn, br, os.Stdin)
 }
 
 // launchGateway starts the gateway and connects to it. Where the person
@@ -66,8 +67,8 @@ func runMCP(args []string) error {
 //
 // After the person quit Automan it starts nothing and returns errPersonQuit,
 // until they open Automan again (quitmark.go); fake phones start anyway.
-func launchGateway(dirs api.Dirs, fake bool) (net.Conn, error) {
-	if !fake && quitByPerson(dirs) {
+func launchGateway(h home.Home, fake bool) (net.Conn, error) {
+	if !fake && quitByPerson(h) {
 		return nil, errPersonQuit
 	}
 	mode := daemonMode
@@ -77,20 +78,20 @@ func launchGateway(dirs api.Dirs, fake bool) (net.Conn, error) {
 	case hasDesktop():
 		mode = appMode
 	}
-	exited, err := startDaemon(dirs, mode)
+	exited, err := startDaemon(h, mode)
 	if err != nil {
 		return nil, fmt.Errorf("start the gateway: %w", err)
 	}
-	conn, err := waitForGateway(dirs, 20*time.Second, exited)
+	conn, err := waitForGateway(h, 20*time.Second, exited)
 	if errors.Is(err, errExited) && mode == appMode {
 		// No display after all, or the app's libraries are missing.
-		if exited, err = startDaemon(dirs, daemonMode); err != nil {
+		if exited, err = startDaemon(h, daemonMode); err != nil {
 			return nil, fmt.Errorf("start the gateway: %w", err)
 		}
-		conn, err = waitForGateway(dirs, 20*time.Second, exited)
+		conn, err = waitForGateway(h, 20*time.Second, exited)
 	}
 	if err != nil {
-		return nil, fmt.Errorf("the gateway did not start (see %s): %w", dirs.DaemonLog(), err)
+		return nil, fmt.Errorf("the gateway did not start (see %s): %w", h.DaemonLog(), err)
 	}
 	return conn, nil
 }
@@ -105,17 +106,17 @@ func hasDesktop() bool {
 }
 
 // startDaemon starts the gateway in the background, detached from this
-// process, logging to the data folder. The returned channel is closed
+// process, logging to the home's logs. The returned channel is closed
 // when the process exits.
-func startDaemon(dirs api.Dirs, mode launchMode) (<-chan struct{}, error) {
-	if err := dirs.Ensure(); err != nil {
+func startDaemon(h home.Home, mode launchMode) (<-chan struct{}, error) {
+	if err := h.Ensure(); err != nil {
 		return nil, err
 	}
 	exe, err := os.Executable()
 	if err != nil {
 		return nil, err
 	}
-	logf, err := os.OpenFile(dirs.DaemonLog(), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	logf, err := os.OpenFile(h.DaemonLog(), os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
 	if err != nil {
 		return nil, err
 	}
@@ -156,17 +157,17 @@ var errExited = errors.New("it exited")
 // waitForGateway connects to the gateway once it is up, until timeout or
 // until the process started for it exits (errExited; nil waits the whole
 // timeout).
-func waitForGateway(dirs api.Dirs, timeout time.Duration, exited <-chan struct{}) (net.Conn, error) {
+func waitForGateway(h home.Home, timeout time.Duration, exited <-chan struct{}) (net.Conn, error) {
 	deadline := time.Now().Add(timeout)
 	for {
-		conn, err := api.Dial(dirs)
+		conn, err := api.Dial(h.Socket())
 		if err == nil {
 			return conn, nil
 		}
 		select {
 		case <-exited:
 			// It may have handed over to another gateway as it exited.
-			if conn, err := api.Dial(dirs); err == nil {
+			if conn, err := api.Dial(h.Socket()); err == nil {
 				return conn, nil
 			}
 			return nil, errExited

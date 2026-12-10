@@ -119,10 +119,9 @@ func (c Config) Limits() runtime.Limits {
 // Status is a conversation of Automan's own agent with the model about a
 // task: its first stretch and each continue, running or ended.
 type Status struct {
-	// Desk says the conversation is the desk's (Ask Automan without a
-	// phone): it has no Device and no TaskID.
-	Desk   bool
-	Device string // the phone's device id
+	// Device is the phone's device id; "" for a conversation without a
+	// phone, which has no TaskID.
+	Device string
 	Task   string // the person's words
 	// Config is the conversation's model and thinking level, which the
 	// person may change (Runner.SetModel, Runner.SetThinking), and its
@@ -288,6 +287,9 @@ const maxLog = 200
 
 // Running reports whether the task has not ended.
 func (s Status) Running() bool { return s.Ended.IsZero() }
+
+// HasPhone reports whether the conversation works on a phone.
+func (s Status) HasPhone() bool { return s.Device != "" }
 
 // Elapsed is the time the task has run, now, less the time it stood
 // ended before it was continued.

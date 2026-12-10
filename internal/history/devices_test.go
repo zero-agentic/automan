@@ -12,7 +12,7 @@ import (
 
 func TestForgetDevice(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir())
+	s, err := openTemp(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestForgetDevice(t *testing.T) {
 func TestRemovedDevices(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -75,7 +75,7 @@ func TestRemovedDevices(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	s, err = Open(dir) // survives a restart
+	s, err = Open(dir, filepath.Join(dir, "recordings")) // survives a restart
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestRemovedDevices(t *testing.T) {
 
 func TestDeviceIDs(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir())
+	s, err := openTemp(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestDeviceIDs(t *testing.T) {
 func TestDeleteDeviceHistory(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestDeleteDeviceHistory(t *testing.T) {
 // its last sighting without making records.
 func TestSeenDevicesConnectionVirtual(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir())
+	s, err := openTemp(t)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -49,7 +49,6 @@ func TestSendSpec(t *testing.T) {
 	for _, change := range []func(*sendForm){
 		func(f *sendForm) { f.trial = true },
 		func(f *sendForm) { f.outputs = []operator.OutputField{{Name: "price", Type: operator.FieldNumber}} },
-		func(f *sendForm) { f.dist = operator.DistPlan },
 	} {
 		g := f
 		change(&g)
@@ -183,7 +182,7 @@ func TestSendTemplate(t *testing.T) {
 	ta.grid.sel = []string{id}
 	ta.openSend()
 	f := &ta.compose
-	f.text, f.dist, f.retry = "Check prices", operator.DistPlan, 2
+	f.text, f.dist, f.retry = "Check prices", operator.DistEach, 2
 	f.outputs = []operator.OutputField{{Name: "price", Type: operator.FieldNumber}}
 	tt.Frame()
 	press(t, tt, locales.JobsSaveTemplate())
@@ -198,7 +197,7 @@ func TestSendTemplate(t *testing.T) {
 	tt.Frame()
 	press(t, tt, locales.JobsTemplatesTitle())
 	press(t, tt, list[0].Name)
-	if f.text != "Check prices" || f.dist != operator.DistPlan || f.retry != 2 || len(f.outputs) != 1 || !slices.Equal(ta.wallSelection(), []string{id}) {
+	if f.text != "Check prices" || f.dist != operator.DistEach || f.retry != 2 || len(f.outputs) != 1 || !slices.Equal(ta.wallSelection(), []string{id}) {
 		t.Errorf("the form from the template: %+v, selection %v", *f, ta.wallSelection())
 	}
 }

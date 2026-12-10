@@ -121,22 +121,26 @@ func recordingIn(dir, taskID string, started time.Time) (string, error) {
 	return filepath.Join(dir, started.Format("2006-01"), fmt.Sprintf("%s-%d.mp4", taskID, started.UnixMilli())), nil
 }
 
-// rowPath is how a recording's row keeps the file at path: relative to the
-// history folder, with slashes, when the file is in its recordings folder,
+// recRoot is the folder rows' relative paths start from: the one that
+// holds Automan's own recordings folder.
+func (s *Store) recRoot() string { return filepath.Dir(s.recDir) }
+
+// rowPath is how a recording's row keeps the file at path: relative to
+// recRoot, with slashes, when the file is in Automan's recordings folder,
 // as rows always did; else its absolute path, in a folder the person chose,
 // whose recordings go one by one when they are deleted.
 func (s *Store) rowPath(path string) (string, error) {
 	if rel, err := filepath.Rel(s.recDir, path); err == nil && !strings.HasPrefix(rel, "..") {
 		return filepath.ToSlash(filepath.Join(filepath.Base(s.recDir), rel)), nil
 	}
-	if _, ok := recordingFile(s.dir, path); !ok {
+	if _, ok := recordingFile(s.recRoot(), path); !ok {
 		return "", errors.New("the recording is not an MP4 file at an absolute path")
 	}
 	return path, nil
 }
 
 // recordingFile returns the file a row's path names, and false for a path
-// that cannot be a recording's: one that leaves the history folder, or an
+// that cannot be a recording's: one that leaves recRoot, or an
 // absolute one that is not a clean path to an MP4 file.
 func recordingFile(dir, row string) (string, bool) {
 	if filepath.IsAbs(row) {
@@ -219,7 +223,7 @@ func (s *Store) RemoveRecordingTemps() error {
 		errs = append(errs, err)
 	}
 	for _, row := range paths {
-		if f, ok := recordingFile(s.dir, row); ok && filepath.IsAbs(row) {
+		if f, ok := recordingFile(s.recRoot(), row); ok && filepath.IsAbs(row) {
 			if err := os.Remove(RecordingTemp(f)); err != nil && !errors.Is(err, os.ErrNotExist) {
 				errs = append(errs, err)
 			}
@@ -262,7 +266,7 @@ func (s *Store) Recordings(ctx context.Context, taskID string) ([]Recording, err
 		if err := rows.Scan(&started, &rel, &origin, &length, &r.Codec, &r.Width, &r.Height, &r.Size); err != nil {
 			return nil, err
 		}
-		f, ok := recordingFile(s.dir, rel)
+		f, ok := recordingFile(s.recRoot(), rel)
 		if !ok {
 			continue
 		}
@@ -356,7 +360,7 @@ func (s *Store) DeviceConnections(ctx context.Context) (map[string]string, error
 func (s *Store) dropRecordingFiles(ctx context.Context, tx *sql.Tx, rows []string) ([]string, error) {
 	var files []string
 	for _, row := range rows {
-		f, ok := recordingFile(s.dir, row)
+		f, ok := recordingFile(s.recRoot(), row)
 		if !ok {
 			continue
 		}

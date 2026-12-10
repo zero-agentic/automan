@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -12,17 +11,18 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/ui"
 	"github.com/zero-agentic/automan/assets"
 	"github.com/zero-agentic/automan/internal/agents"
-	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // agentSetup finds the agents on this computer and adds this Automan to them
 // from Settings › Agents (internal/agents): copies of the files it changes,
-// and the MCP bundle it opens in Claude Desktop, go in <data>/agents.
-func agentSetup(dirs api.Dirs) *agents.Setup {
+// and the MCP bundle it opens in Claude Desktop, go in the home's
+// integrations.
+func agentSetup(h home.Home) *agents.Setup {
 	s := &agents.Setup{
 		Env: agents.SystemEnv(), Server: ui.AgentServer(), Skill: automan.Skill,
-		Dir:    filepath.Join(dirs.Data, "agents"),
+		Dir:    h.Integrations(),
 		Bundle: agents.BundleOptions{Version: version, Icon: assets.Icon256},
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
@@ -40,7 +40,7 @@ func agentSetup(dirs api.Dirs) *agents.Setup {
 // folder of its own (AUTOMAN_HOME: tests, a second copy) leave them alone, so
 // a branch's draft of the guide does not replace the released one.
 func refreshSkills(log *slog.Logger) {
-	if strings.HasSuffix(version, "-dev") || os.Getenv(api.HomeEnv) != "" {
+	if strings.HasSuffix(version, "-dev") || os.Getenv(home.Env) != "" {
 		return
 	}
 	s := &agents.Setup{Env: agents.SystemEnv(), Skill: automan.Skill}

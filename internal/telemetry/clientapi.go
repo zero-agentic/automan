@@ -249,12 +249,8 @@ func unlockResult(err error) string {
 		return "wrong_pin"
 	case errors.Is(err, gateway.ErrNoUnlock):
 		return "unavailable"
-	case errors.Is(err, secret.ErrCancelled):
-		return "cancelled"
 	case errors.Is(err, secret.ErrNotFound):
 		return "no_pin"
-	case errors.Is(err, secret.ErrUnsupported):
-		return "no_keychain"
 	}
 	return errorName(err)
 }

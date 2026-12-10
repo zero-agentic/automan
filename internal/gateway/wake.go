@@ -19,7 +19,7 @@ import (
 // device_locked as before, unless the person opened an unlock window for
 // the phone (unlockwindow.go). Unlocking from the computer (decision 5)
 // enters the saved PIN through driver.Unlocker only when the person asks in
-// the client, or confirmed such a window once, and leaves a step in the
+// the client, or opened such a window, and leaves a step in the
 // task's history, never the PIN.
 
 // wakeFresh is how long a wake counts: the shortest screen timeouts are 15
@@ -53,8 +53,8 @@ func (g *Gateway) wake(ctx context.Context, d *device) {
 	g.setScreenOff(d, false)
 }
 
-// unlockPINTimeout bounds getting the PIN, which waits for the person to
-// confirm with Touch ID; unlockTimeout bounds entering it.
+// unlockPINTimeout bounds reading the PIN; unlockTimeout bounds entering
+// it.
 const (
 	unlockPINTimeout = 2 * time.Minute
 	unlockTimeout    = 30 * time.Second
@@ -65,9 +65,8 @@ const (
 // repeated failures.
 var ErrWrongPIN = errors.New("the phone is still locked after entering the saved PIN; check the PIN in Settings and unlock on the phone")
 
-// Unlock implements API: it enters the phone's saved PIN, which
-// Options.PIN hands out after the person confirms on the computer. It
-// never retries.
+// Unlock implements API: it enters the phone's saved PIN, from
+// Options.PIN. It never retries.
 func (g *Gateway) Unlock(deviceID string) error {
 	d, err := g.device(deviceID)
 	if err != nil {

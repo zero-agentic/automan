@@ -98,7 +98,7 @@ func runChildTo(t *testing.T, mode, dir, process string) {
 
 func capture(t *testing.T, dir string) *Crashes {
 	t.Helper()
-	cr := CaptureCrashes(CrashOptions{Dir: dir, Process: "app", Version: "1.2.4"})
+	cr := CaptureCrashes(CrashOptions{Dir: dir, LogDir: dir, Process: "app", Version: "1.2.4"})
 	t.Cleanup(cr.Stop)
 	return cr
 }

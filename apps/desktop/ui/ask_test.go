@@ -26,7 +26,6 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // fakePilot is Ask Automan's runner without a model: Start records the task
@@ -72,7 +71,6 @@ type fakePilot struct {
 	resumeErr   error          // what ResumeJob answers, when set
 	writeErr    error          // what WriteBack answers, when set
 	confirmErr  error          // what ConfirmJob answers, when set
-	goals       []fakeGoal     // the jobs with a goal StartGoal accepted
 	// grants are those that answer now, and revoked the jobs RevokeGrant was
 	// called for.
 	grants  []operator.Grant
@@ -84,18 +82,10 @@ type fakePilot struct {
 	samples []string
 	// idle are the phones TargetOf gives with nothing selected.
 	idle []string
-	// jobReturned are the messages each job's orchestrator gave back.
-	jobReturned map[string][]runtime.Message
 }
 
 // fakeJob is a batch task StartJob accepted.
 type fakeJob struct {
-	cfg  operator.Config
-	spec operator.JobSpec
-}
-
-// fakeGoal is a planned job StartJob accepted.
-type fakeGoal struct {
 	cfg  operator.Config
 	spec operator.JobSpec
 }
@@ -144,9 +134,6 @@ func (f *fakePilot) StartJob(cfg operator.Config, spec operator.JobSpec) (string
 	defer f.mu.Unlock()
 	if f.startErr != nil {
 		return "", f.startErr
-	}
-	if spec.Dist == operator.DistPlan {
-		return f.startGoalLocked(cfg, spec)
 	}
 	r := operator.New(operator.Options{Datasets: f.datasets})
 	res, err := r.Resolve(spec)
@@ -251,49 +238,6 @@ func (f *fakePilot) StopJob(id string) {
 	f.jobCalls = append(f.jobCalls, "stop "+id)
 	f.mu.Unlock()
 	f.setJob(id, func(j *operator.Job) { j.State = operator.JobStopped })
-}
-
-// startGoalLocked accepts a planned job, as the runner does.
-func (f *fakePilot) startGoalLocked(cfg operator.Config, spec operator.JobSpec) (string, error) {
-	switch {
-	case strings.TrimSpace(spec.Current().Text) == "":
-		return "", operator.ErrNoInstruction
-	case len(spec.Target.Phones) == 0:
-		return "", operator.ErrNoPhones
-	}
-	if err := spec.Check(); err != nil {
-		return "", err
-	}
-	f.goals = append(f.goals, fakeGoal{cfg, spec})
-	j := operator.Job{ID: fmt.Sprintf("goal%d", len(f.goals)), Spec: spec, Config: cfg, Orch: &operator.Orchestrator{}, State: operator.JobRunning,
-		Created: time.Now(), Started: time.Now()}
-	f.jobList = slices.Insert(f.jobList, 0, j)
-	return j.ID, nil
-}
-
-// SteerJob is the runner's: a running job with a goal reads the words, and its
-// log keeps them.
-func (f *fakePilot) SteerJob(id, text string) (runtime.Message, error) {
-	f.mu.Lock()
-	f.jobCalls = append(f.jobCalls, "steer "+id+" "+text)
-	f.mu.Unlock()
-	job, ok := f.Job(id)
-	if !ok || !job.Planned() || job.State != operator.JobRunning {
-		return runtime.Message{}, operator.ErrJobState
-	}
-	f.setJob(id, func(j *operator.Job) {
-		j.Orch.Log = append(j.Orch.Log, operator.OrchLine{At: time.Now(), Kind: operator.OrchMessage, Text: text})
-	})
-	return runtime.Message{Text: text}, nil
-}
-
-// ConfirmJob starts the batch an orchestrator proposed.
-func (f *fakePilot) TakeReturnedJob(id string) ([]runtime.Message, error) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	ms := f.jobReturned[id]
-	delete(f.jobReturned, id)
-	return ms, nil
 }
 
 func (f *fakePilot) ConfirmJob(id string) error {
@@ -408,7 +352,7 @@ func (f *fakePilot) Start(cfg operator.Config, req operator.Request) (string, er
 	now := time.Now()
 	f.status[req.Device] = operator.Status{ID: id, Device: req.Device, Task: req.Task, Config: cfg, Started: now, Resumed: now, Steps: 3, Skills: req.Skills,
 		Cost: 0.12, Priced: true, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Stretches: []runtime.Stretch{{Started: now, Opening: req.Task}},
-		Mode: cmp.Or(req.Mode, policy.ModeAuto), ModeSet: req.Mode != "", ReadOnly: req.ReadOnly, Desk: req.Device == ""}
+		Mode: cmp.Or(req.Mode, policy.ModeAuto), ModeSet: req.Mode != "", ReadOnly: req.ReadOnly}
 	return id, nil
 }
 
@@ -422,17 +366,11 @@ func (f *fakePilot) Desks() []operator.Status {
 		out = append(out, s)
 	}
 	for i := len(f.older) - 1; i >= 0; i-- {
-		if f.older[i].Desk {
+		if !f.older[i].HasPhone() {
 			out = append(out, f.older[i])
 		}
 	}
 	return out
-}
-
-func (f *fakePilot) StopDesk(id string) {
-	if d, _, ok := f.byIDLocked(id); ok && d == "" {
-		f.Stop("")
-	}
 }
 
 func (f *fakePilot) byIDLocked(id string) (string, operator.Status, bool) {
@@ -441,7 +379,14 @@ func (f *fakePilot) byIDLocked(id string) (string, operator.Status, bool) {
 	return f.byID(id)
 }
 
-func (f *fakePilot) Stop(device string) {
+func (f *fakePilot) Stop(id string) {
+	if d, _, ok := f.byIDLocked(id); ok {
+		f.stop(d)
+	}
+}
+
+// stop stops the conversation of a phone, as Stop does.
+func (f *fakePilot) stop(device string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, device)
@@ -466,7 +411,7 @@ func (f *fakePilot) StopAll() {
 	}
 	f.mu.Unlock()
 	for _, id := range ids {
-		f.Stop(id)
+		f.stop(id)
 	}
 }
 
@@ -884,7 +829,7 @@ func frameUntil(t *testing.T, ta *testApp, tt *mg.Tester, s string) {
 
 func saveTestKey(t *testing.T, ta *testApp, provider string) {
 	t.Helper()
-	if err := ta.secrets().Save(secret.ModelKeyAccount(provider), "sk-test-"+provider); err != nil {
+	if err := ta.opt.Auth.Save(provider, "sk-test-"+provider); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -932,7 +877,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEnter)
 	frameUntil(t, ta, tt, "Saved")
-	key, err := secret.Get(context.Background(), ta.secrets(), secret.ModelKeyAccount(providers.Anthropic))
+	key, err := ta.opt.Auth.Get(context.Background(), providers.Anthropic)
 	if err != nil || key != "sk-ant-secret" {
 		t.Fatalf("keychain has %q, %v", key, err)
 	}
@@ -1027,7 +972,7 @@ func TestAskAutomanAboutTheScreen(t *testing.T) {
 		t.Fatalf("started %+v", fp.started)
 	}
 	frameUntil(t, ta, tt, "About the screen") // the chip on the question
-	fp.Stop(id)
+	fp.stop(id)
 	if err := tt.Click("New conversation"); err != nil {
 		t.Fatal(err)
 	}

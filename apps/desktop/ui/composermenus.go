@@ -391,7 +391,7 @@ func (a *app) modelChip(c *mg.Context, conv *operator.Status, bare bool) (mg.Ele
 }
 
 // switchModel makes a provider's model the conversation's from its next
-// request, off the main thread: the runner asks the keychain for its key.
+// request, off the main thread: the runner reads its key.
 // Ask Automan's model stays.
 func (a *app) switchModel(id string, g models.Provider, m models.Model) {
 	dr := a.draftOf(id)

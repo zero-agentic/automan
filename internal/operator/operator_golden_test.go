@@ -14,7 +14,6 @@ import (
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 )
 
 // TestRecordedOperator records what the built-in operator is given: the
@@ -44,31 +43,6 @@ func TestRecordedOperator(t *testing.T) {
 			return noID(h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC}))
 		})
 	})
-}
-
-// TestRecordedOrchestrator records what the built-in orchestrator is given:
-// its system prompt and its tools, all of which the harness writes itself.
-func TestRecordedOrchestrator(t *testing.T) {
-	def, ok := OpenDefinitions("").Get(orchestratorName)
-	if !ok {
-		t.Fatal("no built-in orchestrator")
-	}
-	cfg, err := def.apply(Config{Provider: providers.Anthropic}.Normalize(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	system := systemPrompt(def, cfg, false, skillsSection(skills.Set{}), nil)
-	var tools []map[string]json.RawMessage
-	for _, spec := range def.orchestratorTools() {
-		schema, err := json.Marshal(spec.Parameters)
-		if err != nil {
-			t.Fatal(err)
-		}
-		name, _ := json.Marshal(spec.Name)
-		desc, _ := json.Marshal(spec.Description)
-		tools = append(tools, map[string]json.RawMessage{"name": name, "description": desc, "input_schema": schema})
-	}
-	golden.Compare(t, "testdata/operator/orchestrator.txt", describeTools(t, system, tools, func(string) bool { return true }))
 }
 
 func recordOperator(t *testing.T, variant string, start func(*harness) error) {

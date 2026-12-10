@@ -91,7 +91,7 @@ func checkupInTheApp(t *testing.T, bin, lang string) {
 		app.waitText(t, win, m.AddAndroidStepDevTap(b.tap))
 		app.capture(t, win, "app-add-android-"+b.id+"-"+lang+".png")
 	}
-	run(t, bin, home, "quit")
+	run(t, bin, home, "quit", "--fake")
 	app.wait(t)
 }
 

@@ -6,7 +6,7 @@
 //
 // A transcript is <dir>/<yyyy-mm>/<id>.jsonl: one JSON object per line, the
 // header first, then the entries (Entry) in the order they were appended.
-// The pictures the person shared are files in <dir>/<yyyy-mm>/<id>.files,
+// The pictures the person shared are files in <dir>/<yyyy-mm>/<id>.pictures,
 // deleted with the transcript (Remove). The files are readable by the user
 // only (0600, folders 0700).
 //
@@ -95,6 +95,9 @@ type Header struct {
 	Thinking ai.ThinkingLevel `json:"thinking,omitempty"`
 	Limits   Limits           `json:"limits"`
 	Session  string           `json:"session"`
+	// Cwd is the conversation's working folder, which it keeps when read
+	// back.
+	Cwd string `json:"cwd,omitempty"`
 	// Meta is the app's own part, as it wrote it.
 	Meta json.RawMessage `json:"meta,omitempty"`
 }
@@ -197,7 +200,7 @@ func Open(path string) (*Transcript, error) {
 		return nil, fmt.Errorf("transcript: %s: %w", filepath.Base(path), err)
 	}
 	t := &Transcript{path: path, header: info.Header, f: f, size: kept, ended: info.Ended, waiting: w}
-	if names, err := os.ReadDir(filesDir(path)); err == nil {
+	if names, err := os.ReadDir(picturesDir(path)); err == nil {
 		for _, n := range names {
 			if i, err := strconv.Atoi(strings.TrimSuffix(n.Name(), filepath.Ext(n.Name()))); err == nil {
 				t.pictures = max(t.pictures, i)
@@ -276,7 +279,7 @@ func (t *Transcript) Append(e Entry) error {
 	t.size += int64(n)
 	t.ended = e.Type == TypeEnd
 	for _, gone := range t.waiting.entry(e) {
-		os.Remove(filepath.Join(filesDir(t.path), gone.File))
+		os.Remove(filepath.Join(picturesDir(t.path), gone.File))
 	}
 	return nil
 }
@@ -317,7 +320,7 @@ func (t *Transcript) Close() error {
 // savePicture writes a picture of the person's to the files folder and
 // returns its name.
 func (t *Transcript) savePicture(data []byte, mime string) (string, error) {
-	dir := filesDir(t.path)
+	dir := picturesDir(t.path)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return "", err
 	}
@@ -344,14 +347,14 @@ func Remove(path string) error {
 	if !strings.HasSuffix(path, ".jsonl") {
 		return fmt.Errorf("transcript: %s is not a transcript", path)
 	}
-	err := os.RemoveAll(filesDir(path))
+	err := os.RemoveAll(picturesDir(path))
 	if rerr := os.Remove(path); rerr != nil && !errors.Is(rerr, fs.ErrNotExist) && err == nil {
 		err = rerr
 	}
 	return err
 }
 
-func filesDir(path string) string { return strings.TrimSuffix(path, ".jsonl") + ".files" }
+func picturesDir(path string) string { return strings.TrimSuffix(path, ".jsonl") + ".pictures" }
 
 // extOf is the extension of a picture's file.
 func extOf(mime string) string {

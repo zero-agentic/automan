@@ -16,7 +16,7 @@ import (
 func TestStoreRoundTrip(t *testing.T) {
 	ctx := context.Background()
 	dir := filepath.Join(t.TempDir(), "with space")
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -112,7 +112,7 @@ func TestStoreRoundTrip(t *testing.T) {
 	}
 
 	// Reopen: the data persists.
-	s, err = Open(dir)
+	s, err = Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,7 +160,7 @@ func TestDownscale(t *testing.T) {
 func TestDeviceConnections(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestDeviceConnections(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	s, err = Open(dir) // survives a restart
+	s, err = Open(dir, filepath.Join(dir, "recordings")) // survives a restart
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,4 +188,10 @@ func TestDeviceConnections(t *testing.T) {
 	if bg, err := s.BackgroundDevices(ctx); err != nil || len(bg) != 0 {
 		t.Fatalf("background %v, %v", bg, err)
 	}
+}
+
+// openTemp opens a store in a folder of its own.
+func openTemp(t *testing.T) (*Store, error) {
+	dir := t.TempDir()
+	return Open(dir, filepath.Join(dir, "recordings"))
 }

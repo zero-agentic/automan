@@ -27,6 +27,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // These tests build the automan binary and run `automan daemon --fake` and
@@ -60,22 +61,22 @@ func automanHome(t *testing.T) string {
 	return home
 }
 
-func env(home string) []string { return append(os.Environ(), api.HomeEnv+"="+home) }
+func env(dir string) []string { return append(os.Environ(), home.Env+"="+dir) }
 
-func dirsFor(t *testing.T, home string) api.Dirs {
-	t.Setenv(api.HomeEnv, home)
-	d, err := api.DefaultDirs()
+func dirsFor(t *testing.T, dir string) home.Home {
+	t.Setenv(home.Env, dir)
+	d, err := home.Resolve()
 	if err != nil {
 		t.Fatal(err)
 	}
 	return d
 }
 
-func waitSocket(t *testing.T, d api.Dirs) {
+func waitSocket(t *testing.T, d home.Home) {
 	t.Helper()
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
-		if c, err := api.Dial(d); err == nil {
+		if c, err := api.Dial(d.Socket()); err == nil {
 			c.Close()
 			return
 		}
@@ -150,7 +151,7 @@ func run(t *testing.T, bin, home string, args ...string) string {
 func TestEndToEnd(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 
 	daemon := exec.Command(bin, "daemon", "--fake")
 	daemon.Env = env(home)
@@ -181,12 +182,12 @@ func TestEndToEnd(t *testing.T) {
 		t.Fatalf("second daemon: %v\n%s", err, out)
 	}
 
-	out := run(t, bin, home, "devices")
+	out := run(t, bin, home, "devices", "--fake")
 	if !strings.Contains(out, "Pixel 9 (fake)") || !strings.Contains(out, "iPhone 17 (fake)") {
 		t.Fatalf("devices:\n%s", out)
 	}
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	tools, err := agent.cs.ListTools(context.Background(), nil)
 	if err != nil || len(tools.Tools) != 27 {
 		t.Fatalf("tools: %v %v", tools, err)
@@ -212,7 +213,7 @@ func TestEndToEnd(t *testing.T) {
 		text, isErr := agent.call(t, "phone_tap", map[string]any{"ref": place, "intent": "Pay $12.80 for 1 chicken rice bowl"})
 		done <- result{text, isErr}
 	}()
-	ctl, err := api.DialControl(d)
+	ctl, err := api.DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,10 +228,10 @@ func TestEndToEnd(t *testing.T) {
 	if len(needs) != 1 || needs[0].Rule != "Payments" || !needs[0].HasScreenshot {
 		t.Fatalf("needs: %+v", needs)
 	}
-	if out := run(t, bin, home, "needs"); !strings.Contains(out, needs[0].ID) {
+	if out := run(t, bin, home, "needs", "--fake"); !strings.Contains(out, needs[0].ID) {
 		t.Fatalf("automan needs:\n%s", out)
 	}
-	run(t, bin, home, "decide", needs[0].ID, "allow", "enjoy")
+	run(t, bin, home, "decide", "--fake", needs[0].ID, "allow", "enjoy")
 	r := <-done
 	if r.isErr || !strings.HasPrefix(r.text, "settled") || !strings.Contains(r.text, "Order placed") || !strings.Contains(r.text, `note: "enjoy"`) {
 		t.Fatalf("approved tap:\n%s", r.text)
@@ -245,7 +246,7 @@ func TestEndToEnd(t *testing.T) {
 	}
 
 	// A second agent finds the phone held.
-	other := startMCP(t, bin, home, "codex")
+	other := startMCP(t, bin, home, "codex", "--fake")
 	text, isErr = other.call(t, "phone_connect", map[string]any{"device": "fake-pixel-9", "task": "Something else"})
 	if !isErr || !strings.Contains(text, "lease_held") || !strings.Contains(text, "Reorder last week's lunch") {
 		t.Fatalf("lease_held:\n%s", text)
@@ -276,7 +277,7 @@ func TestEndToEnd(t *testing.T) {
 	// task for the agent's next session (Options.LocalResumeGrace), which
 	// continues it; releasing it then frees the iPhone.
 	other.cs.Close()
-	again := startMCP(t, bin, home, "codex")
+	again := startMCP(t, bin, home, "codex", "--fake")
 	text, isErr = again.call(t, "phone_connect", map[string]any{"device": "fake-iphone-17", "task": "On the iPhone"})
 	if isErr || !strings.Contains(text, "iPhone 17 (fake)") {
 		t.Fatalf("continue on the iPhone:\n%s", text)
@@ -320,10 +321,10 @@ func TestEndToEnd(t *testing.T) {
 func TestShimStartsDaemon(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	defer func() {
 		// Stop the daemon the shim started.
-		if b, err := os.ReadFile(d.LockFile()); err == nil {
+		if b, err := os.ReadFile(d.Lock()); err == nil {
 			if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
 				syscall.Kill(pid, syscall.SIGTERM)
 				time.Sleep(200 * time.Millisecond)
@@ -335,7 +336,7 @@ func TestShimStartsDaemon(t *testing.T) {
 	if isErr || !strings.HasPrefix(text, "settled") {
 		t.Fatalf("connect:\n%s", text)
 	}
-	if st, err := os.Stat(d.TokenFile()); err != nil || st.Mode().Perm() != 0o600 {
+	if st, err := os.Stat(d.AgentToken()); err != nil || st.Mode().Perm() != 0o600 {
 		t.Fatalf("agent token: %v %v", st, err)
 	}
 }
@@ -354,7 +355,7 @@ func (b bearerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestDaemonServesHTTP(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	daemon := exec.Command(bin, "daemon", "--fake", "--http", "127.0.0.1:0")
 	daemon.Env = env(home)
 	var logs syncBuffer
@@ -386,7 +387,7 @@ func TestDaemonServesHTTP(t *testing.T) {
 	if url == "" {
 		t.Fatal("the daemon did not say where it serves HTTP")
 	}
-	token := strings.TrimSpace(run(t, bin, home, "token"))
+	token := strings.TrimSpace(run(t, bin, home, "token", "--fake"))
 	if len(token) < 32 {
 		t.Fatalf("token %q", token)
 	}
@@ -436,7 +437,7 @@ func TestDaemonServesHTTP(t *testing.T) {
 		text, _ := c.call(t, "phone_files", map[string]any{"action": "push", "intent": "Send the cat picture"})
 		pushed <- text
 	}()
-	ctl, err := api.DialControl(d)
+	ctl, err := api.DialControl(d.Socket())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -451,7 +452,7 @@ func TestDaemonServesHTTP(t *testing.T) {
 	if len(needs) != 1 || needs[0].Rule != "Files" || needs[0].Title != "Copy 2 files to Pixel 9 (fake)?" {
 		t.Fatalf("needs: %+v", needs)
 	}
-	run(t, bin, home, "decide", needs[0].ID, "allow")
+	run(t, bin, home, "decide", "--fake", needs[0].ID, "allow")
 	if text := <-pushed; !strings.HasPrefix(text, "settled") || !strings.Contains(text, "Copied 2 files to the phone") {
 		t.Fatalf("push:\n%s", text)
 	}

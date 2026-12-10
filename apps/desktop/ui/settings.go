@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"runtime"
 	"slices"
 	"sort"
 	"strings"
@@ -327,18 +326,7 @@ func (a *app) settingsSafety(c *mg.Context) {
 	a.alwaysAllowed(c)
 	a.grantsGroup(c)
 	group(c).Label(locales.SettingsSafetyProtections()).Children(func() {
-		desc := locales.SettingsSafetyUnlockDescOther()
-		switch runtime.GOOS {
-		case "darwin":
-			desc = locales.SettingsSafetyUnlockDescMac()
-		case "windows":
-			desc = locales.SettingsSafetyUnlockDescWindows()
-		}
-		if a.pin.ready && !a.pin.supported {
-			settingRow(c, locales.SettingsUnlockFromComputer(), locales.UnlockNotAvailable(), false, nil)
-		} else {
-			a.toggleRow(c, "unlock", locales.SettingsUnlockFromComputer(), desc, false, &st.UnlockFromComputer)
-		}
+		a.toggleRow(c, "unlock", locales.SettingsUnlockFromComputer(), locales.SettingsSafetyUnlockDesc(), false, &st.UnlockFromComputer)
 		a.offWhile(c, rulesYAML).Children(func() {
 			a.toggleRow(c, "codes", locales.SettingsSafetyHideCodes(), locales.SettingsSafetyHideCodesDesc(), false, &st.HideCodes)
 			a.toggleRow(c, "virtual-credentials", locales.SettingsSafetyVirtualCredentials(), locales.SettingsSafetyVirtualCredentialsDesc(), false, &st.VirtualCredentials)

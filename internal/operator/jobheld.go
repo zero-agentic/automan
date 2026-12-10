@@ -70,7 +70,7 @@ func (r *Runner) AnswerHeld(id string, row int, allow bool) error {
 	jr.mu.Lock()
 	i := slices.IndexFunc(jr.job.Subs, func(s SubTask) bool { return s.Row == row && s.State == SubHeld })
 	switch {
-	case i < 0 || jr.job.Planned():
+	case i < 0:
 		jr.mu.Unlock()
 		return ErrRowState
 	case !jr.job.State.Live() && jr.job.State != JobInterrupted:

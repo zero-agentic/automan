@@ -129,6 +129,9 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			a.skillsButton(c, dr, conv, true)
 			a.reasonButton(c, conv)
 			a.modeButton(c, dr, conv)
+			if conv == nil {
+				a.deskAgentButton(c, dr)
+			}
 			laid := a.ask.laid
 			a.ask.laid = a.ask.fit
 			name, need := a.modelChip(c, conv, a.ask.fit > 0)
@@ -140,7 +143,7 @@ func (a *app) deskComposer(c *mg.Context, th thread) {
 			}
 			running := mode == modeRunning
 			if running && stopControl(c, area, menus, "Automan") {
-				a.opt.Pilot.StopDesk(th.conv.ID)
+				a.opt.Pilot.Stop(th.conv.ID)
 			}
 			switch a.sendControl(c, area, dr.takeEnter(), action, false, a.canSend(dr), running) {
 			case sendNow:
@@ -303,6 +306,50 @@ func (d *draft) addFiles(paths []string, why string) {
 	d.focus = true
 }
 
+// deskAgents are the agents without a phone, Automan's desk first.
+func (a *app) deskAgents() []string {
+	if a.opt.Pilot.Definitions() == nil {
+		return []string{deskAgent}
+	}
+	a.readDefs()
+	var out []string
+	for _, d := range a.defs.list {
+		if !d.HasPhone() {
+			out = append(out, d.Name)
+		}
+	}
+	return out
+}
+
+// deskAgentOf is the agent a new conversation of dr runs: the one chosen,
+// while it is there, else the first.
+func (a *app) deskAgentOf(dr *draft) string {
+	switch agents := a.deskAgents(); {
+	case slices.Contains(agents, dr.agent):
+		return dr.agent
+	case len(agents) > 0:
+		return agents[0]
+	}
+	return deskAgent
+}
+
+// deskAgentButton chooses the agent of a new conversation, when there is
+// more than one without a phone.
+func (a *app) deskAgentButton(c *mg.Context, dr *draft) {
+	agents := a.deskAgents()
+	if len(agents) < 2 {
+		return
+	}
+	cur := a.deskAgentOf(dr)
+	button(c, cur, btnOpt{small: true}).Tooltip(locales.DeskAgent()).PopoverMenuButton(func(m *mg.Menu) {
+		for _, name := range agents {
+			if m.Item(name).Checked(name == cur).Chosen() {
+				dr.agent = name
+			}
+		}
+	})
+}
+
 // deskExtra is what goes with the desk's message: its pictures, files and
 // pasted text, and what it is about.
 func (a *app) deskExtra(dr *draft) operator.Extra {
@@ -337,7 +384,7 @@ func (a *app) deskSend(mode composerMode, th thread, dr *draft) {
 		}
 	default:
 		cfg := a.pilotConfig()
-		cfg.Agent = deskAgent
+		cfg.Agent = a.deskAgentOf(dr)
 		id, err := a.opt.Pilot.Start(cfg, operator.Request{Task: strings.TrimSpace(dr.words()), Skills: dr.skills, Mode: dr.mode, Extra: x})
 		switch {
 		case err == nil:

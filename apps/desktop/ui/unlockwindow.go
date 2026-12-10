@@ -15,12 +15,9 @@ import (
 
 // Unlock without asking (#231): for 1, 4, 8, 12 or 24 hours, Automan enters a
 // phone's saved PIN whenever an agent's step finds the phone locked, rather
-// than asking the person to confirm each unlock
-// (internal/gateway/unlockwindow.go).
+// than waiting for the person to unlock it (internal/gateway/unlockwindow.go).
 // It is per phone and off by default. The person turns it on in Settings ›
-// Phones or in ⋯ under the mirror, picks how long, and confirms once with
-// Touch ID, Windows Hello or the keyring's password, which the gateway asks
-// for. While it is on, a strip under the mirror says how long it has left,
+// Phones or in ⋯ under the mirror, and picks how long. While it is on, a strip under the mirror says how long it has left,
 // with End, and both switches say it too. The gateway keeps the window
 // (DeviceView.UnlockUntil); the client keeps only what the switches show
 // while the gateway opens or ends one.
@@ -65,8 +62,6 @@ func (a *app) windowBlocked(d gateway.DeviceView) string {
 		return locales.UnlockWindowNoUnlock()
 	case !a.settings.UnlockFromComputer:
 		return locales.UnlockWindowOff()
-	case st.ready && !st.supported:
-		return locales.UnlockNotAvailable()
 	case !st.saved[id]:
 		return locales.UnlockWindowNoPIN()
 	case st.wrong[id]:
@@ -82,10 +77,7 @@ func (a *app) windowSwitch(c *mg.Context, d gateway.DeviceView, where string) (o
 	id := d.Info.ID
 	switch {
 	case a.uw.busy[id]:
-		if a.uw.want[id] {
-			return true, false, locales.UnlockWindowConfirming()
-		}
-		return false, false, locales.UnlockWindowDesc()
+		return a.uw.want[id], false, locales.UnlockWindowDesc()
 	case windowOn(d):
 		left := windowLeft(c, d)
 		return true, true, locales.UnlockWindowUntil(untilWords(d.UnlockUntil, timeNow()), left)
@@ -217,18 +209,16 @@ func (a *app) endWindow(d gateway.DeviceView) {
 }
 
 // windowError says in plain words why the phone's unlock window did not
-// open, nothing when the person did not confirm.
+// open.
 func windowError(err error, name string) string {
 	switch {
-	case err == nil, errors.Is(err, secret.ErrCancelled):
+	case err == nil:
 		return ""
 	case errors.Is(err, gateway.ErrUnlockWindowEnded):
 		return locales.UnlockWindowChanged(name)
 	case errors.Is(err, gateway.ErrNoUnlock):
 		return locales.UnlockWindowFailed(name, locales.UnlockWindowNoUnlock())
-	case errors.Is(err, secret.ErrNotFound), errors.Is(err, secret.ErrMicrosoftAccount),
-		errors.Is(err, secret.ErrAccountRestricted), errors.Is(err, secret.ErrUnsupported),
-		errors.Is(err, driver.ErrOffline):
+	case errors.Is(err, secret.ErrNotFound), errors.Is(err, driver.ErrOffline):
 		return unlockError(err, name)
 	}
 	return locales.UnlockWindowFailed(name, err.Error())

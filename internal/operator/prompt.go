@@ -56,14 +56,11 @@ Notes:
 // task suggests them (notes), then the skills section (skillsSection), then
 // the schedule's rules.
 func systemPrompt(def Definition, cfg Config, notes bool, skills string, sch *Scheduled) string {
-	body, own := def.Body, rules
-	if def.Kind == KindOrchestrator {
-		own = orchestratorRules
-	}
+	body := def.Body
 	if strings.Contains(body, rulesMark) {
-		body = strings.ReplaceAll(body, rulesMark, own)
+		body = strings.ReplaceAll(body, rulesMark, rules)
 	} else {
-		body = "Automan's rules:\n" + own + "\n\n" + body
+		body = "Automan's rules:\n" + rules + "\n\n" + body
 	}
 	p := strings.ReplaceAll(body, stepsMark, strconv.Itoa(cfg.MaxSteps))
 	if notes {

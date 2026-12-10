@@ -443,12 +443,8 @@ func (a *app) jobListRow(c *mg.Context, j operator.Job, now time.Time) {
 	})
 }
 
-// jobMeta is who runs a job and over how many phones, and how many rows or,
-// for a job with a goal, tasks.
+// jobMeta is over how many phones a job runs, and how many rows.
 func jobMeta(j operator.Job, rows int) string {
-	if j.Planned() {
-		return locales.JobsMetaGoal(len(j.Spec.Target.Phones), rows)
-	}
 	return locales.JobsMeta(len(j.Spec.Target.Phones), rows)
 }
 

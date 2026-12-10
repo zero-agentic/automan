@@ -7,7 +7,7 @@ One **task** that runs on many phones, in place of the former New task (goal), N
 | # | Decision |
 | --- | --- |
 | D1 | **Sync operation** is phase 2: the person drives one phone and the selected phones follow, by element first and by coordinates when no element matches. |
-| D2 | One form, **Send task** (发任务): a full page, opened from Tasks and from Edit on a plan card of the desk. Its composer under the wall went with [agent-tools.md](agent-tools.md) T24: All phones' right panel is the desk's conversation, which proposes tasks on the selection. **How to split** offers three ways:<br>• Every phone (`each`).<br>• By data (`rows`): free phones pull rows.<br>• Planner (`plan`): the orchestrator proposes, and the person confirms before anything runs. |
+| D2 | One form, **Send task** (发任务): a full page, opened from Tasks and from Edit on a plan card of the desk. Its composer under the wall went with [agent-tools.md](agent-tools.md) T24: All phones' right panel is the desk's conversation, which proposes tasks on the selection. **How to split** offers two ways:<br>• Every phone (`each`).<br>• By data (`rows`): free phones pull rows. |
 | D3 | **Output fields** (带回结果) with a name and a type: text, number, yes/no or image.<br>• A field the model is unsure of puts the row in Review; a field it can't read stays empty.<br>• Write-back sends the values to the dataset in one action, and can be undone.<br>• Dataset columns have kinds, and a written-back column records its run. |
 | D4 | A phone may be in several tasks and runs one row at a time; the rest wait in a per-phone queue, shown as "+N queued". The same holds when schedules collide. |
 | D5 | **Unattended runs:** a row that needs the person is held (30 min by default) and the person is notified. Meanwhile the phone runs its next row. With no answer in time, the row ends **Unattended** (无人处理) and can be run again. Nothing is allowed automatically. |
@@ -96,7 +96,6 @@ type Unattended struct {
   | `job` | Reads the results of an ended job. |
 
 - **`Dist each`:** one row per phone, with no data. A target of one phone, with no outputs and no Trial, starts an ordinary chat task on that phone, as All phones' box does today.
-- **`Dist plan`:** see [Planner](#planner).
 - **Assign**
   - `column`: a row goes to the phone whose name or id is in `PhoneColumn`. A row that names no phone of the job is skipped ("No phone of the task is named").
   - `round_robin`: each row's phone is fixed when the job starts, and again for rows that `AddRows` adds. `AddPhones` does not move rows that are already assigned.
@@ -156,7 +155,7 @@ Earlier attempts' values stay in the row's attempt history, and the results show
 
 - `phonesFreeLocked` and `ErrPhoneInJob` are removed: a phone may be in any number of live jobs.
 - **`Runner.claims`:** one per device, holding the claimant and a FIFO of waiters.
-  - The claimants are a job's row, a planner's task, a single-task schedule, and the person's or an agent's task that Ask Automan runs.
+  - The claimants are a job's row, a single-task schedule, and the person's or an agent's task that Ask Automan runs.
   - A job's scheduler calls `claim(device, who)` before starting a row and releases it when the row ends. Waiters are served in the order they asked, so a phone alternates between jobs row by row.
   - A schedule or a person's task asks too and is served ahead of the next job row, so it never loses to the 250 ms job tick.
 - **Tasks outside the runner** (an outside agent's own MCP session, the person's control of the mirror) are seen as busy, as today: jobs wait.
@@ -179,25 +178,6 @@ Earlier attempts' values stay in the row's attempt history, and the results show
 | `AcceptRow(id, row, values)` | Review → Done, with the person's values. |
 | `AnswerHeld(id, row, allow bool)` | D5 (below). |
 | `WriteBack(id, fields)`, `UndoWriteBack(dataset)` | D3 (below). |
-
-Pause and Retry failed work for plan jobs too.
-
-### Planner
-
-Replaces goal jobs (`StartGoal`, `GoalSpec`). The orchestrator (`orch*.go`) runs in two stretches.
-
-1. **Planning:** tools `phones`, `rows`, `skill` and `propose`.
-   - `propose { tasks: [{phones, instruction}], note }` ends the stretch.
-   - The job waits as `JobProposed` and shows the plan with Confirm, Edit and Stop.
-2. **Running**, after Confirm: today's tools (`subagent`, `batch`, `wait`, `steer`, `cancel`, `finish`), with the confirmed plan in its first message.
-   - `subagent` may only use the plan's phones.
-   - A new `batch` still waits for the person (`ConfirmJob`).
-
-Further rules:
-
-- A planner's task claims its phone like a row: a busy phone queues it instead of refusing it (`orchsub.go`).
-- `batch` builds the new spec (`Instructions`, not `Steps`).
-- Each subtask's finish takes the job's `Outputs`. The plan job's results are its subtasks' rows.
 
 ### Unattended rows (D5)
 
@@ -307,7 +287,7 @@ CREATE TABLE IF NOT EXISTS device_tags (
 | --- | --- | --- |
 | Phone wall | `apps/desktop/ui/view.go`, `apps/desktop/ui/wall.go` | • Thumbnails in three sizes.<br>• Status and tag chips.<br>• Selection: click, Shift-click, marquee, ⌘A, Esc, a whole group.<br>• While phones are selected, a dark toolbar floats over the bottom of the wall (`wallToolbar`, `selectionToolbar`): how many, Add to group, Add tag, Install app, Select all and ×. Sync shows there in phase 2.<br>• On each tile: the row it runs and "+N queued".<br>• A tile that waits for the person has a halo and a label: Needs approval (amber) or Your turn (violet, a handoff, a lock or a setup step; `deviceAsk`).<br>• The header's chip "N need you" with View opens Needs you.<br>• Double-click opens the phone page.<br>• The right panel is the desk's conversation ([client.md](client.md#all-phones-right-panel-the-desk)); its dock holds only the requests about no phone. |
 | Send task | `apps/desktop/ui/sendtask.go` (replaces `newtask.go`, `newjob.go`, `jobtemplates.go`) | **Full page:** the target chip (`Runner.TargetOf`: the selection, else the group shown, else the idle phones), the instruction with variables, How to split, the data and its preview, assign, outputs editor, mode, limits and total, concurrency, retry, agent, apps, install and clearing, templates. The grant card sits beside it, as today. |
-| Run page | `apps/desktop/ui/jobs.go` | • Needs line (`jobNeedsLine`): how many things the task waits for and of which kinds, One by one for two or more handoffs, and Go, which opens Needs you on the task. The planner's pane (`orchestra.go`) has the same line.<br>• Screens / Table views.<br>• Row drawer: inputs, outputs, steps, Take over, Retry, Accept.<br>• Header: version chip, Edit instruction, concurrency, mode, Pause, Stop.<br>• Add phones, Add rows, Rejoin.<br>• Planner: the plan with Confirm, and `orchestra.go`'s pane. |
+| Run page | `apps/desktop/ui/jobs.go` | • Needs line (`jobNeedsLine`): how many things the task waits for and of which kinds, One by one for two or more handoffs, and Go, which opens Needs you on the task.<br>• Screens / Table views.<br>• Row drawer: inputs, outputs, steps, Take over, Retry, Accept.<br>• Header: version chip, Edit instruction, concurrency, mode, Pause, Stop.<br>• Add phones, Add rows, Rejoin. |
 | Results | `apps/desktop/ui/jobs.go` | • Output columns in the accent color.<br>• Failures grouped by reason.<br>• Write-back banner with Undo.<br>• Retry failed, Run again, Save as template, Schedule.<br>• Export, outputs included, image values as paths. |
 | Needs you | `apps/desktop/ui/needs.go`, `queue.go` | • Sidebar entry with a count.<br>• Grouped by task, then Phones for requests outside tasks; filter chips per task and Phones when there are several (`needsShown`, `openNeeds`).<br>• Approvals merged by key into one card with the phones as rows and the countdown: Deny all and Allow all (its menu: this time only, for this task). Where the mode does not lift a request (D7), each phone's row has Deny and Allow instead.<br>• A task's handoffs with the same words in one violet card with One by one (Go for one).<br>• Held rows: "Row paused", time left, Deny and Allow. Review rows: "Check the result", View and Looks right.<br>• One by one opens each phone's page in turn under a bar (n / total, Skip, Exit), moves on once a request is answered, ends when the person leaves the phone, and returns to where it started after the last. See [client.md](client.md#needs-you-and-one-by-one). |
 | Tasks | `apps/desktop/ui/tasks.go` | Running, Templates, Schedules, History. |
@@ -336,7 +316,7 @@ The UI rules of builtin-agent.md hold: labels and states, no explanatory sentenc
 
 | Phase | Content |
 | --- | --- |
-| 1a | The spec and store (`Dist`, `Instruction`, `Source`, `Target`, Assign column), the new row states and restart, outputs and finish, claims, Away, Out and Rejoin, end kinds and retry, Trial, the Runner methods except the D3 and D5 ones, the planner. |
+| 1a | The spec and store (`Dist`, `Instruction`, `Source`, `Target`, Assign column), the new row states and restart, outputs and finish, claims, Away, Out and Rejoin, end kinds and retry, Trial, the Runner methods except the D3 and D5 ones. |
 | 1b | Groups and tags; approval fields, merging and Allow all; Needs you; unattended (session flag, held rows, row allowance, notification, `AnswerHeld`); template schedules. |
 | 1c | Datasets (kinds, row ids, merge, xlsx, folders, limits) with `WriteBack`, `AcceptRow` and AddRows over a dataset; the wall, Send task, run page, results, the phone page's run card, the sidebar. The old screens are removed. |
 | 2 | Sync operation. |
@@ -367,9 +347,8 @@ Departures from the design above, each the conservative choice.
 
 | Area | As built |
 | --- | --- |
-| Source | `Source` carries pasted rows (`Columns`, `Rows`). A planned job cannot be a source (`ErrSource`). |
+| Source | `Source` carries pasted rows (`Columns`, `Rows`). |
 | Rows | Review rows count as done when the job ends. Number outputs are kept as plain digits. |
-| Planner | Planning and running are two transcripts; a plan cut off by a restart is made again. A planner cannot be scheduled (`ErrNotSchedulable`). Retrying an ended planned job runs its tasks without the orchestrator. |
 | Held rows | Allow ends the held attempt Failed and queues a new one; a row bound to a phone (Every phone, Column, Round robin) runs again on its phone. `Allowed` matches the app by name or id. |
 | Edit instruction | Refused on Proposed and Interrupted jobs; rerunning an ended job asks for the grant as Retry failed does, and fails with `ErrPhoneGone` when a phone is gone. |
 | Write-back | Replacing a column of another kind empties the cells it cannot take; Undo restores them. |

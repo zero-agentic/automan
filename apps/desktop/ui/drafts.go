@@ -39,6 +39,9 @@ type draft struct {
 	// mode is the permission mode the person chose for a new conversation,
 	// "" to follow Automan's or the default.
 	mode policy.Mode
+	// agent is the agent a new conversation without a phone runs; "" is
+	// the first (deskAgents).
+	agent string
 	// sched is when the task runs instead of now; its Task and Device are
 	// filled in as it is saved.
 	sched *schedule.Schedule

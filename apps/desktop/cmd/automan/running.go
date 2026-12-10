@@ -3,7 +3,6 @@ package main
 import (
 	"errors"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -33,8 +32,8 @@ const takeOverTimeout = 15 * time.Second
 //
 // It returns an error that says what to do when the other Automan does not
 // answer or does not quit.
-func takeOver(c gatewayConfig, dirs api.Dirs, background bool, start func(gatewayConfig) (*runningGateway, error)) (*runningGateway, error) {
-	ctl, err := api.DialControl(dirs)
+func takeOver(c gatewayConfig, background bool, start func(gatewayConfig) (*runningGateway, error)) (*runningGateway, error) {
+	ctl, err := api.DialControl(c.Home.Socket())
 	if err != nil {
 		c.Log.Warn("another Automan holds the gateway but does not answer", "err", err)
 		return nil, &otherAutomanError{err: err}
@@ -63,12 +62,12 @@ func takeOver(c gatewayConfig, dirs api.Dirs, background bool, start func(gatewa
 	}
 	c.Log.Info("taking over from an Automan daemon", "its version", v.Version)
 	// Agents' shims wait for the app, as for an update's restart.
-	upd := newUpdater(dirs, c.Log)
+	upd := newUpdater(c.Home, c.Log)
 	upd.MarkRestart()
 	err = ctl.Call("quit", nil, nil)
 	ctl.Close()
 	if err != nil {
-		update.RestartDone(filepath.Dir(upd.StatePath))
+		update.RestartDone(upd.RestartMarker)
 		return nil, &otherAutomanError{err: fmt.Errorf("it did not quit: %w", err)}
 	}
 	deadline := time.Now().Add(takeOverTimeout)
@@ -79,7 +78,7 @@ func takeOver(c gatewayConfig, dirs api.Dirs, background bool, start func(gatewa
 			return rg, err
 		}
 		if time.Now().After(deadline) {
-			update.RestartDone(filepath.Dir(upd.StatePath))
+			update.RestartDone(upd.RestartMarker)
 			return nil, &otherAutomanError{err: err}
 		}
 		time.Sleep(200 * time.Millisecond)

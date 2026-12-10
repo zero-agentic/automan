@@ -10,8 +10,7 @@ import (
 
 // listenSocket listens on the Unix socket, readable only by the user. The
 // caller holds the lock, so a socket file left there is stale.
-func listenSocket(d Dirs) (net.Listener, func(), error) {
-	path := d.Socket()
+func listenSocket(path string) (net.Listener, func(), error) {
 	if err := checkSocketPath(path); err != nil {
 		return nil, nil, err
 	}
@@ -27,8 +26,7 @@ func listenSocket(d Dirs) (net.Listener, func(), error) {
 	return ln, func() { os.Remove(path) }, nil
 }
 
-func dialSocket(d Dirs, timeout time.Duration) (net.Conn, error) {
-	path := d.Socket()
+func dialSocket(path string, timeout time.Duration) (net.Conn, error) {
 	if err := checkSocketPath(path); err != nil {
 		return nil, err
 	}

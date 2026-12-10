@@ -16,7 +16,6 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -66,7 +65,6 @@ type jobsState struct {
 
 	edit    instrEdit
 	add     rowsAdd
-	planEd  planEdit
 	wb      writeBack
 	tplName nameForm // Save as template of a task that ended
 
@@ -76,17 +74,9 @@ type jobsState struct {
 	tplDel   deleteAsk
 	tplDelID string
 
-	// The orchestrator of a job with a goal: the person's message for it
-	// (steerGen starts its field anew when it was sent), why it was not
-	// sent, its log, and the plans of the batches it proposed, by job.
-	steer    string
-	steerGen int
-	steerErr string
-	log      mg.ListState
-	plans    map[string]jobPlan
-	// returned are the person's messages the orchestrator gave back as it
-	// stopped, by job; a job is in it once they were taken.
-	returned map[string][]hrt.Message
+	// plans are what the proposed batches ask the person to authorize, by
+	// job.
+	plans map[string]jobPlan
 }
 
 // instrEdit is the sheet that gives a task a new version of its instruction
@@ -176,18 +166,6 @@ func (st *jobsState) job(id string) (operator.Job, bool) {
 		}
 	}
 	return operator.Job{}, false
-}
-
-// proposals are the batches the orchestrator of job proposed that wait for
-// the person.
-func (st *jobsState) proposals(job string) []operator.Job {
-	var out []operator.Job
-	for _, j := range st.list {
-		if j.Parent == job && j.State == operator.JobProposed {
-			out = append(out, j)
-		}
-	}
-	return out
 }
 
 // jobTitleOf is the title of the job a gateway task ran for, when it did.
@@ -494,25 +472,20 @@ func countsLine(rows []jobRow) string {
 	return strings.Join(parts, " · ")
 }
 
-// jobCost is what the job's attempts cost, and its orchestrator's, in the
-// words the job's model is priced in: dollars, or tokens.
+// jobCost is what the job's attempts cost, in the words the job's model is priced in: dollars, or tokens.
 func jobCost(j operator.Job) string {
 	cost, tokens := jobSpent(j, time.Time{})
 	return costWords(j.Config, cost, tokens)
 }
 
-// jobSpent is what the job's attempts that started since then, and its
-// orchestrator when the job did, used; no time is all of it.
+// jobSpent is what the job's attempts that started since then used; no
+// time is all of it.
 func jobSpent(j operator.Job, since time.Time) (cost float64, tokens int64) {
 	for _, s := range j.Subs {
 		if !s.Started.Before(since) {
 			cost += s.Cost
 			tokens += s.Tokens
 		}
-	}
-	if j.Orch != nil && !j.Started.Before(since) {
-		cost += j.Orch.Cost
-		tokens += j.Orch.Tokens
 	}
 	return cost, tokens
 }
@@ -642,8 +615,7 @@ func pill(c *mg.Context, text string, ink, fill mg.Color) mg.Element {
 func (a *app) openJob(id string) {
 	st := &a.jobs
 	st.open, st.filter, st.row, st.pick = id, showAll, 0, -1
-	st.grid, st.log, st.steer, st.steerErr = mg.ListState{}, mg.ListState{}, "", ""
-	st.planEd, st.reason = planEdit{}, ""
+	st.grid, st.reason = mg.ListState{}, ""
 }
 
 // openRow shows a job's page with the drawer of a row.
@@ -667,31 +639,26 @@ func (a *app) jobPage(c *mg.Context, j operator.Job) {
 	counts := kindCounts(rows)
 	title := j.Spec.Heading()
 	a.jobHeader(c, j, rows)
-	switch {
-	case j.Planned():
-		a.goalBody(c, j, rows, counts)
-	default:
-		mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
-			a.jobToolbar(c, j, rows, counts, now)
-			switch {
-			case j.State == operator.JobProposed:
-				a.proposedCard(c, j)
-			case j.State.Live() || j.State == operator.JobInterrupted:
-				a.jobNeedsLine(c, j, rows)
-				a.trialCard(c, j, rows)
-			default:
-				a.jobTotals(c, j, counts, now)
-				a.writeBackBanner(c, j)
-			}
-			a.rowFilters(c, j, counts, len(rows))
-			a.failureReasons(c, j, rows)
-			if st.table || !j.State.Live() {
-				a.rowsTable(c, j, rows)
-			} else {
-				a.phoneScreens(c, j, rows)
-			}
-		})
-	}
+	mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
+		a.jobToolbar(c, j, rows, counts, now)
+		switch {
+		case j.State == operator.JobProposed:
+			a.proposedCard(c, j)
+		case j.State.Live() || j.State == operator.JobInterrupted:
+			a.jobNeedsLine(c, j, rows)
+			a.trialCard(c, j, rows)
+		default:
+			a.jobTotals(c, j, counts, now)
+			a.writeBackBanner(c, j)
+		}
+		a.rowFilters(c, j, counts, len(rows))
+		a.failureReasons(c, j, rows)
+		if st.table || !j.State.Live() {
+			a.rowsTable(c, j, rows)
+		} else {
+			a.phoneScreens(c, j, rows)
+		}
+	})
 	a.rowDrawer(c, j, rows)
 	a.jobSheets(c, j, rows)
 	if st.stopAsk {
@@ -703,6 +670,54 @@ func (a *app) jobPage(c *mg.Context, j operator.Job) {
 		st.open = ""
 		a.jobDo(locales.JobsCallDelete(), func() error { return a.opt.Pilot.DeleteJob(j.ID) })
 	}
+}
+
+// proposedPlan is what the person would authorize for a proposed batch,
+// read once.
+func (a *app) proposedPlan(j operator.Job) (operator.Plan, error) {
+	st := &a.jobs
+	if pl, ok := st.plans[j.ID]; ok {
+		return pl.plan, pl.err
+	}
+	plan, err := a.opt.Pilot.PlanJob(j.Spec)
+	if st.plans == nil {
+		st.plans = map[string]jobPlan{}
+	}
+	st.plans[j.ID] = jobPlan{plan: plan, err: err}
+	return plan, err
+}
+
+// proposedCard is a proposed batch: what it is, what it asks the person to
+// authorize, and Start or Discard.
+func (a *app) proposedCard(c *mg.Context, j operator.Job) {
+	p := pal(c)
+	st := &a.jobs
+	plan, err := a.proposedPlan(j)
+	needed := err == nil && plan.Needed()
+	card(c, mg.Column(c.Key("proposed-"+j.ID)).Shrink(0)).Padding(sp4).Gap(sp3).Children(func() {
+		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
+			mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
+				mg.Text(c, j.Spec.Heading()).FontWeight(fwSemibold).SingleLine()
+				mg.Text(c, jobMeta(j, len(j.Rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+			})
+			if button(c, locales.JobsDiscard(), btnOpt{small: true}).Clicked() {
+				a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(j.ID); return nil })
+			}
+			label, opt := locales.AskStart(), btnOpt{small: true, kind: btnPrimary}
+			if needed {
+				label, opt.icon = locales.JobsAuthorize(), icShield
+			}
+			if button(c, label, opt).Disabled(st.busy).Clicked() {
+				a.confirmJob(j.ID)
+			}
+		})
+		if needed {
+			a.grantCard(c, plan)
+		}
+		if err != nil {
+			redText(c, a.errorText(err))
+		}
+	})
 }
 
 // jobHeader is a job's header: its title, state and instruction's version,
@@ -731,17 +746,17 @@ func (a *app) jobHeader(c *mg.Context, j operator.Job, rows []jobRow) {
 func (a *app) jobButtons(c *mg.Context, j operator.Job, rows []jobRow) {
 	st := &a.jobs
 	live := j.State.Live()
-	if !j.Planned() && live && j.State != operator.JobProposed {
+	if live && j.State != operator.JobProposed {
 		if button(c, locales.JobsEditInstruction(), btnOpt{small: true}).Clicked() {
 			a.editInstruction(j)
 		}
 	}
-	if !j.Planned() && (live || j.State == operator.JobInterrupted) {
+	if live || j.State == operator.JobInterrupted {
 		a.jobModeButton(c, j)
 	}
 	switch j.State {
 	case operator.JobRunning:
-		if !j.Planned() && button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
+		if button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
 			a.jobDo(locales.JobsCallPause(), func() error { return a.opt.Pilot.PauseJob(j.ID) })
 		}
 	case operator.JobPaused, operator.JobInterrupted:
@@ -790,7 +805,7 @@ func (a *app) jobToolbar(c *mg.Context, j operator.Job, rows []jobRow, counts ma
 	for i, r := range rows {
 		kinds[i] = r.kind
 	}
-	editable := !j.Planned() && (j.State.Live() || j.State == operator.JobInterrupted)
+	editable := j.State.Live() || j.State == operator.JobInterrupted
 	mg.Row(c).Gap(sp3).AlignItems(mg.Center).Shrink(0).Children(func() {
 		mg.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 			rowBar(c, "bar", kinds, 8).Label(countsLine(rows))
@@ -1318,7 +1333,7 @@ func (a *app) rowActions(c *mg.Context, j operator.Job, r jobRow) {
 				a.selectPhone(r.sub.Device)
 			}
 		}
-		if r.kind.retryable() && j.State != operator.JobInterrupted && !j.Planned() {
+		if r.kind.retryable() && j.State != operator.JobInterrupted {
 			if button(c, locales.JobsRetry(), btnOpt{small: true, icon: icRetry}).Clicked() {
 				a.retryRows(j.ID, []int{r.n})
 			}
@@ -1395,7 +1410,7 @@ func (a *app) rowDrawer(c *mg.Context, j operator.Job, rows []jobRow) {
 					a.showRowFiles(r.sub)
 				}
 			}
-			if r.kind.retryable() && j.State != operator.JobInterrupted && !j.Planned() {
+			if r.kind.retryable() && j.State != operator.JobInterrupted {
 				if button(c, locales.JobsRetry(), btnOpt{small: true, kind: btnPrimary, icon: icRetry}).Clicked() {
 					a.retryRows(j.ID, []int{r.n})
 				}
@@ -1763,7 +1778,7 @@ func (a *app) resumeJob(id string) {
 	a.askingJob(locales.JobsCallResume(), func() error { return a.opt.Pilot.ResumeJob(id) })
 }
 
-// confirmJob starts a batch an orchestrator proposed.
+// confirmJob starts a proposed batch.
 func (a *app) confirmJob(id string) {
 	a.askingJob(locales.JobsCallStart(), func() error { return a.opt.Pilot.ConfirmJob(id) })
 }

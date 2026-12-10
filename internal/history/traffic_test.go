@@ -1,6 +1,7 @@
 package history
 
 import (
+	"path/filepath"
 	"context"
 	"slices"
 	"testing"
@@ -8,7 +9,7 @@ import (
 
 func TestTrafficDevices(t *testing.T) {
 	ctx := context.Background()
-	s, err := Open(t.TempDir())
+	s, err := openTemp(t)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +59,7 @@ func TestTrafficDevices(t *testing.T) {
 func TestTrafficRoutes(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
-	s, err := Open(dir)
+	s, err := Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +73,7 @@ func TestTrafficRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.Close()
-	s, err = Open(dir)
+	s, err = Open(dir, filepath.Join(dir, "recordings"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@
 // never while DO_NOT_TRACK is set.
 //
 // Crash reports come from the Go runtime, which writes a crash to a file
-// in the data folder (runtime/debug.SetCrashOutput); the next launch sends
+// in the home (runtime/debug.SetCrashOutput); the next launch sends
 // them under the same setting. Feedback goes to GitHub as an issue that the
 // person reads and submits themselves (IssueURL).
 //
@@ -69,9 +69,12 @@ const (
 
 // Options configure Open.
 type Options struct {
-	// Dir is Automan's data folder. The client keeps its state in
+	// Dir is Automan's home. The client keeps its state in
 	// telemetry.json there, and crash reports in crashes/.
 	Dir string
+	// LogDir holds automan.log and daemon.log, whose ends go with
+	// feedback.
+	LogDir string
 	// Version is Automan's version.
 	Version string
 	// Process is "app" or "daemon".
@@ -163,7 +166,7 @@ func Open(opt Options) *Client {
 	if opt.Dir != "" {
 		c.path = filepath.Join(opt.Dir, "telemetry.json")
 		if err := os.MkdirAll(opt.Dir, 0o700); err != nil {
-			c.log.Warn("telemetry: data folder", "err", err)
+			c.log.Warn("telemetry: home", "err", err)
 		}
 		c.load()
 	}

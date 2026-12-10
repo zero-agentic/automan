@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // The shim reads the agent token again each time it connects, so after the
@@ -21,22 +22,21 @@ func TestShimConnectsWithANewToken(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		base = ""
 	}
-	home, err := os.MkdirTemp(base, "automan-shim-")
+	dir, err := os.MkdirTemp(base, "automan-shim-")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { os.RemoveAll(home) })
-	t.Setenv(api.HomeEnv, home)
-	d, err := api.DefaultDirs()
-	if err != nil {
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	d := home.At(dir)
+	if err := d.Ensure(); err != nil {
 		t.Fatal(err)
 	}
-	ln, err := api.Listen(d)
+	ln, err := api.Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer ln.Close()
-	tok, err := api.NewToken(d.TokenFile())
+	tok, err := api.NewToken(d.AgentToken())
 	if err != nil {
 		t.Fatal(err)
 	}

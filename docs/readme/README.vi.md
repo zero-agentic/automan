@@ -13,7 +13,7 @@ Claude Code, Codex, Cursor hoặc bất kỳ agent MCP nào điều khiển mộ
 - **Mọi agent, một cú nhấp.** **Settings › Agents** kết nối các agent trên máy tính của bạn.
 - **Automan trên điện thoại.** Nhiệm vụ trên Android và iPhone bằng mô hình của riêng bạn, không cần máy tính.
 - **Nhiều điện thoại.** Một nhiệm vụ trên nhiều điện thoại, mỗi máy một dòng trong bảng tính của bạn.
-- **Điện thoại bị khóa?** Lưu mã PIN và mở khóa từ máy tính bằng Touch ID, Windows Hello hoặc keyring; ở Full access thì tự mở. Agent không bao giờ thấy mã PIN.
+- **Điện thoại bị khóa?** Lưu mã PIN và mở khóa từ máy tính; ở Full access thì tự mở. Mã PIN nằm trong một tệp ở `~/.automan`; các chương trình và agent trên máy tính này đọc được.
 - **Nhỏ gọn và native.** 16–22 MB, được [MyGo](https://github.com/egoist/mygo) vẽ trên GPU. Không Electron.
 - **Miễn phí và mã nguồn mở.** Apache-2.0. Không cần tài khoản.
 
@@ -136,7 +136,7 @@ Thêm một nhà cung cấp và API key của nó trong **Settings › Providers
 
 - **All phones:** một bức tường trực tiếp của mọi điện thoại, với nhóm và thẻ.
 - **Automan** bên cạnh biến một bảng tính thành một tập dữ liệu và đề xuất một nhiệm vụ cho các điện thoại bạn chọn. Không gì chạy cho đến khi bạn nhấp **Start**.
-- **Send task:** **Every phone**, **By data** (mỗi máy một dòng, từ một tập dữ liệu, một bảng dán vào hoặc một tệp CSV, TSV, JSON hay xlsx) hoặc **Planner** (Automan chia việc, bạn xác nhận).
+- **Send task:** **Every phone** hoặc **By data** (mỗi máy một dòng, từ một tập dữ liệu, một bảng dán vào hoặc một tệp CSV, TSV, JSON hay xlsx).
 - **Kết quả** trả về có kiểu và có thể ghi lại vào tập dữ liệu.
 - **Needs you:** mọi yêu cầu ở một chỗ. Cùng một phê duyệt trên nhiều điện thoại là một thẻ; **One by one** đưa bạn lần lượt qua các điện thoại cần cùng một việc từ bạn.
 - **Mẫu** chạy theo lịch, trên các điện thoại đã chọn hoặc một nhóm.
@@ -173,7 +173,7 @@ Không. Phê duyệt diễn ra trong Automan, giữa agent và điện thoại. 
 - Ứng dụng bị chặn (mặc định là ngân hàng, ví và trình quản lý mật khẩu; **Settings › Safety**): không màn hình, không thông báo. Bạn có thể cho phép một ứng dụng cho một nhiệm vụ.
 - Mã một lần: bị che, trừ ở Full access. Lịch sử luôn che chúng.
 - Ô mật khẩu: đóng, trừ khi bạn cho phép cho tài khoản thử nghiệm.
-- Mã PIN của điện thoại: không bao giờ. Chỉ Automan nhập nó, để mở khóa.
+- Mã PIN của điện thoại: không hiện trên màn hình điện thoại; chỉ Automan nhập nó, để mở khóa. Mã PIN nằm trong một tệp ở `~/.automan`; các agent có công cụ tệp trên máy tính này đọc được.
 
 </details>
 

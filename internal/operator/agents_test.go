@@ -580,7 +580,7 @@ func TestAgentCannotContinueAStoppedTask(t *testing.T) {
 	id := taskID(t, text)
 	<-asked
 	h.g.Stop("pixel")
-	h.r.Stop("pixel")
+	stopPhone(h.r, "pixel")
 	if text = a.waitEnd(t, id); !strings.HasPrefix(text, "stopped") {
 		t.Fatalf("end:\n%s", text)
 	}

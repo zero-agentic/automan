@@ -396,7 +396,7 @@ func TestTranscriptEndsWhenThePersonStops(t *testing.T) {
 	dir := t.TempDir()
 	h := transcriptHarness(t, dir)
 	h.api.turns = []func(string, *http.Request) any{
-		then(func() { h.r.Stop("pixel") }, calls(tool("t1", "phone_launch", map[string]any{"app": "Dinely"}))),
+		then(func() { stopPhone(h.r, "pixel") }, calls(tool("t1", "phone_launch", map[string]any{"app": "Dinely"}))),
 	}
 	if st := h.run(t, Config{Provider: providers.Anthropic}, "Open Dinely"); st.End != runtime.Stopped {
 		t.Fatalf("status: %+v", st)

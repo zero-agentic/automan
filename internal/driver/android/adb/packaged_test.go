@@ -30,7 +30,7 @@ func TestPackagedADB(t *testing.T) {
 	if fi, err := os.Stat(filepath.Join(app, "Contents")); err == nil && fi.IsDir() {
 		path = filepath.Join(app, "Contents", "Helpers", "adb")
 	}
-	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	useCache(t)
 	t.Setenv("ADB_SERVER_SOCKET", "")
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	t.Setenv("ANDROID_ADB_SERVER_PORT", freePort(t))

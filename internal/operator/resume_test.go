@@ -273,12 +273,17 @@ func TestInterruptedTaskWithACutFile(t *testing.T) {
 
 // A start ends every stretch a restart cut off, whoever started it, and each
 // conversation opens: one of the person's or an agent's can be continued, a
-// row of a batch job cannot. The gateway hears of each task.
+// row of a batch job cannot, nor one without a phone whose agent has one.
+// The gateway hears of each task.
 func TestRestoreEndsEveryCutStretch(t *testing.T) {
 	dir := t.TempDir()
 	now := time.Now()
 	mk := func(device, words, by, job string, age time.Duration, end string) string {
-		tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_" + words, Words: words, By: by, Meta: meta{Device: device, Job: job}.raw(),
+		ref := "t_" + words
+		if device == "" {
+			ref = ""
+		}
+		tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: ref, Words: words, By: by, Meta: meta{Device: device, Job: job}.raw(),
 			Created: now.Add(-age), Model: session.Model{Provider: "anthropic", ID: "claude-opus-5-5"}})
 		if err != nil {
 			t.Fatal(err)
@@ -311,11 +316,8 @@ func TestRestoreEndsEveryCutStretch(t *testing.T) {
 		var st Status
 		eventually(t, words+" opens", func() bool { var ok bool; st, ok = r.Conversation(id); return ok })
 		want := runtime.Interrupted
-		switch words {
-		case "ended":
+		if words == "ended" {
 			want = runtime.Done
-		case "no phone":
-			want = runtime.Interrupted // no end of its own: it is not a phone's
 		}
 		if st.End != want || st.Running() || st.Continuable != (words != "a row's" && words != "no phone") {
 			t.Errorf("%s: %+v", words, st)
@@ -362,8 +364,8 @@ func (f *fakeTasks) marked() []string {
 
 // The sweep deletes a transcript, with its pictures, when its task is gone
 // from the gateway and it is older than a minute; it keeps the others: a task
-// that lives, a task it cannot ask about, one just written, and, of those with
-// no task, one that is open and not a day old.
+// that lives, a task it cannot ask about, one just written, one without a
+// phone, and, of those with no task, one that is open and not a day old.
 func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	dir := t.TempDir()
 	old := time.Now().Add(-time.Hour)
@@ -389,8 +391,9 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	alive := write("alive", old, true, "t_alive")
 	unknown := write("unknown", old, true, "t_fail")
 	recent := write("recent", time.Now(), true, "t_gone4")
-	// With no task, as one that ended before it reached the phone, or open
-	// with no phone, which no start ends: one of more than a day goes.
+	// With no task, as one that ended before it reached the phone: one of
+	// more than a day goes. One without a phone goes when the person deletes
+	// it.
 	none := write("none", old, true, "")
 	noneOld := write("none", time.Now().Add(-26*time.Hour), true, "")
 	stale := write("", time.Now().Add(-26*time.Hour), false, "")
@@ -404,20 +407,20 @@ func TestSweepDeletesTranscriptsOfGoneTasks(t *testing.T) {
 	r.sweep(context.Background())
 
 	exists := func(path string) bool { _, err := os.Stat(path); return err == nil }
-	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "none": none, "young": young} {
+	for name, path := range map[string]string{"alive": alive, "unknown": unknown, "recent": recent, "none": none, "stale": stale, "young": young} {
 		if !exists(path) {
 			t.Errorf("%s was deleted", name)
 		}
 	}
-	for name, path := range map[string]string{"none old": noneOld, "stale": stale} {
+	for name, path := range map[string]string{"none old": noneOld} {
 		if exists(path) {
 			t.Errorf("%s was kept", name)
 		}
 	}
-	if exists(strings.TrimSuffix(gone, ".jsonl") + ".files") {
+	if exists(strings.TrimSuffix(gone, ".jsonl") + ".pictures") {
 		t.Error("the pictures of a deleted transcript stay")
 	}
-	if !exists(strings.TrimSuffix(alive, ".jsonl") + ".files") {
+	if !exists(strings.TrimSuffix(alive, ".jsonl") + ".pictures") {
 		t.Error("the pictures of a kept transcript went")
 	}
 }
@@ -542,7 +545,7 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 
 	h2 := newHarnessWith(t, func(o *Options) { o.TranscriptDir = dir }, func(o *gateway.Options) {
 		o.DataDir = data
-		o.UnlockWindowPIN = func(context.Context, string, time.Duration) (string, error) { return demo.PIN, nil }
+		o.PIN = func(context.Context, string) (string, error) { return demo.PIN, nil }
 	})
 	if err := h2.g.OpenUnlockWindow("pixel", time.Hour); err != nil {
 		t.Fatal(err)
@@ -591,29 +594,6 @@ func TestScheduledRunCutOffByARestart(t *testing.T) {
 	}
 	if s := windowSteps(h2.task(t)); len(s) != 1 || !strings.HasPrefix(s[0], "Unlocked without asking (until ") {
 		t.Errorf("steps once continued: %q", s)
-	}
-}
-
-// A transcript whose header names no phone is not a phone's conversation: a
-// start leaves it as it is.
-func TestRestoreSkipsATranscriptWithNoDevice(t *testing.T) {
-	dir := t.TempDir()
-	tr, err := session.Create(dir, session.Header{Agent: operatorName, Ref: "t_x", Words: "no phone", Created: time.Now()})
-	if err != nil {
-		t.Fatal(err)
-	}
-	tr.Close()
-	tasks := &fakeTasks{}
-	r := New(Options{TranscriptDir: dir, Tasks: tasks})
-	t.Cleanup(r.Close)
-	if id, ok := r.Latest(""); ok {
-		t.Errorf("restored %s", id)
-	}
-	if marked := tasks.marked(); len(marked) != 0 {
-		t.Errorf("marked %v", marked)
-	}
-	if info := onlyTranscript(t, dir); info.Ended {
-		t.Errorf("ended: %+v", info)
 	}
 }
 

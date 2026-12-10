@@ -6,7 +6,6 @@ import (
 	"io"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"runtime"
 	"testing"
 	"time"
@@ -15,13 +14,14 @@ import (
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
-// runningDirs returns dirs under a short folder: Unix socket paths must
+// runningDirs returns a home in a short folder: Unix socket paths must
 // stay short.
-func runningDirs(t *testing.T) api.Dirs {
+func runningDirs(t *testing.T) home.Home {
 	t.Helper()
 	tmp := "/tmp"
 	if runtime.GOOS == "windows" {
@@ -32,7 +32,7 @@ func runningDirs(t *testing.T) api.Dirs {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.RemoveAll(base) })
-	d := api.Dirs{Config: filepath.Join(base, "c"), Data: filepath.Join(base, "d"), Run: filepath.Join(base, "r")}
+	d := home.At(base)
 	if err := d.Ensure(); err != nil {
 		t.Fatal(err)
 	}
@@ -41,14 +41,14 @@ func runningDirs(t *testing.T) api.Dirs {
 
 // serveOther serves a gateway of this kind, as another Automan would, until
 // it quits (when quits) or the test ends. shown gets a value for each show.
-func serveOther(t *testing.T, d api.Dirs, kind string, quits bool) (shown chan struct{}, done chan struct{}) {
+func serveOther(t *testing.T, d home.Home, kind string, quits bool) (shown chan struct{}, done chan struct{}) {
 	t.Helper()
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)}, NoScreenshots: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ln, err := api.Listen(d)
+	ln, err := api.Listen(d.Socket(), d.Lock())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,9 +66,9 @@ func serveOther(t *testing.T, d api.Dirs, kind string, quits bool) (shown chan s
 }
 
 // listenOnly stands in for startGateway: it only takes the socket.
-func listenOnly(d api.Dirs) func(gatewayConfig) (*runningGateway, error) {
+func listenOnly(d home.Home) func(gatewayConfig) (*runningGateway, error) {
 	return func(gatewayConfig) (*runningGateway, error) {
-		ln, err := api.Listen(d)
+		ln, err := api.Listen(d.Socket(), d.Lock())
 		if err != nil {
 			return nil, err
 		}
@@ -81,8 +81,10 @@ func TestTakeOver(t *testing.T) {
 
 	t.Run("daemon", func(t *testing.T) {
 		d := runningDirs(t)
+		c := c
+		c.Home = d
 		_, done := serveOther(t, d, api.KindDaemon, true)
-		rg, err := takeOver(c, d, false, listenOnly(d))
+		rg, err := takeOver(c, false, listenOnly(d))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -93,15 +95,17 @@ func TestTakeOver(t *testing.T) {
 			t.Fatal("the daemon still runs")
 		}
 		// Agents' `automan mcp` wait for the app as for an update.
-		if !update.Restarting(d.Config) {
+		if !update.Restarting(d.RestartMarker()) {
 			t.Error("no restart marker for the agents' shims")
 		}
 	})
 
 	t.Run("older gateway", func(t *testing.T) {
 		d := runningDirs(t)
+		c := c
+		c.Home = d
 		serveOther(t, d, "", true) // says nothing of its kind
-		rg, err := takeOver(c, d, false, listenOnly(d))
+		rg, err := takeOver(c, false, listenOnly(d))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,14 +114,16 @@ func TestTakeOver(t *testing.T) {
 
 	t.Run("app", func(t *testing.T) {
 		d := runningDirs(t)
+		c := c
+		c.Home = d
 		shown, _ := serveOther(t, d, api.KindApp, true)
-		if _, err := takeOver(c, d, true, listenOnly(d)); !errors.Is(err, errShownOther) {
+		if _, err := takeOver(c, true, listenOnly(d)); !errors.Is(err, errShownOther) {
 			t.Fatalf("in the background: %v", err)
 		}
 		if len(shown) != 0 {
 			t.Error("started in the background, it showed the other window")
 		}
-		if _, err := takeOver(c, d, false, listenOnly(d)); !errors.Is(err, errShownOther) {
+		if _, err := takeOver(c, false, listenOnly(d)); !errors.Is(err, errShownOther) {
 			t.Fatal(err)
 		}
 		select {
@@ -125,20 +131,22 @@ func TestTakeOver(t *testing.T) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("the running app was not shown")
 		}
-		if update.Restarting(d.Config) {
+		if update.Restarting(d.RestartMarker()) {
 			t.Error("restart marker for another app")
 		}
 	})
 
 	t.Run("will not quit", func(t *testing.T) {
 		d := runningDirs(t)
+		c := c
+		c.Home = d
 		serveOther(t, d, api.KindDaemon, false)
-		_, err := takeOver(c, d, false, listenOnly(d))
+		_, err := takeOver(c, false, listenOnly(d))
 		var other *otherAutomanError
 		if !errors.As(err, &other) {
 			t.Fatalf("got %v", err)
 		}
-		if update.Restarting(d.Config) {
+		if update.Restarting(d.RestartMarker()) {
 			t.Error("the restart marker stayed")
 		}
 	})

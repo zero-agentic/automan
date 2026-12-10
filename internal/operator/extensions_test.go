@@ -2,6 +2,7 @@ package operator
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -156,13 +157,33 @@ func TestNoNudgeAfterAFinishThatStands(t *testing.T) {
 }
 
 func TestDefinitionExtensions(t *testing.T) {
-	if err := checkExtensions(KindOperator, []string{extPhone, "files"}); err == nil {
-		t.Error("an unknown extension")
+	for _, names := range [][]string{nil, {extPhone, "nope"}, {extPhone, extGate}, {extPhone, extTasks}} {
+		if err := checkExtensions(names); err == nil {
+			t.Errorf("%v taken", names)
+		}
 	}
-	if err := checkExtensions(KindOrchestrator, []string{extPhone}); err == nil {
-		t.Error("an operator's extension in an orchestrator")
+	if err := checkExtensions([]string{extPhone, extFiles, extDatasets}); err != nil {
+		t.Error(err)
 	}
-	if err := checkExtensions(KindOperator, nil); err == nil {
-		t.Error("no extensions")
+}
+
+// Every stretch runs the guards first, which no definition names, and a
+// capability only when the Runner offers it.
+func TestStretchExtensions(t *testing.T) {
+	paths := func(o Options) []string {
+		r := New(o)
+		t.Cleanup(r.Close)
+		s := &stretch{ru: &run{r: r}}
+		var out []string
+		for _, e := range s.stretchExtensions([]string{extFiles, extNotes}) {
+			out = append(out, e.Path)
+		}
+		return out
+	}
+	if got := paths(Options{}); !slices.Equal(got, []string{extProtected, extGate, extLimits, extNotes}) {
+		t.Errorf("offered none: %v", got)
+	}
+	if got := paths(Options{Extensions: Capabilities()}); !slices.Equal(got, []string{extProtected, extGate, extLimits, extFiles, extNotes}) {
+		t.Errorf("offered all: %v", got)
 	}
 }

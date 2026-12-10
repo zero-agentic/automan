@@ -23,17 +23,15 @@ func rereadDefs(ta *testApp, tt *mg.Tester) {
 // writeDef keeps a definition of the person's.
 func writeDef(t *testing.T, fp *fakePilot, name, desc string) {
 	t.Helper()
-	err := fp.defs.Write("", operator.Definition{Name: name, Description: desc, Kind: operator.KindOperator, Extensions: operator.ExtensionNames(operator.KindOperator),
+	err := fp.defs.Write("", operator.Definition{Name: name, Description: desc, Extensions: opExtensions,
 		Tools: []string{"phone_*", "finish"}, Body: "Do the task.\n"})
 	if err != nil {
 		t.Fatal(err)
 	}
 }
 
-// The list has the built-in operator, read-only with Duplicate, the built-in
-// orchestrator and desk, read-only and without it (a person's copy would be refused),
-// the person's definitions with Edit and Delete, and a file that was refused
-// with why.
+// The list has the built-ins, read-only with Duplicate, the person's
+// definitions with Edit and Delete, and a file that was refused with why.
 func TestDefinitionsList(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
 	writeDef(t, fp, "careful", "Careful")
@@ -43,7 +41,7 @@ func TestDefinitionsList(t *testing.T) {
 	}
 	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
-	for _, want := range []string{"operator", "orchestrator", locales.SettingsDefsKindOrchestrator() + " · " + locales.SettingsDefsInherit(), locales.SettingsDefsKindDesk() + " · " + locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
+	for _, want := range []string{"operator", "desk", locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
 		if !hasText(tt, want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
@@ -54,11 +52,14 @@ func TestDefinitionsList(t *testing.T) {
 		}
 	}
 
-	press(t, tt, "orchestrator")
-	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete(), locales.SettingsDefsDuplicate()} {
+	press(t, tt, "desk")
+	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
 		if _, ok := tt.Access(no); ok {
-			t.Errorf("the orchestrator offers %q", no)
+			t.Errorf("the desk offers %q", no)
 		}
+	}
+	if _, ok := tt.Access(locales.SettingsDefsDuplicate()); !ok {
+		t.Error("the desk lacks Duplicate")
 	}
 
 	if err := tt.Click("careful"); err != nil {
@@ -147,7 +148,7 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 // sees it.
 func TestDefinitionEditRenames(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabDefs)
-	d := operator.Definition{Name: "careful", Description: "Careful", Kind: operator.KindOperator, Extensions: operator.ExtensionNames(operator.KindOperator), Tools: []string{"phone_*", "finish"},
+	d := operator.Definition{Name: "careful", Description: "Careful", Extensions: opExtensions, Tools: []string{"phone_*", "finish"},
 		Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5, Body: "Do the task."}
 	if err := fp.defs.Write("", d); err != nil {
 		t.Fatal(err)
@@ -213,7 +214,7 @@ func TestDefinitionSaveUnchanged(t *testing.T) {
 	for name, skills := range map[string][]string{
 		"all": nil, "every": {"alpha", "beta"}, "gone": {"ghost", "alpha"}, "none": {},
 	} {
-		d := operator.Definition{Name: "d-" + name, Description: "Careful", Kind: operator.KindOperator, Extensions: operator.ExtensionNames(operator.KindOperator),
+		d := operator.Definition{Name: "d-" + name, Description: "Careful", Extensions: opExtensions,
 			Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5,
 			Skills: skills, Body: "Do the task.\n\n{{rules}}"}
 		if err := fp.defs.Write("", d); err != nil {
@@ -299,3 +300,6 @@ func TestDefinitionsPaneFits(t *testing.T) {
 		})
 	}
 }
+
+// opExtensions are the extensions of Automan's operator.
+var opExtensions = []string{"phone", "guides", "notes", "memory", "skills", "finish"}

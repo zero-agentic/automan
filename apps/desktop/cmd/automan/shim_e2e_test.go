@@ -8,7 +8,6 @@ import (
 	"bytes"
 	"context"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"syscall"
 	"testing"
@@ -51,7 +50,7 @@ func startFakeDaemon(t *testing.T, bin, home string) (stop func()) {
 		}
 	}
 	t.Cleanup(stop)
-	waitSocket(t, dirsFor(t, home))
+	waitSocket(t, dirsFor(t, home).Fake())
 	return stop
 }
 
@@ -61,10 +60,10 @@ func startFakeDaemon(t *testing.T, bin, home string) (stop func()) {
 func TestShimReconnectsAfterAnUpdate(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	stop := startFakeDaemon(t, bin, home)
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	if _, err := agent.cs.ListTools(ctx, nil); err != nil {
@@ -76,7 +75,7 @@ func TestShimReconnectsAfterAnUpdate(t *testing.T) {
 	}
 
 	// The app marks its restart before it quits for an update.
-	(&update.Updater{StatePath: filepath.Join(d.Config, "update.json")}).MarkRestart()
+	(&update.Updater{RestartMarker: d.RestartMarker()}).MarkRestart()
 	stop()
 	restarted := make(chan func())
 	go func() {
@@ -95,7 +94,7 @@ func TestShimReconnectsAfterAnUpdate(t *testing.T) {
 	if isErr || !strings.Contains(text, "Pixel 9 (fake)") {
 		t.Fatalf("connect after the restart: %s", text)
 	}
-	if update.Restarting(d.Config) {
+	if update.Restarting(d.RestartMarker()) {
 		t.Error("the new gateway left the restart marker")
 	}
 	stop2()
@@ -108,10 +107,10 @@ func TestShimReconnectsAfterAnUpdate(t *testing.T) {
 func TestShimWaitsForAutomanToOpenAgain(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	d := dirsFor(t, home).Fake()
 	stop := startFakeDaemon(t, bin, home)
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, home, "claude-code", "--fake")
 	text, isErr := agent.call(t, "phone_connect", map[string]any{"device": "Pixel 9 (fake)", "task": "Before quitting"})
 	if isErr {
 		t.Fatalf("connect: %s", text)
@@ -142,7 +141,7 @@ func TestShimWaitsForAutomanToOpenAgain(t *testing.T) {
 	if !isErr || !strings.Contains(text, "Automan is not running") || time.Since(start) > 5*time.Second {
 		t.Fatalf("a call while Automan is closed (%v): %v %s", time.Since(start), isErr, text)
 	}
-	if c, err := api.Dial(d); err == nil {
+	if c, err := api.Dial(d.Socket()); err == nil {
 		c.Close()
 		t.Fatal("the shim started Automan again")
 	}
@@ -175,11 +174,14 @@ func TestShimWaitsForAutomanToOpenAgain(t *testing.T) {
 func TestNothingStartsAutomanAfterAQuit(t *testing.T) {
 	bin := buildAutoman(t)
 	home := automanHome(t)
-	d := dirsFor(t, home)
+	// The fake daemon stands in for Automan: the plain commands run in its
+	// home, which a fake home keeps no quit marker in otherwise.
+	d := dirsFor(t, home).Fake()
 	startFakeDaemon(t, bin, home)
+	plain := d.Root()
 
 	quit := exec.Command(bin, "quit")
-	quit.Env = env(home)
+	quit.Env = env(plain)
 	if out, err := quit.CombinedOutput(); err != nil {
 		t.Fatalf("automan quit: %v\n%s", err, out)
 	}
@@ -188,21 +190,21 @@ func TestNothingStartsAutomanAfterAQuit(t *testing.T) {
 	}
 	notRunningNow := func(when string) {
 		t.Helper()
-		if c, err := api.Dial(d); err == nil {
+		if c, err := api.Dial(d.Socket()); err == nil {
 			c.Close()
 			t.Fatalf("%s: Automan was started again", when)
 		}
 	}
 
 	task := exec.Command(bin, "task", "list")
-	task.Env = env(home)
+	task.Env = env(plain)
 	out, err := task.CombinedOutput()
 	if ee, ok := err.(*exec.ExitError); !ok || ee.ExitCode() != exitTaskError || !strings.Contains(string(out), "the person quit it") {
 		t.Fatalf("automan task after the quit: %v\n%s", err, out)
 	}
 	notRunningNow("automan task")
 
-	agent := startMCP(t, bin, home, "claude-code")
+	agent := startMCP(t, bin, plain, "claude-code")
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	tools, err := agent.cs.ListTools(ctx, nil)

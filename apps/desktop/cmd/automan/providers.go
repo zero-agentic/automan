@@ -7,17 +7,16 @@ import (
 	"log/slog"
 	"maps"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/android"
 	"github.com/zero-agentic/automan/internal/driver/android/adb"
 	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // providerFactories builds the real device providers. The gateway itself
@@ -26,8 +25,8 @@ var providerFactories = platformFactories(true, true)
 
 // platformFactories returns the providers for Android and for iOS, which
 // on a Mac has its Simulators too.
-func platformFactories(android, iOS bool) []func(log *slog.Logger) (driver.Provider, error) {
-	var f []func(log *slog.Logger) (driver.Provider, error)
+func platformFactories(android, iOS bool) []func(h home.Home, log *slog.Logger) (driver.Provider, error) {
+	var f []func(h home.Home, log *slog.Logger) (driver.Provider, error)
 	if android {
 		f = append(f, newAndroidProvider)
 	}
@@ -42,33 +41,16 @@ func platformFactories(android, iOS bool) []func(log *slog.Logger) (driver.Provi
 
 // newSimProvider lists the iOS Simulators booted on this Mac as iPhones
 // and iPads, and starts them from Add phone. It builds the WebDriverAgent
-// helper they are driven through with the Mac's Xcode, into Automan's data
-// folder.
-func newSimProvider(log *slog.Logger) (driver.Provider, error) {
-	dirs, err := api.DefaultDirs()
-	if err != nil {
-		return nil, err
-	}
-	p := ios.NewSimProvider(filepath.Join(dirs.Data, "WebDriverAgent"))
+// helper they are driven through with the Mac's Xcode, into the home's
+// cache.
+func newSimProvider(h home.Home, log *slog.Logger) (driver.Provider, error) {
+	p := ios.NewSimProvider(h.WebDriverAgent())
 	p.Log = log
 	return p, nil
 }
 
-func newAndroidProvider(log *slog.Logger) (driver.Provider, error) {
+func newAndroidProvider(h home.Home, log *slog.Logger) (driver.Provider, error) {
 	var noADB sync.Once
-	var netFile, idFile, manualFile string
-	if dirs, err := api.DefaultDirs(); err == nil {
-		// The phones Automan reaches over the network without Wireless
-		// debugging: moved to Wi-Fi, or away from home through Tailscale.
-		netFile = filepath.Join(dirs.Config, "network-phones.json")
-		// The marks Automan left on its phones, to tell them over the
-		// network from a device that claims their names.
-		idFile = filepath.Join(dirs.Config, "phone-identities.json")
-		// The phones that ignore Automan's change to their accessibility
-		// settings (vivo's OriginOS 6), where Automan leaves on the service
-		// of Automan on the phone that the person turned on.
-		manualFile = filepath.Join(dirs.Config, "companion-manual-phones.json")
-	}
 	// adb's own discovery stops seeing the network after the computer's
 	// network changes; the driver then reconnects the phones paired over
 	// Wi-Fi itself. Not while AUTOMAN_DEVICES limits Automan to some phones:
@@ -110,13 +92,20 @@ func newAndroidProvider(log *slog.Logger) (driver.Provider, error) {
 		// CheckHost says which port (adb_other_server). Automan leaves that
 		// server running.
 		OtherServers: client.OtherServers,
-		NetworkFile:  netFile,
+		// The phones Automan reaches over the network without Wireless
+		// debugging: moved to Wi-Fi, or away from home through Tailscale.
+		NetworkFile: h.NetworkPhones(),
 		// Known before the phone's first task, after a restart too.
-		CompanionManualFile: manualFile,
+		// The phones that ignore Automan's change to their accessibility
+		// settings (vivo's OriginOS 6), where Automan leaves on the service
+		// of Automan on the phone that the person turned on.
+		CompanionManualFile: h.CompanionManualPhones(),
 		// A phone reached over the network must carry the mark Automan left
 		// on it, so that a device on the network cannot pose as it.
-		VerifyWiFi:   true,
-		IdentityFile: idFile,
+		VerifyWiFi: true,
+		// The marks Automan left on its phones, to tell them over the
+		// network from a device that claims their names.
+		IdentityFile: h.PhoneIdentities(),
 		Logf: func(format string, args ...any) {
 			log.Debug(fmt.Sprintf(format, args...), "platform", "android")
 		},
@@ -135,7 +124,7 @@ func newAndroidProvider(log *slog.Logger) (driver.Provider, error) {
 // package or before an iPhone is plugged in, Windows without Apple
 // Devices) it lists no phones and says what is missing (CheckHost), and it
 // finds phones once usbmuxd runs.
-func newIOSProvider(log *slog.Logger) (driver.Provider, error) {
+func newIOSProvider(h home.Home, log *slog.Logger) (driver.Provider, error) {
 	p := ios.NewProvider()
 	p.Log = log
 	// Under AUTOMAN_DEVICES the provider does not even look at the other
@@ -147,16 +136,14 @@ func newIOSProvider(log *slog.Logger) (driver.Provider, error) {
 	// Personal Hotspot the Mac is on, where Apple's usbmuxd does not reach
 	// it.
 	p.WiFiMux = true
-	if dirs, err := api.DefaultDirs(); err == nil {
-		// Where Automan looks for Apple's developer disk image before Xcode's.
-		p.DiskImageDir = filepath.Join(dirs.Data, "DeveloperDiskImages")
-		// Where Automan remembers the helper runners it started, to end one
-		// it left running after a crash.
-		p.RunDir = filepath.Join(dirs.Data, "HelperRuns")
-		// Where the window's Install the helper keeps WebDriverAgent's
-		// source and its log, as automan helper install does.
-		p.HelperDir = filepath.Join(dirs.Data, "WebDriverAgent")
-	}
+	// Where Automan looks for Apple's developer disk image before Xcode's.
+	p.DiskImageDir = h.DeveloperDiskImages()
+	// Where Automan remembers the helper runners it started, to end one it
+	// left running after a crash.
+	p.RunDir = h.HelperRuns()
+	// Where the window's Install the helper keeps WebDriverAgent's source
+	// and its log, as automan helper install does.
+	p.HelperDir = h.WebDriverAgent()
 	if c := p.CheckHost(); c.Missing != "" {
 		log.Info("iPhones need software this computer lacks", "missing", c.Missing, "detail", c.Detail)
 	}
@@ -168,11 +155,11 @@ func newIOSProvider(log *slog.Logger) (driver.Provider, error) {
 // usbmuxd) does not take the others down. AUTOMAN_DEVICES, a comma-separated
 // list of device ids, limits Automan to those phones (for development, when
 // other tools use the rest).
-func realProviders(log *slog.Logger) []driver.Provider {
+func realProviders(h home.Home, log *slog.Logger) []driver.Provider {
 	only := onlyDevices()
 	var out []driver.Provider
 	for _, f := range providerFactories {
-		p, err := f(log)
+		p, err := f(h, log)
 		if err != nil {
 			log.Warn("device provider unavailable", "err", err)
 			continue

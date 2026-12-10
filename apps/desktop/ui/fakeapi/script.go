@@ -289,7 +289,7 @@ func (r *run) waitUnlock(detail string) bool {
 	}
 	r.t.view.State = gateway.TaskWorking
 	st := &r.t.view.Steps[idx]
-	st.Text, st.Status, st.Elapsed = "You unlocked it with Touch ID", "user", a.opt.Now().Sub(now)
+	st.Text, st.Status, st.Elapsed = "You unlocked it from this computer", "user", a.opt.Now().Sub(now)
 	a.mu.Unlock()
 	a.emitAll(r.t.dev.info.ID)
 	return true

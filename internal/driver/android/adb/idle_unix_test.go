@@ -25,7 +25,7 @@ func TestStopIdleServer(t *testing.T) {
 	t.Setenv("ANDROID_ADB_SERVER_ADDRESS", "")
 	port := freePort(t)
 	t.Setenv("ANDROID_ADB_SERVER_PORT", port)
-	t.Setenv("AUTOMAN_HOME", t.TempDir())
+	useCache(t)
 	t.Setenv("AUTOMAN_FAKE_ADB", "1")
 	t.Setenv("AUTOMAN_FAKE_ADB_VERSION", "37.0.0-fake")
 	phones := filepath.Join(t.TempDir(), "devices")

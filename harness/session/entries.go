@@ -37,7 +37,7 @@ const (
 )
 
 // Picture is a picture the person shared, kept as a file next to the
-// transcript (<id>.files/<File>). It is the only form of a picture in an
+// transcript (<id>.pictures/<File>). It is the only form of a picture in an
 // entry: the bytes are never part of a line.
 type Picture struct {
 	File string `json:"file"`

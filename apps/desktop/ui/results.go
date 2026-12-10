@@ -147,12 +147,12 @@ func retryable(rows []jobRow) []int {
 // failed, Run again, Save as template, Schedule, Export and Delete.
 func (a *app) resultButtons(c *mg.Context, j operator.Job, rows []jobRow) {
 	st := &a.jobs
-	if again := retryable(rows); len(again) > 0 && j.State != operator.JobInterrupted && !j.Planned() {
+	if again := retryable(rows); len(again) > 0 && j.State != operator.JobInterrupted {
 		if button(c, locales.JobsRetryFailed(len(again)), btnOpt{small: true, kind: btnPrimary, icon: icRetry}).Disabled(st.busy).Clicked() {
 			a.retryRows(j.ID, again)
 		}
 	}
-	if !j.Planned() && j.State != operator.JobInterrupted {
+	if j.State != operator.JobInterrupted {
 		if button(c, locales.JobsRunAgain(), btnOpt{small: true, icon: icPlay}).Disabled(st.busy).Clicked() {
 			a.runAgain(j)
 		}

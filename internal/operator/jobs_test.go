@@ -267,7 +267,7 @@ func TestPersonStopsARow(t *testing.T) {
 	eventually(t, "both phones work", func() bool { j, _ := rig.r.Job(id); return running(j) == 2 })
 	// As the app does: the gateway's task first, then the run.
 	rig.g.Stop("p1")
-	rig.r.Stop("p1")
+	stopPhone(rig.r, "p1")
 	eventually(t, "the row stops", func() bool {
 		j, _ := rig.r.Job(id)
 		for _, s := range j.Subs {
@@ -490,7 +490,7 @@ func TestStartJobRefuses(t *testing.T) {
 		{"a spec that cannot start", Config{Provider: providers.Anthropic}, JobSpec{Dist: DistEach, Target: Target{Phones: []string{"p1"}}}, ErrNoInstruction, ""},
 		{"a dataset that is gone", Config{Provider: providers.Anthropic}, rig.spec("0123456789abcdef", "p1"), ErrNoDataset, ""},
 		{"an agent that is not there", Config{Provider: providers.Anthropic}, withAgent("ghost"), nil, `no agent named "ghost"`},
-		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(orchestratorName), ErrNoAgent, ""},
+		{"an agent that does no task on a phone", Config{Provider: providers.Anthropic}, withAgent(deskName), ErrNoAgent, ""},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -624,5 +624,44 @@ func TestJobFileWritesProgressNoOftenerThanItsInterval(t *testing.T) {
 	jr.save()
 	if stored() != 6 {
 		t.Errorf("a change of state did not carry the progress: %d", stored())
+	}
+}
+
+// The rows of a batch task share its folder and one system prompt; each is
+// told its own place for what it makes. The folder goes with the task.
+func TestRowsShareTheJobsFolder(t *testing.T) {
+	defs := t.TempDir()
+	writeFile(t, defs, "filer.md", defText("name: filer\ndescription: d\nextensions: [phone, finish, files]\ntools: [phone_*, finish]\n", "Do the task."))
+	work := t.TempDir()
+	rig := newJobRig(t, 2, func(o *Options) {
+		o.Definitions, o.WorkspacesDir, o.Extensions = OpenDefinitions(defs), work, Capabilities()
+	})
+	spec := rig.spec(rig.dataset("pizza", "sushi"), "p1", "p2")
+	spec.Agent = "filer"
+	id, err := rig.r.StartJob(Config{Provider: providers.Anthropic}, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if j := rig.settled(id); j.State != JobDone {
+		t.Fatalf("%s: %+v", j.State, j.Subs)
+	}
+	m := rig.model
+	m.mu.Lock()
+	firsts, systems, tools := slices.Clone(m.firsts), slices.Clone(m.systems), m.tools
+	m.mu.Unlock()
+	if len(systems) != 2 || systems[0] != systems[1] || !slices.Contains(tools, "write") {
+		t.Fatalf("systems %d, the same %v; tools %v", len(systems), len(systems) == 2 && systems[0] == systems[1], tools)
+	}
+	if text := strings.Join(firsts, "\n"); !strings.Contains(text, "out/1/") || !strings.Contains(text, "out/2/") {
+		t.Errorf("the first messages: %q", firsts)
+	}
+	if fi, err := os.Stat(rig.r.workspace(id)); err != nil || !fi.IsDir() {
+		t.Fatalf("the job's folder: %v", err)
+	}
+	if err := rig.r.DeleteJob(id); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(rig.r.workspace(id)); !os.IsNotExist(err) {
+		t.Errorf("the job's folder stays: %v", err)
 	}
 }

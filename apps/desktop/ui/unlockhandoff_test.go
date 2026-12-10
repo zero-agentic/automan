@@ -15,7 +15,7 @@ import (
 // unless unlocking is all the agent asked for, which hands the phone back.
 func TestLockedHandoffCard(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phones and the keychain probe", func() bool { return ta.pin.ready && len(ta.devices) > 0 })
+	ta.waitFor(t, "the phones and their PINs", func() bool { return len(ta.devices) > 0 && ta.pinsKnown() })
 	d := ta.devices[0]
 	d.Status, d.Features.Unlock = gateway.DeviceLocked, true
 	ta.devices[0] = d
@@ -25,7 +25,7 @@ func TestLockedHandoffCard(t *testing.T) {
 	if !ta.canUnlockHere(d.Info.ID) {
 		t.Fatal("the phone cannot be unlocked from here")
 	}
-	label, _ := unlockWords()
+	label := locales.UnlockButton()
 	n := gateway.NeedView{ID: "handoff-1", Kind: gateway.NeedHandoff, DeviceID: d.Info.ID, Agent: "Claude Code",
 		Title: "Unlock the phone, then unblock Wise in Settings"}
 	for _, ends := range []bool{false, true} {

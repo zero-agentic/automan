@@ -1,8 +1,8 @@
 package providers
 
-// KeyName is the name the API key of a provider is saved under
-// (secret.ModelKeyAccount on a computer, the phone apps' own stores): its
-// id, or the API's name for the custom entries. Empty is Anthropic.
+// KeyName is the name the API key of a provider is saved under (its
+// entry in auth.json on a computer, the phone apps' own stores): its id,
+// or the API's name for the custom entries. Empty is Anthropic.
 func KeyName(provider string) string {
 	switch provider {
 	case CustomOpenAI:

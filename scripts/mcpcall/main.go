@@ -30,6 +30,7 @@ import (
 func main() {
 	automan := flag.String("automan", "automan", "the automan binary")
 	name := flag.String("name", "mcpcall", "the MCP client name the gateway sees")
+	fake := flag.Bool("fake", false, "use the fake home's Automan, with fake phones")
 	delay := flag.Duration("delay", 400*time.Millisecond, "pause between calls")
 	timeout := flag.Duration("timeout", 90*time.Second, "limit for each call")
 	flag.Parse()
@@ -40,7 +41,11 @@ func main() {
 
 	cl := sdk.NewClient(&sdk.Implementation{Name: *name, Version: "dev"}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	cs, err := cl.Connect(ctx, &sdk.CommandTransport{Command: exec.Command(*automan, "mcp")}, nil)
+	mcp := exec.Command(*automan, "mcp")
+	if *fake {
+		mcp.Args = append(mcp.Args, "--fake")
+	}
+	cs, err := cl.Connect(ctx, &sdk.CommandTransport{Command: mcp}, nil)
 	cancel()
 	if err != nil {
 		fail("connect: %v", err)

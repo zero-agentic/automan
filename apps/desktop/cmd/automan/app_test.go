@@ -265,89 +265,36 @@ func TestRemoteAgentsAndRecordingSettings(t *testing.T) {
 	}
 }
 
-func TestPINNeedsTheSetting(t *testing.T) {
-	ctx := context.Background()
-	var reasons []string
-	store := &secret.Memory{Confirm: func(reason string) error { reasons = append(reasons, reason); return nil }}
-	p := pinSource{store: store}
-	store.Save(secret.PINAccount("pixel"), "4711")
-	if _, err := p.pin(ctx, "pixel"); err == nil || !strings.Contains(err.Error(), "off in Settings") {
-		t.Fatalf("PIN with the setting off: %v", err)
+// A PIN saved in phones/pins.json unlocks the phone without a prompt,
+// while Settings › Unlock from this computer is on.
+func TestSavedPINUnlocks(t *testing.T) {
+	pins := secret.OpenPINs(filepath.Join(t.TempDir(), "phones", "pins.json"))
+	if err := pins.Save("pixel", demo.PIN); err != nil {
+		t.Fatal(err)
 	}
-	p.on.Store(true)
-	if pin, err := p.pin(ctx, "pixel"); err != nil || pin != "4711" {
-		t.Fatalf("PIN %q, %v", pin, err)
+	p := pinSource{store: pins}
+	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
+	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)},
+		NoScreenshots: true, DiscoverEvery: 20 * time.Millisecond, PIN: p.pin})
+	if err != nil {
+		t.Fatal(err)
 	}
-	if len(reasons) != 1 || reasons[0] != "unlock pixel" {
-		t.Fatalf("confirmed for %q", reasons)
+	defer g.Close()
+	for len(g.Devices()) == 0 || g.Devices()[0].Status == gateway.DeviceOffline {
+		time.Sleep(10 * time.Millisecond)
 	}
-	// Nothing saved: no prompt at all.
-	if _, err := p.pin(ctx, "ipad"); !errors.Is(err, secret.ErrNotFound) || len(reasons) != 1 {
-		t.Fatalf("no saved PIN: %v, %d prompts", err, len(reasons))
-	}
-	store.Confirm = func(string) error { return secret.ErrCancelled }
-	if _, err := p.pin(ctx, "pixel"); !errors.Is(err, secret.ErrCancelled) {
-		t.Fatalf("cancelled: %v", err)
-	}
-}
-
-// Unlock without asking (#231) takes the PIN as an unlock does: only with
-// the setting on, a PIN saved and the person's yes to a prompt that names
-// the phone and the length.
-func TestUnlockWindowPIN(t *testing.T) {
-	ctx := context.Background()
-	var reasons []string
-	store := &secret.Memory{Confirm: func(reason string) error { reasons = append(reasons, reason); return nil }}
-	p := pinSource{store: store}
-	store.Save(secret.PINAccount("pixel"), "4711")
-	if _, err := p.windowPIN(ctx, "pixel", 4*time.Hour); !errors.Is(err, errUnlockOff) || len(reasons) != 0 {
-		t.Fatalf("with the setting off: %v, prompts %q", err, reasons)
-	}
-	p.on.Store(true)
-	for length, want := range map[time.Duration]string{
-		time.Hour:      "unlock pixel without asking for the next hour",
-		4 * time.Hour:  "unlock pixel without asking for the next 4 hours",
-		8 * time.Hour:  "unlock pixel without asking for the next 8 hours",
-		24 * time.Hour: "unlock pixel without asking for the next 24 hours",
-	} {
-		reasons = nil
-		if pin, err := p.windowPIN(ctx, "pixel", length); err != nil || pin != "4711" {
-			t.Fatalf("%s: PIN %q, %v", length, pin, err)
-		}
-		if len(reasons) != 1 || reasons[0] != want {
-			t.Fatalf("%s: confirmed for %q", length, reasons)
-		}
-	}
-	reasons = nil
-	if _, err := p.windowPIN(ctx, "ipad", time.Hour); !errors.Is(err, secret.ErrNotFound) || len(reasons) != 0 {
-		t.Fatalf("no saved PIN: %v, prompts %q", err, reasons)
-	}
-	store.Confirm = func(string) error { return secret.ErrCancelled }
-	if _, err := p.windowPIN(ctx, "pixel", time.Hour); !errors.Is(err, secret.ErrCancelled) {
-		t.Fatalf("cancelled: %v", err)
-	}
-	// Turned off while the person confirmed: no PIN for the window.
-	store.Confirm = func(string) error { p.on.Store(false); return nil }
-	if pin, err := p.windowPIN(ctx, "pixel", time.Hour); !errors.Is(err, errUnlockOff) || pin != "" {
-		t.Fatalf("turned off meanwhile: PIN %q, %v", pin, err)
-	}
-}
-
-// An unlock in Full access reads the PIN without a prompt, and only with the
-// setting on and a PIN saved.
-func TestFullAccessPIN(t *testing.T) {
-	ctx := context.Background()
-	store := &secret.Memory{Confirm: func(string) error { t.Fatal("a prompt"); return nil }}
-	p := pinSource{store: store}
-	store.Save(secret.PINAccount("pixel"), "4711")
-	if _, err := p.fullAccessPIN(ctx, "pixel"); !errors.Is(err, errUnlockOff) {
+	dev.SetLocked(true)
+	if err := g.Unlock("pixel"); !errors.Is(err, errUnlockOff) {
 		t.Fatalf("with the setting off: %v", err)
 	}
 	p.on.Store(true)
-	if pin, err := p.fullAccessPIN(ctx, "pixel"); err != nil || pin != "4711" {
-		t.Fatalf("PIN %q, %v", pin, err)
+	if err := g.Unlock("pixel"); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := p.fullAccessPIN(ctx, "ipad"); !errors.Is(err, secret.ErrNotFound) {
+	if locked, _ := dev.Locked(context.Background()); locked {
+		t.Fatal("still locked")
+	}
+	if _, err := p.pin(context.Background(), "ipad"); !errors.Is(err, secret.ErrNotFound) || !strings.Contains(err.Error(), "no PIN is saved for ipad") {
 		t.Fatalf("no saved PIN: %v", err)
 	}
 }
@@ -358,7 +305,7 @@ func TestUnlockOffEndsUnlockWindows(t *testing.T) {
 	dev := demo.NewDevice("pixel", "Pixel 9", driver.Android)
 	g, err := gateway.New(gateway.Options{Providers: []driver.Provider{demo.NewProvider(driver.Android, dev)},
 		DataDir: t.TempDir(), NoScreenshots: true, DiscoverEvery: 20 * time.Millisecond,
-		UnlockWindowPIN: func(context.Context, string, time.Duration) (string, error) { return demo.PIN, nil }})
+		PIN: func(context.Context, string) (string, error) { return demo.PIN, nil }})
 	if err != nil {
 		t.Fatal(err)
 	}

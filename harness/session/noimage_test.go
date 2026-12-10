@@ -66,12 +66,12 @@ func checkNoPayload(t *testing.T, seed []byte, kinds []agent.Kind) {
 		forbid(t, "the file", file, p)
 	}
 	// What is in the files folder is the person's pictures only.
-	entries, _ := os.ReadDir(filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files"))
+	entries, _ := os.ReadDir(filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".pictures"))
 	if len(entries) != shared {
 		t.Errorf("%d picture files, want %d", len(entries), shared)
 	}
 	for _, e := range entries {
-		b, _ := os.ReadFile(filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".files", e.Name()))
+		b, _ := os.ReadFile(filepath.Join(filepath.Dir(tr.Path()), tr.Header().ID+".pictures", e.Name()))
 		if !bytes.HasPrefix(b, []byte("\x00PIC\xff\xfe#")) {
 			t.Errorf("%s is not a picture of the person's", e.Name())
 		}

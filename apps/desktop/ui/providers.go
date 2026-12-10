@@ -215,7 +215,7 @@ func provLocal(p models.Provider) bool {
 }
 
 // provKey reports whether the provider has the key it needs: always for one
-// that needs none. known is false while the keychain has not answered.
+// that needs none. known is false while the key was not looked up yet.
 func (a *app) provKey(p models.Provider) (has, known bool) {
 	if p.KeyOptional() {
 		return true, true
@@ -451,7 +451,7 @@ func (a *app) fetchModels(id string, all bool) {
 	}()
 }
 
-// saveProviderKey saves a provider's API key in the keychain off the main
+// saveProviderKey saves a provider's API key in auth.json off the main
 // thread, turns the provider on, and checks it. The key leaves the
 // client's state at once and is never read back.
 func (a *app) saveProviderKey(id, key string) {
@@ -464,9 +464,9 @@ func (a *app) saveProviderKey(id, key string) {
 	name := st.list[i].KeyName()
 	st.key, st.keyErr, st.keyBusy, st.keyShow = "", "", true, false
 	st.keyGen++
-	store := a.secrets()
+	store := a.opt.Auth
 	go func() {
-		err := store.Save(secret.ModelKeyAccount(name), key)
+		err := store.Save(name, key)
 		a.post(func() {
 			st.keyBusy = false
 			if err != nil {
@@ -501,9 +501,9 @@ func (a *app) removeProviderKey(id string) {
 		return
 	}
 	name := st.list[i].KeyName()
-	store := a.secrets()
+	store := a.opt.Auth
 	go func() {
-		err := store.Delete(secret.ModelKeyAccount(name))
+		err := store.Delete(name)
 		a.post(func() {
 			if err != nil && !errors.Is(err, secret.ErrNotFound) {
 				st.keyErr = locales.SettingsAskKeyErrRemove(err.Error())
@@ -953,13 +953,7 @@ func provCard(c *mg.Context, key, title, aside string, end func(), fn func()) {
 func (a *app) providerKeyCard(c *mg.Context, pr models.Provider) {
 	p := pal(c)
 	st := &a.prov
-	if !secret.Supported(a.secrets()) {
-		provCard(c, "prov-key", locales.SettingsAskKey(), "", nil, func() {
-			mg.Text(c, locales.SettingsAskKeyUnsupported()).FontSize(fsSmall).TextColor(p.ink2)
-		})
-		return
-	}
-	aside := keyKeep()
+	aside := locales.SettingsAskKeyKept()
 	if pr.KeyOptional() {
 		aside = locales.ProvidersKeyOptionalDesc()
 	}
@@ -1544,9 +1538,9 @@ func (a *app) addProvider() {
 	a.toasts = append(a.toasts, locales.ProvidersAdded(pr.Name))
 	if k := strings.TrimSpace(f.key); k != "" {
 		name := pr.KeyName()
-		store := a.secrets()
+		store := a.opt.Auth
 		go func() {
-			err := store.Save(secret.ModelKeyAccount(name), k)
+			err := store.Save(name, k)
 			a.post(func() {
 				if err != nil {
 					st.keyErr = locales.SettingsAskKeyErrSave(err.Error())
@@ -1598,9 +1592,9 @@ func (a *app) removeProvider(id string) {
 	delete(st.checks, id)
 	a.saveProviders()
 	name := pr.KeyName()
-	store := a.secrets()
+	store := a.opt.Auth
 	go func() {
-		if err := store.Delete(secret.ModelKeyAccount(name)); err != nil && !errors.Is(err, secret.ErrNotFound) {
+		if err := store.Delete(name); err != nil && !errors.Is(err, secret.ErrNotFound) {
 			a.post(func() { a.toasts = append(a.toasts, locales.SettingsAskKeyErrRemove(err.Error())) })
 		}
 	}()

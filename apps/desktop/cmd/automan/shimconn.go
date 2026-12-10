@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/api"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -26,7 +27,7 @@ import (
 //     long as the agent keeps the session. Meanwhile every request gets an
 //     answer at once that says Automan is not running.
 type shimSession struct {
-	dirs  api.Dirs
+	home  home.Home
 	token string
 	out   io.Writer
 	// wait is how long to wait for the new version, and poll how often to
@@ -47,8 +48,8 @@ type shimSession struct {
 	outMu        sync.Mutex
 }
 
-func newShimSession(dirs api.Dirs, token string, out io.Writer) *shimSession {
-	s := &shimSession{dirs: dirs, token: token, out: out, wait: 3 * time.Minute, poll: time.Second,
+func newShimSession(h home.Home, token string, out io.Writer) *shimSession {
+	s := &shimSession{home: h, token: token, out: out, wait: 3 * time.Minute, poll: time.Second,
 		pending: map[string]pendingRequest{}}
 	s.cond = sync.NewCond(&s.mu)
 	return s
@@ -80,7 +81,7 @@ func (s *shimSession) run(conn net.Conn, br *bufio.Reader, stdin io.Reader) erro
 			return nil
 		}
 		err = errQuit
-		if update.Restarting(s.dirs.Config) {
+		if update.Restarting(s.home.RestartMarker()) {
 			conn, br, err = s.reconnect()
 		}
 		if err != nil && !errors.Is(err, errAgentGone) {
@@ -323,13 +324,13 @@ func (s *shimSession) awaitReopen() (net.Conn, *bufio.Reader, error) {
 // connectOnce dials the gateway, says hello, replays the agent's
 // initialize and deals with what the old gateway left unanswered.
 func (s *shimSession) connectOnce() (net.Conn, *bufio.Reader, bool) {
-	conn, err := api.Dial(s.dirs)
+	conn, err := api.Dial(s.home.Socket())
 	if err != nil {
 		return nil, nil, false
 	}
 	// The person may have made a new agent token meanwhile, in Settings or
 	// by deleting the file while Automan was closed.
-	if t, err := api.EnsureToken(s.dirs.TokenFile()); err == nil {
+	if t, err := api.EnsureToken(s.home.AgentToken()); err == nil {
 		s.mu.Lock()
 		s.token = t
 		s.mu.Unlock()

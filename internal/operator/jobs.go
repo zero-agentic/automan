@@ -43,9 +43,6 @@ type jobRef struct {
 	limits Limits
 	// intro is the line the row's first message adds.
 	intro string
-	// task is the id the task takes (Status.ID) when the orchestrator named
-	// it before it started, as for a step of a chain.
-	task string
 	// claim is who claimed the phone for the row (claims.go).
 	claim string
 	// outputs are the values the row brings back in finish.
@@ -107,8 +104,6 @@ type jobRun struct {
 	removing map[int]bool
 	// setup is what each phone has had of the job's install and clear.
 	setup map[string]*phoneSetup
-	// orch is the orchestrator of a planned job while it runs.
-	orch *orchRun
 	// stopping: the person stopped the job. halt: every row would end the
 	// same way (a key the API does not accept).
 	stopping, halt bool
@@ -142,12 +137,6 @@ func cloneJob(j Job) Job {
 	}
 	j.Bound, j.Out, j.RowIDs = slices.Clone(j.Bound), slices.Clone(j.Out), slices.Clone(j.RowIDs)
 	j.Rows = slices.Clone(j.Rows)
-	j.Proposal = j.Proposal.clone()
-	if j.Orch != nil {
-		o := *j.Orch
-		o.Log = slices.Clone(o.Log)
-		j.Orch = &o
-	}
 	return j
 }
 
@@ -159,32 +148,18 @@ func (jr *jobRun) poke() {
 	}
 }
 
-// bumpLocked wakes what waits for a change of the job's tasks: the
-// orchestrator's wait. The caller holds jr.mu.
-func (jr *jobRun) bumpLocked() {
-	if o := jr.orch; o != nil {
-		close(o.changed)
-		o.changed = make(chan struct{})
-	}
-}
-
 // StartJob sends a task to phones: the spec's instruction on its phones, a
-// row each, a row for each row of its data, or the plan of an orchestrator,
-// with the model and limits of cfg (Ask Automan's) and the job's own limits
+// row each, or a row for each row of its data, with the model and limits of cfg (Ask Automan's) and the job's own limits
 // over them. It returns at once with the job's id; Job follows it. The rows
 // are the data's as it is now. A job that needs the person's authorization
 // waits for them first.
 func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
-	if spec.Dist == DistPlan {
-		return r.startPlan(cfg, spec)
-	}
-	return r.startJob(cfg, spec, "", false)
+	return r.startJob(cfg, spec, false)
 }
 
-// startJob is StartJob of a job with rows. A proposed job, a batch of
-// parent's orchestrator or a desk's, waits for the person (JobProposed)
-// rather than start.
-func (r *Runner) startJob(cfg Config, spec JobSpec, parent string, proposed bool) (string, error) {
+// startJob is StartJob. A proposed job, a desk's, waits for the person
+// (JobProposed) rather than start.
+func (r *Runner) startJob(cfg Config, spec JobSpec, proposed bool) (string, error) {
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return "", ErrNoModel
@@ -203,7 +178,7 @@ func (r *Runner) startJob(cfg Config, spec JobSpec, parent string, proposed bool
 	}
 	if def, err := r.opt.Definitions.load(spec.Agent); err != nil {
 		return "", err
-	} else if def.Kind != KindOperator {
+	} else if !def.has(extPhone) {
 		return "", ErrNoAgent
 	}
 	names, err := r.phoneNames(res.Phones)
@@ -221,7 +196,7 @@ func (r *Runner) startJob(cfg Config, spec JobSpec, parent string, proposed bool
 		}
 	}
 	job := Job{ID: newJobID(), Spec: spec, Config: spec.RowConfig(cfg), Columns: res.Columns, Rows: res.Rows, RowIDs: res.RowIDs, DatasetAt: res.Updated,
-		State: JobRunning, Created: now, Started: now, Parent: parent}
+		State: JobRunning, Created: now, Started: now}
 	if proposed {
 		job.State, job.Started = JobProposed, time.Time{}
 	}
@@ -368,6 +343,144 @@ func (jr *jobRun) snapshot() Job {
 	return j
 }
 
+// ConfirmJob starts a job an agent proposed, as StartJob does, after asking
+// the person to authorize what it types, installs or clears, which waits for
+// them.
+func (r *Runner) ConfirmJob(id string) error {
+	jr := r.findJob(id)
+	if jr == nil {
+		return ErrNoJob
+	}
+	jr.goOn.Lock()
+	defer jr.goOn.Unlock()
+	snap := jr.snapshot()
+	if snap.State != JobProposed {
+		return ErrJobState
+	}
+	gr := r.regrant(jr)
+	if err := r.startProposed(jr, snap, gr); err != nil {
+		gr.end()
+		return err
+	}
+	jr.startLoop()
+	r.notify()
+	return nil
+}
+
+// startProposed makes the proposed job run under gr, its grant if it has one.
+func (r *Runner) startProposed(jr *jobRun, snap Job, gr *grantRun) error {
+	if _, err := r.phoneNames(snap.Spec.Target.Phones); err != nil {
+		return err
+	}
+	jr.mu.Lock()
+	if jr.removed || jr.job.State != JobProposed {
+		jr.mu.Unlock()
+		return ErrJobState
+	}
+	jr.job.State, jr.job.Started, jr.dirty = JobRunning, time.Now(), true
+	old := jr.installGrantLocked(gr)
+	jr.mu.Unlock()
+	old.end()
+	return nil
+}
+
+// How much one look at a batch task holds.
+const (
+	maxRowsAtOnce   = 50      // rows listed
+	batchRowSummary = 1 << 10 // bytes of one row's summary
+)
+
+// lookAt is one look at a batch task: where it stands, and, once it ended,
+// each row's summary, and with values what its fields brought back, within
+// share bytes.
+func (jr *jobRun) lookAt(share int, values bool) waitItem {
+	snap := jr.snapshot()
+	it := waitItem{id: snap.ID}
+	latest := snap.latestSubs()
+	var done, failed int
+	for _, s := range latest {
+		switch s.State {
+		case SubDone, SubReview:
+			done++
+		case SubFailed, SubSkipped, SubStopped, SubInterrupted, SubUnattended:
+			failed++
+		}
+	}
+	state := string(snap.State)
+	if snap.State == JobProposed {
+		state += ", waiting for the person to start it"
+	}
+	parts := []string{fmt.Sprintf("batch %s %q: %s", snap.ID, cut(oneLine(snap.Spec.Heading()), 80), state),
+		fmt.Sprintf("%d of %d rows done", done, len(snap.Rows))}
+	if failed > 0 {
+		parts = append(parts, fmt.Sprintf("%d not done", failed))
+	}
+	var cost float64
+	for _, s := range snap.Subs {
+		cost += s.Cost
+	}
+	if cost > 0 {
+		parts = append(parts, fmt.Sprintf("US$%.4f", cost))
+	}
+	it.ended = !snap.State.Live() && snap.State != JobProposed
+	it.waiting = !it.ended && (snap.State == JobProposed || snap.NeedsGrant || jr.waitingRows())
+	if it.waiting && snap.State != JobProposed {
+		parts = append(parts, "a row waits for the person")
+	}
+	it.head = strings.Join(parts, " · ")
+	if !it.ended {
+		return it
+	}
+	var b strings.Builder
+	for n, s := range latest {
+		row := fmt.Sprintf("row %d %q: %s\n", s.Row, cut(oneLine(s.Name), 60), s.State)
+		if values {
+			row += valuesLine(snap.Spec.Outputs, s.Values)
+		}
+		if s.Summary != "" {
+			row += summaryBlock(fmt.Sprintf("%s/%d", snap.ID, s.Row), s.Summary, batchRowSummary) + "\n"
+		}
+		if n >= maxRowsAtOnce || b.Len()+len(row) > share {
+			fmt.Fprintf(&b, "… and %d more rows\n", len(latest)-n)
+			break
+		}
+		b.WriteString(row)
+	}
+	it.body = strings.TrimRight(b.String(), "\n")
+	return it
+}
+
+// valuesLine is a row's values of the fields, in their order, as a line.
+func valuesLine(fields []OutputField, values map[string]Value) string {
+	var parts []string
+	for _, f := range fields {
+		v, ok := values[f.Name]
+		if !ok {
+			continue
+		}
+		text := fmt.Sprintf("%s=%q", f.Name, cut(oneLineAll(v.Cell()), 200))
+		if v.Unsure {
+			text += " (unsure)"
+		}
+		parts = append(parts, text)
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return "values: " + strings.Join(parts, " | ") + "\n"
+}
+
+// waitingRows reports whether a row of the job waits for the person.
+func (jr *jobRun) waitingRows() bool {
+	jr.mu.Lock()
+	var runs []*conversation
+	for _, sess := range jr.runs {
+		runs = append(runs, sess)
+	}
+	jr.mu.Unlock()
+	return slices.ContainsFunc(runs, func(sess *conversation) bool { return sess.Status().App.Waiting != "" })
+}
+
 // PauseJob starts no new row of the job; the rows that run finish.
 func (r *Runner) PauseJob(id string) error {
 	jr := r.findJob(id)
@@ -395,9 +508,6 @@ func (r *Runner) ResumeJob(id string) error {
 	if jr == nil {
 		return ErrNoJob
 	}
-	if snap := jr.snapshot(); snap.Planned() {
-		return r.resumePlanned(jr)
-	}
 	jr.goOn.Lock()
 	defer jr.goOn.Unlock()
 	if st := jr.snapshot().State; st != JobPaused && st != JobInterrupted {
@@ -412,27 +522,6 @@ func (r *Runner) ResumeJob(id string) error {
 	jr.poke()
 	r.notify()
 	return nil
-}
-
-// resumePlanned goes on with a planned job: a paused one hands out its tasks
-// again, and one a restart interrupted goes on with its orchestrator.
-func (r *Runner) resumePlanned(jr *jobRun) error {
-	jr.goOn.Lock()
-	defer jr.goOn.Unlock()
-	jr.mu.Lock()
-	switch jr.job.State {
-	case JobPaused:
-		jr.job.State, jr.dirty = JobRunning, true
-		jr.mu.Unlock()
-		jr.save()
-		r.notify()
-		return nil
-	case JobInterrupted:
-		jr.mu.Unlock()
-		return r.resumePlan(jr)
-	}
-	jr.mu.Unlock()
-	return ErrJobState
 }
 
 // resume sets a paused or interrupted job running under gr, the grant it
@@ -477,13 +566,7 @@ func (jr *jobRun) requeueLocked(pick func(SubTask) bool) {
 
 // next is the queued attempt that follows s.
 func (s SubTask) next() SubTask {
-	n := SubTask{Name: s.Name, Row: s.Row, Attempt: s.Attempt + 1, State: SubQueued, RowID: s.RowID}
-	if s.Order != nil {
-		o := *s.Order
-		o.Apps = slices.Clone(o.Apps)
-		n.Order, n.Device, n.DeviceName = &o, s.Device, s.DeviceName
-	}
-	return n
+	return SubTask{Name: s.Name, Row: s.Row, Attempt: s.Attempt + 1, State: SubQueued, RowID: s.RowID}
 }
 
 // resetLocked forgets a stop or a halt of a job that goes on after it ended
@@ -515,19 +598,12 @@ func (jr *jobRun) stop() {
 		return
 	}
 	jr.stopping, jr.dirty = true, true
-	o := jr.orch
-	if o != nil {
-		o.stopped = true
-	}
 	jr.mu.Unlock()
-	if o != nil {
-		o.stop()
-	}
 	jr.stopRuns()
 	jr.poke()
 }
 
-// stopRuns stops the rows, or the tasks, of the job that run.
+// stopRuns stops the rows of the job that run.
 func (jr *jobRun) stopRuns() {
 	type row struct {
 		device string
@@ -556,8 +632,7 @@ func (r *Runner) stopJobs() {
 	}
 }
 
-// DeleteJob deletes a job that is not live, with the files its rows saved,
-// and, for a planned job, the batches its orchestrator proposed.
+// DeleteJob deletes a job that is not live, with the files its rows saved.
 func (r *Runner) DeleteJob(id string) error {
 	if err := r.removeIfIdle(id); err != nil {
 		return err
@@ -566,9 +641,9 @@ func (r *Runner) DeleteJob(id string) error {
 	return nil
 }
 
-// removeIfIdle lets go of the job, and of the batches it proposed, and
-// deletes their files, unless one lives: ErrJobState then. No call puts a job
-// to work again while r.jmu is held, so what is idle here stays idle.
+// removeIfIdle lets go of the job and deletes its files, unless it lives:
+// ErrJobState then. No call puts a job to work again while r.jmu is held, so
+// what is idle here stays idle.
 func (r *Runner) removeIfIdle(id string) error {
 	r.jmu.Lock()
 	jr := r.jobs[id]
@@ -576,31 +651,19 @@ func (r *Runner) removeIfIdle(id string) error {
 		r.jmu.Unlock()
 		return ErrNoJob
 	}
-	group := []*jobRun{jr}
-	for _, c := range r.jobs {
-		if c.job.Parent == id {
-			group = append(group, c)
-		}
+	jr.mu.Lock()
+	live := jr.job.State.Live()
+	if !live {
+		jr.removed = true
 	}
-	for _, g := range group {
-		g.mu.Lock()
-		live := g.job.State.Live()
-		g.mu.Unlock()
-		if live {
-			r.jmu.Unlock()
-			return ErrJobState
-		}
+	jr.mu.Unlock()
+	if live {
+		r.jmu.Unlock()
+		return ErrJobState
 	}
-	for _, g := range group {
-		g.mu.Lock()
-		g.removed = true
-		g.mu.Unlock()
-		delete(r.jobs, g.job.ID)
-	}
+	delete(r.jobs, id)
 	r.jmu.Unlock()
-	for _, g := range group {
-		r.dropFiles(g)
-	}
+	r.dropFiles(jr)
 	return nil
 }
 
@@ -628,9 +691,6 @@ func (r *Runner) loadJobs() {
 				switch {
 				case s.State == SubRunning:
 					sub.State, sub.End, sub.Cause = SubInterrupted, runtime.Interrupted, CauseSystem
-				case s.State.pending() && jr.job.Planned():
-					// A planned job's queued tasks wait for its orchestrator's goroutines, which are gone.
-					sub.State, sub.Summary = SubSkipped, skipClosed
 				case s.State == SubWaiting:
 					sub.State = SubQueued
 				case s.State == SubHeld && s.Held != nil && !now.Before(s.Held.Until):
@@ -972,7 +1032,6 @@ func (jr *jobRun) startAttempt(i int, cfg Config, req Request, deviceName string
 	case cut && jr.revoked:
 		jr.cut[i] = true
 	}
-	jr.bumpLocked()
 	if !r.goTracked(func() { jr.watch(i, ru.s) }) {
 		return ErrClosed
 	}
@@ -986,7 +1045,6 @@ func (jr *jobRun) failLocked(i int, device, deviceName, why string) {
 	s := &jr.job.Subs[i]
 	s.State, s.End, s.Cause, s.Summary, s.Device, s.DeviceName, s.Started, s.Ended = SubFailed, runtime.Error, CauseSetup, why, device, deviceName, now, now
 	jr.dirty = true
-	jr.bumpLocked()
 }
 
 // watch follows a row's task: its steps and cost as they come, and its end.
@@ -1018,13 +1076,7 @@ func (jr *jobRun) watch(i int, sess *conversation) {
 		if !st.Running() {
 			jr.finishLocked(i, st, raw.App, files, held)
 		}
-		jr.bumpLocked()
-		planned := jr.job.Planned()
 		jr.mu.Unlock()
-		if planned {
-			// No loop writes the file of a planned job.
-			jr.save()
-		}
 		if !st.Running() {
 			jr.poke()
 			jr.r.notify()
@@ -1082,7 +1134,7 @@ func (jr *jobRun) finishLocked(i int, st Status, app taskState, files []string, 
 		// The grant the row ran under ended: it runs again when the job goes
 		// on, or at once when it went on already.
 		s.State, s.End, s.Cause = SubInterrupted, runtime.Interrupted, CauseSystem
-		if !jr.revoked && !jr.job.Planned() {
+		if !jr.revoked {
 			jr.job.Subs = append(jr.job.Subs, s.next())
 		}
 	case st.End == runtime.Stopped:
@@ -1093,14 +1145,11 @@ func (jr *jobRun) finishLocked(i int, st Status, app taskState, files []string, 
 		}
 	case held != nil:
 		s.State, s.Held = SubHeld, held
-	case jr.job.Planned():
-		// A task of an orchestrator is not run again: it reads how it ended.
 	case haltsJob(st.End):
 		jr.halt = true
 	case retryable(s.Cause, s.Attempt, jr.job.Spec.Retry) && !jr.halt:
 		jr.job.Subs = append(jr.job.Subs, s.next())
 	}
-	jr.bumpLocked()
 }
 
 // unsure reports whether a value is unsure.

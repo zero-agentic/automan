@@ -10,7 +10,6 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 // Removing a phone: Remove this phone… in the ⋯ menu under its mirror, on
@@ -18,8 +17,7 @@ import (
 // in the sidebar's right-click menu and in Settings › Phones. A dialog
 // says what goes, what stays and whether the phone will come back; the
 // client then asks the gateway to remove it (its record, settings and,
-// when the person checks it, history), and deletes its saved PIN, which
-// the client keeps in the keychain.
+// when the person checks it, history), and deletes its saved PIN.
 
 // phoneRemover is the gateway's RemoveDevice (internal/gateway/remove.go).
 type phoneRemover interface {
@@ -166,7 +164,7 @@ func (a *app) removeDialog(c *mg.Context) {
 }
 
 // removePhone removes the phone the dialog asks about: the gateway forgets
-// it, then the keychain its PIN.
+// it, then the client its PIN.
 func (a *app) removePhone() {
 	st := &a.rm
 	r, ok := a.api.(phoneRemover)
@@ -176,7 +174,7 @@ func (a *app) removePhone() {
 	st.busy, st.err = true, ""
 	st.notes = removeNotes(a.device(st.id), st.platform) // the phone leaves the list before the gateway answers
 	id, name, history := st.id, st.name, st.history
-	store := a.secrets()
+	store := a.opt.PINs
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		defer cancel()
@@ -184,7 +182,7 @@ func (a *app) removePhone() {
 		removed := err == nil || errors.Is(err, gateway.ErrUnknownDevice) || errors.Is(err, gateway.ErrHistoryNotDeleted)
 		var pinErr error
 		if removed {
-			if perr := store.Delete(secret.PINAccount(id)); perr != nil && !errors.Is(perr, secret.ErrNotFound) && !errors.Is(perr, secret.ErrUnsupported) {
+			if perr := store.Delete(id); perr != nil {
 				pinErr = perr
 			}
 		}

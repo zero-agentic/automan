@@ -11,8 +11,8 @@
 //	automan update     install a newer version of Automan
 //	automan version    print the version
 //
-// Add --fake to daemon, mcp or devices to use scripted fake phones instead
-// of real ones.
+// Add --fake to use scripted fake phones, in a home of their own
+// (~/.automan/fake), instead of real ones.
 package main
 
 import (
@@ -199,30 +199,31 @@ Commands:
   version   print the version
 
 Flags:
-  --fake    use scripted fake phones (app, daemon, mcp, devices)
+  --fake    use scripted fake phones, in a home of their own (app, daemon,
+            mcp, devices, task, needs, decide, token, quit)
   --http addr
             daemon: also serve MCP over HTTP at addr (127.0.0.1:7465)
 
 Environment:
-  AUTOMAN_HOME         keep config, data and the socket under this folder
   AUTOMAN_UPDATE_FEED  read updates from this feed (latest.json) instead
 `)
 }
 
 // quitUsage is what `automan quit -h` prints, and what a word the command
 // does not take ends with.
-const quitUsage = `Usage: automanctl quit
+const quitUsage = `Usage: automanctl quit [--fake]
 
 Asks the running Automan, the app's or the daemon's, to quit, and waits until
 its socket goes away. Agents do not start it again until you open it.
+--fake quits the fake home's Automan.
 `
 
 // tokenUsage is what `automan token -h` prints, and what a word the command
 // does not take ends with.
-const tokenUsage = `Usage: automanctl token
+const tokenUsage = `Usage: automanctl token [--fake]
 
 Prints the agent token, which agents that connect over HTTP send as a bearer
-token, and makes one when there is none yet.
+token, and makes one when there is none yet. --fake prints the fake home's.
 `
 
 // noArgsUsageError refuses a word fs left, for a command that takes no
@@ -241,6 +242,7 @@ func noArgsUsageError(fs *flag.FlagSet) error {
 // waits until its socket goes away.
 func runQuit(args []string) error {
 	fs := flag.NewFlagSet("automan quit", flag.ContinueOnError)
+	fake := fs.Bool("fake", false, "quit the fake home's Automan")
 	fs.Usage = func() { fmt.Fprint(fs.Output(), quitUsage) }
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -254,11 +256,11 @@ func runQuit(args []string) error {
 	if err := noArgsUsageError(fs); err != nil {
 		return err
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(*fake)
 	if err != nil {
 		return err
 	}
-	ctl, err := api.DialControl(dirs)
+	ctl, err := api.DialControl(h.Socket())
 	if err != nil {
 		fmt.Println("Automan is not running.")
 		return nil
@@ -270,11 +272,13 @@ func runQuit(args []string) error {
 	}
 	// Quit on purpose: agents do not start it again until it is opened
 	// (quitmark.go). The app notes it too; a daemon does not.
-	if err := markQuit(dirs); err != nil {
-		fmt.Fprintf(os.Stderr, "automan quit: %v\n", err)
+	if !*fake {
+		if err := markQuit(h); err != nil {
+			fmt.Fprintf(os.Stderr, "automan quit: %v\n", err)
+		}
 	}
 	for deadline := time.Now().Add(15 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
-		c, err := api.DialControl(dirs)
+		c, err := api.DialControl(h.Socket())
 		if err != nil {
 			return nil
 		}
@@ -287,6 +291,7 @@ func runQuit(args []string) error {
 // connect over HTTP send it as a bearer token; `automan mcp` reads it itself.
 func runToken(args []string) error {
 	fs := flag.NewFlagSet("automan token", flag.ContinueOnError)
+	fake := fs.Bool("fake", false, "print the fake home's agent token")
 	fs.Usage = func() { fmt.Fprint(fs.Output(), tokenUsage) }
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -299,14 +304,14 @@ func runToken(args []string) error {
 	if err := noArgsUsageError(fs); err != nil {
 		return err
 	}
-	dirs, err := api.DefaultDirs()
+	h, err := resolveHome(*fake)
 	if err != nil {
 		return err
 	}
-	if err := dirs.Ensure(); err != nil {
+	if err := h.Ensure(); err != nil {
 		return err
 	}
-	tok, err := api.EnsureToken(dirs.TokenFile())
+	tok, err := api.EnsureToken(h.AgentToken())
 	if err != nil {
 		return err
 	}

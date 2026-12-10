@@ -91,9 +91,9 @@ func main() {
 		StartPage: *page,
 		Hidden:    *hidden,
 		Menus:     []*mygo.MenuItem{{Label: "Demo", Submenu: items}},
-		// The demo keeps PINs in memory, never in the keychain, and shows
+		// The demo keeps PINs in memory, never in a file, and shows
 		// a made-up agent token.
-		Secrets:    &secret.Memory{},
+		PINs:       &secret.Memory{},
 		AgentToken: demoToken,
 	})
 	api.Close() // the step screenshots it wrote

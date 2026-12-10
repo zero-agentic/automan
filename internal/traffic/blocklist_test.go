@@ -3,10 +3,8 @@ package traffic
 import (
 	"bufio"
 	"bytes"
-	"context"
 	"crypto/x509"
 	"encoding/pem"
-	"errors"
 	"io"
 	"net"
 	"net/http"
@@ -18,8 +16,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-
-	"github.com/zero-agentic/automan/internal/secret"
 )
 
 func TestBlocked(t *testing.T) {
@@ -164,18 +160,18 @@ func TestSetupListener(t *testing.T) {
 
 func TestLoadCA(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
-	a, err := LoadCA(dir, nil)
+	a, err := LoadCA(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	st, err := os.Stat(filepath.Join(dir, CAKeyFile))
-	if err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) || a.KeyPlace != KeyInFile {
-		t.Fatalf("key file: %v %v %s", st.Mode(), err, a.KeyPlace)
+	if err != nil || (runtime.GOOS != "windows" && st.Mode().Perm() != 0o600) {
+		t.Fatalf("key file: %v %v", st.Mode(), err)
 	}
 	if life := time.Until(a.Expires()); life < 364*24*time.Hour || life > 366*24*time.Hour {
 		t.Errorf("lasts %v, want a year", life)
 	}
-	b, err := LoadCA(dir, nil)
+	b, err := LoadCA(dir)
 	if err != nil || !bytes.Equal(a.CertDER(), b.CertDER()) || b.Renewed {
 		t.Fatalf("a second load made another authority: %v", err)
 	}
@@ -196,32 +192,8 @@ func TestLoadCA(t *testing.T) {
 		t.Error("an address's certificate has no IP")
 	}
 	os.WriteFile(filepath.Join(dir, CAKeyFile), []byte("junk"), 0o600)
-	if c, err := LoadCA(dir, nil); err != nil || bytes.Equal(c.CertDER(), a.CertDER()) || !c.Renewed {
+	if c, err := LoadCA(dir); err != nil || bytes.Equal(c.CertDER(), a.CertDER()) || !c.Renewed {
 		t.Errorf("a broken key: %v", err)
-	}
-}
-
-// With keys the key is in the keychain, and no key file is kept.
-func TestLoadCAInTheKeychain(t *testing.T) {
-	dir := t.TempDir()
-	keys := &secret.Memory{}
-	ca, err := LoadCA(dir, keys)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if ca.KeyPlace != KeyInKeychain || ca.Renewed {
-		t.Fatalf("new: %s renewed %v", ca.KeyPlace, ca.Renewed)
-	}
-	if _, err := os.Stat(filepath.Join(dir, CAKeyFile)); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("a key file next to the keychain: %v", err)
-	}
-	k, _ := keys.Get(context.Background(), secret.TrafficCAKeyAccount)
-	if blk, _ := pem.Decode([]byte(k)); blk == nil || blk.Type != "PRIVATE KEY" {
-		t.Fatalf("keychain holds %q", k)
-	}
-	again, err := LoadCA(dir, keys)
-	if err != nil || !bytes.Equal(again.CertDER(), ca.CertDER()) || again.KeyPlace != KeyInKeychain {
-		t.Fatalf("from the keychain: %v", err)
 	}
 }
 
@@ -238,7 +210,7 @@ func TestLoadCARenews(t *testing.T) {
 	if !short.NeedsRenewal(time.Now()) {
 		t.Fatal("NeedsRenewal is false")
 	}
-	ca, err := LoadCA(dir, nil)
+	ca, err := LoadCA(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
