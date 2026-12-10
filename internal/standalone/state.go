@@ -39,6 +39,10 @@ type State struct {
 	// one of them runs (agents.go); nil without them.
 	Agents *AgentsState `json:"agents,omitempty"`
 	Remote *RemoteState `json:"remote,omitempty"`
+	// OldHome says the data of the core's layout before Options.Home is
+	// still on the phone and was not carried over, until OldHomeTold
+	// (oldhome.go).
+	OldHome bool `json:"old_home,omitempty"`
 }
 
 // ComputerState is Automan on a computer while it holds the phone: the
@@ -308,6 +312,9 @@ func (c *Core) State() State {
 		}
 	}
 	st.BackgroundRoute = c.backgroundRoute()
+	c.mu.Lock()
+	st.OldHome = c.oldHome
+	c.mu.Unlock()
 	if cl := c.opt.Claims; cl != nil {
 		if task, stoppable, held := cl.Computer(); held {
 			st.Computer = &ComputerState{Task: task, Stoppable: stoppable}

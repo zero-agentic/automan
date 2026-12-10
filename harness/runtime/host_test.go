@@ -101,6 +101,27 @@ func TestToolCallAndToolResult(t *testing.T) {
 	}
 }
 
+// The stretch's filter takes tools out of the registry, and the tools keep
+// the registry's order, also those an extension registers as the session
+// starts.
+func TestToolsFilterAndOrder(t *testing.T) {
+	m := newModel(call("c1", "finish"))
+	late := Extension{Path: "late", Extension: func(api *extensions.API) {
+		api.OnSessionStart(func(extensions.Context, extensions.SessionStartEvent) error {
+			api.RegisterTool(tool("early", func() agent.AgentToolResult { return agent.TextResult("") }))
+			api.RegisterTool(tool("hidden", func() agent.AgentToolResult { return agent.TextResult("") }))
+			return nil
+		})
+	}}
+	f := &fake{ref: "r1", allow: func(name string) bool { return name != "hidden" }}
+	f.extra = []Extension{late, toolsExtension(tool("last", func() agent.AgentToolResult { return agent.TextResult("") }))}
+	s := start(t, options(t, m), f)
+	ended(t, s)
+	if got, want := m.sent()[0].Tools, []string{"note", "finish", "early", "last"}; !slices.Equal(got, want) {
+		t.Errorf("tools %v, want %v", got, want)
+	}
+}
+
 func TestSendMessage(t *testing.T) {
 	m := newModel(call("c1", "send"), say("done"))
 	var api *extensions.API

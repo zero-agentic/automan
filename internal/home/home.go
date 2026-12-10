@@ -32,7 +32,7 @@ func Resolve() (Home, error) {
 
 func resolve(env, user string) (string, error) {
 	if env == "" {
-		return filepath.Join(user, ".automan"), nil
+		return In(user).root, nil
 	}
 	if env == "~" {
 		return user, nil
@@ -44,6 +44,10 @@ func resolve(env, user string) (string, error) {
 	}
 	return filepath.Abs(env)
 }
+
+// In is the home in dir, dir/.automan: the person's folder on a computer,
+// the app's own folder on a phone.
+func In(dir string) Home { return At(filepath.Join(dir, ".automan")) }
 
 // At is a home rooted at root, an absolute path.
 func At(root string) Home { return Home{root: filepath.Clean(root)} }
@@ -119,3 +123,8 @@ func (h Home) HelperRuns() string            { return h.join("run", "HelperRuns"
 func (h Home) RestartMarker() string         { return h.join("run", "update-restarting") }
 func (h Home) QuitMarker() string            { return h.join("run", "quit-by-person") }
 func (h Home) OldHomeTold() string           { return h.join("run", "old-home-told") }
+
+// The phones' core only (internal/standalone).
+func (h Home) Runs() string              { return h.join("history", "runs.json") }
+func (h Home) AgentsOnPhone() string     { return h.join("agents-on-phone.json") }
+func (h Home) WirelessDebugging() string { return h.join("phones", "wireless-debugging") }

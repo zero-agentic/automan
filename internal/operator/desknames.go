@@ -25,3 +25,11 @@ const (
 	jobContinueName  = "job_continue"
 	jobWriteBackName = "job_write_back"
 )
+
+// datasetToolNames are the datasets extension's tools.
+var datasetToolNames = []string{datasetListName, datasetReadName, datasetPreviewName, datasetImportName, datasetCreateName,
+	datasetUpdateName, datasetColumnsName, datasetDeleteName, datasetExportName}
+
+// tasksToolNames are the tasks extension's tools.
+var tasksToolNames = []string{phonesListName, taskRunName, taskStatusName, taskWaitName, jobProposeName, jobStatusName,
+	jobWaitName, jobControlName, jobStopName, jobContinueName, jobWriteBackName}

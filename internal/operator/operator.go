@@ -44,7 +44,6 @@ type stretch struct {
 	// system prompt are made anew (the first, or the first after Open).
 	first, fresh bool
 	by           string
-	def          Definition
 	// sch is the task's schedule as the stretch began; attended what the
 	// model is told of a scheduled task the person continued.
 	sch      *Scheduled
@@ -124,7 +123,10 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 	sh = runtime.StretchHooks{On: s.on, End: s.end, OnError: ru.extensionError, UI: s.uiOf()}
 	defer func() {
 		if err == nil {
-			sh.Extensions, sh.Prompt = s.stretchExtensions(ru.exts), ru.prompt
+			sh.Extensions, sh.Tools, sh.Prompt = s.stretchExtensions(ru.def.Extensions), ru.def.allows, ru.prompt
+			if ru.def.has(extPhone) {
+				sh.CompactionInstructions = phoneSummaryFocus
+			}
 		}
 	}()
 	if !s.fresh {
@@ -150,14 +152,11 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		c := cfg.runtimeConfig()
 		sh.Config = &c
 	}
-	s.def = def
-	ru.exts = def.Extensions
+	ru.def = def
 	if ru.hasPhone() {
 		// The phone's tools and system prompt are made as it connects.
-		ru.free = def.tools(nil, s.specSched(), ru.req.job, s.memory)
 		return sh, nil
 	}
-	ru.free = deskFree(s.memory && def.has(extMemory))
 	ru.mu.Lock()
 	ru.only = def.Skills
 	ru.mu.Unlock()
@@ -166,7 +165,7 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		began = rs.skills
 	}
 	set := ru.skillsOf(began)
-	ru.prompt = ru.deskPrompt(def, cfg, slices.ContainsFunc(ru.free, func(t ai.Tool) bool { return t.Name == rememberName }), skillsSection(set))
+	ru.prompt = ru.deskPrompt(def, cfg, s.remembers(), skillsSection(set))
 	ru.prompted, ru.told = skillNames(set), skillNames(set)
 	if s.told != nil {
 		ru.told = *s.told
@@ -175,6 +174,13 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 	ru.renewSkills()
 	ru.setting.Unlock()
 	return sh, nil
+}
+
+// remembers reports whether the stretch has remember: the task uses the
+// person's notes, is no row of a batch task, and its definition has it.
+func (s *stretch) remembers() bool {
+	ru := s.ru
+	return s.memory && ru.req.job == nil && ru.def.has(extMemory) && ru.def.allows(rememberName)
 }
 
 // specSched is the schedule the task's tools and system prompt are made
@@ -254,15 +260,12 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 		// a task made from its file has its schedule as it began, and whether
 		// it uses the notes is decided as it starts.
 		specSch := s.specSched()
-		specs := s.def.tools(offered, specSch, ru.req.job, s.memory)
-		has := func(name string) bool {
-			return slices.ContainsFunc(specs, func(t ai.Tool) bool { return t.Name == name })
-		}
+		specs := slices.DeleteFunc(offered, func(t ai.Tool) bool { return forbiddenFor(specSch, ru.req.job, t.Name) })
 		// The system prompt lists the skills the task began with that are
 		// on, narrowed to the definition's; a change since reaches the model
 		// as a message (beforeSend).
 		ru.mu.Lock()
-		ru.only = s.def.Skills
+		ru.only = ru.def.Skills
 		ru.mu.Unlock()
 		began := st.App.Skills
 		if rs := ru.restored; rs != nil {
@@ -270,7 +273,7 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 		}
 		set := ru.skillsOf(began)
 		mode, _ := ru.modeNow(false)
-		ru.specs, ru.system = specs, systemPrompt(s.def, cfg, has(rememberName), skillsSection(set), specSch)+unattendedRowPrompt(ru.req.job, mode == policy.ModeFull)
+		ru.specs, ru.system = specs, systemPrompt(ru.def, cfg, s.remembers(), skillsSection(set), specSch)+unattendedRowPrompt(ru.req.job, mode == policy.ModeFull)
 		ru.prompted, ru.told = skillNames(set), skillNames(set)
 		if s.told != nil {
 			ru.told = *s.told
@@ -390,6 +393,9 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 		text = strings.Replace(text, "</task>\n\n", "</task>\n\n"+extra, 1)
 	}
 	text += ru.req.Extra.prompt()
+	if c := ru.attached; c != nil {
+		text += "\n\n" + strings.TrimSuffix(c.text(), "\n")
+	}
 	if ru.req.Agent.Name != "" {
 		text += "\n\n" + fromAgent(ru.req.Agent.Name)
 		if kept != "" || waiting || len(ru.skillSet().List()) > 0 {
@@ -427,30 +433,33 @@ func (s *stretch) close() {
 	}
 }
 
-// compose is the user message of a send: Automan's own text first (the
-// task or the message that continues it, the guides and notes, the nudge),
-// in the order they were added, then what the person sent, marked as theirs
-// and apart from any screen. Pictures go with text, so a send of nothing
-// but results has none.
-func compose(parts []agent.Message) ai.UserMessage {
-	var text string
-	var said []runtime.Message
-	var images []ai.ImageContent
-	for _, p := range parts {
-		images = append(images, p.Images()...)
-		if p.Kind == agent.KindSaid {
-			said = append(said, runtime.MessageOf(p))
-			continue
+// composeFor makes the user message of a send of a conversation, phone
+// saying it works on a phone: Automan's own text first (the task or the
+// message that continues it, the guides and notes, the nudge), in the order
+// they were added, then what the person sent, marked as theirs and apart
+// from any screen (personMessages). Pictures go with text, so a send of
+// nothing but results has none.
+func composeFor(phone bool) func(parts []agent.Message) ai.UserMessage {
+	return func(parts []agent.Message) ai.UserMessage {
+		var text string
+		var said []runtime.Message
+		var images []ai.ImageContent
+		for _, p := range parts {
+			images = append(images, p.Images()...)
+			if p.Kind == agent.KindSaid {
+				said = append(said, runtime.MessageOf(p))
+				continue
+			}
+			text = joinText(text, p.Text())
 		}
-		text = joinText(text, p.Text())
+		if len(said) > 0 {
+			text = joinText(text, personMessages(said, phone))
+		}
+		if text == "" {
+			return ai.UserMessage{}
+		}
+		return ai.UserText(text, images...)
 	}
-	if len(said) > 0 {
-		text = joinText(text, personMessages(said))
-	}
-	if text == "" {
-		return ai.UserMessage{}
-	}
-	return ai.UserText(text, images...)
 }
 
 // on keeps the status in step with the agent: the steps it logs, and what

@@ -50,6 +50,7 @@ struct ContentView: View {
                         Label(L.profileEnds(e), systemImage: "clock.badge.exclamationmark").foregroundStyle(Color.automanAmber)
                     }
                 }
+                if m.state?.old_home == true { oldHomeCard }
                 statusCard
                 ForEach(m.state?.needs ?? []) { NeedCard(need: $0) }
                 if let p = m.problem {
@@ -137,6 +138,20 @@ struct ContentView: View {
         #if DEBUG
         if m.demo { hasKey = Demo.hasKey }
         #endif
+    }
+
+    /// Once after the core's data moved: the old data was not carried over.
+    private var oldHomeCard: some View {
+        Section {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Automan's data moved").font(.headline)
+                Text("This version keeps Automan's data in a new place on this iPhone. Your earlier Activity, Memory and default mode were not carried over. Your API keys are kept.")
+                    .font(.callout).foregroundStyle(.secondary)
+            }
+            .padding(.vertical, 4)
+            Button("Dismiss") { Task { await m.oldHomeTold() } }
+        }
+        .listRowBackground(Color.automanAccent.opacity(0.08))
     }
 
     // MARK: The status card

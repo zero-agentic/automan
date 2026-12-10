@@ -254,6 +254,8 @@
     <string name="phone_update_check">アップデートを確認</string>
     <string name="phone_update_checking">確認しています…</string>
     <string name="phone_update_current">Automan は最新です。</string>
+    <string name="phone_old_home_title">Automan のデータの保存場所が変わりました</string>
+    <string name="phone_old_home_body">このバージョンでは、Automan のデータをこのスマホの新しい場所に保存します。これまでのアクティビティ、記憶、スケジュール、既定のモードは引き継がれていません。バックグラウンド画面やこのスマホ上のエージェントを使う場合は、もう一度設定してください。API キーはそのまま残っています。</string>
     <string name="phone_update_available">新しいバージョン：Automan %1$s</string>
     <string name="phone_update_download">ダウンロード</string>
     <string name="phone_update_later">後で</string>

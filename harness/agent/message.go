@@ -56,8 +56,9 @@ type Message struct {
 	// Quotes are the passages of the model's earlier words the person
 	// quoted (KindSaid).
 	Quotes []string
-	// Details are the app's data of a message of a kind of its own; the
-	// agent does not read them, and the model never sees them.
+	// Details are the app's data of a message of a kind of its own, or a
+	// result's details (AgentToolResult.Details) as JSON; the agent does
+	// not read them, and the model never sees them.
 	Details json.RawMessage `json:",omitempty"`
 	ai.Message
 }

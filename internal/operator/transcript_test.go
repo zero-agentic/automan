@@ -193,7 +193,7 @@ func TestTranscriptHoldsNoTypedSecret(t *testing.T) {
 		t.Errorf("no mask in the transcript:\n%s", all)
 	}
 	// The calls are there, with the mask for the text.
-	l, err := session.Load(info.Path, compose)
+	l, err := session.Load(info.Path, composeFor(true))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestTranscriptsChangeNoRequest(t *testing.T) {
 				t.Fatal("no picture in the requests: the test proves nothing")
 			}
 			mustNotHold(t, dir, "the shared picture", base64.StdEncoding.EncodeToString(shared))
-			l, err := session.Load(info.Path, compose)
+			l, err := session.Load(info.Path, composeFor(true))
 			if err != nil {
 				t.Fatal(err)
 			}

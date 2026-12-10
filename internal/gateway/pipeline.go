@@ -2058,7 +2058,7 @@ func (g *Gateway) runApproved(ctx context.Context, l *lease, c Call, a Action, i
 	p.lifted = v
 	p.lifted.Lifted = slices.DeleteFunc(slices.Clone(v.Lifted), func(r string) bool { return slices.Contains(snap.asks, r) })
 	res = g.execute(ctx, l, c, a, p, cur, idx)
-	res.Note = out.Note
+	res.Note, res.Approved = out.Note, true
 	msg := "The person allowed this once."
 	switch {
 	case snap.unblock:

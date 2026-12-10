@@ -134,7 +134,7 @@ type Entry struct {
 	// context it summarized, Reason why (agent.CompactReason), Details the
 	// app's own data. TypeUnqueued's Reason is why its messages left their
 	// queue (ReasonTaken, ReasonReturned, ReasonStopped). Details are also those of a message of the app's own
-	// kind (agent.Message.Details), and TypeApp's change.
+	// kind or of a result (agent.Message.Details), and TypeApp's change.
 	FirstKept    string          `json:"first_kept,omitempty"`
 	TokensBefore int64           `json:"tokens_before,omitempty"`
 	Reason       string          `json:"reason,omitempty"`
@@ -160,7 +160,7 @@ func MessageEntry(m agent.Message) Entry {
 		}
 	case agent.KindToolResult:
 		tr, _ := m.Message.(ai.ToolResultMessage)
-		e.Text, e.CallID, e.Tool, e.Error, e.Screens = tr.Text(), tr.ToolCallID, tr.ToolName, tr.IsError, len(tr.Images())
+		e.Text, e.CallID, e.Tool, e.Error, e.Screens, e.Details = tr.Text(), tr.ToolCallID, tr.ToolName, tr.IsError, len(tr.Images()), m.Details
 	default:
 		e.Text, e.From, e.Quotes, e.Details = m.Text(), m.From, m.Quotes, m.Details
 		for _, im := range m.Images() {

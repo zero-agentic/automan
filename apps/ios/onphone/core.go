@@ -14,6 +14,7 @@
 //	{"cmd":"start","task":"...","key":"...",...} → {"ok":true}  (standalone.StartRequest); leaves Automan's app first
 //	{"cmd":"decide","need":"...","decision":"allow_once"} → {"ok":true}; back to the task's app first
 //	{"cmd":"mode","mode":"rules"} / {"cmd":"stop"} / {"cmd":"dismiss"} → {"ok":true}  (mode: the default policy.Mode)
+//	{"cmd":"old_home_told"}                 → {"ok":true}  (the person read state.old_home: standalone.Core.OldHomeTold)
 //	{"cmd":"task_mode","mode":"full"}        → {"ok":true}  (the task's mode, "" to follow the default: standalone.Core.SetTaskMode)
 //	{"cmd":"ui","on":true}                  → {"ok":true}  (Automan's app came to the front or left)
 //	{"cmd":"history","before_ms":0,"limit":20} → {"ok":true,"history":[...],"more":true}  (standalone.PastTask, newest first)
@@ -64,6 +65,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/standalone"
@@ -85,10 +87,10 @@ type Options struct {
 	// Self is the bundle id of Automan's app, whose screens the agent never
 	// sees or touches.
 	Self string
-	// DataDir holds the history database and the rules; empty keeps
-	// history in memory and uses the bundled rules.
-	DataDir string
-	Version string
+	// Home and OldDataDir are standalone.Options'.
+	Home       home.Home
+	OldDataDir string
+	Version    string
 	// Gateway and Pilot tune the gateway and the agent, for tests.
 	Gateway gateway.Options
 	Pilot   operator.Options
@@ -139,14 +141,15 @@ func New(o Options) (*Core, error) {
 	// extension does not have.
 	gopt.NoScreenshots = true
 	sc, err := standalone.New(standalone.Options{
-		Providers: []driver.Provider{prov},
-		Device:    o.ID,
-		DataDir:   o.DataDir,
-		Version:   o.Version,
-		Gateway:   gopt,
-		Pilot:     o.Pilot,
-		Claims:    claims,
-		Log:       o.Log,
+		Providers:  []driver.Provider{prov},
+		Device:     o.ID,
+		Home:       o.Home,
+		OldDataDir: o.OldDataDir,
+		Version:    o.Version,
+		Gateway:    gopt,
+		Pilot:      o.Pilot,
+		Claims:     claims,
+		Log:        o.Log,
 	})
 	if err != nil {
 		return nil, err
@@ -300,6 +303,10 @@ func (c *Core) handle(r request) reply {
 		c.sc.Stop()
 	case "dismiss":
 		c.sc.Dismiss()
+	case "old_home_told":
+		if err := c.sc.OldHomeTold(); err != nil {
+			return fail("", err)
+		}
 	case "ui":
 		c.gate.setUI(r.On)
 		return reply{OK: true}

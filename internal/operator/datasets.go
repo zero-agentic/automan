@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // The datasets extension's tools: the person's tables as the desk reads and
@@ -172,6 +173,17 @@ func (s *stretch) datasetsExtension(api *extensions.API) {
 		d.ExecutionMode = agent.Sequential
 		api.RegisterTool(d)
 	}
+}
+
+// datasetsModeSentence is what the dataset tools may do in mode m.
+func datasetsModeSentence(m policy.Mode) string {
+	switch m {
+	case policy.ModeReadOnly:
+		return "The dataset tools only read."
+	case policy.ModeRules, policy.ModeAuto:
+		return "Deleting a dataset or writing it to a file asks the person first."
+	}
+	return ""
 }
 
 // The annotations of the desk's tools.

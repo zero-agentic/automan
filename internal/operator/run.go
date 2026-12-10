@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -74,15 +73,12 @@ type run struct {
 	// skills the system prompt lists and those the model was told of since
 	// (skilltool.go); what the file keeps (redact.go); and, for a
 	// conversation read back from its file (Open), what it began with
-	// (resume.go). free are the tools of the extensions beside the phone's
-	// (remember, skill, finish), which they register as they load.
-	specs  []ai.Tool
-	free   []ai.Tool
-	system string
-	// annotations are the phone tools' hints; exts the names of the
-	// task's extensions, of its definition.
+	// (resume.go). specs are the phone's tools, which its extension
+	// registers, and annotations their hints; def is the task's definition.
+	specs       []ai.Tool
+	system      string
 	annotations map[string]extensions.ToolAnnotations
-	exts        []string
+	def         Definition
 	prompted    []string
 	told        []string
 	red         *redactor
@@ -100,16 +96,23 @@ type run struct {
 	// folder is the conversation's folder, the extensions' cwd: its own, or
 	// a row's job's; "" for a Runner that keeps none. prompt is the built
 	// system prompt's part of a conversation without a phone (deskPrompt).
-	folder string
-	prompt extensions.BuildSystemPromptOptions
+	// attached is what a phone's task attached, for its first message.
+	folder   string
+	prompt   extensions.BuildSystemPromptOptions
+	attached *deskContext
 }
 
 // hasPhone reports whether the conversation works on a phone: its
 // definition has the phone extension.
 func (ru *run) hasPhone() bool { return ru.req.Device != "" }
 
+// definition is the conversation's definition as it is now.
+func (ru *run) definition() (Definition, error) {
+	return ru.r.opt.Definitions.load(ru.s.Status().App.Agent)
+}
+
 // names reports whether the conversation's definition names the extension.
-func (ru *run) names(ext string) bool { return slices.Contains(ru.exts, ext) }
+func (ru *run) names(ext string) bool { return ru.def.has(ext) }
 
 // conversation is a conversation of Automan's on a phone.
 type conversation = runtime.AgentSession[taskState]

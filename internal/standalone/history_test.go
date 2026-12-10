@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strconv"
 	"sync"
 	"testing"
@@ -12,13 +11,14 @@ import (
 
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
 func TestHistory(t *testing.T) {
 	dir := t.TempDir()
 	t.Run("tasks", func(t *testing.T) {
-		h := newHarness(t, func(o *Options) { o.DataDir = dir })
+		h := newHarness(t, func(o *Options) { o.Home = home.At(dir) })
 		ctl, sub := h.dial(t), h.dial(t)
 		sub.send(map[string]any{"cmd": "subscribe"})
 		sub.read()
@@ -162,7 +162,7 @@ func TestHistory(t *testing.T) {
 	})
 
 	open := func() *Core {
-		c, err := New(Options{DataDir: dir, Version: "test", Log: quiet})
+		c, err := New(Options{Home: home.At(dir), Version: "test", Log: quiet})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,7 +192,7 @@ func TestHistory(t *testing.T) {
 	c.Close()
 
 	// Without the records, the gateway's state says how a task ended.
-	if err := os.Remove(filepath.Join(dir, "runs.json")); err != nil {
+	if err := os.Remove(home.At(dir).Runs()); err != nil {
 		t.Fatal(err)
 	}
 	c = open()
@@ -248,7 +248,7 @@ func TestKeepRuns(t *testing.T) {
 }
 
 func TestTaskOfIgnoresEarlierTask(t *testing.T) {
-	h := newHarness(t, func(o *Options) { o.DataDir = t.TempDir() })
+	h := newHarness(t, func(o *Options) { o.Home = home.At(t.TempDir()) })
 	ctl, sub := h.dial(t), h.dial(t)
 	sub.send(map[string]any{"cmd": "subscribe"})
 	sub.read()

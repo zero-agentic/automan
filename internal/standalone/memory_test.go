@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -17,7 +18,7 @@ import (
 // the data folder keeps them.
 func TestMemoryThroughTheControlSocket(t *testing.T) {
 	dir := t.TempDir()
-	h := newHarness(t, func(o *Options) { o.DataDir = dir })
+	h := newHarness(t, func(o *Options) { o.Home = home.At(dir) })
 	var (
 		firstsMu sync.Mutex
 		firsts   []string // the first message of each later task
@@ -145,7 +146,7 @@ func TestMemoryAppID(t *testing.T) {
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := newHarness(t, func(o *Options) { o.DataDir = dir })
+	h := newHarness(t, func(o *Options) { o.Home = home.At(dir) })
 	h.api.turns = []func(string, *http.Request) map[string]any{
 		func(string, *http.Request) map[string]any {
 			return call("l1", "phone_launch", map[string]any{"app": "Calculator"})

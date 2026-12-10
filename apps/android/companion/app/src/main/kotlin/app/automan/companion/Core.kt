@@ -84,5 +84,5 @@ object Core {
 
     /** Starts the core; returns an error message, empty when it started. */
     @JvmStatic
-    private external fun nativeStart(dataDir: String, pkg: String, companionSocket: String, coreSocket: String): String
+    private external fun nativeStart(sandbox: String, pkg: String, companionSocket: String, coreSocket: String): String
 }

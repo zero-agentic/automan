@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io/fs"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -16,10 +15,10 @@ import (
 
 // The history is the tasks Automan did on the phone, for the task screen's
 // Activity. The gateway keeps each task and its steps in its history
-// database in DataDir and deletes them after Options.KeepDays. How the
-// core's agent ended a task (its end, summary and usage: AgentState) is not
-// the gateway's, so the core keeps it next to that database, in runs.json,
-// one record a task. A run that failed before it reached the phone
+// database in the home's history/ and deletes them after Options.KeepDays.
+// How the core's agent ended a task (its end, summary and usage: AgentState)
+// is not the gateway's, so the core keeps it next to that database, in
+// runs.json, one record a task. A run that failed before it reached the phone
 // (phone_connect) has no gateway task, and is not in the history.
 
 // ErrGone answers for a task the history no longer has: deleted after
@@ -215,15 +214,13 @@ type runRecord struct {
 // then show without the agent's end.
 const maxRuns = 1000
 
-func (c *Core) runsPath() string { return filepath.Join(c.opt.DataDir, "runs.json") }
-
 // loadRuns reads runs.json. Without it, past tasks show without the
 // agent's end.
 func (c *Core) loadRuns() {
-	if c.opt.DataDir == "" {
+	if !c.kept() {
 		return
 	}
-	b, err := os.ReadFile(c.runsPath())
+	b, err := os.ReadFile(c.opt.Home.Runs())
 	if errors.Is(err, fs.ErrNotExist) {
 		return
 	}
@@ -251,10 +248,10 @@ func (c *Core) record(device string, s operator.Status) {
 	c.runMu.Lock()
 	defer c.runMu.Unlock()
 	c.runs = keepRuns(c.runs, r, cutoff)
-	if c.opt.DataDir == "" {
+	if !c.kept() {
 		return
 	}
-	if err := writeJSON(c.runsPath(), c.runs); err != nil {
+	if err := writeJSON(c.opt.Home.Runs(), c.runs); err != nil {
 		c.log.Warn("history: keeping the agent's record", "err", err)
 	}
 }

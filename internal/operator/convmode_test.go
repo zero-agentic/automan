@@ -286,3 +286,18 @@ func TestAgentCannotSteerALooserStretch(t *testing.T) {
 		t.Errorf("the person's next stretch: task %s from %v", tv.Mode, tv.ModeFrom)
 	}
 }
+
+// The mode note has a sentence of each extension that has one, in the
+// definition's order.
+func TestModeText(t *testing.T) {
+	if got, want := modeText(policy.ModeAuto, policy.ModeFromDefault, []string{extPhone, extFinish}),
+		"Permission mode: Auto (the person's default). Payments and Automan's own checks ask the person; their ask rules do not. Only the person changes it."; got != want {
+		t.Errorf("the phone's:\n%s\nwant:\n%s", got, want)
+	}
+	got := modeText(policy.ModeRules, policy.ModeFromSession, []string{extFiles, extDatasets, extTasks, extSkills})
+	files, datasets, tasks := strings.Index(got, filesModeSentence(policy.ModeRules)), strings.Index(got, datasetsModeSentence(policy.ModeRules)),
+		strings.Index(got, tasksModeSentence(policy.ModeRules))
+	if !strings.HasPrefix(got, "Permission mode: Rules (the person chose it for this conversation). ") || files < 0 || datasets < files || tasks < datasets {
+		t.Errorf("the assistant's: %s", got)
+	}
+}

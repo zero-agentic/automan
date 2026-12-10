@@ -12,16 +12,15 @@ import (
 	"github.com/zero-agentic/automan/harness/compaction"
 )
 
-// phoneSummary is Automan's part of a conversation's summaries: prompts for
-// a task on a phone, the results as their status and the start of their
-// text, and the person's words and the steps they approved kept verbatim
+// summaryHooks are Automan's part of every conversation's summaries, which
+// are pi's: the person's words and the steps they approved kept verbatim
 // across summaries (summaryDetails).
-var phoneSummary = compaction.Hooks{
-	Prompts:   summaryPrompts,
-	TurnStart: startsTurn,
-	Result:    summaryResult,
-	Details:   detailsOf,
-}
+var summaryHooks = compaction.Hooks{TurnStart: startsTurn, Details: detailsOf}
+
+// phoneSummaryFocus is what the phone extension adds to the summary requests
+// (pi's custom instructions): the model that writes a summary does not see
+// the agent's prompt.
+const phoneSummaryFocus = `Keep a section "## Done on the phone (cannot be undone)": every message sent, payment, purchase, booking, post, deletion and setting changed on the phone (what, where, to whom, how much), with every item of the previous summary's, so that none is ever repeated. Never write a password or a code.`
 
 // What a summary keeps verbatim: each of the person's messages and the task
 // to wordsMax characters, the newest saidMax messages and approvedMax
@@ -30,9 +29,6 @@ const (
 	wordsMax    = 2000
 	saidMax     = 20
 	approvedMax = 50
-	// resultChars is how much of a result's text after its status line
-	// the summary reads.
-	resultChars = 500
 )
 
 // startsTurn: the person's words, the task and a continue start a turn.
@@ -42,15 +38,6 @@ func startsTurn(m agent.Message) bool {
 		return true
 	}
 	return false
-}
-
-// summaryResult is a result's status line and the start of the rest.
-func summaryResult(r ai.ToolResultMessage) string {
-	status, rest, _ := strings.Cut(r.Text(), "\n")
-	if rest = strings.TrimSpace(rest); rest == "" {
-		return status
-	}
-	return status + "\n" + compaction.Truncate(rest, resultChars)
 }
 
 // summaryDetails is what a summary keeps verbatim (agent.Compaction.Details).
@@ -78,8 +65,32 @@ type approvedStep struct {
 	Status string    `json:"status"`
 }
 
-// allowedLine begins the line of a result whose call the person approved.
-const allowedLine = "The person allowed this"
+// approvalMark is what the details of a result whose call the person
+// approved say: the permission gate's and the phone's.
+type approvalMark struct {
+	Approved bool `json:"approved,omitempty"`
+}
+
+// approvedResult reports whether a result's details say the person approved
+// its call, or a step of a phone_batch.
+func approvedResult(details json.RawMessage) bool {
+	var m approvalMark
+	return len(details) > 0 && json.Unmarshal(details, &m) == nil && m.Approved
+}
+
+// withApproval are a tool's details with the approval mark.
+func withApproval(details any) json.RawMessage {
+	var fields map[string]any
+	if raw, err := json.Marshal(details); err == nil {
+		json.Unmarshal(raw, &fields)
+	}
+	if fields == nil {
+		fields = map[string]any{}
+	}
+	fields["approved"] = true
+	raw, _ := json.Marshal(fields)
+	return raw
+}
 
 // detailsOf adds the summarized messages' words and approved steps to the
 // previous summary's, and writes them after the model's summary.
@@ -94,9 +105,8 @@ func detailsOf(prev json.RawMessage, summarized []agent.Message) (json.RawMessag
 				calls[c.ID] = c
 			}
 		case ai.ToolResultMessage:
-			if approvedResult(msg.Text()) {
-				c := calls[msg.ToolCallID]
-				d.Approved = append(d.Approved, approvedStep{At: m.At, Tool: msg.ToolName, Intent: intentOf(c), Status: resultStatus(msg.Text())})
+			if approvedResult(m.Details) {
+				d.Approved = append(d.Approved, approvedStepOf(m.At, calls[msg.ToolCallID], msg))
 			}
 		}
 		switch m.Kind {
@@ -159,15 +169,14 @@ var wordsTags = tagsOf("task", "message")
 
 func stamp(t time.Time) string { return t.Local().Format("Mon 2 Jan 15:04") }
 
-// approvedResult reports whether a result says the person approved its
-// call, or a step of a phone_batch.
-func approvedResult(text string) bool {
-	for line := range strings.SplitSeq(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(line), allowedLine) {
-			return true
-		}
+// approvedStepOf is the step of a call c the person approved, whose result
+// is r: the phone's with its intent and status, another's with what it
+// names and done or its error.
+func approvedStepOf(at time.Time, c ai.ToolCall, r ai.ToolResultMessage) approvedStep {
+	if phoneTool(r.ToolName) {
+		return approvedStep{At: at, Tool: r.ToolName, Intent: intentOf(c), Status: resultStatus(r.Text())}
 	}
-	return false
+	return approvedStep{At: at, Tool: r.ToolName, Intent: deskStepIntent(c), Status: deskStepStatus(r.IsError, r.Text())}
 }
 
 // resultStatus is a result's status: settled, …, or the error's code.
@@ -207,113 +216,3 @@ func taskWords(text string) string {
 	task, _, _ := strings.Cut(rest, "\n</task>\n")
 	return strings.TrimSpace(task)
 }
-
-// summaryPrompts are the summary requests' texts for a task on a phone.
-var summaryPrompts = compaction.Prompts{
-	System:     summarySystem,
-	Summary:    summaryFirst,
-	Update:     summaryUpdate,
-	TurnPrefix: summaryTurnPrefix,
-}
-
-const summarySystem = `You are a context summarization assistant. Your task is to read a conversation between a person and an AI agent that operates their phone, then produce a structured summary following the exact format specified.
-
-Do NOT continue the conversation. Do NOT respond to any questions in the conversation. Do NOT call tools. ONLY output the structured summary.`
-
-const summaryFirst = `The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the task on the phone.
-
-Use this EXACT format:
-
-## Goal
-[What is the person trying to get done on their phone? Can be multiple items if the task changed.]
-
-## Constraints & Preferences
-- [Any constraints, preferences, or requirements the person gave]
-- [Or "(none)" if none were mentioned]
-
-## Progress
-### Done on the phone (cannot be undone)
-- [x] [Messages sent, payments, purchases, bookings, posts, deletions, settings changed: what, where, to whom, how much. Never repeat these.]
-- [Or "(none)"]
-
-### Done
-- [x] [Other steps completed: apps opened, screens read, what was found]
-
-### In Progress
-- [ ] [Current work]
-
-### Blocked
-- [Issues preventing progress, if any: approvals declined, handoffs, errors]
-
-## Key Decisions
-- **[Decision]**: [Brief rationale]
-
-## Next Steps
-1. [Ordered list of what should happen next]
-
-## Critical Context
-- [What the screens showed that is needed to continue: names, numbers, amounts, dates, addresses]
-- [Or "(none)" if not applicable]
-
-Keep each section concise. Preserve exact names, numbers, amounts, addresses and text typed, but never write a password or a code.`
-
-const summaryUpdate = `The messages above are NEW conversation messages to incorporate into the existing summary provided in <previous-summary> tags.
-
-Update the existing structured summary with new information. RULES:
-- PRESERVE all existing information from the previous summary
-- PRESERVE every item of "Done on the phone (cannot be undone)" and ADD the new ones
-- ADD new progress, decisions, and context from the new messages
-- UPDATE the Progress section: move items from "In Progress" to "Done" when completed
-- UPDATE "Next Steps" based on what was accomplished
-- PRESERVE exact names, numbers, amounts, addresses and text typed, but never write a password or a code
-- If something is no longer relevant, you may remove it
-
-Use this EXACT format:
-
-## Goal
-[Preserve existing goals, add new ones if the task changed]
-
-## Constraints & Preferences
-- [Preserve existing, add new ones the person gave]
-
-## Progress
-### Done on the phone (cannot be undone)
-- [x] [Every earlier item AND the new messages sent, payments, purchases, bookings, posts, deletions, settings changed. Never repeat these.]
-
-### Done
-- [x] [Include previously done items AND newly completed steps]
-
-### In Progress
-- [ ] [Current work - update based on progress]
-
-### Blocked
-- [Current blockers - remove if resolved]
-
-## Key Decisions
-- **[Decision]**: [Brief rationale] (preserve all previous, add new)
-
-## Next Steps
-1. [Update based on current state]
-
-## Critical Context
-- [Preserve important context, add new if needed]
-
-Keep each section concise.`
-
-const summaryTurnPrefix = `The messages above are earlier context from a task on the phone that goes on. Later messages are stored separately and do not need to be reconstructed.
-
-Create a concise checkpoint of the person's request and the progress shown above. This checkpoint will be placed before the later messages so the task can continue with the necessary context.
-
-## Original Request
-[What did the person ask for?]
-
-## Done on the phone (cannot be undone)
-- [Messages sent, payments, purchases, bookings, posts, deletions, settings changed. Never repeat these. Or "(none)"]
-
-## Progress So Far
-- [Key decisions and steps completed in these messages]
-
-## Context Needed to Continue
-- [Information from these messages needed to understand the later work]
-
-Only summarize information explicitly present above. Do not infer or recreate later messages. Never write a password or a code.`

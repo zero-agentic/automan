@@ -3,7 +3,6 @@ package standalone
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -105,11 +104,11 @@ func schedCode(err error) string {
 	return ""
 }
 
-// openSchedules opens the schedules, in DataDir or in memory.
+// openSchedules opens the schedules, in the home or in memory.
 func (c *Core) openSchedules() error {
 	path := ""
-	if c.opt.DataDir != "" {
-		path = filepath.Join(c.opt.DataDir, "schedules.json")
+	if c.kept() {
+		path = c.opt.Home.Schedules()
 	}
 	st, err := schedule.Open(path)
 	if err != nil {

@@ -809,7 +809,7 @@ Superseded in part on 2026-12-09; see the note at T14.
 
   Deleting the conversation deletes the folder.
 - **Transcript.** As a phone conversation's (`harness/session`), with header `meta.desk: true` and an empty `device`.
-- **Compaction.** The phone extension's summary hooks read a result as a status line and 500 characters and keep 5 results, which does not fit file contents. The `files` and `datasets` extensions give their own through `session_before_compact`: a file result keeps its path and its first lines, and a dataset result its counts.
+- **Compaction.** One for every conversation, pi's: each result cut to 2,000 characters for the summary request ([builtin-agent.md](builtin-agent.md#compaction)).
 
 ### 8. Dataset tools
 

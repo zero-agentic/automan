@@ -1,8 +1,8 @@
 === request 1
 --- system
-You are a context summarization assistant. Your task is to read a conversation between a person and an AI agent that operates their phone, then produce a structured summary following the exact format specified.
+You are a context summarization assistant. Your task is to read a conversation between a user and an AI assistant, then produce a structured summary following the exact format specified.
 
-Do NOT continue the conversation. Do NOT respond to any questions in the conversation. Do NOT call tools. ONLY output the structured summary.
+Do NOT continue the conversation. Do NOT respond to any questions in the conversation. ONLY output the structured summary.
 --- user
 <conversation>
 [User]: The person's task, in their words:
@@ -20,6 +20,7 @@ The person wrote the task in English: write finish's summary in English, whateve
 [Assistant tool calls]: phone_launch(intent="Open Dinely", ref=7)
 
 [Tool result]: settled · Pixel 9
+
 screen:
 [3] button "Lunch"
 [3] button "Lunch"
@@ -46,9 +47,10 @@ screen:
 [3] button "Lunch"
 [3] button "Lunch"
 [3] button "Lunch"
-[3] button "Lunch
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
 
-[... 39 more characters truncated]
 
 [Assistant tool calls]: phone_tap(intent="Place the order", ref=7)
 
@@ -79,35 +81,34 @@ screen:
 [3] button "Lunch"
 [3] button "Lunch"
 [3] button "Lunch"
-[3] butt
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
 
-[... 86 more characters truncated]
 </conversation>
 
-The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the task on the phone.
+The messages above are a conversation to summarize. Create a structured context checkpoint summary that another LLM will use to continue the work.
 
 Use this EXACT format:
 
 ## Goal
-[What is the person trying to get done on their phone? Can be multiple items if the task changed.]
+[What is the user trying to accomplish? Can be multiple items if the session covers different tasks.]
 
 ## Constraints & Preferences
-- [Any constraints, preferences, or requirements the person gave]
+- [Any constraints, preferences, or requirements mentioned by user]
 - [Or "(none)" if none were mentioned]
 
 ## Progress
-### Done on the phone (cannot be undone)
-- [x] [Messages sent, payments, purchases, bookings, posts, deletions, settings changed: what, where, to whom, how much. Never repeat these.]
-- [Or "(none)"]
-
 ### Done
-- [x] [Other steps completed: apps opened, screens read, what was found]
+- [x] [Completed tasks/changes]
 
 ### In Progress
 - [ ] [Current work]
 
 ### Blocked
-- [Issues preventing progress, if any: approvals declined, handoffs, errors]
+- [Issues preventing progress, if any]
 
 ## Key Decisions
 - **[Decision]**: [Brief rationale]
@@ -116,16 +117,18 @@ Use this EXACT format:
 1. [Ordered list of what should happen next]
 
 ## Critical Context
-- [What the screens showed that is needed to continue: names, numbers, amounts, dates, addresses]
+- [Any data, examples, or references needed to continue]
 - [Or "(none)" if not applicable]
 
-Keep each section concise. Preserve exact names, numbers, amounts, addresses and text typed, but never write a password or a code.
+Keep each section concise. Preserve exact file paths, function names, and error messages.
+
+Additional focus: Keep a section "## Done on the phone (cannot be undone)": every message sent, payment, purchase, booking, post, deletion and setting changed on the phone (what, where, to whom, how much), with every item of the previous summary's, so that none is ever repeated. Never write a password or a code.
 
 === request 2
 --- system
-You are a context summarization assistant. Your task is to read a conversation between a person and an AI agent that operates their phone, then produce a structured summary following the exact format specified.
+You are a context summarization assistant. Your task is to read a conversation between a user and an AI assistant, then produce a structured summary following the exact format specified.
 
-Do NOT continue the conversation. Do NOT respond to any questions in the conversation. Do NOT call tools. ONLY output the structured summary.
+Do NOT continue the conversation. Do NOT respond to any questions in the conversation. ONLY output the structured summary.
 --- user
 # Conversation
 [User]: Also a lemonade.
@@ -159,30 +162,31 @@ screen:
 [3] button "Lunch"
 [3] button "Lunch"
 [3] button "Lunch"
-[3] button "Lunc
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
+[3] button "Lunch"
 
-[... 59 more characters truncated]
 
 [User]: Dinely's guide.
 
 # Instructions
-The messages above are earlier context from a task on the phone that goes on. Later messages are stored separately and do not need to be reconstructed.
+The messages above are earlier context from an ongoing conversation. Later messages are stored separately and do not need to be reconstructed.
 
-Create a concise checkpoint of the person's request and the progress shown above. This checkpoint will be placed before the later messages so the task can continue with the necessary context.
+Create a concise checkpoint of the user's request and the progress shown above. This checkpoint will be placed before the later messages so the conversation can continue with the necessary context.
 
 ## Original Request
-[What did the person ask for?]
-
-## Done on the phone (cannot be undone)
-- [Messages sent, payments, purchases, bookings, posts, deletions, settings changed. Never repeat these. Or "(none)"]
+[What did the user ask for?]
 
 ## Progress So Far
-- [Key decisions and steps completed in these messages]
+- [Key decisions and work completed in these messages]
 
 ## Context Needed to Continue
 - [Information from these messages needed to understand the later work]
 
-Only summarize information explicitly present above. Do not infer or recreate later messages. Never write a password or a code.
+Only summarize information explicitly present above. Do not infer or recreate later messages.
+
+Additional focus: Keep a section "## Done on the phone (cannot be undone)": every message sent, payment, purchase, booking, post, deletion and setting changed on the phone (what, where, to whom, how much), with every item of the previous summary's, so that none is ever repeated. Never write a password or a code.
 
 === summary
 ## Goal

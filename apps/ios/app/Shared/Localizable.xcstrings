@@ -681,6 +681,23 @@
         }
       }
     },
+    "Automan's data moved" : {
+      "comment" : "A card on the task screen, once after the update that moved the core's data: its title",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan のデータの保存場所が変わりました"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Automan 的数据换了位置"
+          }
+        }
+      }
+    },
     "Balances speed and depth of reasoning" : {
       "comment" : "Reasoning menu: what Medium does",
       "localizations" : {
@@ -3717,6 +3734,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "活动里已经没有这个任务了。"
+          }
+        }
+      }
+    },
+    "This version keeps Automan's data in a new place on this iPhone. Your earlier Activity, Memory and default mode were not carried over. Your API keys are kept." : {
+      "comment" : "The card Automan's data moved: what was not carried over",
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンでは、Automan のデータをこの iPhone の新しい場所に保存します。これまでのアクティビティ、記憶、既定のモードは引き継がれていません。API キーはそのまま残っています。"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个版本把 Automan 的数据存放在这台 iPhone 上的新位置。之前的活动、记忆和默认模式没有带过来。你的 API 密钥仍然保留。"
           }
         }
       }

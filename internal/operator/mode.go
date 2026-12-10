@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
@@ -198,21 +199,29 @@ func (r *Runner) SetMode(id string, m policy.Mode) error {
 // modeNote tells the model, with the request about to go, the mode its
 // actions run in: on the stretch's first request, and after a change.
 func (s *stretch) modeNote() []agent.Message {
-	m, from := s.ru.modeNow(s.ru.req.Agent.Name != "" && s.by != "")
+	ru := s.ru
+	m, from := ru.modeNow(ru.req.Agent.Name != "" && s.by != "")
 	if s.modeTold == m {
 		return nil
 	}
 	s.modeTold = m
-	text := modeText(m, from)
-	if !s.ru.hasPhone() {
-		text = deskModeText(m, from)
-	}
-	return []agent.Message{{Kind: kindMode, Message: ai.UserText(text), Details: modeRecord{Mode: m}.raw()}}
+	exts := slices.DeleteFunc(slices.Clone(ru.def.Extensions), func(n string) bool { return !ru.r.offers(n) })
+	return []agent.Message{{Kind: kindMode, Message: ai.UserText(modeText(m, from, exts)), Details: modeRecord{Mode: m}.raw()}}
 }
 
-// modeText is a mode note: the mode, where it comes from, and what asks.
-func modeText(m policy.Mode, from policy.ModeFrom) string {
-	var whose, what string
+// modeSentences are, by extension, what the mode lets its tools do without
+// the person, for the mode note.
+var modeSentences = map[string]func(policy.Mode) string{
+	extPhone:    phoneModeSentence,
+	extFiles:    filesModeSentence,
+	extDatasets: datasetsModeSentence,
+	extTasks:    tasksModeSentence,
+}
+
+// modeText is a mode note: the mode, where it comes from, and the sentence
+// of each of exts that has one.
+func modeText(m policy.Mode, from policy.ModeFrom, exts []string) string {
+	var whose string
 	switch from {
 	case policy.ModeFromTask:
 		whose = "this task was started read-only"
@@ -223,15 +232,28 @@ func modeText(m policy.Mode, from policy.ModeFrom) string {
 	default:
 		whose = "the person's default"
 	}
+	text := fmt.Sprintf("Permission mode: %s (%s).", m.Name(), whose)
+	for _, e := range exts {
+		if f := modeSentences[e]; f != nil {
+			if said := f(m); said != "" {
+				text += " " + said
+			}
+		}
+	}
+	return text + " Only the person changes it."
+}
+
+// phoneModeSentence is what asks the person on the phone in mode m.
+func phoneModeSentence(m policy.Mode) string {
 	switch m {
 	case policy.ModeReadOnly:
-		what = "Anything that would ask the person is refused, and so is every commit; type only into search fields."
+		return "Anything that would ask the person is refused, and so is every commit; type only into search fields."
 	case policy.ModeRules:
-		what = "Payments, the person's ask rules and Automan's own checks ask the person."
+		return "Payments, the person's ask rules and Automan's own checks ask the person."
 	case policy.ModeAuto:
-		what = "Payments and Automan's own checks ask the person; their ask rules do not."
+		return "Payments and Automan's own checks ask the person; their ask rules do not."
 	case policy.ModeFull:
-		what = "Nothing asks the person; blocked apps and deny rules still refuse."
+		return "Nothing asks the person; blocked apps and deny rules still refuse."
 	}
-	return fmt.Sprintf("Permission mode: %s (%s). %s Only the person changes it.", m.Name(), whose, what)
+	return ""
 }

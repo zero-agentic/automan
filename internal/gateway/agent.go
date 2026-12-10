@@ -179,6 +179,9 @@ type Result struct {
 	// SecretSteps are, for phone_batch, the indexes of the steps (of the
 	// request's, not only those that ran) that are secret.
 	SecretSteps []int
+	// Approved: the person approved the call, or for phone_batch one of
+	// its steps, as it waited for them (runApproved).
+	Approved bool
 	// Kept is this result as the transcript may keep it: the screen with
 	// the text of password and code fields masked (hideTyped), no events,
 	// no screenshot, and no screen at all for an app the rules block that
@@ -2639,6 +2642,7 @@ func (s *Session) batch(ctx context.Context, req BatchRequest) *Result {
 	}
 	last := out.Steps[len(out.Steps)-1]
 	out.Status, out.Error, out.ApprovalID, out.Rule, out.Note = last.Status, last.Error, last.ApprovalID, last.Rule, last.Note
+	out.Approved = slices.ContainsFunc(out.Steps, func(r *Result) bool { return r.Approved })
 	out.Screen = last.Screen
 	if s.agent.Pilot {
 		if out.SecretSteps = batchSecretSteps(req.Steps, out.Steps); len(out.SecretSteps) > 0 {

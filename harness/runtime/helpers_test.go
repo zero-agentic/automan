@@ -26,6 +26,7 @@ type sent struct {
 	Thinking     ai.ThinkingLevel
 	SystemPrompt string
 	Messages     []ai.Message
+	Tools        []string
 }
 
 // model is a fake model: each request gets the next turn.
@@ -40,7 +41,11 @@ func newModel(turns ...turn) *model { return &model{turns: turns} }
 func (m *model) stream(ctx context.Context, md ai.Model, c ai.Context, o ai.Options) iter.Seq[ai.AssistantMessageEvent] {
 	return func(yield func(ai.AssistantMessageEvent) bool) {
 		m.mu.Lock()
-		m.reqs = append(m.reqs, sent{Model: md, Key: o.APIKey, Thinking: o.Thinking, SystemPrompt: c.SystemPrompt, Messages: slices.Clone(c.Messages)})
+		var names []string
+		for _, t := range c.Tools {
+			names = append(names, t.Name)
+		}
+		m.reqs = append(m.reqs, sent{Model: md, Key: o.APIKey, Thinking: o.Thinking, SystemPrompt: c.SystemPrompt, Messages: slices.Clone(c.Messages), Tools: names})
 		var next turn
 		if len(m.turns) > 0 {
 			next, m.turns = m.turns[0], m.turns[1:]
@@ -136,6 +141,8 @@ type fake struct {
 	// built.
 	open     string
 	noPrompt bool
+	// allow is the stretch's filter of tools (StretchHooks.Tools).
+	allow func(string) bool
 }
 
 // opening reaches f.ref, and opens each stretch with a message of its own
@@ -192,6 +199,7 @@ func (f *fake) hooks() Hooks[app] {
 			f.mu.Unlock()
 			return StretchHooks{
 				Extensions: append([]Extension{f.opening(st), toolsExtension(tools...), f.steps()}, f.extra...),
+				Tools:      f.allow,
 				End: func(_ context.Context, e End, summary string, ran *agent.End) (End, string) {
 					if ran != nil && ran.Reason == agent.Terminated {
 						return Done, "finished"

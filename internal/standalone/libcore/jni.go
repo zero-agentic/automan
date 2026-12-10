@@ -27,9 +27,9 @@ var version = "dev"
 // Android app (apps/android/companion, Core.kt).
 //
 //export Java_app_automan_companion_Core_nativeStart
-func Java_app_automan_companion_Core_nativeStart(env *C.JNIEnv, _ C.jclass, dataDir, pkg, companion, core C.jstring) C.jstring {
+func Java_app_automan_companion_Core_nativeStart(env *C.JNIEnv, _ C.jclass, sandbox, pkg, companion, core C.jstring) C.jstring {
 	msg := ""
-	if err := start(goString(env, dataDir), goString(env, pkg), goString(env, companion), goString(env, core), version, logcat{}); err != nil {
+	if err := start(goString(env, sandbox), goString(env, pkg), goString(env, companion), goString(env, core), version, logcat{}); err != nil {
 		msg = err.Error()
 	}
 	cs := C.CString(msg)

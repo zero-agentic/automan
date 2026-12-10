@@ -191,6 +191,9 @@ const maxDiff = 64 << 10
 // offered: the gateway's policy gates them.
 func permissionGateExtension(g gate) extensions.Extension {
 	return func(api *extensions.API) {
+		// approved are the calls the person said yes to, whose results get
+		// the approval mark.
+		approved := map[string]bool{}
 		// full are the tools that were active before Read only narrowed them.
 		var full []string
 		apply := func() {
@@ -254,7 +257,15 @@ func permissionGateExtension(g gate) extensions.Extension {
 			if err != nil || !yes {
 				return &extensions.ToolCallEventResult{Block: true, Reason: "Blocked by the person"}, nil
 			}
+			approved[e.ToolCallID] = true
 			return nil, nil
+		})
+		api.OnToolResult(func(_ extensions.Context, e extensions.ToolResultEvent) (*extensions.ToolResultEventResult, error) {
+			if !approved[e.ToolCallID] {
+				return nil, nil
+			}
+			delete(approved, e.ToolCallID)
+			return &extensions.ToolResultEventResult{Details: withApproval(e.Details)}, nil
 		})
 	}
 }

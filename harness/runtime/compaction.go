@@ -52,7 +52,7 @@ func (s *AgentSession[A]) Compact() {
 // (Compact); after the model could not read the conversation, one at once.
 // What the summary used counts as a turn's usage does, also when it failed.
 func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (*agent.Compaction, error) {
-	settings, hooks := compaction.DefaultSettings, s.o.Compaction
+	settings, hooks := compaction.DefaultSettings, s.compactionHooks()
 	window := int64(r.Model.ContextWindow)
 	if r.Reason == agent.CompactThreshold && !compaction.ShouldCompact(compaction.EstimateContextTokens(r.Wire), window, settings) {
 		return nil, nil
@@ -96,6 +96,16 @@ func (s *AgentSession[A]) compact(ctx context.Context, r agent.CompactRequest) (
 		}
 	})
 	return &c, err
+}
+
+// compactionHooks are Options.Compaction with the custom instructions of
+// the latest stretch.
+func (s *AgentSession[A]) compactionHooks() compaction.Hooks {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	h := s.o.Compaction
+	h.CustomInstructions = s.instructions
+	return h
 }
 
 // compacted shows a compaction the agent applied: in the status's list, and

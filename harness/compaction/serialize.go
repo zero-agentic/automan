@@ -8,18 +8,14 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 )
 
-// resultMaxChars is how much of a result's text the summary reads by
-// default.
+// resultMaxChars is how much of a result's text the summary reads.
 const resultMaxChars = 2000
 
 // Serialize is msgs as the text a summary request reads, so that the model
 // does not take them for a conversation to go on with. It leaves out
-// pictures and thinking, and gives each result as result says (nil: its
-// text, also when cleared, cut to 2000 characters).
-func Serialize(msgs []ai.Message, result func(ai.ToolResultMessage) string) string {
-	if result == nil {
-		result = ResultText
-	}
+// pictures and thinking, and gives each result's text, also when cleared,
+// cut to 2000 characters.
+func Serialize(msgs []ai.Message) string {
 	var parts []string
 	for _, m := range msgs {
 		switch m := m.(type) {
@@ -39,16 +35,13 @@ func Serialize(msgs []ai.Message, result func(ai.ToolResultMessage) string) stri
 				parts = append(parts, "[Assistant tool calls]: "+strings.Join(calls, "; "))
 			}
 		case ai.ToolResultMessage:
-			if t := result(m); t != "" {
-				parts = append(parts, "[Tool result]: "+t)
+			if t := m.Text(); t != "" {
+				parts = append(parts, "[Tool result]: "+Truncate(t, resultMaxChars))
 			}
 		}
 	}
 	return strings.Join(parts, "\n\n")
 }
-
-// ResultText is a result's text, cleared or not, cut to 2000 characters.
-func ResultText(r ai.ToolResultMessage) string { return Truncate(r.Text(), resultMaxChars) }
 
 // Truncate is the first n characters of s, and how many more there were.
 func Truncate(s string, n int) string {

@@ -196,14 +196,11 @@ func TestSerialize(t *testing.T) {
 
 [Tool result]: tapped Send
 <screen>…</screen>`
-	if got := Serialize(wire, nil); got != want {
+	if got := Serialize(wire); got != want {
 		t.Errorf("got\n%s\nwant\n%s", got, want)
 	}
-	first := func(r ai.ToolResultMessage) string { l, _, _ := strings.Cut(r.Text(), "\n"); return l }
-	if got := Serialize(wire[2:3], first); got != "[Tool result]: tapped Send" {
-		t.Errorf("with a Result hook: %q", got)
-	}
-	if got, want := ResultText(ai.ToolResult("a", "t", strings.Repeat("é", 2003), false)), strings.Repeat("é", 2000)+"\n\n[... 3 more characters truncated]"; got != want {
+	long := []ai.Message{ai.ToolResult("a", "t", strings.Repeat("é", 2003), false)}
+	if got, want := Serialize(long), "[Tool result]: "+strings.Repeat("é", 2000)+"\n\n[... 3 more characters truncated]"; got != want {
 		t.Errorf("a long result: %q", got[len(got)-40:])
 	}
 }
@@ -343,13 +340,13 @@ func TestCompactUpdatesThePreviousSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt := f.prompt(0)
-	if !strings.Contains(prompt, "<previous-summary>\n## Goal\nText Ana\n</previous-summary>") || !strings.HasSuffix(prompt, DefaultPrompts.Update) {
+	if !strings.Contains(prompt, "<previous-summary>\n## Goal\nText Ana\n</previous-summary>") || !strings.HasSuffix(prompt, updatePrompt) {
 		t.Errorf("the request does not update the previous summary:\n%s", prompt)
 	}
 	if strings.Contains(prompt, "WRAPPED SUMMARY") {
 		t.Error("the previous summary's message is summarized again")
 	}
-	if f.asked[0].SystemPrompt != DefaultPrompts.System || len(f.asked[0].Tools) != 0 {
+	if f.asked[0].SystemPrompt != systemPrompt || len(f.asked[0].Tools) != 0 {
 		t.Error("the request's system prompt or tools")
 	}
 	if string(gotPrev) != `{"n":1}` || len(gotSummarized) != 2 || gotSummarized[1].Kind != agent.KindToolResult {
@@ -382,7 +379,7 @@ func TestCompactFirstSummary(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt := f.prompt(0)
-	if !strings.HasPrefix(prompt, "<conversation>\n[User]: ") || strings.Contains(prompt, "<previous-summary>") || !strings.HasSuffix(prompt, DefaultPrompts.Summary) {
+	if !strings.HasPrefix(prompt, "<conversation>\n[User]: ") || strings.Contains(prompt, "<previous-summary>") || !strings.HasSuffix(prompt, summaryPrompt) {
 		t.Errorf("first summary request:\n%s", prompt)
 	}
 }
@@ -403,7 +400,7 @@ func TestCompactSplitTurn(t *testing.T) {
 		answer("HISTORY", ai.Usage{Input: 10, Output: 1, TotalTokens: 11}),
 		answer("PREFIX", ai.Usage{Input: 20, Output: 2, CacheRead: 5, TotalTokens: 27}),
 	}}
-	got, err := Compact(context.Background(), p, ai.Model{}, f.stream, ai.Options{}, Hooks{Prompts: Prompts{TurnPrefix: "SUM UP THE TURN"}})
+	got, err := Compact(context.Background(), p, ai.Model{}, f.stream, ai.Options{}, Hooks{CustomInstructions: "What was paid."})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -413,11 +410,16 @@ func TestCompactSplitTurn(t *testing.T) {
 	if want := (ai.Usage{Input: 30, Output: 3, CacheRead: 5, TotalTokens: 38}); got.Usage != want {
 		t.Errorf("usage %+v, want %+v", got.Usage, want)
 	}
-	if prompt := f.prompt(1); !strings.HasPrefix(prompt, "# Conversation\n[User]: ") || !strings.HasSuffix(prompt, "\n\n# Instructions\nSUM UP THE TURN") {
+	// Both requests end with pi's custom instructions.
+	if prompt := f.prompt(0); !strings.HasSuffix(prompt, summaryPrompt+"\n\nAdditional focus: What was paid.") {
+		t.Errorf("history request:\n%s", prompt)
+	}
+	if prompt := f.prompt(1); !strings.HasPrefix(prompt, "# Conversation\n[User]: ") ||
+		!strings.HasSuffix(prompt, "\n\n# Instructions\n"+turnPrefixPrompt+"\n\nAdditional focus: What was paid.") {
 		t.Errorf("turn prefix request:\n%s", prompt)
 	}
-	if f.asked[1].SystemPrompt != DefaultPrompts.System {
-		t.Error("an empty prompt is not the default")
+	if f.asked[1].SystemPrompt != systemPrompt {
+		t.Error("not pi's system prompt")
 	}
 }
 

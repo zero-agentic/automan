@@ -12,6 +12,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 - PINs and model keys are files in `~/.automan`. Unlocking asks for no Touch ID, Windows Hello or password. Programs and agents on this computer can read these files.
 - Model keys are kept in `auth.json` in pi's format; a key may be `!command` (its output) or hold `$VAR`.
 - `--fake` keeps a home of its own, `~/.automan/fake`.
+- Automan on the phone (Android and iPhone) keeps its data in a new place and does not carry the old over: Activity, Memory and the default mode start empty, and on Android scheduled tasks, the background screen and agents on this phone are set up again. Your API keys stay. A notice on the task screen says so once.
+- An agent definition's `tools:` now filters every tool its extensions give it: left out, the agent has them all; a list of only `-name` entries takes those away; any other list names exactly the tools it has, `skill` and `finish` included.
 
 ## 0.0.6 (2026-12-10)
 
