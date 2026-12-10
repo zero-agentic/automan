@@ -153,10 +153,9 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 		sh.Config = &c
 	}
 	ru.def = def
-	if ru.hasPhone() {
-		// The phone's tools and system prompt are made as it connects.
-		return sh, nil
-	}
+	// The system prompt lists the skills the task began with that are on,
+	// narrowed to the definition's; a change since reaches the model as a
+	// message (beforeSend).
 	ru.mu.Lock()
 	ru.only = def.Skills
 	ru.mu.Unlock()
@@ -169,6 +168,10 @@ func (ru *run) stretch(_ context.Context, start runtime.StretchStart) (sh runtim
 	ru.prompted, ru.told = skillNames(set), skillNames(set)
 	if s.told != nil {
 		ru.told = *s.told
+	}
+	if ru.hasPhone() {
+		// The phone's tools are made as it connects, which renews the skills.
+		return sh, nil
 	}
 	ru.setting.Lock()
 	ru.renewSkills()
@@ -199,7 +202,7 @@ func (s *stretch) specSched() *Scheduled {
 func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 	ru := s.ru
 	st := ru.s.Status()
-	cfg, device, taskID := configOf(st.Config, st.App), st.App.Device, st.Ref
+	device, taskID := st.App.Device, st.Ref
 	sctx, scancel := context.WithCancel(context.Background())
 	s.scancel = scancel
 	srv, cli := sdk.NewInMemoryTransports()
@@ -246,9 +249,9 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 			return "", end, summary
 		}
 		offered := make([]ai.Tool, 0, len(list.Tools))
-		ru.annotations = map[string]extensions.ToolAnnotations{}
+		ru.annotations, ru.titles = map[string]extensions.ToolAnnotations{}, map[string]string{}
 		for _, t := range list.Tools {
-			ru.annotations[t.Name] = annotationsOf(t.Annotations)
+			ru.annotations[t.Name], ru.titles[t.Name] = annotationsOf(t.Annotations), t.Title
 			sc, _ := t.InputSchema.(map[string]any)
 			if sc == nil {
 				b, _ := json.Marshal(t.InputSchema)
@@ -256,28 +259,13 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 			}
 			offered = append(offered, ai.Tool{Name: t.Name, Description: t.Description, Parameters: sc})
 		}
-		// The tools and system prompt are those of the task as it started:
-		// a task made from its file has its schedule as it began, and whether
-		// it uses the notes is decided as it starts.
+		// The tools and the phone's part of the system prompt are those of
+		// the task as it started: a task made from its file has its schedule
+		// as it began.
 		specSch := s.specSched()
-		specs := slices.DeleteFunc(offered, func(t ai.Tool) bool { return forbiddenFor(specSch, ru.req.job, t.Name) })
-		// The system prompt lists the skills the task began with that are
-		// on, narrowed to the definition's; a change since reaches the model
-		// as a message (beforeSend).
-		ru.mu.Lock()
-		ru.only = ru.def.Skills
-		ru.mu.Unlock()
-		began := st.App.Skills
-		if rs := ru.restored; rs != nil {
-			began = rs.skills
-		}
-		set := ru.skillsOf(began)
 		mode, _ := ru.modeNow(false)
-		ru.specs, ru.system = specs, systemPrompt(ru.def, cfg, s.remembers(), skillsSection(set), specSch)+unattendedRowPrompt(ru.req.job, mode == policy.ModeFull)
-		ru.prompted, ru.told = skillNames(set), skillNames(set)
-		if s.told != nil {
-			ru.told = *s.told
-		}
+		ru.specs = slices.DeleteFunc(offered, func(t ai.Tool) bool { return forbiddenFor(specSch, ru.req.job, t.Name) })
+		ru.phonePrompt = phonePrompt(specSch, ru.req.job, mode == policy.ModeFull)
 	}
 	// Each stretch has the skills on now: one deleted or switched off
 	// since is gone.
@@ -526,7 +514,8 @@ func (ru *run) hear(m agent.Message) {
 		ru.said = append(ru.said, m.Text())
 		ru.mu.Unlock()
 	}
-	if c := contextOf(m.Details); c != nil {
+	c := contextOf(m.Details)
+	if c != nil {
 		ru.mu.Lock()
 		ru.context = c
 		ru.mu.Unlock()
@@ -538,7 +527,7 @@ func (ru *run) hear(m agent.Message) {
 		_ = ru.r.opt.Server.AgentSaid(ru.req.Device, m.From, m.Text())
 	default:
 		_ = ru.r.opt.Server.PersonSaidWith(ru.req.Device, gateway.Said{Text: m.Text(), Quotes: m.Quotes, Pictures: len(m.Images()),
-			Screen: asksScreen(m.Details)})
+			Screen: asksScreen(m.Details), Files: c.fileNames()})
 	}
 	ru.logMessages([]runtime.Message{runtime.MessageOf(m)})
 }
@@ -594,7 +583,7 @@ func (s *stretch) screenNote(ctx context.Context) []agent.Message {
 func (ru *run) meta() json.RawMessage {
 	st := ru.s.Status()
 	m := meta{Device: st.App.Device, NoMemory: st.App.NoMemory || ru.r.opt.Memories == nil, Apps: ru.req.Apps, ReadOnly: ru.req.ReadOnly,
-		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images), TaskLimits: st.App.TaskLimits}
+		Mode: ru.req.Mode, Screen: ru.req.Extra.Screen, Pictures: len(ru.req.Extra.Images), Files: st.App.Files, TaskLimits: st.App.TaskLimits}
 	if j := ru.req.job; j != nil {
 		m.Job, m.Row = j.id, j.row
 	}

@@ -94,7 +94,10 @@ func BuildSystemPromptSections(input extensions.BuildSystemPromptOptions) ([]ext
 			}
 		}
 	}
-	add("cwd", strings.ReplaceAll(o.Cwd, `\`, "/"))
+	if o.Cwd != "" {
+		// A session with no folder has no cwd section.
+		add("cwd", strings.ReplaceAll(o.Cwd, `\`, "/"))
+	}
 	for _, s := range o.Sections {
 		if s.Content != "" {
 			add(s.Name, s.Content)

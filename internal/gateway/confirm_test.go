@@ -9,9 +9,9 @@ import (
 	"github.com/zero-agentic/automan/internal/approval"
 )
 
-// A confirm question has no phone: it shows with its diff, takes Allow once or
-// Deny whatever the answer, denies when nobody answers, and the history
-// keeps it under the conversation's id.
+// A confirm question of a conversation without a phone shows with its diff,
+// takes Allow once or Deny whatever the answer, denies when nobody answers,
+// and the history keeps it under the conversation's id.
 func TestConfirm(t *testing.T) {
 	g, _ := newTestGateway(t, func(o *Options) { o.DataDir = t.TempDir() })
 	ask := func(timeout time.Duration, answer func(NeedView)) approval.Outcome {

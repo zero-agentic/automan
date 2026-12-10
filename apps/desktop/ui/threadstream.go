@@ -155,9 +155,10 @@ func thinkingFold(c *mg.Context, kc *mg.Context, thinking string, open map[strin
 	}
 }
 
-// stepThoughts are the thinking of a conversation's log by the gateway
-// step it goes under: each log step's under the first of the task's steps
-// that began after its answer came and by the time it ended.
+// stepThoughts are the thinking of a conversation's calls of the phone's
+// tools by the gateway step it goes under: each call's under the first of
+// the task's steps that began after its answer came and by the time it
+// ended. The other calls show their own (callRow).
 func stepThoughts(conv *operator.Status, steps []gateway.StepView) map[int]string {
 	if conv == nil {
 		return nil
@@ -165,7 +166,7 @@ func stepThoughts(conv *operator.Status, steps []gateway.StepView) map[int]strin
 	out := map[int]string{}
 	j := 0
 	for _, x := range conv.Log {
-		if x.Tool == gateway.PersonStep {
+		if !x.OnPhone() {
 			continue
 		}
 		for j < len(steps) && (steps[j].Tool == gateway.PersonStep || steps[j].At.Before(x.Answered)) {

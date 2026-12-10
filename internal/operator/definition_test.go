@@ -64,7 +64,6 @@ func TestParseDefinitionRefuses(t *testing.T) {
 		{"a long description", "mine.md", "name: mine\ndescription: " + strings.Repeat("x", 301) + "\n", "", "300 at most"},
 		{"no prompt", "mine.md", ok, " ", "no prompt"},
 		{"a long prompt", "mine.md", ok, strings.Repeat("x", 8001), "8000 at most"},
-		{"the rules twice", "mine.md", ok, "{{rules}} and {{rules}}", "more than once"},
 		{"steps over the limit", "mine.md", ok + "limits: {steps: 501}\n", "", "steps"},
 		{"minutes over the limit", "mine.md", ok + "limits: {minutes: 241}\n", "", "minutes"},
 		{"cost over the limit", "mine.md", ok + "limits: {cost: 50.5}\n", "", "cost"},
@@ -446,28 +445,6 @@ func TestForbiddenFor(t *testing.T) {
 	}
 }
 
-// Automan's rules are in every prompt: where the body puts them, or before
-// the body when it does not.
-func TestSystemPromptRules(t *testing.T) {
-	cfg := Config{Provider: providers.Anthropic, MaxSteps: 7}
-	inside := Definition{Body: "Intro.\n\nRules:\n{{rules}}\n- Mine.\n\nStay within {{steps}} steps."}
-	want := "Intro.\n\nRules:\n" + rules + "\n- Mine.\n\nStay within 7 steps."
-	if got := systemPrompt(inside, cfg, false, "", nil); got != want {
-		t.Errorf("rules inside the body:\n%s\nwant:\n%s", got, want)
-	}
-	before := Definition{Body: "Be brief."}
-	want = "Automan's rules:\n" + rules + "\n\nBe brief."
-	if got := systemPrompt(before, cfg, false, "", nil); got != want {
-		t.Errorf("rules before the body:\n%s\nwant:\n%s", got, want)
-	}
-	// What follows, in order: the notes, then the schedule's rules.
-	got := systemPrompt(before, cfg, true, "", &Scheduled{Unattended: true})
-	i, j, k := strings.Index(got, "Be brief."), strings.Index(got, "\n\nNotes:\n"), strings.Index(got, "This task was scheduled")
-	if i < 0 || j < i || k < j {
-		t.Errorf("order of body, notes and schedule: %d %d %d", i, j, k)
-	}
-}
-
 func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
 	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Extensions: opExts, Tools: []string{"phone_observe", skillName, finishName},
@@ -492,7 +469,7 @@ func TestAPersonsDefinitionRunsATask(t *testing.T) {
 		t.Fatalf("requests: %v", reqs)
 	}
 	got := describeOperator(t, reqs[0].raw)
-	for _, want := range []string{"You only look. Stay within 7 steps.", "Automan's rules:\n" + rules, "=== tool names\nphone_observe\nskill\nfinish\n\n=== tool skill"} {
+	for _, want := range []string{"You only look. Stay within 7 steps.", "<phone_rules>\n" + phoneRules + "\n</phone_rules>", "=== tool names\nphone_observe\nskill\nfinish\n\n=== tool skill"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("no %q in\n%s", want, got)
 		}

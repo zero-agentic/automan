@@ -3,12 +3,15 @@ package ui
 import (
 	"encoding/json"
 	"fmt"
+	"path/filepath"
 	"strings"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // A run's steps, as the thread shows them: each step's mark, words and
@@ -19,16 +22,18 @@ import (
 // stepsShown is how many of a run's last steps show before "earlier".
 const stepsShown = 8
 
-// runSteps lists t's steps, the last stepsShown unless all is set, with
-// "N earlier steps" above them to show the rest (all), or says there are
-// none unless more follow. Each step's thinking (thoughts, by its index)
-// folds under it. key tells the run from others for the screenshots and
-// thinking its steps open.
-func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool, more bool, thoughts map[int]string) {
+// runSteps lists a run's steps, t's on the phone and its calls that are
+// not the phone's, by when they happened: the last stepsShown unless all
+// is set, with "N earlier steps" above them to show the rest (all), or
+// says there are none unless more follow. The thinking of each step on the
+// phone (thoughts, by its index) folds under it. key tells the run from
+// others for the screenshots and thinking its steps open.
+func (a *app) runSteps(c *mg.Context, t gateway.TaskView, calls []operator.Step, key string, all *bool, more bool, thoughts map[int]string) {
 	p := pal(c)
+	rows := runRows(t.Steps, calls)
 	from := 0
 	if !*all {
-		from = max(0, len(t.Steps)-stepsShown)
+		from = max(0, len(rows)-stepsShown)
 	}
 	mg.Column(c).Gap(sp1).Role(mg.RoleList).Children(func() {
 		if from > 0 {
@@ -42,12 +47,85 @@ func (a *app) runSteps(c *mg.Context, t gateway.TaskView, key string, all *bool,
 			}
 			more.Children(func() { mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(col) })
 		}
-		for i := from; i < len(t.Steps); i++ {
-			a.stepRow(c.Key(t.Steps[i].Index), t, i, key, thoughts[t.Steps[i].Index])
+		for _, r := range rows[from:] {
+			if r < len(t.Steps) {
+				a.stepRow(c.Key(t.Steps[r].Index), t, r, key, thoughts[t.Steps[r].Index])
+				continue
+			}
+			s := calls[r-len(t.Steps)]
+			a.callRow(c.Key("call-"+s.At.Format(time.RFC3339Nano)), a.previews, s, key, false)
 		}
-		if len(t.Steps) == 0 && !more {
+		if len(rows) == 0 && !more {
 			mg.Text(c, locales.ThreadNoSteps()).FontSize(fsCaption).TextColor(p.ink3)
 		}
+	})
+}
+
+// runRows are a run's steps in the order they happened: the index of a
+// step on the phone, or past len(steps) that of a call.
+func runRows(steps []gateway.StepView, calls []operator.Step) []int {
+	rows := make([]int, 0, len(steps)+len(calls))
+	i, j := 0, 0
+	for i < len(steps) || j < len(calls) {
+		if j == len(calls) || i < len(steps) && !steps[i].At.After(calls[j].At) {
+			rows = append(rows, i)
+			i++
+		} else {
+			rows = append(rows, len(steps)+j)
+			j++
+		}
+	}
+	return rows
+}
+
+// fileTools are the tools whose subject is a file, which their step names
+// by the file's name.
+var fileTools = map[string]bool{"read": true, "ls": true, "write": true, "edit": true, "dataset_preview": true, "dataset_import": true,
+	"dataset_export": true}
+
+// stepText is a call that is not the phone's, in the app's language.
+func (a *app) stepText(s operator.Step) string {
+	what := s.Intent
+	switch {
+	case fileTools[s.Tool] && what != "message" && strings.ContainsAny(what, `/\`):
+		what = filepath.Base(what)
+	case s.Tool == "subagent":
+		if d := a.device(what); d != nil {
+			what = d.Info.Name
+		}
+	}
+	return locales.ThreadStep(s.Tool, what)
+}
+
+// callRow is a call that is not the phone's: with words, what the model
+// wrote before it; its thinking folded; its mark and what it did; and why
+// it failed. open keeps whether its thinking shows.
+func (a *app) callRow(c *mg.Context, open map[string]bool, s operator.Step, key string, words bool) {
+	p := pal(c)
+	k := key + "/" + s.At.Format(time.RFC3339Nano)
+	mg.Column(c).Gap(sp1).Role(mg.RoleListItem).Children(func() {
+		if words && s.Note != "" {
+			mg.Text(c, s.Note).FontSize(fsSmall).LineHeight(1.5).TextColor(p.ink).Selectable().Margin(2, 0, 2, 22)
+		}
+		if s.Thinking != "" {
+			thinkingFold(c, c.Key("thinking"), s.Thinking, open, k+"/thinking", true)
+		}
+		failed := s.Status != "done"
+		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Children(func() {
+			mg.Box(c).Size(14, 18).Shrink(0).Center().Children(func() {
+				if failed {
+					mg.Icon(c, icX).FontSize(iconMicro).TextColor(p.red)
+				} else {
+					stepMarks[stepDone](c)
+				}
+			})
+			mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
+				mg.Text(c, a.stepText(s)).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
+				if failed {
+					mg.Text(c, locales.StepFailedCode(s.Status)).FontSize(fsCaption).TextColor(p.red)
+				}
+			})
+		})
 	})
 }
 

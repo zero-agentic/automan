@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -53,6 +54,18 @@ func contextOf(details json.RawMessage) *messageContext {
 	return s.Context
 }
 
+// fileNames are the names of the files the context attached; nil for none.
+func (c *messageContext) fileNames() []string {
+	if c == nil {
+		return nil
+	}
+	var out []string
+	for _, f := range c.Files {
+		out = append(out, path.Base(f.Path))
+	}
+	return out
+}
+
 // contextTags are the tags a name in a context could pass off as Automan's
 // or the person's.
 var contextTags = tagsOf("context", "message", "quote")
@@ -87,15 +100,15 @@ func (c *messageContext) text() string {
 	return "<context>\n" + strings.Join(lines, "\n") + "\n</context>\n"
 }
 
-// takesFiles reports whether a conversation of def takes the files and
+// TakesFiles reports whether a conversation of def takes the files and
 // pasted tables a message attaches: it has files or datasets, offered.
-func (r *Runner) takesFiles(def Definition) bool {
+func (r *Runner) TakesFiles(def Definition) bool {
 	return def.has(extFiles) && r.offers(extFiles) || def.has(extDatasets) && r.offers(extDatasets)
 }
 
-// takesSelection reports whether a conversation of def takes the phones,
+// TakesSelection reports whether a conversation of def takes the phones,
 // group and dataset a message is about: it has subagent or jobs, offered.
-func (r *Runner) takesSelection(def Definition) bool {
+func (r *Runner) TakesSelection(def Definition) bool {
 	return def.has(extSubagent) && r.offers(extSubagent) || def.has(extJobs) && r.offers(extJobs)
 }
 
@@ -109,8 +122,8 @@ func (r *Runner) checkFor(def Definition, folder string, x Extra) (Extra, error)
 	case err != nil:
 		return x, err
 	case !def.HasPhone() && (x.Screen || x.Shared != ""),
-		len(x.Files)+len(x.Pasted) > 0 && (folder == "" || !r.takesFiles(def)),
-		(len(x.Phones) > 0 || x.Group != "" || x.Dataset != "") && !r.takesSelection(def):
+		len(x.Files)+len(x.Pasted) > 0 && (folder == "" || !r.TakesFiles(def)),
+		(len(x.Phones) > 0 || x.Group != "" || x.Dataset != "") && !r.TakesSelection(def):
 		return x, ErrExtra
 	}
 	return x, nil

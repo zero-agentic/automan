@@ -152,8 +152,9 @@ func menuSearch(c *mg.Context, key string, q *string, label string) {
 }
 
 // attachButton is the box's paper clip and its menu: pictures from the
-// computer, and the current screen; disabled where the box takes neither.
-func (a *app) attachButton(c *mg.Context, d gateway.DeviceView, dr *draft, on bool) {
+// computer, on a phone (d) its current screen, and files of any kind where
+// the conversation takes them; disabled where the box takes none.
+func (a *app) attachButton(c *mg.Context, d *gateway.DeviceView, dr *draft, on, files bool) {
 	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, !on, 0).Expanded(a.ask.attach)
 	if b.Clicked() && on {
 		a.ask.attach = a.ask.closeMenus(a.ask.attach)
@@ -169,9 +170,13 @@ func (a *app) attachButton(c *mg.Context, d gateway.DeviceView, dr *draft, on bo
 			a.ask.attach = false
 			a.pickPictures(dr)
 		}
-		if menuRow(c, "screen", phoneIcon(d), locales.ComposerScreen(), d.Info.Name, dr.screen, false).Clicked() {
+		if d != nil && menuRow(c, "screen", phoneIcon(*d), locales.ComposerScreen(), d.Info.Name, dr.screen, false).Clicked() {
 			a.ask.attach = false
 			dr.screen, dr.focus = true, true
+		}
+		if files && menuRow(c, "files", icAttach, locales.ComposerFiles(), locales.ComposerFilesUpTo(operator.MaxFileBytes>>20), false, false).Clicked() {
+			a.ask.attach = false
+			a.pickFiles(dr)
 		}
 	})
 }
@@ -243,15 +248,6 @@ func (a *app) pickPictures(dr *draft) {
 				dr.addPictures(pics, why)
 			}
 		})
-	}()
-}
-
-// addPictureFiles adds files dropped on the box to the draft, read off
-// the main thread.
-func (a *app) addPictureFiles(dr *draft, paths []string) {
-	go func() {
-		pics, why := readPictures(paths)
-		a.post(func() { dr.addPictures(pics, why) })
 	}()
 }
 

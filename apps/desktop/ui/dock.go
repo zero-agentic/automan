@@ -10,14 +10,14 @@ import (
 )
 
 // dock is what waits for the person under the thread, just above the box:
-// the cards of this phone's requests, and of those about no phone (a new
-// agent, the assistant); the lock card; or, while the person holds the phone
-// during a task, the card that hands it back. Other phones' requests are a
-// line under the head (othersStrip).
+// the cards of this phone's requests (its conversation's questions too), and
+// of those about no phone (a new agent, the assistant); the lock card; or,
+// while the person holds the phone during a task, the card that hands it
+// back. Other phones' requests are a line under the head (othersStrip).
 func (a *app) dock(c *mg.Context, d gateway.DeviceView) {
 	var mine []gateway.NeedView
 	for _, n := range a.needs {
-		if n.DeviceID == d.Info.ID || n.DeviceID == "" || newAgentNeed(n) || confirmNeed(n) {
+		if n.DeviceID == d.Info.ID || n.DeviceID == "" || newAgentNeed(n) {
 			mine = append(mine, n)
 		}
 	}
@@ -57,7 +57,7 @@ func (a *app) inControlCard(c *mg.Context, id string, ctl control) {
 // Needs you.
 func (a *app) allPhonesDock(c *mg.Context) {
 	for _, n := range a.needs {
-		if n.DeviceID == "" || newAgentNeed(n) || confirmNeed(n) {
+		if n.DeviceID == "" || newAgentNeed(n) {
 			a.needCard(c.Key("need-"+n.ID), n, false)
 		}
 	}

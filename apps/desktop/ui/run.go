@@ -216,6 +216,11 @@ type Pilot interface {
 	// the runner keeps none).
 	Skills() *skills.Store
 	Definitions() *operator.Definitions
+	// TakesFiles reports whether a conversation of def takes the files and
+	// pasted text a message attaches, and TakesSelection the phones, group
+	// and dataset it is about.
+	TakesFiles(def operator.Definition) bool
+	TakesSelection(def operator.Definition) bool
 	// WriteSkill is Skills().Write, which also renames a skill in the
 	// agents that list it.
 	WriteSkill(old string, e skills.Edit) error
@@ -1196,11 +1201,11 @@ func (a *app) selectPhone(id string) {
 }
 
 // showNeed shows the page a need is about, with the right panel its card
-// is in: its phone's, or for an assistant's question All phones with its
-// conversation.
+// is in: its phone's, or for the question of a conversation without a phone
+// All phones with its conversation.
 func (a *app) showNeed(n gateway.NeedView) {
 	a.hideRightPanel(false)
-	if confirmNeed(n) {
+	if confirmNeed(n) && n.DeviceID == "" {
 		a.selectPhone(allPhones)
 		a.pickThread(allPhones, threadRef{Conv: n.TaskID})
 		return

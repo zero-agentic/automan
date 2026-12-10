@@ -6,7 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -229,10 +228,7 @@ func (ru *run) logMessages(msgs []runtime.Message) {
 func (ru *run) messageStep(at time.Time, text, from string, quoted, pictures int, screen bool, details json.RawMessage) Step {
 	s := Step{At: at, Tool: gateway.PersonStep, Status: "read", Note: ru.noteOf(text), From: from, Quoted: quoted, Pictures: pictures, Screen: screen}
 	if c := contextOf(details); c != nil {
-		for _, f := range c.Files {
-			s.Files = append(s.Files, path.Base(f.Path))
-		}
-		s.Phones = len(c.Phones)
+		s.Files, s.Phones = c.fileNames(), len(c.Phones)
 	}
 	return s
 }

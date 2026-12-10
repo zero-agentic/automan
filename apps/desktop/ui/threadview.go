@@ -141,7 +141,7 @@ func (a *app) threadEmpty(c *mg.Context, d gateway.DeviceView) {
 		if noAgent && linkButton(c, locales.ConnectTitle()).Clicked() {
 			a.page, a.set.sec = pageSettings, secAgents
 		}
-		if mode, _, _ := a.composerFor(d, thread{}); mode != modeNew {
+		if mode, _, _ := a.composerFor(&d, thread{}); mode != modeNew {
 			return
 		}
 		mg.Column(c).FillWidth().Gap(6).Margin(sp2, 0, 0, 0).Children(func() {
@@ -259,9 +259,8 @@ func (a *app) openingChips(c *mg.Context, th thread, from string) {
 	}
 }
 
-// messageChips say what went with a message: the phones selected and the
-// files attached to the assistant's, how many pictures, and a question about
-// the screen.
+// messageChips say what went with a message: the phones selected, the
+// files attached, how many pictures, and a question about the screen.
 func messageChips(c *mg.Context, it item) {
 	if it.Pictures == 0 && !it.Screen && it.Phones == 0 && len(it.Files) == 0 {
 		return
@@ -430,10 +429,11 @@ func (a *app) runItem(c *mg.Context, pp *phonePanel, d *gateway.DeviceView, th t
 		}
 		run := runTask(th, it)
 		if !open && rs.live {
+			rows := runRows(run.Steps, it.Calls)
 			if line, ok := a.liveLine(th.conv); ok {
 				mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
-			} else if n := len(it.Calls); n > 0 {
-				mg.Text(c, a.stepText(it.Calls[n-1])).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
+			} else if n := len(rows); n > 0 && rows[n-1] >= len(run.Steps) {
+				mg.Text(c, a.stepText(it.Calls[rows[n-1]-len(run.Steps)])).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
 			} else if len(run.Steps) > 0 {
 				text, _, kind := stepDisplay(run, len(run.Steps)-1)
 				tx := mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Margin(1, 0, 0, 21)
@@ -496,7 +496,7 @@ func (a *app) runBody(c *mg.Context, pp *phonePanel, d gateway.DeviceView, th th
 			if th.task != nil {
 				thoughts = stepThoughts(th.conv, th.task.Steps)
 			}
-			a.runSteps(c, run, key, &all, it.Live && live, thoughts)
+			a.runSteps(c, run, it.Calls, key, &all, it.Live && live, thoughts)
 			pp.all[key] = all
 			if it.Live {
 				a.liveSteps(c, th.conv, key, pp.open)

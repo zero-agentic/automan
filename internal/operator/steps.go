@@ -52,3 +52,7 @@ func stepIntent(c ai.ToolCall) string {
 	}
 	return ""
 }
+
+// OnPhone reports whether s is a call of a phone's tool, which the phone's
+// task in the gateway keeps as a step of its own.
+func (s Step) OnPhone() bool { return phoneTool(s.Tool) }

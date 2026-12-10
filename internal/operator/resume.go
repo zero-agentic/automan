@@ -119,7 +119,7 @@ func (r *Runner) openedRun(b brief) (*run, error) {
 				ru.live.Add(1)
 			}
 		}
-		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
+		st.App = taskState{Device: m.Device, Screen: m.Screen, Pictures: m.Pictures, Files: m.Files, Scheduled: ru.req.Scheduled, Job: m.Job, Row: m.Row,
 			NoMemory: m.NoMemory, Agent: h.Agent, Skills: lastSkills(m.Skills, o.App), Mode: ru.mode, TaskLimits: m.TaskLimits}
 		// The definition may have changed or gone since: a conversation whose
 		// agent cannot run it is read only.

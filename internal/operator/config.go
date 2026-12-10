@@ -56,8 +56,8 @@ type Config struct {
 	Agent string
 }
 
-// agentName is the name of the definition c runs.
-func (c Config) agentName() string {
+// AgentName is the name of the definition c runs.
+func (c Config) AgentName() string {
 	if c.Agent == "" {
 		return operatorName
 	}
@@ -193,9 +193,12 @@ type Status struct {
 	// it in Automan's window.
 	By string
 	// Screen says the task is a question about the screen the phone showed
-	// (Extra.Screen), and Pictures how many pictures went with it.
+	// (Extra.Screen), Pictures how many pictures went with it, and Files
+	// the files it attached, by name. A conversation without a phone has
+	// its first message in Log.
 	Screen   bool
 	Pictures int
+	Files    []string
 	// Waiting is set while the task waits for the person: WaitApproval or
 	// WaitHandoff.
 	Waiting string
@@ -275,8 +278,8 @@ type Step struct {
 	// says it asked about the screen (Extra).
 	Pictures int
 	Screen   bool
-	// Files and Phones are, for a message to a conversation without a phone, the files it
-	// attached, by name, and how many phones were selected as it was sent.
+	// Files and Phones are, for a message, the files it attached, by name,
+	// and how many phones were selected as it was sent.
 	Files  []string `json:",omitempty"`
 	Phones int      `json:",omitempty"`
 	// Call is, for a subagent call that started tasks, the call's id, which

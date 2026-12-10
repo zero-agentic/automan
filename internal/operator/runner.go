@@ -132,6 +132,9 @@ type Options struct {
 	// folders (<id>/), the extensions' cwd; a batch task's rows share the
 	// task's. Empty keeps none, and a definition with files does not start.
 	WorkspacesDir string
+	// InstructionsDir is the folder whose AGENTS.md and APPEND_SYSTEM.md
+	// every system prompt takes, as pi's agent dir; empty takes none.
+	InstructionsDir string
 	// Extensions are the capabilities the Runner runs for a definition that
 	// names them (Capabilities); nil runs none.
 	Extensions []string

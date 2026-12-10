@@ -11,9 +11,9 @@ import (
 
 // convUI is a conversation's UI for its extensions, as pi's RPC mode serves
 // one: Confirm asks the person through the approval center (Options.Ask), a
-// question bound to the conversation with no phone, answered Allow once or
-// Deny, which shows on the conversation's card, Needs you, the approvals
-// panel, notifications and the web approvals. Select, Input and Editor have
+// question bound to the conversation and its phone if it has one, answered
+// Allow once or Deny, which shows on the phone's page or the conversation's
+// card, Needs you, the approvals panel, notifications and the web approvals. Select, Input and Editor have
 // no dialog in Automan and come back dismissed; what an extension shows
 // (notices, status, widgets, title, the box's text) is not kept.
 type convUI struct{ ru *run }
@@ -44,6 +44,7 @@ func (u convUI) Confirm(title, message string, o extensions.DialogOptions) (bool
 		ctx = ru.r.ctx
 	}
 	r.TaskID, r.Agent, r.Rule, r.Timeout = ru.id, ru.req.Agent.Name, "Permission mode", o.Timeout
+	r.Binding.Device = ru.req.Device
 	if r.Agent == "" {
 		r.Agent = gateway.BuiltinAgent
 	}

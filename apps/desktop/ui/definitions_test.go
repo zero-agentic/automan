@@ -216,7 +216,7 @@ func TestDefinitionSaveUnchanged(t *testing.T) {
 	} {
 		d := operator.Definition{Name: "d-" + name, Description: "Careful", Extensions: opExtensions,
 			Tools: []string{"phone_*", "-phone_app", "remember"}, Model: "claude-sonnet-5-5", Steps: 30, Minutes: 10, Cost: 1.5,
-			Skills: skills, Body: "Do the task.\n\n{{rules}}"}
+			Skills: skills, Body: "Do the task."}
 		if err := fp.defs.Write("", d); err != nil {
 			t.Fatal(err)
 		}
@@ -268,6 +268,33 @@ func TestDefinitionSkills(t *testing.T) {
 	}
 }
 
+// The capabilities are checkboxes, those of an agent on a phone without
+// subagent and jobs; one ticked goes where Automan's own definitions name it.
+func TestDefinitionCapabilities(t *testing.T) {
+	ta, fp, tt := newAgentsApp(t, tabDefs)
+	writeDef(t, fp, "careful", "Careful")
+	got := editSaved(t, ta, fp, tt, "careful", func() {
+		if _, ok := tt.AccessByRole(mg.RoleCheckBox, locales.SettingsDefsCapSubagent()); ok {
+			t.Error("an agent on a phone is offered subagent")
+		}
+		tick(t, tt, locales.SettingsDefsCapFiles())
+	})
+	if want := append(slices.Clone(opExtensions), "files"); !slices.Equal(got.Extensions, want) {
+		t.Errorf("after ticking files: %v", got.Extensions)
+	}
+	if err := fp.defs.Write("", operator.Definition{Name: "helper", Description: "d", Extensions: []string{"memory", "jobs"}, Body: "Help."}); err != nil {
+		t.Fatal(err)
+	}
+	got = editSaved(t, ta, fp, tt, "helper", func() {
+		tick(t, tt, locales.SettingsDefsCapSubagent())
+		tick(t, tt, locales.SettingsDefsCapJobs())
+		tick(t, tt, locales.SettingsDefsCapDatasets())
+	})
+	if want := []string{"memory", "datasets", "subagent"}; !slices.Equal(got.Extensions, want) {
+		t.Errorf("after ticking: %v", got.Extensions)
+	}
+}
+
 // The tab's buttons stay inside the window, in each language and at each
 // width.
 func TestDefinitionsPaneFits(t *testing.T) {
@@ -301,5 +328,6 @@ func TestDefinitionsPaneFits(t *testing.T) {
 	}
 }
 
-// opExtensions are the extensions of Automan's operator.
+// opExtensions are the extensions of an agent on a phone that names no
+// capability.
 var opExtensions = []string{"phone", "guides", "notes", "memory", "skills", "finish"}

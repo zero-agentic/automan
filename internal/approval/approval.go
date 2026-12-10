@@ -55,7 +55,7 @@ const (
 	KindAgent   Kind = "agent"   // an agent's first connection
 	KindRequest Kind = "request" // phone_request_approval
 	KindHandoff Kind = "handoff" // phone_handoff: the agent waits for the person
-	KindConfirm Kind = "confirm" // a question of a conversation without a phone (Gateway.Confirm)
+	KindConfirm Kind = "confirm" // a question of a conversation's permission mode (Gateway.Confirm)
 )
 
 // Binding ties an approval to the call that opened it.

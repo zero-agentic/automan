@@ -1054,10 +1054,12 @@ type Said struct {
 	Text string
 	// Quotes are the passages of Automan's reply the person quoted with it.
 	Quotes []string
-	// Pictures is how many pictures went with it, and Screen says it asked
-	// about what the phone shows.
+	// Pictures is how many pictures went with it, Screen says it asked
+	// about what the phone shows, and Files are the files it attached, by
+	// name.
 	Pictures int
 	Screen   bool
+	Files    []string
 }
 
 // PersonSaidWith is PersonSaid for a message with more than words. The
@@ -1065,8 +1067,8 @@ type Said struct {
 // StepView.Quotes and its Args, apart from the person's own words, which may
 // be empty when they wrote nothing else (the step's Text is then "You quoted
 // Automan's reply"); empty passages count as none. The step's Args say how
-// many pictures went with it ("pictures") and that it asked about the
-// screen ("screen").
+// many pictures went with it ("pictures"), that it asked about the
+// screen ("screen") and the files it attached ("files").
 func (g *Gateway) PersonSaidWith(deviceID string, m Said) error {
 	return g.said(deviceID, "", m)
 }
@@ -1114,6 +1116,9 @@ func (g *Gateway) said(deviceID, agent string, m Said) error {
 	}
 	if m.Screen {
 		args["screen"] = true
+	}
+	if len(m.Files) > 0 {
+		args["files"] = m.Files
 	}
 	if agent != "" {
 		args["from"], said = agent, fmt.Sprintf("%s said: “%s”", agent, line)

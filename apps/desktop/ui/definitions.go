@@ -42,7 +42,8 @@ type defForm struct {
 	err                      string
 	gen                      int
 
-	// exts are the definition's extensions, kept as they are.
+	// exts are the definition's extensions: those it names, with the
+	// capabilities the form ticks.
 	exts []string
 }
 
@@ -344,6 +345,16 @@ func (a *app) defFormSheet(c *mg.Context, store *operator.Definitions) {
 			field(c, locales.SettingsDefsTools(), func() {
 				mg.TextArea(key("tools"), &f.tools).Label(locales.SettingsDefsTools()).Font("monospace").Lines(2, 3)
 			})
+			field(c, locales.SettingsDefsCapabilities(), func() {
+				mg.Column(c).Gap(6).Children(func() {
+					for _, n := range operator.CapabilitiesFor(f.exts) {
+						on := slices.Contains(f.exts, n)
+						if mg.Checkbox(key("cap-"+n), &on, capabilityLabel(n)).Changed() {
+							f.exts = withExtension(f.exts, n, on)
+						}
+					}
+				})
+			})
 			field(c, locales.SettingsAskModel(), func() {
 				a.defModelSelect(key("model"), &f.model)
 			})
@@ -385,6 +396,36 @@ func (a *app) defFormSheet(c *mg.Context, store *operator.Definitions) {
 			a.saveDefinition(store)
 		}
 	})
+}
+
+// capabilityLabel is what the form calls a capability (operator.Capabilities).
+func capabilityLabel(name string) string {
+	switch name {
+	case "files":
+		return locales.SettingsDefsCapFiles()
+	case "datasets":
+		return locales.SettingsDefsCapDatasets()
+	case "subagent":
+		return locales.SettingsDefsCapSubagent()
+	case "jobs":
+		return locales.SettingsDefsCapJobs()
+	}
+	return name
+}
+
+// withExtension is exts with the extension name on or off; one put on goes
+// where Automan's own definitions name it (operator.ExtensionNames).
+func withExtension(exts []string, name string, on bool) []string {
+	exts = slices.DeleteFunc(slices.Clone(exts), func(e string) bool { return e == name })
+	if !on {
+		return exts
+	}
+	order := operator.ExtensionNames()
+	at := slices.IndexFunc(exts, func(e string) bool { return slices.Index(order, e) > slices.Index(order, name) })
+	if at < 0 {
+		at = len(exts)
+	}
+	return slices.Insert(exts, at, name)
 }
 
 // saveDefinition writes the form's definition; a rename keeps the agent the

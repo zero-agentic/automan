@@ -486,7 +486,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 883c31906d79>"
+      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 5712d95288c2>"
     }
   ],
   "instructions": "<system prompt>",
@@ -610,7 +610,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 883c31906d79>"
+      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 5712d95288c2>"
     },
     {
       "type": "function_call",
@@ -780,7 +780,7 @@ Content-Type: application/json
     },
     {
       "role": "user",
-      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 883c31906d79>"
+      "content": "The task had ended. The person has continued it with the me…<1429 bytes, sha256 5712d95288c2>"
     },
     {
       "type": "function_call",

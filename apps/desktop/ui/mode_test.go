@@ -44,7 +44,7 @@ func TestComposerMode(t *testing.T) {
 	}
 	dr := ta.draftOf(newDraft(id))
 	dr.text = "Open Clock"
-	ta.askStart(id)
+	ta.startConversation(ta.device(id), dr)
 	if len(fp.started) != 1 || fp.started[0].mode != policy.ModeFull || dr.mode != "" {
 		t.Fatalf("started %+v, the draft keeps %q", fp.started, dr.mode)
 	}

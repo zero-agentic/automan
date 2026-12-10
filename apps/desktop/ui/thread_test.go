@@ -166,20 +166,44 @@ func itoa(n int64) string { return strconv.FormatInt(n, 10) }
 
 // Every message says what went with it: the opening, and one the model
 // read.
-func TestThreadMessagePictures(t *testing.T) {
+func TestThreadMessageAttachments(t *testing.T) {
 	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
-	conv := operator.Status{Task: "Look", Started: t0, Pictures: 1}
+	conv := operator.Status{Device: "pixel", Task: "Look", Started: t0, Pictures: 1, Files: []string{"stores.csv"}}
 	task := gateway.TaskView{Started: t0, Steps: []gateway.StepView{{Index: 0, At: t0.Add(time.Second), Tool: gateway.PersonStep,
-		Args: `{"text":"Now?","pictures":3,"screen":true}`}}}
-	got := map[string][2]any{}
+		Args: `{"text":"Now?","pictures":3,"screen":true,"files":["prices.csv"]}`}}}
+	got := map[string][3]any{}
 	for _, it := range buildThread(threadInput{Conv: &conv, Task: &task, Now: t0}) {
 		if it.Msg != nil {
-			got[it.ID] = [2]any{it.Pictures, it.Screen}
+			got[it.ID] = [3]any{it.Pictures, it.Screen, it.Files}
 		}
 	}
-	want := map[string][2]any{"open:0": {1, false}, "m:s0": {3, true}}
+	want := map[string][3]any{"open:0": {1, false, []string{"stores.csv"}}, "m:s0": {3, true, []string{"prices.csv"}}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
+	}
+}
+
+// A phone's run has its calls that are not the phone's, which show among
+// its steps on the phone by when they happened.
+func TestPhoneRunCalls(t *testing.T) {
+	t0 := time.Date(2026, 12, 4, 9, 0, 0, 0, time.Local)
+	at := func(s int) time.Time { return t0.Add(time.Duration(s) * time.Second) }
+	conv := operator.Status{Device: "pixel", Task: "Note the prices", Started: t0, Log: []operator.Step{
+		{At: at(10), Tool: "phone_tap", Status: "settled"},
+		{At: at(20), Tool: "write", Intent: "out/prices.csv", Status: "done"},
+		{At: at(30), Tool: "phone_tap", Status: "settled"},
+	}}
+	task := gateway.TaskView{Started: t0, Steps: []gateway.StepView{{Index: 0, At: at(10), Tool: "phone_tap"}, {Index: 1, At: at(30), Tool: "phone_tap"}}}
+	for _, it := range buildThread(threadInput{Conv: &conv, Task: &task, Now: t0}) {
+		if it.Kind != itemRun {
+			continue
+		}
+		if len(it.Calls) != 1 || it.Calls[0].Tool != "write" {
+			t.Fatalf("calls %+v", it.Calls)
+		}
+		if rows := runRows(it.Steps, it.Calls); !reflect.DeepEqual(rows, []int{0, 2, 1}) {
+			t.Errorf("rows %v", rows)
+		}
 	}
 }
 

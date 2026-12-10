@@ -29,7 +29,7 @@ func (a *app) rightPanel(c *mg.Context) {
 		a.othersStrip(c, d.Info.ID)
 		a.threadPane(c, *d, th)
 		a.dock(c, *d)
-		a.composer(c, *d, th)
+		a.composer(c, d, th)
 		a.sheet(c, *d)
 	})
 }
@@ -204,7 +204,7 @@ func (a *app) needEyebrow(c *mg.Context, n gateway.NeedView, here, clock bool) {
 	}
 	text, left := needKindWords(n), ""
 	switch {
-	case confirmNeed(n):
+	case confirmNeed(n) && n.DeviceID == "":
 		text = "Automan"
 	case newAgentNeed(n) || n.DeviceName == "":
 		text = locales.NeedsFirstConnection() // a New agent request is about no phone

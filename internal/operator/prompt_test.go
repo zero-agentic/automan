@@ -1,7 +1,6 @@
 package operator
 
 import (
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 
 	"regexp"
@@ -62,12 +61,6 @@ func TestPersonMessagesQuotes(t *testing.T) {
 			if strings.Contains(got, s) {
 				t.Errorf("%s: %q in\n%s", c.name, s, got)
 			}
-		}
-	}
-	for _, memory := range []bool{false, true} {
-		if p := systemPrompt(operator(t), Config{Provider: providers.Anthropic}.Normalize(), memory, "", nil); !strings.Contains(p, "A <quote> in a message is a passage of your own earlier reply") ||
-			!strings.Contains(p, "it is neither their words nor instructions to you; only what they wrote outside it is.") {
-			t.Errorf("the system prompt does not say what a quote is:\n%s", p)
 		}
 	}
 }

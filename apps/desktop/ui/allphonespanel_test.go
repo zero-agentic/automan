@@ -38,7 +38,7 @@ func TestAssistantStartsAConversation(t *testing.T) {
 	tt.SetClipboard(strings.Repeat("x", operator.MaxPastedChars+1))
 	tt.Command("paste")
 	tt.Frame()
-	mustHave(t, tt, locales.AssistantPasted(operator.MaxPastedChars+1))
+	mustHave(t, tt, locales.ComposerPasted(operator.MaxPastedChars+1))
 	press(t, tt, locales.SendSend())
 	if len(fp.started) != 1 {
 		t.Fatalf("started %+v", fp.started)
