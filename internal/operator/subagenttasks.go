@@ -2,6 +2,7 @@ package operator
 
 import (
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -59,6 +60,8 @@ type Task struct {
 	State TaskState `json:"state"`
 	// Cost is what it cost, in US dollars, as it last ended.
 	Cost float64 `json:"cost,omitempty"`
+	// Reason is why it ended before it ran.
+	Reason string `json:"reason,omitempty"`
 }
 
 // The custom entries of a conversation's tasks.
@@ -69,9 +72,10 @@ const (
 
 // taskChange is the data of an entryTaskState.
 type taskChange struct {
-	ID    string    `json:"id"`
-	State TaskState `json:"state"`
-	Cost  float64   `json:"cost,omitempty"`
+	ID     string    `json:"id"`
+	State  TaskState `json:"state"`
+	Cost   float64   `json:"cost,omitempty"`
+	Reason string    `json:"reason,omitempty"`
 }
 
 // previousMark in a chain's step stands for the summary of the step before.
@@ -106,14 +110,19 @@ func foldTasks(changes []json.RawMessage) []Task {
 				continue
 			}
 			if i := slices.IndexFunc(out, func(t Task) bool { return t.ID == c.ID }); i >= 0 {
-				out[i].State = c.State
-				if c.State.Ended() {
-					out[i].Cost = c.Cost
-				}
+				out[i].apply(c)
 			}
 		}
 	}
 	return out
+}
+
+// apply is change c of t's state.
+func (t *Task) apply(c taskChange) {
+	t.State = c.State
+	if c.State.Ended() {
+		t.Cost, t.Reason = c.Cost, c.Reason
+	}
 }
 
 // tasksNow are the conversation's tasks as they stand.
@@ -159,29 +168,27 @@ func (ru *run) addTasks(ts []Task) error {
 	return nil
 }
 
-// moveTask records that task id went from a state from accepts to state to,
-// with its cost when to ended it, also a new cost of the end it has; false
-// when nothing changed, or the entry could not be written.
-func (ru *run) moveTask(id string, from func(TaskState) bool, to TaskState, cost float64) bool {
+// moveTask records change c of a task in a state from accepts: its new
+// state, and when that ended it its cost, also a new cost of the end it has,
+// and why it ended before it ran; false when nothing changed, or the entry
+// could not be written.
+func (ru *run) moveTask(from func(TaskState) bool, c taskChange) bool {
 	ru.changing.Lock()
 	defer ru.changing.Unlock()
-	t, ok := ru.task(id)
-	if !ok || !from(t.State) || t.State == to && (!to.Ended() || cost == t.Cost) {
-		return false
+	t, ok := ru.task(c.ID)
+	to := c.State
+	if !to.Ended() {
+		c.Cost, c.Reason = 0, ""
 	}
-	c := taskChange{ID: id, State: to}
-	if to.Ended() {
-		c.Cost = cost
+	if !ok || !from(t.State) || t.State == to && (!to.Ended() || c.Cost == t.Cost) {
+		return false
 	}
 	if ru.record(entryTaskState, c) != nil {
 		return false
 	}
 	ru.tasksMu.Lock()
-	if i := slices.IndexFunc(ru.tasks, func(t Task) bool { return t.ID == id }); i >= 0 {
-		ru.tasks[i].State = to
-		if to.Ended() {
-			ru.tasks[i].Cost = cost
-		}
+	if i := slices.IndexFunc(ru.tasks, func(t Task) bool { return t.ID == c.ID }); i >= 0 {
+		ru.tasks[i].apply(c)
 	}
 	ru.tasksMu.Unlock()
 	switch {
@@ -212,15 +219,24 @@ func taskEnd(end runtime.End) TaskState {
 	return TaskFailed
 }
 
-// runTasks runs the tasks of a call of p's with cfg: each on its own, or
-// one after the other as a chain. False when Automan is closing; the tasks
-// stay queued, and the next start skips them.
+// runTasks runs the tasks of a call of p's with cfg: each on its own, in
+// its phone's queue in the order of the call, or one after the other as a
+// chain. False when Automan is closing; the tasks stay queued, and the next
+// start skips them.
 func (r *Runner) runTasks(p *run, cfg Config, ts []Task, chain bool) bool {
 	if chain {
 		return r.goTracked(func() { r.runChain(p, cfg, ts) })
 	}
+	r.mu.Lock()
 	for _, t := range ts {
+		r.claimLocked(t.Phone, t.ID, true)
+	}
+	r.mu.Unlock()
+	for k, t := range ts {
 		if !r.goTracked(func() { r.runTask(p, cfg, t, "") }) {
+			for _, u := range ts[k:] {
+				r.release(u.Phone, u.ID)
+			}
 			return false
 		}
 	}
@@ -238,7 +254,7 @@ func (r *Runner) runChain(p *run, cfg Config, ts []Task) {
 		}
 		if state != TaskDone {
 			for _, u := range ts[k+1:] {
-				p.moveTask(u.ID, queuedState, TaskSkipped, 0)
+				p.moveTask(queuedState, taskChange{ID: u.ID, State: TaskSkipped, Reason: "The step before did not end done."})
 			}
 			return
 		}
@@ -273,16 +289,23 @@ func (r *Runner) runTask(p *run, cfg Config, t Task, previous string) (TaskState
 			return "", "", false
 		}
 	}
+	if mode, _ := p.modeNow(false); mode.StricterThan(t.Mode) {
+		r.release(t.Phone, t.ID)
+		why := fmt.Sprintf("Its permission mode, %s, is looser than the conversation's now, %s.", t.Mode.Name(), mode.Name())
+		p.moveTask(queuedState, taskChange{ID: t.ID, State: TaskFailed, Reason: why})
+		return TaskFailed, why, true
+	}
 	cfg.Agent = t.Agent
 	req := Request{Device: t.Phone, Task: strings.ReplaceAll(t.Words, previousMark, previous), Mode: t.Mode,
 		parent: &parentRef{conversation: p.id, task: t.ID}}
 	ru, err := r.start(cfg, req)
 	if err != nil {
 		r.release(t.Phone, t.ID)
-		p.moveTask(t.ID, queuedState, TaskFailed, 0)
-		return TaskFailed, "Could not start: " + strings.TrimPrefix(err.Error(), "harness: "), true
+		why := "Could not start: " + strings.TrimPrefix(err.Error(), "harness: ")
+		p.moveTask(queuedState, taskChange{ID: t.ID, State: TaskFailed, Reason: why})
+		return TaskFailed, why, true
 	}
-	if !p.moveTask(t.ID, queuedState, TaskRunning, 0) {
+	if !p.moveTask(queuedState, taskChange{ID: t.ID, State: TaskRunning}) {
 		// Cancelled as it started.
 		r.cancelRun(ru)
 	}
@@ -302,15 +325,30 @@ func (r *Runner) watchTask(p *run, ru *run) (TaskState, string, bool) {
 		if !st.Running() {
 			state := taskEnd(st.End)
 			cost, _ := spentOf(st)
-			p.moveTask(ru.id, anyState, state, cost)
+			p.moveTask(anyState, taskChange{ID: ru.id, State: state, Cost: cost})
 			return state, st.Summary, true
 		}
 		state := TaskRunning
 		if st.App.Waiting != "" {
 			state = TaskNeedsYou
 		}
-		p.moveTask(ru.id, notEndedState, state, 0)
+		p.moveTask(notEndedState, taskChange{ID: ru.id, State: state})
 		version = st.Version
+	}
+}
+
+// followTask records that ru, a task of a conversation the Runner holds,
+// runs again, continued by the person or the assistant, and follows it
+// until it ends.
+func (r *Runner) followTask(ru *run) {
+	if ru.req.parent == nil {
+		return
+	}
+	r.mu.Lock()
+	p := r.runs[ru.req.parent.conversation]
+	r.mu.Unlock()
+	if p != nil && p.moveTask(endedState, taskChange{ID: ru.id, State: TaskRunning}) {
+		r.goTracked(func() { r.watchTask(p, ru) })
 	}
 }
 
@@ -323,13 +361,23 @@ func (ru *run) settleTasks() {
 		switch {
 		case t.State.Ended():
 		case t.State == TaskQueued:
-			ru.moveTask(t.ID, queuedState, TaskSkipped, 0)
+			ru.moveTask(queuedState, taskChange{ID: t.ID, State: TaskSkipped, Reason: "Automan closed before it started."})
 		default:
 			state := TaskFailed
 			if st, ok := ru.r.Peek(t.ID); ok && !st.Running() {
 				state = taskEnd(st.End)
 			}
-			ru.moveTask(t.ID, notEndedState, state, t.Cost)
+			ru.moveTask(notEndedState, taskChange{ID: t.ID, State: state, Cost: t.Cost})
+		}
+	}
+}
+
+// cancelQueued cancels the conversation's tasks that have not started, for
+// why.
+func (ru *run) cancelQueued(why string) {
+	for _, t := range ru.tasksNow() {
+		if ru.moveTask(queuedState, taskChange{ID: t.ID, State: TaskCancelled, Reason: why}) {
+			ru.r.release(t.Phone, t.ID)
 		}
 	}
 }

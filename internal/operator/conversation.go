@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -542,6 +543,9 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	if freed {
 		r.pokeJobs()
 	}
+	if err == nil {
+		r.followTask(ru)
+	}
 	return own(err)
 }
 
@@ -561,8 +565,9 @@ func (r *Runner) Stop(id string) {
 // ErrBusy while it runs. A conversation that is not there is not an error.
 func (r *Runner) Delete(id string) error {
 	r.mu.Lock()
-	path := ""
+	path, there := "", false
 	if ru := r.runs[id]; ru != nil {
+		there = true
 		if ru.busy() {
 			r.mu.Unlock()
 			return ErrBusy
@@ -575,10 +580,13 @@ func (r *Runner) Delete(id string) error {
 		}
 	}
 	if b, ok := r.index.get(id); ok {
-		path = b.Path
+		path, there = b.Path, true
 		r.index.remove(id)
 	}
 	r.mu.Unlock()
+	if !there {
+		return nil
+	}
 	if err := r.removeConversation(id, path); err != nil {
 		return err
 	}
@@ -588,8 +596,12 @@ func (r *Runner) Delete(id string) error {
 
 // removeConversation lets go of conversation id and deletes its transcript
 // at path, with its pictures, and its own folder; a row's folder is its
-// job's, which goes with the job (removeJob).
+// job's, which goes with the job (removeJob). An id that names no folder of
+// its own, or a job's, is refused.
 func (r *Runner) removeConversation(id, path string) error {
+	if id == "" || id == "." || id == ".." || filepath.Base(id) != id || r.findJob(id) != nil {
+		return fmt.Errorf("harness: %q is no conversation's id", id)
+	}
 	r.index.remove(id)
 	if path != "" {
 		if err := session.Remove(path); err != nil {

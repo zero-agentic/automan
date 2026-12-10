@@ -5,9 +5,11 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -121,19 +123,77 @@ func TestSubagentChain(t *testing.T) {
 	}
 }
 
-// Two tasks on a busy phone wait for it, then run one after the other. A
-// restart skips a task that had not started, and a chain's steps after one
-// that was cut off.
+// A task that ends after the assistant's turn leaves the assistant's
+// conversation as it ended, also after a restart.
+func TestSubagentEndsAfterTheAssistant(t *testing.T) {
+	h := assistantHarness(t)
+	h.r.opt.Phones = h.g
+	release := make(chan struct{})
+	h.api.turns = []turn{
+		calls(tool("c1", subagentName, map[string]any{"phone": "pixel", "task": "Read the time"})),
+		assistantAndPhone(func(last string) turn {
+			if strings.HasPrefix(last, "Started") {
+				return writes("Started.")
+			}
+			return nil
+		}, func(last string, r *http.Request) any {
+			<-release
+			return finishes("It is 12:00.")(last, r)
+		}),
+	}
+	id := h.startAssistant(t, "Read the time", policy.ModeAuto)
+	h.ended(t, id)
+	close(release)
+	tasksOf(t, h.r, id, 1, TaskDone)
+	h.r.Close()
+	r := New(h.r.opt)
+	t.Cleanup(r.Close)
+	if st, _ := r.Peek(id); st.End != runtime.Done || st.Summary != "Started." {
+		t.Errorf("after a restart: %s %q", st.End, st.Summary)
+	}
+}
+
+// A task the person continues from its phone's page is followed again: the
+// assistant's record of it takes its new end and cost.
+func TestSubagentContinuedByThePerson(t *testing.T) {
+	h := assistantHarness(t)
+	h.r.opt.Phones = h.g
+	h.api.turns = []turn{
+		calls(tool("c1", subagentName, map[string]any{"phone": "pixel", "task": "Read the time"})),
+		assistantAndPhone(func(last string) turn {
+			if strings.HasPrefix(last, "Started") {
+				return writes("Started.")
+			}
+			return nil
+		}, finishes("It is 12:00.")),
+	}
+	id := h.startAssistant(t, "Read the time", policy.ModeAuto)
+	h.ended(t, id)
+	before := tasksOf(t, h.r, id, 1, TaskDone)[0]
+	if err := h.r.Continue(before.ID, "Read it again", nil, Extra{}); err != nil {
+		t.Fatal(err)
+	}
+	h.ended(t, before.ID)
+	eventually(t, "the record takes the new cost", func() bool {
+		st, _ := h.r.Conversation(id)
+		return len(st.Tasks) == 1 && st.Tasks[0].State == TaskDone && st.Tasks[0].Cost > before.Cost
+	})
+}
+
+// Tasks on a busy phone wait for it, then run one after the other in the
+// order of the call. A restart skips a task that had not started, and a
+// chain's steps after one that was cut off.
 func TestSubagentQueues(t *testing.T) {
 	h := assistantHarness(t)
 	h.r.opt.Phones = h.g
 	hold, release := make(chan struct{}), make(chan struct{})
 	h.api.turns = []turn{assistantAndPhone(func(last string) turn {
 		switch {
-		case strings.Contains(last, "Do both"):
+		case strings.Contains(last, "Do all"):
 			return calls(tool("c1", subagentName, map[string]any{"tasks": []any{
 				map[string]any{"phone": "pixel", "task": "One"},
 				map[string]any{"phone": "pixel", "task": "Two"},
+				map[string]any{"phone": "pixel", "task": "Three"},
 			}}))
 		case strings.Contains(last, "Do a chain"):
 			return calls(tool("c2", subagentName, map[string]any{"chain": []any{
@@ -160,16 +220,18 @@ func TestSubagentQueues(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-hold
-	id := h.startAssistant(t, "Do both", policy.ModeAuto)
+	id := h.startAssistant(t, "Do all", policy.ModeAuto)
 	h.ended(t, id)
-	tasksOf(t, h.r, id, 2, TaskQueued)
+	tasksOf(t, h.r, id, 3, TaskQueued)
 	close(release)
 	h.ended(t, person)
-	ts := tasksOf(t, h.r, id, 2, TaskDone)
-	one, _ := h.r.Peek(ts[0].ID)
-	two, _ := h.r.Peek(ts[1].ID)
-	if two.Started.Before(one.Ended) && one.Started.Before(two.Ended) {
-		t.Errorf("they ran at once: %+v, %+v", one, two)
+	ts := tasksOf(t, h.r, id, 3, TaskDone)
+	for k := range 2 {
+		one, _ := h.r.Peek(ts[k].ID)
+		two, _ := h.r.Peek(ts[k+1].ID)
+		if two.Started.Before(one.Ended) {
+			t.Errorf("task %d started before task %d ended: %+v, %+v", k+2, k+1, two, one)
+		}
 	}
 
 	hold, release = make(chan struct{}), make(chan struct{})
@@ -184,8 +246,89 @@ func TestSubagentQueues(t *testing.T) {
 	r.Open(id)
 	eventually(t, "it settles", func() bool {
 		st, _ := r.Conversation(id)
-		return len(st.Tasks) == 4 && st.Tasks[2].State == TaskFailed && st.Tasks[3].State == TaskSkipped
+		return len(st.Tasks) == 5 && st.Tasks[3].State == TaskFailed && st.Tasks[4].State == TaskSkipped
 	})
+}
+
+// A task that waits for its phone starts only in a mode no looser than the
+// assistant's when it starts, and Stop all cancels it; either way it never
+// reaches the phone, and subagent_status and subagent_steer say why.
+func TestSubagentQueuedTask(t *testing.T) {
+	for _, c := range []struct {
+		name   string
+		then   func(h *harness, id string)
+		want   TaskState
+		reason string
+	}{
+		{"a stricter mode", func(h *harness, id string) {
+			if err := h.r.SetMode(id, policy.ModeRules); err != nil {
+				t.Fatal(err)
+			}
+		}, TaskFailed, "looser than the conversation's now, Rules"},
+		{"stop all", func(h *harness, _ string) { h.r.StopAll() }, TaskCancelled, "The person stopped everything"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			h := assistantHarness(t)
+			h.r.opt.Phones = h.g
+			hold, release := make(chan struct{}), make(chan struct{})
+			var task any
+			h.api.turns = []turn{assistantAndPhone(func(last string) turn {
+				switch {
+				case strings.Contains(last, "Do it"):
+					return calls(tool("c1", subagentName, map[string]any{"phone": "pixel", "task": "Queued one"}))
+				case strings.HasPrefix(last, "Started"):
+					task = idsOf(last)[0]
+					return writes("Started.")
+				case strings.Contains(last, "Why?"):
+					return calls(tool("s1", subagentStatusName, map[string]any{}),
+						tool("s2", subagentSteerName, map[string]any{"id": task, "message": "Go on"}))
+				case strings.HasPrefix(last, "error: not_running"):
+					return writes("Told.")
+				}
+				return nil
+			}, func(last string, r *http.Request) any {
+				if strings.Contains(last, "Hold on") {
+					close(hold)
+					select {
+					case <-release:
+					case <-r.Context().Done():
+						return nil
+					}
+				}
+				return finishes("Did it.")(last, r)
+			})}
+			person, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Hold on"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			<-hold
+			id := h.startAssistant(t, "Do it", policy.ModeAuto)
+			h.ended(t, id)
+			tasksOf(t, h.r, id, 1, TaskQueued)
+			c.then(h, id)
+			close(release)
+			h.ended(t, person)
+			tasksOf(t, h.r, id, 1, c.want)
+			if err := h.r.Continue(id, "Why?", nil, Extra{}); err != nil {
+				t.Fatal(err)
+			}
+			h.ended(t, id)
+			var told, steered string
+			for _, r := range h.api.requests() {
+				if strings.Contains(r.raw, "handed you this task") && strings.Contains(r.raw, "Queued one") {
+					t.Fatal("the task reached the phone")
+				}
+				got := results(t, r)
+				told, steered = nonEmpty(got["s1"], told), nonEmpty(got["s2"], steered)
+			}
+			if !strings.Contains(told, c.reason) {
+				t.Errorf("subagent_status: %s", told)
+			}
+			if !strings.Contains(steered, "ended before it ran: ") || !strings.Contains(steered, c.reason) {
+				t.Errorf("subagent_steer: %s", steered)
+			}
+		})
+	}
 }
 
 // A wait ends early when a task needs the person, and when the person
@@ -378,9 +521,27 @@ func nonEmpty(s, or string) string {
 	return or
 }
 
+// renamedPhones is the gateway's phones, with pixel named Pixel 10 once
+// renamed is set.
+type renamedPhones struct {
+	Phones
+	renamed *atomic.Bool
+}
+
+func (p renamedPhones) Devices() []gateway.DeviceView {
+	ds := p.Phones.Devices()
+	for i := range ds {
+		if ds[i].Info.ID == "pixel" && p.renamed.Load() {
+			ds[i].Info.Name = "Pixel 10"
+		}
+	}
+	return ds
+}
+
 // Rules mode asks once for a call, naming each phone and its task, and
-// starts nothing on a no; Auto asks nothing, and Read only does not offer
-// subagent.
+// starts nothing on a no, and the tasks run on the phones it asked about;
+// it asks before steering a task, with its phone and the words. Auto asks
+// nothing, and Read only does not offer subagent.
 func TestSubagentAsks(t *testing.T) {
 	two := map[string]any{"tasks": []any{
 		map[string]any{"phone": "pixel", "task": "One"},
@@ -402,6 +563,79 @@ func TestSubagentAsks(t *testing.T) {
 		if st := h.ended(t, id); len(st.Tasks) != 0 || len(h.g.Needs()) != 0 {
 			t.Errorf("after a no: %+v, %+v", st.Tasks, h.g.Needs())
 		}
+	})
+	t.Run("rules, the phone renamed meanwhile", func(t *testing.T) {
+		h := assistantHarness(t)
+		renamed := &atomic.Bool{}
+		h.r.opt.Phones = renamedPhones{h.g, renamed}
+		h.api.turns = []turn{calls(tool("c1", subagentName, map[string]any{"phone": "Pixel 9", "task": "One"})), assistantAndPhone(func(last string) turn {
+			if strings.HasPrefix(last, "Started") {
+				return writes("Started.")
+			}
+			return nil
+		}, finishes("Done."))}
+		id := h.startAssistant(t, "Do it", policy.ModeRules)
+		n, ok := needsApproval(t, h)
+		if !ok || !slices.Equal(n.Tasks, []approval.PhoneTask{{Phone: "Pixel 9", Task: "One"}}) {
+			t.Fatalf("the question: %+v", n)
+		}
+		renamed.Store(true)
+		if err := h.g.Decide(n.ID, gateway.AllowOnce, ""); err != nil {
+			t.Fatal(err)
+		}
+		h.ended(t, id)
+		if ts := tasksOf(t, h.r, id, 1, TaskDone); ts[0].Phone != "pixel" {
+			t.Errorf("the task: %+v", ts[0])
+		}
+	})
+	t.Run("rules, steer", func(t *testing.T) {
+		h := assistantHarness(t)
+		h.r.opt.Phones = h.g
+		var task any
+		h.api.turns = []turn{calls(tool("c1", subagentName, map[string]any{"phone": "pixel", "task": "One"})), assistantAndPhone(func(last string) turn {
+			switch {
+			case strings.HasPrefix(last, "Started"):
+				task = idsOf(last)[0]
+				return calls(tool("w1", subagentWaitName, map[string]any{"ids": []any{task}}))
+			case strings.HasPrefix(last, "task "):
+				return calls(tool("s1", subagentSteerName, map[string]any{"id": task, "message": "Use the work account"}))
+			case strings.Contains(last, "Blocked by the person"):
+				return writes("Not sent.")
+			}
+			return nil
+		}, finishes("Done."))}
+		id := h.startAssistant(t, "Do it", policy.ModeRules)
+		n, ok := needsApproval(t, h)
+		if !ok {
+			t.Fatal("no question for subagent")
+		}
+		if err := h.g.Decide(n.ID, gateway.AllowOnce, ""); err != nil {
+			t.Fatal(err)
+		}
+		tasksOf(t, h.r, id, 1, TaskDone)
+		eventually(t, "the question for subagent_steer", func() bool {
+			ns := h.g.Needs()
+			if len(ns) == 1 && ns[0].ID != n.ID {
+				n = ns[0]
+				return true
+			}
+			return false
+		})
+		if !slices.Equal(n.Tasks, []approval.PhoneTask{{Phone: "Pixel 9", Task: "Use the work account"}}) {
+			t.Fatalf("the question: %+v", n)
+		}
+		if err := h.g.Decide(n.ID, gateway.Deny, ""); err != nil {
+			t.Fatal(err)
+		}
+		if st := h.ended(t, id); st.Summary != "Not sent." {
+			t.Fatalf("the assistant: %+v", st)
+		}
+		for _, r := range h.api.requests() {
+			if strings.Contains(r.raw, `from=\"agent\"`) && strings.Contains(r.raw, "Use the work account") {
+				t.Fatal("the task was steered")
+			}
+		}
+		tasksOf(t, h.r, id, 1, TaskDone)
 	})
 	t.Run("auto", func(t *testing.T) {
 		h := assistantHarness(t)

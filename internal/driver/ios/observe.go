@@ -509,10 +509,11 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 		}()
 	})
 	var locked bool
+	var lockErr error
 	wg.Add(1)
 	go func() {
 		defer wg.Done()
-		locked, _ = d.Locked(ctx)
+		locked, lockErr = d.Locked(ctx)
 	}()
 	if d.hasDisplayInfo() {
 		// The display's orientation, read while the walk runs.
@@ -557,7 +558,7 @@ func (d *Device) observeInspector(ctx context.Context, opt driver.ObserveOptions
 		Partial:     !fromWalk,
 		CapturedAt:  time.Now(),
 	}
-	use := gate.late(s)
+	use := gate.late(s, lockErr == nil)
 	pictured.Wait()
 	st.Capture, st.CaptureWait = gate.stats()
 	if !use {

@@ -411,8 +411,8 @@ func (a *app) composer(c *mg.Context, d *gateway.DeviceView, th thread) {
 				return // another's task runs: Stop alone
 			}
 			choice := a.sendControl(c, area, dr.takeEnter(), action, dr.sched != nil, !blocked && a.canSend(dr), mode == modeRunning)
-			if choice != sendNot && tk.files {
-				dr.keepLong()
+			if choice != sendNot && tk.files && dr.sched == nil {
+				dr.keepLong() // a schedule keeps its words
 			}
 			switch choice {
 			case sendNow:

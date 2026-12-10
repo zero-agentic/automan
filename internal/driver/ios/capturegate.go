@@ -77,20 +77,23 @@ func (g *captureGate) early(screens []*screen.Screen) {
 // late asks with the screen the read returns: it starts the picture if
 // nothing started it and the screen may be captured, and reports whether
 // the picture's text may be used. Callers wait for the picture after it.
-func (g *captureGate) late(s *screen.Screen) bool {
+// lockKnown is whether the read learnt the lock state: a screen of no app
+// on a phone that may be locked is not captured, as the lock screen shows
+// any app's notifications.
+func (g *captureGate) late(s *screen.Screen, lockKnown bool) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	if g.may == nil {
 		return true
 	}
+	may := g.may(s) && (lockKnown || s.App.ID != "" || s.App.Name != "")
 	if !g.started {
-		if !g.may(s) {
+		if !may {
 			return false
 		}
 		g.begin("after the read")
-		return true
 	}
-	return g.may(s)
+	return may
 }
 
 // stats says when the picture started, and how: "" when it did not.

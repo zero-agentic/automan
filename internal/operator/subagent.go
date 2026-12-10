@@ -127,7 +127,7 @@ func (s *stretch) subagentExtension(api *extensions.API) {
 			Description: "Wait until every task ended, one needs the person, the person sends a message, or the time passes. Returns where they stand.",
 			Parameters:  objectSchema([]string{"ids"}, map[string]any{"ids": idsProp, "timeout_s": waitProp}),
 			Execute:     s.subagentWait},
-		{Name: subagentSteerName, Label: "subagent_steer", Annotations: notDestructive, PromptSnippet: "Send a task more to do",
+		{Name: subagentSteerName, Label: "subagent_steer", Annotations: openWorld, PromptSnippet: "Send a task more to do",
 			Description: "Send a task a message: it reads it with its next step, or goes on with it once it ended.",
 			Parameters:  objectSchema([]string{"id", "message"}, map[string]any{"id": idProp, "message": stringProp("What to do, in words that stand alone.")}),
 			Execute:     s.subagentSteer},
@@ -154,7 +154,7 @@ func subagentModeSentence(m policy.Mode) string {
 	case policy.ModeReadOnly:
 		return "Tasks on phones are only looked at, never started, steered or cancelled."
 	case policy.ModeRules:
-		return "Starting tasks on phones asks the person first. A task you start runs in this mode or a stricter one."
+		return "Starting or steering tasks on phones asks the person first. A task you start runs in this mode or a stricter one."
 	}
 	return "A task you start runs in this mode or a stricter one."
 }
@@ -278,9 +278,10 @@ type order struct {
 	mode                policy.Mode
 }
 
-// orders are the tasks of a subagent call, checked all before any starts,
-// and whether they are a chain.
-func (s *stretch) orders(args map[string]any) ([]order, bool, agent.AgentToolResult, bool) {
+// orderItems are the arguments of each task of a subagent call: the call's
+// own for one task, else those of tasks or chain; false when it gives not
+// one of these.
+func orderItems(args map[string]any) ([]map[string]any, bool) {
 	tasks, _ := args["tasks"].([]any)
 	chain, _ := args["chain"].([]any)
 	given := 0
@@ -290,16 +291,27 @@ func (s *stretch) orders(args map[string]any) ([]order, bool, agent.AgentToolRes
 		}
 	}
 	if given != 1 {
+		return nil, false
+	}
+	if len(tasks)+len(chain) == 0 {
+		return []map[string]any{args}, true
+	}
+	var items []map[string]any
+	for _, v := range append(tasks, chain...) {
+		m, _ := v.(map[string]any)
+		items = append(items, m)
+	}
+	return items, true
+}
+
+// orders are the tasks of a subagent call, checked all before any starts,
+// and whether they are a chain.
+func (s *stretch) orders(args map[string]any) ([]order, bool, agent.AgentToolResult, bool) {
+	items, ok := orderItems(args)
+	if !ok {
 		return nil, false, fail("invalid_argument", "Give one of task (with phone), tasks and chain."), false
 	}
-	items := []map[string]any{args}
-	if list := append(tasks, chain...); len(list) > 0 {
-		items = nil
-		for _, v := range list {
-			m, _ := v.(map[string]any)
-			items = append(items, m)
-		}
-	}
+	chain, _ := args["chain"].([]any)
 	r := s.ru.r
 	ids, names := r.phones()
 	var out []order
@@ -344,21 +356,34 @@ func (s *stretch) orders(args map[string]any) ([]order, bool, agent.AgentToolRes
 	return out, len(chain) > 0, agent.AgentToolResult{}, true
 }
 
-// phoneTasks are the phones, by name, and the tasks a subagent call would
-// start; false when it would start none.
-func (s *stretch) phoneTasks(input map[string]any) ([]approval.PhoneTask, bool) {
+// phoneTasks are the phones, by name, and the words a call of tool would
+// start tasks with or send a task; false when it would fail. A subagent
+// call's phones are set in input to the ids they resolve to now, so that
+// its tasks run on the phones the person is asked about.
+func (s *stretch) phoneTasks(tool string, input map[string]any) ([]approval.PhoneTask, bool) {
+	_, names := s.ru.r.phones()
+	name := func(id string) string {
+		if n := names[id]; n != "" {
+			return n
+		}
+		return id
+	}
+	if tool == subagentSteerName {
+		t, text, _, ok := s.steerable(input)
+		if !ok {
+			return nil, false
+		}
+		return []approval.PhoneTask{{Phone: name(t.Phone), Task: text}}, true
+	}
 	orders, _, _, ok := s.orders(input)
 	if !ok {
 		return nil, false
 	}
-	_, names := s.ru.r.phones()
+	items, _ := orderItems(input)
 	out := make([]approval.PhoneTask, len(orders))
 	for k, o := range orders {
-		phone := names[o.phone]
-		if phone == "" {
-			phone = o.phone
-		}
-		out[k] = approval.PhoneTask{Phone: phone, Task: o.words}
+		items[k]["phone"] = o.phone
+		out[k] = approval.PhoneTask{Phone: name(o.phone), Task: o.words}
 	}
 	return out, true
 }
@@ -382,7 +407,7 @@ func (s *stretch) subagent(_ context.Context, callID string, args map[string]any
 	}
 	if !r.runTasks(ru, s.taskConfig(), tasks, chain) {
 		for _, t := range tasks {
-			ru.moveTask(t.ID, queuedState, TaskSkipped, 0)
+			ru.moveTask(queuedState, taskChange{ID: t.ID, State: TaskSkipped, Reason: "Automan was closing."})
 		}
 		return fail("closed", "Automan is closing."), nil
 	}
@@ -426,6 +451,8 @@ func (r *Runner) lookAtTask(t Task, names map[string]string) waitItem {
 		state = "queued: waits for its phone"
 	case t.State == TaskNeedsYou:
 		state = "waiting for the person"
+	case t.Reason != "":
+		state += ": " + t.Reason
 	}
 	parts := []string{head + ": " + state}
 	cost := t.Cost
@@ -509,22 +536,35 @@ func (s *stretch) subagentWait(ctx context.Context, _ string, args map[string]an
 	})
 }
 
-func (s *stretch) subagentSteer(_ context.Context, _ string, args map[string]any, _ func(agent.AgentToolResult), _ extensions.Context) (agent.AgentToolResult, error) {
-	ru := s.ru
+// steerable is the task a subagent_steer call names and the words it sends;
+// false, with the call's result, when the task cannot take them.
+func (s *stretch) steerable(args map[string]any) (Task, string, agent.AgentToolResult, bool) {
 	id, text := argString(args, "id"), argString(args, "message")
 	switch {
 	case text == "":
-		return fail("invalid_argument", "message is required."), nil
+		return Task{}, "", fail("invalid_argument", "message is required."), false
 	case utf8.RuneCountInString(text) > maxTaskText:
-		return fail("invalid_argument", fmt.Sprintf("message is over %d characters.", maxTaskText)), nil
+		return Task{}, "", fail("invalid_argument", fmt.Sprintf("message is over %d characters.", maxTaskText)), false
 	}
-	t, ok := ru.task(id)
+	t, ok := s.ru.task(id)
 	switch {
 	case !ok:
-		return fail("not_found", fmt.Sprintf("You started no task %q. Call subagent_status.", id)), nil
-	case t.State == TaskQueued || t.State == TaskSkipped:
-		return fail("not_running", fmt.Sprintf("Task %s has not started.", id)), nil
+		return Task{}, "", fail("not_found", fmt.Sprintf("You started no task %q. Call subagent_status.", id)), false
+	case t.State == TaskQueued:
+		return Task{}, "", fail("not_running", fmt.Sprintf("Task %s has not started.", id)), false
+	case t.Reason != "":
+		return Task{}, "", fail("not_running", fmt.Sprintf("Task %s ended before it ran: %s", id, t.Reason)), false
 	}
+	return t, text, agent.AgentToolResult{}, true
+}
+
+func (s *stretch) subagentSteer(_ context.Context, _ string, args map[string]any, _ func(agent.AgentToolResult), _ extensions.Context) (agent.AgentToolResult, error) {
+	ru := s.ru
+	t, text, res, ok := s.steerable(args)
+	if !ok {
+		return res, nil
+	}
+	id := t.ID
 	st, err := ru.r.steerTask(ru, id, text, s.mode())
 	switch {
 	case err == nil:
@@ -551,7 +591,7 @@ func (s *stretch) subagentCancel(_ context.Context, _ string, args map[string]an
 	case t.State.Ended():
 		return fail("not_running", fmt.Sprintf("Task %s ended already (%s).", id, t.State)), nil
 	}
-	if ru.moveTask(id, queuedState, TaskCancelled, 0) {
+	if ru.moveTask(queuedState, taskChange{ID: id, State: TaskCancelled, Reason: "You cancelled it before it started."}) {
 		ru.r.release(t.Phone, id)
 		return agent.TextResult("Cancelled " + id + ": it had not started."), nil
 	}
@@ -651,7 +691,7 @@ func (r *Runner) cancelTask(p *run, id string) bool {
 // gives an agent's to the task it handed: while it runs as Steer, and as
 // Continue once it ended, unless the person stopped it. It never runs in a
 // mode looser than mode, the assistant's (ErrLooserMode). A task continued
-// is followed again.
+// is followed again (followTask).
 func (r *Runner) steerTask(p *run, id, text string, mode policy.Mode) (Status, error) {
 	ru := r.startedBy(p, id)
 	if ru == nil {
@@ -684,7 +724,5 @@ func (r *Runner) steerTask(p *run, id, text string, mode policy.Mode) (Status, e
 	if err := r.continueRun(ru, m); err != nil {
 		return ru.status(), err
 	}
-	p.moveTask(id, endedState, TaskRunning, 0)
-	r.goTracked(func() { r.watchTask(p, ru) })
 	return ru.status(), nil
 }

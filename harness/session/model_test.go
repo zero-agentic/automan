@@ -1,6 +1,7 @@
 package session
 
 import (
+	"encoding/json"
 	"math"
 	"slices"
 	"testing"
@@ -51,7 +52,8 @@ func TestThinkingEntries(t *testing.T) {
 // The model changes twice: during a request of the first (whose turn is
 // written after the change), and after the stretch ended. Each turn is
 // priced with the model that wrote it, the readers go on with the last
-// model, and a change ends or continues nothing.
+// model, and a change, as one of the app's state, ends or continues
+// nothing.
 func TestModelEntries(t *testing.T) {
 	h := testHeader()
 	h.Model = Model{Provider: providers.Anthropic, API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "https://api.anthropic.com"}
@@ -75,7 +77,12 @@ func TestModelEntries(t *testing.T) {
 	end.At = at.Add(time.Minute)
 	later := ModelEntry(kimi)
 	later.At = at.Add(time.Hour)
-	appendAll(t, tr, end, later)
+	app := AppEntry(json.RawMessage(`{"kind":"state"}`))
+	app.At = at.Add(2 * time.Hour)
+	appendAll(t, tr, end, later, app)
+	if !tr.Ended() {
+		t.Error("the transcript: not ended after a change")
+	}
 
 	b, err := Peek(tr.Path())
 	if err != nil || !b.Ended || b.End != "done" || !b.Last.Equal(end.At) {

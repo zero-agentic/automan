@@ -212,6 +212,21 @@ func TestFallbackReadNamesNoHomeScreen(t *testing.T) {
 	}
 }
 
+// A read that names no app takes no picture when the lock state did not
+// come: the lock screen shows any app's notifications.
+func TestFallbackReadOfNoAppWithLockUnknown(t *testing.T) {
+	p := newFallbackPhone()
+	p.insp.nodes = []axNode{owned(953, "Allow, Button")}
+	p.d.lockedFn = func(context.Context) (bool, error) { return false, errors.New("lockdown: connection refused") }
+	s, _, err := p.read(t)
+	if err != nil || s.App != (screen.App{}) || !slices.Equal(screenLabels(s), []string{"Allow"}) {
+		t.Fatalf("read = %+v, %v; want a screen of no app with its tree only", s, err)
+	}
+	if n := p.shots.Load(); n != 0 {
+		t.Fatalf("the read took %d pictures, want none", n)
+	}
+}
+
 // TestFallbackReadNamesTheKnownApp: a read without a tree, or with one of
 // no app, is the app a read named less than lastFrontKeep before, when the
 // session was told of no other app coming since (a web view or the

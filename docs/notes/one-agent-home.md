@@ -1,6 +1,6 @@
 # One conversation path, and `~/.automan`
 
-Status: plan (2026-12-10), not built. Reviewed three times by Fable 5.2 (high); the owner answered every open question.
+Status: built on `feat/one-agent-home` (2026-12-10), all phases (H, A, B, P, O, C, D), reviewed and fixed; not merged to `main`, not released. Where the build departs from this plan, [As built](#as-built) says so.
 
 This plan has two parts, and both follow pi:
 
@@ -573,6 +573,7 @@ Nothing reads the old folders or the keychain items, moves them or falls back to
 | Compaction | results cut, model summary | the same, and the person's words and approved steps kept verbatim | U11 |
 | Model providers | `models.json` | `providers.json`, Automan's shape | H6 |
 | Writes of settings and secrets | in place, under `proper-lockfile` | temporary file and rename, under one process's mutex | one writer; a torn write loses PINs |
+| `!command` keys | output kept for the process, a failure too | only a success kept; a failure runs again at the next use | Automan runs for days, started at login before a password manager unlocks |
 | Secrets beyond model keys | none | `phones/pins.json`, `traffic-ca.key` | phones and traffic capture are Automan's |
 | `~/.agents/skills` | read last | not read | H8 |
 | Project scope (`.pi/`, trust) | yes | none | no projects |
@@ -675,3 +676,23 @@ Other places in phase H:
   - Read only offers only read tools, with and without `files`.
   - `~/.automan/AGENTS.md` and `APPEND_SYSTEM.md` reach every definition's prompt.
   - A phone conversation's approval shows on its phone.
+
+## As built
+
+| Where | Plan | Built |
+| --- | --- | --- |
+| §1 | `screenNote` into the phone extension in A | moved in C, with the golden re-recording |
+| §1 | the phone extension only | `Runner.Stop` takes a conversation id; callers look up `Active(device)` |
+| §3 | context file `AGENTS.md` | pi's names in pi's order: `AGENTS.override.md`, `AGENTS.md`, `CLAUDE.md` and capitalised forms |
+| §3 | tool list | phone tools carry their MCP titles as snippets |
+| §3 | `tools:` filter | a definition that lists tools lists `skill` and `finish` too; tools keep registration order |
+| §4 | phones' core gets `workspaces/` | none: the core keeps no sessions; its home is `<app folder>/.automan` |
+| §5 | phone compaction text in the custom-instructions slot | carried per stretch in `StretchHooks.CompactionInstructions` |
+| §5 | approvals marked in details | tool results keep `details` (as pi), scrubbed like text |
+| §6 | approvals on the phone's thread | also: a pending question marks the phone busy and is withdrawn on Take over |
+| §7 | steer and cancel | `subagent_steer` is open-world and asks in Rules (U15); Stop all cancels queued tasks; a queued task refuses a mode looser than the assistant's at start; tasks run on the phones resolved for the question |
+| §7 | restart | cleanup when the assistant conversation is opened; a continued task is followed only while its assistant conversation is held |
+| §9 | `!command` result cached | successes only (Automan runs for days); command in its own process group, killed whole on timeout |
+| §9 | MyGo's files | in the home: `ui/`, `logs/crash.log`, `cache/` |
+| §11 | presence checks removed | unlock windows stay, without asking; one `Options.PIN` |
+| iOS read (v0.0.6 bug) | — | a screen of no app may be pictured for OCR (owner), unless the last named app is blocked or the lock state is unknown; the recorder's own reads at most once every 10 s |

@@ -174,12 +174,13 @@ func realPath(path string) string {
 }
 
 // gate is what permissionGate reads of the conversation: its mode now, its
-// own folder, where writes need no question, and the phones and tasks a
-// subagent call would start (false when the call would fail).
+// own folder, where writes need no question, and the phones and words a
+// subagent or subagent_steer call would start tasks with or send (false
+// when the call would fail).
 type gate struct {
 	mode  func() policy.Mode
 	own   string
-	tasks func(input map[string]any) ([]approval.PhoneTask, bool)
+	tasks func(tool string, input map[string]any) ([]approval.PhoneTask, bool)
 }
 
 // tasksKey keys, in a question's context, the phones and tasks it is about,
@@ -252,7 +253,7 @@ func permissionGateExtension(g gate) extensions.Extension {
 			a := all[i].Annotations
 			act := policy.ToolAct{ReadOnly: a.ReadOnlyHint != nil && *a.ReadOnlyHint, Destructive: a.DestructiveHint,
 				OpenWorld: a.OpenWorldHint != nil && *a.OpenWorldHint}
-			if slices.Contains(writers[:2], e.ToolName) {
+			if slices.Contains(writers, e.ToolName) {
 				path, _ := e.Input["path"].(string)
 				act.Scratch = inside(path, ctx.Cwd(), g.own)
 			}
@@ -317,12 +318,16 @@ func (q ask) message() string {
 func (g gate) question(tool string, input map[string]any, cwd string) (ask, bool) {
 	path, _ := input["path"].(string)
 	switch tool {
-	case subagentName:
+	case subagentName, subagentSteerName:
 		if g.tasks == nil {
 			return ask{}, false
 		}
-		tasks, ok := g.tasks(input)
-		return ask{title: "Start these tasks on phones?", tasks: tasks}, ok
+		tasks, ok := g.tasks(tool, input)
+		title := "Start these tasks on phones?"
+		if tool == subagentSteerName {
+			title = "Send this to the task on its phone?"
+		}
+		return ask{title: title, tasks: tasks}, ok
 	case "write":
 		abs, err := tools.ResolveToCwd(path, cwd)
 		if err != nil {

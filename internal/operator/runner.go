@@ -261,7 +261,8 @@ func (r *Runner) runtimeOptions() runtime.Options {
 // Runner counts none.
 func (r *Runner) Usage(since string) []runtime.UsageRow { return r.opt.Usage.Rows(since) }
 
-// StopAll stops every conversation, as Stop does, and every job.
+// StopAll stops every conversation, as Stop does, and every job, and
+// cancels the tasks on phones that have not started.
 func (r *Runner) StopAll() {
 	r.stopJobs()
 	r.mu.Lock()
@@ -270,6 +271,9 @@ func (r *Runner) StopAll() {
 		rs = append(rs, ru)
 	}
 	r.mu.Unlock()
+	for _, ru := range rs {
+		ru.cancelQueued("The person stopped everything before it started.")
+	}
 	for _, ru := range rs {
 		ru.stop()
 	}

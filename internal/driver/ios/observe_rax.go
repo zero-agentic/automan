@@ -230,10 +230,11 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 		parts.display = time.Since(start)
 	}()
 	var locked bool
+	var lockErr error
 	lockKnown := make(chan struct{})
 	go func() {
 		defer close(lockKnown)
-		locked, _ = d.Locked(ctx)
+		locked, lockErr = d.Locked(ctx)
 		parts.lock = time.Since(start)
 	}()
 	front := make(chan *axpObject, 1)
@@ -381,7 +382,7 @@ func (d *Device) observeRAX(ctx context.Context, opt driver.ObserveOptions, st *
 	}
 	parts.app = time.Since(start)
 	if gate != nil {
-		use := gate.late(s)
+		use := gate.late(s, lockErr == nil)
 		pictured.Wait()
 		if !shotAt.IsZero() {
 			parts.picture = time.Since(start)

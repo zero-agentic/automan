@@ -16,8 +16,7 @@ import (
 )
 
 // Brief is what a list of conversations needs of a transcript: its header
-// and its last entry but a TypeModel or TypeThinking one, read without the
-// lines between.
+// and its last entry but a change aside, read without the lines between.
 // Its Header.Model is the model the conversation began with: the one it goes
 // on with is Info.Model, which takes reading every line.
 type Brief struct {
@@ -87,7 +86,7 @@ func peek(f *os.File) (Brief, error) {
 }
 
 // lastLine returns the last line after the header (which ends at from) that
-// scan would keep and that is not a TypeModel or TypeThinking entry: of
+// scan would keep and that is not a change aside: of
 // the lines that end with a newline, the last one is left out when it is
 // not valid JSON. nil when there is none. It reads the file's end in a
 // chunk that doubles until it holds that line whole.
@@ -119,7 +118,7 @@ func lastLine(f *os.File, from, size int64) ([]byte, error) {
 			n--
 		}
 		for i := n - 1; i >= 0; i-- {
-			if t := entryType(whole[i]); t != TypeModel && t != TypeThinking {
+			if !aside(entryType(whole[i])) {
 				return bytes.TrimSuffix(whole[i], []byte{'\n'}), nil
 			}
 		}

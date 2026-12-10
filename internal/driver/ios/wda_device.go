@@ -569,6 +569,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		srcErr   error
 		app      wdaApp
 		locked   bool
+		lockErr  error
 		lines    []ocrLine
 		ocrDone  bool
 		picWide  bool // OCR's picture is wider than it is tall
@@ -609,7 +610,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 	go func() {
 		defer wg.Done()
 		defer locking.Done()
-		locked, _ = d.lockState(tctx)
+		locked, lockErr = d.lockState(tctx)
 		tm.lock = time.Since(start)
 	}()
 	picture := func() {
@@ -673,7 +674,7 @@ func (d *WDADevice) observeOnce(ctx context.Context, opt driver.ObserveOptions) 
 		gate = newCaptureGate(opt.MayCapture, picture)
 	}
 	if gate != nil {
-		use := gate.late(s)
+		use := gate.late(s, lockErr == nil)
 		pictured.Wait()
 		if !use {
 			lines, ocrDone = nil, false

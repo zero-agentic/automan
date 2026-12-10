@@ -1300,7 +1300,7 @@ func TestAgentViewDropsStatusBarOCR(t *testing.T) {
 		{Source: screen.SourceOCR, Label: "6x7", Bounds: screen.Rect{X: 950, Y: 640, W: 100, H: 44}},
 		{Role: screen.RoleButton, Label: "Equals", Bounds: screen.Rect{X: 840, Y: 2100, W: 230, H: 230}},
 	}}
-	view, _ := g.agentView(nil, raw)
+	view, _ := g.agentView(&lease{dev: &device{}}, raw)
 	var labels []string
 	for _, e := range view.Elements {
 		labels = append(labels, e.Label)
