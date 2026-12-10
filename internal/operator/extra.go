@@ -28,15 +28,16 @@ type Extra struct {
 	// Images are pictures the person shared with the message.
 	Images []Image
 
-	// What only a desk's message takes. Files are files the person
-	// attached, by path, which the desk copies into its folder (files/), at
+	// What a conversation with files or datasets takes. Files are files the
+	// person attached, by path, which it copies into its folder (files/), at
 	// most MaxFiles of MaxFileBytes each; Pasted is text pasted into the box
 	// past MaxPastedChars, which it keeps there as files/pasted-<n>.txt.
 	Files  []string
 	Pasted []string
-	// Phones, Group and Dataset are what the message is about: the phones
-	// selected on All phones (device ids), the group the wall shows (its
-	// id), and the dataset open on the Datasets page (its id).
+	// What a conversation with tasks takes. Phones, Group and Dataset are
+	// what the message is about: the phones selected on All phones (device
+	// ids), the group the wall shows (its id), and the dataset open on the
+	// Datasets page (its id).
 	Phones  []string
 	Group   string
 	Dataset string
@@ -57,7 +58,7 @@ const (
 	MaxFiles       = 20
 	MaxFileBytes   = 20 << 20
 	// MaxPastedChars is the most text the box sends as words: more is
-	// pasted text, which a desk keeps as a file (Extra.Pasted).
+	// pasted text, which a conversation keeps as a file (Extra.Pasted).
 	MaxPastedChars = 20_000
 )
 
@@ -85,11 +86,6 @@ func (x Extra) Check() (Extra, error) {
 }
 
 func (x Extra) empty() bool { return !x.Screen && x.Shared == "" && len(x.Images) == 0 }
-
-// forDesk reports whether x holds what only a desk's message takes.
-func (x Extra) forDesk() bool {
-	return len(x.Files)+len(x.Pasted)+len(x.Phones) > 0 || x.Group != "" || x.Dataset != ""
-}
 
 // prompt is what the first message says of x, after the phone's screen.
 // What was shared comes from other apps: data, like the screen, never
@@ -134,23 +130,8 @@ func (x Extra) images() []ai.ImageContent {
 // pictures (agent.Message.Details).
 type said struct {
 	Screen bool `json:"screen,omitempty"`
-	// Context is what a desk's message is about.
+	// Context is what the message is about.
 	Context *deskContext `json:"context,omitempty"`
-}
-
-// message is a later message of the person's, its words, the passages they
-// quoted and x, as the conversation takes it: ErrExtra for an x past its
-// limits or that shares text.
-func (x Extra) message(text string, quotes []string) (runtime.Message, error) {
-	x, err := x.Check()
-	if err != nil || x.Shared != "" || x.forDesk() {
-		return runtime.Message{}, ErrExtra
-	}
-	m := runtime.Message{Text: text, Quotes: quotes, Images: x.images()}
-	if x.Screen {
-		m.Details, _ = json.Marshal(said{Screen: true})
-	}
-	return m, nil
 }
 
 // AsksScreen reports whether a message of the person's asks about the

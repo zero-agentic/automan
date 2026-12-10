@@ -199,6 +199,17 @@ func (s *stretch) tasksExtension(api *extensions.API) {
 	}
 }
 
+// tasksModeSentence is what the task tools may do in mode m.
+func tasksModeSentence(m policy.Mode) string {
+	switch m {
+	case policy.ModeReadOnly:
+		return "Tasks and batch tasks are only looked at, never started or changed."
+	case policy.ModeRules, policy.ModeAuto:
+		return "Stopping a batch task, or running the rest of its trial, asks the person first. A task or batch task you start runs in this mode or a stricter one."
+	}
+	return "A task or batch task you start runs in this mode or a stricter one."
+}
+
 // taskConfig is the model and limits of a task the desk starts: the desk's
 // model, the limits the person gave it, and Automan's operator.
 func (s *stretch) taskConfig() Config {

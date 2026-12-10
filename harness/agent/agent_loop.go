@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -682,12 +683,25 @@ func (r *run) toolEnd(p *pend) {
 	r.a.emit(ToolExecutionEnd{Call: p.call, Result: p.res, IsError: p.res.IsError})
 }
 
+// detailsJSON are a result's details as its message keeps them: nil for
+// none, null or an empty object.
+func detailsJSON(d any) json.RawMessage {
+	if d == nil {
+		return nil
+	}
+	raw, err := json.Marshal(d)
+	if err != nil || string(raw) == "null" || string(raw) == "{}" {
+		return nil
+	}
+	return raw
+}
+
 // answer adds a call's result to the conversation.
 func (r *run) answer(c ai.ToolCall, res AgentToolResult) {
 	m := ai.ToolResultMessage{ToolCallID: c.ID, ToolName: c.Name, Content: res.Content, IsError: res.IsError}
 	r.results = append(r.results, m)
 	r.a.mu.Lock()
-	added := r.a.record(Message{Kind: KindToolResult, Message: m})
+	added := r.a.record(Message{Kind: KindToolResult, Message: m, Details: detailsJSON(res.Details)})
 	r.a.mu.Unlock()
 	r.a.emit(MessageAdded{Message: added})
 }

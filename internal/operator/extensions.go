@@ -81,8 +81,8 @@ func (d Definition) has(ext string) bool { return slices.Contains(d.Extensions, 
 // HasPhone reports whether an agent of d works on a phone: it names phone.
 func (d Definition) HasPhone() bool { return d.has(extPhone) }
 
-// stretchExtensions are the stretch's extensions: the guards, then those
-// names the definition names that the Runner runs, in its order.
+// stretchExtensions are the stretch's extensions: the guards, then those of
+// names, the definition's, that the Runner runs, in its order.
 func (s *stretch) stretchExtensions(names []string) []runtime.Extension {
 	table := s.extensions()
 	out := make([]runtime.Extension, 0, len(guards)+len(names))
@@ -110,10 +110,16 @@ func (s *stretch) extensions() map[string]extensions.Extension {
 		extPhone:     s.phoneExtension,
 		extGuides:    s.guidesExtension,
 		extNotes:     s.notesExtension,
-		extMemory:    func(api *extensions.API) { ru.register(api, rememberName, s.remember) },
-		extSkills:    func(api *extensions.API) { ru.register(api, skillName, s.skill) },
+		extMemory: func(api *extensions.API) {
+			// A row of a batch task suggests none: nobody goes through 20
+			// rows of suggestions.
+			if s.memory && ru.req.job == nil {
+				registerOwn(api, rememberTool, s.remember)
+			}
+		},
+		extSkills: func(api *extensions.API) { registerOwn(api, skillTool, s.skill) },
 		extFinish: func(api *extensions.API) {
-			ru.register(api, finishName, s.finish)
+			registerOwn(api, finishFor(s.specSched(), ru.req.job), s.finish)
 			finishing(api, &s.nudged, &s.idle, nil, func() string { return nudge }, func(ctx context.Context, d any) {
 				if d, ok := d.(finishDetails); ok {
 					s.settle(ctx, d)
@@ -315,15 +321,13 @@ func annotationsOf(a *sdk.ToolAnnotations) extensions.ToolAnnotations {
 	return extensions.ToolAnnotations{ReadOnlyHint: &ro, DestructiveHint: a.DestructiveHint, IdempotentHint: &idem, OpenWorldHint: a.OpenWorldHint}
 }
 
-// register registers the task's tool name, if it has it. Automan's own
-// tools change nothing outside the conversation: remember only suggests a
-// note, skill reads one, and finish says how the task ends.
-func (ru *run) register(api *extensions.API, name string, run func(context.Context, map[string]any) (agent.AgentToolResult, error)) {
-	if i := slices.IndexFunc(ru.free, func(t ai.Tool) bool { return t.Name == name }); i >= 0 {
-		d := definition(ru.free[i], run)
-		d.Annotations = extensions.ToolAnnotations{ReadOnlyHint: new(true)}
-		api.RegisterTool(d)
-	}
+// registerOwn registers one of Automan's own tools, which change nothing
+// outside the conversation: remember only suggests a note, skill reads one,
+// and finish says how the task ends.
+func registerOwn(api *extensions.API, spec ai.Tool, run func(context.Context, map[string]any) (agent.AgentToolResult, error)) {
+	d := definition(spec, run)
+	d.Annotations = extensions.ToolAnnotations{ReadOnlyHint: new(true)}
+	api.RegisterTool(d)
 }
 
 // mode is the permission mode the stretch's actions run in now.
@@ -332,11 +336,10 @@ func (s *stretch) mode() policy.Mode {
 	return m
 }
 
-// phoneExtension connects the stretch to the phone as the session starts,
-// registers the phone's tools with their hints, and makes the task's tools
-// the active ones, in its order, and the other extensions' after them;
-// before the agent starts it gives the stretch's first message and the
-// system prompt. A connection that fails ends the stretch.
+// phoneExtension connects the stretch to the phone as the session starts
+// and registers the phone's tools with their hints; before the agent starts
+// it gives the stretch's first message and the system prompt. A connection
+// that fails ends the stretch.
 func (s *stretch) phoneExtension(api *extensions.API) {
 	ru := s.ru
 	api.OnSessionStart(func(ctx extensions.Context, _ extensions.SessionStartEvent) error {
@@ -346,23 +349,11 @@ func (s *stretch) phoneExtension(api *extensions.API) {
 			return nil
 		}
 		ru.s.SetRef(ref)
-		names := make([]string, len(ru.specs))
-		for i, spec := range ru.specs {
-			names[i] = spec.Name
-			if slices.ContainsFunc(ru.free, func(t ai.Tool) bool { return t.Name == spec.Name }) {
-				continue
-			}
+		for _, spec := range ru.specs {
 			d := definition(spec, s.phone(spec.Name))
 			d.Annotations = ru.annotations[spec.Name]
 			api.RegisterTool(d)
 		}
-		// The other extensions' tools stay on.
-		for _, t := range api.GetAllTools() {
-			if t.SourceInfo.Path != extPhone && !slices.Contains(names, t.Name) {
-				names = append(names, t.Name)
-			}
-		}
-		api.SetActiveTools(names)
 		return nil
 	})
 	api.OnBeforeAgentStart(func(ctx extensions.Context, _ extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {

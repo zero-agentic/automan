@@ -585,6 +585,10 @@ final class AppModel: ObservableObject {
         endActivities(nil)
     }
 
+    func oldHomeTold() async {
+        _ = await call(["cmd": "old_home_told"])
+    }
+
     /// Answers a need. Allowing asks for Face ID or the passcode first: an
     /// injected touch cannot pass that, on top of the core refusing input
     /// while Automan is in front. The note goes with it: a denial's reason,

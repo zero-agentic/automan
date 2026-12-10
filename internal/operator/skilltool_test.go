@@ -146,7 +146,7 @@ func TestATaskReadsASkill(t *testing.T) {
 // conversation's own list stays the person's.
 func TestADefinitionNarrowsTheSkills(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	if err := defs.Write("", Definition{Name: "tipper", Description: "Tips.", Extensions: opExts, Tools: []string{"phone_observe"},
+	if err := defs.Write("", Definition{Name: "tipper", Description: "Tips.", Extensions: opExts, Tools: []string{"phone_observe", skillName, finishName},
 		Skills: []string{"tips", "gone"}, Body: "You tip."}); err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestADefinitionNarrowsTheSkills(t *testing.T) {
 // the person's skills away.
 func TestADefinitionWithNoSkillsKeepsTheGuides(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	if err := defs.Write("", Definition{Name: "bare", Description: "Bare.", Extensions: opExts, Tools: []string{"phone_observe"},
+	if err := defs.Write("", Definition{Name: "bare", Description: "Bare.", Extensions: opExts, Tools: []string{"phone_observe", skillName, finishName},
 		Skills: []string{}, Body: "You look."}); err != nil {
 		t.Fatal(err)
 	}

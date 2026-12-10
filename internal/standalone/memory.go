@@ -7,7 +7,7 @@ import (
 )
 
 // The notes the person keeps for Automan on this phone (operator.Memories):
-// memory.json in DataDir, never shared with the computer or another
+// memory.json in the home, never shared with the computer or another
 // phone. Tasks read them unless StartRequest.NoMemory, and the person
 // keeps or drops each note a task suggests (AgentState.Suggested).
 

@@ -43,11 +43,12 @@ const MetaKey = "automan"
 // may keep it (gateway.Result.Kept), whether the call's arguments are secret
 // (they carry text typed into a password or code field, or a key of a
 // passcode keypad) and, for phone_batch, which of its steps are, by index in
-// the call's steps.
+// the call's steps; and whether the person approved it.
 type KeptMeta struct {
 	Kept        string `json:"kept"`
 	Secret      bool   `json:"secret,omitempty"`
 	SecretSteps []int  `json:"secret_steps,omitempty"`
+	Approved    bool   `json:"approved,omitempty"`
 }
 
 // MaybeSecretSteps are the steps of a phone_batch's arguments that may carry
@@ -134,7 +135,7 @@ func (s *Server) keepSafely(next sdk.MethodHandler) sdk.MethodHandler {
 func keptMeta(res *gateway.Result) sdk.Meta {
 	var b strings.Builder
 	writeResult(&b, res.Kept, "")
-	m := KeptMeta{Kept: strings.TrimRight(b.String(), "\n"), Secret: res.Secret, SecretSteps: res.SecretSteps}
+	m := KeptMeta{Kept: strings.TrimRight(b.String(), "\n"), Secret: res.Secret, SecretSteps: res.SecretSteps, Approved: res.Approved}
 	return sdk.Meta{MetaKey: m}
 }
 

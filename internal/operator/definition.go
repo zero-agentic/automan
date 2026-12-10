@@ -19,16 +19,14 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/frontmatter"
 	"github.com/zero-agentic/automan/harness/skills"
-	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // A definition is an agent's file: the Markdown of agents/<name>.md in the
 // data folder, which the person writes in Settings or by hand, or one of
-// Automan's own (agents/ here). Its header says which tools the agent has
-// and with what limits; its body is the system prompt. Automan's rules, the
-// tools a task cannot go without and the schedule's rules are added to what
-// the file says (systemPrompt, Definition.tools); what Automan never grants
-// is refused (check).
+// Automan's own (agents/ here). Its header says which extensions and tools
+// the agent has and with what limits; its body is the system prompt.
+// Automan's rules and the schedule's rules are added to what the file says
+// (systemPrompt); what Automan never grants is refused (check).
 
 //go:embed agents/*.md
 var builtinFiles embed.FS
@@ -52,8 +50,9 @@ const (
 type Definition struct {
 	Name        string
 	Description string
-	// Tools are the patterns of the file: names, with * and ? globs, and
-	// -name to take out what an earlier one put in.
+	// Tools filter the tools of the extensions (allows): names, with * and
+	// ? globs, and -name to take out what an earlier one put in; none is
+	// every tool, and only -name entries every tool but those.
 	Tools []string
 	// Model is a model of the person's service; empty is the person's own.
 	Model string
@@ -445,9 +444,7 @@ func check(d Definition) (Definition, error) {
 }
 
 // checkTool refuses a pattern of a definition's tools that names what
-// Automan never grants, or a tool that is neither the MCP server's nor one
-// of Automan's own three. A glob never matches what is never granted: the
-// task leaves it out (Definition.tools).
+// Automan never grants, or a tool no extension registers.
 func checkTool(p string) error {
 	name := strings.TrimPrefix(p, "-")
 	if name == "" {
@@ -461,42 +458,27 @@ func checkTool(p string) error {
 		return nil
 	case forbidden(name) && !strings.HasPrefix(p, "-"):
 		return fmt.Errorf("tools: Automan never gives %s to a task", name)
-	case name != rememberName && name != skillName && name != finishName && !slices.Contains(mcp.ToolNames(), name):
+	case !slices.Contains(toolNames(), name):
 		return fmt.Errorf("tools: no tool named %q", name)
 	}
 	return nil
 }
 
-// tools are the tools a task of d has, from those the MCP server offers (in
-// its order): what the patterns pick, less what Automan never grants
-// (forbiddenFor); then remember when the task uses notes and d picked it, which
-// a row of a batch job never does: nobody goes through 20 rows of suggestions;
-// skill and finish, which every task has, last.
-func (d Definition) tools(server []ai.Tool, sch *Scheduled, job *jobRef, memory bool) []ai.Tool {
-	names := make([]string, 0, len(server)+1)
-	for _, t := range server {
-		names = append(names, t.Name)
+// allows reports whether d's tools let its agent have the tool name, as
+// pi's defaultTools: with no patterns every tool; with only -name entries
+// every tool but those; otherwise what the patterns pick, in order.
+func (d Definition) allows(name string) bool {
+	if len(d.Tools) == 0 {
+		return true
 	}
-	names = append(names, rememberName)
-	picked := map[string]bool{}
+	picked := !slices.ContainsFunc(d.Tools, func(p string) bool { return !strings.HasPrefix(p, "-") })
 	for _, p := range d.Tools {
-		name, drop := strings.CutPrefix(p, "-")
-		for _, n := range names {
-			if ok, _ := path.Match(name, n); ok {
-				picked[n] = !drop
-			}
+		pattern, drop := strings.CutPrefix(p, "-")
+		if ok, _ := path.Match(pattern, name); ok {
+			picked = !drop
 		}
 	}
-	var out []ai.Tool
-	for _, t := range server {
-		if picked[t.Name] && !forbiddenFor(sch, job, t.Name) {
-			out = append(out, t)
-		}
-	}
-	if memory && job == nil && picked[rememberName] {
-		out = append(out, rememberTool)
-	}
-	return append(out, skillTool, finishFor(sch, job))
+	return picked
 }
 
 // resolveModel is the model ref names, if model knows it.

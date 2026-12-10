@@ -18,7 +18,6 @@ import (
 	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/mcp"
 )
 
 // operator is the built-in operator.
@@ -396,83 +395,54 @@ func TestDefinitionsDeleteRefused(t *testing.T) {
 	}
 }
 
-// server is the tools the MCP server offers, as a task lists them.
-func server(t *testing.T) []ai.Tool {
-	t.Helper()
-	var out []ai.Tool
-	for _, n := range mcp.ToolNames() {
-		out = append(out, ai.Tool{Name: n})
-	}
-	return out
-}
-
-func toolNames(ts []ai.Tool) []string {
-	var out []string
-	for _, t := range ts {
-		out = append(out, t.Name)
-	}
-	return out
-}
-
-// What a definition's patterns give a task: the forbidden set never,
-// whatever they say, finish always and last, remember when the task uses
-// notes and the file asks for it, skill always, just before finish,
-// phone_handoff not when nobody watches, and for a row of a job no phone_app,
-// no notes and, when it types secrets, none of the tools that read beyond the screen.
-func TestDefinitionTools(t *testing.T) {
-	unattended := &Scheduled{Unattended: true}
+// A definition's tools filter its extensions' tools: none is every tool,
+// only -name entries every tool but those, and any other list what its
+// patterns pick, in order.
+func TestDefinitionAllows(t *testing.T) {
 	for _, c := range []struct {
-		name    string
-		tools   []string
-		memory  bool
-		sch     *Scheduled
-		job     *jobRef
-		has     []string
-		lacks   []string
-		exactly []string
+		tools, has, lacks []string
 	}{
-		{name: "phone_*", tools: []string{"phone_*"}, has: []string{"phone_tap", "phone_app", "phone_handoff", skillName}, lacks: []string{rememberName}},
-		{name: "* with notes", tools: []string{"*"}, memory: true, has: []string{"phone_tap", rememberName, skillName}},
-		{name: "* without notes", tools: []string{"*"}, has: []string{"phone_tap"}, lacks: []string{rememberName}},
-		{name: "notes the file does not ask for", tools: []string{"phone_*"}, memory: true, lacks: []string{rememberName}},
-		{name: "a removal", tools: []string{"phone_*", "-phone_app", "-phone_logs"}, has: []string{"phone_tap"}, lacks: []string{"phone_app", "phone_logs"}},
-		{name: "a removal first does nothing", tools: []string{"-phone_app", "phone_*"}, has: []string{"phone_app"}},
-		{name: "unattended", tools: []string{"phone_*"}, sch: unattended, has: []string{"phone_request_approval"}, lacks: []string{"phone_handoff"}},
-		{name: "unattended by name", tools: []string{"phone_handoff", "phone_tap"}, sch: unattended, exactly: []string{"phone_tap", skillName, finishName}},
-		{name: "a task tool by glob", tools: []string{"phone_task_*", "phone_tap"}, exactly: []string{"phone_tap", skillName, finishName}},
-		{name: "skill taken out is still there", tools: []string{"phone_tap", "-skill"}, exactly: []string{"phone_tap", skillName, finishName}},
-		{name: "a row of a job", tools: []string{"*"}, memory: true, job: &jobRef{}, has: []string{"phone_tap", "phone_traffic"}, lacks: []string{"phone_app", rememberName}},
-		{name: "none", exactly: []string{skillName, finishName}},
+		{nil, []string{"phone_tap", finishName, "read", datasetDeleteName}, nil},
+		{[]string{"-phone_app", "-phone_logs"}, []string{"phone_tap", finishName, "read"}, []string{"phone_app", "phone_logs"}},
+		{[]string{"phone_*", "-phone_app", finishName}, []string{"phone_tap", finishName}, []string{"phone_app", skillName, "read"}},
+		{[]string{"-phone_app", "phone_*"}, []string{"phone_app"}, []string{finishName}},
 	} {
-		// A phone_task_ tool added to the server later is never given either.
-		offered := append(server(t), ai.Tool{Name: "phone_task_later"})
-		got := toolNames(Definition{Tools: c.tools}.tools(offered, c.sch, c.job, c.memory))
-		for _, n := range got {
-			if forbidden(n) {
-				t.Errorf("%s: %s offered", c.name, n)
-			}
-		}
-		if got[len(got)-1] != finishName || slices.Index(got, finishName) != len(got)-1 {
-			t.Errorf("%s: finish is not last, once: %v", c.name, got)
-		}
+		d := Definition{Tools: c.tools}
 		for _, n := range c.has {
-			if !slices.Contains(got, n) {
-				t.Errorf("%s: no %s in %v", c.name, n, got)
+			if !d.allows(n) {
+				t.Errorf("%v: no %s", c.tools, n)
 			}
 		}
 		for _, n := range c.lacks {
-			if slices.Contains(got, n) {
-				t.Errorf("%s: %s in %v", c.name, n, got)
+			if d.allows(n) {
+				t.Errorf("%v: %s", c.tools, n)
 			}
 		}
-		if c.exactly != nil && !slices.Equal(got, c.exactly) {
-			t.Errorf("%s: %v, want %v", c.name, got, c.exactly)
-		}
 	}
-	// remember and skill go just before finish, after the phone's tools.
-	got := toolNames(Definition{Tools: []string{"*"}}.tools(server(t), nil, nil, true))
-	if n := len(got); got[n-3] != rememberName || got[n-2] != skillName || got[n-1] != finishName {
-		t.Errorf("order %v", got)
+}
+
+// What the phone never gives a task, whatever its definition says: the
+// forbidden set, phone_handoff when nobody watches, and phone_app to a row
+// of a batch task.
+func TestForbiddenFor(t *testing.T) {
+	unattended := &Scheduled{Unattended: true}
+	for _, c := range []struct {
+		name string
+		sch  *Scheduled
+		job  *jobRef
+		want bool
+	}{
+		{"phone_task_later", nil, nil, true},
+		{"phone_connect", nil, nil, true},
+		{"phone_tap", unattended, &jobRef{unattended: true}, false},
+		{"phone_handoff", nil, nil, false},
+		{"phone_handoff", unattended, nil, true},
+		{"phone_handoff", nil, &jobRef{unattended: true}, true},
+		{"phone_app", nil, &jobRef{}, true},
+	} {
+		if got := forbiddenFor(c.sch, c.job, c.name); got != c.want {
+			t.Errorf("%s %+v %+v: %v", c.name, c.sch, c.job, got)
+		}
 	}
 }
 
@@ -500,7 +470,7 @@ func TestSystemPromptRules(t *testing.T) {
 
 func TestAPersonsDefinitionRunsATask(t *testing.T) {
 	defs := OpenDefinitions(t.TempDir())
-	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Extensions: opExts, Tools: []string{"phone_observe"},
+	err := defs.Write("", Definition{Name: "quick-look", Description: "Looks.", Extensions: opExts, Tools: []string{"phone_observe", skillName, finishName},
 		Model: "anthropic/claude-sonnet-5-5", Steps: 7, Body: "You only look. Stay within {{steps}} steps."})
 	if err != nil {
 		t.Fatal(err)

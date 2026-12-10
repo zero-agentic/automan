@@ -19,8 +19,9 @@ type Redactor interface {
 	// to (agent.ToolEnd), by call id. A turn of the model's comes before the
 	// entries of its results.
 	Entry(e session.Entry, m agent.Message, results map[string]agent.AgentToolResult) session.Entry
-	// Text is a stretch's summary, or a text of a compaction (its summary,
-	// each string of its details), as the file keeps it.
+	// Text is a stretch's summary, a text of a compaction (its summary,
+	// each string of its details) or each string of a result's details,
+	// as the file keeps it.
 	Text(s string) string
 }
 
@@ -323,6 +324,9 @@ func (c *recorder) entry(m agent.Message) session.Entry {
 	e := session.MessageEntry(m)
 	if c.redact != nil {
 		e = c.redact.Entry(e, m, c.seen)
+		if m.Kind == agent.KindToolResult {
+			e.Details = scrubJSON(e.Details, c.redact.Text)
+		}
 	}
 	return e
 }

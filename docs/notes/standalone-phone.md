@@ -1,6 +1,6 @@
 # Automan on the phone: the core
 
-Automan's phone apps run their tasks with no computer, on a Go core, `internal/standalone`, that holds what the desktop app holds: the gateway with its rules, approvals and history (SQLite in the app's files), the MCP server, and Ask Automan's agent loop (`internal/operator`) with the person's own model and key.
+Automan's phone apps run their tasks with no computer, on a Go core, `internal/standalone`, that holds what the desktop app holds: the gateway with its rules, approvals and history (SQLite in the core's home in the app's files, laid out as `~/.automan`: [gateway.md](gateway.md#folders)), the MCP server, and Ask Automan's agent loop (`internal/operator`) with the person's own model and key.
 
 | | Android ([android-app.md](android-app.md)) | iPhone ([iphone-app.md](iphone-app.md)) |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Stop needs no protection: the agent pressing it only stops itself. A locked phon
 
 Android only (`internal/standalone/agents.go`). The core serves its MCP tools over Streamable HTTP on `127.0.0.1:7465`, the endpoint desktop Automan's Remote agents use ([mcp.md](../mcp.md#over-http)), for an agent on the phone itself, such as Claude Code in Termux.
 
-- **Off by default.** Settings › Agents on this phone › Let agents connect asks first. Off ends every session, with its task and approvals. The choice and the token are kept in `agents.json` (0600). A listen error (the port taken, by another build of Automan too) shows under the switch.
+- **Off by default.** Settings › Agents on this phone › Let agents connect asks first. Off ends every session, with its task and approvals. The choice and the token are kept in `agents-on-phone.json` (0600) in the core's home. A listen error (the port taken, by another build of Automan too) shows under the switch.
 - **A token.** Every request needs it as a bearer token; other apps on the phone reach the port but get `401`. Copy command for Claude Code puts the `claude mcp add` line on the clipboard, marked sensitive. New token ends the sessions of the old one (`mcp.HTTP.SetToken`).
 - **The gateway's rules.** Each agent's first connection waits on the card; the approval names no phone, so the phone's state lists it. Allow is kept under the agent's name (with " (remote)"), with the default mode and scope, also after a new token: the token decides who may connect, the name whether the card shows. The phone has no list of agents to narrow or remove.
 - **One driver at a time.** While a remote agent's task runs, the core claims the phone for it and gives it back when the task ends, as for its own task; a claim that fails stops the task. Meanwhile `start` and `continue` fail with `busy`. While Automan on a computer holds the phone, requests get `503`.

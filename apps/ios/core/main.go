@@ -61,6 +61,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"path/filepath"
 	"runtime"
 	"runtime/debug"
 	"strings"
@@ -75,6 +76,7 @@ import (
 	"github.com/zero-agentic/automan/apps/ios/rppair"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/driver/ios"
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 func main() {}
@@ -87,7 +89,7 @@ type config struct {
 	Interface string `json:"interface"` // "tunnel" binds to the tunnel interface; "" routes, then binds if that fails
 	Self      string `json:"self"`      // the app's bundle id
 	Host      string `json:"host"`      // "extension" or "app", for the log
-	DataDir   string `json:"data_dir"`  // history and rules
+	Sandbox   string `json:"sandbox"`   // Application Support in this process's container: the home's folder
 	Version   string `json:"version"`
 	MemoryMB  int    `json:"memory_mb"`   // Go's soft memory limit
 	Heartbeat int    `json:"heartbeat_s"` // seconds between memory lines in the log; 0 for none
@@ -163,6 +165,9 @@ func AutomanStart(js *C.char) *C.char {
 		}
 		return C.CString(`{"ok":true}`)
 	}
+	if !filepath.IsAbs(c.Sandbox) {
+		return fail(fmt.Errorf("sandbox: not a folder: %q", c.Sandbox))
+	}
 	if c.Addr == "" {
 		c.Addr = "10.7.0.1:49152"
 	}
@@ -171,7 +176,8 @@ func AutomanStart(js *C.char) *C.char {
 	}
 	cfg = c
 	log = slog.New(slog.NewTextHandler(osLog{}, &slog.HandlerOptions{Level: slog.LevelInfo}))
-	k, err := onphone.New(onphone.Options{ID: c.UDID, Self: c.Self, DataDir: c.DataDir, Version: c.Version, Log: log})
+	k, err := onphone.New(onphone.Options{ID: c.UDID, Self: c.Self, Version: c.Version, Log: log,
+		Home: home.In(c.Sandbox), OldDataDir: filepath.Join(c.Sandbox, "Automan")})
 	if err != nil {
 		return fail(err)
 	}

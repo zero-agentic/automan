@@ -631,7 +631,7 @@ func TestJobFileWritesProgressNoOftenerThanItsInterval(t *testing.T) {
 // told its own place for what it makes. The folder goes with the task.
 func TestRowsShareTheJobsFolder(t *testing.T) {
 	defs := t.TempDir()
-	writeFile(t, defs, "filer.md", defText("name: filer\ndescription: d\nextensions: [phone, finish, files]\ntools: [phone_*, finish]\n", "Do the task."))
+	writeFile(t, defs, "filer.md", defText("name: filer\ndescription: d\nextensions: [phone, finish, files]\n", "Do the task."))
 	work := t.TempDir()
 	rig := newJobRig(t, 2, func(o *Options) {
 		o.Definitions, o.WorkspacesDir, o.Extensions = OpenDefinitions(defs), work, Capabilities()

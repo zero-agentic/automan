@@ -54,6 +54,8 @@ One set of states, in this order of precedence; the card shows the first that ho
 | Running | A task runs | Automan is working on it (a green dot) | The task; steps, cost, time (a request has its own card below) | None on the card: Stop is in the message box, which sends the task a message ("Add or change instructions…", Send now, or Send when done from a long press on Send); the messages Automan has not read yet wait above it, with Edit queued ([The message box](#the-message-box)) |
 | Ended | The last task ended and was not dismissed | Done / Stopped / Couldn't finish / Couldn't start, with the end's color | The model's summary or why; the task; what it used | Dismiss. When it can go on (`continuable`), the message box continues it ("Tell Automan what to do next…", Continue: the same task carries on, its limits counted anew), with New task beside "Continue: <task>"; else the box is a new task's |
 
+**The data moved.** Above the status card, once after the update that moved the core's data (`state.old_home`): Automan's data moved, what was not carried over, that the API keys stay, and Dismiss (`old_home_told`).
+
 ### The request card
 
 An approval or a handoff the task waits for, as desktop Automan's card (`apps/desktop/ui/rightpanel.go`, `needCard`), with no sentence that explains:

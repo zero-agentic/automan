@@ -253,6 +253,8 @@
     <string name="phone_update_check">检查更新</string>
     <string name="phone_update_checking">正在检查…</string>
     <string name="phone_update_current">Automan 已是最新版本。</string>
+    <string name="phone_old_home_title">Automan 的数据换了位置</string>
+    <string name="phone_old_home_body">这个版本把 Automan 的数据存放在这台手机上的新位置。之前的活动、记忆、定时任务和默认模式没有带过来；如果你使用后台屏幕或本机上的智能体，请重新设置。你的 API 密钥仍然保留。</string>
     <string name="phone_update_available">新版本：Automan %1$s</string>
     <string name="phone_update_download">下载</string>
     <string name="phone_update_later">稍后</string>

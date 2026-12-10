@@ -122,6 +122,12 @@ type StretchHooks struct {
 	// their tools are the agent's. An extension that aborts before the
 	// first request ends the stretch.
 	Extensions []Extension
+	// Tools says which registered tools the stretch has, as pi's tool
+	// allowlist filters the registry; nil is every one.
+	Tools func(name string) bool
+	// CompactionInstructions are pi's custom instructions of the summaries
+	// written while the stretch runs (compaction.Hooks).
+	CompactionInstructions string
 
 	// Prompt is the app's part of the built system prompt: its preamble,
 	// sections and guidelines. The runtime adds the active tools with their
@@ -194,8 +200,11 @@ type AgentSession[A any] struct {
 	streaming  *ai.AssistantMessage
 	streamedAt time.Time
 	due        *time.Timer
-	// compactNext says the next stretch's agent compacts first (Compact).
-	compactNext bool
+	// compactNext says the next stretch's agent compacts first (Compact);
+	// instructions are the custom instructions of the latest stretch's
+	// summaries.
+	compactNext  bool
+	instructions string
 	// host is the extension runner of the stretch that runs; nextTurn are
 	// the extensions' messages for the next stretch's first request.
 	host     *stretchHost[A]
@@ -503,7 +512,7 @@ func (s *AgentSession[A]) stretch(ctx context.Context) (End, string) {
 	defer abort(nil)
 	h := s.newHost(rctx, abort, sh)
 	s.mu.Lock()
-	s.host = h
+	s.host, s.instructions = h, sh.CompactionInstructions
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()

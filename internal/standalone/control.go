@@ -50,6 +50,7 @@ import (
 //	{"cmd":"memory_delete_all"}                         → {"ok":true,"memories":[]}
 //	{"cmd":"keep","index":0} / {"cmd":"drop","index":0} → {"ok":true}  (AgentState.Suggested)
 //	{"cmd":"schedule_…"} / {"cmd":"notice_seen"}        → the scheduled tasks (schedules.go)
+//	{"cmd":"old_home_told"}                             → {"ok":true}  (OldHomeTold: the person read State.OldHome)
 //
 // A message waits in the state's agent.steering or agent.follow_up until
 // the model reads it; clear_queue takes the person's back into the box
@@ -303,6 +304,8 @@ func (c *Core) handle(r request) reply {
 		}
 	case "dismiss":
 		c.Dismiss()
+	case "old_home_told":
+		err = c.OldHomeTold()
 	case "history":
 		return c.history(r)
 	case "steer":

@@ -34,6 +34,8 @@ type stretchHost[A any] struct {
 	system string
 	active []string
 	known  map[string]bool
+	// allowed says which registered tools the stretch has (StretchHooks.Tools).
+	allowed func(name string) bool
 
 	changed bool
 	turn    int
@@ -48,7 +50,10 @@ func (s *AgentSession[A]) newHost(ctx context.Context, abort context.CancelCause
 	s.mu.Lock()
 	a := s.agent
 	s.mu.Unlock()
-	h := &stretchHost[A]{s: s, a: a, ctx: ctx, abort: abort, known: map[string]bool{}, prompt: sh.Prompt}
+	h := &stretchHost[A]{s: s, a: a, ctx: ctx, abort: abort, known: map[string]bool{}, prompt: sh.Prompt, allowed: sh.Tools}
+	if h.allowed == nil {
+		h.allowed = func(string) bool { return true }
+	}
 	h.r = extensions.NewRunner(s.o.Cwd, sessionView[A]{s}, s.o.Models)
 	h.r.BindCore(h.actions(), h.contextActions())
 	if sh.OnError != nil {
@@ -196,7 +201,7 @@ func (h *stretchHost[A]) tools() []agent.AgentTool {
 
 func (h *stretchHost[A]) allTools() []extensions.ToolInfo {
 	var out []extensions.ToolInfo
-	for _, t := range h.r.AllRegisteredTools() {
+	for _, t := range h.registered() {
 		d := t.Definition
 		out = append(out, extensions.ToolInfo{Name: d.Name, Description: d.Description, Parameters: d.Parameters, OutputSchema: d.OutputSchema,
 			PromptGuidelines: d.PromptGuidelines, Annotations: d.Annotations, SourceInfo: t.SourceInfo})
@@ -204,26 +209,48 @@ func (h *stretchHost[A]) allTools() []extensions.ToolInfo {
 	return out
 }
 
+// registered are the registered tools the stretch has, in the order of
+// their extensions.
+func (h *stretchHost[A]) registered() []extensions.RegisteredTool {
+	return slices.DeleteFunc(h.r.AllRegisteredTools(), func(t extensions.RegisteredTool) bool { return !h.allowed(t.Definition.Name) })
+}
+
 // refreshTools makes the tools registered since active, unless their
-// definitions say otherwise.
+// definitions say otherwise. The active tools keep the registry's order,
+// whenever an extension registered them.
 func (h *stretchHost[A]) refreshTools() {
-	for _, t := range h.r.AllRegisteredTools() {
+	added := false
+	for _, t := range h.registered() {
 		d := t.Definition
 		if h.known[d.Name] {
 			continue
 		}
 		h.known[d.Name] = true
 		if (d.DefaultActive == nil || *d.DefaultActive) && !slices.Contains(h.active, d.Name) {
-			h.active, h.changed = append(h.active, d.Name), true
+			h.active, added = append(h.active, d.Name), true
 		}
 	}
+	if added {
+		h.active, h.changed = h.inRegistryOrder(h.active), true
+	}
+}
+
+// inRegistryOrder are names, those the stretch has, in the registry's order.
+func (h *stretchHost[A]) inRegistryOrder(names []string) []string {
+	var out []string
+	for _, t := range h.registered() {
+		if slices.Contains(names, t.Definition.Name) {
+			out = append(out, t.Definition.Name)
+		}
+	}
+	return out
 }
 
 // setActiveTools takes effect at the next turn.
 func (h *stretchHost[A]) setActiveTools(names []string) {
 	var valid []string
 	for _, n := range names {
-		if _, ok := h.r.ToolDefinition(n); ok && !slices.Contains(valid, n) {
+		if _, ok := h.r.ToolDefinition(n); ok && h.allowed(n) && !slices.Contains(valid, n) {
 			valid = append(valid, n)
 		}
 	}

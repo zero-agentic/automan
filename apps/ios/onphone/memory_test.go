@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/standalone"
 )
 
@@ -69,7 +70,7 @@ func TestMemoryAppIDThroughCall(t *testing.T) {
 	if err := os.WriteFile(path, []byte(old), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	h := newHarness(t, func(o *Options) { o.DataDir = dir })
+	h := newHarness(t, func(o *Options) { o.Home = home.At(dir) })
 	h.dev.Show("calc")
 	h.api.turns = []func(string, *http.Request) map[string]any{
 		func(string, *http.Request) map[string]any {

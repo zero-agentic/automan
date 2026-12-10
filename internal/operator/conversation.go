@@ -52,8 +52,8 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	// A definition that cannot be read starts on its phone, and its stretch
 	// ends with why.
-	def, err := r.opt.Definitions.load(cfg.Agent)
-	phone := err != nil || def.has(extPhone)
+	def, defErr := r.opt.Definitions.load(cfg.Agent)
+	phone := defErr != nil || def.has(extPhone)
 	switch {
 	case phone && req.Device == "",
 		!phone && (req.Device != "" || req.Agent.Name != "" || req.Scheduled != nil || req.job != nil):
@@ -61,12 +61,17 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	case req.Mode != "" && !req.Mode.Valid():
 		return nil, ErrBadMode
 	}
+	id := newID()
+	folder, owned := r.workspace(id), true
+	if j := req.job; j != nil {
+		folder, owned = r.workspace(j.id), false
+	}
 	x, err := req.Extra.Check()
-	switch {
-	case err != nil:
+	if err == nil && defErr == nil {
+		x, err = r.checkFor(def, folder, x)
+	}
+	if err != nil {
 		return nil, err
-	case phone && x.forDesk(), !phone && (x.Screen || x.Shared != ""):
-		return nil, ErrExtra
 	}
 	req.Extra = x
 	// The task's skills are those as it starts, for its words and for its
@@ -87,11 +92,6 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	cfg = cfg.Normalize()
 	if cfg.Model == "" {
 		return nil, ErrNoModel
-	}
-	id := newID()
-	folder, owned := r.workspace(id), true
-	if j := req.job; j != nil {
-		folder, owned = r.workspace(j.id), false
 	}
 	if def.has(extFiles) && r.offers(extFiles) && folder == "" {
 		// The file tools work in a folder.
@@ -121,9 +121,15 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder}
 	ru.s = runtime.New(r.ctx, r.conversationOptions(folder, phone), rr, ru.hooks(), a)
-	if !phone {
+	if phone {
+		// What the task attached goes with its first message.
+		if ru.attached, err = r.messageContext(folder, x); err != nil {
+			drop()
+			return nil, err
+		}
+	} else {
 		// The person's words are their first message, as each Continue's are.
-		m, err := r.deskMessage(folder, task, nil, x)
+		m, err := r.personMessage(def, folder, task, nil, x)
 		if err == nil {
 			_, err = ru.s.Steer(m)
 		}
@@ -188,13 +194,10 @@ func (r *Runner) workspace(id string) string {
 }
 
 // conversationOptions are a conversation's runtime options: its folder as
-// the extensions' cwd, and, without a phone, its own message and summaries.
+// the extensions' cwd, and its message, on a phone or not.
 func (r *Runner) conversationOptions(folder string, phone bool) runtime.Options {
 	o := r.runtimeOptions()
-	o.Cwd = folder
-	if !phone {
-		o.Compose, o.Compaction = deskCompose, deskSummary
-	}
+	o.Cwd, o.Compose = folder, composeFor(phone)
 	return o
 }
 
@@ -416,17 +419,17 @@ func (r *Runner) queue(id, text string, quotes []string, x Extra, add func(*conv
 }
 
 // messageFor is a message of the person's to ru (nil when the Runner does
-// not hold it), with what goes with it: one without a phone keeps its files
-// in its folder and says what it is about.
+// not hold it), with what goes with it, as its definition takes it.
 func (r *Runner) messageFor(ru *run, text string, quotes []string, x Extra) (runtime.Message, error) {
-	switch {
-	case ru == nil:
+	if ru == nil {
 		_, err := x.Check()
 		return runtime.Message{}, err
-	case !ru.hasPhone():
-		return r.deskMessage(ru.folder, text, quotes, x)
 	}
-	return x.message(text, quotes)
+	def, err := ru.definition()
+	if err != nil {
+		return runtime.Message{}, err
+	}
+	return r.personMessage(def, ru.folder, text, quotes, x)
 }
 
 // ClearQueue takes the person's own queued messages back, for the message

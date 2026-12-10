@@ -22,7 +22,7 @@ enum AutomanCore {
         defer { lock.unlock() }
         var config = config
         config["self"] = Automan.app
-        config["data_dir"] = dataDir()
+        config["sandbox"] = sandbox()
         config["version"] = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
         let json = String(data: try! JSONSerialization.data(withJSONObject: config), encoding: .utf8)!
         let out = decode(Data(withC(json) { AutomanStart($0) }.utf8))
@@ -72,10 +72,10 @@ enum AutomanCore {
         return String(cString: r)
     }
 
-    /// History and rules, in this process's own container.
-    private static func dataDir() -> String {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-        let dir = base.appendingPathComponent("Automan", isDirectory: true)
+    /// Application Support in this process's own container, where the core
+    /// keeps its home (apps/ios/core).
+    private static func sandbox() -> String {
+        let dir = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir.path
     }

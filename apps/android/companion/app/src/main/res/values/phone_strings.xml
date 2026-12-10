@@ -300,6 +300,8 @@
     <string name="phone_update_check">Check for updates</string>
     <string name="phone_update_checking">Checking…</string>
     <string name="phone_update_current">Automan is up to date.</string>
+    <string name="phone_old_home_title">Automan\'s data moved</string>
+    <string name="phone_old_home_body">This version keeps Automan\'s data in a new place on this phone. Your earlier Activity, Memory, scheduled tasks and default mode were not carried over; set up the background screen and agents on this phone again if you use them. Your API keys are kept.</string>
     <string name="phone_update_available">Automan %1$s is available</string>
     <string name="phone_update_download">Download</string>
     <string name="phone_update_later">Later</string>

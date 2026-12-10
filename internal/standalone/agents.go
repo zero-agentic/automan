@@ -11,7 +11,6 @@ import (
 	"net/http"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -57,7 +56,7 @@ type RemoteState struct {
 // ErrNoAgents is an agents command to a core without them.
 var ErrNoAgents = errors.New("standalone: agents on this phone are not available here")
 
-// agentsConfig is agents.json (0600).
+// agentsConfig is agents-on-phone.json (0600).
 type agentsConfig struct {
 	On    bool   `json:"on"`
 	Token string `json:"token"`
@@ -66,7 +65,7 @@ type agentsConfig struct {
 // localAgents serves MCP over HTTP to agents on the phone.
 type localAgents struct {
 	c    *Core
-	path string // agents.json; "" keeps the setting in memory
+	path string // agents-on-phone.json; "" keeps the setting in memory
 	addr string
 
 	mu  sync.Mutex
@@ -77,22 +76,21 @@ type localAgents struct {
 	err string
 }
 
-func newLocalAgents(c *Core, dataDir, addr string) (*localAgents, error) {
+func newLocalAgents(c *Core, path, addr string) (*localAgents, error) {
 	if addr == "" {
 		addr = DefaultAgentsAddr
 	}
 	if !loopbackAddr(addr) {
 		return nil, fmt.Errorf("standalone: agents listen on the phone's loopback address only, not %s", addr)
 	}
-	a := &localAgents{c: c, addr: addr}
-	if dataDir != "" {
-		a.path = filepath.Join(dataDir, "agents.json")
-		b, err := os.ReadFile(a.path)
+	a := &localAgents{c: c, path: path, addr: addr}
+	if path != "" {
+		b, err := os.ReadFile(path)
 		switch {
 		case err == nil:
 			if err := json.Unmarshal(b, &a.cfg); err != nil {
 				// Off rather than no core at all.
-				c.log.Error("standalone: agents.json", "err", err)
+				c.log.Error("standalone: agents on this phone", "path", path, "err", err)
 				a.cfg = agentsConfig{}
 			}
 		case !errors.Is(err, fs.ErrNotExist):
@@ -174,7 +172,7 @@ func (a *localAgents) newToken() (string, error) {
 	return a.cfg.Token, nil
 }
 
-// save writes cfg to agents.json.
+// save writes cfg to its file.
 func (a *localAgents) save(cfg agentsConfig) error {
 	if a.path == "" {
 		return nil

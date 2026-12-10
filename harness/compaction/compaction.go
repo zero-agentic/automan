@@ -35,12 +35,12 @@ var DefaultSettings = Settings{Enabled: true, ReserveTokens: 16384, KeepRecentTo
 // Hooks are the application's part of a compaction. Each nil hook is the
 // default.
 type Hooks struct {
-	Prompts Prompts
 	// TurnStart says a message of the log starts a turn. A send starts one
 	// when one of its parts does. Nil is KindSaid and KindSummary.
 	TurnStart func(m agent.Message) bool
-	// Result is what the summary reads of a result. Nil is ResultText.
-	Result func(r ai.ToolResultMessage) string
+	// CustomInstructions are pi's custom instructions: the summary requests
+	// end with them as an additional focus.
+	CustomInstructions string
 	// Details makes the compaction's own data from the previous one's and
 	// the log messages being summarized, and the text appended to the
 	// model's summary. Nil keeps the previous data and appends nothing.
@@ -148,10 +148,17 @@ func ShouldCompact(tokens, window int64, s Settings) bool {
 // summarizes msgs whole: the system prompt, msgs as Compact serializes
 // them, and the longer of the instructions.
 func SummaryInputTokens(msgs []ai.Message, h Hooks) int64 {
-	pr := h.Prompts.or(DefaultPrompts)
-	chars := len(pr.System) + len(Serialize(msgs, h.Result)) + max(len(pr.Summary), len(pr.Update)+len("<previous-summary>\n\n</previous-summary>\n\n")) +
-		len("<conversation>\n\n</conversation>\n\n")
+	chars := len(systemPrompt) + len(Serialize(msgs)) + max(len(summaryPrompt), len(updatePrompt)+len("<previous-summary>\n\n</previous-summary>\n\n")) +
+		len(focus(h.CustomInstructions)) + len("<conversation>\n\n</conversation>\n\n")
 	return int64(chars+3) / 4
+}
+
+// focus is what the summary requests add of custom instructions.
+func focus(instructions string) string {
+	if instructions == "" {
+		return ""
+	}
+	return "\n\nAdditional focus: " + instructions
 }
 
 // Cut is where a compaction cuts the wire.
@@ -321,14 +328,13 @@ func idAt(ids []string, i int) string {
 // start is summarized apart and appended. On an error, the Compaction's
 // Usage is what the requests used.
 func Compact(ctx context.Context, p *Preparation, m ai.Model, stream StreamFunc, o ai.Options, h Hooks) (agent.Compaction, error) {
-	pr := h.Prompts.or(DefaultPrompts)
 	c := agent.Compaction{FirstKept: p.FirstKeptID, TokensBefore: p.TokensBefore, Model: m}
 	var prev string
 	if p.Previous != nil {
 		prev, c.Details = p.Previous.Summary, p.Previous.Details
 	}
 	ask := func(label, prompt string) (string, error) {
-		msg, err := complete(ctx, stream, m, ai.Context{SystemPrompt: pr.System, Messages: []ai.Message{ai.UserText(prompt)}}, o)
+		msg, err := complete(ctx, stream, m, ai.Context{SystemPrompt: systemPrompt, Messages: []ai.Message{ai.UserText(prompt)}}, o)
 		c.Usage = addUsage(c.Usage, msg.Usage)
 		if err := failure(msg, err); err != nil {
 			return "", fmt.Errorf("compaction: %s failed: %w", label, err)
@@ -336,11 +342,11 @@ func Compact(ctx context.Context, p *Preparation, m ai.Model, stream StreamFunc,
 		return msg.Text(), nil
 	}
 	history := func() (string, error) {
-		prompt := "<conversation>\n" + Serialize(p.History, h.Result) + "\n</conversation>\n\n"
+		prompt := "<conversation>\n" + Serialize(p.History) + "\n</conversation>\n\n"
 		if prev == "" {
-			return ask("summarization", prompt+pr.Summary)
+			return ask("summarization", prompt+summaryPrompt+focus(h.CustomInstructions))
 		}
-		return ask("summarization", prompt+"<previous-summary>\n"+prev+"\n</previous-summary>\n\n"+pr.Update)
+		return ask("summarization", prompt+"<previous-summary>\n"+prev+"\n</previous-summary>\n\n"+updatePrompt+focus(h.CustomInstructions))
 	}
 	var summary string
 	var err error
@@ -351,7 +357,7 @@ func Compact(ctx context.Context, p *Preparation, m ai.Model, stream StreamFunc,
 				return c, err
 			}
 		}
-		prefix, err := ask("turn prefix summarization", "# Conversation\n"+Serialize(p.TurnPrefix, h.Result)+"\n\n# Instructions\n"+pr.TurnPrefix)
+		prefix, err := ask("turn prefix summarization", "# Conversation\n"+Serialize(p.TurnPrefix)+"\n\n# Instructions\n"+turnPrefixPrompt+focus(h.CustomInstructions))
 		if err != nil {
 			return c, err
 		}

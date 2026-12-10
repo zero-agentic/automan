@@ -16,7 +16,6 @@ import (
 	"io"
 	"log/slog"
 	"net"
-	"path/filepath"
 	"sync"
 	"sync/atomic"
 
@@ -25,6 +24,7 @@ import (
 	"github.com/zero-agentic/automan/internal/driver/android/local"
 	"github.com/zero-agentic/automan/internal/driver/android/wadb"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/standalone"
 )
 
@@ -38,8 +38,9 @@ var (
 // start starts the core once per process: the local driver on the
 // service's companion socket, the gateway and agent, and the control
 // socket for Automan's screens. pkg is the app's package, the released app
-// or the development build.
-func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Writer) error {
+// or the development build. sandbox is the app's files folder, where the
+// home is (home.In) and where the core kept its data before it.
+func start(sandbox, pkg, companionSocket, coreSocket, version string, logw io.Writer) error {
 	mu.Lock()
 	defer mu.Unlock()
 	if running != nil {
@@ -59,14 +60,16 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 	// Background displays: the shell connection Wireless debugging gives
 	// the app, with its key in the app's private storage, only while the
 	// person has the feature on (docs/notes/android-wadb.md).
+	h := home.In(sandbox)
 	sh := &shell{}
-	sh.Manager = wadb.NewManager(filepath.Join(dataDir, "wadb"), "Automan", sh.notify)
+	sh.Manager = wadb.NewManager(h.WirelessDebugging(), "Automan", sh.notify)
 	provider := local.NewProvider(app)
 	provider.SetShell(sh.Manager)
 	c, err := standalone.New(standalone.Options{
-		Providers: []driver.Provider{provider},
-		Device:    local.ID,
-		DataDir:   dataDir,
+		Providers:  []driver.Provider{provider},
+		Device:     local.ID,
+		Home:       h,
+		OldDataDir: sandbox,
 		// Desktop Automan's default (Settings › Privacy).
 		KeepDays: 30,
 		Version:  version,
@@ -104,7 +107,7 @@ func start(dataDir, pkg, companionSocket, coreSocket, version string, logw io.Wr
 			log.Error("control socket stopped", "err", err)
 		}
 	}()
-	log.Info("core ready", "data", dataDir, "companion", companionSocket, "control", coreSocket)
+	log.Info("core ready", "home", h.Root(), "companion", companionSocket, "control", coreSocket)
 	return nil
 }
 

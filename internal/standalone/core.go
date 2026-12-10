@@ -18,7 +18,6 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -28,6 +27,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -43,20 +43,25 @@ type Options struct {
 	// Device is the device id tasks run on; empty is the first phone the
 	// providers list.
 	Device string
-	// DataDir holds the history database, the rules and the person's
-	// notes for the agent (memory.json); empty keeps history and notes in
-	// memory and uses the bundled rules.
-	DataDir string
+	// Home is Automan's home in the app's own folder (home.In), laid out
+	// as on a computer; the zero Home keeps everything in memory and uses
+	// the bundled rules.
+	Home home.Home
+	// OldDataDir is where the core kept its data before Home. Nothing
+	// reads it: while its history database is there, State.OldHome says
+	// the data was not carried over, until the person dismisses it.
+	OldDataDir string
 	// KeepDays is how many days the history keeps a task that ended
 	// (gateway.SetRetention); 0 keeps every task.
 	KeepDays int
 	// Version is the prototype's version, for the MCP client's name.
 	Version string
-	// Gateway tunes the gateway; Providers, DataDir, Policy and Logger
-	// are set from the fields above.
+	// Gateway tunes the gateway; Providers, its folders, Policy and
+	// Logger are set from the fields above.
 	Gateway gateway.Options
 	// Pilot tunes the agent; Server, Version, Key, Notify, Streamed,
-	// Blocked and, unless set, Memories are set by the Core.
+	// Blocked, Extensions (none: the core offers no capabilities) and,
+	// unless set, Memories are set by the Core.
 	Pilot operator.Options
 	// Claims is who drives the phone: the core claims it while a task
 	// runs, and starts none while Automan on a computer holds it. Nil claims
@@ -101,6 +106,7 @@ type Core struct {
 	// dismissed is the conversation the person put away (Dismiss): the
 	// core's own view, the phone's latest conversation stays the runner's.
 	dismissed string
+	oldHome   bool // State.OldHome
 	subs      map[chan struct{}]struct{}
 	streams   map[chan struct{}]struct{} // Streamed
 
@@ -132,18 +138,21 @@ func New(o Options) (*Core, error) {
 	if o.Log == nil {
 		o.Log = slog.Default()
 	}
-	var pol *policy.Engine
-	if o.DataDir != "" {
-		p, err := policy.Load(filepath.Join(o.DataDir, "rules.yaml"), filepath.Join(o.DataDir, "apps.yaml"))
+	h, kept := o.Home, o.Home.Root() != ""
+	pol := policy.Default()
+	gopt := o.Gateway
+	if kept {
+		if err := h.Ensure(); err != nil {
+			return nil, err
+		}
+		p, err := policy.Load(h.Rules(), h.Apps())
 		if err != nil {
 			return nil, err
 		}
 		pol = p
-	} else {
-		pol = policy.Default()
+		gopt.DataDir, gopt.RecordingsDir, gopt.PhoneFilesDir, gopt.TrafficDir = h.History(), h.Recordings(), h.PhoneFiles(), h.Root()
 	}
-	gopt := o.Gateway
-	gopt.Providers, gopt.DataDir, gopt.Policy, gopt.Logger = o.Providers, o.DataDir, pol, o.Log
+	gopt.Providers, gopt.Policy, gopt.Logger = o.Providers, pol, o.Log
 	g, err := gateway.New(gopt)
 	if err != nil {
 		return nil, err
@@ -154,6 +163,7 @@ func New(o Options) (*Core, error) {
 	ctx, cancel := context.WithCancel(context.Background())
 	c := &Core{opt: o, log: o.Log, G: g, MCP: mcp.New(g, o.Version), ctx: ctx, cancel: cancel,
 		subs: map[chan struct{}]struct{}{}, streams: map[chan struct{}]struct{}{}}
+	c.oldHome = kept && oldHomeLeft(h, o.OldDataDir)
 	c.loadRuns()
 	if err := c.openSchedules(); err != nil {
 		cancel()
@@ -161,7 +171,11 @@ func New(o Options) (*Core, error) {
 		return nil, err
 	}
 	if o.Agents {
-		a, err := newLocalAgents(c, o.DataDir, o.AgentsAddr)
+		path := ""
+		if kept {
+			path = h.AgentsOnPhone()
+		}
+		a, err := newLocalAgents(c, path, o.AgentsAddr)
 		if err != nil {
 			cancel()
 			c.sc.Close()
@@ -172,23 +186,24 @@ func New(o Options) (*Core, error) {
 	}
 	popt := o.Pilot
 	popt.Server, popt.Version, popt.Notify, popt.Streamed = c.MCP, o.Version, c.changed, c.streamed
+	popt.Extensions = nil
 	if popt.Models == nil {
 		popt.Models = providers.NewModels()
 	}
 	if popt.Usage == nil {
 		path := ""
-		if o.DataDir != "" {
-			path = filepath.Join(o.DataDir, "model-usage.json")
+		if kept {
+			path = h.ModelUsage()
 		}
 		popt.Usage = runtime.OpenUsageLog(path, popt.Models)
 	}
-	if popt.Learned == nil && o.DataDir != "" {
-		popt.Learned = ai.OpenLearned(filepath.Join(o.DataDir, "model-learned.json"))
+	if popt.Learned == nil && kept {
+		popt.Learned = ai.OpenLearned(h.ModelLearned())
 	}
 	if popt.Memories == nil {
 		path := ""
-		if o.DataDir != "" {
-			path = filepath.Join(o.DataDir, "memory.json")
+		if kept {
+			path = h.Memory()
 		}
 		mem, err := operator.OpenMemories(path)
 		if err != nil {
@@ -234,6 +249,9 @@ func (c *Core) Close() {
 	c.pilot.Close()
 	c.G.Close()
 }
+
+// kept reports whether the core keeps its data in a home.
+func (c *Core) kept() bool { return c.opt.Home.Root() != "" }
 
 // follow turns the gateway's events into state changes for subscribers,
 // and claims the phone for an agent on it (followRemote).

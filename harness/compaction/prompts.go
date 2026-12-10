@@ -1,36 +1,7 @@
 package compaction
 
-import "cmp"
-
-// Prompts are the texts of the summary requests. An empty field is the
-// default's.
-type Prompts struct {
-	// System is the system prompt of every summary request.
-	System string
-	// Summary asks for a first summary of the conversation.
-	Summary string
-	// Update asks to fold new messages into the previous summary.
-	Update string
-	// TurnPrefix asks for a summary of the start of a turn the cut splits.
-	TurnPrefix string
-}
-
-// DefaultPrompts are the prompts of a coding agent.
-var DefaultPrompts = Prompts{
-	System:     systemPrompt,
-	Summary:    summaryPrompt,
-	Update:     updatePrompt,
-	TurnPrefix: turnPrefixPrompt,
-}
-
-// or fills p's empty fields from d.
-func (p Prompts) or(d Prompts) Prompts {
-	p.System = cmp.Or(p.System, d.System)
-	p.Summary = cmp.Or(p.Summary, d.Summary)
-	p.Update = cmp.Or(p.Update, d.Update)
-	p.TurnPrefix = cmp.Or(p.TurnPrefix, d.TurnPrefix)
-	return p
-}
+// pi's texts of the summary requests (core/compaction/compaction.ts,
+// utils.ts).
 
 const systemPrompt = `You are a context summarization assistant. Your task is to read a conversation between a user and an AI assistant, then produce a structured summary following the exact format specified.
 

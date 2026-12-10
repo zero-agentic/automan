@@ -250,8 +250,8 @@ func (r *Runner) resolve(m ai.Model) ai.Model {
 
 // runtimeOptions are what the Runner's conversations share.
 func (r *Runner) runtimeOptions() runtime.Options {
-	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: r.resolve, Compose: compose, Usage: r.opt.Usage, Learned: r.opt.Learned,
-		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed, Compaction: phoneSummary}
+	return runtime.Options{Key: r.keyFor, Stream: r.stream, Resolve: r.resolve, Usage: r.opt.Usage, Learned: r.opt.Learned,
+		Dir: r.opt.TranscriptDir, Go: r.goTracked, Notify: r.notify, Streamed: r.opt.Streamed, Compaction: summaryHooks}
 }
 
 // Usage returns the usage rows from since on (Usage.Rows): nil when the

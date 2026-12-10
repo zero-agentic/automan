@@ -15,13 +15,14 @@ import (
 	"github.com/zero-agentic/automan/harness/tools"
 )
 
-// A desk's message carries what the person had selected or open as they
-// wrote it, its context: the phones selected on All phones, the group the
-// wall shows, the files they attached and the dataset open on the Datasets
-// page. It is kept in the message's details and composed into it as a
-// <context> of its own; in a task tool, selection means its phones.
+// A message of the person's carries what they attached, selected or had
+// open as they wrote it, its context: the files they attached, and with
+// tasks the phones selected on All phones, the group the wall shows and the
+// dataset open on the Datasets page. It is kept in the message's details
+// and composed into it as a <context> of its own; in a task tool,
+// selection means its phones.
 
-// deskContext is the context of a desk's message.
+// deskContext is the context of a message of the person's.
 type deskContext struct {
 	Phones  []named       `json:"phones,omitempty"`
 	Group   *named        `json:"group,omitempty"`
@@ -86,21 +87,64 @@ func (c *deskContext) text() string {
 	return "<context>\n" + strings.Join(lines, "\n") + "\n</context>\n"
 }
 
-// deskMessage is a message of the person's to a conversation without a
-// phone whose folder is folder: its words and pictures, its files copied
-// into the folder (none without one), and its context.
-func (r *Runner) deskMessage(folder, text string, quotes []string, x Extra) (runtime.Message, error) {
+// takesFiles reports whether a conversation of def takes the files and
+// pasted tables a message attaches: it has files or datasets, offered.
+func (r *Runner) takesFiles(def Definition) bool {
+	return def.has(extFiles) && r.offers(extFiles) || def.has(extDatasets) && r.offers(extDatasets)
+}
+
+// takesSelection reports whether a conversation of def takes the phones,
+// group and dataset a message is about: it has tasks, offered.
+func (r *Runner) takesSelection(def Definition) bool { return def.has(extTasks) && r.offers(extTasks) }
+
+// checkFor returns x cleaned up for a conversation of def whose folder is
+// folder: ErrExtra past its limits, or for what def does not take: the
+// screen and shared text without phone, files without a folder or the
+// files or datasets extension, and a selection without tasks.
+func (r *Runner) checkFor(def Definition, folder string, x Extra) (Extra, error) {
 	x, err := x.Check()
-	if err != nil || x.Screen || x.Shared != "" || folder == "" && len(x.Files)+len(x.Pasted) > 0 {
+	switch {
+	case err != nil:
+		return x, err
+	case !def.HasPhone() && (x.Screen || x.Shared != ""),
+		len(x.Files)+len(x.Pasted) > 0 && (folder == "" || !r.takesFiles(def)),
+		(len(x.Phones) > 0 || x.Group != "" || x.Dataset != "") && !r.takesSelection(def):
+		return x, ErrExtra
+	}
+	return x, nil
+}
+
+// personMessage is a later message of the person's to a conversation of def
+// whose folder is folder, or the first of one without a phone: its words,
+// the passages they quoted and its pictures, whether it asks about the
+// screen, its files copied into the folder, and its context. Nothing is
+// shared but with a phone's task (ErrExtra).
+func (r *Runner) personMessage(def Definition, folder, text string, quotes []string, x Extra) (runtime.Message, error) {
+	x, err := r.checkFor(def, folder, x)
+	if err != nil || x.Shared != "" {
 		return runtime.Message{}, ErrExtra
 	}
 	// Words or quotes first, so a message the runtime refuses leaves no files.
-	if strings.TrimSpace(text) == "" && !slices.ContainsFunc(quotes, func(q string) bool { return strings.TrimSpace(q) != "" }) {
+	if blank(text, quotes) {
 		return runtime.Message{}, ErrEmpty
 	}
+	c, err := r.messageContext(folder, x)
+	if err != nil {
+		return runtime.Message{}, err
+	}
+	m := runtime.Message{Text: text, Quotes: quotes, Images: x.images()}
+	if x.Screen || c != nil {
+		m.Details, _ = json.Marshal(said{Screen: x.Screen, Context: c})
+	}
+	return m, nil
+}
+
+// messageContext is what a message of x is about, its files copied into
+// folder's files/; nil when it is about nothing.
+func (r *Runner) messageContext(folder string, x Extra) (*deskContext, error) {
 	c := &deskContext{}
 	names := map[string]string{}
-	if r.opt.Phones != nil {
+	if r.opt.Phones != nil && len(x.Phones) > 0 {
 		for _, d := range r.opt.Phones.Devices() {
 			names[d.Info.ID] = d.Info.Name
 		}
@@ -129,28 +173,27 @@ func (r *Runner) deskMessage(folder, text string, quotes []string, x Extra) (run
 	dir := filepath.Join(folder, "files")
 	if len(x.Files)+len(x.Pasted) > 0 {
 		if err := os.MkdirAll(dir, 0o700); err != nil {
-			return runtime.Message{}, err
+			return nil, err
 		}
 	}
 	for _, src := range x.Files {
 		f, err := attach(dir, src)
 		if err != nil {
-			return runtime.Message{}, err
+			return nil, err
 		}
 		c.Files = append(c.Files, f)
 	}
 	for _, text := range x.Pasted {
 		f, err := keepPasted(dir, text)
 		if err != nil {
-			return runtime.Message{}, err
+			return nil, err
 		}
 		c.Files = append(c.Files, f)
 	}
-	m := runtime.Message{Text: text, Quotes: quotes, Images: x.images()}
-	if c.Phones != nil || c.Group != nil || c.Files != nil || c.Dataset != nil {
-		m.Details, _ = json.Marshal(said{Context: c})
+	if c.Phones == nil && c.Group == nil && c.Files == nil && c.Dataset == nil {
+		return nil, nil
 	}
-	return m, nil
+	return c, nil
 }
 
 // attach copies the file at src into dir under its name, with a number

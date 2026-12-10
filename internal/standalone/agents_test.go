@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"os"
-	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -79,7 +79,7 @@ func TestAgentsOnThePhone(t *testing.T) {
 	data := t.TempDir()
 	claims := newFakeClaims()
 	h := newHarness(t, func(o *Options) {
-		o.Agents, o.AgentsAddr, o.DataDir, o.Claims = true, "127.0.0.1:0", data, claims
+		o.Agents, o.AgentsAddr, o.Home, o.Claims = true, "127.0.0.1:0", home.At(data), claims
 	})
 	<-claims.watching
 	c := h.dial(t)
@@ -100,8 +100,8 @@ func TestAgentsOnThePhone(t *testing.T) {
 		t.Fatalf("token: %+v", r)
 	}
 	if runtime.GOOS != "windows" { // Go reports 0666 for any writable file there
-		if fi, err := os.Stat(filepath.Join(data, "agents.json")); err != nil || fi.Mode().Perm() != 0o600 {
-			t.Fatalf("agents.json: %v, %v", fi, err)
+		if fi, err := os.Stat(home.At(data).AgentsOnPhone()); err != nil || fi.Mode().Perm() != 0o600 {
+			t.Fatalf("agents-on-phone.json: %v, %v", fi, err)
 		}
 	}
 	if got := post(t, url, ""); got != http.StatusUnauthorized {
@@ -194,7 +194,7 @@ func TestAgentsOnThePhone(t *testing.T) {
 // On after a restart, with the same token.
 func TestAgentsKept(t *testing.T) {
 	data := t.TempDir()
-	tune := func(o *Options) { o.Agents, o.AgentsAddr, o.DataDir = true, "127.0.0.1:0", data }
+	tune := func(o *Options) { o.Agents, o.AgentsAddr, o.Home = true, "127.0.0.1:0", home.At(data) }
 	h := newHarness(t, tune)
 	c := h.dial(t)
 	c.do(map[string]any{"cmd": "agents", "op": "on"})
@@ -232,10 +232,10 @@ func TestAgentsWhileAComputerHoldsThePhone(t *testing.T) {
 // A choice that could not be saved changes nothing.
 func TestAgentsNotSaved(t *testing.T) {
 	data := t.TempDir()
-	if err := os.Mkdir(filepath.Join(data, "agents.json.tmp"), 0o700); err != nil {
+	if err := os.Mkdir(home.At(data).AgentsOnPhone()+".tmp", 0o700); err != nil {
 		t.Fatal(err)
 	}
-	h := newHarness(t, func(o *Options) { o.Agents, o.AgentsAddr, o.DataDir = true, "127.0.0.1:0", data })
+	h := newHarness(t, func(o *Options) { o.Agents, o.AgentsAddr, o.Home = true, "127.0.0.1:0", home.At(data) })
 	c := h.dial(t)
 	if r := c.do(map[string]any{"cmd": "agents", "op": "on"}); r.OK {
 		t.Fatal("on without saving")

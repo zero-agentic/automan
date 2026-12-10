@@ -29,6 +29,9 @@ struct CoreState: Decodable, Equatable {
     var agent: AgentState?
     var task: TaskState?
     var needs: [Need]
+    /// The core's data moved and the old data was not carried over, until
+    /// the person dismisses the notice (old_home_told).
+    var old_home: Bool?
 }
 
 /// Automan on a computer while it holds the phone: no task starts meanwhile

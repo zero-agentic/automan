@@ -13,6 +13,7 @@ import (
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -32,6 +33,12 @@ var waits = map[string]bool{"phone_handoff": true, "phone_request_approval": tru
 // steps: remember, skill and finish.
 func freeTool(name string) bool {
 	return name == rememberName || name == skillName || name == finishName
+}
+
+// toolNames are the tools the extensions register: the phone's (the MCP
+// server's), Automan's own, pi's file tools, the datasets' and the tasks'.
+func toolNames() []string {
+	return slices.Concat(mcp.ToolNames(), []string{rememberName, skillName, finishName}, tools.ToolNames, datasetToolNames, tasksToolNames)
 }
 
 // phoneTool reports whether a tool is the phone's: one of the MCP server's.
@@ -188,6 +195,12 @@ type phoneResult struct {
 	// kept is what Automan's own session says of the result for the
 	// transcript (mcp.KeptMeta); nil when it said nothing.
 	kept *mcp.KeptMeta
+}
+
+// MarshalJSON is what the conversation keeps of the result's details: that
+// the person approved the call.
+func (p phoneResult) MarshalJSON() ([]byte, error) {
+	return json.Marshal(approvalMark{Approved: p.kept != nil && p.kept.Approved})
 }
 
 // message is what a result says after its status line.

@@ -53,6 +53,7 @@ class TaskActivity : Activity() {
     private var checkingUpdate = false
     private var update: UpdateCheck.Update? = null
 
+    private lateinit var oldHomeCard: View
     private lateinit var updateCard: View
     private lateinit var updateTitle: TextView
     private lateinit var updateNotes: TextView
@@ -120,6 +121,7 @@ class TaskActivity : Activity() {
         header.addView(look.iconButton(R.drawable.ic_settings, getString(R.string.phone_settings)) { openSettings() })
         col.addView(header, look.matchWrap())
         col.addView(noCoreCard(), look.below(12))
+        col.addView(oldHomeCard(), look.below(12))
         col.addView(updateCard(), look.below(12))
         col.addView(setupCard(), look.below(12))
         col.addView(coreCard(), look.below(12))
@@ -230,7 +232,7 @@ class TaskActivity : Activity() {
             // A phone the core does not run on: Automan works there with a
             // computer, and this screen says only that.
             for (v in listOf(
-                updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, endCard.view,
+                oldHomeCard, updateCard, coreCard, setupCard, batteryCard, computerCard, runCard, endCard.view,
                 stepsHeading, steps.group, historyHeading, historyGroup,
             )) v.shown(false)
             composer.show(Composer.State())
@@ -252,6 +254,9 @@ class TaskActivity : Activity() {
         val running = agent?.optBoolean("running") == true
         val need = if (running) st?.optJSONArray("needs")?.optJSONObject(0) else null
         val setUp = hasKey && settings.model().isNotEmpty()
+
+        // Once after the core's data moved: the old data was not carried over.
+        oldHomeCard.shown(st?.optBoolean("old_home") == true)
 
         val u = update
         updateCard.shown(u != null)
@@ -897,6 +902,18 @@ class TaskActivity : Activity() {
     }
 
     // The cards.
+
+    private fun oldHomeCard(): View {
+        val c = look.card(look.accentTint)
+        c.addView(look.text(getString(R.string.phone_old_home_title), Look.BODY, look.ink, 600))
+        c.addView(look.text(getString(R.string.phone_old_home_body), Look.SMALL, look.ink2).apply { setPadding(0, look.dp(4), 0, 0) })
+        c.addView(
+            look.buttons(look.button(getString(R.string.phone_dismiss), Look.Kind.PLAIN) { CoreClient.send(CoreClient.cmd("old_home_told")) }),
+            look.matchWrap(),
+        )
+        oldHomeCard = c
+        return c
+    }
 
     private fun updateCard(): View {
         updateTitle = look.text("", Look.BODY, look.ink, 600)

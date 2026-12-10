@@ -11,9 +11,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -231,6 +233,21 @@ func TestDeskPermissions(t *testing.T) {
 		if len(h.g.Needs()) != 0 {
 			t.Errorf("asked twice: %+v", h.g.Needs())
 		}
+		// The write the person approved has the mark in its result's
+		// details, kept in the file; the one in its folder has none.
+		es, err := session.LoadEntries(onlyTranscript(t, h.r.opt.TranscriptDir).Path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		marked := map[string]bool{}
+		for _, e := range es {
+			if e.Kind == agent.KindToolResult {
+				marked[e.CallID] = approvedResult(e.Details)
+			}
+		}
+		if !marked["w1"] || marked["w2"] {
+			t.Errorf("approval marks: %v", marked)
+		}
 	})
 
 	t.Run("full access does not ask", func(t *testing.T) {
@@ -307,8 +324,9 @@ func TestDeskProtectedPaths(t *testing.T) {
 }
 
 // The files the person attaches and the text they paste go into the desk's
-// folder, and its message says what they are and what was selected; a
-// phone's conversation takes none of it.
+// folder, and its message says what they are and what was selected. A
+// phone's conversation takes files only when its definition has files,
+// into its first message, and never a selection.
 func TestDeskContext(t *testing.T) {
 	h := deskHarness(t)
 	h.r.opt.Phones = h.g
@@ -342,7 +360,27 @@ func TestDeskContext(t *testing.T) {
 	}
 
 	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}}); !errors.Is(err, ErrExtra) {
-		t.Errorf("a phone's conversation with a file: %v", err)
+		t.Errorf("the operator with a file: %v", err)
+	}
+	defs := t.TempDir()
+	writeFile(t, defs, "filer.md", defText("name: filer\ndescription: d\nextensions: [phone, finish, files]\n", "Do the task."))
+	h.r.opt.Definitions = OpenDefinitions(defs)
+	filer := Config{Provider: providers.Anthropic, Agent: "filer"}
+	if _, err := h.r.Start(filer, Request{Device: "pixel", Task: "Look", Extra: Extra{Phones: []string{"pixel"}}}); !errors.Is(err, ErrExtra) {
+		t.Errorf("a phone's conversation with a selection: %v", err)
+	}
+	h.api.turns = []turn{finishes("Looked.")}
+	phoneID, err := h.r.Start(filer, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.ended(t, phoneID)
+	reqs := h.api.requests()
+	if last := reqs[len(reqs)-1]; !strings.Contains(last.raw, `Files attached: files/leads.csv (20B, table)`) {
+		t.Errorf("the phone's first message: %s", last.raw)
+	}
+	if _, err := os.Stat(filepath.Join(h.r.workspace(phoneID), "files", "leads.csv")); err != nil {
+		t.Error(err)
 	}
 	if err := h.r.Continue(id, "", nil, Extra{Files: []string{src}}); !errors.Is(err, ErrEmpty) {
 		t.Errorf("no words: %v", err)
