@@ -449,9 +449,10 @@ func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
 	}
 	st.grid.CellMenu = func(m *mg.Menu, row, col int) { a.rowMenu(c, m, row) }
 	st.cell.built = false
-	// As tall as its rows, or as the page has room for.
+	// The card fills the page; the table in it is as tall as its rows, or
+	// as the card has room for.
 	head := c.Theme().Space(8) + 1
-	card := mg.Column(c.Key("grid")).Shrink(1).MinHeight(0).Radius(rCard).Border(1, p.line).Background(p.bg).Clip()
+	card := mg.Column(c.Key("grid")).Grow(1).Shrink(1).MinHeight(0).Radius(rCard).Border(1, p.line).Background(p.bg).Clip()
 	card.Children(func() {
 		table := mg.Table(c, &st.grid, cols, len(t.Cells), func(row, col int) {
 			switch {

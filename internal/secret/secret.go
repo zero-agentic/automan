@@ -30,14 +30,23 @@ type Store interface {
 }
 
 // file is a JSON object in a file, read again for each call. Writes go
-// whole, one at a time.
+// whole, one at a time, and reads wait for them.
 type file struct {
 	path string
 	mu   sync.Mutex
 }
 
-// read returns the file's entries; none when it is not there.
+// read returns the file's entries; none when it is not there. It waits for
+// a write in progress: on Windows a reader holding the file open makes the
+// write's rename fail.
 func (f *file) read() (map[string]json.RawMessage, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.readLocked()
+}
+
+// readLocked is read for callers that hold f.mu.
+func (f *file) readLocked() (map[string]json.RawMessage, error) {
 	b, err := os.ReadFile(f.path)
 	if errors.Is(err, os.ErrNotExist) {
 		return map[string]json.RawMessage{}, nil
@@ -61,7 +70,7 @@ func (f *file) read() (map[string]json.RawMessage, error) {
 func (f *file) change(fn func(m map[string]json.RawMessage) (bool, error)) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	m, err := f.read()
+	m, err := f.readLocked()
 	if err != nil {
 		return err
 	}

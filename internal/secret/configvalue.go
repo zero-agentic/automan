@@ -3,16 +3,15 @@ package secret
 import (
 	"context"
 	"os"
-	"os/exec"
 	"regexp"
-	"runtime"
 	"strings"
 	"sync"
 	"time"
 )
 
 // A config value, as pi resolves one (resolve-config-value.ts): "!command"
-// runs the command in the shell and takes its output, once per process;
+// runs the command in the shell and takes its output, once per process
+// once it succeeds;
 // anything else is a template where $VAR and ${VAR} are environment
 // variables, from env first, "$$" is "$" and "$!" is "!".
 
@@ -123,41 +122,74 @@ func unresolved(config string, env map[string]string) string {
 	return "not set: " + strings.Join(missing, ", ")
 }
 
-// commands holds what each command printed, for the process's life.
+// commandTimeout bounds a command's run; commandWaitDelay is how long its
+// output may stay open after it ended or was killed.
+const (
+	commandTimeout   = 10 * time.Second
+	commandWaitDelay = time.Second
+)
+
+// commands holds what each command printed, for the process's life, and the
+// runs in progress. Only successes are kept: a command that failed, such as
+// a password manager's before it is unlocked, runs again at its next use.
 var commands struct {
 	sync.Mutex
-	out map[string]commandResult
+	out     map[string]string
+	running map[string]*commandRun
 }
 
-type commandResult struct {
+// commandRun is one run of a command; value and ok are set once done is
+// closed.
+type commandRun struct {
+	done  chan struct{}
 	value string
 	ok    bool
 }
 
+// runCommand runs a "!command" once for all who ask while it runs.
 func runCommand(ctx context.Context, config string) (string, bool) {
 	commands.Lock()
-	defer commands.Unlock()
-	if r, ok := commands.out[config]; ok {
-		return r.value, r.ok
+	if v, ok := commands.out[config]; ok {
+		commands.Unlock()
+		return v, true
 	}
-	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-	defer cancel()
-	var cmd *exec.Cmd
-	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd.exe", "/d", "/s", "/c", config[1:])
-	} else {
-		cmd = exec.CommandContext(ctx, "/bin/sh", "-c", config[1:])
-	}
-	out, err := cmd.Output()
-	v := strings.TrimSpace(string(out))
-	r := commandResult{value: v, ok: err == nil && v != ""}
-	if ctx.Err() == nil || err == nil {
-		if commands.out == nil {
-			commands.out = map[string]commandResult{}
+	run, waiting := commands.running[config]
+	if !waiting {
+		run = &commandRun{done: make(chan struct{})}
+		if commands.running == nil {
+			commands.running = map[string]*commandRun{}
 		}
-		commands.out[config] = r
+		commands.running[config] = run
 	}
-	return r.value, r.ok
+	commands.Unlock()
+	if waiting {
+		select {
+		case <-run.done:
+			return run.value, run.ok
+		case <-ctx.Done():
+			return "", false
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(ctx, commandTimeout)
+	out, err := runShell(ctx, config[1:])
+	cancel()
+	run.value = strings.TrimSpace(string(out))
+	run.ok = err == nil && run.value != ""
+	commands.Lock()
+	// Unless forgetCommand dropped the run meanwhile.
+	if commands.running[config] == run {
+		delete(commands.running, config)
+		if run.ok {
+			if commands.out == nil {
+				commands.out = map[string]string{}
+			}
+			commands.out[config] = run.value
+		}
+	}
+	commands.Unlock()
+	close(run.done)
+	return run.value, run.ok
 }
 
 // forgetCommand runs a command key again at its next use, as after it is
@@ -166,4 +198,5 @@ func forgetCommand(config string) {
 	commands.Lock()
 	defer commands.Unlock()
 	delete(commands.out, config)
+	delete(commands.running, config)
 }

@@ -4,9 +4,11 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -215,5 +217,78 @@ func TestSameApp(t *testing.T) {
 		if got := sameApp(wise, c.b); got != c.want {
 			t.Errorf("sameApp(%v, %v) = %v", wise, c.b, got)
 		}
+	}
+}
+
+// unnamedDev is a demo phone whose reads can name no app, as an iPhone's
+// do once the driver forgets the app in front, and that keeps the options
+// of its latest read.
+type unnamedDev struct {
+	*demo.Device
+	mu      sync.Mutex
+	unnamed bool
+	opt     driver.ObserveOptions
+}
+
+func (d *unnamedDev) Observe(ctx context.Context, opt driver.ObserveOptions) (*screen.Screen, error) {
+	s, err := d.Device.Observe(ctx, opt)
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.opt = opt
+	if err == nil && d.unnamed {
+		s.App = screen.App{}
+	}
+	return s, err
+}
+
+func (d *unnamedDev) setUnnamed(on bool) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.unnamed = on
+}
+
+func (d *unnamedDev) mayCapture(s *screen.Screen) bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.opt.MayCapture(s)
+}
+
+// A blocked app stays hidden while reads cannot name it, until a read
+// names an app again: no picture, no screen for the agent, no input but
+// home or a launch.
+func TestBlockedAppStaysHiddenWhileUnnamed(t *testing.T) {
+	ctx := context.Background()
+	base := demo.NewDevice("pixel", "Pixel 9", driver.Android)
+	dev := &unnamedDev{Device: base}
+	g := newDevGateway(t, base, dev)
+	s, _ := connect(t, g, "Bookkeeping")
+	unknown := &screen.Screen{Width: 1080, Height: 2400}
+
+	base.Show("wallet")
+	if res := s.Observe(ctx, ObserveRequest{}); res.Rule == "" {
+		t.Fatalf("the wallet is not hidden: %s", res.Screen.Render())
+	}
+	dev.setUnnamed(true)
+	res := s.Observe(ctx, ObserveRequest{OCR: true})
+	if res.Rule == "" || strings.Contains(res.Screen.Render(), "4242") {
+		t.Fatalf("the unnamed wallet shows: %s", res.Screen.Render())
+	}
+	if dev.mayCapture(unknown) {
+		t.Fatal("the unnamed wallet may be captured")
+	}
+	sent := len(base.Inputs())
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "tap", Point: &screen.Point{X: 540, Y: 1200}}), StatusBlocked)
+	if len(base.Inputs()) != sent {
+		t.Fatal("a tap went into the unnamed wallet")
+	}
+
+	dev.setUnnamed(false)
+	mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "key", Key: "home"}), StatusSettled)
+	dev.setUnnamed(true)
+	if res := s.Observe(ctx, ObserveRequest{}); res.Rule != "" {
+		t.Fatalf("hidden after the launcher was named: %s", res.Message)
+	}
+	if !dev.mayCapture(unknown) {
+		t.Fatal("an unnamed screen after the launcher may not be captured")
 	}
 }

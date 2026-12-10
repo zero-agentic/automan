@@ -3,12 +3,36 @@ package operator
 import (
 	"errors"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/runtime"
 )
+
+// Delete removes no folder but that of a conversation it deletes: an empty
+// id, or one of no conversation, such as a batch task's, takes nothing.
+func TestDeleteKeepsOtherFolders(t *testing.T) {
+	data := t.TempDir()
+	work := filepath.Join(data, "workspaces")
+	h := newHarnessWith(t, func(o *Options) { o.TranscriptDir, o.WorkspacesDir = filepath.Join(data, "transcripts"), work })
+	kept := filepath.Join(work, "j0123", "out")
+	if err := os.MkdirAll(kept, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"", "j0123", ".."} {
+		if err := h.r.Delete(id); err != nil {
+			t.Errorf("Delete(%q): %v", id, err)
+		}
+	}
+	if err := h.r.removeConversation("", ""); err == nil {
+		t.Error("removed a conversation without an id")
+	}
+	if _, err := os.Stat(kept); err != nil {
+		t.Errorf("a folder went: %v", err)
+	}
+}
 
 // Delete takes an ended conversation away with its transcript, refuses one
 // that runs, and a conversation being opened is not held after it.

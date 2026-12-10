@@ -76,8 +76,8 @@ func (a *answers) Confirm(title, message string, _ extensions.DialogOptions) (bo
 
 // The mode decides, by the tools' annotations: read-only tools pass,
 // writes ask in Rules and Auto with their diff, pass in Full access, and
-// are refused in Read only; a write into the conversation's folder never
-// asks; nobody to ask blocks; the phone's tools pass.
+// are refused in Read only; a write or an export into the conversation's
+// folder never asks; nobody to ask blocks; the phone's tools pass.
 func TestPermissionGate(t *testing.T) {
 	dir := t.TempDir()
 	own := filepath.Join(dir, "own")
@@ -99,6 +99,7 @@ func TestPermissionGate(t *testing.T) {
 			api.RegisterTool(d)
 		}
 		api.RegisterTool(extensions.ToolDefinition{Name: "nohints", Parameters: map[string]any{"type": "object"}})
+		api.RegisterTool(extensions.ToolDefinition{Name: datasetExportName, Annotations: destructiveHints(), Parameters: map[string]any{"type": "object"}})
 	})
 	r.Load(extPhone, func(api *extensions.API) {
 		api.RegisterTool(extensions.ToolDefinition{Name: "phone_tap", Parameters: map[string]any{"type": "object"}})
@@ -138,6 +139,9 @@ func TestPermissionGate(t *testing.T) {
 		}
 	}
 	mode, ui.asked = policy.ModeRules, nil
+	if res := call(datasetExportName, map[string]any{"dataset": "rows", "path": filepath.Join(own, "rows.csv")}); res != nil || len(ui.asked) != 0 {
+		t.Errorf("an export into the conversation's folder: %+v, asked %q", res, ui.asked)
+	}
 	call("edit", edit)
 	call("write", write)
 	if len(ui.asked) != 2 || ui.asked[0] != "Edit a.txt?\n"+filepath.Join(dir, "a.txt")+"\n\n--- a.txt\n+++ a.txt\n@@ -1,2 +1,2 @@\n one\n-two\n+three\n" ||

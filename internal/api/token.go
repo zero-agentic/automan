@@ -11,6 +11,8 @@ import (
 	"runtime"
 	"strings"
 	"time"
+
+	"github.com/zero-agentic/automan/internal/home"
 )
 
 // EnsureToken returns the agent token, creating it (mode 0600) when missing.
@@ -44,19 +46,11 @@ func EnsureToken(path string) (string, error) {
 // the old one's place in one step, so a reader gets the old token or the
 // new one, never a part of either.
 func NewToken(path string) (string, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return "", err
-	}
 	tok, err := newToken()
 	if err != nil {
 		return "", err
 	}
-	tmp, err := writeTokenTemp(path, tok)
-	if err != nil {
-		return "", err
-	}
-	if err := os.Rename(tmp, path); err != nil {
-		os.Remove(tmp)
+	if err := home.WriteFile(path, []byte(tok+"\n"), 0o600); err != nil {
 		return "", err
 	}
 	return tok, nil

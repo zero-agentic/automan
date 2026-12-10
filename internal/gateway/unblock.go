@@ -53,6 +53,30 @@ func (g *Gateway) allows(l *lease, app screen.App) bool {
 	return allowsLocked(l, app)
 }
 
+// frontLocked is the app whose rules apply to a read showing app: app, or
+// when the read names none, the app the last read that named one named. A
+// blocked app stays hidden and refused while reads cannot name it (the iOS
+// driver forgets the app in front after 30 s, an Android overlay names no
+// package) until a read names an app again. Callers hold g.mu.
+func frontLocked(d *device, app screen.App) screen.App {
+	if app.ID == "" && app.Name == "" {
+		return d.named
+	}
+	return app
+}
+
+// hiddenBy returns the rule that hides a screen showing app from the
+// lease's task: one that blocks frontLocked's app, unless the person
+// allowed that app for the task.
+func (g *Gateway) hiddenBy(l *lease, app screen.App) (string, bool) {
+	g.mu.Lock()
+	app = frontLocked(l.dev, app)
+	allowed := allowsLocked(l, app)
+	g.mu.Unlock()
+	rule, blocked := g.policy.Blocked(app)
+	return rule, blocked && !allowed
+}
+
 // unblockAsk turns the refusal of a launch of a blocked app into a
 // question for the person, when they may allow the app for the task and
 // have not refused it in this task. It marks p so the approval knows.

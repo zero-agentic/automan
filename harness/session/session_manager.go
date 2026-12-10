@@ -277,15 +277,17 @@ func (t *Transcript) Append(e Entry) error {
 		return err
 	}
 	t.size += int64(n)
-	t.ended = e.Type == TypeEnd
+	if !aside(e.Type) {
+		t.ended = e.Type == TypeEnd
+	}
 	for _, gone := range t.waiting.entry(e) {
 		os.Remove(filepath.Join(picturesDir(t.path), gone.File))
 	}
 	return nil
 }
 
-// Ended reports whether the last entry is a TypeEnd (Info.Ended), counting
-// what was appended since Open.
+// Ended reports whether the last entry but a change aside is a TypeEnd
+// (Info.Ended), counting what was appended since Open.
 func (t *Transcript) Ended() bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()

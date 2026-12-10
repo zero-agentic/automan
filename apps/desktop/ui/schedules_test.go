@@ -87,6 +87,24 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 	return ta, sp, tt, ta.devices[0].Info.ID
 }
 
+// A schedule keeps its words: words longer than a message's pasted text
+// stay in the box, which says they are too long for a schedule, rather
+// than going into an attachment that a schedule cannot take.
+func TestScheduleKeepsLongWords(t *testing.T) {
+	ta, _, tt, id := newSchedApp(t)
+	dr := ta.draftOf(newDraft(id))
+	long := strings.Repeat("x", operator.MaxPastedChars+1)
+	dr.text = long
+	dr.sched = &schedule.Schedule{Repeat: schedule.Daily, Times: []string{"08:00"}}
+	frameUntil(t, ta, tt, locales.ComposerSchedule())
+	if err := tt.Click(locales.ComposerSchedule()); err != nil {
+		t.Fatal(err)
+	}
+	if dr.text != long || len(dr.pasted) != 0 || dr.err != locales.SchedErrLong() {
+		t.Fatalf("words %d, pasted %d, err %q", len(dr.text), len(dr.pasted), dr.err)
+	}
+}
+
 // The box's clock sets when its task runs, in the dialog without the
 // task's field; the send button, now Schedule, saves the task as a
 // schedule, which shows under the phone's Schedules with its next time. A

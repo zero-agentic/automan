@@ -27,8 +27,8 @@ type Info struct {
 	Summary string
 	Met     *bool
 	// Last is the time of the last entry (the header's when there is none).
-	// A TypeModel or TypeThinking entry is passed over here and for Ended:
-	// changing the model or its thinking neither ends nor continues a
+	// A change aside (of the model, its thinking or the app's state) is
+	// passed over here and for Ended: it neither ends nor continues a
 	// conversation.
 	Last time.Time
 	// Model is the model the conversation goes on with: the last TypeModel
@@ -186,6 +186,9 @@ func (s *infoScan) line(b []byte) error {
 			return fmt.Errorf("line %d: %w", s.n, err)
 		}
 		s.info.Thinking = e.Thinking
+		return nil
+	}
+	if aside(typ) {
 		return nil
 	}
 	s.last = b

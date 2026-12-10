@@ -36,6 +36,11 @@ const (
 	TypeApp = "app"
 )
 
+// aside reports whether an entry of type typ is a change beside the
+// conversation: of its model, its thinking or the app's state. Such a change
+// neither ends nor continues it.
+func aside(typ string) bool { return typ == TypeModel || typ == TypeThinking || typ == TypeApp }
+
 // Picture is a picture the person shared, kept as a file next to the
 // transcript (<id>.pictures/<File>). It is the only form of a picture in an
 // entry: the bytes are never part of a line.

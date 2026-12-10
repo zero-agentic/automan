@@ -30,27 +30,30 @@ func TestCaptureGate(t *testing.T) {
 		may     func(*screen.Screen) bool
 		early   []*screen.Screen // what the read may name; nil: not asked early
 		last    *screen.Screen
+		lockErr bool // the lock state did not come
 		started bool
 		how     string
 		use     bool
 	}{
-		{"no MayCapture: at once", nil, nil, bankScreen, true, "at once", true},
-		{"allowed app: after the app", mayCapture, []*screen.Screen{settingsScreen}, settingsScreen, true, "after the app", true},
-		{"blocked app: never", mayCapture, []*screen.Screen{bankScreen}, bankScreen, false, "", false},
-		{"locked phone: never", mayCapture, []*screen.Screen{{App: settingsScreen.App, Locked: true}}, &screen.Screen{App: settingsScreen.App, Locked: true}, false, "", false},
-		{"home screen over Settings: after the app", mayCapture, []*screen.Screen{homeScreen, settingsScreen}, homeScreen, true, "after the app", true},
+		{"no MayCapture: at once", nil, nil, bankScreen, false, true, "at once", true},
+		{"allowed app: after the app", mayCapture, []*screen.Screen{settingsScreen}, settingsScreen, false, true, "after the app", true},
+		{"blocked app: never", mayCapture, []*screen.Screen{bankScreen}, bankScreen, false, false, "", false},
+		{"locked phone: never", mayCapture, []*screen.Screen{{App: settingsScreen.App, Locked: true}}, &screen.Screen{App: settingsScreen.App, Locked: true}, false, false, "", false},
+		{"home screen over Settings: after the app", mayCapture, []*screen.Screen{homeScreen, settingsScreen}, homeScreen, false, true, "after the app", true},
 		// SpringBoard with the bank beneath: Face ID's prompt over it, or
 		// the home screen just after the bank. The read tells.
-		{"Face ID over the bank: never", mayCapture, []*screen.Screen{homeScreen, bankScreen}, bankScreen, false, "", false},
-		{"home screen after the bank: after the read", mayCapture, []*screen.Screen{homeScreen, bankScreen}, homeScreen, true, "after the read", true},
-		{"a process Automan cannot name: after the read", mayCapture, nil, settingsScreen, true, "after the read", true},
-		{"unnamed app: after the read", mayCapture, nil, &screen.Screen{}, true, "after the read", true},
-		{"unnamed app, locked: never", mayCapture, nil, &screen.Screen{Locked: true}, false, "", false},
+		{"Face ID over the bank: never", mayCapture, []*screen.Screen{homeScreen, bankScreen}, bankScreen, false, false, "", false},
+		{"home screen after the bank: after the read", mayCapture, []*screen.Screen{homeScreen, bankScreen}, homeScreen, false, true, "after the read", true},
+		{"a process Automan cannot name: after the read", mayCapture, nil, settingsScreen, false, true, "after the read", true},
+		{"unnamed app: after the read", mayCapture, nil, &screen.Screen{}, false, true, "after the read", true},
+		{"unnamed app, locked: never", mayCapture, nil, &screen.Screen{Locked: true}, false, false, "", false},
+		{"unnamed app, lock state unknown: never", mayCapture, nil, &screen.Screen{}, true, false, "", false},
+		{"named app, lock state unknown: after the read", mayCapture, nil, settingsScreen, true, true, "after the read", true},
 		// The bank came in front while the read went on: the picture was
 		// taken, but its text is not used.
-		{"app changed to the bank", mayCapture, []*screen.Screen{settingsScreen}, bankScreen, true, "after the app", false},
+		{"app changed to the bank", mayCapture, []*screen.Screen{settingsScreen}, bankScreen, false, true, "after the app", false},
 		// The bank left: the read takes its picture at the end.
-		{"app changed from the bank", mayCapture, []*screen.Screen{bankScreen}, settingsScreen, true, "after the read", true},
+		{"app changed from the bank", mayCapture, []*screen.Screen{bankScreen}, settingsScreen, false, true, "after the read", true},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			shots := 0
@@ -58,7 +61,7 @@ func TestCaptureGate(t *testing.T) {
 			if c.early != nil {
 				g.early(c.early)
 			}
-			use := g.late(c.last)
+			use := g.late(c.last, !c.lockErr)
 			how, _ := g.stats()
 			if (shots == 1) != c.started || shots > 1 || how != c.how || use != c.use {
 				t.Fatalf("pictures %d, %q, use %v; want started %v, %q, use %v", shots, how, use, c.started, c.how, c.use)

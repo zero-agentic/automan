@@ -4,25 +4,26 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
-- Send task's Planner is gone. To split work over phones, ask Automan in All phones: it starts tasks and proposes batch tasks.
-- An agent definition no longer has a kind: one that names the phone extension works on a phone, and one without it works in All phones' box, which offers it beside Automan's own. A definition file with `kind:` is refused.
-- Every conversation and batch task has a folder of its own, deleted with it.
-- Automan keeps everything in one folder, `~/.automan`, on macOS, Windows and Linux.
-- Your old data stays where it was and is not moved: add your phones, their PINs and your model keys again, and restart the agents that use Automan. A notice in the sidebar says where the old data is.
-- PINs and model keys are files in `~/.automan`. Unlocking asks for no Touch ID, Windows Hello or password. Programs and agents on this computer can read these files.
-- Model keys are kept in `auth.json` in pi's format; a key may be `!command` (its output) or hold `$VAR`.
-- `--fake` keeps a home of its own, `~/.automan/fake`.
-- Automan on the phone (Android and iPhone) keeps its data in a new place and does not carry the old over: Activity, Memory and the default mode start empty, and on Android scheduled tasks, the background screen and agents on this phone are set up again. Your API keys stay. A notice on the task screen says so once.
-- An agent definition's `tools:` now filters every tool its extensions give it: left out, the agent has them all; a list of only `-name` entries takes those away; any other list names exactly the tools it has, `skill` and `finish` included.
-- iPhone: on a web page that iOS accessibility stops answering (a heavy page, or one playing a video), reads now show the text in a picture of the screen, even when Automan cannot tell which app is in front, instead of failing; Automan no longer reads such a phone many times a second while it records a task.
-- Automan in All phones hands tasks to your phones itself: one, several at once, or a chain where each task gets what the one before found. A task for a busy phone waits until the phone is free. The conversation shows each task as it goes and what the tasks cost.
-- In Rules mode Automan asks once before it starts tasks on phones, listing each phone and its task. Auto and Full access start them without asking; Read only never starts any.
-- A batch task Automan proposes can install an app first, clear its data after each row, run failed rows again and keep to chosen apps.
-- Automan on a phone can read and write files in its folder and use your datasets. In Rules and Auto it asks before it changes a file outside its folder or deletes a dataset, and the question shows on that phone's page.
-- Every agent reads `~/.automan/AGENTS.md` and `~/.automan/APPEND_SYSTEM.md` when you write them, as pi does; `SYSTEM.md` is not read.
-- An agent definition's prompt no longer takes `{{rules}}`: Automan adds its phone rules to every agent that works on a phone.
-- Settings › Agents: a definition's form has checkboxes for files, datasets, handing tasks to phones and batch tasks.
-- On a phone's page, the message box attaches files and long pasted text when the phone's agent has the file or dataset tools, as in All phones. The thread shows the files each message carried, and the agent's file and dataset steps among its steps on the phone.
+- Send task's Planner is removed.
+- Agent definitions have no kind; a definition file with `kind:` is refused.
+- Every conversation and batch task has its own folder.
+- All data is in `~/.automan` on macOS, Windows and Linux.
+- Old data is not moved; a one-time notice shows where it is.
+- PINs and model keys are files in `~/.automan`, readable by programs and agents on this computer. Unlocking asks for no Touch ID, Windows Hello or password.
+- Model keys are in `auth.json` in pi's format, with `!command` and `$VAR` values.
+- `--fake` uses `~/.automan/fake`.
+- Automan on Android and iPhone keeps its data in a new place; old data is not carried over; API keys stay.
+- An agent definition's `tools:` filters all its tools; without `tools:`, all are on.
+- iPhone: on pages where iOS accessibility stops answering, reads show the text of a picture of the screen. No repeated reads while recording.
+- Automan in All phones starts tasks on phones: one, several at once, or a chain. A task for a busy phone waits; Stop all cancels it. The conversation shows each task and the total cost.
+- Rules mode asks before Automan starts or steers tasks on phones. Auto and Full access do not ask; Read only starts none.
+- Proposed batch tasks can install an app, clear app data after each row, retry failed rows and keep to chosen apps.
+- Automan on a phone reads and writes files and uses datasets. In Rules and Auto, changes outside its folder and dataset deletions ask, on that phone's page.
+- Every agent reads `~/.automan/AGENTS.md` and `~/.automan/APPEND_SYSTEM.md`.
+- Agent definitions no longer take `{{rules}}`.
+- Settings › Agents: checkboxes for files, datasets, tasks on phones and batch tasks.
+- A phone's page attaches files and long pasted text. The thread shows attachments and file and dataset steps.
+- Datasets: the table fills the page.
 
 ## 0.0.6 (2026-12-10)
 

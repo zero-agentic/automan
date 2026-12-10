@@ -103,6 +103,8 @@ type device struct {
 	// result, already filtered by the policy.
 	events []screen.Event
 	last   *screen.Screen // the last raw observation
+	// named is the app named by the last read that named one (frontLocked).
+	named screen.App
 	// treeless is the app whose screen OCR read while its tree stayed
 	// sparse for all of treeWait (awaitTree): its reads are not waited
 	// for again until another app shows a sparse tree.

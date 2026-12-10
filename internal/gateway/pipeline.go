@@ -1047,6 +1047,8 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	apps := append([]string(nil), l.apps...)
 	seen := l.baseline
 	fgAllowed := allowsLocked(l, fg)
+	front := frontLocked(d, fg)
+	frontAllowed := allowsLocked(l, front)
 	prov := d.provider // discovery sets it again under g.mu
 	virtual := d.info.Virtual
 	g.mu.Unlock()
@@ -1059,7 +1061,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	// Until the field is known, any password or code field on the screen
 	// may be the one typed into.
 	p.secret = a.Tool == "type" && (cur == nil || credentialOnScreen(cur))
-	if rule, blocked := g.policy.Blocked(fg); blocked && !fgAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
+	if rule, blocked := g.policy.Blocked(front); blocked && !frontAllowed && a.Tool != "launch" && !(a.Tool == "key" && a.Key == "home") {
 		p.desc = describe(a, p)
 		return p, g.attachScreen(l, blockedAppResult(rule), cur)
 	}
@@ -2708,10 +2710,13 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 	names := g.hideBlocked(ctx, d, dev, s)
 	d.refs.Assign(s)
 	evs := g.policy.FilterEventsNamed(s.Events, names)
-	_, blocked := g.policy.Blocked(s.App)
 	s.Events = nil
 	g.mu.Lock()
-	if blocked && !allowsLocked(d.lease, s.App) {
+	if s.App.ID != "" || s.App.Name != "" {
+		d.named = s.App
+	}
+	front := frontLocked(d, s.App)
+	if _, blocked := g.policy.Blocked(front); blocked && !allowsLocked(d.lease, front) {
 		// Toasts and dialogs on a blocked app's screen are the app's own.
 		evs = notificationsOnly(evs)
 	}
@@ -2750,26 +2755,24 @@ func (g *Gateway) observeOCR(ctx context.Context, d *device, mode readOCR) (*scr
 // phone, whose lock screen can show any app's notifications, nor a blocked
 // app, unless the person allowed that app for the lease's task (the person
 // chose so on 2026-11-08). A screen whose app Automan cannot name may be
-// captured (the owner chose so on 2026-12-10, though it may show a blocked
-// app, such as a payment page another app opened): an iPhone whose
+// captured unless the last app named was such a blocked app (frontLocked;
+// the owner chose so on 2026-12-10, though it may show a blocked app, such
+// as a payment page another app opened): an iPhone whose
 // accessibility does not answer on a web page has nothing else to read. The
 // picture stays in the driver's memory and is dropped once read: only text
 // and positions come back, which the agent sees only where it sees the
 // screen (agentView). Screenshots, history and recordings still take no
 // picture of a blocked app or of one Automan cannot name (recordableScreen).
 func (g *Gateway) mayCapture(d *device, s *screen.Screen) bool {
-	if recordableScreen(g.policy, s) {
-		return true
-	}
 	if s == nil || s.Locked {
 		return false
 	}
-	if _, blocked := g.policy.Blocked(s.App); !blocked {
-		return true // an app Automan cannot name
-	}
 	g.mu.Lock()
-	defer g.mu.Unlock()
-	return allowsLocked(d.lease, s.App)
+	app := frontLocked(d, s.App)
+	allowed := allowsLocked(d.lease, app)
+	g.mu.Unlock()
+	_, blocked := g.policy.Blocked(app)
+	return !blocked || allowed
 }
 
 // readsText reports whether reads with OCR may add text on the device's
@@ -2900,9 +2903,9 @@ func (g *Gateway) screenshot(ctx context.Context, d *device, s *screen.Screen, r
 }
 
 // agentView hides a blocked app's screen, unless the person allowed the
-// app for the lease's task.
+// app for the lease's task (hiddenBy).
 func (g *Gateway) agentView(l *lease, raw *screen.Screen) (*screen.Screen, string) {
-	if rule, blocked := g.policy.Blocked(raw.App); blocked && !g.allows(l, raw.App) {
+	if rule, hidden := g.hiddenBy(l, raw.App); hidden {
 		return &screen.Screen{Width: raw.Width, Height: raw.Height, App: screen.App{Name: "blocked app"},
 			Orientation: raw.Orientation, Locked: raw.Locked, CapturedAt: raw.CapturedAt}, rule
 	}
