@@ -10,10 +10,11 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// A confirm question (gateway.NeedView.Approval approval.KindConfirm) is
-// about no phone: a file it would change, with the change as a diff, a
-// dataset or batch task, or tasks it would start on phones. It takes Allow
-// once or Deny.
+// A confirm question (gateway.NeedView.Approval approval.KindConfirm) is a
+// conversation's: a file it would change, with the change as a diff, a
+// dataset or batch task, or tasks it would start on phones. It shows on the
+// conversation's phone, or with All phones when it has none, and takes
+// Allow once or Deny.
 
 // confirmNeed reports a confirm question.
 func confirmNeed(n gateway.NeedView) bool { return n.Approval == approval.KindConfirm }

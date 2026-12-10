@@ -4,6 +4,8 @@ import (
 	"image/color"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -441,5 +443,69 @@ func TestDollars(t *testing.T) {
 		if got := dollars(v); got != want {
 			t.Errorf("dollars(%v) = %q, want %q", v, got, want)
 		}
+	}
+}
+
+// writeFiler keeps filer, an agent on a phone with the file tools.
+func writeFiler(t *testing.T, fp *fakePilot) {
+	t.Helper()
+	err := fp.defs.Write("", operator.Definition{Name: "filer", Description: "Files", Extensions: append(slices.Clone(opExtensions), "files"),
+		Body: "Do the task.\n"})
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// A phone's box attaches files and long pasted text when the agent of its
+// conversation takes them, as All phones' does, and not otherwise.
+func TestComposerAttachesFilesWhereTheAgentTakesThem(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	writeFiler(t, fp)
+	writeDef(t, fp, "careful", "Careful")
+	file := filepath.Join(t.TempDir(), "stores.csv")
+	if err := os.WriteFile(file, []byte("Store\nNorth\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	drop := func() {
+		t.Helper()
+		box, ok := tt.AccessByRole(mg.RoleGroup, locales.AskTitle())
+		if !ok {
+			t.Fatalf("no box: %q", tt.Texts())
+		}
+		tt.DropFiles(box.Bounds.X+20, box.Bounds.Y+20, file)
+	}
+
+	ta.newThread(ta.devices[0].Info.ID)
+	ta.settings.PilotAgent = "careful"
+	rereadDefs(ta, tt)
+	frameUntil(t, ta, tt, locales.ComposerAttach())
+	drop()
+	frameUntil(t, ta, tt, `“stores.csv” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less`)
+	press(t, tt, locales.ComposerAttach())
+	if hasText(tt, locales.ComposerFiles()) {
+		t.Error("the Attach menu offers files to an agent without them")
+	}
+	press(t, tt, locales.ComposerAttach())
+
+	ta.settings.PilotAgent = "filer"
+	tt.Frame()
+	drop()
+	frameUntil(t, ta, tt, "stores.csv")
+	press(t, tt, locales.ComposerAttach())
+	mustHave(t, tt, locales.ComposerFiles())
+	press(t, tt, locales.ComposerAttach())
+	typeIn(t, tt, locales.AskField(), "Check these stores")
+	tt.SetClipboard(strings.Repeat("x", operator.MaxPastedChars+1))
+	tt.Command("paste")
+	tt.Frame()
+	mustHave(t, tt, locales.ComposerPasted(operator.MaxPastedChars+1))
+	press(t, tt, locales.AskStart())
+	if len(fp.started) != 1 {
+		t.Fatalf("started %+v", fp.started)
+	}
+	s := fp.started[0]
+	if s.device != ta.devices[0].Info.ID || s.cfg.Agent != "filer" || s.task != "Check these stores" || !slices.Equal(s.extra.Files, []string{file}) ||
+		len(s.extra.Pasted) != 1 || len(s.extra.Phones) != 0 {
+		t.Errorf("started %+v", s)
 	}
 }

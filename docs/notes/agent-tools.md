@@ -255,9 +255,8 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 - **T6. `harness/extensions` takes pi's `ToolDefinition`, and `harness/runtime` pi's prompt builder.**
   - Tools are registered as definitions with `PromptSnippet`, `PromptGuidelines` and `Annotations`.
   - The system prompt's tool list and rules are built from the active definitions, as `system-prompt.ts` builds them.
-  - The phone agent passes its prompt as pi's forced prompt, which leaves the prompt untouched; pi's custom prompt would still append `<cwd>` and other sections. Its goldens do not change.
-  - The assistant uses the built prompt, with its own preamble in place of pi's ("You are a coding assistant running inside pi…") and without pi's `docs` section: two deviations.
-  - The phone tools are definitions the phone extension registers from `ListTools`, with the gateway's texts and annotations and no snippets; the `phone_*` texts stay in the gateway.
+  - Every definition uses the built prompt, with its body as the preamble in place of pi's ("You are a coding assistant running inside pi…") and without pi's `docs` section: two deviations. The phone agent's forced prompt went with phase C of [one-agent-home.md](one-agent-home.md) (U4); its goldens were re-recorded then.
+  - The phone tools are definitions the phone extension registers from `ListTools`, with the gateway's texts and annotations, and their MCP titles as snippets; the `phone_*` texts stay in the gateway.
   - `setActiveTools` takes effect at the next turn, as in pi. The prompt stays one string for the stretch: pi's system messages in the transcript are not ported (a deviation), so the assistant's built prompt is rebuilt when a stretch starts.
 - **T7. pi's coding tools in a new `harness/tools`, ported file by file:**
   - `truncate.go`, `path_utils.go`, `file_mutation_queue.go`, `edit_diff.go`;
@@ -611,8 +610,7 @@ func BuildSystemPrompt(o BuildSystemPromptOptions) string                   // r
 ```
 
 - `BuildSystemPrompt` lists each active tool with its snippet, and adds its guidelines to the rules once each, in pi's order and pi's words.
-- The phone agent's `prompt.go` is passed as the forced prompt, so the builder adds nothing and its goldens stay as they are (T6).
-- The assistant's prompt is built: its preamble, the tools and rules (pi's `buildRules`, which already adds "Be concise" and "Show file paths clearly"), and `assistant.md`'s sections as pi's custom sections.
+- Every definition's prompt is built: its body as the preamble, the tools and rules (pi's `buildRules`, which already adds "Be concise" and "Show file paths clearly"), and the app's and extensions' sections as pi's custom sections (the phone's `phone_rules`, `scheduled` and `unattended_row`).
 - The phone extension turns `ListTools` into definitions with the published `Annotations` (`mcp.ToolAnnotations` → ours), which the operator drops today.
 
 ### 4. File tools (`harness/tools`)
@@ -996,8 +994,8 @@ The model reads text with `read` and tables with `dataset_preview`. Pictures sti
 10. Both queues default to `"all"` (T11).
 11. Queued messages live in the transcript and survive a restart (harness.md deviation 11). A restored running conversation gives the person's back through `Returned` (T13). Stop and Edit queued leave outside agents' messages alone (T12).
 12. Messages queued when a Run would end start another Run only after a normal end: pi stops after an abort; we also stop after a limit or an error (T11).
-13. The system prompt is one string per stretch, not pi's system messages in the transcript; the assistant's built prompt is rebuilt when a stretch starts, while `setActiveTools` takes effect at the next turn as in pi (T6).
-14. The assistant's prompt has its own preamble in place of pi's and no `docs` section (T6).
+13. The system prompt is one string per stretch, not pi's system messages in the transcript; the built prompt is rebuilt when a stretch starts, while `setActiveTools` takes effect at the next turn as in pi (T6).
+14. A definition's prompt has its body as the preamble in place of pi's and no `docs` section (T6). A session with no folder (the phones' cores) has no `<cwd>` section.
 15. Guidelines that name a shell are dropped; our file tools set annotations, which pi's leave out (T7).
 16. The diff and glob libraries are ported inside `harness/tools`; image resizing is injected (T7).
 

@@ -360,25 +360,37 @@ func TestAssistantContext(t *testing.T) {
 		t.Errorf("the message: %q", text)
 	}
 
-	if _, err := h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}}); !errors.Is(err, ErrExtra) {
-		t.Errorf("the operator with a file: %v", err)
-	}
-	defs := t.TempDir()
-	writeFile(t, defs, "filer.md", defText("name: filer\ndescription: d\nextensions: [phone, finish, files]\n", "Do the task."))
-	h.r.opt.Definitions = OpenDefinitions(defs)
-	filer := Config{Provider: providers.Anthropic, Agent: "filer"}
-	if _, err := h.r.Start(filer, Request{Device: "pixel", Task: "Look", Extra: Extra{Phones: []string{"pixel"}}}); !errors.Is(err, ErrExtra) {
+	op := Config{Provider: providers.Anthropic}
+	if _, err := h.r.Start(op, Request{Device: "pixel", Task: "Look", Extra: Extra{Phones: []string{"pixel"}}}); !errors.Is(err, ErrExtra) {
 		t.Errorf("a phone's conversation with a selection: %v", err)
 	}
 	h.api.turns = []turn{finishes("Looked.")}
-	phoneID, err := h.r.Start(filer, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}})
+	phoneID, err := h.r.Start(op, Request{Device: "pixel", Task: "Look", Extra: Extra{Files: []string{src}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	h.ended(t, phoneID)
+	if st := h.ended(t, phoneID); !slices.Equal(st.Files, []string{"leads.csv"}) {
+		t.Errorf("the phone's first message's files: %v", st.Files)
+	}
 	reqs := h.api.requests()
 	if last := reqs[len(reqs)-1]; !strings.Contains(last.raw, `Files attached: files/leads.csv (20B, table)`) {
 		t.Errorf("the phone's first message: %s", last.raw)
+	}
+	h.api.turns = []turn{finishes("Looked again.")}
+	if err := h.r.Continue(phoneID, "And this", nil, Extra{Files: []string{src}}); err != nil {
+		t.Fatal(err)
+	}
+	h.ended(t, phoneID)
+	var files []any
+	for _, s := range h.task(t).Steps {
+		if s.Tool == gateway.PersonStep {
+			var args map[string]any
+			json.Unmarshal([]byte(s.Args), &args)
+			files, _ = args["files"].([]any)
+		}
+	}
+	if len(files) != 1 || files[0] != "leads (2).csv" {
+		t.Errorf("the phone's step of the message: %v", files)
 	}
 	if _, err := os.Stat(filepath.Join(h.r.workspace(phoneID), "files", "leads.csv")); err != nil {
 		t.Error(err)

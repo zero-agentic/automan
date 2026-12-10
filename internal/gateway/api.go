@@ -293,8 +293,9 @@ type NeedView struct {
 	Merge string `json:",omitempty"`
 	// Diff is, on a confirm question (Approval is approval.KindConfirm), the
 	// change a file tool would make, as a unified diff; Detail names the
-	// file. A confirm question has no phone (DeviceID is empty), its TaskID is
-	// the conversation's id, and it takes AllowOnce or Deny.
+	// file. A confirm question's DeviceID is its conversation's phone, empty
+	// for one without, its TaskID is the conversation's id, and it takes
+	// AllowOnce or Deny.
 	Diff string `json:",omitempty"`
 	// Tasks are, on a confirm question about starting tasks on phones, each
 	// phone and its task.

@@ -110,27 +110,30 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 			os.RemoveAll(folder)
 		}
 	}
-	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Scheduled: req.Scheduled, NoMemory: cfg.NoMemory, Agent: cfg.Agent,
-		Skills: skillNames(set), Mode: req.Mode}
+	var attached *messageContext
+	if phone {
+		// What the task attached goes with its first message.
+		if attached, err = r.contextFor(folder, x); err != nil {
+			drop()
+			return nil, err
+		}
+	}
+	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Files: attached.fileNames(), Scheduled: req.Scheduled,
+		NoMemory: cfg.NoMemory, Agent: cfg.Agent, Skills: skillNames(set), Mode: req.Mode}
 	if def.has(extSubagent) || def.has(extJobs) {
 		a.TaskLimits = Limits{Steps: cfg.MaxSteps, Minutes: int(cfg.MaxTime / time.Minute), Cost: cfg.MaxCost}
 	}
-	rr := runtime.Request{ID: id, Agent: cfg.agentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
+	rr := runtime.Request{ID: id, Agent: cfg.AgentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
 	if j := req.job; j != nil {
 		a.Job, a.Row, a.Name = j.id, j.row, j.name
 		// A row runs once, and each attempt of it has a transcript of its
 		// own under its task's id.
 		rr.FileID, rr.Once = session.NewID(), true
 	}
-	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder}
+	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder,
+		attached: attached}
 	ru.s = runtime.New(r.ctx, r.conversationOptions(folder, phone), rr, ru.hooks(), a)
-	if phone {
-		// What the task attached goes with its first message.
-		if ru.attached, err = r.contextFor(folder, x); err != nil {
-			drop()
-			return nil, err
-		}
-	} else {
+	if !phone {
 		// The person's words are their first message, as each Continue's are.
 		m, err := r.personMessage(def, folder, task, nil, x)
 		if err == nil {
@@ -307,7 +310,7 @@ func (r *Runner) Peek(id string) (Status, bool) {
 // briefStatus is what Peek returns of a conversation's Brief.
 func briefStatus(b brief) Status {
 	s := Status{ID: b.ID, Device: b.Device, Task: b.Words, TaskID: b.Ref, Started: b.Created, By: b.By, Screen: b.Screen, Pictures: b.Pictures,
-		Job: b.Job, Row: b.Row}
+		Files: b.Files, Job: b.Job, Row: b.Row}
 	if b.Ended {
 		s.Ended, s.End, s.Summary, s.Met = b.Last, runtime.End(b.End), b.Summary, b.Met
 	}

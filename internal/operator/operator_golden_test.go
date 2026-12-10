@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -19,7 +20,8 @@ import (
 // TestRecordedOperator records what the built-in operator is given: the
 // system prompt and the tools, which TestRecordedRunner leaves out. One
 // scripted task, one request, for each of the variants the prompt and the
-// tools depend on.
+// tools depend on: on a Runner that offers no capabilities, as the phones'
+// core, and on one that offers them all, as the desktop app (desktop).
 //
 // A file holds the system prompt as the model reads it, the tools' names
 // in request order, and the name, description and schema of each tool the
@@ -43,10 +45,22 @@ func TestRecordedOperator(t *testing.T) {
 			return noID(h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the weather"}, Scheduled{Unattended: true, Condition: "it will rain", Zone: time.UTC}))
 		})
 	})
+	t.Run("desktop", func(t *testing.T) {
+		recordOperatorOn(t, "desktop", newHarnessWith(t, func(o *Options) {
+			o.WorkspacesDir, o.Extensions = filepath.Join(t.TempDir(), "workspaces"), Capabilities()
+		}), func(h *harness) error {
+			return noID(h.r.Start(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Open Calculator"}))
+		})
+	})
 }
 
 func recordOperator(t *testing.T, variant string, start func(*harness) error) {
-	h := newHarness(t)
+	recordOperatorOn(t, variant, newHarness(t), start)
+}
+
+// recordOperatorOn is recordOperator on a harness the caller made; the
+// conversation's folder is <folder>.
+func recordOperatorOn(t *testing.T, variant string, h *harness, start func(*harness) error) {
 	mem, err := OpenMemories("")
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +82,11 @@ func recordOperator(t *testing.T, variant string, start func(*harness) error) {
 	if len(reqs) != 1 {
 		t.Fatalf("%d requests", len(reqs))
 	}
-	golden.Compare(t, "testdata/operator/"+variant+".txt", describeOperator(t, reqs[0].raw))
+	raw := reqs[0].raw
+	if d := h.r.opt.WorkspacesDir; d != "" {
+		raw = regexp.MustCompile(regexp.QuoteMeta(filepath.ToSlash(d))+`/\w+`).ReplaceAllString(raw, "<folder>")
+	}
+	golden.Compare(t, "testdata/operator/"+variant+".txt", describeOperator(t, raw))
 }
 
 // guideIDs matches the line of the skills section that lists the app

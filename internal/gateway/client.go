@@ -476,7 +476,7 @@ func (g *Gateway) Decide(needID string, d Decision, note string) error {
 		}
 		return nil
 	case approval.KindConfirm:
-		// No phone to take over, and nothing lasts past the question.
+		// A question is answered, not taken over, and nothing lasts past it.
 		switch {
 		case d == TakeOver:
 			dec = approval.Deny

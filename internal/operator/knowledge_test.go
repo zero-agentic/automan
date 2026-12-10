@@ -758,9 +758,7 @@ func TestSkillOnTheFirstScreen(t *testing.T) {
 // What notes and guides add to a task, in characters (about 4 to a token
 // in English, 1 to 2 in Chinese). The limits keep each one small.
 func TestPromptCost(t *testing.T) {
-	cfg := Config{Provider: providers.Anthropic}.Normalize()
-	base := utf8.RuneCountInString(systemPrompt(operator(t), cfg, false, "", nil))
-	withMemory := utf8.RuneCountInString(systemPrompt(operator(t), cfg, true, "", nil))
+	rules := utf8.RuneCountInString(phoneNotesPrompt)
 	toolJSON, _ := json.Marshal(map[string]any{"name": rememberTool.Name, "description": rememberTool.Description, "input_schema": rememberTool.Parameters})
 	m, _ := OpenMemories("")
 	for _, s := range []string{"Likes oat milk in coffee", "Orders lunch under ¥40", "Wakes up at 7:00 on weekdays", "Calls Mom on Sundays", "Prefers window seats"} {
@@ -780,13 +778,13 @@ func TestPromptCost(t *testing.T) {
 		total += n
 		most = max(most, n)
 	}
-	t.Logf("system prompt %d characters; notes' rules add %d", base, withMemory-base)
+	t.Logf("notes' rules: %d characters", rules)
 	t.Logf("remember tool: %d characters", len(toolJSON))
 	t.Logf("five said notes in the first message: %d characters, at most %d of notes there", five, MaxNotesChars)
 	t.Logf("the Meituan note after Meituan's first screen: %d characters, at most %d of notes for each app", meituan, MaxAppNotesChars)
 	t.Logf("guides: %d, %d characters on average, %d at most, once a task each", len(all), total/len(all), most)
-	if d := withMemory - base; d > 700 {
-		t.Errorf("the notes' rules add %d characters", d)
+	if rules > 700 {
+		t.Errorf("the notes' rules have %d characters", rules)
 	}
 	// What the notes about an app add besides themselves: once for each
 	// app with notes that a task shows.

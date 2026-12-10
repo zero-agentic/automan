@@ -29,10 +29,12 @@ type meta struct {
 	// (modeRecord).
 	Mode policy.Mode `json:"mode,omitempty"`
 	// Screen says the task is about the screen the phone showed as it
-	// started (the task's own screen, not a background display), and
-	// Pictures how many pictures went with it.
+	// started (the task's own screen, not a background display), Pictures
+	// how many pictures went with it, and Files the files it attached, by
+	// name.
 	Screen    bool          `json:"screen,omitempty"`
 	Pictures  int           `json:"pictures,omitempty"`
+	Files     []string      `json:"files,omitempty"`
 	Scheduled scheduledMeta `json:"scheduled"`
 	// Skills are the names of the person's skills the task may use as its
 	// file is made; a change since is an app entry (skillsRecord).

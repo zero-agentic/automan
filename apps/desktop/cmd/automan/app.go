@@ -244,14 +244,16 @@ func runApp(args []string) error {
 			u, ok := rg.G.Unanswered(taskID)
 			return operator.Unanswered(u), ok
 		},
-		// What the person is asked of a conversation, as a question with no
-		// phone; and Automan's home, which its file tools never write
+		// What the person is asked of a conversation, on its phone when it
+		// has one; and Automan's home, which its file tools never write
 		// into.
 		Ask:     rg.G.Confirm,
 		OwnDirs: []string{realHome.Root()},
-		// Conversations and batch tasks work in folders of their own here.
-		WorkspacesDir: h.Workspaces(),
-		Extensions:    operator.Capabilities(),
+		// Conversations and batch tasks work in folders of their own here,
+		// and every prompt takes the home's AGENTS.md and APPEND_SYSTEM.md.
+		WorkspacesDir:   h.Workspaces(),
+		InstructionsDir: h.Root(),
+		Extensions:      operator.Capabilities(),
 	})
 	defer ask.Close()
 	// Held rows of the person's tasks show on the approvals page too.

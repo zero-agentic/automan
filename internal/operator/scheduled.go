@@ -67,13 +67,14 @@ func finishFor(s *Scheduled, job *jobRef) ai.Tool {
 	return t
 }
 
-// scheduledPrompt is what the system prompt adds for a scheduled task.
+// scheduledPrompt is the scheduled section of a scheduled task's system
+// prompt; "" for another task.
 func scheduledPrompt(s *Scheduled) string {
 	if s == nil {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nThis task was scheduled: the person set it to run at set times, and Automan started it at one of them.")
+	b.WriteString("This task was scheduled: the person set it to run at set times, and Automan started it at one of them.")
 	if s.Unattended {
 		b.WriteString(` Nobody is watching it: the person is likely away from the phone and the computer, and reads finish's summary later in a notification.
 - Never pay, buy, order, subscribe, tip, donate or move money, and never confirm a payment, even when the task seems to ask for it. If the task needs one of these, finish with failed and say in the summary that you skipped that step and why.
@@ -118,15 +119,15 @@ func zone(s *Scheduled) *time.Location {
 	return time.Local
 }
 
-// unattendedRowPrompt is what the system prompt adds for a row of a job
-// nobody watches; full: the row runs in Full access, which pays without
+// unattendedRowPrompt is the unattended_row section of the system prompt
+// of a row of a job nobody watches, "" for another task; full: the row runs in Full access, which pays without
 // asking.
 func unattendedRowPrompt(job *jobRef, full bool) string {
 	if job == nil || !job.unattended {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString("\n\nThis task is a row of a batch task nobody is watching: the person is likely away from the phone and the computer, and reads finish's summary later.")
+	b.WriteString("This task is a row of a batch task nobody is watching: the person is likely away from the phone and the computer, and reads finish's summary later.")
 	if !full {
 		b.WriteString("\n- Never pay, buy, order, subscribe, tip, donate or move money, and never confirm a payment, even when the task seems to ask for it. If the task needs one of these, finish with failed and say in the summary that you skipped that step and why.")
 	}

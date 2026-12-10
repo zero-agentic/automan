@@ -24,18 +24,15 @@ import (
 // A definition is an agent's file: the Markdown of agents/<name>.md in the
 // data folder, which the person writes in Settings or by hand, or one of
 // Automan's own (agents/ here). Its header says which extensions and tools
-// the agent has and with what limits; its body is the system prompt.
-// Automan's rules and the schedule's rules are added to what the file says
-// (systemPrompt); what Automan never grants is refused (check).
+// the agent has and with what limits; its body is the system prompt's
+// preamble, which the runtime and the extensions build on (builtPrompt);
+// what Automan never grants is refused (check).
 
 //go:embed agents/*.md
 var builtinFiles embed.FS
 
-// The words of a body that Automan fills in.
-const (
-	rulesMark = "{{rules}}"
-	stepsMark = "{{steps}}"
-)
+// stepsMark is the word of a body that Automan fills in: the step limit.
+const stepsMark = "{{steps}}"
 
 // What a definition may ask for.
 const (
@@ -65,7 +62,7 @@ type Definition struct {
 	// they run: at least one, of ExtensionNames. With phone it works on a
 	// phone.
 	Extensions []string
-	// Body is the system prompt, which may hold the words {{rules}} and
+	// Body is the system prompt's preamble, which may hold the word
 	// {{steps}}.
 	Body    string
 	Builtin bool
@@ -412,8 +409,6 @@ func check(d Definition) (Definition, error) {
 		return d, errors.New("no prompt")
 	case n > maxBody:
 		return d, fmt.Errorf("the prompt has %d characters, %d at most", n, maxBody)
-	case strings.Count(d.Body, rulesMark) > 1:
-		return d, fmt.Errorf("the prompt has %s more than once", rulesMark)
 	}
 	d.Tools = slices.Clone(d.Tools)
 	for i, p := range d.Tools {

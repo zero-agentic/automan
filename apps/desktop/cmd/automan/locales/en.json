@@ -10130,6 +10130,26 @@
   "@settingsClose": {
     "description": "Settings › Agents: replaces Change while the editor of what an agent may do is open; closes it without saving."
   },
+  "settingsDefsCapDatasets": "Datasets",
+  "@settingsDefsCapDatasets": {
+    "description": "Settings › Agents › Definitions, the Capabilities field: the checkbox that lets the agent read and change the person's datasets."
+  },
+  "settingsDefsCapFiles": "Files on this computer",
+  "@settingsDefsCapFiles": {
+    "description": "Settings › Agents › Definitions, the Capabilities field: the checkbox that lets the agent read and write files on this computer."
+  },
+  "settingsDefsCapJobs": "Batch tasks",
+  "@settingsDefsCapJobs": {
+    "description": "Settings › Agents › Definitions, the Capabilities field: the checkbox that lets the agent propose and follow batch tasks over several phones. Not offered to an agent that works on a phone."
+  },
+  "settingsDefsCapSubagent": "Hand tasks to phones",
+  "@settingsDefsCapSubagent": {
+    "description": "Settings › Agents › Definitions, the Capabilities field: the checkbox that lets the agent hand tasks to agents on the person's phones. Not offered to an agent that works on a phone."
+  },
+  "settingsDefsCapabilities": "Capabilities",
+  "@settingsDefsCapabilities": {
+    "description": "Settings › Agents › Definitions: the label of the field with a checkbox for each thing beyond its phone an agent may work with: files, datasets, tasks on phones, batch tasks."
+  },
   "settingsDefsCost": "Cost",
   "@settingsDefsCost": {
     "description": "Settings › Agents › Definitions: the label of the field for the most a task of the definition may cost, in US dollars."
@@ -16596,11 +16616,11 @@
   },
   "panelShow": "Show the right panel",
   "@panelShow": {
-    "description": "The header button of a phone's page and of All phones that shows the panel on the right (the phone's thread, or Automan's assistant) again; its label and tooltip."
+    "description": "The header button of a phone's page and of All phones that shows the panel on the right (the phone's thread, or the assistant's) again; its label and tooltip."
   },
   "panelHide": "Hide the right panel",
   "@panelHide": {
-    "description": "The header button of a phone's page and of All phones that hides the panel on the right (the phone's thread, or Automan's assistant); its label and tooltip."
+    "description": "The header button of a phone's page and of All phones that hides the panel on the right (the phone's thread, or the assistant's); its label and tooltip."
   },
   "wallSize": "Tile size",
   "@wallSize": {
@@ -17240,7 +17260,7 @@
   },
   "threadStep": "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote {what}} edit {Edited {what}} dataset_list {Listed the datasets} dataset_read {Read the dataset {what}} dataset_preview {Looked at {what}} dataset_import {Imported {what}} dataset_create {Made a dataset} dataset_update {Changed the dataset {what}} dataset_columns {Changed the columns of {what}} dataset_delete {Deleted the dataset {what}} dataset_export {Exported {what}} phones_list {Listed the phones} subagent {Handed out tasks} subagent_status {Checked tasks} subagent_wait {Waited for tasks} subagent_steer {Sent a task a message} subagent_cancel {Cancelled a task} job_propose {Proposed a batch task} job_status {Checked a batch task} job_wait {Waited for a batch task} job_control {Paused or resumed a batch task} job_stop {Stopped a batch task} job_continue {Ran the rest of a batch task} job_write_back {Wrote results back} skill {Read a skill} remember {Suggested a note} other {{tool} {what}}}",
   "@threadStep": {
-    "description": "All phones' right panel, an opened run of Automan's: one of its steps. tool is the tool it used (its name, which selects the words), what is the file, dataset, phone, task or words it was about, which may be empty for the steps that do not show it.",
+    "description": "A thread's opened run: one of Automan's steps that is not on the phone. tool is the tool it used (its name, which selects the words), what is the file, dataset, phone, task or words it was about, which may be empty for the steps that do not show it.",
     "placeholders": {
       "tool": {
         "type": "String",
@@ -17298,9 +17318,9 @@
   "@assistantJobGone": {
     "description": "All phones' right panel: where the card of a task on several phones that Automan proposed was, once that task was deleted."
   },
-  "assistantPasted": "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}",
-  "@assistantPasted": {
-    "description": "All phones' right panel: the chip on the box of text pasted into it that is too long to send as words, which goes as a file.",
+  "composerPasted": "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}",
+  "@composerPasted": {
+    "description": "The box under the thread: the chip of text pasted into it that is too long to send as words, which goes as a file.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -17308,13 +17328,13 @@
       }
     }
   },
-  "assistantFiles": "Files",
-  "@assistantFiles": {
-    "description": "All phones' right panel: the row of the box's paper clip menu that attaches files of any kind, and the title of the window that picks them."
+  "composerFiles": "Files",
+  "@composerFiles": {
+    "description": "The box's Attach menu, where the conversation takes files: the row that attaches files of any kind; also the title of the file picker."
   },
-  "assistantFilesUpTo": "Up to {mb} MB each",
-  "@assistantFilesUpTo": {
-    "description": "All phones' right panel: the line under Files in the box's paper clip menu.",
+  "composerFilesUpTo": "Up to {mb} MB each",
+  "@composerFilesUpTo": {
+    "description": "The box's Attach menu: under Files, how large each file may be.",
     "placeholders": {
       "mb": {
         "type": "int",
@@ -17322,9 +17342,9 @@
       }
     }
   },
-  "assistantFileBad": "“{name}” is not a file of {mb} MB or less",
-  "@assistantFileBad": {
-    "description": "All phones' right panel: why a file dropped on the box or picked was not attached.",
+  "composerFileBad": "“{name}” is not a file of {mb} MB or less",
+  "@composerFileBad": {
+    "description": "The box under the thread, in red: a file dropped on the box or picked was not attached. name is the file's name.",
     "placeholders": {
       "name": {
         "type": "String",
@@ -17336,9 +17356,9 @@
       }
     }
   },
-  "assistantFilesMax": "{count, plural, one {Up to # file a message} other {Up to # files a message}}",
-  "@assistantFilesMax": {
-    "description": "All phones' right panel: why no more files were attached to the message.",
+  "composerFilesMax": "{count, plural, one {Up to # file a message} other {Up to # files a message}}",
+  "@composerFilesMax": {
+    "description": "The box under the thread, in red: why no more files were attached to the message.",
     "placeholders": {
       "count": {
         "type": "int",
@@ -17346,9 +17366,9 @@
       }
     }
   },
-  "assistantFilesDefault": "Look at the attached files.",
-  "@assistantFilesDefault": {
-    "description": "All phones' right panel: the words a message to Automan goes with when the person attached files and wrote nothing."
+  "composerFilesDefault": "Look at the attached files.",
+  "@composerFilesDefault": {
+    "description": "The box under the thread: the message sent when the person attached files with an empty field."
   },
   "wallSelectAll": "Select all",
   "@wallSelectAll": {

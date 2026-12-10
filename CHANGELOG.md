@@ -18,6 +18,11 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Automan in All phones hands tasks to your phones itself: one, several at once, or a chain where each task gets what the one before found. A task for a busy phone waits until the phone is free. The conversation shows each task as it goes and what the tasks cost.
 - In Rules mode Automan asks once before it starts tasks on phones, listing each phone and its task. Auto and Full access start them without asking; Read only never starts any.
 - A batch task Automan proposes can install an app first, clear its data after each row, run failed rows again and keep to chosen apps.
+- Automan on a phone can read and write files in its folder and use your datasets. In Rules and Auto it asks before it changes a file outside its folder or deletes a dataset, and the question shows on that phone's page.
+- Every agent reads `~/.automan/AGENTS.md` and `~/.automan/APPEND_SYSTEM.md` when you write them, as pi does; `SYSTEM.md` is not read.
+- An agent definition's prompt no longer takes `{{rules}}`: Automan adds its phone rules to every agent that works on a phone.
+- Settings › Agents: a definition's form has checkboxes for files, datasets, handing tasks to phones and batch tasks.
+- On a phone's page, the message box attaches files and long pasted text when the phone's agent has the file or dataset tools, as in All phones. The thread shows the files each message carried, and the agent's file and dataset steps among its steps on the phone.
 
 ## 0.0.6 (2026-12-10)
 

@@ -59,3 +59,21 @@ func TestConfirmQuestion(t *testing.T) {
 		})
 	}
 }
+
+// A phone conversation's question shows on its phone's page and not with
+// All phones; one of a conversation without a phone shows on both.
+func TestConfirmQuestionOnItsPhone(t *testing.T) {
+	phone, none := confirmQuestion("d-1", 0), confirmQuestion("d-2", 0)
+	phone.DeviceID, phone.DeviceName, phone.Title = "pixel-9", "Pixel 9", "Overwrite a.txt?"
+	ta := shotApp(t, phone, none)
+	dock := mg.NewTester(func(c *mg.Context) { ta.dock(c, ta.devices[0]) }, 400, 900)
+	dock.Frame()
+	all := mg.NewTester(ta.allPhonesDock, 400, 900)
+	all.Frame()
+	if !hasText(dock, needTitle(phone)) || !hasText(dock, needTitle(none)) {
+		t.Errorf("the phone's page: %q", dock.Texts())
+	}
+	if hasText(all, needTitle(phone)) || !hasText(all, needTitle(none)) {
+		t.Errorf("All phones: %q", all.Texts())
+	}
+}

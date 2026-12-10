@@ -117,6 +117,14 @@ func (f *fakePilot) Skills() *skills.Store { return f.skills }
 
 func (f *fakePilot) Definitions() *operator.Definitions { return f.defs }
 
+// offering answers TakesFiles and TakesSelection as the app's runner does,
+// which offers every capability.
+var offering = operator.New(operator.Options{Extensions: operator.Capabilities()})
+
+func (f *fakePilot) TakesFiles(def operator.Definition) bool { return offering.TakesFiles(def) }
+
+func (f *fakePilot) TakesSelection(def operator.Definition) bool { return offering.TakesSelection(def) }
+
 func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
 
 func (f *fakePilot) Templates() *operator.Templates { return f.templates }
@@ -1416,7 +1424,7 @@ func TestQuotedStep(t *testing.T) {
 		name string
 		view func(c *mg.Context)
 	}{
-		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, tv.ID, &all, false, nil) }},
+		{"the thread", func(c *mg.Context) { all := true; ta.runSteps(c, tv, nil, tv.ID, &all, false, nil) }},
 		{"Activity", func(c *mg.Context) { ta.activityDetail(c, tv) }},
 	} {
 		t.Run(c.name, func(t *testing.T) {

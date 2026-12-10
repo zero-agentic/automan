@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -259,11 +260,11 @@ func TestThreadScreenshots(t *testing.T) {
 		dr.screen = false
 		fp.startErr = errors.New("the phone did not answer")
 		dr.text = w.task
-		ta.askStart(id)
+		ta.startConversation(ta.device(id), dr)
 		ps.take(ta, "starterr", false, false)
 		fp.startErr = nil
 		dr.text, dr.err, dr.screen = "", "", true
-		ta.askStart(id)
+		ta.startConversation(ta.device(id), dr)
 		ps.take(ta, "askscreen-sent", false, false)
 
 		// No agent connected yet, no model, no key.
@@ -309,6 +310,28 @@ func TestThreadScreenshots(t *testing.T) {
 		showConv(ta, fp, full, fullSteps)
 		ta.right.phone(id).open[threadRef{Conv: "c-full"}.key()+"/run:0"] = true
 		ps.take(ta, "perm-thread", false, false)
+		// An agent with the file tools: the file its first message
+		// attached, its file steps among the phone's, a question with the
+		// change it would make, and the box with a file and pasted text.
+		writeFiler(t, fp)
+		files := run
+		files.ID, files.TaskID, files.Files, files.Config = "c-files", "t-files", []string{"stores.csv"}, ta.pilotConfig()
+		files.Config.Agent = "filer"
+		files.Log = []operator.Step{{At: run.Started.Add(9 * time.Second), Tool: "read", Intent: "files/stores.csv", Status: "done"},
+			{At: run.Started.Add(21 * time.Second), Tool: "write", Intent: "out/prices.csv", Status: "done"}}
+		showConv(ta, fp, files, convSteps(w, run.Started, "", "")[:4])
+		ta.right.phone(id).open[threadRef{Conv: "c-files"}.key()+"/run:0"] = true
+		q := confirmQuestion("files-1", 3)
+		q.TaskID = "c-files"
+		ta.setNeeds([]gateway.NeedView{q})
+		ps.take(ta, "files", false, false)
+		ta.setNeeds(nil)
+		fdr := ta.draftOf("c-files")
+		fdr.files, fdr.pasted = []string{"/Users/kim/Documents/stores.xlsx"}, []string{strings.Repeat("x", operator.MaxPastedChars+1)}
+		ta.ask.attach = true
+		ps.take(ta, "files-box", false, false)
+		ta.ask.attach = false
+		fdr.files, fdr.pasted = nil, nil
 		run.Version, run.Steering = 2, []runtime.Message{{ID: "m1", Text: w.more, At: now}}
 		run.FollowUp = []runtime.Message{{ID: "m2", Text: w.reply, At: now}}
 		showConv(ta, fp, run, convSteps(w, run.Started, w.steer, ""))

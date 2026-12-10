@@ -48,8 +48,8 @@ type item struct {
 	Msg      *runtime.Message
 	Pictures int
 	Screen   bool
-	// Files and Phones are, for a message to the assistant, the files it
-	// attached and how many phones were selected.
+	// Files and Phones are, for a message, the files it attached and how
+	// many phones were selected.
 	Files  []string
 	Phones int
 	// N is the stretch a run, reply or opening is of, and Stretch the
@@ -57,8 +57,9 @@ type item struct {
 	// conversation.
 	N       int
 	Stretch *runtime.Stretch
-	// Steps are a run's, and Live says the run goes on. Calls are the calls
-	// of a run without a phone, and Card the call of a card.
+	// Steps are a run's on the phone, and Live says the run goes on. Calls
+	// are the run's calls that are not the phone's (its files, datasets,
+	// tasks), and Card the call of a card.
 	Steps []gateway.StepView
 	Live  bool
 	Calls []operator.Step
@@ -123,9 +124,9 @@ func buildThread(in threadInput) []item {
 		}
 	}
 	calls := make([][]operator.Step, len(stretches))
-	if in.Conv != nil && !in.Conv.HasPhone() {
+	if in.Conv != nil {
 		for _, s := range in.Conv.Log {
-			if s.Tool != gateway.PersonStep {
+			if s.Tool != gateway.PersonStep && !s.OnPhone() {
 				k := stretchAt(stretches, s.At)
 				calls[k] = append(calls[k], s)
 			}
@@ -149,7 +150,7 @@ func buildThread(in threadInput) []item {
 			open := item{ID: "open:0", Kind: itemPerson, At: st.Started, N: 0, Stretch: st, Opening: true,
 				Msg: &runtime.Message{Text: st.Opening, At: st.Started, From: st.By}}
 			if in.Conv != nil {
-				open.Pictures, open.Screen = in.Conv.Pictures, in.Conv.Screen
+				open.Pictures, open.Screen, open.Files = in.Conv.Pictures, in.Conv.Screen, in.Conv.Files
 			}
 			add(open, 0, secOpening)
 		}
@@ -318,17 +319,18 @@ func stepItem(s gateway.StepView) (item, bool) {
 	}
 	m := runtime.Message{ID: fmt.Sprintf("s%d", s.Index), At: s.At, Quotes: s.Quotes, Text: s.Text}
 	var args struct {
-		Text     string `json:"text"`
-		From     string `json:"from"`
-		Pictures int    `json:"pictures"`
-		Screen   bool   `json:"screen"`
+		Text     string   `json:"text"`
+		From     string   `json:"from"`
+		Pictures int      `json:"pictures"`
+		Screen   bool     `json:"screen"`
+		Files    []string `json:"files"`
 	}
 	json.Unmarshal([]byte(s.Args), &args)
 	if args.Text != "" || args.From != "" {
 		m.Text, m.From = args.Text, args.From
 	}
 	it := messageItem(m)
-	it.Pictures, it.Screen = args.Pictures, args.Screen
+	it.Pictures, it.Screen, it.Files = args.Pictures, args.Screen, args.Files
 	return it, true
 }
 

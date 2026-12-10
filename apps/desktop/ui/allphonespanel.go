@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -33,7 +32,7 @@ func (a *app) assistantPanel(c *mg.Context) {
 		a.assistantHead(c, pp, th)
 		a.assistantThreadPane(c, pp, th)
 		mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() { a.allPhonesDock(c) })
-		a.assistantComposer(c, th)
+		a.composer(c, nil, th)
 		a.assistantSheet(c, pp, th)
 	})
 }
@@ -230,25 +229,6 @@ func (a *app) assistantEmpty(c *mg.Context) {
 
 // --- the assistant's runs ---
 
-// fileTools are the assistant's tools whose subject is a file, which its step
-// names by the file's name.
-var fileTools = map[string]bool{"read": true, "ls": true, "write": true, "edit": true, "dataset_preview": true, "dataset_import": true,
-	"dataset_export": true}
-
-// stepText is a call of the assistant's, in the app's language.
-func (a *app) stepText(s operator.Step) string {
-	what := s.Intent
-	switch {
-	case fileTools[s.Tool] && what != "message" && strings.ContainsAny(what, `/\`):
-		what = filepath.Base(what)
-	case s.Tool == "subagent":
-		if d := a.device(what); d != nil {
-			what = d.Info.Name
-		}
-	}
-	return locales.ThreadStep(s.Tool, what)
-}
-
 // assistantRunBody is an opened run of the assistant's: what Automan wrote between
 // its calls, whole, each call with how it went, and while it runs what the
 // model writes now.
@@ -272,7 +252,7 @@ func (a *app) assistantRunBody(c *mg.Context, pp *phonePanel, th thread, it item
 			more.Children(func() { mg.Text(c, locales.TasksEarlierSteps(from)).FontSize(fsCaption).TextColor(col) })
 		}
 		for i := from; i < len(steps); i++ {
-			a.assistantStepRow(c.Key(i), pp, steps[i], key)
+			a.callRow(c.Key(i), pp.open, steps[i], key, true)
 		}
 		_, live := a.liveLine(th.conv)
 		if len(steps) == 0 && !(it.Live && live) {
@@ -281,37 +261,6 @@ func (a *app) assistantRunBody(c *mg.Context, pp *phonePanel, th thread, it item
 		if it.Live {
 			a.liveSteps(c, th.conv, key, pp.open)
 		}
-	})
-}
-
-// assistantStepRow is one call: the words before it, its thinking folded, its
-// mark and what it did, and why it failed.
-func (a *app) assistantStepRow(c *mg.Context, pp *phonePanel, s operator.Step, key string) {
-	p := pal(c)
-	k := key + "/" + s.At.Format(time.RFC3339Nano)
-	mg.Column(c).Gap(sp1).Role(mg.RoleListItem).Children(func() {
-		if s.Note != "" {
-			mg.Text(c, s.Note).FontSize(fsSmall).LineHeight(1.5).TextColor(p.ink).Selectable().Margin(2, 0, 2, 22)
-		}
-		if s.Thinking != "" {
-			thinkingFold(c, c.Key("thinking"), s.Thinking, pp.open, k+"/thinking", true)
-		}
-		failed := s.Status != "done"
-		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Children(func() {
-			mg.Box(c).Size(14, 18).Shrink(0).Center().Children(func() {
-				if failed {
-					mg.Icon(c, icX).FontSize(iconMicro).TextColor(p.red)
-				} else {
-					stepMarks[stepDone](c)
-				}
-			})
-			mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-				mg.Text(c, a.stepText(s)).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
-				if failed {
-					mg.Text(c, locales.StepFailedCode(s.Status)).FontSize(fsCaption).TextColor(p.red)
-				}
-			})
-		})
 	})
 }
 

@@ -27661,6 +27661,92 @@ func (msgs Messages) SettingsClose() string {
 	return Catalog.Format(msgs.locale, "settingsClose", nil)
 }
 
+// SettingsDefsCapDatasets says "Datasets"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent read and change the person's datasets.
+func SettingsDefsCapDatasets() string { return In(i18n.Locale()).SettingsDefsCapDatasets() }
+
+// SettingsDefsCapDatasets says "Datasets"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent read and change the person's datasets.
+func (msgs Messages) SettingsDefsCapDatasets() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCapDatasets", nil)
+}
+
+// SettingsDefsCapFiles says "Files on this computer"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent read and write files on this computer.
+func SettingsDefsCapFiles() string { return In(i18n.Locale()).SettingsDefsCapFiles() }
+
+// SettingsDefsCapFiles says "Files on this computer"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent read and write files on this computer.
+func (msgs Messages) SettingsDefsCapFiles() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCapFiles", nil)
+}
+
+// SettingsDefsCapJobs says "Batch tasks"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent propose and follow batch tasks over several phones.
+// Not offered to an agent that works on a phone.
+func SettingsDefsCapJobs() string { return In(i18n.Locale()).SettingsDefsCapJobs() }
+
+// SettingsDefsCapJobs says "Batch tasks"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent propose and follow batch tasks over several phones.
+// Not offered to an agent that works on a phone.
+func (msgs Messages) SettingsDefsCapJobs() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCapJobs", nil)
+}
+
+// SettingsDefsCapSubagent says "Hand tasks to phones"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent hand tasks to agents on the person's phones. Not
+// offered to an agent that works on a phone.
+func SettingsDefsCapSubagent() string { return In(i18n.Locale()).SettingsDefsCapSubagent() }
+
+// SettingsDefsCapSubagent says "Hand tasks to phones"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions, the Capabilities field: the checkbox
+// that lets the agent hand tasks to agents on the person's phones. Not
+// offered to an agent that works on a phone.
+func (msgs Messages) SettingsDefsCapSubagent() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCapSubagent", nil)
+}
+
+// SettingsDefsCapabilities says "Capabilities"
+// in the language the app shows.
+//
+// Settings › Agents › Definitions: the label of the field with a
+// checkbox for each thing beyond its phone an agent may work with: files,
+// datasets, tasks on phones, batch tasks.
+func SettingsDefsCapabilities() string { return In(i18n.Locale()).SettingsDefsCapabilities() }
+
+// SettingsDefsCapabilities says "Capabilities"
+// in the language of msgs.
+//
+// Settings › Agents › Definitions: the label of the field with a
+// checkbox for each thing beyond its phone an agent may work with: files,
+// datasets, tasks on phones, batch tasks.
+func (msgs Messages) SettingsDefsCapabilities() string {
+	return Catalog.Format(msgs.locale, "settingsDefsCapabilities", nil)
+}
+
 // SettingsDefsCost says "Cost"
 // in the language the app shows.
 //
@@ -45445,7 +45531,7 @@ func (msgs Messages) WallGroupMenu(group string) string {
 // in the language the app shows.
 //
 // The header button of a phone's page and of All phones that shows the
-// panel on the right (the phone's thread, or Automan's desk) again; its
+// panel on the right (the phone's thread, or the assistant's) again; its
 // label and tooltip.
 func PanelShow() string { return In(i18n.Locale()).PanelShow() }
 
@@ -45453,7 +45539,7 @@ func PanelShow() string { return In(i18n.Locale()).PanelShow() }
 // in the language of msgs.
 //
 // The header button of a phone's page and of All phones that shows the
-// panel on the right (the phone's thread, or Automan's desk) again; its
+// panel on the right (the phone's thread, or the assistant's) again; its
 // label and tooltip.
 func (msgs Messages) PanelShow() string {
 	return Catalog.Format(msgs.locale, "panelShow", nil)
@@ -45463,16 +45549,16 @@ func (msgs Messages) PanelShow() string {
 // in the language the app shows.
 //
 // The header button of a phone's page and of All phones that hides the
-// panel on the right (the phone's thread, or Automan's desk); its label and
-// tooltip.
+// panel on the right (the phone's thread, or the assistant's); its label
+// and tooltip.
 func PanelHide() string { return In(i18n.Locale()).PanelHide() }
 
 // PanelHide says "Hide the right panel"
 // in the language of msgs.
 //
 // The header button of a phone's page and of All phones that hides the
-// panel on the right (the phone's thread, or Automan's desk); its label and
-// tooltip.
+// panel on the right (the phone's thread, or the assistant's); its label
+// and tooltip.
 func (msgs Messages) PanelHide() string {
 	return Catalog.Format(msgs.locale, "panelHide", nil)
 }
@@ -47074,7 +47160,7 @@ func (msgs Messages) AssistantPlaceholder() string {
 // ThreadStep says "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote…"
 // in the language the app shows.
 //
-// All phones' right panel, an opened run of Automan's: one of its steps.
+// A thread's opened run: one of Automan's steps that is not on the phone.
 // tool is the tool it used (its name, which selects the words), what is the
 // file, dataset, phone, task or words it was about, which may be empty for
 // the steps that do not show it.
@@ -47083,7 +47169,7 @@ func ThreadStep(tool string, what string) string { return In(i18n.Locale()).Thre
 // ThreadStep says "{tool, select, read {Read {what}} ls {Listed {what}} find {Looked for {what}} grep {Searched for {what}} write {Wrote…"
 // in the language of msgs.
 //
-// All phones' right panel, an opened run of Automan's: one of its steps.
+// A thread's opened run: one of Automan's steps that is not on the phone.
 // tool is the tool it used (its name, which selects the words), what is the
 // file, dataset, phone, task or words it was about, which may be empty for
 // the steps that do not show it.
@@ -47191,100 +47277,98 @@ func (msgs Messages) AssistantJobGone() string {
 	return Catalog.Format(msgs.locale, "assistantJobGone", nil)
 }
 
-// AssistantPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// ComposerPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
 // in the language the app shows.
 //
-// All phones' right panel: the chip on the box of text pasted into it that
-// is too long to send as words, which goes as a file.
-func AssistantPasted(count int) string { return In(i18n.Locale()).AssistantPasted(count) }
+// The box under the thread: the chip of text pasted into it that is too
+// long to send as words, which goes as a file.
+func ComposerPasted(count int) string { return In(i18n.Locale()).ComposerPasted(count) }
 
-// AssistantPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// ComposerPasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
 // in the language of msgs.
 //
-// All phones' right panel: the chip on the box of text pasted into it that
-// is too long to send as words, which goes as a file.
-func (msgs Messages) AssistantPasted(count int) string {
-	return Catalog.Format(msgs.locale, "assistantPasted", map[string]any{"count": count})
+// The box under the thread: the chip of text pasted into it that is too
+// long to send as words, which goes as a file.
+func (msgs Messages) ComposerPasted(count int) string {
+	return Catalog.Format(msgs.locale, "composerPasted", map[string]any{"count": count})
 }
 
-// AssistantFiles says "Files"
+// ComposerFiles says "Files"
 // in the language the app shows.
 //
-// All phones' right panel: the row of the box's paper clip menu that
-// attaches files of any kind, and the title of the window that picks them.
-func AssistantFiles() string { return In(i18n.Locale()).AssistantFiles() }
+// The box's Attach menu, where the conversation takes files: the row that
+// attaches files of any kind; also the title of the file picker.
+func ComposerFiles() string { return In(i18n.Locale()).ComposerFiles() }
 
-// AssistantFiles says "Files"
+// ComposerFiles says "Files"
 // in the language of msgs.
 //
-// All phones' right panel: the row of the box's paper clip menu that
-// attaches files of any kind, and the title of the window that picks them.
-func (msgs Messages) AssistantFiles() string {
-	return Catalog.Format(msgs.locale, "assistantFiles", nil)
+// The box's Attach menu, where the conversation takes files: the row that
+// attaches files of any kind; also the title of the file picker.
+func (msgs Messages) ComposerFiles() string {
+	return Catalog.Format(msgs.locale, "composerFiles", nil)
 }
 
-// AssistantFilesUpTo says "Up to {mb} MB each"
+// ComposerFilesUpTo says "Up to {mb} MB each"
 // in the language the app shows.
 //
-// All phones' right panel: the line under Files in the box's paper clip
-// menu.
-func AssistantFilesUpTo(mb int) string { return In(i18n.Locale()).AssistantFilesUpTo(mb) }
+// The box's Attach menu: under Files, how large each file may be.
+func ComposerFilesUpTo(mb int) string { return In(i18n.Locale()).ComposerFilesUpTo(mb) }
 
-// AssistantFilesUpTo says "Up to {mb} MB each"
+// ComposerFilesUpTo says "Up to {mb} MB each"
 // in the language of msgs.
 //
-// All phones' right panel: the line under Files in the box's paper clip
-// menu.
-func (msgs Messages) AssistantFilesUpTo(mb int) string {
-	return Catalog.Format(msgs.locale, "assistantFilesUpTo", map[string]any{"mb": mb})
+// The box's Attach menu: under Files, how large each file may be.
+func (msgs Messages) ComposerFilesUpTo(mb int) string {
+	return Catalog.Format(msgs.locale, "composerFilesUpTo", map[string]any{"mb": mb})
 }
 
-// AssistantFileBad says "“{name}” is not a file of {mb} MB or less"
+// ComposerFileBad says "“{name}” is not a file of {mb} MB or less"
 // in the language the app shows.
 //
-// All phones' right panel: why a file dropped on the box or picked was not
-// attached.
-func AssistantFileBad(name string, mb int) string {
-	return In(i18n.Locale()).AssistantFileBad(name, mb)
-}
+// The box under the thread, in red: a file dropped on the box or picked was
+// not attached. name is the file's name.
+func ComposerFileBad(name string, mb int) string { return In(i18n.Locale()).ComposerFileBad(name, mb) }
 
-// AssistantFileBad says "“{name}” is not a file of {mb} MB or less"
+// ComposerFileBad says "“{name}” is not a file of {mb} MB or less"
 // in the language of msgs.
 //
-// All phones' right panel: why a file dropped on the box or picked was not
-// attached.
-func (msgs Messages) AssistantFileBad(name string, mb int) string {
-	return Catalog.Format(msgs.locale, "assistantFileBad", map[string]any{"name": name, "mb": mb})
+// The box under the thread, in red: a file dropped on the box or picked was
+// not attached. name is the file's name.
+func (msgs Messages) ComposerFileBad(name string, mb int) string {
+	return Catalog.Format(msgs.locale, "composerFileBad", map[string]any{"name": name, "mb": mb})
 }
 
-// AssistantFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// ComposerFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
 // in the language the app shows.
 //
-// All phones' right panel: why no more files were attached to the message.
-func AssistantFilesMax(count int) string { return In(i18n.Locale()).AssistantFilesMax(count) }
+// The box under the thread, in red: why no more files were attached to the
+// message.
+func ComposerFilesMax(count int) string { return In(i18n.Locale()).ComposerFilesMax(count) }
 
-// AssistantFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// ComposerFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
 // in the language of msgs.
 //
-// All phones' right panel: why no more files were attached to the message.
-func (msgs Messages) AssistantFilesMax(count int) string {
-	return Catalog.Format(msgs.locale, "assistantFilesMax", map[string]any{"count": count})
+// The box under the thread, in red: why no more files were attached to the
+// message.
+func (msgs Messages) ComposerFilesMax(count int) string {
+	return Catalog.Format(msgs.locale, "composerFilesMax", map[string]any{"count": count})
 }
 
-// AssistantFilesDefault says "Look at the attached files."
+// ComposerFilesDefault says "Look at the attached files."
 // in the language the app shows.
 //
-// All phones' right panel: the words a message to Automan goes with when
-// the person attached files and wrote nothing.
-func AssistantFilesDefault() string { return In(i18n.Locale()).AssistantFilesDefault() }
+// The box under the thread: the message sent when the person attached files
+// with an empty field.
+func ComposerFilesDefault() string { return In(i18n.Locale()).ComposerFilesDefault() }
 
-// AssistantFilesDefault says "Look at the attached files."
+// ComposerFilesDefault says "Look at the attached files."
 // in the language of msgs.
 //
-// All phones' right panel: the words a message to Automan goes with when
-// the person attached files and wrote nothing.
-func (msgs Messages) AssistantFilesDefault() string {
-	return Catalog.Format(msgs.locale, "assistantFilesDefault", nil)
+// The box under the thread: the message sent when the person attached files
+// with an empty field.
+func (msgs Messages) ComposerFilesDefault() string {
+	return Catalog.Format(msgs.locale, "composerFilesDefault", nil)
 }
 
 // WallSelectAll says "Select all"

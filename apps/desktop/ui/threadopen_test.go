@@ -74,7 +74,7 @@ func TestContinueWaitsForTheOpen(t *testing.T) {
 	dr := ta.draftOf(c)
 	dr.text = "Again"
 	fp.letGo(c, nil)
-	ta.send(modeContinue, ta.devices[0], th, dr)
+	ta.send(modeContinue, &ta.devices[0], th, dr)
 	fp.settleOpens()
 	for i := 0; i < 50; i++ {
 		ta.sync()
@@ -103,10 +103,10 @@ func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 	th := thread{ref: threadRef{Conv: c}, conv: &s}
 	ta.waitFor(t, "the keychain", func() bool {
 		tt.Frame()
-		mode, _, _ := ta.composerFor(d, th)
+		mode, _, _ := ta.composerFor(&d, th)
 		return mode != modeNone
 	})
-	mode, dr, why := ta.composerFor(d, th)
+	mode, dr, why := ta.composerFor(&d, th)
 	if mode != modeBlocked || dr.key != c || why == "" {
 		t.Errorf("mode %v, draft %q, why %q", mode, dr.key, why)
 	}

@@ -75,10 +75,13 @@ type run struct {
 	// (skilltool.go); what the file keeps (redact.go); and, for a
 	// conversation read back from its file (Open), what it began with
 	// (resume.go). specs are the phone's tools, which its extension
-	// registers, and annotations their hints; def is the task's definition.
+	// registers, annotations their hints and titles their lines in the
+	// system prompt; phonePrompt is the extension's part of the prompt; def
+	// is the task's definition.
 	specs       []ai.Tool
-	system      string
+	phonePrompt []extensions.Section
 	annotations map[string]extensions.ToolAnnotations
+	titles      map[string]string
 	def         Definition
 	prompted    []string
 	told        []string
@@ -95,8 +98,8 @@ type run struct {
 	// (askedSkills), which the first message carries; they are in guided.
 	asked string
 	// folder is the conversation's folder, the extensions' cwd: its own, or
-	// a row's job's; "" for a Runner that keeps none. prompt is the built
-	// system prompt's part of a conversation without a phone (builtPrompt).
+	// a row's job's; "" for a Runner that keeps none. prompt is the
+	// conversation's part of its built system prompt (builtPrompt).
 	// attached is what a phone's task attached, for its first message.
 	folder   string
 	prompt   extensions.BuildSystemPromptOptions
@@ -132,6 +135,7 @@ type taskState struct {
 	Device    string
 	Screen    bool
 	Pictures  int
+	Files     []string
 	Waiting   string
 	Log       []Step
 	LogFirst  int
@@ -178,7 +182,7 @@ func statusOf(st runtime.Status[taskState]) Status {
 		End: st.End, Summary: st.Summary, Steps: st.Steps, Cost: st.Cost, Tokens: st.Tokens, Priced: st.Priced,
 		Switches: st.Switches, TaskID: st.Ref, Steering: st.Steering, FollowUp: st.FollowUp, Returned: st.Returned, Continues: st.Continues, Continuable: st.Continuable,
 		Stretches: st.Stretches, Resumed: st.Resumed, Worked: st.Worked, ID: st.ID, By: st.By, Screen: a.Screen, Pictures: a.Pictures,
-		Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills, Mode: a.Mode,
+		Files: a.Files, Waiting: a.Waiting, Waited: st.Waited, Skills: a.Skills, Mode: a.Mode,
 		// Appends to the run's log never show in a copy.
 		Log: a.Log[:len(a.Log):len(a.Log)], LogFirst: a.LogFirst, Version: st.Version,
 		Scheduled: a.Scheduled, Met: st.Met, Job: a.Job, Row: a.Row, Name: a.Name, Suggested: a.Suggested}

@@ -55,12 +55,24 @@ var capabilities = []string{extFiles, extDatasets, extSubagent, extJobs}
 // Automan's own definitions name them.
 func ExtensionNames() []string { return slices.Clone(extensionNames) }
 
+// notOnPhone are the extensions a definition with phone may not name: an
+// agent on a phone hands no work to other phones.
+var notOnPhone = []string{extSubagent, extJobs}
+
 // Capabilities are the extensions an embedder may offer (Options.Extensions).
 func Capabilities() []string { return slices.Clone(capabilities) }
 
+// CapabilitiesFor are the capabilities a definition that names the
+// extensions may name: with phone, those an agent on a phone may have.
+func CapabilitiesFor(names []string) []string {
+	if !slices.Contains(names, extPhone) {
+		return Capabilities()
+	}
+	return slices.DeleteFunc(Capabilities(), func(c string) bool { return slices.Contains(notOnPhone, c) })
+}
+
 // checkExtensions refuses a definition that names no extension, one that
-// is not there, or phone with subagent or jobs: an agent on a phone hands
-// no work to other phones.
+// is not there, or phone with one of notOnPhone.
 func checkExtensions(names []string) error {
 	if len(names) == 0 {
 		return errors.New("extensions: none named")
@@ -70,7 +82,7 @@ func checkExtensions(names []string) error {
 			return fmt.Errorf("extensions: no extension named %q", n)
 		}
 	}
-	for _, n := range []string{extSubagent, extJobs} {
+	for _, n := range notOnPhone {
 		if slices.Contains(names, extPhone) && slices.Contains(names, n) {
 			return fmt.Errorf("extensions: %s and %s do not go together", extPhone, n)
 		}
@@ -341,9 +353,11 @@ func (s *stretch) mode() policy.Mode {
 }
 
 // phoneExtension connects the stretch to the phone as the session starts
-// and registers the phone's tools with their hints; before the agent starts
-// it gives the stretch's first message and the system prompt. A connection
-// that fails ends the stretch.
+// and registers the phone's tools with their hints and titles. Before the
+// agent starts it gives the stretch's first message and adds its sections
+// and guideline to the system prompt; then, with the first request and
+// after each turn, the screen a message of the person's asks about. A
+// connection that fails ends the stretch.
 func (s *stretch) phoneExtension(api *extensions.API) {
 	ru := s.ru
 	api.OnSessionStart(func(ctx extensions.Context, _ extensions.SessionStartEvent) error {
@@ -355,19 +369,42 @@ func (s *stretch) phoneExtension(api *extensions.API) {
 		ru.s.SetRef(ref)
 		for _, spec := range ru.specs {
 			d := definition(spec, s.phone(spec.Name))
-			d.Annotations = ru.annotations[spec.Name]
+			d.Annotations, d.PromptSnippet = ru.annotations[spec.Name], ru.titles[spec.Name]
 			api.RegisterTool(d)
 		}
 		return nil
 	})
-	api.OnBeforeAgentStart(func(ctx extensions.Context, _ extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+	api.OnBeforeAgentStart(func(ctx extensions.Context, e extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
 		m, end, summary := s.open(ctx)
 		if end != runtime.Running {
 			ctx.Abort(runtime.EndCause{End: end, Summary: summary})
 			return nil, nil
 		}
-		c, system := customOf(m), ru.system
-		return &extensions.BeforeAgentStartResult{Message: &c, SystemPrompt: &system}, nil
+		o := e.SystemPromptOptions
+		o.Sections = append(o.Sections, ru.phonePrompt...)
+		if len(o.ToolGuidelines) > 0 {
+			o.PromptGuidelines = append(o.PromptGuidelines, showFirst)
+		}
+		c := customOf(m)
+		return &extensions.BeforeAgentStartResult{Message: &c}, nil
+	})
+	api.OnBeforeAgentStart(func(ctx extensions.Context, _ extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+		ms := s.screenNote(ctx)
+		if len(ms) == 0 {
+			return nil, nil
+		}
+		m := customOf(ms[0])
+		return &extensions.BeforeAgentStartResult{Message: &m}, nil
+	})
+	api.OnTurnEnd(func(ctx extensions.Context, e extensions.TurnEndEvent) (*extensions.BoundaryResult, error) {
+		if !s.notesDue(ctx, e) {
+			return nil, nil
+		}
+		ms := s.screenNote(ctx)
+		if len(ms) == 0 {
+			return nil, nil
+		}
+		return &extensions.BoundaryResult{Entries: entries(slices.Clone(e.Entries), ms)}, nil
 	})
 	// The person stopped the task, or its lease is gone: nothing more runs.
 	api.OnToolResult(func(ctx extensions.Context, e extensions.ToolResultEvent) (*extensions.ToolResultEventResult, error) {
@@ -434,20 +471,13 @@ func (s *stretch) guidesExtension(api *extensions.API) {
 	})
 }
 
-// notesExtension tells the model of a change of mode or skills, and on a
-// phone gives the screen a message of the person's asks about: with the
+// notesExtension tells the model of a change of mode or skills: with the
 // first request, and at the end of each turn another request follows.
 func (s *stretch) notesExtension(api *extensions.API) {
-	notes := []func(context.Context) []agent.Message{
-		func(context.Context) []agent.Message { return s.modeNote() },
-		func(context.Context) []agent.Message { return s.skillsNote() },
-	}
-	if s.ru.hasPhone() {
-		notes = append(notes, s.screenNote)
-	}
+	notes := []func() []agent.Message{s.modeNote, s.skillsNote}
 	for _, note := range notes {
-		api.OnBeforeAgentStart(func(ctx extensions.Context, _ extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
-			ms := note(ctx)
+		api.OnBeforeAgentStart(func(extensions.Context, extensions.BeforeAgentStartEvent) (*extensions.BeforeAgentStartResult, error) {
+			ms := note()
 			if len(ms) == 0 {
 				return nil, nil
 			}
@@ -456,22 +486,29 @@ func (s *stretch) notesExtension(api *extensions.API) {
 		})
 	}
 	api.OnTurnEnd(func(ctx extensions.Context, e extensions.TurnEndEvent) (*extensions.BoundaryResult, error) {
-		if ctx.Err() != nil || s.finished != nil {
-			return nil, nil
-		}
-		if len(e.Message.ToolCalls()) == 0 && !ctx.HasPendingMessages() && (s.nudged || !s.ru.names(extFinish)) {
-			// The Run ends: the notes wait for the next request.
+		if !s.notesDue(ctx, e) {
 			return nil, nil
 		}
 		var ms []agent.Message
 		for _, note := range notes {
-			ms = append(ms, note(ctx)...)
+			ms = append(ms, note()...)
 		}
 		if len(ms) == 0 {
 			return nil, nil
 		}
 		return &extensions.BoundaryResult{Entries: entries(slices.Clone(e.Entries), ms)}, nil
 	})
+}
+
+// notesDue reports whether Automan's notes go after the turn: another
+// request follows. A turn of text with nothing waiting ends the Run when the
+// model was nudged or the definition has no finish, and the notes wait for
+// the next request.
+func (s *stretch) notesDue(ctx extensions.Context, e extensions.TurnEndEvent) bool {
+	if ctx.Err() != nil || s.finished != nil {
+		return false
+	}
+	return len(e.Message.ToolCalls()) > 0 || ctx.HasPendingMessages() || !s.nudged && s.ru.names(extFinish)
 }
 
 // finishing is the finish extension's part after its tool: the nudge, and

@@ -26,8 +26,8 @@ type draft struct {
 	quotes []string
 	screen bool
 	pics   []picture
-	// files and pasted are an assistant's message's: files by path, and pasted
-	// text too long for its words.
+	// files and pasted are files by path, and pasted text too long for the
+	// message's words, where its conversation takes them (takes).
 	files  []string
 	pasted []string
 	// skills are the person's skills the conversation may use as the menu
@@ -140,9 +140,10 @@ func (d *draft) removePicture(i int) {
 	}
 }
 
-// extra is the screen and pictures the message goes with.
+// extra is the screen, pictures, files and pasted text the message goes
+// with.
 func (d *draft) extra() operator.Extra {
-	x := operator.Extra{Screen: d.screen}
+	x := operator.Extra{Screen: d.screen, Files: slices.Clone(d.files), Pasted: slices.Clone(d.pasted)}
 	for _, p := range d.pics {
 		x.Images = append(x.Images, p.img)
 	}
@@ -160,7 +161,7 @@ func (d *draft) words() string {
 	case len(d.pics) > 0:
 		return locales.ComposerPicturesDefault()
 	case len(d.files)+len(d.pasted) > 0:
-		return locales.AssistantFilesDefault()
+		return locales.ComposerFilesDefault()
 	}
 	return d.text
 }
