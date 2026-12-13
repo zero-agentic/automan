@@ -1,29 +1,49 @@
 # Changelog
 
-What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; see [docs/RELEASING.md](docs/RELEASING.md).
+What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; when a release has many entries or breaking changes, group them under `#### Breaking`, `#### Features`, `#### Improvements`, and `#### Fixes` (omit empty groups). See [docs/RELEASING.md](docs/RELEASING.md).
 
 ## Unreleased
 
+#### Breaking
+
 - Send task's Planner is removed.
 - Agent definitions have no kind; a definition file with `kind:` is refused.
-- Every conversation and batch task has its own folder.
+- Agent definitions no longer take `{{rules}}`.
 - All data is in `~/.automan` on macOS, Windows and Linux.
 - Old data is not moved; a one-time notice shows where it is.
 - PINs and model keys are files in `~/.automan`, readable by programs and agents on this computer. Unlocking asks for no Touch ID, Windows Hello or password.
-- Model keys are in `auth.json` in pi's format, with `!command` and `$VAR` values.
+- Model keys are in `auth.json`, with `!command` and `$VAR` values.
 - `--fake` uses `~/.automan/fake`.
 - Automan on Android and iPhone keeps its data in a new place; old data is not carried over; API keys stay.
+
+#### Features
+
+- Every conversation and batch task has its own folder.
 - An agent definition's `tools:` filters all its tools; without `tools:`, all are on.
-- iPhone: on pages where iOS accessibility stops answering, reads show the text of a picture of the screen. No repeated reads while recording.
 - Automan in All phones starts tasks on phones: one, several at once, or a chain. A task for a busy phone waits; Stop all cancels it. The conversation shows each task and the total cost.
 - Rules mode asks before Automan starts or steers tasks on phones. Auto and Full access do not ask; Read only starts none.
 - Proposed batch tasks can install an app, clear app data after each row, retry failed rows and keep to chosen apps.
 - Automan on a phone reads and writes files and uses datasets. In Rules and Auto, changes outside its folder and dataset deletions ask, on that phone's page.
 - Every agent reads `~/.automan/AGENTS.md` and `~/.automan/APPEND_SYSTEM.md`.
-- Agent definitions no longer take `{{rules}}`.
 - Settings › Agents: checkboxes for files, datasets, tasks on phones and batch tasks.
 - A phone's page attaches files and long pasted text. The thread shows attachments and file and dataset steps.
+- Datasets: edit cells in place by double-clicking, pressing Enter or F2, or typing directly (including IME input); Tab and Shift+Tab move across columns in visual order, the separate edit bar is gone, and selection follows rows through sort, insert and delete.
+- WebP image attachments now show thumbnails in the message box.
+
+#### Improvements
+
+- iPhone: on pages where iOS accessibility stops answering, reads show the text of a picture of the screen. No repeated reads while recording.
 - Datasets: the table fills the page.
+- Desktop UI rebuilt on MyGo 1.0: 8-phone wall CPU drops 28%, rapid page switching is 1.7× faster with 40% lower P95 latency, 300-row dataset tables use 73% less idle CPU and 7% less memory, and idle and live-mirror CPU and wakeups drop noticeably.
+- Switching languages now updates open screens in place without losing your scroll position or form inputs.
+- Wi-Fi pairing code now uses a six-box code input.
+
+#### Fixes
+
+- Activity replay now advances past the first step during automatic playback and keeps focus on the playback buttons while stepping.
+- Needs you: when a multi-phone approval card shrinks to one remaining request, Allow and Deny now answer that remaining request instead of the already-cleared first one.
+- Datasets: reloading a table after an external or background change now clears stale row selections instead of leaving broken toolbar actions.
+- Phone window: Keep on top stays visible at the default width while a task runs, and choosing a phone connection from Checkup opens Settings › Phones directly.
 
 ## 0.0.6 (2026-12-10)
 

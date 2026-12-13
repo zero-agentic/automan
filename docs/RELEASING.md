@@ -113,7 +113,18 @@ Builds from the source are the development build, `app.automan.companion.dev`, s
 
 Newest first. Each release is a `## <version> (<YYYY-MM-DD>)` heading followed by short bullets for people; notes not released yet wait under `## Unreleased` at the top, which a dev build of the app should leave out. A heading's first word is its version (as MyGo's `update.ReleaseNotes` reads it too), and headings inside fenced code blocks do not count.
 
-[CHANGELOG.zh-CN.md](../CHANGELOG.zh-CN.md) is its Simplified Chinese translation, which Automan shows in What's new and on the update card when the app is in Chinese (`zh-Hans`), and which the release's page on GitHub shows below the English notes, after a rule and the heading 中文 (`release notes -page -manifest latest.json`, which `scripts/publish.sh` takes; a release without Chinese notes has only the English ones). It has the same headings, and under each a Chinese bullet for each English one, in the same order: whoever releases writes both. `tag` stamps both files' `## Unreleased` with the version and commits them together, and refuses a release whose Chinese notes are missing or have another number of bullets than the English ones. `go test ./scripts/release` checks the files against each other (`TestChangelogTranslations`): the same headings in the same order, and as many bullets under each. Translations are listed in `scripts/release/changelog.go` (`translations`) and embedded by the root package (`automan.ChangelogTranslations`); another language takes an entry in both. The app's Japanese has no translation of the changelog: Automan in Japanese shows the English notes.
+When a release has many notes (roughly 6 or more) or includes breaking changes, group the bullets with level-four subheadings in this order, omitting empty groups:
+
+| `CHANGELOG.md` | `CHANGELOG.zh-CN.md` | What goes in |
+| --- | --- | --- |
+| `#### Breaking` | `#### 破坏性更新` | Removed features, config/schema incompatibilities, data location moves, or manual migration steps |
+| `#### Features` | `#### 新功能` | New user-facing capabilities |
+| `#### Improvements` | `#### 改进` | Performance gains, UX refinements, and behavioral improvements |
+| `#### Fixes` | `#### 修复` | User-facing bug fixes |
+
+Small releases with only a few non-breaking bullets may list them directly under the `## <version>` heading without subheadings.
+
+[CHANGELOG.zh-CN.md](../CHANGELOG.zh-CN.md) is its Simplified Chinese translation, which Automan shows in What's new and on the update card when the app is in Chinese (`zh-Hans`), and which the release's page on GitHub shows below the English notes, after a rule and the heading 中文 (`release notes -page -manifest latest.json`, which `scripts/publish.sh` takes; a release without Chinese notes has only the English ones). It has the same headings and subheadings, and under each a Chinese bullet for each English one, in the same order: whoever releases writes both. `tag` stamps both files' `## Unreleased` with the version and commits them together, and refuses a release whose Chinese notes are missing or have another number of bullets than the English ones. `go test ./scripts/release` checks the files against each other (`TestChangelogTranslations`): the same headings in the same order, and as many bullets under each. Translations are listed in `scripts/release/changelog.go` (`translations`) and embedded by the root package (`automan.ChangelogTranslations`); another language takes an entry in both. The app's Japanese has no translation of the changelog: Automan in Japanese shows the English notes.
 
 ### The command
 
