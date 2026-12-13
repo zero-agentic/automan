@@ -51,6 +51,11 @@ func (g *Gateway) addStepLocked(t *task, st StepView, intent, screenText string)
 	st.Index = t.next
 	t.next++
 	t.stepCount++
+	if st.StageID == "" {
+		if d := g.devices[t.deviceID]; d != nil && d.lease != nil && d.lease.task == t && d.lease.stage != nil {
+			st.StageID = d.lease.stage.StageID
+		}
+	}
 	t.steps = append(t.steps, st)
 	if n := len(t.steps); n > maxTaskSteps {
 		t.steps = append([]StepView(nil), t.steps[n-maxTaskSteps:]...)
@@ -70,6 +75,9 @@ func (g *Gateway) updateStepLocked(t *task, st StepView, intent, screenText stri
 			}
 			if st.After == "" {
 				st.After = t.steps[i].After
+			}
+			if st.StageID == "" {
+				st.StageID = t.steps[i].StageID
 			}
 			t.steps[i] = st
 			break

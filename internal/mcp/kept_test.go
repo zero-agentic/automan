@@ -78,7 +78,8 @@ func meta(t *testing.T, res *sdk.CallToolResult) map[string]any {
 }
 
 // Automan's own agent's results carry _meta with the text as the transcript
-// keeps it, and say which calls are secret; no other session's results do.
+// keeps it, and say which calls are secret; no other session's results do,
+// but for a phone_batch's step outcomes.
 func TestKeptMetaOnlyForTheBuiltinSession(t *testing.T) {
 	h := keptHarness(t)
 	own := h.builtin(t)
@@ -100,7 +101,8 @@ func TestKeptMetaOnlyForTheBuiltinSession(t *testing.T) {
 	}})
 	m = meta(t, res)
 	steps, _ := m["secret_steps"].([]any)
-	if m == nil || m["secret"] != true || len(steps) != 1 || steps[0] != float64(1) || !strings.Contains(m["kept"].(string), "step 1: ") {
+	outcomes, _ := m["steps"].([]any)
+	if m == nil || m["secret"] != true || len(steps) != 1 || steps[0] != float64(1) || !strings.Contains(m["kept"].(string), "step 1: ") || len(outcomes) != 2 {
 		t.Fatalf("batch: _meta %+v", res.Meta)
 	}
 	callResult(t, own, "phone_release", nil)
@@ -116,8 +118,8 @@ func TestKeptMetaOnlyForTheBuiltinSession(t *testing.T) {
 		t.Errorf("type over stdio has _meta %+v", res.Meta)
 	}
 	res = callResult(t, c.cs, "phone_batch", map[string]any{"steps": []map[string]any{{"tool": "type", "text": keptPassword}}})
-	if meta(t, res) != nil {
-		t.Errorf("batch over stdio has _meta %+v", res.Meta)
+	if m := meta(t, res); len(m) != 1 || m["steps"] == nil {
+		t.Errorf("batch over stdio has _meta %+v, want its steps alone", res.Meta)
 	}
 	callResult(t, c.cs, "phone_release", nil)
 

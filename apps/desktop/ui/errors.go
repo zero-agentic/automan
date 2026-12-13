@@ -134,6 +134,8 @@ var errorTable = []errEntry{
 	sentinel(operator.ErrOutputType, placeData, label(locales.JobsErrOutputType)),
 	sentinel(operator.ErrWait, placeRun, label(locales.JobsErrWait)),
 	sentinel(operator.ErrNotSchedulable, placeStart, label(locales.JobsErrNotSchedulable)),
+	sentinel(operator.ErrFlow, placeSteps, label(locales.JobsErrFlow)),
+	sentinel(operator.ErrNoFlow, placeSteps, label(locales.JobsErrNoFlow)),
 
 	// templates
 	sentinel(operator.ErrTemplateName, placeStart, label(func() string { return locales.JobsErrTemplateName(operator.MaxTemplateName) })),

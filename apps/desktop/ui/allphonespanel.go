@@ -420,7 +420,7 @@ func (a *app) taskRow(t operator.Task) {
 		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			mg.RichText(func() {
 				mg.Text(phone).Style(s.FontWeight(fwSemibold), s.FontSize(fsSmall), s.TextColor(pal.ink))
-				mg.Text(" · " + word).Style(s.FontSize(fsSmall), s.TextColor(pal.ink2))
+				mg.Text(" · "+word).Style(s.FontSize(fsSmall), s.TextColor(pal.ink2))
 			}).Style(s.SingleLine(true), s.MinWidth(0))
 			if last != "" {
 				mg.Text(last).Style(caption, s.TextColor(pal.ink3), s.MaxLines(2))
@@ -512,7 +512,12 @@ func (a *app) planCardOf(job *mg.Memo[operator.Job]) {
 			mg.Icon(icTasks).Style(s.FontSize(iconSmall), s.TextColor(pal.accentInk), s.NoShrink(true))
 			mg.Text(j.Spec.Heading()).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
 		})
-		mg.Text(j.Spec.Current().Text).Style(s.FontSize(fsSmall), s.LineHeight(1.45), s.TextColor(pal.ink2), s.MaxLines(4)).Selectable()
+		if text := strings.TrimSpace(j.Spec.Current().Text); text != "" {
+			mg.Text(text).Style(s.FontSize(fsSmall), s.LineHeight(1.45), s.TextColor(pal.ink2), s.MaxLines(4)).Selectable()
+		}
+		if j.Spec.Flow != nil {
+			rpaContractView(j.Spec.Flow)
+		}
 		var parts []string
 		parts = append(parts, jobMeta(j, len(j.Rows)))
 		if len(j.Spec.Outputs) > 0 {

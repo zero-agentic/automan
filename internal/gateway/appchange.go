@@ -47,6 +47,7 @@ type appAsk struct {
 	op       policy.Op
 	key      string       // the lease's appGrants key the approval grants
 	standing *standingAsk // an install's Always allow; nil when none may be kept
+	app      string       // the app as the call named it (appApproval)
 }
 
 // appTarget is what a phone_app call acts on.
@@ -75,37 +76,10 @@ func (t appTarget) update() bool { return t.op == policy.OpInstall && t.pkg.Inst
 
 // App implements phone_app.
 func (s *Session) App(ctx context.Context, req AppRequest) *Result {
-	action := strings.ToLower(strings.TrimSpace(req.Action))
-	var op policy.Op
-	switch action {
-	case "install":
-		op = policy.OpInstall
-		if len(req.Paths) == 0 {
-			return errResult(ErrInvalidArgument, `install takes paths: the .apk, the split APKs of one app, the .ipa or the .app folder, relative to the phone's folder on the computer (phone_files list shows it), such as ["app-debug.apk"].`)
-		}
-	case "uninstall", "clear", "stop":
-		op = policy.Op(action)
-		if strings.TrimSpace(req.App) == "" {
-			return errResult(ErrInvalidArgument, "%s takes app: an installed app's name or id, as phone_apps lists it.", action)
-		}
-	default:
-		return errResult(ErrInvalidArgument, "action must be install, uninstall, clear or stop.")
+	req, res := checkApp(req)
+	if res != nil {
+		return res
 	}
-	var rels []string
-	for _, p := range req.Paths {
-		clean, ok := cleanRel(p)
-		if !ok || clean == "" {
-			return errResult(ErrInvalidArgument, "%q is not a path inside the phone's folder on the computer: use a relative path without ..", p)
-		}
-		if !apppkg.IsAPK(clean) && !apppkg.IsIOSApp(clean) {
-			return errResult(ErrInvalidArgument, "%q is not an app: pass an .apk (or the split APKs of one app), an .ipa or a .app folder.", p)
-		}
-		rels = append(rels, clean)
-	}
-	if op != policy.OpInstall && op != policy.OpClear && len(rels) > 0 {
-		return errResult(ErrInvalidArgument, "%s takes app, not paths.", action)
-	}
-
 	l, res := s.acquire(req.Device)
 	if res != nil {
 		return res
@@ -114,19 +88,61 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 	g := s.g
 	ctx, cancel := g.callCtx(ctx, l)
 	defer cancel()
+	return g.finish(l, g.appAct(ctx, l, req))
+}
+
+// checkApp checks a phone_app call's arguments. It returns the request
+// with its action trimmed and in lower case, and its paths clean.
+func checkApp(req AppRequest) (AppRequest, *Result) {
+	action := strings.ToLower(strings.TrimSpace(req.Action))
+	switch action {
+	case "install":
+		if len(req.Paths) == 0 {
+			return req, errResult(ErrInvalidArgument, `install takes paths: the .apk, the split APKs of one app, the .ipa or the .app folder, relative to the phone's folder on the computer (phone_files list shows it), such as ["app-debug.apk"].`)
+		}
+	case "uninstall", "clear", "stop":
+		if strings.TrimSpace(req.App) == "" {
+			return req, errResult(ErrInvalidArgument, "%s takes app: an installed app's name or id, as phone_apps lists it.", action)
+		}
+	default:
+		return req, errResult(ErrInvalidArgument, "action must be install, uninstall, clear or stop.")
+	}
+	var rels []string
+	for _, p := range req.Paths {
+		clean, ok := cleanRel(p)
+		if !ok || clean == "" {
+			return req, errResult(ErrInvalidArgument, "%q is not a path inside the phone's folder on the computer: use a relative path without ..", p)
+		}
+		if !apppkg.IsAPK(clean) && !apppkg.IsIOSApp(clean) {
+			return req, errResult(ErrInvalidArgument, "%q is not an app: pass an .apk (or the split APKs of one app), an .ipa or a .app folder.", p)
+		}
+		rels = append(rels, clean)
+	}
+	if action != "install" && action != "clear" && len(rels) > 0 {
+		return req, errResult(ErrInvalidArgument, "%s takes app, not paths.", action)
+	}
+	req.Action, req.Paths = action, rels
+	return req, nil
+}
+
+// appAct runs a phone_app call that checkApp passed on the lease's phone,
+// from the gate to its result, which the caller finishes. phone_batch's app
+// steps run through it too (appStep).
+func (g *Gateway) appAct(ctx context.Context, l *lease, req AppRequest) *Result {
+	op, rels := policy.Op(req.Action), req.Paths
 	if res := g.gate(l, req.ApprovalID, true); res != nil {
-		return g.finish(l, res)
+		return res
 	}
 	d := l.dev
 	dev := g.driverOf(d)
 	if dev == nil {
-		return g.finish(l, errResult(ErrDeviceOffline, "%s is offline.", d.name()))
+		return errResult(ErrDeviceOffline, "%s is offline.", d.name())
 	}
 	am, ok := dev.(driver.AppManager)
 	if !ok {
-		return g.finish(l, errResult(ErrUnsupported, "Automan cannot install, uninstall, clear or stop apps on %s.", d.name()))
+		return errResult(ErrUnsupported, "Automan cannot install, uninstall, clear or stop apps on %s.", d.name())
 	}
-	args := argsJSON(map[string]any{"action": action, "paths": rels, "app": strings.TrimSpace(req.App)})
+	args := argsJSON(map[string]any{"action": req.Action, "paths": rels, "app": strings.TrimSpace(req.App)})
 	start := time.Now()
 
 	t, res := g.appTarget(ctx, l, am, op, rels, req.App)
@@ -136,13 +152,14 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 			text = appRefused(t, res)
 		}
 		g.recordApp(l, args, text, res, start)
-		return g.finish(l, res)
+		return res
 	}
 	g.mu.Lock()
 	taskApps := append([]string(nil), l.apps...)
+	stage := l.stage.Clone()
 	g.mu.Unlock()
-	scope := g.scopeOf(s)
-	in := policy.Input{Op: op, Launch: t.app, TaskApps: taskApps}
+	scope := g.scopeOf(l.session)
+	in := policy.Input{Op: op, Launch: t.app, TaskApps: taskApps, Stage: stage}
 	if scope.Mode == ScopeApps {
 		in.Scoped, in.ScopeApps = true, scope.Apps
 	}
@@ -156,14 +173,14 @@ func (s *Session) App(ctx context.Context, req AppRequest) *Result {
 	case policy.Deny:
 		res := refusal(v)
 		g.recordApp(l, args, appRefused(t, res), res, start)
-		return g.finish(l, res)
+		return res
 	case policy.Ask:
 		if res := g.askApp(ctx, l, req, t, v, raw, args, &t.jobRule, &t.rowRule); res != nil {
-			return g.finish(l, res)
+			return res
 		}
 	}
 	t.lifted = v
-	return g.finish(l, g.runApp(ctx, l, am, t, args, start))
+	return g.runApp(ctx, l, am, t, args, start)
 }
 
 // appTarget resolves what a call acts on: the package in the files for an
@@ -442,7 +459,7 @@ func (g *Gateway) askApp(ctx context.Context, l *lease, req AppRequest, t appTar
 		title := appTitle(t, l.dev.name())
 		info = g.openApproval(l, approval.Request{Kind: approval.KindAction, Binding: b, Rule: v.Rule, Title: title,
 			Detail: appDetail(s.agent.Name, req.Intent, t), App: t.name, Agent: s.agent.Name, TaskID: l.task.id,
-			DeviceName: l.dev.name(), Data: &appAsk{op: t.op, key: key, standing: st}}, v)
+			DeviceName: l.dev.name(), Data: &appAsk{op: t.op, key: key, standing: st, app: strings.TrimSpace(req.App)}}, v)
 		if res := g.afterOpen(l, info); res != nil {
 			return res
 		}
@@ -489,6 +506,11 @@ func (g *Gateway) runApp(ctx context.Context, l *lease, am driver.AppManager, t 
 	d := l.dev
 	d.act.Lock()
 	defer d.act.Unlock()
+	// The next phone_batch step reads the screen again: stopping or
+	// removing an app may change it (startScreen).
+	g.mu.Lock()
+	l.after, l.afterAt = nil, time.Time{}
+	g.mu.Unlock()
 	var err error
 	switch t.op {
 	case policy.OpInstall:

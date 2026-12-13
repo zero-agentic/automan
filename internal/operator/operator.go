@@ -315,6 +315,7 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 		return ru.refused(res.message())
 	}
 	s.res = res
+	s.applyStagePolicy(device)
 	kept := res.text
 	if res.kept != nil {
 		kept = res.kept.Kept
@@ -401,6 +402,7 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 // task cancelled it: the task ends as cancelled in Activity rather than as
 // the session's going away.
 func (s *stretch) close() {
+	s.clearStagePolicy()
 	defer func() {
 		if s.scancel != nil {
 			s.scancel()
@@ -622,7 +624,14 @@ func (ru *run) ended(show func()) {
 		if r.active[ru.req.Device] == ru.id {
 			delete(r.active, ru.req.Device)
 		}
-		freed = r.releaseLocked(ru.req.Device, ru.id)
+		if ru.req.returnClaim != "" {
+			c := r.claimOfLocked(ru.req.Device)
+			if c.holder == ru.id {
+				c.holder = ru.req.returnClaim
+			}
+		} else {
+			freed = r.releaseLocked(ru.req.Device, ru.id)
+		}
 	}
 	ru.used = time.Now()
 	r.trimLocked()

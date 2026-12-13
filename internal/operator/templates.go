@@ -66,7 +66,9 @@ func OpenTemplates(path string) (*Templates, error) {
 	if err := json.Unmarshal(data, &f); err != nil {
 		return nil, fmt.Errorf("harness: %s: %w", path, err)
 	}
-	if slices.ContainsFunc(f.Templates, func(tp Template) bool { return tp.Spec.Dist == "" || len(tp.Spec.Instructions) == 0 }) {
+	if slices.ContainsFunc(f.Templates, func(tp Template) bool {
+		return tp.Spec.Dist == "" || (len(tp.Spec.Instructions) == 0 && tp.Spec.Flow == nil && tp.Spec.FlowID == "")
+	}) {
 		// Templates of an earlier build: this one drops them.
 		log.Printf("harness: deleting the templates of an earlier build in %s", path)
 		if err := os.Remove(path); err != nil {

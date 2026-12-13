@@ -121,7 +121,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 	}
 	a := taskState{Device: req.Device, Screen: req.Extra.Screen, Pictures: len(req.Extra.Images), Files: attached.fileNames(), Scheduled: req.Scheduled,
 		NoMemory: cfg.NoMemory, Agent: cfg.Agent, Skills: skillNames(set), Mode: req.Mode}
-	if def.has(extSubagent) || def.has(extJobs) {
+	if def.has(extSubagent) || def.has(extJobs) || def.has(extRPA) {
 		a.TaskLimits = Limits{Steps: cfg.MaxSteps, Minutes: int(cfg.MaxTime / time.Minute), Cost: cfg.MaxCost}
 	}
 	rr := runtime.Request{ID: id, Agent: cfg.AgentName(), Task: task, By: req.Agent.Name, Config: cfg.runtimeConfig()}
@@ -162,6 +162,8 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		switch {
 		case req.job != nil:
 			from = req.job.claim
+		case req.returnClaim != "":
+			from = req.returnClaim
 		case req.parent != nil:
 			from = req.parent.task
 		case req.Scheduled != nil:
@@ -182,7 +184,15 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 			if r.active[req.Device] == id && !ru.s.Busy() {
 				delete(r.active, req.Device)
 			}
-			freed := r.releaseLocked(req.Device, id)
+			freed := false
+			if req.returnClaim != "" {
+				c := r.claimOfLocked(req.Device)
+				if c.holder == id {
+					c.holder = req.returnClaim
+				}
+			} else {
+				freed = r.releaseLocked(req.Device, id)
+			}
 			r.mu.Unlock()
 			if freed {
 				r.pokeJobs()

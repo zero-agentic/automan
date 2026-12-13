@@ -86,8 +86,9 @@ func TestHTTP(t *testing.T) {
 	// client: the phone is free again once no newer session of the agent
 	// continued its task (ResumeGrace).
 	cs := httpClient(t, ts.URL, "secret-token", "codex")
+	defer cs.Close()
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 27 {
+	if err != nil || len(tools.Tools) != 29 {
 		t.Fatalf("%d tools, %v", len(tools.Tools), err)
 	}
 	text := callText(t, cs, "phone_connect", map[string]any{"task": "Lunch"})

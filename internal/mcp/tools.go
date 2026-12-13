@@ -159,7 +159,7 @@ type appsIn struct {
 }
 
 type batchStep struct {
-	Tool       string     `json:"tool" jsonschema:"The action: tap, type, swipe, pinch, drag, key or launch; or wait_for, which waits for text as phone_wait_for does."`
+	Tool       string     `json:"tool" jsonschema:"The action: tap, type, swipe, pinch, drag, key or launch; wait_for, which waits for text as phone_wait_for does; or app, which stops, clears or uninstalls an app as phone_app does."`
 	Ref        int        `json:"ref,omitempty" jsonschema:"As in phone_tap, phone_type, phone_swipe, phone_pinch and phone_drag."`
 	Find       string     `json:"find,omitempty" jsonschema:"Instead of ref or x and y: the element to act on, by its text, looked for on the screen the step starts from. It matches element labels as phone_wait_for's text does: without case, and whole words in languages that put spaces between words. When no element matches, or several do, the step does nothing and the batch stops there; for several, the result lists them with their refs. For tap, type, swipe (in the element, with direction), pinch, and drag (from the element)."`
 	Role       string     `json:"role,omitempty" jsonschema:"With find: only elements of this role, such as switch or button."`
@@ -189,7 +189,8 @@ type batchStep struct {
 	HoldMS     int        `json:"hold_ms,omitempty" jsonschema:"As in phone_drag."`
 	PauseMS    *int       `json:"pause_ms,omitempty" jsonschema:"As in phone_drag."`
 	Key        string     `json:"key,omitempty" jsonschema:"As in phone_key."`
-	App        string     `json:"app,omitempty" jsonschema:"As in phone_launch."`
+	App        string     `json:"app,omitempty" jsonschema:"As in phone_launch; for app, as in phone_app."`
+	Action     string     `json:"action,omitempty" jsonschema:"For app, as in phone_app: stop, clear or uninstall."`
 	Language   string     `json:"language,omitempty" jsonschema:"As in phone_launch."`
 	Region     string     `json:"region,omitempty" jsonschema:"As in phone_launch."`
 	Intent     string     `json:"intent,omitempty" jsonschema:"Why this step, shown to the person."`
@@ -382,9 +383,12 @@ func nonNull(props map[string]*jsonschema.Schema, names ...string) {
 }
 
 var (
-	directions = []string{"up", "down", "left", "right"}
-	outcomes   = []string{"done", "failed", "partial", "cancelled"}
-	stepTools  = []string{"tap", "type", "swipe", "pinch", "drag", "key", "launch", "wait_for", "phone_tap", "phone_type", "phone_swipe", "phone_pinch", "phone_drag", "phone_key", "phone_launch", "phone_wait_for"}
+	directions   = []string{"up", "down", "left", "right"}
+	outcomes     = []string{"done", "failed", "partial", "cancelled"}
+	rotations    = []string{"portrait", "landscape", "upside_down", "reverse_landscape", "auto"}
+	appearances  = []string{"light", "dark"}
+	deviceResets = []string{"rotation", "appearance", "location", "language", "all"}
+	stepTools    = []string{"tap", "type", "swipe", "pinch", "drag", "key", "launch", "wait_for", "app", "phone_tap", "phone_type", "phone_swipe", "phone_pinch", "phone_drag", "phone_key", "phone_launch", "phone_wait_for", "phone_app"}
 )
 
 func patchSwipe(p map[string]*jsonschema.Schema) {
@@ -566,10 +570,11 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_batch", Title: "Run several steps",
-		Description: "Run up to 50 tap, type, swipe, pinch, drag, key, launch and wait_for steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout or live, does not stop it) or whose tap left a switch or checkbox as it was. " +
+		Description: "Run up to 50 tap, type, swipe, pinch, drag, key, launch, wait_for and app steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout or live, does not stop it) or whose tap left a switch or checkbox as it was. " +
 			"A step can decide by the screen it starts from, so you need not stop to look: find names its element by text instead of ref; if_shown, if_not_shown, if_on and if_off run it only when the screen meets them, and skip it otherwise; a swipe with until swipes until a text shows; wait_for waits for text. " +
 			"find, until and wait_for stop the batch when their text is not there (find also when it matches several elements, listing their refs); a skipped step does not. " +
 			"For example, open Battery in Settings and turn on Battery Percentage only if it is off: [{\"tool\":\"launch\",\"app\":\"Settings\"},{\"tool\":\"swipe\",\"direction\":\"up\",\"until\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery Percentage\",\"role\":\"switch\",\"if_off\":\"Battery Percentage\"}]. " +
+			"An app step stops an app, clears its data or uninstalls it, such as {\"tool\":\"app\",\"action\":\"uninstall\",\"app\":\"Dinely\"}, and asks the person as phone_app does; it cannot clear an iPhone app's data, which takes phone_app with paths. " +
 			"All steps share the call's 45 s, waits and every swipe of until included; when they run out, the result names the steps not done. " +
 			"If a step returns approval_pending, repeat the batch from that step on, with the step's approval_id on it: the steps before it are done.",
 		InputSchema: schema[batchIn](func(p map[string]*jsonschema.Schema) {
@@ -583,6 +588,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			nonNull(item.Properties, "x", "y", "any", "area")
 			enum(item.Properties["key"], gateway.KeyNames()...)
 			enum(item.Properties["role"], gateway.RoleNames()...)
+			enum(item.Properties["action"], "stop", "clear", "uninstall")
 			bounds(item.Properties["max_swipes"], 1, gateway.MaxUntilSwipes)
 			bounds(item.Properties["timeout_ms"], 0, 45000)
 			texts := gateway.MaxWaitTexts
@@ -595,7 +601,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			for _, st := range in.Steps {
 				a := gateway.Action{Tool: strings.TrimPrefix(st.Tool, "phone_"), Ref: st.Ref, LongPress: st.LongPress, Text: st.Text,
 					Append: st.Append, Submit: st.Submit, Direction: strings.ToLower(st.Direction), From: st.From.screen(), To: st.To.screen(),
-					DurationMS: st.DurationMS, Scale: st.Scale, Rotation: st.Rotation, Via: waypoints(st.Via), HoldMS: st.HoldMS, PauseMS: st.PauseMS, Key: st.Key, App: st.App, Language: st.Language, Region: st.Region, Intent: st.Intent, ApprovalID: st.ApprovalID,
+					DurationMS: st.DurationMS, Scale: st.Scale, Rotation: st.Rotation, Via: waypoints(st.Via), HoldMS: st.HoldMS, PauseMS: st.PauseMS, Key: st.Key, App: st.App, AppAction: strings.ToLower(strings.TrimSpace(st.Action)), Language: st.Language, Region: st.Region, Intent: st.Intent, ApprovalID: st.ApprovalID,
 					Settle: settleArg(st.SettleMS),
 					// The texts stay as given: the gateway trims them, and
 					// refuses a blank one rather than run without it.
@@ -608,7 +614,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 				}
 				br.Steps = append(br.Steps, a)
 			}
-			return render(s.session(req, remote).Batch(ctx, br)), nil, nil
+			return renderBatch(s.session(req, remote).Batch(ctx, br)), nil, nil
 		})
 
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_read_list", Title: "Read a long list",
@@ -735,9 +741,9 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 			"Read only allows only reading them. What a phone cannot do returns unsupported with why: location works on Android emulators, iOS Simulators and iPhones with Automan on the iPhone, not on Android phones. " +
 			"An iPhone or iPad on CoreDevice moves the task to Automan on the iPhone for a change, when it is installed.",
 		InputSchema: schema[deviceIn](func(p map[string]*jsonschema.Schema) {
-			enum(p["rotation"], "portrait", "landscape", "upside_down", "reverse_landscape", "auto")
-			enum(p["appearance"], "light", "dark")
-			enum(p["reset"].Items, "rotation", "appearance", "location", "language", "all")
+			enum(p["rotation"], rotations...)
+			enum(p["appearance"], appearances...)
+			enum(p["reset"].Items, deviceResets...)
 			nonNull(p, "location")
 			ll := p["location"].Properties
 			bounds(ll["latitude"], -90, 90)
@@ -779,6 +785,7 @@ func (s *Server) addTools(srv *sdk.Server, remote bool) {
 		})
 
 	s.addTaskTools(srv, remote)
+	s.addRPATools(srv, remote)
 }
 
 // pointArg turns optional x and y into a point; both or neither.

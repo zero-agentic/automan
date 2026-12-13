@@ -22,7 +22,7 @@ import (
 // which the runner calls itself, and the phone_task_ tools, since Automan's
 // own agent hands no task to itself.
 func forbidden(name string) bool {
-	return name == "phone_connect" || name == "phone_release" || strings.HasPrefix(name, "phone_task_")
+	return name == "phone_connect" || name == "phone_release" || strings.HasPrefix(name, "phone_task_") || strings.HasPrefix(name, "phone_rpa_")
 }
 
 // waits are the tools that wait for the person: their time does not count
@@ -127,13 +127,18 @@ type finishDetails struct {
 
 // finish gives the model's own outcome and summary, which settle the task
 // if it stands when the Run ends.
-func (s *stretch) finish(_ context.Context, args map[string]any) (agent.AgentToolResult, error) {
+func (s *stretch) finish(ctx context.Context, args map[string]any) (agent.AgentToolResult, error) {
 	ru := s.ru
 	outcome, _ := args["outcome"].(string)
 	summary, _ := args["summary"].(string)
 	d := finishDetails{Outcome: runtime.Failed, Summary: strings.TrimSpace(summary)}
 	if strings.EqualFold(strings.TrimSpace(outcome), "done") {
 		d.Outcome = runtime.Done
+	}
+	if d.Outcome == runtime.Done {
+		if why := s.verifyFinishChecks(ctx); why != "" {
+			return answerOf("error: verify_failed\n" + why), nil
+		}
 	}
 	values, why := ru.outputs(args)
 	if why != "" {

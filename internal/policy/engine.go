@@ -219,7 +219,7 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	if v.Decision == Ask {
 		v.Asks, v.AskClasses = asks, classes
 	}
-	return v
+	return evaluateStage(in, app, system, v)
 }
 
 // ruleClass is the class of a rule's ask: Payments, or the person's own.

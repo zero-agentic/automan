@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><title>Automan · RPA 编辑器</title>
+<style>
+body{margin:0;background:var(--background,#fff);color:var(--foreground,#171717);font-family:var(--font-sans,-apple-system,"PingFang SC",system-ui,sans-serif)}
+.scroller{overflow-x:auto;padding:2px 0 8px}
+
+.am{--acc:#5450d8;--accT:#f0effd;--accT2:#e4e2fb;--accI:#4540c4;--ink:#18181b;--ink2:#52525b;--ink3:#a1a1aa;--ink4:#c8c8cf;--line:#e8e8ec;--line2:#d6d6dc;--hov:#f4f4f6;--bg:#fafafb;--red:#dc2626;--redT:#fef2f2;
+ position:relative;min-width:1080px;height:720px;display:flex;flex-direction:column;overflow:hidden;background:#fff;color:var(--ink);
+ font:13px/1.5 -apple-system,"PingFang SC",system-ui,sans-serif;border:1px solid var(--line2);border-radius:12px;-webkit-font-smoothing:antialiased}
+.am *{box-sizing:border-box}
+.am button,.am input,.am select,.am textarea{font:inherit;color:inherit}
+.am svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.am .fill{flex:1}
+.am.dragging,.am.dragging *{cursor:grabbing!important;user-select:none}
+
+/* app bar */
+.am .bar{height:52px;flex:none;display:flex;align-items:center;gap:6px;padding:0 12px 0 10px;border-bottom:1px solid var(--line);position:relative;z-index:5;background:#fff}
+.am .back{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;color:var(--ink2);cursor:pointer}
+.am .back:hover{background:var(--hov)}
+.am .wfn{all:unset;font-size:14px;font-weight:600;padding:4px 6px;border-radius:6px;border:1px solid transparent}
+.am .wfn:hover{background:var(--hov)}.am .wfn:focus{border-color:var(--acc);background:#fff}
+.am .state{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:5px;margin-left:2px}
+.am .state i{width:6px;height:6px;border-radius:3px;background:#22c55e}
+.am .tabs{position:absolute;left:50%;transform:translateX(-50%);display:flex;gap:2px;background:var(--hov);padding:3px;border-radius:9px}
+.am .tabs button{all:unset;cursor:pointer;height:26px;padding:0 14px;border-radius:7px;font-size:12.5px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+.am .tabs button.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.am .tabs small{font-size:11px;color:var(--ink3)}
+.am .b{all:unset;cursor:pointer;height:30px;padding:0 11px;border-radius:8px;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:#fff;font-weight:500;white-space:nowrap;font-size:12.5px}
+.am .b:hover{background:var(--hov)}
+.am .b.ghost{border-color:transparent;background:transparent;color:var(--ink2);font-weight:400}.am .b.ghost:hover{background:var(--hov);color:var(--ink)}
+.am .b.on{background:var(--hov);color:var(--ink)}
+.am .b.pri{background:var(--ink);border-color:var(--ink);color:#fff}.am .b.pri:hover{background:#27272a}
+.am .b.dis{opacity:.35;pointer-events:none}
+.am .b.warn{color:var(--red);border-color:#fecaca;background:var(--redT)}
+.am .b svg{width:15px;height:15px}
+.am .b .cnt{font-size:11.5px;color:var(--ink3);font-weight:400}
+.am .ib{all:unset;cursor:pointer;width:28px;height:28px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;color:var(--ink2)}
+.am .ib:hover{background:var(--hov);color:var(--ink)}
+.am .ib.dis{opacity:.3;pointer-events:none}
+.am .ib svg{width:15px;height:15px}
+.am .vdiv{width:1px;height:18px;background:var(--line);margin:0 4px}
+.am .body{flex:1;min-height:0;display:flex;position:relative}
+
+/* library */
+.am .lib{width:212px;flex:none;border-right:1px solid var(--line);background:var(--bg);display:flex;flex-direction:column;min-height:0}
+.am .lsr{padding:10px 10px 6px;position:relative}
+.am .lsr input{all:unset;box-sizing:border-box;width:100%;height:32px;border-radius:8px;border:1px solid var(--line);background:#fff;padding:0 28px 0 30px;font-size:12.5px}
+.am .lsr input:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(84,80,216,.14)}
+.am .lsr input::placeholder{color:var(--ink3)}
+.am .lsr svg{position:absolute;left:20px;top:18px;width:14px;height:14px;color:var(--ink3)}
+.am .lsr kbd{position:absolute;right:18px;top:16px;font:11px ui-monospace,monospace;color:var(--ink3);border:1px solid var(--line);border-radius:4px;padding:0 4px;background:#fff}
+.am .lscroll{flex:1;overflow:auto;padding:0 0 20px}
+.am .lgrp{display:flex;align-items:center;gap:4px;font-size:11.5px;color:var(--ink3);padding:10px 12px 3px;cursor:pointer;user-select:none}
+.am .lgrp svg{width:11px;height:11px;transition:transform .12s}
+.am .lgrp.closed svg{transform:rotate(-90deg)}
+.am .litem{display:flex;align-items:center;gap:9px;height:30px;padding:0 8px;margin:0 6px;border-radius:7px;cursor:grab;user-select:none;font-size:12.5px}
+.am .litem:hover{background:#fff;box-shadow:0 0 0 1px var(--line),0 1px 2px rgba(0,0,0,.04)}
+.am .litem .li{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--ink2);background:#fff;box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.am .litem .li svg{width:13px;height:13px}
+.am .litem.ai .li{background:var(--accT);color:var(--accI);box-shadow:none}
+.am .litem mark{background:none;color:var(--accI);font-weight:600}
+.am .lnone{padding:16px;color:var(--ink3);font-size:12.5px}
+
+/* list */
+.am .center{flex:1;min-width:0;display:flex;flex-direction:column;min-height:0}
+.am .ctool{height:40px;flex:none;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--line)}
+.am .ctool .info{font-size:12px;color:var(--ink3);margin-right:6px}
+.am .code{flex:1;min-height:0;overflow:auto;padding:6px 0 60px;position:relative;outline:none}
+.am .ln{position:relative;display:flex;align-items:center;height:32px;padding-right:10px;cursor:default;user-select:none}
+.am .ln:hover{background:#f7f7f9}
+.am .ln.h{background:var(--bg)}
+.am .ln.h:hover{background:#f3f3f6}
+.am .ln.sel{background:var(--accT)}
+.am .code:focus .ln.sel{background:var(--accT2)}
+.am .ln.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--acc)}
+.am .ln.ghosted{opacity:.35}
+.am .ln.new{animation:nw 1.1s ease-out}
+@keyframes nw{0%{background:#dcdaf9}100%{background:transparent}}
+.am .grip{width:14px;flex:none;margin-left:4px;color:var(--ink4);opacity:0;cursor:grab;display:flex;justify-content:center}
+.am .grip svg{width:12px;height:12px}
+.am .ln:hover .grip{opacity:1}
+.am .gut{width:28px;flex:none;text-align:right;padding-right:10px;font:11px/32px ui-monospace,SFMono-Regular,monospace;color:var(--ink4)}
+.am .ln.sel .gut{color:var(--accI)}
+.am .ln.bad .gut{color:var(--red)}
+.am .guide{width:20px;flex:none;align-self:stretch;position:relative}
+.am .guide::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:1px;background:var(--line)}
+.am .tw{width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--ink3);flex:none;border-radius:5px;cursor:pointer}
+.am .tw:hover{background:var(--line);color:var(--ink)}
+.am .tw svg{width:12px;height:12px;transition:transform .12s}
+.am .tw.closed svg{transform:rotate(-90deg)}
+.am .tw0{width:20px;flex:none}
+.am .ic{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none;color:var(--ink2);margin:0 8px 0 2px}
+.am .ic svg{width:14px;height:14px}
+.am .ic.ai{background:var(--accT);color:var(--accI)}
+.am .ln.h .ic{background:#fff;box-shadow:inset 0 0 0 1px var(--line)}
+.am .ln.h .ic.ai{background:var(--accT);box-shadow:none}
+.am .cond{font-size:12px;color:var(--ink2);background:var(--hov);border-radius:5px;padding:0 6px;line-height:20px;margin-right:8px;white-space:nowrap;display:inline-flex;gap:4px;align-items:center}
+.am .cond b{font-weight:600;color:var(--ink3)}
+.am .verb{font-weight:600;margin-right:8px;white-space:nowrap}
+.am .ln.h .verb{font-size:13px}
+.am .args{color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}
+.am .v{display:inline-block;padding:0 6px;border-radius:5px;background:#fff;box-shadow:inset 0 0 0 1px var(--line2);color:var(--ink);line-height:20px;margin:0 2px;max-width:280px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle}
+.am .var{color:var(--accI);font:12px ui-monospace,SFMono-Regular,monospace}
+.am .miss{color:var(--red)}
+.am .meta{font-size:12px;color:var(--ink3);margin-left:12px;white-space:nowrap;display:flex;gap:10px;align-items:center}
+.am .meta svg{width:13px;height:13px}
+.am .lplus{position:absolute;left:30px;bottom:-9px;width:18px;height:18px;border-radius:9px;background:#fff;border:1px solid var(--line2);color:var(--ink3);display:none;align-items:center;justify-content:center;z-index:3;cursor:pointer}
+.am .lplus svg{width:11px;height:11px;stroke-width:2}
+.am .ln:hover .lplus{display:flex}
+.am .lplus:hover{background:var(--acc);border-color:var(--acc);color:#fff}
+.am.dragging .lplus{display:none!important}
+.am .drop{position:absolute;right:10px;height:2px;background:var(--acc);border-radius:1px;pointer-events:none;z-index:4}
+.am .drop::before{content:"";position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:4px;border:2px solid var(--acc);background:#fff;box-sizing:border-box}
+.am .drop span{position:absolute;left:10px;top:-10px;font-size:11px;color:#fff;background:var(--acc);border-radius:4px;padding:0 6px;line-height:18px;white-space:nowrap}
+.am .dghost{position:absolute;z-index:80;pointer-events:none;display:flex;align-items:center;gap:8px;background:#fff;border-radius:8px;padding:6px 10px 6px 6px;box-shadow:0 10px 30px rgba(0,0,0,.16),0 0 0 1px rgba(0,0,0,.06);font-weight:500;font-size:12.5px;white-space:nowrap}
+.am .dghost .ic{margin:0}
+.am .dghost small{color:var(--ink3);font-weight:400}
+.am .dghost.no{opacity:.6}
+
+/* problems */
+.am .probs{flex:none;border-top:1px solid var(--line);background:#fff}
+.am .pbar{height:32px;display:flex;align-items:center;gap:16px;padding:0 12px;font-size:12px;color:var(--ink2)}
+.am .pbar span{cursor:pointer;display:flex;align-items:center;gap:5px}
+.am .pbar span.on{color:var(--ink);font-weight:500}
+.am .pbar b{font-weight:500;color:var(--red)}
+.am .plist{max-height:96px;overflow:auto;border-top:1px solid var(--line)}
+.am .pi{display:flex;align-items:center;gap:10px;height:30px;padding:0 14px;cursor:pointer;font-size:12.5px}
+.am .pi:hover{background:var(--hov)}
+.am .pi i{width:6px;height:6px;border-radius:3px;background:var(--red);flex:none}
+.am .pi em{font-style:normal;color:var(--ink3);margin-left:auto;font-size:12px}
+.am .pempty{padding:7px 14px;color:var(--ink3);font-size:12.5px}
+
+/* panel */
+.am .panel{width:340px;flex:none;border-left:1px solid var(--line);background:#fff;display:flex;flex-direction:column;min-height:0}
+.am .phd{padding:14px 16px 12px;flex:none;border-bottom:1px solid var(--line);display:flex;gap:12px;align-items:center}
+.am .tile{width:34px;height:34px;border-radius:10px;flex:none;display:flex;align-items:center;justify-content:center;background:var(--hov);color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line)}
+.am .tile.ai{background:var(--accT);color:var(--accI);box-shadow:none}
+.am .tile svg{width:17px;height:17px}
+.am .pk{font-size:11.5px;color:var(--ink3);line-height:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.am .pt{font-size:15px;font-weight:600;line-height:22px}
+.am .ptitle{all:unset;display:block;width:100%;font-size:15px;font-weight:600;line-height:22px;padding:0 6px;margin-left:-7px;border-radius:6px;border:1px solid transparent}
+.am .ptitle:hover{background:var(--hov)}.am .ptitle:focus{border-color:var(--acc);background:#fff}
+.am .pbody{flex:1;min-height:0;overflow:auto;padding:4px 16px 40px}
+.am .sec{padding:14px 0 4px;display:flex;flex-direction:column;gap:12px}
+.am .sec+.sec{border-top:1px solid var(--line);margin-top:10px}
+.am .sh{font-size:11.5px;font-weight:600;color:var(--ink3);letter-spacing:.02em;margin-bottom:-4px}
+.am .f{display:flex;flex-direction:column;gap:6px}
+.am .fl{font-size:12.5px;font-weight:500;display:flex;align-items:center;gap:6px;min-height:18px}
+.am .inp{height:34px;border:1px solid var(--line2);border-radius:8px;padding:0 10px;background:#fff;outline:none;min-width:0;width:100%;transition:border-color .12s,box-shadow .12s}
+.am .inp:hover{border-color:#c4c4cc}
+.am .inp:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(84,80,216,.14)}
+.am .inp::placeholder{color:var(--ink3)}
+.am .inp.bad{border-color:#f87171;box-shadow:0 0 0 3px rgba(220,38,38,.1)}
+.am textarea.inp{height:auto;min-height:92px;padding:8px 10px;resize:vertical;line-height:1.55}
+.am select.inp{appearance:none;padding-right:30px;cursor:pointer;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 6.5L8 10l3.5-3.5' fill='none' stroke='%2371717a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E") no-repeat right 9px center/14px}
+.am .seg{display:flex;background:var(--hov);border-radius:9px;padding:3px;gap:2px}
+.am .seg button{all:unset;cursor:pointer;flex:1;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;gap:5px;color:var(--ink2);font-size:12.5px}
+.am .seg button.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.am .seg svg{width:14px;height:14px}
+.am .pair{display:flex;gap:6px;align-items:center}
+.am .pair>.inp:first-child{flex:0 0 118px}
+.am .del{width:28px;height:28px;border-radius:7px;display:flex;align-items:center;justify-content:center;color:var(--ink3);cursor:pointer;flex:none}
+.am .del:hover{background:var(--hov);color:var(--ink)}
+.am .del svg{width:14px;height:14px}
+.am .addb{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border-radius:7px;color:var(--ink2);border:1px dashed var(--line2);align-self:flex-start;font-size:12.5px}
+.am .addb:hover{border-color:var(--acc);color:var(--accI);background:var(--accT)}
+.am .addb svg{width:13px;height:13px}
+.am .ins{all:unset;cursor:pointer;font-size:12px;color:var(--ink2);display:inline-flex;align-items:center;gap:4px;padding:1px 6px;border-radius:6px;margin-left:auto;font-weight:400}
+.am .ins:hover{background:var(--hov);color:var(--ink)}
+.am .ins svg{width:13px;height:13px}
+.am .tokf{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-height:34px;padding:3px 5px;border:1px solid var(--line2);border-radius:8px;background:#fff;cursor:text}
+.am .tokf:focus-within{border-color:var(--acc);box-shadow:0 0 0 3px rgba(84,80,216,.14)}
+.am .tokf input{all:unset;flex:1;min-width:70px;height:26px;padding:0 4px}
+.am .tokf input::placeholder{color:var(--ink3)}
+.am .tk{display:inline-flex;align-items:center;gap:2px;height:24px;padding:0 3px 0 8px;border-radius:6px;background:var(--hov);box-shadow:inset 0 0 0 1px var(--line);font-size:12.5px}
+.am .tk b{cursor:pointer;color:var(--ink3);font-weight:400;width:16px;text-align:center}.am .tk b:hover{color:var(--ink)}
+.am .tk.inh{background:transparent;box-shadow:none;border:1px dashed var(--line2);color:var(--ink3);padding:0 7px}
+.am .swl{display:flex;align-items:center;justify-content:space-between;min-height:30px;gap:12px}
+.am .sw{position:relative;width:32px;height:19px;flex:none;cursor:pointer}
+.am .sw input{display:none}
+.am .sw i{position:absolute;inset:0;border-radius:10px;background:var(--line2);transition:background .15s}
+.am .sw i::after{content:"";position:absolute;left:2px;top:2px;width:15px;height:15px;border-radius:8px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:left .15s}
+.am .sw input:checked+i{background:var(--acc)}.am .sw input:checked+i::after{left:15px}
+.am .num2{display:flex;gap:10px}.am .num2 .f{flex:1}
+.am .unit{position:relative}.am .unit span{position:absolute;right:10px;top:8px;color:var(--ink3);font-size:12.5px;pointer-events:none}
+
+/* menus / palette */
+.am .menu{position:absolute;z-index:60;background:#fff;border-radius:11px;padding:5px;min-width:190px;box-shadow:0 12px 32px rgba(0,0,0,.13),0 0 0 1px rgba(0,0,0,.06)}
+.am .mi{cursor:pointer;height:32px;padding:0 10px;border-radius:7px;display:flex;align-items:center;gap:10px;font-size:12.5px}
+.am .mi:hover,.am .mi.act{background:var(--hov)}
+.am .mi svg{width:14px;height:14px;color:var(--ink2)}
+.am .mi kbd{margin-left:auto;font:11px ui-monospace,monospace;color:var(--ink3)}
+.am .mi.danger{color:var(--red)}.am .mi.danger svg{color:var(--red)}
+.am .msep{height:1px;background:var(--line);margin:4px 6px}
+.am .mh{font-size:11.5px;color:var(--ink3);padding:6px 10px 3px}
+.am .pal{width:280px;padding:0;overflow:hidden}
+.am .pal input{all:unset;box-sizing:border-box;width:100%;height:40px;padding:0 12px;border-bottom:1px solid var(--line);font-size:13px}
+.am .pal input::placeholder{color:var(--ink3)}
+.am .pal .pl{max-height:300px;overflow:auto;padding:5px}
+.am .pal .mi .li{width:22px;height:22px;border-radius:6px;display:flex;align-items:center;justify-content:center;color:var(--ink2);box-shadow:inset 0 0 0 1px var(--line);flex:none}
+.am .pal .mi .li.ai{background:var(--accT);color:var(--accI);box-shadow:none}
+.am .pal .mi em{font-style:normal;color:var(--ink3);margin-left:auto;font-size:11.5px}
+.am .toast{position:absolute;left:50%;bottom:54px;transform:translateX(-50%);background:#18181b;color:#fff;border-radius:9px;padding:8px 14px;display:flex;gap:14px;align-items:center;font-size:12.5px;z-index:70;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.am .toast a{cursor:pointer;color:#c7c5ff}
+.am .empty{margin:auto;color:var(--ink3)}
+</style></head><body>
+<div class="scroller"><div class="am" id="app"></div></div>
+<script>
+/* ---------- icons ---------- */
+const I={
+ ai:'<path d="M8 2l1.4 4.6L14 8l-4.6 1.4L8 14l-1.4-4.6L2 8l4.6-1.4z"/>',
+ hand:'<path d="M5.5 8V3.8a1 1 0 012 0V7.5m0-.5V2.8a1 1 0 012 0V7.5m0-3.2a1 1 0 012 0V9.5c0 2.5-1.8 4.5-4.2 4.5-1.6 0-2.6-.6-3.5-1.8L2.3 9.8a1 1 0 011.5-1.3L5.5 10"/>',
+ batch:'<path d="M6 4h7.5M6 8h7.5M6 12h7.5"/><path d="M2.6 4h.8M2.6 8h.8M2.6 12h.8"/>',
+ clock:'<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2.2 1.4"/>',
+ shield:'<path d="M8 1.8l5 2v4.1c0 3-2.2 5.2-5 6.3-2.8-1.1-5-3.3-5-6.3V3.8z"/>',
+ check:'<circle cx="8" cy="8" r="6"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6"/>',
+ app:'<rect x="2.5" y="2.5" width="11" height="11" rx="3"/><path d="M6.3 5.6L10.5 8l-4.2 2.4z"/>',
+ power:'<path d="M8 2v5.5M4.8 4.2a5 5 0 106.4 0"/>',
+ eraser:'<path d="M6 13.5h7.5M3 10.5l6-6.5 4 4-5.5 5.5H5z"/>',
+ trash:'<path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 8.5h5.8l.6-8.5"/>',
+ tap:'<path d="M6.5 9.5V4a1.2 1.2 0 012.4 0v4l3 .8c.8.2 1.2 1 1 1.8l-.8 3H7.4L4.6 10.7a1.1 1.1 0 011.6-1.4z"/>',
+ hold:'<path d="M6.5 9.5V4a1.2 1.2 0 012.4 0v4l3 .8c.8.2 1.2 1 1 1.8l-.8 3H7.4L4.6 10.7a1.1 1.1 0 011.6-1.4z"/><circle cx="7.7" cy="3.6" r="2.6" stroke-dasharray="1.6 1.4"/>',
+ swipe:'<path d="M8 13V3M4.5 6.5L8 3l3.5 3.5"/>',
+ scroll:'<path d="M8 2.5v8M5 7.5l3 3 3-3M4 13.5h8"/>',
+ pinch:'<path d="M3 3l3.5 3.5M13 13l-3.5-3.5M3 3h3M3 3v3M13 13h-3M13 13v-3"/>',
+ type:'<rect x="1.8" y="4" width="12.4" height="8" rx="1.6"/><path d="M4.5 8h.01M7 8h.01M9.5 8h.01M5 10h6"/>',
+ key:'<rect x="2" y="3.5" width="12" height="9" rx="2"/><path d="M9 6.5L7 8l2 1.5"/>',
+ wait:'<path d="M4 2h8M4 14h8M5 2c0 3 3 4 3 6s-3 3-3 6M11 2c0 3-3 4-3 6s3 3 3 6"/>',
+ gone:'<path d="M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z"/><path d="M3 13L13 3"/>',
+ eye:'<path d="M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z"/><circle cx="8" cy="8" r="1.8"/>',
+ noeye:'<path d="M2 8s2.2-4.5 6-4.5S14 8 14 8s-2.2 4.5-6 4.5S2 8 2 8z"/><path d="M3 13L13 3"/>',
+ fg:'<rect x="3" y="1.8" width="10" height="12.4" rx="2"/><path d="M6 5h4"/>',
+ toggle:'<rect x="1.8" y="4.5" width="12.4" height="7" rx="3.5"/><circle cx="10.7" cy="8" r="1.8"/>',
+ vision:'<path d="M2 5V3.5A1.5 1.5 0 013.5 2H5M11 2h1.5A1.5 1.5 0 0114 3.5V5M14 11v1.5a1.5 1.5 0 01-1.5 1.5H11M5 14H3.5A1.5 1.5 0 012 12.5V11"/><circle cx="8" cy="8" r="2.2"/>',
+ pkg:'<path d="M8 1.8l5.5 3v6.4L8 14.2l-5.5-3V4.8z"/><path d="M2.5 4.8L8 8l5.5-3.2M8 8v6.2"/>',
+ usb:'<path d="M8 14V3M5.5 5.5L8 3l2.5 2.5M8 10.5L5 8.5V7M8 9l3-1.5V6"/>',
+ broom:'<path d="M10.5 2l-3 6M4 9.5h7l1 4.5H3z"/>',
+ plus:'<path d="M8 3v10M3 8h10"/>',
+ x:'<path d="M4 4l8 8M12 4l-8 8"/>',
+ back:'<path d="M10 3.5L5.5 8l4.5 4.5"/>',
+ down:'<path d="M4 6l4 4 4-4"/>',
+ up:'<path d="M4 10l4-4 4 4"/>',
+ play:'<path d="M5 3.3v9.4L12.5 8z" fill="currentColor" stroke="none"/>',
+ flask:'<path d="M6 2h4M6.5 2v4.3L3 12.8a.9.9 0 00.8 1.2h8.4a.9.9 0 00.8-1.2L9.5 6.3V2"/>',
+ brace:'<path d="M5.5 2.5c-1.5 0-2 .7-2 2v1.6c0 .9-.5 1.4-1.3 1.9.8.5 1.3 1 1.3 1.9v1.6c0 1.3.5 2 2 2M10.5 2.5c1.5 0 2 .7 2 2v1.6c0 .9.5 1.4 1.3 1.9-.8.5-1.3 1-1.3 1.9v1.6c0 1.3-.5 2-2 2"/>',
+ undo:'<path d="M5.5 3.5L2.5 6.5l3 3"/><path d="M2.5 6.5H10a3.5 3.5 0 010 7H7"/>',
+ redo:'<path d="M10.5 3.5l3 3-3 3"/><path d="M13.5 6.5H6a3.5 3.5 0 000 7h3"/>',
+ search:'<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>',
+ grip:'<circle cx="6" cy="4" r=".9" fill="currentColor"/><circle cx="10" cy="4" r=".9" fill="currentColor"/><circle cx="6" cy="8" r=".9" fill="currentColor"/><circle cx="10" cy="8" r=".9" fill="currentColor"/><circle cx="6" cy="12" r=".9" fill="currentColor"/><circle cx="10" cy="12" r=".9" fill="currentColor"/>',
+ copy:'<rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M3 10.5V3.5a1 1 0 011-1h6.5"/>',
+ cond:'<path d="M3 3v4a3 3 0 003 3h7M10 7l3 3-3 3"/>',
+ fold:'<path d="M5 6l3-3 3 3M5 10l3 3 3-3"/>',
+ lock:'<rect x="3.5" y="7" width="9" height="6.5" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 015 0v2"/>',
+ data:'<rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 6.5h11M6.5 6.5v7"/>',
+ out:'<path d="M8 10V2.5M5 5.5l3-3 3 3M3 10v2.5a1 1 0 001 1h8a1 1 0 001-1V10"/>',
+ retry:'<path d="M13 8a5 5 0 11-1.5-3.5M13 2.5v3h-3"/>',
+};
+const ic=n=>`<svg viewBox="0 0 16 16">${I[n]}</svg>`;
+
+/* ---------- catalog ---------- */
+const OPS={
+ launch:{n:'打开应用',i:'app',g:'应用'},
+ stop:{n:'关闭应用',i:'power',g:'应用'},
+ clear:{n:'清除应用数据',i:'eraser',g:'应用'},
+ uninstall:{n:'卸载应用',i:'trash',g:'应用'},
+ tap:{n:'点击',i:'tap',g:'点击与手势'},
+ hold:{n:'长按',i:'hold',g:'点击与手势'},
+ swipe:{n:'滑动',i:'swipe',g:'点击与手势'},
+ scroll:{n:'滑动到出现',i:'scroll',g:'点击与手势'},
+ pinch:{n:'双指缩放',i:'pinch',g:'点击与手势'},
+ type:{n:'输入文字',i:'type',g:'输入'},
+ key:{n:'按键',i:'key',g:'输入'},
+ wait:{n:'等待出现',i:'wait',g:'等待'},
+ gone:{n:'等待消失',i:'gone',g:'等待'},
+};
+const CK={text_shown:['出现文字','eye'],text_not_shown:['不出现文字','noeye'],app_foreground:['当前应用是','fg'],switch_on:['开关已打开','toggle'],switch_off:['开关已关闭','toggle'],visual_assert:['AI 看图确认','vision'],app_installed:['已安装','pkg'],app_not_installed:['未安装','pkg'],transport_usb:['USB 已连接','usb']};
+const KEYS={back:'返回',home:'主页',recents:'最近任务',enter:'回车',delete:'删除',tab:'Tab',page_up:'上翻页',page_down:'下翻页',escape:'Esc'};
+const ROLES={'':'任意',button:'按钮',input:'输入框',text:'文字',switch:'开关',checkbox:'复选框',tab:'标签页',link:'链接',image:'图片',list:'列表'};
+const DIRS={up:['向上','up'],down:['向下','down'],left:['向左','back'],right:['向右','back']};
+const CONDS={'':'总是执行',if_shown:'出现文字时',if_not_shown:'不出现文字时',if_on:'开关打开时',if_off:'开关关闭时'};
+const CONDW={if_shown:'出现',if_not_shown:'不出现',if_on:'开关开',if_off:'开关关'};
+const LANGS={'':'跟随手机','zh-Hans':'简体中文',en:'English',ja:'日本語'};
+const DS={acct:{name:'业务账号表',rows:3,cols:['account','password']},store:{name:'门店清单',rows:3,cols:['store_name']}};
+const FAIL={'':'收尾并停止',handoff:'交给我',continue:'继续下一步'};
+const MISMATCH={'':'交给 AI 接着做',fail:'直接失败',handoff:'交给我'};
+const LIB=[
+ ['步骤',[['step:agent','AI 操作','ai',1],['step:handoff','交给我','hand']]],
+ ['应用',['launch','stop','clear','uninstall'].map(k=>['op:'+k,OPS[k].n,OPS[k].i])],
+ ['点击与手势',['tap','hold','swipe','scroll','pinch'].map(k=>['op:'+k,OPS[k].n,OPS[k].i])],
+ ['输入',['type','key'].map(k=>['op:'+k,OPS[k].n,OPS[k].i])],
+ ['等待',['wait','gone'].map(k=>['op:'+k,OPS[k].n,OPS[k].i])],
+ ['检查',['text_shown','text_not_shown','app_foreground','switch_on','visual_assert'].map(k=>['ck:'+k,CK[k][0],CK[k][1]])],
+];
+
+/* ---------- model ---------- */
+const op=(t,o={})=>Object.assign({t,find:'',role:'',app:'',lang:'',text:'',clear:false,submit:false,dir:'up',until:'',max:10,any:[],timeout:10,key:'back',zoom:'in',cond:'',cv:''},o);
+const stp=o=>Object.assign({title:'',kind:'agent',ds:'',goal:'',outputs:[],maxSteps:8,ops:[],msg:'',verify:[],apps:[],deny:[],ask:[],sensitive:false,onFail:'',retries:0,timeout:60,mismatch:''},o);
+const W={name:'门店价格每日巡检',usb:true,blind:true,platform:'',deny:['升级安全设置','开启双重认证'],ask:['确认付款'],popups:[{when:'软件更新',target:'稍后'}],params:[],
+ sched:{on:true,repeat:'daily',time:'09:30'},pre:{dirty:'run_teardown',checks:[{k:'transport_usb',v:''},{k:'app_not_installed',v:'TempHelper'}]},
+ steps:[
+  stp({title:'准备 StoreApp',kind:'batch',ops:[op('stop',{app:'StoreApp'}),op('launch',{app:'StoreApp'}),op('tap',{find:'稍后',role:'button',cond:'if_shown',cv:'发现新版本'})],verify:[{k:'app_foreground',v:'StoreApp'}]}),
+  stp({title:'登录业务账号',ds:'acct',goal:'使用 {{account}} 和 {{password}} 登录 StoreApp',outputs:['login_ok'],verify:[{k:'text_shown',v:'我的门店'}],apps:['StoreApp'],sensitive:true}),
+  stp({title:'查询门店价格',ds:'store',goal:'搜索 {{store_name}}，进入门店详情，读出招牌套餐的价格',outputs:['price'],maxSteps:12,verify:[{k:'visual_assert',v:'能看到招牌套餐价格'}]}),
+  stp({title:'打开报表页',kind:'batch',ops:[op('tap',{find:'报表',role:'tab'}),op('wait',{any:['今日营业额']}),op('scroll',{dir:'up',until:'本周汇总'})],verify:[{k:'text_shown',v:'本周汇总'}]}),
+  stp({title:'输入短信验证码',kind:'handoff'}),
+ ],
+ teardown:[stp({title:'退出登录',kind:'batch',onFail:'continue',ops:[op('tap',{find:'我的',role:'tab'}),op('scroll',{dir:'up',until:'退出登录'}),op('tap',{find:'退出登录'}),op('tap',{find:'确认',role:'button'})]})]};
+const S={wf:W,view:'edit',sel:{k:'step',o:W.steps[1]},folded:new Set(),preFold:false,tdFold:false,libClosed:{},q:'',menu:null,pal:null,toast:null,pb:'probs',flash:null,hist:[],fut:[]};
+
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const opts=(m,v)=>Object.entries(m).map(([k,l])=>`<option value="${k}" ${k===v?'selected':''}>${esc(Array.isArray(l)?l[0]:l)}</option>`).join('');
+const V=s=>`<span class="v">${esc(s).replace(/\{\{(\w+)\}\}/g,'<span class="var">{{$1}}</span>')}</span>`;
+const secs=()=>[['steps',S.wf.steps],['teardown',S.wf.teardown]];
+function where(o){for(const[sec,L]of secs())for(let i=0;i<L.length;i++){const st=L[i];if(st===o)return{sec,i,st};let j=st.ops.indexOf(o);if(j>=0)return{sec,i,st,j,in:'ops'};j=st.verify.indexOf(o);if(j>=0)return{sec,i,st,j,in:'verify'}}const j=S.wf.pre.checks.indexOf(o);if(j>=0)return{pre:true,j};return null}
+const selStep=()=>{const k=S.sel.k;if(['step','goal','msg'].includes(k))return S.sel.o;if(k==='op'||k==='verify')return where(S.sel.o)?.st;return null};
+
+/* ---------- history ---------- */
+const snap=()=>JSON.stringify(S.wf);
+function commit(){S.hist.push(snap());if(S.hist.length>100)S.hist.shift();S.fut=[]}
+function restore(json){
+ const path=selPath();S.wf=JSON.parse(json);S.folded=new Set();S.sel=pathSel(path);
+}
+function selPath(){const k=S.sel.k,w=where(S.sel.o);return{k,w:w?{sec:w.sec,i:w.i,j:w.j,in:w.in,pre:w.pre}:null}}
+function pathSel(p){
+ if(!p.w)return{k:p.k,o:p.k==='start'||p.k==='pre'||p.k==='td'||p.k==='rules'?p.k:null};
+ if(p.w.pre){const o=S.wf.pre.checks[p.w.j];return o?{k:'pre',o:'pre'}:{k:'pre',o:'pre'}}
+ const L=S.wf[p.w.sec],st=L[Math.min(p.w.i,L.length-1)];if(!st)return{k:'start',o:'start'};
+ if(p.w.in){const a=st[p.w.in],o=a[Math.min(p.w.j,a.length-1)];return o?{k:p.k,o}:{k:'step',o:st}}
+ return{k:p.k,o:st};
+}
+function undo(){if(!S.hist.length)return;S.fut.push(snap());restore(S.hist.pop());render()}
+function redo(){if(!S.fut.length)return;S.hist.push(snap());restore(S.fut.pop());render()}
+
+/* ---------- lint ---------- */
+function opMissing(o){return({launch:!o.app,stop:!o.app,clear:!o.app,uninstall:!o.app,tap:!o.find,hold:!o.find,pinch:!o.find,type:!o.text,scroll:!o.until,wait:!o.any.length,gone:!o.text})[o.t]||(o.cond&&!o.cv)}
+function lint(){
+ const w=S.wf,out=[];
+ if(w.pre.dirty==='run_teardown'&&!w.teardown.length)out.push({sel:{k:'pre',o:'pre'},msg:'需要至少一个收尾步骤',at:'开始前检查'});
+ for(const[sec,L]of secs())L.forEach(st=>{
+  const at=st.title||'未命名步骤';
+  if(st.kind==='agent'){if(!st.goal.trim())out.push({sel:{k:'goal',o:st},f:'goal',msg:'还没写要做什么',at});
+   const ok=[...(st.ds?DS[st.ds].cols:[]),...w.params];(st.goal.match(/\{\{\s*(\w+)\s*\}\}/g)||[]).forEach(t=>{const n=t.replace(/[{}\s]/g,'');if(!ok.includes(n))out.push({sel:{k:'goal',o:st},f:'goal',msg:`变量 {{${n}}} 不存在`,at})})}
+  if(st.kind==='batch'){if(!st.ops.length)out.push({sel:{k:'step',o:st},msg:'还没有操作',at});st.ops.forEach((o,j)=>{if(opMissing(o))out.push({sel:{k:'op',o},msg:`${OPS[o.t].n}：没填完`,at})})}
+  if(st.kind==='handoff'&&!st.msg.trim())out.push({sel:{k:'msg',o:st},f:'msg',msg:'还没写提示内容',at});
+  st.verify.forEach(c=>{if(c.k!=='transport_usb'&&!c.v.trim())out.push({sel:{k:'verify',o:c},msg:'完成标志没填',at})});
+ });
+ return out;
+}
+
+/* ---------- lines ---------- */
+let LINES=[];
+function opArgs(o){
+ const m=s=>`<span class="miss">${s}</span>`;
+ switch(o.t){
+  case'launch':return(o.app?V(o.app):m('选择应用'))+(o.lang?` 语言 ${V(LANGS[o.lang])}`:'');
+  case'stop':case'clear':case'uninstall':return o.app?V(o.app):m('选择应用');
+  case'tap':case'hold':return o.find?V(o.find):m('填写目标');
+  case'swipe':return DIRS[o.dir][0]+(o.find?` 在 ${V(o.find)} 里`:'');
+  case'scroll':return`${DIRS[o.dir][0]}，直到出现 `+(o.until?V(o.until):m('填写文字'))+(o.max!==10?`，最多 ${o.max} 次`:'');
+  case'pinch':return(o.find?V(o.find):m('填写目标'))+(o.zoom==='in'?' 放大':' 缩小');
+  case'type':return(o.text?V(o.text):m('填写内容'))+(o.find?` 到 ${V(o.find)}`:'')+(o.submit?' 并回车':'');
+  case'key':return V(KEYS[o.key]);
+  case'wait':return(o.any.length?o.any.map(V).join(' 或 '):m('填写文字'))+(o.timeout!==10?`，最多 ${o.timeout} 秒`:'');
+  case'gone':return(o.text?V(o.text):m('填写文字'))+(o.timeout!==10?`，最多 ${o.timeout} 秒`:'');
+ }
+}
+function buildLines(){
+ const w=S.wf,L=[],iss=lint(),bad=(k,o)=>iss.some(x=>x.sel.k===k&&x.sel.o===o);
+ L.push({k:'start',o:'start',d:0,icon:'clock',verb:'触发',args:`${V(w.sched.on?`${w.sched.repeat==='daily'?'每天':'工作日'} ${w.sched.time}`:'手动')}${w.usb?' 只用 USB 连接的手机':''}`,h:1});
+ L.push({k:'pre',o:'pre',d:0,icon:'shield',verb:'开始前检查',meta:w.pre.dirty==='run_teardown'?'不通过时先收尾':'不通过时跳过',fold:'pre',h:1,bad:iss.some(x=>x.sel.k==='pre')});
+ if(!S.preFold)w.pre.checks.forEach(c=>L.push({k:'pre',o:'pre',obj:c,d:1,icon:CK[c.k][1],verb:'检查',args:c.k==='transport_usb'?'USB 已连接':`${CK[c.k][0]} ${c.v?V(c.v):'<span class="miss">未填写</span>'}`,drag:'pc'}));
+ const step=(sec,st,i,d)=>{
+  const kind={agent:['ai','AI 操作'],batch:['batch','操作组'],handoff:['hand','交给我']}[st.kind];
+  const meta=[];if(st.ds)meta.push(`${ic('data')}${DS[st.ds].name}`);if(st.sensitive)meta.push(`${ic('lock')}敏感`);if(st.retries)meta.push(`${ic('retry')}${st.retries}`);
+  const folded=S.folded.has(st),sb=iss.some(x=>x.sel.o===st||where(x.sel.o)?.st===st);
+  L.push({k:'step',o:st,d,icon:kind[0],ai:st.kind==='agent',verb:esc(st.title||'未命名步骤'),meta:`<span>${kind[1]}</span>`+meta.map(x=>`<span style="display:inline-flex;gap:4px;align-items:center">${x}</span>`).join(''),fold:st,h:1,drag:'st',bad:folded&&sb});
+  if(folded)return;
+  const cd=d+1;
+  if(st.kind==='agent')L.push({k:'goal',o:st,d:cd,icon:'ai',ai:true,verb:'AI',args:st.goal?esc(st.goal).replace(/\{\{(\w+)\}\}/g,'<span class="var">{{$1}}</span>'):'<span class="miss">还没写要做什么</span>',meta:st.outputs.length?`<span style="display:inline-flex;gap:4px;align-items:center">${ic('out')}${esc(st.outputs.join('、'))}</span>`:'',bad:bad('goal',st)});
+  if(st.kind==='handoff')L.push({k:'msg',o:st,d:cd,icon:'hand',verb:'提示',args:st.msg?esc(st.msg):'<span class="miss">还没写提示内容</span>',bad:bad('msg',st)});
+  st.ops.forEach(o=>L.push({k:'op',o,d:cd,icon:OPS[o.t].i,verb:OPS[o.t].n,cond:o.cond?`<span class="cond"><b>如果</b>${CONDW[o.cond]}「${esc(o.cv||'…')}」</span>`:'',args:opArgs(o),meta:o.role&&['tap','hold'].includes(o.t)?ROLES[o.role]:'',drag:'op',bad:bad('op',o)}));
+  st.verify.forEach(c=>L.push({k:'verify',o:c,d:cd,icon:CK[c.k][1],verb:'完成标志',args:c.k==='transport_usb'?CK[c.k][0]:`${CK[c.k][0]} ${c.v?V(c.v):'<span class="miss">未填写</span>'}`,drag:'vf',bad:bad('verify',c)}));
+ };
+ w.steps.forEach((st,i)=>step('steps',st,i,0));
+ L.push({k:'td',o:'td',d:0,icon:'broom',verb:'收尾',meta:'无论成功失败都会执行',fold:'td',h:1});
+ if(!S.tdFold)w.teardown.forEach((st,i)=>step('teardown',st,i,1));
+ return L;
+}
+function isSelLine(l){const s=S.sel;if(l.k==='pre'&&s.k==='pre')return l.obj?s.o===l.obj:s.o==='pre';return l.k===s.k&&l.o===s.o}
+function linesHtml(){
+ LINES=buildLines();
+ return LINES.map((l,n)=>{
+  const fold=l.fold!=null?`<span class="tw ${(l.fold==='pre'?S.preFold:l.fold==='td'?S.tdFold:S.folded.has(l.fold))?'closed':''}" data-act="fold" data-n="${n}">${ic('down')}</span>`:'<span class="tw0"></span>';
+  return`<div class="ln ${l.h?'h':''} ${isSelLine(l)?'sel':''} ${l.bad?'bad':''} ${S.flash&&(l.o===S.flash||l.obj===S.flash)&&!l.fake?'new':''}" data-n="${n}" ${l.drag?'data-dr="1"':''}>
+   <span class="grip">${l.drag?ic('grip'):''}</span><span class="gut">${n+1}</span>${'<span class="guide"></span>'.repeat(l.d)}${fold}
+   <span class="ic ${l.ai?'ai':''}">${ic(l.icon)}</span>${l.cond||''}<span class="verb">${l.verb}</span><span class="args">${l.args||''}</span>${l.meta?`<span class="meta">${l.meta}</span>`:''}
+   <span class="lplus" data-act="lplus" data-n="${n}" title="在下方添加">${ic('plus')}</span></div>`}).join('');
+}
+
+/* ---------- library ---------- */
+function libHtml(){
+ const q=S.q.trim();
+ const groups=LIB.map(([g,items])=>{
+  const f=items.filter(it=>!q||it[1].includes(q));if(!f.length)return'';
+  const closed=!q&&S.libClosed[g];
+  return`<div class="lgrp ${closed?'closed':''}" data-act="lgrp" data-v="${g}">${ic('down')}${g}</div>${closed?'':f.map(([id,n,i,ai])=>`<div class="litem ${ai?'ai':''}" data-lib="${id}"><span class="li">${ic(i)}</span>${q?esc(n).replace(esc(q),`<mark>${esc(q)}</mark>`):esc(n)}</div>`).join('')}`}).join('');
+ return`<div class="lsr">${ic('search')}<input id="libq" placeholder="搜索指令" value="${esc(S.q)}" data-k="libq"><kbd>/</kbd></div><div class="lscroll">${groups||'<div class="lnone">没有匹配的指令</div>'}</div>`;
+}
+
+/* ---------- panel ---------- */
+const F=(l,b,x='')=>`<div class="f"><div class="fl">${l}${x}</div>${b}</div>`;
+const SEC=(h,body)=>`<div class="sec">${h?`<div class="sh">${h}</div>`:''}${body}</div>`;
+const sw=(p,on)=>`<label class="sw"><input type="checkbox" data-chk="${p}" ${on?'checked':''}><i></i></label>`;
+const swl=(l,p,on)=>`<div class="swl"><span class="fl">${l}</span>${sw(p,on)}</div>`;
+const inp=(p,v,ph,cls='',type='text')=>`<input class="inp ${cls}" type="${type}" data-in="${p}" data-k="${p}" value="${esc(v)}" placeholder="${ph||''}">`;
+const sel=(p,m,v)=>`<select class="inp" data-sel="${p}" data-k="${p}">${opts(m,v)}</select>`;
+const num=(p,v,u)=>`<div class="unit"><input class="inp" type="number" min="0" data-in="${p}" data-k="${p}" value="${v}"><span>${u}</span></div>`;
+function toks(f,items,ph,inh=[]){return`<div class="tokf">${inh.map(x=>`<span class="tk inh">${esc(x)}</span>`).join('')}${items.map((x,j)=>`<span class="tk">${esc(x)}<b data-act="tdel" data-f="${f}" data-j="${j}">×</b></span>`).join('')}<input data-tok="${f}" data-k="tok.${f}" placeholder="${items.length||inh.length?'':ph}"></div>`}
+function head(tile,ai,kind,title,editable){return`<div class="phd"><span class="tile ${ai?'ai':''}">${ic(tile)}</span><div style="flex:1;min-width:0"><div class="pk">${kind}</div>${editable?`<input class="ptitle" data-in="st.title" data-k="st.title" value="${esc(title)}" placeholder="未命名步骤">`:`<div class="pt">${esc(title)}</div>`}</div></div>`}
+const varBtn=t=>{const st=selStep();return st&&(st.ds||S.wf.params.length)?`<button class="ins" data-act="varmenu" data-t="${t}">${ic('brace')}插入变量</button>`:''};
+function pStep(st){
+ const w=S.wf,ws=where(st),kind={agent:'AI 操作',batch:'操作组',handoff:'交给我'}[st.kind];
+ return head({agent:'ai',batch:'batch',handoff:'hand'}[st.kind],st.kind==='agent',`${ws.sec==='steps'?'步骤':'收尾'} ${ws.i+1} · ${kind}`,st.title,true)+`<div class="pbody">
+  ${SEC('',`${F('数据',`<select class="inp" data-sel="st.ds" data-k="st.ds"><option value="">不使用</option>${Object.entries(DS).map(([k,d])=>`<option value="${k}" ${st.ds===k?'selected':''}>${d.name}（${d.rows} 行）</option>`).join('')}</select>`)}
+   ${st.kind==='batch'?F('屏幕和预期不一致时',sel('st.mismatch',MISMATCH,st.mismatch)):''}
+   ${ws.sec==='steps'?swl('敏感步骤','st.sensitive',st.sensitive):''}`)}
+  ${SEC('保护',`${F('只在这些应用',toks('apps',st.apps,'不限'))}${F('不许点',toks('deny',st.deny,'按钮文字',w.deny))}${F('点之前先问我',toks('ask',st.ask,'按钮文字',w.ask))}`)}
+  ${SEC('失败处理',`${F('失败时',sel('st.onFail',ws.sec==='steps'?FAIL:{'':'继续下一步',handoff:'交给我'},st.onFail))}<div class="num2">${F('重试',num('st.retries',st.retries,'次'))}${F('超时',num('st.timeout',st.timeout,'秒'))}</div>`)}
+ </div>`;
+}
+function pGoal(st){
+ return head('ai',true,`${st.title||'未命名步骤'} · AI 操作`,'AI 操作')+`<div class="pbody">
+  ${SEC('',`${F('要做什么',`<textarea class="inp ${lint().some(x=>x.sel.o===st&&x.f==='goal')?'bad':''}" id="goal" data-in="st.goal" data-k="st.goal" placeholder="用一两句话描述目标">${esc(st.goal)}</textarea>`,varBtn('goal'))}
+  ${F('带回结果',toks('outputs',st.outputs,'字段名'))}
+  ${F('最多操作',num('st.maxSteps',st.maxSteps,'步'))}`)}</div>`;
+}
+function pMsg(st){return head('hand',false,`${st.title||'未命名步骤'} · 交给我`,'提示内容')+`<div class="pbody">${SEC('',F('停下来时对你说',`<textarea class="inp ${st.msg?'':'bad'}" data-in="st.msg" data-k="st.msg" placeholder="例如：收到验证码后填进去，再点继续">${esc(st.msg)}</textarea>`))}</div>`}
+function pOp(o){
+ const ws=where(o),st=ws.st,b=f=>opMissing(o)&&!o[f]?'bad':'';
+ let f='';
+ switch(o.t){
+  case'launch':f=F('应用',inp('op.app',o.app,'应用名',b('app')))+F('语言',sel('op.lang',LANGS,o.lang));break;
+  case'stop':case'clear':case'uninstall':f=F('应用',inp('op.app',o.app,'应用名',b('app')));break;
+  case'tap':case'hold':f=F('目标',inp('op.find',o.find,'按钮或元素上的文字',b('find')))+F('元素类型',sel('op.role',ROLES,o.role));break;
+  case'swipe':f=F('方向',dirSeg(o))+F('在这个元素里',inp('op.find',o.find,'整个屏幕'));break;
+  case'scroll':f=F('方向',dirSeg(o))+F('直到出现',inp('op.until',o.until,'文字',b('until')))+F('最多滑动',num('op.max',o.max,'次'));break;
+  case'pinch':f=F('目标',inp('op.find',o.find,'元素上的文字',b('find')))+F('缩放',`<div class="seg"><button class="${o.zoom==='in'?'on':''}" data-act="setv" data-p="op.zoom" data-v="in">放大</button><button class="${o.zoom==='out'?'on':''}" data-act="setv" data-p="op.zoom" data-v="out">缩小</button></div>`);break;
+  case'type':f=F('内容',inp('op.text',o.text,'要输入的文字',b('text')),varBtn('op.text'))+F('输入框',inp('op.find',o.find,'当前光标所在'))+swl('先清空','op.clear',o.clear)+swl('输入后回车','op.submit',o.submit);break;
+  case'key':f=F('按键',sel('op.key',KEYS,o.key));break;
+  case'wait':f=F('出现任意一个',toks('any',o.any,'文字'))+F('最多等',num('op.timeout',o.timeout,'秒'));break;
+  case'gone':f=F('文字',inp('op.text',o.text,'文字',b('text')))+F('最多等',num('op.timeout',o.timeout,'秒'));break;
+ }
+ const c=F('执行条件',sel('op.cond',CONDS,o.cond))+(o.cond?inp('op.cv',o.cv,o.cond.startsWith('if_o')?'开关旁的文字':'屏幕上的文字',o.cv?'':'bad'):'');
+ return head(OPS[o.t].i,false,`${st.title||'未命名步骤'} · 第 ${ws.j+1} 个操作`,OPS[o.t].n)+`<div class="pbody">${SEC('',f)}${SEC('条件',c)}</div>`;
+}
+function dirSeg(o){return`<div class="seg">${Object.entries(DIRS).map(([k,[l]])=>`<button class="${o.dir===k?'on':''}" data-act="setv" data-p="op.dir" data-v="${k}">${{up:'↑',down:'↓',left:'←',right:'→'}[k]} ${l.slice(1)}</button>`).join('')}</div>`}
+function pVerify(c){
+ const ws=where(c);
+ return head(CK[c.k][1],false,`${ws.st.title||'未命名步骤'} · 完成标志`,'完成标志')+`<div class="pbody">${SEC('',F('检查',sel('vf.k',Object.fromEntries(['text_shown','text_not_shown','app_foreground','switch_on','switch_off','visual_assert'].map(k=>[k,CK[k][0]])),c.k))+(c.k==='visual_assert'?F('画面描述',`<textarea class="inp ${c.v?'':'bad'}" data-in="vf.v" data-k="vf.v" placeholder="用一句话描述应该看到什么">${esc(c.v)}</textarea>`):F(c.k==='app_foreground'?'应用':'文字',inp('vf.v',c.v,'',c.v?'':'bad'))))}</div>`;
+}
+function pStart(){
+ const w=S.wf;
+ return head('clock',false,'触发','开始')+`<div class="pbody">
+  ${SEC('',`${F('何时运行',`<div class="seg"><button class="${!w.sched.on?'on':''}" data-act="setv" data-p="sched.on" data-v="">手动</button><button class="${w.sched.on?'on':''}" data-act="setv" data-p="sched.on" data-v="1">定时</button></div>`)}
+  ${w.sched.on?`<div class="num2">${F('重复',sel('sched.repeat',{daily:'每天',weekdays:'工作日'},w.sched.repeat))}${F('时间',inp('sched.time',w.sched.time,'','','time'))}</div>`:''}`)}
+  ${SEC('手机',`${F('平台',`<div class="seg">${[['','不限'],['ios','iOS'],['android','Android']].map(([k,l])=>`<button class="${w.platform===k?'on':''}" data-act="setv" data-p="wf.platform" data-v="${k}">${l}</button>`).join('')}</div>`)}${swl('只用 USB 连接的手机','wf.usb',w.usb)}`)}
+  ${SEC('参数',F('运行时填写',toks('params',w.params,'参数名')))}
+ </div>`;
+}
+function pPre(){
+ const w=S.wf,c=S.sel.o!=='pre'?S.sel.o:null;
+ return head('shield',false,'每台手机开始前','开始前检查')+`<div class="pbody">${SEC('',`${F('检查项',w.pre.checks.map((x,j)=>`<div class="pair">${`<select class="inp" data-sel="pc.${j}.k" data-k="pc.${j}.k">${opts(Object.fromEntries(['transport_usb','app_not_installed','app_installed','app_foreground','text_shown'].map(k=>[k,CK[k][0]])),x.k)}</select>`}${x.k==='transport_usb'?'<span class="fill"></span>':`<input class="inp ${x.v?'':'bad'}" data-in="pc.${j}.v" data-k="pc.${j}.v" value="${esc(x.v)}" placeholder="${x.k.startsWith('app')?'应用名':'文字'}">`}<span class="del" data-act="pcdel" data-j="${j}">${ic('x')}</span></div>`).join('')+`<button class="addb" data-act="pcadd">${ic('plus')}添加</button>`)}
+  ${F('不通过时',sel('pre.dirty',{run_teardown:'先执行收尾再试一次',fail:'跳过这台手机'},w.pre.dirty))}`)}</div>`;
+}
+function pRules(){
+ const w=S.wf;
+ return head('shield',false,'对所有步骤生效','保护规则')+`<div class="pbody">${SEC('',`${F('不许点',toks('wdeny',w.deny,'按钮文字'))}${F('点之前先问我',toks('wask',w.ask,'按钮文字'))}${swl('不点没有文字的位置','wf.blind',w.blind)}`)}
+  ${SEC('弹窗自动处理',w.popups.map((p,j)=>`<div class="pair"><input class="inp" style="flex:1" data-in="pop.${j}.when" data-k="pop.${j}.when" value="${esc(p.when)}" placeholder="弹窗文字"><input class="inp" style="flex:1" data-in="pop.${j}.target" data-k="pop.${j}.target" value="${esc(p.target)}" placeholder="点哪个按钮"><span class="del" data-act="popdel" data-j="${j}">${ic('x')}</span></div>`).join('')+`<button class="addb" data-act="popadd">${ic('plus')}添加</button>`)}</div>`;
+}
+function panel(){
+ const s=S.sel;let h;
+ if(s.k==='rules')h=pRules();else if(s.k==='start')h=pStart();else if(s.k==='pre')h=pPre();
+ else if(s.k==='td')h=head('broom',false,'无论成功失败都会执行','收尾')+'<div class="pbody"></div>';
+ else if(s.k==='step')h=pStep(s.o);else if(s.k==='goal')h=pGoal(s.o);else if(s.k==='msg')h=pMsg(s.o);
+ else if(s.k==='op')h=pOp(s.o);else if(s.k==='verify')h=pVerify(s.o);else h='';
+ return`<div class="panel" id="panel">${h}</div>`;
+}
+
+/* ---------- set ---------- */
+function list(f){const st=selStep(),w=S.wf,o=S.sel.o;return{apps:st?.apps,deny:st?.deny,ask:st?.ask,outputs:st?.outputs,any:o?.any,wdeny:w.deny,wask:w.ask,params:w.params}[f]}
+const NUMS=['retries','timeout','maxSteps','max'];
+function set(p,v){
+ const[a,b,c]=p.split('.'),w=S.wf;
+ let o={st:selStep(),op:S.sel.o,vf:S.sel.o,wf:w,sched:w.sched,pre:w.pre}[a];
+ if(a==='pc'){w.pre.checks[+b][c]=v;return}
+ if(a==='pop'){w.popups[+b][c]=v;return}
+ if(a==='sched'&&b==='on')v=!!v;
+ o[b]=NUMS.includes(b)?(parseInt(v)||0):v;
+ if(a==='op'&&b==='cond'&&!v)o.cv='';
+}
+
+/* ---------- top / tool / problems ---------- */
+function bar(){
+ const iss=lint();
+ return`<div class="bar" id="bar"><span class="back">${ic('back')}</span><input class="wfn" data-in="wf.name" data-k="wf.name" value="${esc(S.wf.name)}" size="${Math.max(4,S.wf.name.length*2-1)}"><span class="state"><i></i>已保存</span>
+  <div class="tabs"><button class="${S.view==='edit'?'on':''}" data-act="view" data-v="edit">编辑</button><button class="${S.view==='runs'?'on':''}" data-act="view" data-v="runs">运行记录<small>1</small></button></div><span class="fill"></span>
+  <button class="b ghost ${S.sel.k==='rules'?'on':''}" data-act="rules">${ic('shield')}规则<span class="cnt">${S.wf.deny.length+S.wf.ask.length+S.wf.popups.length+(S.wf.blind?1:0)}</span></button><span class="vdiv"></span>
+  <button class="b ${iss.length?'dis':''}">${ic('flask')}试跑</button><button class="b pri ${iss.length?'dis':''}">${ic('play')}运行</button></div>`;
+}
+function tool(){
+ const n=LINES.filter(l=>l.k==='op'||l.k==='goal'||l.k==='msg').length;
+ const allFolded=S.wf.steps.every(s=>S.folded.has(s))&&S.wf.steps.length>0;
+ return`<div class="ctool"><button class="ib ${S.hist.length?'':'dis'}" data-act="undo" title="撤销 ⌘Z">${ic('undo')}</button><button class="ib ${S.fut.length?'':'dis'}" data-act="redo" title="重做 ⇧⌘Z">${ic('redo')}</button><span class="vdiv"></span>
+  <button class="ib" data-act="mv" data-v="-1" title="上移 ⌥↑">${ic('up')}</button><button class="ib" data-act="mv" data-v="1" title="下移 ⌥↓">${ic('down')}</button><button class="ib" data-act="dup" title="复制 ⌘D">${ic('copy')}</button><button class="ib" data-act="del" title="删除 ⌫">${ic('trash')}</button>
+  <span class="fill"></span><span class="info">${S.wf.steps.length+S.wf.teardown.length} 个步骤 · ${n} 个操作</span><button class="ib" data-act="foldall" title="${allFolded?'全部展开':'全部折叠'}">${ic('fold')}</button></div>`;
+}
+function probs(){
+ const iss=lint();
+ return`<div class="probs" id="probs"><div class="pbar"><span class="${S.pb==='probs'?'on':''}" data-act="pb" data-v="probs">问题${iss.length?` <b>${iss.length}</b>`:' 0'}</span><span class="${S.pb==='log'?'on':''}" data-act="pb" data-v="log">运行日志</span><span class="fill"></span><span data-act="pb" data-v="">${S.pb?ic('down'):ic('up')}</span></div>
+ ${S.pb==='probs'?`<div class="plist">${iss.length?iss.map((x,j)=>`<div class="pi" data-act="go" data-j="${j}"><i></i>${esc(x.msg)}<em>${esc(x.at)}</em></div>`).join(''):'<div class="pempty">没有问题</div>'}</div>`:S.pb==='log'?'<div class="plist"><div class="pempty">还没有运行</div></div>':''}</div>`;
+}
+function menuHtml(){
+ const m=S.menu;if(!m)return'';const pos=`left:${m.x}px;top:${m.y}px`;
+ if(m.v==='ctx'){const l=LINES[m.n],canMv=['step','op','verify'].includes(l.k)||(l.k==='pre'&&l.obj);
+  return`<div class="menu" style="${pos}"><div class="mi" data-act="lplus" data-n="${m.n}">${ic('plus')}在下方添加<kbd>⏎</kbd></div>${l.k==='op'?`<div class="mi" data-act="addcond">${ic('cond')}${l.o.cond?'修改条件':'添加条件'}</div>`:''}<div class="msep"></div>
+  ${canMv?`<div class="mi" data-act="mv" data-v="-1">${ic('up')}上移<kbd>⌥↑</kbd></div><div class="mi" data-act="mv" data-v="1">${ic('down')}下移<kbd>⌥↓</kbd></div><div class="mi" data-act="dup">${ic('copy')}复制<kbd>⌘D</kbd></div><div class="msep"></div><div class="mi danger" data-act="del">${ic('trash')}删除<kbd>⌫</kbd></div>`:''}</div>`}
+ if(m.v==='var'){const st=selStep();return`<div class="menu" style="${pos}"><div class="mh">${st.ds?DS[st.ds].name:'运行参数'}</div>${[...(st.ds?DS[st.ds].cols:[]),...S.wf.params].map(c=>`<div class="mi" data-act="var" data-v="${c}"><span class="var">{{${c}}}</span></div>`).join('')}</div>`}
+ return'';
+}
+function palHtml(){
+ const p=S.pal;if(!p)return'';const q=p.q.trim();
+ const items=LIB.flatMap(([g,it])=>it.map(([id,n,i,ai])=>[id,n,i,!!ai,g])).filter(x=>!q||x[1].includes(q)||x[4].includes(q));
+ p.items=items;p.act=Math.min(p.act,Math.max(0,items.length-1));
+ let lastG='';
+ return`<div class="menu pal" style="left:${p.x}px;top:${p.y}px"><input id="palq" data-k="palq" placeholder="搜索指令" value="${esc(p.q)}"><div class="pl">${items.map(([id,n,i,ai,g],k)=>{const h=g!==lastG?`<div class="mh">${g}</div>`:'';lastG=g;return h+`<div class="mi ${k===p.act?'act':''}" data-act="palpick" data-v="${id}"><span class="li ${ai?'ai':''}">${ic(i)}</span>${esc(n)}</div>`}).join('')||'<div class="pempty">没有匹配的指令</div>'}</div></div>`;
+}
+
+/* ---------- render ---------- */
+function render(){
+ const ae=document.activeElement,k=ae?.dataset?.k,a0=ae?.selectionStart,a1=ae?.selectionEnd,codeFocus=ae?.id==='code';
+ const sc={code:$('#code')?.scrollTop,pb:$('.pbody')?.scrollTop,lib:$('.lscroll')?.scrollTop};
+ let body;
+ if(S.view==='runs')body='<div class="body"><div class="empty">运行记录</div></div>';
+ else{const lines=linesHtml();body=`<div class="body"><div class="lib" id="lib">${libHtml()}</div><div class="center">${tool()}<div class="code" id="code" tabindex="0">${lines}</div>${probs()}</div>${panel()}</div>`}
+ $('#app').innerHTML=bar()+body+menuHtml()+palHtml()+(S.toast?`<div class="toast">${esc(S.toast.msg)}${S.toast.undo?'<a data-act="undo">撤销</a>':''}</div>`:'');
+ if(sc.code&&$('#code'))$('#code').scrollTop=sc.code;if(sc.pb&&$('.pbody'))$('.pbody').scrollTop=sc.pb;if(sc.lib&&$('.lscroll'))$('.lscroll').scrollTop=sc.lib;
+ if(k){const el=document.querySelector(`[data-k="${CSS.escape(k)}"]`);if(el){el.focus();try{el.setSelectionRange(a0,a1)}catch(_){}}}
+ else if(codeFocus)$('#code')?.focus();
+ if(S.flash){setTimeout(()=>{S.flash=null},1100)}
+}
+function light(){
+ const b=$('#bar');if(b)b.outerHTML=bar();
+ const c=$('#code');if(c){const t=c.scrollTop;c.innerHTML=linesHtml();c.scrollTop=t}
+ const p=$('#probs');if(p)p.outerHTML=probs();
+}
+function scrollToSel(){const el=$('#code .ln.sel');if(el){const c=$('#code'),r=el.offsetTop;if(r<c.scrollTop+10)c.scrollTop=r-40;else if(r+32>c.scrollTop+c.clientHeight-10)c.scrollTop=r-c.clientHeight+80}}
+const rel=(x,y)=>{const a=$('#app').getBoundingClientRect();return{x:x-a.left,y:y-a.top,W:a.width,H:a.height}};
+function toast(msg,undoable){S.toast={msg,undo:undoable};clearTimeout(toast.t);toast.t=setTimeout(()=>{S.toast=null;render()},3500)}
+
+/* ---------- structure ops ---------- */
+function makeFromLib(id){
+ const[t,k]=id.split(':');
+ if(t==='step')return{type:'st',obj:stp({kind:k,title:k==='agent'?'AI 操作':'交给我'}),label:k==='agent'?'AI 操作':'交给我',icon:k==='agent'?'ai':'hand',ai:k==='agent'};
+ if(t==='op')return{type:'op',obj:op(k),label:OPS[k].n,icon:OPS[k].i};
+ return{type:'vf',obj:{k,v:''},label:CK[k][0],icon:CK[k][1]};
+}
+function insertStep(sec,before,st){const L=S.wf[sec];let i=before?L.indexOf(before):L.length;if(i<0)i=L.length;L.splice(i,0,st)}
+function removeFromParent(o){const w=where(o);if(!w)return null;if(w.pre){S.wf.pre.checks.splice(w.j,1);return w}if(w.in){w.st[w.in].splice(w.j,1);return w}S.wf[w.sec].splice(w.i,1);return w}
+// target: {mode:'ops',st,j} | {mode:'newst',sec,before} | {mode:'vf',arr,j} | {mode:'st',sec,before}
+function applyDrop(pl,t){
+ commit();
+ const o=pl.obj,src=where(o);
+ if(pl.type==='op'){
+  let srcSt=src?.st;
+  if(src){const sj=src.j;srcSt.ops.splice(sj,1);if(t.mode==='ops'&&t.st===srcSt&&sj<t.j)t.j--}
+  if(t.mode==='ops'){t.st.ops.splice(t.j,0,o);S.folded.delete(t.st)}
+  else insertStep(t.sec,t.before,stp({kind:'batch',title:'操作组',ops:[o]}));
+  if(srcSt&&srcSt.kind==='batch'&&!srcSt.ops.length&&!srcSt.verify.length){const w=where(srcSt);if(w)S.wf[w.sec].splice(w.i,1)}
+  S.sel={k:'op',o};
+ }else if(pl.type==='st'){
+  if(t.before===o)return;
+  if(src)S.wf[src.sec].splice(src.i,1);
+  insertStep(t.sec,t.before,o);S.sel={k:o.kind==='agent'&&!src?'goal':o.kind==='handoff'&&!src?'msg':'step',o};
+ }else{
+  if(src){const a=src.pre?S.wf.pre.checks:src.st.verify;a.splice(src.j,1);if(a===t.arr&&src.j<t.j)t.j--}
+  t.arr.splice(t.j,0,o);S.sel=t.arr===S.wf.pre.checks?{k:'pre',o}:{k:'verify',o};
+  if(t.st)S.folded.delete(t.st);
+ }
+ S.flash=o;
+}
+// resolve a drop for payload against line n, lower half or not
+function resolve(pl,n,lower){
+ const l=LINES[n];if(!l)return null;const w=S.wf;
+ const stOf=l.k==='step'||l.k==='goal'||l.k==='msg'?l.o:(l.k==='op'||l.k==='verify')?where(l.o)?.st:null;
+ const ws=stOf?where(stOf):null;
+ const after=(sec,i)=>({sec,before:w[sec][i+1]||null});
+ if(pl.type==='st'){
+  if(l.k==='start'||l.k==='pre')return{mode:'st',sec:'steps',before:w.steps[0]||null};
+  if(l.k==='td')return lower?{mode:'st',sec:'teardown',before:w.teardown[0]||null}:{mode:'st',sec:'steps',before:null};
+  if(l.k==='step'&&!lower)return{mode:'st',sec:ws.sec,before:stOf};
+  return{mode:'st',...after(ws.sec,ws.i)};
+ }
+ if(pl.type==='op'){
+  if(l.k==='start'||l.k==='pre')return{mode:'newst',sec:'steps',before:w.steps[0]||null};
+  if(l.k==='td')return lower?{mode:'newst',sec:'teardown',before:w.teardown[0]||null}:{mode:'newst',sec:'steps',before:null};
+  if(stOf.kind==='batch'){
+   if(l.k==='op')return{mode:'ops',st:stOf,j:stOf.ops.indexOf(l.o)+(lower?1:0)};
+   if(l.k==='step')return lower?{mode:'ops',st:stOf,j:0}:{mode:'newst',sec:ws.sec,before:stOf};
+   return{mode:'ops',st:stOf,j:stOf.ops.length};
+  }
+  if(l.k==='step'&&!lower)return{mode:'newst',sec:ws.sec,before:stOf};
+  return{mode:'newst',...after(ws.sec,ws.i)};
+ }
+ // verify / pre check
+ if(l.k==='pre'){const a=w.pre.checks;return{mode:'vf',arr:a,j:l.obj?a.indexOf(l.obj)+(lower?1:0):(lower?0:0)}}
+ if(l.k==='start')return{mode:'vf',arr:w.pre.checks,j:0};
+ if(l.k==='td'||!stOf)return null;
+ if(l.k==='verify')return{mode:'vf',arr:stOf.verify,st:stOf,j:stOf.verify.indexOf(l.o)+(lower?1:0)};
+ return{mode:'vf',arr:stOf.verify,st:stOf,j:stOf.verify.length};
+}
+// where to draw the indicator for target t
+function indicator(t){
+ const els=[...document.querySelectorAll('#code .ln')];
+ const idx=pred=>LINES.findIndex(pred),lastIdx=pred=>{for(let k=LINES.length-1;k>=0;k--)if(pred(LINES[k]))return k;return -1};
+ const top=n=>els[n].offsetTop,bot=n=>els[n].offsetTop+els[n].offsetHeight;
+ const inSt=(st)=>l=>l.o===st||(where(l.o)?.st===st&&l.k!=='step');
+ const depthOf=sec=>sec==='teardown'?1:0;
+ const stepY=(sec,before)=>{if(before){const n=idx(l=>l.k==='step'&&l.o===before);return n>=0?top(n):null}const L=S.wf[sec];if(L.length){const n=lastIdx(inSt(L[L.length-1]));return bot(n)}const n=idx(l=>l.k==='td');return sec==='steps'?top(n):bot(n)};
+ if(t.mode==='st'||t.mode==='newst')return{y:stepY(t.sec,t.before),d:depthOf(t.sec),label:t.mode==='newst'?'新建操作组':''};
+ if(t.mode==='ops'){const st=t.st,ws=where(st),d=depthOf(ws.sec)+1;
+  if(S.folded.has(st)){const n=idx(l=>l.k==='step'&&l.o===st);return{y:bot(n),d}}
+  if(t.j<st.ops.length){const n=idx(l=>l.o===st.ops[t.j]);return{y:top(n),d}}
+  const n=st.ops.length?idx(l=>l.o===st.ops[st.ops.length-1]):idx(l=>l.k==='step'&&l.o===st);return{y:bot(n),d}}
+ if(t.mode==='vf'){
+  if(t.arr===S.wf.pre.checks){const a=t.arr;if(t.j<a.length&&!S.preFold){const n=idx(l=>l.obj===a[t.j]);return{y:top(n),d:1}}const n=a.length&&!S.preFold?idx(l=>l.obj===a[a.length-1]):idx(l=>l.k==='pre'&&!l.obj);return{y:bot(n),d:1}}
+  const st=t.st,ws=where(st),d=depthOf(ws.sec)+1;
+  if(S.folded.has(st)){const n=idx(l=>l.k==='step'&&l.o===st);return{y:bot(n),d}}
+  if(t.j<st.verify.length){const n=idx(l=>l.o===st.verify[t.j]);return{y:top(n),d}}
+  const n=lastIdx(inSt(st));return{y:bot(n),d}}
+}
+const ROWX=d=>18+28+d*20+24; // grip+gutter+guides+fold
+
+/* ---------- drag ---------- */
+let P=null,D=null,justDragged=false,auto=null;
+function payloadFromLine(n){const l=LINES[n];if(!l.drag)return null;
+ if(l.k==='step')return{type:'st',obj:l.o,label:l.o.title||'未命名步骤',icon:l.icon,ai:l.ai,extra:l.o.ops.length+l.o.verify.length+(l.o.kind!=='batch'?1:0)};
+ if(l.k==='op')return{type:'op',obj:l.o,label:OPS[l.o.t].n,icon:l.icon};
+ if(l.k==='verify')return{type:'vf',obj:l.o,label:'完成标志',icon:l.icon};
+ if(l.k==='pre')return{type:'vf',obj:l.obj,label:'检查',icon:l.icon};
+}
+function startDrag(pl,x,y){
+ D={pl,t:null};$('#app').classList.add('dragging');
+ const g=document.createElement('div');g.className='dghost';g.innerHTML=`<span class="ic ${pl.ai?'ai':''}">${ic(pl.icon)}</span>${esc(pl.label)}${pl.extra?`<small>+${pl.extra} 行</small>`:''}`;$('#app').appendChild(g);D.g=g;
+ const ind=document.createElement('div');ind.className='drop';ind.style.display='none';$('#code').appendChild(ind);D.ind=ind;
+ if(pl.obj){const w=where(pl.obj);document.querySelectorAll('#code .ln').forEach((el,n)=>{const l=LINES[n];if(l.o===pl.obj||l.obj===pl.obj||(pl.type==='st'&&where(l.o)?.st===pl.obj&&l.k!=='step')||(pl.type==='st'&&(l.k==='goal'||l.k==='msg')&&l.o===pl.obj))el.classList.add('ghosted')})}
+ moveDrag(x,y);
+}
+function moveDrag(x,y){
+ const r=rel(x,y);D.g.style.left=(r.x+14)+'px';D.g.style.top=(r.y+10)+'px';D.x=x;D.y=y;
+ const code=$('#code'),cr=code.getBoundingClientRect();
+ if(x<cr.left||x>cr.right||y<cr.top-10||y>cr.bottom+10){D.t=null;D.ind.style.display='none';D.g.classList.add('no');stopAuto();return}
+ D.g.classList.remove('no');
+ const edge=36;if(y<cr.top+edge)startAuto(-1);else if(y>cr.bottom-edge)startAuto(1);else stopAuto();
+ const els=[...code.querySelectorAll('.ln')];let n=els.length-1,lower=true;
+ for(let k=0;k<els.length;k++){const b=els[k].getBoundingClientRect();if(y<b.bottom){n=k;lower=y>b.top+b.height/2;break}}
+ const t=resolve(D.pl,n,lower);D.t=t;
+ if(!t){D.ind.style.display='none';return}
+ const p=indicator(t);if(!p||p.y==null){D.ind.style.display='none';return}
+ D.ind.style.display='block';D.ind.style.top=(p.y-1)+'px';D.ind.style.left=ROWX(p.d)+'px';D.ind.innerHTML=p.label?`<span>${p.label}</span>`:'';
+}
+function startAuto(dir){if(auto&&auto.dir===dir)return;stopAuto();auto={dir,id:setInterval(()=>{$('#code').scrollTop+=dir*10;if(D)moveDrag(D.x,D.y)},16)}}
+function stopAuto(){if(auto){clearInterval(auto.id);auto=null}}
+function endDrag(cancel){
+ stopAuto();const d=D;D=null;$('#app').classList.remove('dragging');d.g.remove();d.ind.remove();
+ document.querySelectorAll('.ghosted').forEach(x=>x.classList.remove('ghosted'));
+ if(!cancel&&d.t){applyDrop(d.pl,d.t);render();scrollToSel()}
+}
+document.addEventListener('pointerdown',e=>{
+ if(e.button!==0||!e.target.closest('#app'))return;
+ if(e.target.closest('.tw,.lplus,input,select,textarea,button'))return;
+ const li=e.target.closest('.litem'),ln=e.target.closest('#code .ln[data-dr]');
+ if(li)P={x:e.clientX,y:e.clientY,lib:li.dataset.lib};else if(ln)P={x:e.clientX,y:e.clientY,n:+ln.dataset.n};else P=null;
+});
+document.addEventListener('pointermove',e=>{
+ if(D){moveDrag(e.clientX,e.clientY);return}
+ if(P&&Math.hypot(e.clientX-P.x,e.clientY-P.y)>4){const pl=P.lib?makeFromLib(P.lib):payloadFromLine(P.n);if(pl)startDrag(pl,e.clientX,e.clientY);P=null}
+});
+document.addEventListener('pointerup',()=>{P=null;if(D){endDrag(false);justDragged=true;setTimeout(()=>justDragged=false,0)}});
+
+/* ---------- insert helpers ---------- */
+function insertAfterLine(id,n){
+ const pl=makeFromLib(id);const t=resolve(pl,n,true);
+ if(!t){toast('这里不能放这个指令');return}
+ applyDrop(pl,t);render();scrollToSel();
+ const f=document.querySelector('#panel [data-in]:not(.ptitle),#panel textarea');if(f&&(pl.type!=='st'||pl.obj.kind!=='batch'))f.focus();
+}
+const selLineIdx=()=>Math.max(0,LINES.findIndex(isSelLine));
+function openPal(n){const el=document.querySelectorAll('#code .ln')[n];if(!el)return;const b=el.getBoundingClientRect(),r=rel(b.left,b.bottom);S.pal={n,x:Math.min(r.x+ROWX(LINES[n].d)-30,r.W-300),y:Math.min(r.y+4,r.H-360),q:'',act:0};S.menu=null;render();$('#palq')?.focus()}
+function moveSel(dir){
+ const s=S.sel,o=s.o;const w=where(o);if(!w)return;commit();
+ if(w.pre){const a=S.wf.pre.checks,t=w.j+dir;if(t<0||t>=a.length){S.hist.pop();return}[a[w.j],a[t]]=[a[t],a[w.j]]}
+ else if(w.in){const a=w.st[w.in],t=w.j+dir;
+  if(t>=0&&t<a.length){[a[w.j],a[t]]=[a[t],a[w.j]]}
+  else if(w.in==='ops'){ // hop into neighbouring batch step
+   const L=S.wf[w.sec];let k=w.i+dir;while(k>=0&&k<L.length&&L[k].kind!=='batch')k+=dir;
+   if(k<0||k>=L.length){S.hist.pop();return}a.splice(w.j,1);if(dir<0)L[k].ops.push(o);else L[k].ops.unshift(o);S.folded.delete(L[k]);
+  }else{S.hist.pop();return}
+ }else{const L=S.wf[w.sec],t=w.i+dir;if(t<0||t>=L.length){S.hist.pop();return}[L[w.i],L[t]]=[L[t],L[w.i]]}
+ S.flash=o;render();scrollToSel();
+}
+function dupSel(){const s=S.sel,w=where(s.o);if(!w)return;commit();const c=JSON.parse(JSON.stringify(s.o));
+ if(w.pre)S.wf.pre.checks.splice(w.j+1,0,c);else if(w.in)w.st[w.in].splice(w.j+1,0,c);else S.wf[w.sec].splice(w.i+1,0,c);
+ S.sel={k:s.k==='goal'||s.k==='msg'?'step':s.k,o:c};S.flash=c;render();scrollToSel()}
+function delSel(){
+ const s=S.sel;let o=s.o;if(s.k==='goal'||s.k==='msg')o=s.o;const w=where(o);if(!w)return;commit();
+ const n=selLineIdx();removeFromParent(o);
+ const label=w.in==='ops'?OPS[o.t].n:w.in==='verify'?'完成标志':w.pre?'检查':(o.title||'步骤');
+ LINES=buildLines();const nn=Math.min(n,LINES.length-1);const l=LINES[nn];S.sel={k:l.k,o:l.k==='pre'&&l.obj?l.obj:l.o};
+ toast(`已删除「${label}」`,true);render();
+}
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+ if(justDragged||!e.target.closest('#app'))return;
+ const li=e.target.closest('.litem');if(li){insertAfterLine(li.dataset.lib,selLineIdx());return}
+ const a=e.target.closest('[data-act]');const ln=e.target.closest('#code .ln');
+ if(!a&&ln){const l=LINES[+ln.dataset.n];S.sel={k:l.k,o:l.k==='pre'&&l.obj?l.obj:l.o};S.menu=null;S.pal=null;render();$('#code').focus();return}
+ if(!a){if(S.menu||S.pal){S.menu=null;S.pal=null;render()}return}
+ const d=a.dataset;const was=S.menu;S.menu=null;if(d.act!=='palpick')S.pal=null;
+ switch(d.act){
+  case'view':S.view=d.v;break;
+  case'rules':S.sel={k:'rules',o:'rules'};break;
+  case'fold':{const l=LINES[+d.n];if(l.fold==='pre')S.preFold=!S.preFold;else if(l.fold==='td')S.tdFold=!S.tdFold;else S.folded.has(l.fold)?S.folded.delete(l.fold):S.folded.add(l.fold);break}
+  case'foldall':{const all=S.wf.steps.every(s=>S.folded.has(s));S.folded=new Set();if(!all){[...S.wf.steps,...S.wf.teardown].forEach(s=>S.folded.add(s));S.preFold=true}else S.preFold=false;
+   if(['op','verify','goal','msg'].includes(S.sel.k)&&!all){const st=selStep();S.sel={k:'step',o:st}}break}
+  case'lgrp':S.libClosed[d.v]=!S.libClosed[d.v];break;
+  case'lplus':openPal(+d.n);return;
+  case'palpick':{const n=S.pal.n;S.pal=null;insertAfterLine(d.v,n);return}
+  case'undo':undo();return;case'redo':redo();return;
+  case'mv':moveSel(+d.v);return;case'dup':dupSel();return;case'del':delSel();return;
+  case'addcond':commit();if(!S.sel.o.cond)S.sel.o.cond='if_shown';render();$('[data-k="op.cv"]')?.focus();return;
+  case'pb':S.pb=d.v;break;
+  case'go':{const x=lint()[+d.j];S.sel=x.sel;const st=selStep();if(st)S.folded.delete(st);if(x.sel.k==='pre')S.preFold=false;if(st&&where(st).sec==='teardown')S.tdFold=false;render();scrollToSel();
+   const f=$('#panel .inp.bad')||$('#panel textarea')||$('#panel .inp');f?.focus();return}
+  case'setv':commit();set(d.p,d.v);break;
+  case'tdel':commit();list(d.f).splice(+d.j,1);break;
+  case'pcadd':commit();S.wf.pre.checks.push({k:'app_installed',v:''});render();$(`[data-k="pc.${S.wf.pre.checks.length-1}.v"]`)?.focus();return;
+  case'pcdel':commit();S.wf.pre.checks.splice(+d.j,1);break;
+  case'popadd':commit();S.wf.popups.push({when:'',target:''});break;
+  case'popdel':commit();S.wf.popups.splice(+d.j,1);break;
+  case'varmenu':{const b=a.getBoundingClientRect(),r=rel(b.right,b.bottom);S.menu={v:'var',x:r.x-190,y:r.y+4,t:d.t};S.varT=d.t;break}
+  case'var':{const t=S.varT==='goal'?$('#goal'):$('[data-k="op.text"]'),tok=`{{${d.v}}}`;commit();
+   const key=S.varT==='goal'?'st.goal':'op.text',cur=t.value,p0=S.caret?.k===key?S.caret.a:cur.length,p1=S.caret?.k===key?S.caret.b:p0;set(key,cur.slice(0,p0)+tok+cur.slice(p1));render();
+   const n=$(`[data-k="${key}"]`);n.focus();n.setSelectionRange(p0+tok.length,p0+tok.length);return}
+ }
+ render();
+});
+document.addEventListener('contextmenu',e=>{const ln=e.target.closest('#code .ln');if(!ln)return;e.preventDefault();const n=+ln.dataset.n,l=LINES[n];S.sel={k:l.k,o:l.k==='pre'&&l.obj?l.obj:l.o};const r=rel(e.clientX,e.clientY);S.menu={v:'ctx',n:selLineIdx(),x:Math.min(r.x,r.W-210),y:Math.min(r.y,r.H-260)};S.pal=null;render()});
+let typing=false;
+document.addEventListener('focusin',e=>{typing=false});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='libq'){S.q=t.value;$('#lib').innerHTML=libHtml();const q=$('#libq');q.focus();q.setSelectionRange(t.value.length,t.value.length);return}
+ if(t.id==='palq'){S.pal.q=t.value;S.pal.act=0;render();return}
+ const p=t.dataset?.in;if(!p)return;if(!typing){commit();typing=true}
+ set(p,t.value);S.caret={k:p,a:t.selectionStart,b:t.selectionEnd};light();
+ const tb=$('.ctool');if(tb)tb.outerHTML=tool();
+});
+document.addEventListener('selectionchange',()=>{const t=document.activeElement;if(t?.dataset?.in)S.caret={k:t.dataset.in,a:t.selectionStart,b:t.selectionEnd}});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};if(d.sel){commit();set(d.sel,e.target.value);render()}if(d.chk){commit();set(d.chk,e.target.checked);render()}});
+document.addEventListener('keydown',e=>{
+ const t=e.target,mod=e.metaKey||e.ctrlKey;
+ if(D&&e.key==='Escape'){endDrag(true);return}
+ if(S.pal&&t.id==='palq'){
+  if(e.key==='ArrowDown'){e.preventDefault();S.pal.act=Math.min(S.pal.act+1,S.pal.items.length-1);render();return}
+  if(e.key==='ArrowUp'){e.preventDefault();S.pal.act=Math.max(S.pal.act-1,0);render();return}
+  if(e.key==='Enter'){e.preventDefault();const it=S.pal.items[S.pal.act];if(it){const n=S.pal.n;S.pal=null;insertAfterLine(it[0],n)}return}
+  if(e.key==='Escape'){S.pal=null;render();$('#code').focus();return}
+ }
+ if(e.key==='Escape'&&(S.menu||S.pal)){S.menu=null;S.pal=null;render();return}
+ const f=t.dataset?.tok;
+ if(f){if(e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(v&&!list(f).includes(v)){commit();list(f).push(v);render()}else t.value=''}
+  else if(e.key==='Backspace'&&!t.value&&list(f).length){commit();list(f).pop();render()}return}
+ const inField=t.matches?.('input,textarea,select');
+ if(mod&&e.key.toLowerCase()==='z'&&!inField){e.preventDefault();e.shiftKey?redo():undo();return}
+ if(inField){if(e.key==='Escape'){t.blur();$('#code')?.focus()}return}
+ if(!t.closest?.('#app')&&t!==document.body)return;
+ if(e.key==='/'){e.preventDefault();$('#libq')?.focus();return}
+ if(S.view!=='edit')return;
+ const n=selLineIdx();
+ if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const dir=e.key==='ArrowDown'?1:-1;if(e.altKey){moveSel(dir);return}const l=LINES[Math.max(0,Math.min(LINES.length-1,n+dir))];S.sel={k:l.k,o:l.k==='pre'&&l.obj?l.obj:l.o};render();$('#code').focus();scrollToSel();return}
+ if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const l=LINES[n];const st=selStep();if(!st)return;e.preventDefault();if(e.key==='ArrowLeft'){S.folded.add(st);S.sel={k:'step',o:st}}else S.folded.delete(st);render();$('#code').focus();return}
+ if(mod&&e.key.toLowerCase()==='d'){e.preventDefault();dupSel();return}
+ if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault();delSel();$('#code')?.focus();return}
+ if(e.key==='Enter'){e.preventDefault();if(e.shiftKey){openPal(n);return}const f=$('#panel textarea')||$('#panel .inp:not(select)');f?.focus();return}
+});
+render();
+</script></body></html>

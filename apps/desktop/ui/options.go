@@ -24,6 +24,8 @@ import (
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
@@ -149,6 +151,20 @@ type Options struct {
 	// (schedules.go); nil leaves them out.
 	Schedules *schedule.Store
 }
+
+// PilotRPA is an optional capability of Pilot exposing the saved
+// RPA flow store (~/.automan/rpa/*.yaml).
+type PilotRPA interface {
+	RPA() *store.Store
+}
+
+// PilotFlowGen is an optional capability of Pilot that generates a
+// flow from a description or recorded phone conversation.
+type PilotFlowGen interface {
+	GenerateFlow(ctx context.Context, cfg operator.Config, req operator.FlowGenRequest) (spec.Flow, error)
+}
+
+var _ PilotFlowGen = (*operator.Runner)(nil)
 
 // Pilot runs Automan's own agent, one task a phone at a time and the
 // conversations without a phone, as operator.Runner does. A conversation is
@@ -385,6 +401,11 @@ type Settings struct {
 	// (Settings › Agents › Ask Automan › Agent); empty is the built-in
 	// operator.
 	PilotAgent string
+	// RPAModel and VerifierModel optionally override the model used by
+	// RPA flows and L2 visual verification (provider/model); empty
+	// reuses PilotModel (Decision W3).
+	RPAModel      string `json:",omitempty"`
+	VerifierModel string `json:",omitempty"`
 }
 
 // PilotConfig is the operator.Config of the settings, with the model they

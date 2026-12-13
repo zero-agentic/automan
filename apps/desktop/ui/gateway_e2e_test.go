@@ -847,7 +847,7 @@ func TestGatewayScreenshots(t *testing.T) {
 	})
 
 	ga.page.Set(pageActivity)
-	ga.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ga.history.Peek()) >= 2 })
+	ga.waitFor(t, "Activity", func() bool { tt.Frame(); return tt.HasText("Reorder last week's lunch") })
 	var lunch gateway.TaskView
 	for _, tk := range ga.history.Peek() {
 		if tk.Title == "Reorder last week's lunch" {

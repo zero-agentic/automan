@@ -64,6 +64,7 @@ type Server struct {
 
 	downloads map[string]*downloadLink // download links by token (download.go)
 	tasks     Tasks                    // Automan's own agent, for phone_task_* (tasks.go)
+	rpa       RPA                      // RPA flows, for phone_rpa_* (rpa.go)
 }
 
 // New returns an MCP server for the gateway.

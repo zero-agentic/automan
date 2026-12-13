@@ -60,7 +60,7 @@ func (a *app) pageView(p page) {
 	case pageAddPhone:
 		a.addPhonePage()
 	case pageTasks:
-		a.tasksPage()
+		a.rpaPage()
 	case pageDatasets:
 		a.datasetsPage()
 	case pageNeeds:
@@ -114,10 +114,11 @@ func (a *app) sidebar() {
 					a.page.Set(pageNeeds)
 				}).Style(footRowStyle)
 				running := func() string { return count(a.runningCount()) }
-				navRow(icTasks, icTasksOn, locales.SidebarTasks(), running, a.onPage(pageTasks), func() {
-					// The row of the page that shows leads back to the list.
+				navRow(icRPA, icRPAOn, locales.RpaTitle(), running, a.onPage(pageTasks), func() {
+					// Clicking RPA while already on it returns to the list.
 					if a.page.Peek() == pageTasks {
 						a.jobs.open.Set("")
+						a.rpa.resetToList()
 					}
 					a.page.Set(pageTasks)
 				}).Style(footRowStyle)

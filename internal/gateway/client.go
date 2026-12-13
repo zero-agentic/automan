@@ -269,7 +269,7 @@ func (g *Gateway) Needs() []NeedView {
 		}
 	}
 	for _, d := range g.sortedDevicesLocked() {
-		// None while an unlock window or Full access unlocks the phone at
+		// None while an unlock window or the task's mode unlocks the phone at
 		// the next step, which neither does for the first unlock after a
 		// restart.
 		if l := d.lease; l != nil && d.locked && d.online && l.bg == nil && (!g.unlocksItselfLocked(l) || d.firstUnlock) {

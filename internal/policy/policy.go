@@ -137,6 +137,12 @@ type Input struct {
 	// that block whole apps do not apply to it. Every other rule still
 	// does, and password managers stay blocked.
 	AllowBlocked bool
+	// Stage is an optional RPA step policy override. It only tightens
+	// decisions (Deny > Ask > Allow) and never loosens global rules.
+	Stage *StageOverride
+	// BlindTap is set by the gateway when a coordinate tap matched neither
+	// an accessibility element nor OCR text under the finger.
+	BlindTap bool
 }
 
 // Verdict is the policy's answer for one action.

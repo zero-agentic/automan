@@ -20,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
 )
 
 // Send task is the one way to give phones a task (docs/notes/fleet-tasks.md,
@@ -67,6 +68,8 @@ func (d sendData) equal(o sendData) bool { return reflect.DeepEqual(d, o) }
 type sendForm struct {
 	page   *mg.Signal[bool] // the full page shows
 	text   *mg.Signal[string]
+	flowID *mg.Signal[string]
+	flow   *mg.Signal[*spec.Flow]
 	title  *mg.Signal[string]
 	dist   *mg.Signal[int] // of sendDists
 	data   *mg.Signal[sendData]
@@ -112,7 +115,8 @@ type sendForm struct {
 func newSendForm() *sendForm {
 	f := &sendForm{page: mg.NewSignal(false),
 		reading: mg.NewSignal(false), picking: mg.NewSignal(false), starting: mg.NewSignal(false)}
-	f.text, f.title = mg.NewSignal(""), mg.NewSignal("")
+	f.text, f.flowID, f.title = mg.NewSignal(""), mg.NewSignal(""), mg.NewSignal("")
+	f.flow = mg.NewSignalFunc[*spec.Flow](nil, func(a, b *spec.Flow) bool { return reflect.DeepEqual(a, b) })
 	f.dist, f.data = mg.NewSignal(0), mg.NewSignalFunc(sendData{}, sendData.equal)
 	f.name, f.assign, f.phone = mg.NewSignal(""), mg.NewSignal(0), mg.NewSignal("")
 	f.outputs = mg.NewSignalFunc([]operator.OutputField(nil), slices.Equal)
@@ -130,6 +134,8 @@ func newSendForm() *sendForm {
 func (f *sendForm) reset() {
 	f.seq++
 	f.text.Set("")
+	f.flowID.Set("")
+	f.flow.Set(nil)
 	f.title.Set("")
 	f.dist.Set(0)
 	f.data.Set(sendData{})
@@ -249,6 +255,13 @@ func (f *sendForm) spec(target operator.Target) (operator.JobSpec, error) {
 	if text := strings.TrimSpace(f.text.Get()); text != "" {
 		s.Instructions = []operator.Instruction{{Text: text}}
 	}
+	if rpaID := strings.TrimSpace(f.flowID.Get()); rpaID != "" {
+		s.FlowID = rpaID
+	}
+	if flow := f.flow.Get(); flow != nil {
+		cp := flow.Clone()
+		s.Flow = &cp
+	}
 	if in := f.install.Get(); in != nil {
 		c := *in
 		s.Install = &c
@@ -301,7 +314,8 @@ func onceOf(text string) int {
 func chatTask(s operator.JobSpec) bool {
 	return len(s.Target.Phones) == 1 && s.Target.Group == "" && s.Dist == operator.DistEach && len(s.Outputs) == 0 &&
 		!s.Trial && s.Install == nil && len(s.Apps) == 0 && s.Title == "" && s.Agent == "" &&
-		s.PerRow == (operator.Limits{}) && s.Total == 0 && !s.ClearAfterRow
+		s.PerRow == (operator.Limits{}) && s.Total == 0 && !s.ClearAfterRow &&
+		s.FlowID == "" && s.Flow == nil
 }
 
 // sendSpec is the task the form describes now, followed in a binding.
@@ -701,7 +715,10 @@ func (a *app) sendPage() {
 	mg.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
 		mg.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Padding(sp5, sp6), s.Gap(sp3)).Children(func() {
 			sendCard(locales.SendInstruction(), a.variablesButton, func() {
-				mg.TextArea(f.text).Lines(4, 12).Placeholder(locales.SendPlaceholder()).Label(locales.SendInstruction())
+				a.sendFlowRow()
+				mg.Show(func() bool { return strings.TrimSpace(f.flowID.Get()) == "" }, func() {
+					mg.TextArea(f.text).Lines(4, 12).Placeholder(locales.SendPlaceholder()).Label(locales.SendInstruction())
+				})
 				mg.Text(locales.SendOutputs()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.MarginTop(sp1))
 				a.outputsEditor()
 			})
@@ -724,6 +741,74 @@ func (a *app) sendPage() {
 	a.pasteSheet(paste)
 	a.templatesSheet(tpls)
 	a.nameSheet(save)
+}
+
+// sendFlowRow offers saved RPA flows (~/.automan/rpa/*.yaml)
+// in Send task when the Runner keeps a flow store.
+func (a *app) sendFlowRow() {
+	pw, ok := a.opt.Pilot.(PilotRPA)
+	if !ok || pw.RPA() == nil {
+		return
+	}
+	store := pw.RPA()
+	list := mg.NewSignalFunc[[]spec.Flow](nil, nil)
+	readWhileShown(func() {
+		wfs, _ := store.List()
+		list.Set(wfs)
+	})
+	f := a.compose
+	ids := mg.NewMemo(func() string {
+		out := []string{""}
+		for _, flow := range list.Get() {
+			out = append(out, flow.ID)
+		}
+		if cur := strings.TrimSpace(f.flowID.Get()); cur != "" && !slices.Contains(out, cur) {
+			out = append(out, cur)
+		}
+		return strings.Join(out, "\x00")
+	})
+	nameOf := func(id string) string {
+		if id == "" {
+			return locales.SendFlowNone()
+		}
+		for _, flow := range list.Peek() {
+			if flow.ID == id {
+				return fmt.Sprintf("%s (%d)", nonEmpty(flow.Name, flow.ID), len(flow.Steps))
+			}
+		}
+		return id
+	}
+	mg.DynamicOn(ids.Get, func(raw string) {
+		items := strings.Split(raw, "\x00")
+		if len(items) <= 1 && strings.TrimSpace(f.flowID.Peek()) == "" && f.flow.Peek() == nil {
+			return
+		}
+		if len(items) > 1 || strings.TrimSpace(f.flowID.Peek()) != "" {
+			sendField(locales.SendFlow(), func() {
+				choiceSelect(locales.SendFlow(), items, nameOf, f.flowID.Get, func(v string) {
+					f.flowID.Set(v)
+					f.flow.Set(nil)
+				})
+			})
+		}
+		mg.Dynamic(func() {
+			if inline := f.flow.Get(); inline != nil {
+				rpaContractView(inline)
+				return
+			}
+			curID := strings.TrimSpace(f.flowID.Get())
+			if curID == "" {
+				return
+			}
+			for _, flow := range list.Get() {
+				if flow.ID == curID {
+					cp := flow
+					rpaContractView(&cp)
+					return
+				}
+			}
+		})
+	})
 }
 
 // sendCard is a card of the page: its title, what sits at the end of the
@@ -1087,6 +1172,15 @@ func (a *app) useTemplate(tp operator.Template) {
 	f.reset()
 	sp := tp.Spec
 	f.text.Set(sp.Current().Text)
+	rpaID := sp.FlowID
+	if rpaID == "" && sp.Flow != nil {
+		rpaID = sp.Flow.ID
+	}
+	f.flowID.Set(rpaID)
+	if sp.Flow != nil {
+		cp := sp.Flow.Clone()
+		f.flow.Set(&cp)
+	}
 	f.title.Set(sp.Title)
 	f.outputs.Set(slices.Clone(sp.Outputs))
 	f.trial.Set(sp.Trial)

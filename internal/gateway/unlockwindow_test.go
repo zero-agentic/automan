@@ -953,3 +953,33 @@ func TestWindowEnd(t *testing.T) {
 		}
 	}
 }
+
+// WaitUnlocked returns once the phone is unlocked on it, which the lock
+// poll sees, and at once on an unlocked phone.
+func TestWaitUnlocked(t *testing.T) {
+	g, x := windowGateway(t, "")
+	connect(t, g, "Lunch")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := g.WaitUnlocked(ctx, "pixel"); err != nil {
+		t.Fatal(err)
+	}
+	lockPhone(t, g, x)
+	done := make(chan error, 1)
+	go func() { done <- g.WaitUnlocked(ctx, "pixel") }()
+	select {
+	case err := <-done:
+		t.Fatalf("returned while locked: %v", err)
+	case <-time.After(200 * time.Millisecond):
+	}
+	x.SetLocked(false)
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	short, stop := context.WithTimeout(ctx, 50*time.Millisecond)
+	defer stop()
+	lockPhone(t, g, x)
+	if err := g.WaitUnlocked(short, "pixel"); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("err %v", err)
+	}
+}

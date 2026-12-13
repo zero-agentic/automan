@@ -87,7 +87,7 @@ type Options struct {
 	// PIN returns a phone's saved PIN, for the gateway to enter it through
 	// driver.Unlocker and forget it: when the person unlocks the phone from
 	// the computer (wake.go), opens an unlock window (unlockwindow.go), or a
-	// task in Full access finds the phone locked. Nil means unlocking from
+	// task in Auto or Full access finds the phone locked. Nil means unlocking from
 	// the computer is not available.
 	PIN func(ctx context.Context, deviceID string) (string, error)
 
@@ -207,13 +207,13 @@ type Gateway struct {
 	// windows are the open unlock windows by phone (unlockwindow.go);
 	// pinRefused the phones that did not accept the PIN one entered, until
 	// the person unlocks them, saves the PIN again or opens a window.
-	// fullOff are the phones Full access does not unlock until they are
+	// modeOff are the phones Auto and Full access do not unlock until they are
 	// seen unlocked: an unlock without asking failed there, or found no PIN.
 	// windowEpoch counts the ends of windows, so a window ended while it
 	// opens does not open.
 	windows     map[string]*unlockWindow
 	pinRefused  map[string]bool
-	fullOff     map[string]bool
+	modeOff     map[string]bool
 	windowEpoch uint64
 	// groups and tags are the store's groups of phones and their tags
 	// (groups.go); groupsMu makes their changes take turns.
@@ -264,7 +264,7 @@ func New(o Options) (*Gateway, error) {
 		trafficRoute:     map[string]bool{},
 		windows:          map[string]*unlockWindow{},
 		pinRefused:       map[string]bool{},
-		fullOff:          map[string]bool{},
+		modeOff:          map[string]bool{},
 	}
 	if g.policy == nil {
 		g.policy = policy.Default()
@@ -1077,10 +1077,10 @@ func (g *Gateway) setLockedLocked(d *device, locked bool) {
 	d.lockSeq++
 	if !locked {
 		// Whoever unlocked it, the unlock card no longer says the phone
-		// did not take the PIN, Full access may unlock it again, and the
+		// did not take the PIN, the task's mode may unlock it again, and the
 		// phone has been unlocked since it started (unlockwindow.go).
 		delete(g.pinRefused, d.id)
-		delete(g.fullOff, d.id)
+		delete(g.modeOff, d.id)
 		d.firstUnlock = false
 	}
 	if d.locked == locked {

@@ -91,6 +91,7 @@ type app struct {
 	// recPlaying the recording currently playing in Activity, and media
 	// the step screenshots loaded (stepshot.go).
 	jobs       jobsShared
+	rpa        *rpaShared
 	sched      schedShared
 	compose    *sendForm
 	history    *mg.Signal[[]gateway.TaskView]
@@ -269,6 +270,7 @@ func newApp(api gateway.API, opt Options) *app {
 	a.tasks = a.gw.Field(func(v *gwView) *[]gateway.TaskView { return &v.Tasks })
 	a.needs = a.gw.Field(func(v *gwView) *[]gateway.NeedView { return &v.Needs })
 	a.jobs.init(a)
+	a.rpa = newRPAShared()
 	a.sched.init()
 	a.compose = newSendForm()
 	a.history = mg.NewSignalFunc([]gateway.TaskView(nil), func(x, y []gateway.TaskView) bool { return reflect.DeepEqual(x, y) })

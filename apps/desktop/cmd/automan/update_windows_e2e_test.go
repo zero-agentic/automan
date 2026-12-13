@@ -31,7 +31,7 @@ import (
 // broken one again by itself.
 //
 // It installs Automan for the current user and uninstalls it at the end, so
-// it is for CI's Windows runner (.github/workflows/update-windows.yml):
+// it is for CI's Windows runner (update-windows.yml under .github):
 //
 //	AUTOMAN_E2E_SETUPS=<a folder with three automan-setup-<version>-amd64.exe> \
 //	  go test -tags e2e -run TestWindowsUpdate -v -timeout 30m ./apps/desktop/cmd/automan/

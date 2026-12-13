@@ -65,6 +65,44 @@ const (
 // repeated failures.
 var ErrWrongPIN = errors.New("the phone is still locked after entering the saved PIN; check the PIN in Settings and unlock on the phone")
 
+// PhoneLocked reports whether the phone of deviceID is locked for a task on
+// it: its lock holds up a task, unlike one on a background display.
+func (g *Gateway) PhoneLocked(deviceID string) bool {
+	d, err := g.device(deviceID)
+	if err != nil {
+		return false
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return d.locked && (d.lease == nil || d.lease.bg == nil)
+}
+
+// WaitUnlocked returns once the phone of deviceID is not locked, whoever
+// unlocked it: on the phone, which pollLocks sees, or from the computer. It
+// returns ctx's error when ctx ends first.
+func (g *Gateway) WaitUnlocked(ctx context.Context, deviceID string) error {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	events := g.Subscribe(ctx)
+	for {
+		d, err := g.device(deviceID)
+		if err != nil {
+			return err
+		}
+		g.mu.Lock()
+		locked := d.locked
+		g.mu.Unlock()
+		if !locked {
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-events:
+		}
+	}
+}
+
 // Unlock implements API: it enters the phone's saved PIN, from
 // Options.PIN. It never retries.
 func (g *Gateway) Unlock(deviceID string) error {
@@ -123,11 +161,11 @@ func (g *Gateway) Unlock(deviceID string) error {
 	g.recordUnlock(l, start, err)
 	if err != nil {
 		if errors.Is(err, driver.ErrLocked) {
-			// The PIN is wrong: an unlock window, or Full access, would only
+			// The PIN is wrong: an unlock window, or the task's mode, would only
 			// enter it again.
 			g.mu.Lock()
 			g.endWindowLocked(d.id, "the phone did not accept the PIN")
-			g.fullOff[d.id] = true
+			g.modeOff[d.id] = true
 			g.mu.Unlock()
 			g.setLocked(d, true)
 			// Both: the client words a wrong PIN by driver.ErrLocked.

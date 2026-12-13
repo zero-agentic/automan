@@ -13,6 +13,9 @@ import (
 
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/lint"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/automan/internal/rpa/store"
 )
 
 // Limits of a job's spec.
@@ -61,6 +64,8 @@ var (
 	// ErrNotSchedulable: a job that installs an app needs the person's
 	// authorization, which nobody gives an unattended run.
 	ErrNotSchedulable = errors.New("harness: a job with an install cannot run unattended")
+	ErrFlow           = errors.New("harness: invalid flow")
+	ErrNoFlow         = errors.New("harness: no such flow")
 )
 
 // UnknownVariableError is a {{variable}} that is no column of the data; it
@@ -236,7 +241,16 @@ type JobSpec struct {
 	Dist  Dist   `json:"dist"`
 	// Instructions are the versions of the job's words, the last current.
 	// A {{column}} in one is replaced by the row's value (expand).
-	Instructions []Instruction `json:"instructions"`
+	// Optional when FlowID or Flow is set.
+	Instructions []Instruction `json:"instructions,omitempty"`
+	// FlowID references a saved flow in ~/.automan/rpa/<id>.yaml;
+	// Flow holds the immutable execution snapshot captured when the job
+	// starts (Decision W1), or an inline flow.
+	FlowID string     `json:"flow_id,omitempty"`
+	Flow   *spec.Flow `json:"flow,omitempty"`
+	// Vars give the flow's {{variables}} their values on every row, by
+	// name; a variable without one takes the column of its name.
+	Vars map[string]FlowVar `json:"vars,omitempty"`
 	// Outputs are the values each row brings back.
 	Outputs []OutputField `json:"outputs,omitempty"`
 	Source  Source        `json:"source"`
@@ -275,6 +289,27 @@ type JobSpec struct {
 	Unattended *Unattended `json:"unattended,omitempty"`
 }
 
+// FlowVar is where a flow's variable takes its value: Column, a column of
+// the job's data, or else Value, the same on every row.
+type FlowVar struct {
+	Column string `json:"column,omitempty"`
+	Value  string `json:"value,omitempty"`
+}
+
+// flowVars are the values of the flow's variables on a row of columns and
+// cells: the row's own, with those Vars gives.
+func (s JobSpec) flowVars(columns, cells []string) map[string]string {
+	vars := rowVars(columns, cells)
+	for name, v := range s.Vars {
+		if v.Column == "" {
+			vars[name] = v.Value
+		} else if i := slices.Index(columns, v.Column); i >= 0 && i < len(cells) {
+			vars[name] = cells[i]
+		}
+	}
+	return vars
+}
+
 // Current is the instruction rows run with now.
 func (s JobSpec) Current() Instruction {
 	if len(s.Instructions) == 0 {
@@ -293,11 +328,17 @@ func (s JobSpec) instruction(version int) string {
 	return s.Current().Text
 }
 
-// Heading is the job's title: the one the person gave, else the first line
-// of its instruction.
+// Heading is the job's title: the one the person gave, else the flow's
+// name, else the first line of its instruction.
 func (s JobSpec) Heading() string {
 	if t := strings.TrimSpace(s.Title); t != "" {
 		return t
+	}
+	if s.Flow != nil && strings.TrimSpace(s.Flow.Name) != "" {
+		return oneLine(s.Flow.Name)
+	}
+	if s.FlowID != "" {
+		return oneLine(s.FlowID)
 	}
 	first, _, _ := strings.Cut(strings.TrimSpace(s.Current().Text), "\n")
 	return oneLine(first)
@@ -343,12 +384,17 @@ func (s JobSpec) check(template bool) error {
 	default:
 		return ErrDist
 	}
-	if len(s.Instructions) == 0 {
+	if len(s.Instructions) == 0 && s.Flow == nil && strings.TrimSpace(s.FlowID) == "" {
 		return ErrNoInstruction
 	}
 	for _, in := range s.Instructions {
 		if err := checkInstruction(in.Text); err != nil {
 			return err
+		}
+	}
+	if s.Flow != nil {
+		if errs := lint.Errors(lint.Lint(*s.Flow, lint.Options{})); len(errs) > 0 {
+			return fmt.Errorf("%w: %s", ErrFlow, errs[0].Message)
 		}
 	}
 	if n := utf8.RuneCountInString(s.Title); n > MaxTitle || strings.ContainsFunc(s.Title, unicode.IsControl) {
@@ -428,7 +474,9 @@ func (s JobSpec) checkSource(template bool) error {
 	case s.Dist != DistRows && src.Kind != SourceNone:
 		return ErrSource
 	case s.Dist == DistRows && src.Kind == SourceNone:
-		return ErrNoSource
+		if s.Flow == nil && strings.TrimSpace(s.FlowID) == "" {
+			return ErrNoSource
+		}
 	}
 	switch src.Kind {
 	case SourceNone:
@@ -500,6 +548,9 @@ type Resolved struct {
 	RowIDs  []string
 	// Updated is when the dataset was last saved.
 	Updated time.Time
+	// Flow is the resolved, snapshotted flow when the job runs a
+	// flow (Decision W1).
+	Flow *spec.Flow
 }
 
 // Resolve checks the spec and returns what the job runs over, as the data is
@@ -543,6 +594,58 @@ func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 			return Resolved{}, err
 		}
 	}
+	if s.Flow != nil {
+		cp := s.Flow.Clone()
+		out.Flow = &cp
+	} else if id := strings.TrimSpace(s.FlowID); id != "" {
+		if r.opt.RPA == nil {
+			return Resolved{}, ErrNoFlow
+		}
+		loaded, err := r.opt.RPA.Get(id)
+		if err != nil {
+			if errors.Is(err, store.ErrNotFound) {
+				return Resolved{}, fmt.Errorf("%w: %s", ErrNoFlow, id)
+			}
+			return Resolved{}, fmt.Errorf("%w: %v", ErrFlow, err)
+		}
+		out.Flow = &loaded
+	}
+	var stepCols map[string][]string
+	if out.Flow != nil {
+		stepTables, colsByStep, err := r.resolveStepDatasets(*out.Flow)
+		if err != nil {
+			return Resolved{}, err
+		}
+		stepCols = colsByStep
+		// When running DistRows with no global dataset, derive row count and
+		// display labels from the steps' bound datasets.
+		if s.Dist == DistRows && s.Source.Kind == SourceNone {
+			if len(stepTables) == 0 {
+				return Resolved{}, ErrNoSource
+			}
+			rowCount, primary := stepDatasetRowCount(out.Flow.StepDatasets(), stepTables)
+			if rowCount == 0 {
+				return Resolved{}, ErrEmptyDataset
+			}
+			if len(primary.Columns) > 0 {
+				out.Columns = []string{primary.Columns[0].Name}
+			}
+			out.Rows = make([][]string, rowCount)
+			for i := range rowCount {
+				if len(primary.Columns) > 0 && i < len(primary.Cells) && len(primary.Cells[i]) > 0 {
+					out.Rows[i] = []string{primary.Cells[i][0]}
+				} else {
+					out.Rows[i] = []string{}
+				}
+			}
+		} else if s.Dist == DistRows && len(stepTables) > 0 {
+			for id, tbl := range stepTables {
+				if len(tbl.Cells) > 1 && len(tbl.Cells) < len(out.Rows) {
+					return Resolved{}, fmt.Errorf("%w: dataset %q has %d rows, need %d", ErrFlow, id, len(tbl.Cells), len(out.Rows))
+				}
+			}
+		}
+	}
 	if s.Dist == DistRows && len(out.Rows) == 0 {
 		return Resolved{}, ErrEmptyDataset
 	}
@@ -551,6 +654,23 @@ func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 	}
 	if s.Assign == AssignColumn && !slices.Contains(out.Columns, s.PhoneColumn) {
 		return Resolved{}, fmt.Errorf("%w: %q", ErrPhoneColumn, s.PhoneColumn)
+	}
+	if out.Flow != nil {
+		if errs := lint.Errors(lint.Lint(*out.Flow, lint.Options{Blocked: r.opt.Blocked})); len(errs) > 0 {
+			return Resolved{}, fmt.Errorf("%w: %s", ErrFlow, errs[0].Message)
+		}
+		for _, name := range out.Flow.Vars(stepCols) {
+			col := name
+			if v, ok := s.Vars[name]; ok {
+				if v.Column == "" {
+					continue
+				}
+				col = v.Column
+			}
+			if !slices.Contains(out.Columns, col) {
+				return Resolved{}, &UnknownVariableError{Name: name}
+			}
+		}
 	}
 	for _, in := range s.Instructions {
 		for _, m := range variable.FindAllStringSubmatch(in.Text, -1) {
@@ -649,6 +769,72 @@ func (r *Runner) resolveDataset(id string, out *Resolved) (map[string]dataset.Co
 	}
 	out.RowIDs = slices.Clone(t.RowIDs)
 	return cols, nil
+}
+
+// resolveStepDatasets loads every unique dataset bound on any step of spec,
+// returning the tables by dataset ID and column names by step ID.
+func (r *Runner) resolveStepDatasets(flow spec.Flow) (map[string]dataset.Table, map[string][]string, error) {
+	dsIDs := flow.StepDatasets()
+	if len(dsIDs) == 0 {
+		return nil, nil, nil
+	}
+	if r.opt.Datasets == nil {
+		return nil, nil, ErrNoDataset
+	}
+	tables := make(map[string]dataset.Table, len(dsIDs))
+	colNames := make(map[string][]string, len(dsIDs))
+	for _, id := range dsIDs {
+		t, err := r.opt.Datasets.Get(id)
+		switch {
+		case errors.Is(err, dataset.ErrNotFound):
+			return nil, nil, fmt.Errorf("%w: %s", ErrNoDataset, id)
+		case err != nil:
+			return nil, nil, err
+		case len(t.Cells) == 0:
+			return nil, nil, fmt.Errorf("%w: %s", ErrEmptyDataset, id)
+		}
+		tables[id] = t
+		cols := make([]string, len(t.Columns))
+		for i, c := range t.Columns {
+			cols[i] = c.Name
+		}
+		colNames[id] = cols
+	}
+	byStep := map[string][]string{}
+	record := func(steps []spec.Step) {
+		for _, st := range steps {
+			if id := strings.TrimSpace(st.Dataset); id != "" {
+				byStep[st.ID] = colNames[id]
+			}
+		}
+	}
+	record(flow.Steps)
+	record(flow.Teardown)
+	return tables, byStep, nil
+}
+
+// stepDatasetRowCount returns the aligned batch row count across bound step
+// datasets: single-row tables repeat across every row, while multi-row tables
+// align by row index up to the shortest multi-row table.
+func stepDatasetRowCount(order []string, tables map[string]dataset.Table) (int, dataset.Table) {
+	if len(order) == 0 {
+		return 0, dataset.Table{}
+	}
+	primary := tables[order[0]]
+	minMulti := 0
+	for _, id := range order {
+		t := tables[id]
+		if len(t.Cells) > 1 {
+			if minMulti == 0 || len(t.Cells) < minMulti {
+				minMulti = len(t.Cells)
+				primary = t
+			}
+		}
+	}
+	if minMulti > 0 {
+		return minMulti, primary
+	}
+	return len(primary.Cells), primary
 }
 
 // resolveJob reads the rows of an ended job into out: its columns, then its
@@ -763,6 +949,10 @@ func (s JobSpec) clone() JobSpec {
 			rows[i] = slices.Clone(row)
 		}
 		s.Source.Rows = rows
+	}
+	if s.Flow != nil {
+		cp := s.Flow.Clone()
+		s.Flow = &cp
 	}
 	if s.Install != nil {
 		i := *s.Install

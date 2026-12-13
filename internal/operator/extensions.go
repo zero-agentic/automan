@@ -17,6 +17,7 @@ import (
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/ext"
 )
 
 // The extensions a definition names (extensions:).
@@ -31,6 +32,7 @@ const (
 	extDatasets = "datasets"
 	extSubagent = "subagent"
 	extJobs     = "jobs"
+	extRPA      = "rpa"
 )
 
 // The guards, which every stretch runs first and no definition names.
@@ -45,11 +47,11 @@ var guards = []string{extProtected, extGate, extLimits}
 
 // extensionNames are the extensions a definition may name, in the order
 // Automan's own definitions name them.
-var extensionNames = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish, extFiles, extDatasets, extSubagent, extJobs}
+var extensionNames = []string{extPhone, extGuides, extNotes, extMemory, extSkills, extFinish, extFiles, extDatasets, extSubagent, extJobs, extRPA}
 
 // capabilities are the extensions a Runner runs only when its embedder
 // offers them (Options.Extensions).
-var capabilities = []string{extFiles, extDatasets, extSubagent, extJobs}
+var capabilities = []string{extFiles, extDatasets, extSubagent, extJobs, extRPA}
 
 // ExtensionNames are the extensions a definition may name, in the order
 // Automan's own definitions name them.
@@ -57,7 +59,7 @@ func ExtensionNames() []string { return slices.Clone(extensionNames) }
 
 // notOnPhone are the extensions a definition with phone may not name: an
 // agent on a phone hands no work to other phones.
-var notOnPhone = []string{extSubagent, extJobs}
+var notOnPhone = []string{extSubagent, extJobs, extRPA}
 
 // Capabilities are the extensions an embedder may offer (Options.Extensions).
 func Capabilities() []string { return slices.Clone(capabilities) }
@@ -145,6 +147,7 @@ func (s *stretch) extensions() map[string]extensions.Extension {
 		extDatasets: s.datasetsExtension,
 		extSubagent: s.subagentExtension,
 		extJobs:     s.jobsExtension,
+		extRPA:      ext.New(rpaDeps{s}),
 	}
 }
 
@@ -407,13 +410,21 @@ func (s *stretch) phoneExtension(api *extensions.API) {
 		return &extensions.BoundaryResult{Entries: entries(slices.Clone(e.Entries), ms)}, nil
 	})
 	// The person stopped the task, or its lease is gone: nothing more runs.
+	// Also enforce any fail_fast popup rules attached by an RPA step.
 	api.OnToolResult(func(ctx extensions.Context, e extensions.ToolResultEvent) (*extensions.ToolResultEventResult, error) {
 		if res, ok := e.Details.(phoneResult); ok && res.status == "stopped" {
 			ctx.Abort(runtime.EndCause{End: runtime.Stopped})
+			return nil, nil
+		}
+		if e.ToolName != finishName && e.ToolName != skillName && e.ToolName != rememberName {
+			if reason, triggered := s.checkFailFastPopups(ctx); triggered {
+				ctx.Abort(runtime.EndCause{End: runtime.Failed, Summary: reason})
+			}
 		}
 		return nil, nil
 	})
 	api.OnAgentSettled(func(ctx extensions.Context, _ extensions.AgentSettledEvent) error {
+		s.clearStagePolicy()
 		s.release(ctx)
 		return nil
 	})
