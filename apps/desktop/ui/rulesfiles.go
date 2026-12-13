@@ -1,8 +1,9 @@
 package ui
 
 import (
-	"time"
+	"slices"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -26,128 +27,102 @@ const (
 	appsYAML  = "apps.yaml"
 )
 
-// fileProblemsState is what Settings knows of the rules files that cannot
-// be used.
-type fileProblemsState struct {
-	list     []gateway.FileProblem
-	seq      int
-	lastLoad time.Time
-}
-
-// watchFileProblems reads the rules files' problems every two seconds
-// while Settings shows.
-func (a *app) watchFileProblems(c *mg.Context) {
-	fl, ok := a.api.(fileProblemLister)
+// watchProblems reads the rules files' problems every listRefresh while
+// Settings shows, and as the editor saves one.
+func (v *settingsView) watchProblems() {
+	fl, ok := v.a.api.(fileProblemLister)
 	if !ok {
 		return
 	}
-	st := &a.files
-	if time.Since(st.lastLoad) > 2*time.Second {
-		st.seq++
-		seq := st.seq
-		st.lastLoad = time.Now()
-		go func() {
-			list := fl.FileProblems()
-			a.post(func() {
-				if seq == st.seq {
-					st.list = list
-				}
-			})
-		}()
-	}
-	c.After(2 * time.Second)
-}
-
-// gwSettingsState is what Settings knows of the settings the gateway
-// keeps: the policy's version it shows (-1 before the first read), and
-// whether a read is under way.
-type gwSettingsState struct {
-	version  int
-	reading  bool
-	lastLoad time.Time
+	seq := 0
+	read := func() { readOff(v.a, &seq, fl.FileProblems, v.problems.Set) }
+	readWhileShown(read)
+	mg.Watch(v.saved.Get, func(n, _ int) {
+		if n > 0 {
+			read()
+		}
+	})
 }
 
 // watchGatewaySettings reads what the gateway keeps of the settings every
-// two seconds while Settings shows, when the policy changed since the
+// listRefresh while Settings shows, when the policy changed since the
 // version Settings shows: after a hand edit of the rules files, and after
 // the person's own changes, which come back as they were made.
-func (a *app) watchGatewaySettings(c *mg.Context) {
+func (v *settingsView) watchGatewaySettings() {
+	a := v.a
 	read := a.opt.GatewaySettings
-	st := &a.gwSet
 	if read == nil {
 		return
 	}
-	if !st.reading && time.Since(st.lastLoad) > 2*time.Second {
-		st.reading, st.lastLoad = true, time.Now()
-		since, changes := st.version, a.changes
+	version, reading := -1, false
+	readWhileShown(func() {
+		if reading {
+			return
+		}
+		reading = true
+		since, changes := version, a.settingsSeq
 		go func() {
-			s, v, ok := read(since)
+			g, n, ok := read(since)
 			a.post(func() {
-				st.reading = false
+				reading = false
 				// A change made meanwhile is newer than what was read: read
 				// again next time.
-				if ok && changes == a.changes {
-					a.takeGatewaySettings(s)
-					st.version = v
+				if ok && changes == a.settingsSeq {
+					a.takeGatewaySettings(g)
+					version = n
 				}
 			})
 		}()
-	}
-	c.After(2 * time.Second)
+	})
 }
 
-// takeGatewaySettings shows what the gateway keeps of the settings, and
-// makes it what the next change reports as before it, so that the change
-// passes on only what the person changed, never a value a hand edit
-// replaced.
+// takeGatewaySettings shows what the gateway keeps of the settings, which
+// the next change then reports as before it, so that the change passes on
+// only what the person changed, never a value a hand edit replaced.
 func (a *app) takeGatewaySettings(g Settings) {
-	for _, s := range []*Settings{&a.settings, &a.reported} {
+	a.settings.Update(func(s *Settings) {
 		s.Mode, s.HideCodes, s.VirtualCredentials, s.PhoneCredentials = g.Mode, g.HideCodes, g.VirtualCredentials, g.PhoneCredentials
-		s.BlockedApps = append([]BlockedApp(nil), g.BlockedApps...)
-	}
-}
-
-// fileBroken reports whether a rules file (rulesYAML or appsYAML) has a
-// hand edit that cannot be used.
-func (a *app) fileBroken(file string) bool {
-	for _, p := range a.files.list {
-		if p.File == file {
-			return true
+		if !slices.Equal(s.BlockedApps, g.BlockedApps) {
+			s.BlockedApps = slices.Clone(g.BlockedApps)
 		}
-	}
-	return false
+	})
 }
 
-// offWhile dims the controls in it while file cannot be used, and turns
-// them off.
-func (a *app) offWhile(c *mg.Context, file string) mg.Element {
-	col := mg.Column(c)
-	if a.fileBroken(file) {
-		col.Disabled(true).Opacity(0.5)
+// broken reports, followed, whether a rules file (rulesYAML or appsYAML)
+// has a hand edit that cannot be used.
+func (v *settingsView) broken(file string) func() bool {
+	return func() bool {
+		return slices.ContainsFunc(v.problems.Get(), func(p gateway.FileProblem) bool { return p.File == file })
 	}
-	return col
 }
 
-// fileProblemNotes shows what is wrong with each rules file that cannot be
+// offWhile is a column whose controls are off, and dimmed, while file
+// cannot be used.
+func (v *settingsView) offWhile(file string) mg.Element {
+	return mg.Column().Disabled(v.broken(file))
+}
+
+// problemNotes say what is wrong with each rules file that cannot be
 // used, with a button that opens it in the rules file editor.
-func (a *app) fileProblemNotes(c *mg.Context) {
-	p := pal(c)
-	for _, fp := range a.files.list {
-		fp := fp
+func (v *settingsView) problemNotes() {
+	_, canEdit := v.a.api.(rulesFileEditor)
+	mg.For(v.problems, func(p gateway.FileProblem) string { return p.File + "\x00" + p.Error }, func(fp gateway.FileProblem) {
 		title := locales.SettingsFileProblemTitle(fp.File)
-		mg.Row(c.Key("file-problem-"+fp.File)).Gap(8).AlignItems(mg.Start).Padding(12, 14).Radius(10).
-			Background(p.amberTint).Border(1, p.amberLine).Role(mg.RoleStatus).Label(title).Children(func() {
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber).Margin(1, 0, 0, 0)
-			mg.Column(c).Gap(4).Grow(1).MinWidth(0).Children(func() {
-				mg.Text(c, title).FontWeight(fwSemibold)
-				mg.Text(c, locales.SettingsFileProblemDesc()).FontSize(fsSmall).TextColor(p.ink2)
-				mg.Text(c, locales.SettingsFileProblemError(fp.Error)).FontSize(fsSmall).Selectable()
-				mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-					if _, ok := a.api.(rulesFileEditor); ok && button(c, locales.SettingsFileProblemEdit(fp.File), btnOpt{small: true}).Clicked() {
-						a.openRulesText(fp.File)
-					}
-				})
+		mg.Row().Style(problemNote).Role(mg.RoleStatus).Label(title).Children(func() {
+			mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amber), s.MarginTop(1))
+			mg.Column().Style(s.Gap(4), s.Grow(1), s.MinWidth(0)).Children(func() {
+				mg.Text(title).Style(s.FontWeight(fwSemibold))
+				mg.Text(locales.SettingsFileProblemDesc()).Style(secondary)
+				mg.Text(locales.SettingsFileProblemError(fp.Error)).Style(s.FontSize(fsSmall)).Selectable()
+				if canEdit {
+					mg.Row().Style(s.MarginTop(4)).Children(func() {
+						button(locales.SettingsFileProblemEdit(fp.File), btnOpt{small: true}).OnClick(func() { v.editor.open(fp.File) })
+					})
+				}
 			})
 		})
-	}
+	})
 }
+
+var problemNote = s.Of(s.Gap(sp2), s.Align(s.Start), s.Padding(12, 14), s.Radius(10), s.Background(pal.amberTint),
+	s.BorderWidth(1), s.BorderColor(pal.amberLine))

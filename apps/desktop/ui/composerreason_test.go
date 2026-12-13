@@ -38,14 +38,14 @@ func TestReasonChoices(t *testing.T) {
 // a level chosen is the conversation's, and Ask Automan's stays.
 func TestComposerReasoning(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
 	frameUntil(t, ta, tt, "Claude Sonnet 5.5")
 	press(t, tt, "Reasoning")
 	frameUntil(t, ta, tt, "Extra high")
 	press(t, tt, "Off")
-	if ta.settings.PilotThinking != ai.ThinkingOff || ta.ask.reason {
-		t.Fatalf("level %q, menu open %v", ta.settings.PilotThinking, ta.ask.reason)
+	if ta.settings.Peek().PilotThinking != ai.ThinkingOff {
+		t.Fatalf("level %q", ta.settings.Peek().PilotThinking)
 	}
 	level := func() string {
 		t.Helper()
@@ -87,7 +87,7 @@ func TestComposerReasoning(t *testing.T) {
 	}
 	press(t, tt, "High")
 	ta.waitFor(t, "the level", func() bool { s, _ := fp.get(id); return s.Config.Thinking == ai.ThinkingHigh })
-	if got := level(); got != "High" || ta.settings.PilotThinking != ai.ThinkingOff {
-		t.Errorf("conversation at %q, Ask Automan's %q", got, ta.settings.PilotThinking)
+	if got := level(); got != "High" || ta.settings.Peek().PilotThinking != ai.ThinkingOff {
+		t.Errorf("conversation at %q, Ask Automan's %q", got, ta.settings.Peek().PilotThinking)
 	}
 }

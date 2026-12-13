@@ -8,7 +8,6 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -19,7 +18,7 @@ import (
 // drops it. An agent's read-only task has no mode to choose.
 func TestComposerMode(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	mode := func() string {
 		t.Helper()
 		tt.Frame()
@@ -35,18 +34,19 @@ func TestComposerMode(t *testing.T) {
 	}
 	press(t, tt, "Permission mode")
 	frameUntil(t, ta, tt, "Following")
-	if !hasText(tt, "Default: Auto") || hasText(tt, "Follow the default") {
+	if !tt.HasText("Default: Auto") || tt.HasText("Follow the default") {
 		t.Errorf("the foot of a mode not chosen: %q", tt.Texts())
 	}
 	press(t, tt, "Full access")
-	if got := mode(); got != "Full access" || ta.settings.Mode != policy.ModeAuto {
-		t.Errorf("chose Full access: %q, default %q", got, ta.settings.Mode)
+	if got := mode(); got != "Full access" || ta.settings.Peek().Mode != policy.ModeAuto {
+		t.Errorf("chose Full access: %q, default %q", got, ta.settings.Peek().Mode)
 	}
 	dr := ta.draftOf(newDraft(id))
-	dr.text = "Open Clock"
-	ta.startConversation(ta.device(id), dr)
-	if len(fp.started) != 1 || fp.started[0].mode != policy.ModeFull || dr.mode != "" {
-		t.Fatalf("started %+v, the draft keeps %q", fp.started, dr.mode)
+	dr.text.Set("Open Clock")
+	tt.Frame()
+	press(t, tt, "Start")
+	if len(fp.started) != 1 || fp.started[0].mode != policy.ModeFull || dr.mode.Peek() != "" {
+		t.Fatalf("started %+v, the draft keeps %q", fp.started, dr.mode.Peek())
 	}
 
 	frameUntil(t, ta, tt, "Message for Automan")
@@ -60,12 +60,12 @@ func TestComposerMode(t *testing.T) {
 	ta.waitFor(t, "Rules", func() bool { s, _ := fp.get(id); return s.ModeSet && s.Mode == policy.ModeRules })
 
 	// Automan's own mode in Settings › Agents is what it follows.
-	ta.agents.loaded, ta.agents.list = true, []gateway.AgentView{{Name: "Automan", Approved: true, Mode: policy.ModeReadOnly}}
+	if err := ta.api.SetAgentMode("Automan", policy.ModeReadOnly); err != nil {
+		t.Fatal(err)
+	}
 	ta.newThread(id)
 	frameUntil(t, ta, tt, "Task for Automan")
-	if got := mode(); got != "Read only" {
-		t.Errorf("following Automan's mode: %q", got)
-	}
+	ta.waitFor(t, "Automan's mode", func() bool { return mode() == "Read only" })
 
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Look", ReadOnly: true}); err != nil {
 		t.Fatal(err)
@@ -81,22 +81,22 @@ func TestComposerMode(t *testing.T) {
 // Settings › Safety says so while it is.
 func TestDefaultFullAccess(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page, ta.set.sec = pageSettings, secSafety
-	tt := mg.NewTester(ta.view, 1280, 2600)
+	ta.openSettings(secSafety)
+	tt := newTester(t, ta.view, 1280, 2600)
 	tt.Frame()
 	for _, answer := range []string{"Cancel", "Use Full access"} {
 		press(t, tt, "Full access")
-		if ta.settings.Mode != policy.ModeAuto || !ta.set.fullAccess {
-			t.Fatalf("Full access without asking: %q", ta.settings.Mode)
+		if ta.settings.Peek().Mode != policy.ModeAuto || !tt.HasText("Use Full access") {
+			t.Fatalf("Full access without asking: %q", ta.settings.Peek().Mode)
 		}
 		press(t, tt, answer)
 	}
 	tt.Frame()
-	if ta.settings.Mode != policy.ModeFull || !hasText(tt, locales.SettingsSafetyFullOn()) {
-		t.Errorf("confirmed: %q, %q", ta.settings.Mode, tt.Texts())
+	if ta.settings.Peek().Mode != policy.ModeFull || !tt.HasText(locales.SettingsSafetyFullOn()) {
+		t.Errorf("confirmed: %q, %q", ta.settings.Peek().Mode, tt.Texts())
 	}
 	press(t, tt, "Auto")
-	if ta.settings.Mode != policy.ModeAuto || hasText(tt, locales.SettingsSafetyFullOn()) {
-		t.Errorf("back to Auto: %q", ta.settings.Mode)
+	if ta.settings.Peek().Mode != policy.ModeAuto || tt.HasText(locales.SettingsSafetyFullOn()) {
+		t.Errorf("back to Auto: %q", ta.settings.Peek().Mode)
 	}
 }

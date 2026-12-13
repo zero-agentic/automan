@@ -2,26 +2,18 @@ package ui
 
 import (
 	"errors"
-	"fmt"
-	"strconv"
+	"reflect"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// memState is what Automan's own agent remembers, as Settings › Agents ›
-// Ask Automan › Memory shows it, and the box's question after a task.
-type memState struct {
-	editing string // the memory being edited, memAdd for a new one
-	value   string // what is typed
-	err     string // why it was not saved
-	errFor  string // the memory or suggestion the error is about
-	gen     int    // bumped on each edit, to start the field afresh
-	confirm bool   // Delete all asks first
-}
+// What Automan's own agent remembers: the question after a task, whether
+// to keep what it suggests, and Settings › Agents › Ask Automan › Memory.
 
 // memAdd is the editor of a new memory.
 const memAdd = "+"
@@ -51,48 +43,85 @@ func memorySource(kind operator.MemoryKind, app string) string {
 	return locales.MemoryLearned()
 }
 
-// memoryCard asks whether to remember what the conversation suggested.
-func (a *app) memoryCard(c *mg.Context, s operator.Status) {
-	if len(s.Suggested) == 0 || a.opt.Pilot == nil || a.opt.Pilot.Memories() == nil {
+// The answers to a suggestion: none yet, kept, dropped.
+const (
+	suggestOpen = iota
+	suggestKept
+	suggestDropped
+)
+
+// memoryCard asks whether to remember what the thread's conversation
+// suggested.
+func (a *app) memoryCard(th *mg.Memo[thread]) {
+	if a.opt.Pilot == nil || a.opt.Pilot.Memories() == nil {
 		return
 	}
-	p := pal(c)
-	st := &a.mem
-	card(c, mg.Column(c).Padding(sp3)).Gap(sp1).Label(locales.AskMemoryTitle()).Children(func() {
-		mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icBrain).FontSize(iconSmall).TextColor(p.ink2)
-			mg.Text(c, locales.AskMemoryTitle()).FontSize(fsSmall).FontWeight(fwSemibold)
+	conv := th.Peek().conv
+	if conv == nil {
+		return
+	}
+	id := conv.ID
+	suggested := mg.NewMemoFunc(func() []operator.Suggestion {
+		if c := th.Get().conv; c != nil {
+			return c.Suggested
+		}
+		return nil
+	}, func(x, y []operator.Suggestion) bool { return reflect.DeepEqual(x, y) })
+	// failed is why the last Keep failed, and of which suggestion.
+	type failure struct {
+		i   int
+		err string
+	}
+	failed := mg.NewSignal(failure{i: -1})
+	mg.Column().Style(card, s.Padding(sp3), s.Gap(sp1)).Label(locales.AskMemoryTitle()).Children(func() {
+		mg.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+			mg.Icon(icBrain).Style(s.FontSize(iconSmall), s.TextColor(pal.ink2))
+			mg.Text(locales.AskMemoryTitle()).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold))
 		})
-		for i, sg := range s.Suggested {
-			key := "memory-" + s.ID + "-" + strconv.Itoa(i)
-			col := mg.Column(c.Key(key)).Gap(2).Padding(sp2, 0, 2, 0)
+		for i, sg := range suggested.Peek() {
+			state := func() int {
+				if l := suggested.Get(); i < len(l) {
+					switch {
+					case l[i].Kept != nil:
+						return suggestKept
+					case l[i].Dropped:
+						return suggestDropped
+					}
+				}
+				return suggestOpen
+			}
+			col := mg.Column().Style(s.Gap(2), s.Padding(sp2, 0, 2, 0))
 			if i > 0 {
-				col.BorderWidth(1, 0, 0, 0).BorderColor(p.line)
+				col.Style(s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line))
 			}
 			col.Children(func() {
-				mg.Text(c, sg.Text).FontSize(fsSmall).LineHeight(1.4).Selectable()
-				mg.Text(c, memorySource(sg.Kind, sg.App)).FontSize(fsCaption).TextColor(p.ink3)
-				if st.err != "" && st.errFor == key {
-					mg.Text(c, st.err).FontSize(fsCaption).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
-				}
-				switch {
-				case sg.Kept != nil:
-					mg.Text(c, locales.AskMemoryKept()).FontSize(fsCaption).TextColor(p.green)
-				case sg.Dropped:
-					mg.Text(c, locales.AskMemoryDropped()).FontSize(fsCaption).TextColor(p.ink3)
-				default:
-					mg.Row(c).Gap(sp2).Margin(sp1, 0, 0, 0).Children(func() {
-						if button(c, locales.AskMemoryDrop(), btnOpt{small: true, kind: btnQuiet}).Clicked() {
-							_ = a.opt.Pilot.Drop(s.ID, i)
-						}
-						if button(c, locales.AskMemoryKeep(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-							st.err, st.errFor = "", ""
-							if err := a.opt.Pilot.Keep(s.ID, i); err != nil {
-								st.err, st.errFor = memoryError(err), key
-							}
-						}
-					})
-				}
+				mg.Text(sg.Text).Style(s.FontSize(fsSmall), s.LineHeight(1.4)).Selectable()
+				mg.Text(memorySource(sg.Kind, sg.App)).Style(caption, s.TextColor(pal.ink3))
+				mg.Show(func() bool { return failed.Get().i == i }, func() {
+					mg.Text(func() string { return failed.Get().err }).Style(caption, s.LineHeight(1.4), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				})
+				mg.DynamicOn(state, func(st int) {
+					switch st {
+					case suggestKept:
+						mg.Text(locales.AskMemoryKept()).Style(caption, s.TextColor(pal.green))
+					case suggestDropped:
+						mg.Text(locales.AskMemoryDropped()).Style(caption, s.TextColor(pal.ink3))
+					default:
+						mg.Row().Style(s.Gap(sp2), s.MarginTop(sp1)).Children(func() {
+							button(locales.AskMemoryDrop(), btnOpt{small: true, kind: btnQuiet}).OnClick(func() {
+								_ = a.opt.Pilot.Drop(id, i)
+								a.pilotChanged()
+							})
+							button(locales.AskMemoryKeep(), btnOpt{small: true, kind: btnPrimary}).OnClick(func() {
+								failed.Set(failure{i: -1})
+								if err := a.opt.Pilot.Keep(id, i); err != nil {
+									failed.Set(failure{i, memoryError(err)})
+								}
+								a.pilotChanged()
+							})
+						})
+					}
+				})
 			})
 		}
 	})
@@ -100,102 +129,96 @@ func (a *app) memoryCard(c *mg.Context, s operator.Status) {
 
 // memorySettings is Ask Automan's memory in Settings › Agents: whether tasks
 // use it, and every memory, to change or delete.
-func (a *app) memorySettings(c *mg.Context) {
-	if a.opt.Pilot == nil {
+func (a *app) memorySettings() {
+	if a.opt.Pilot == nil || a.opt.Pilot.Memories() == nil {
 		return
 	}
 	mem := a.opt.Pilot.Memories()
-	if mem == nil {
-		return
+	list := mg.NewSignalFunc(mem.List(), func(x, y []operator.Memory) bool { return reflect.DeepEqual(x, y) })
+	reread := func() { list.Set(mem.List()) }
+	readWhileShown(reread)
+	editing := mg.NewSignal("")
+	confirm := mg.NewSignal(false)
+	on := mg.NewSignal(!a.settings.Peek().PilotNoMemory)
+	edited := func(err error) error {
+		if err == nil {
+			editing.Set("")
+			reread()
+		}
+		return err
 	}
-	p := pal(c)
-	st := &a.mem
-	s := &a.settings
-	list := mem.List()
-	mg.Column(c.Key("memory-settings")).Gap(10).Label(locales.SettingsMemory()).Children(func() {
-		settingsHeading(c, locales.SettingsMemory(), locales.SettingsMemoryIntro())
-		group(c).Children(func() {
-			on := !s.PilotNoMemory
-			if a.toggleRowFor(c, "memory-on", locales.SettingsMemoryOn(), locales.SettingsMemoryOnDesc(), false, &on) {
-				s.PilotNoMemory = !on
-				a.changed()
-			}
-			if len(list) == 0 && st.editing != memAdd {
-				groupRow(c, mg.Column(c), false).Children(func() {
-					mg.Text(c, locales.SettingsMemoryEmpty()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+	mg.Column().Style(s.Gap(10)).Label(locales.SettingsMemory()).Children(func() {
+		settingsHeading(locales.SettingsMemory(), locales.SettingsMemoryIntro())
+		group().Children(func() {
+			toggleRow(locales.SettingsMemoryOn(), locales.SettingsMemoryOnDesc(), false, on, func() {
+				a.changeSettings(func(st *Settings) { st.PilotNoMemory = !on.Peek() })
+			})
+			mg.Show(func() bool { return len(list.Get()) == 0 && editing.Get() != memAdd }, func() {
+				groupRow(mg.Column(), false).Children(func() {
+					mg.Text(locales.SettingsMemoryEmpty()).Style(secondary, s.LineHeight(1.4))
 				})
-			}
-			for _, m := range list {
-				if st.editing == m.ID {
-					a.memoryEditor(c, func(text string) error { return mem.Edit(m.ID, text) })
-					continue
-				}
-				groupRow(c, mg.Row(c.Key("memory-"+m.ID)).Gap(sp4).AlignItems(mg.Center), false).Children(func() {
-					mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						mg.Text(c, m.Text).LineHeight(1.4).Selectable()
-						mg.Text(c, memorySource(m.Kind, m.App)).FontSize(fsCaption).TextColor(p.ink3)
+			})
+			mg.For(list, func(m operator.Memory) string { return m.ID }, func(m operator.Memory) {
+				mg.Show(func() bool { return editing.Get() == m.ID }, func() {
+					memoryEditor(m.Text, func(text string) error { return edited(mem.Edit(m.ID, text)) }, func() { editing.Set("") })
+				}, func() {
+					groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), false).Children(func() {
+						mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+							mg.Text(m.Text).Style(s.LineHeight(1.4)).Selectable()
+							mg.Text(memorySource(m.Kind, m.App)).Style(caption, s.TextColor(pal.ink3))
+						})
+						button(locales.SettingsMemoryEdit(), btnOpt{small: true}).Label(locales.SettingsMemoryEdit() + ": " + m.Text).
+							OnClick(func() { editing.Set(m.ID) })
+						button(locales.SettingsMemoryDelete(), btnOpt{small: true}).Label(locales.SettingsMemoryDelete() + ": " + m.Text).
+							OnClick(func() { _ = mem.Delete(m.ID); reread() })
 					})
-					if button(c, locales.SettingsMemoryEdit(), btnOpt{small: true}).Label(locales.SettingsMemoryEdit() + ": " + m.Text).Clicked() {
-						st.editing, st.value, st.err = m.ID, m.Text, ""
-						st.gen++
-					}
-					if button(c, locales.SettingsMemoryDelete(), btnOpt{small: true}).Label(locales.SettingsMemoryDelete() + ": " + m.Text).Clicked() {
-						_ = mem.Delete(m.ID)
-					}
 				})
-			}
-			if st.editing == memAdd {
-				a.memoryEditor(c, func(text string) error {
+			})
+			mg.Show(func() bool { return editing.Get() == memAdd }, func() {
+				memoryEditor("", func(text string) error {
 					_, err := mem.Add(operator.Said, text, "")
-					return err
+					return edited(err)
+				}, func() { editing.Set("") })
+			})
+			groupRow(mg.Row().Style(s.Gap(sp2), s.Align(s.Center)), true).Children(func() {
+				button(locales.SettingsMemoryAdd(), btnOpt{small: true}).Disabled(func() bool { return len(list.Get()) >= operator.MaxMemories }).
+					OnClick(func() { editing.Set(memAdd) })
+				mg.Spacer()
+				mg.Show(func() bool { return len(list.Get()) > 0 }, func() {
+					button(locales.SettingsMemoryDeleteAll(), btnOpt{small: true, kind: btnRed}).OnClick(func() { confirm.Set(true) })
 				})
-			}
-			groupRow(c, mg.Row(c).Gap(sp2).AlignItems(mg.Center), true).Children(func() {
-				add := button(c, locales.SettingsMemoryAdd(), btnOpt{small: true}).Disabled(len(list) >= operator.MaxMemories)
-				if add.Clicked() {
-					st.editing, st.value, st.err = memAdd, "", ""
-					st.gen++
-				}
-				mg.Row(c).Grow(1)
-				if len(list) > 0 && button(c, locales.SettingsMemoryDeleteAll(), btnOpt{small: true, kind: btnRed}).Clicked() {
-					st.confirm = true
-				}
 			})
 		})
 	})
-	if st.confirm {
-		switch mg.AlertDialog(c, &st.confirm, locales.SettingsMemoryDeleteAllTitle(), locales.SettingsMemoryDeleteAllMessage(),
-			locales.SettingsCancel(), locales.SettingsMemoryDeleteAll()) {
-		case 1:
+	mg.AlertDialog(confirm, locales.SettingsMemoryDeleteAllTitle(), locales.SettingsMemoryDeleteAllMessage(),
+		mg.AlertButton{Label: locales.SettingsCancel()},
+		mg.AlertButton{Label: locales.SettingsMemoryDeleteAll(), Destructive: true, OnClick: func() {
 			_ = mem.DeleteAll()
-			st.editing = ""
-		}
-	}
+			editing.Set("")
+			reread()
+		}})
 }
 
-// memoryEditor is a memory being written: a field with Save and Cancel.
-func (a *app) memoryEditor(c *mg.Context, save func(string) error) {
-	p := pal(c)
-	st := &a.mem
-	groupRow(c, mg.Column(c).Gap(sp3), false).Children(func() {
-		in := mg.TextInput(c.Key(fmt.Sprintf("memory-edit-%d", st.gen)), &st.value).Label(locales.SettingsMemory()).
-			Placeholder(locales.SettingsMemoryPlaceholder()).AutoFocus()
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			empty := strings.TrimSpace(st.value) == ""
-			ok := button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(empty)
-			if (ok.Clicked() || in.Submitted()) && !empty {
-				if err := save(st.value); err != nil {
-					st.err = memoryError(err)
-				} else {
-					st.editing, st.value, st.err = "", "", ""
-				}
-			}
-			if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-				st.editing, st.value, st.err = "", "", ""
-			}
-		})
-		if st.err != "" {
-			mg.Text(c, st.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus)
+// memoryEditor is a memory being written, from text: a field with Save,
+// which keeps it with save, and Cancel, which runs done.
+func memoryEditor(text string, save func(string) error, done func()) {
+	value := mg.NewSignal(text)
+	why := mg.NewSignal("")
+	empty := func() bool { return strings.TrimSpace(value.Get()) == "" }
+	ok := func() {
+		if mg.Untrack(empty) {
+			return
 		}
+		if err := save(value.Peek()); err != nil {
+			why.Set(memoryError(err))
+		}
+	}
+	groupRow(mg.Column().Style(s.Gap(sp3)), false).Children(func() {
+		mg.TextInput(value).Placeholder(locales.SettingsMemoryPlaceholder()).OnSubmit(ok).Label(locales.SettingsMemory()).AutoFocus()
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			button(locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(empty).OnClick(ok)
+			button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(done)
+		})
+		redText(why)
 	})
 }

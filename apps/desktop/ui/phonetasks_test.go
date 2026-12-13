@@ -1,12 +1,7 @@
 package ui
 
 import (
-	"image/png"
-	"os"
-	"path/filepath"
 	"testing"
-
-	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -18,19 +13,19 @@ import (
 func TestPhoneTasksCard(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
-	if hasText(tt, "Automan on the phone can work by itself") {
+	if tt.HasText("Automan on the phone can work by itself") {
 		t.Errorf("the card shows before the app is installed: %q", tt.Texts())
 	}
 	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the install", func() bool { return ta.comp.state["pixel-9"] == driver.CompanionReady })
+	ta.waitFor(t, "the install", func() bool { return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionReady })
 	tt.Frame()
 	for _, want := range []string{"Automan on the phone can work by itself", "Run simple tasks on Pixel 9", "How to set it up", "Got it"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
@@ -38,12 +33,13 @@ func TestPhoneTasksCard(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, "Automan on the phone can work by itself") || !ta.tasksTip.seen {
+	if tt.HasText("Automan on the phone can work by itself") || !ta.phone.tasksSeen.Peek() {
 		t.Errorf("after Got it: %q", tt.Texts())
 	}
-	ta.page, ta.set.sec = pageSettings, secPhones
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
 	tt.Frame()
-	if !hasText(tt, "Tasks on the phone") || !hasText(tt, "Run simple tasks on Pixel 9") || !hasText(tt, "How to set it up") {
+	if !tt.HasText("Tasks on the phone") || !tt.HasText("Run simple tasks on Pixel 9") || !tt.HasText("How to set it up") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
@@ -52,19 +48,16 @@ func TestPhoneTasksCard(t *testing.T) {
 // row in Settings › Phones, in each language and theme, to the folder
 // AUTOMAN_SCREENSHOTS names.
 func TestPhoneTasksScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
+	shot := shotWriter(t)
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionMissing })
 	tt.Frame()
 	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the install", func() bool { return ta.comp.state["pixel-9"] == driver.CompanionReady })
+	ta.waitFor(t, "the install", func() bool { return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionReady })
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -76,19 +69,13 @@ func TestPhoneTasksScreenshots(t *testing.T) {
 			inLanguage(t, lang, tt)
 			for _, page := range []string{"phone", "settings"} {
 				if page == "settings" {
-					ta.page, ta.set.sec = pageSettings, secPhones
+					ta.page.Set(pageSettings)
+					ta.settingsSec.Set(secPhones)
 				} else {
-					ta.page = pagePhones
+					ta.page.Set(pagePhones)
 				}
-				tt.Frame()
-				f, err := os.Create(filepath.Join(dir, "phone-tasks-"+page+"-"+theme+"-"+langShort(lang)+".png"))
-				if err != nil {
-					t.Fatal(err)
-				}
-				if err := png.Encode(f, tt.Image()); err != nil {
-					t.Fatal(err)
-				}
-				f.Close()
+				settle(tt)
+				shot(tt, "phone-tasks-"+page+"-"+theme+"-"+langShort(lang)+".png")
 			}
 		}
 	}

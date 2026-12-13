@@ -3,12 +3,15 @@ package ui
 import (
 	"context"
 	"errors"
+	"maps"
+	"reflect"
 	"regexp"
 	"runtime"
 	"sort"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -27,17 +30,16 @@ type checkupRunner interface {
 	Checkup(ctx context.Context, deviceID string) (gateway.CheckupView, error)
 }
 
-// checkupState is the client's checkups: the last of each phone, and the
-// phone whose checkup its page shows.
-type checkupState struct {
-	runs    map[string]*checkupRun
-	showing string
-	// family is the maker's system each phone ran at its last checkup
-	// while online, for the steps of a phone that is not connected now.
+// checkups are the phones' last checkups, and the maker's system each
+// phone ran at its last checkup while online, for the steps of a phone
+// that is not connected now.
+type checkups struct {
+	runs   map[string]checkupRun
 	family map[string]string
 }
 
-// checkupRun is a phone's last checkup.
+// checkupRun is a phone's last checkup. The zero checkupRun is one not
+// begun yet.
 type checkupRun struct {
 	view    gateway.CheckupView
 	err     error
@@ -53,29 +55,36 @@ var errNoCheckup = errors.New("no checkups")
 var icCheckup = mingcute("pro/list_check_4_line")
 var icMinus = mingcute("minimize_line")
 
-// checkupOf returns the phone's last checkup, nil before the first.
-func (a *app) checkupOf(id string) *checkupRun {
-	if a.chk.runs == nil {
-		return nil
+// setCheckup keeps a phone's checkup.
+func (a *app) setCheckup(id string, run checkupRun, family string) {
+	c := a.link.checkups.Peek()
+	runs, fam := maps.Clone(c.runs), maps.Clone(c.family)
+	if runs == nil {
+		runs, fam = map[string]checkupRun{}, map[string]string{}
 	}
-	return a.chk.runs[id]
+	runs[id] = run
+	if family != "" {
+		fam[id] = family
+	}
+	a.link.checkups.Set(checkups{runs: runs, family: fam})
+}
+
+// checkupOf follows a phone's last checkup.
+func (a *app) checkupOf(id string) *mg.Memo[checkupRun] {
+	return mg.NewMemoFunc(func() checkupRun { return a.link.checkups.Get().runs[id] }, func(x, y checkupRun) bool {
+		return reflect.DeepEqual(x, y)
+	})
 }
 
 // runCheckup checks the phone again in the background, unless a checkup
 // of it is under way.
 func (a *app) runCheckup(d gateway.DeviceView) {
-	if a.chk.runs == nil {
-		a.chk.runs, a.chk.family = map[string]*checkupRun{}, map[string]string{}
-	}
 	id := d.Info.ID
-	run := a.chk.runs[id]
-	if run == nil {
-		run = &checkupRun{}
-		a.chk.runs[id] = run
-	}
+	run := a.link.checkups.Peek().runs[id]
 	cr, ok := a.api.(checkupRunner)
 	if !ok {
 		run.state, run.err = d.Info.State, errNoCheckup
+		a.setCheckup(id, run, "")
 		return
 	}
 	if run.running {
@@ -84,132 +93,144 @@ func (a *app) runCheckup(d gateway.DeviceView) {
 	run.running, run.state = true, d.Info.State
 	run.seq++
 	seq := run.seq
+	a.setCheckup(id, run, "")
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
 		v, err := cr.Checkup(ctx, id)
 		a.post(func() {
-			if run.seq != seq {
+			run, ok := a.link.checkups.Peek().runs[id]
+			if !ok || run.seq != seq {
 				return
 			}
-			run.running = false
-			run.err = err
+			run.running, run.err = false, err
 			if err == nil || len(v.Checks) > 0 {
 				run.view, run.have = v, true
 			}
+			family := ""
 			if err == nil && v.Family+v.System != "" {
-				a.chk.family[id] = v.Family
+				family = v.Family
 			}
+			a.setCheckup(id, run, family)
 		})
 	}()
 }
 
-// keepChecked runs the phone's checkup when it has none yet, and again when
-// the phone's connection changed since (it came online, it went away).
-func (a *app) keepChecked(d gateway.DeviceView) *checkupRun {
-	run := a.checkupOf(d.Info.ID)
-	if run == nil || (!run.running && run.state != d.Info.State) {
-		a.runCheckup(d)
-		run = a.checkupOf(d.Info.ID)
-	}
-	return run
+// keepChecked runs a phone's checkup, while the component making it shows,
+// when it has none yet, and again when the phone's connection changed
+// since (it came online, it went away).
+func (a *app) keepChecked(id string) {
+	ph := a.phoneOf(id)
+	mg.Watch(func() driver.State { return ph.Get().Info.State }, func(st, _ driver.State) {
+		d := ph.Peek()
+		if d.Info.ID == "" {
+			return
+		}
+		run, ok := a.link.checkups.Peek().runs[id]
+		if !ok || !run.running && run.state != st {
+			a.runCheckup(d)
+		}
+	})
 }
 
 // openCheckup shows the phone's checkup on its page, checking it afresh.
 func (a *app) openCheckup(d gateway.DeviceView) {
 	a.selectPhone(d.Info.ID)
-	a.chk.showing = d.Info.ID
+	a.link.checkupShown.Set(d.Info.ID)
 	a.runCheckup(d)
 }
 
 // checkupPanel is the phone page's middle while its checkup shows: the
 // heading with its buttons, and the items, which scroll.
-func (a *app) checkupPanel(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	run := a.keepChecked(d)
-	mg.Column(c).FillWidth().MaxWidth(560).Grow(1).MinHeight(0).Gap(14).Label(locales.CheckupFor(d.Info.Name)).Children(func() {
-		mg.Row(c).Gap(12).AlignItems(mg.Center).Shrink(0).Children(func() {
-			mg.Icon(c, icCheckup).FontSize(iconBig).TextColor(p.ink2)
-			mg.Column(c).Grow(1).MinWidth(0).Children(func() {
-				mg.Text(c, locales.CheckupFor(d.Info.Name)).FontSize(fsTitle2).FontWeight(fwSemibold).Role(mg.RoleHeading)
-				mg.Text(c, locales.CheckupIntro()).FontSize(fsSmall).TextColor(p.ink2)
+func (a *app) checkupPanel(id string) {
+	a.keepChecked(id)
+	ph := a.phoneOf(id)
+	run := a.checkupOf(id)
+	title := func() string { return locales.CheckupFor(ph.Get().Info.Name) }
+	mg.Column().Style(s.Width(s.Fill), s.MaxWidth(560), s.Grow(1), s.MinHeight(0), s.Gap(14)).Label(title).Children(func() {
+		mg.Row().Style(s.Gap(12), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			mg.Icon(icCheckup).Style(s.FontSize(iconBig), s.TextColor(pal.ink2))
+			mg.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+				mg.Text(title).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold)).Role(mg.RoleHeading)
+				mg.Text(locales.CheckupIntro()).Style(secondary)
 			})
 		})
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Shrink(0).Children(func() {
-			if button(c, locales.CheckupBack(), btnOpt{icon: icChevL}).Clicked() {
-				a.chk.showing = ""
-			}
-			again := button(c, locales.CheckupAgain(), btnOpt{}).Disabled(run != nil && run.running)
-			if again.Clicked() {
-				a.runCheckup(d)
-			}
+		mg.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			button(locales.CheckupBack(), btnOpt{icon: icChevL}).OnClick(func() { a.link.checkupShown.Set("") })
+			button(locales.CheckupAgain(), btnOpt{}).Disabled(func() bool { return run.Get().running }).
+				OnClick(func() { a.runCheckup(ph.Peek()) })
 		})
-		mg.Scroll(c).FillWidth().Grow(1).MinHeight(0).Gap(14).Padding(0, 4, 16, 0).Children(func() {
-			a.checkupList(c, d, run, false)
+		mg.ScrollView().Style(s.Width(s.Fill), s.Grow(1), s.MinHeight(0), s.Gap(14), s.Padding(0, 4, 16, 0)).Children(func() {
+			a.checkupList(id, false)
 		})
 	})
 }
 
 // checkupList shows a phone's checkup: a summary line, then each item.
 // Compact, items that passed show their name alone.
-func (a *app) checkupList(c *mg.Context, d gateway.DeviceView, run *checkupRun, compact bool) {
-	p := pal(c)
-	if run == nil || (!run.have && run.running) {
-		statusBox(c, func() {
-			spinner(c)
-			mg.Text(c, locales.CheckupRunning()).Grow(1).MinWidth(0)
-		})
-		return
-	}
-	if !run.have {
-		msg := locales.CheckupUnsupported()
-		if run.err != nil && !errors.Is(run.err, errNoCheckup) {
-			msg = locales.CheckupFailed(errText(run.err))
+func (a *app) checkupList(id string, compact bool) {
+	ph := a.phoneOf(id)
+	run := a.checkupOf(id)
+	devMode := mg.NewMemo(func() bool { return a.settings.Get().DeveloperMode })
+	mg.Dynamic(func() {
+		d, r, dev := ph.Get(), run.Get(), devMode.Get()
+		if r.seq == 0 && r.err == nil || !r.have && r.running {
+			statusBox(func() {
+				spinner()
+				statusText(locales.CheckupRunning())
+			})
+			return
 		}
-		statusBox(c, func() {
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot)
-			mg.Text(c, msg).Grow(1).MinWidth(0)
-		})
-		return
-	}
-	v := run.view
-	checks := sortedChecks(v.Checks)
-	fix := 0
-	for _, ck := range checks {
-		if ck.Status == driver.CheckFail {
-			fix++
+		if !r.have {
+			msg := locales.CheckupUnsupported()
+			if r.err != nil && !errors.Is(r.err, errNoCheckup) {
+				msg = locales.CheckupFailed(errText(r.err))
+			}
+			statusBox(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot))
+				statusText(msg)
+			})
+			return
 		}
-	}
-	statusBox(c, func() {
-		switch {
-		case run.running:
-			spinner(c)
-			mg.Text(c, locales.CheckupRunning()).Grow(1).MinWidth(0)
-		case run.err != nil:
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot)
-			mg.Text(c, locales.CheckupFailed(errText(run.err))).Grow(1).MinWidth(0)
-		case fix > 0:
-			dot(c, p.amberDot, false)
-			mg.Text(c, locales.CheckupToFix(fix)).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-		case d.Info.State != driver.StateOnline:
-			dot(c, p.amberDot, false)
-			mg.Text(c, locales.CheckupWaitOnline()).Grow(1).MinWidth(0)
-		default:
-			dot(c, p.green, false)
-			mg.Text(c, locales.CheckupAllGood()).FontWeight(fwSemibold).Grow(1).MinWidth(0)
+		v := r.view
+		checks := sortedChecks(v.Checks)
+		fix := 0
+		for _, ck := range checks {
+			if ck.Status == driver.CheckFail {
+				fix++
+			}
+		}
+		statusBox(func() {
+			switch {
+			case r.running:
+				spinner()
+				statusText(locales.CheckupRunning())
+			case r.err != nil:
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot))
+				statusText(locales.CheckupFailed(errText(r.err)))
+			case fix > 0:
+				dot(pal.amberDot, still)
+				statusText(locales.CheckupToFix(fix)).Style(s.FontWeight(fwSemibold))
+			case d.Info.State != driver.StateOnline:
+				dot(pal.amberDot, still)
+				statusText(locales.CheckupWaitOnline())
+			default:
+				dot(pal.green, still)
+				statusText(locales.CheckupAllGood()).Style(s.FontWeight(fwSemibold))
+			}
+		})
+		if v.System != "" {
+			mg.Text(locales.CheckupSystem(v.System)).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.MarginTop(-8))
+		}
+		mg.Column().Style(s.Gap(2)).Role(mg.RoleList).Label(locales.CheckupFor(d.Info.Name)).Children(func() {
+			for i, ck := range checks {
+				a.checkItem(d, v, ck, i == len(checks)-1, compact && ck.Status == driver.CheckPass, dev)
+			}
+		})
+		if d.Info.State != driver.StateOnline && fix > 0 {
+			mg.Text(locales.CheckupWaitOnline()).Style(secondary)
 		}
 	})
-	if v.System != "" {
-		mg.Text(c, locales.CheckupSystem(v.System)).FontSize(fsCaption).TextColor(p.ink3).Margin(-8, 0, 0, 0)
-	}
-	mg.Column(c).Gap(2).Role(mg.RoleList).Label(locales.CheckupFor(d.Info.Name)).Children(func() {
-		for i, ck := range checks {
-			a.checkItem(c.Key(ck.ID), d, v, ck, i == len(checks)-1, compact && ck.Status == driver.CheckPass)
-		}
-	})
-	if d.Info.State != driver.StateOnline && fix > 0 {
-		mg.Text(c, locales.CheckupWaitOnline()).FontSize(fsSmall).TextColor(p.ink2)
-	}
 }
 
 // iphoneWiFiText says what an iPhone's Wi-Fi item found.
@@ -250,74 +271,72 @@ func sortedChecks(in []driver.Check) []driver.Check {
 }
 
 // checkItem is one item: its mark, its name, what Automan found and, for one
-// that failed or has a limit, what to do.
-func (a *app) checkItem(c *mg.Context, d gateway.DeviceView, v gateway.CheckupView, ck driver.Check, last, short bool) {
-	p := pal(c)
+// that failed or has a limit, what to do. dev shows the driver's words of
+// an item that passed too (Settings › Developer mode).
+func (a *app) checkItem(d gateway.DeviceView, v gateway.CheckupView, ck driver.Check, last, short, dev bool) {
 	words := a.checkWords(d, v, ck)
-	if short {
-		words = checkWords{title: words.title}
-	}
 	pad := float32(10)
 	if short {
-		pad = 6
+		words, pad = checkWords{title: words.title}, 6
 	}
-	row := mg.Row(c).Gap(12).AlignItems(mg.Start).Padding(pad, 2).Role(mg.RoleListItem).Label(words.title)
+	row := mg.Row().Style(s.Gap(12), s.Align(s.Start), s.Padding(pad, 2)).Role(mg.RoleListItem).Label(words.title)
 	if !last {
-		row.BorderWidth(0, 0, 1, 0).BorderColor(p.line)
+		row.Style(s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line))
 	}
 	row.Children(func() {
-		checkMark(c, ck.Status)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(4).Children(func() {
-			mg.Text(c, words.title).FontSize(fsBody).FontWeight(fwSemibold)
+		checkMark(ck.Status)
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(4)).Children(func() {
+			mg.Text(words.title).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold))
 			if words.text != "" {
-				t := mg.Text(c, words.text).FontSize(fsBody).LineHeight(1.4)
+				t := mg.Text(words.text).Style(s.FontSize(fsBody), s.LineHeight(1.4))
 				if ck.Status == driver.CheckPass || ck.Status == driver.CheckSkip {
-					t.TextColor(p.ink2)
+					t.Style(s.TextColor(pal.ink2))
 				}
 			}
-			for i, step := range words.steps {
-				mg.Row(c.Key(i)).Gap(6).AlignItems(mg.Start).Children(func() {
-					mg.Text(c, "•").FontSize(fsSmall).TextColor(p.ink3)
-					mg.Text(c, step).FontSize(fsBody).LineHeight(1.4).Grow(1).MinWidth(0)
+			for _, step := range words.steps {
+				mg.Row().Style(s.Gap(6), s.Align(s.Start)).Children(func() {
+					mg.Text("•").Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+					mg.Text(step).Style(s.FontSize(fsBody), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0))
 				})
 			}
 			if words.path != "" {
-				menuPath(c, words.path, "")
+				menuPath(words.path, "")
 			}
 			if words.note != "" {
-				mg.Text(c, words.note).FontSize(fsCaption).TextColor(p.ink3).LineHeight(1.4)
+				mg.Text(words.note).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.LineHeight(1.4))
 			}
-			if ck.Detail != "" && (ck.Status == driver.CheckFail || a.settings.DeveloperMode) && words.detail {
-				mg.Text(c, ck.Detail).FontSize(fsCaption).TextColor(p.ink3).Selectable()
+			if ck.Detail != "" && (ck.Status == driver.CheckFail || dev) && words.detail {
+				mg.Text(ck.Detail).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3)).Selectable()
 			}
-			a.checkAction(c, d, ck)
+			a.checkAction(d, ck)
 		})
 	})
 }
 
 // checkMark is an item's mark: a check, a cross, a warning or a dash.
-func checkMark(c *mg.Context, st driver.CheckStatus) {
-	p := pal(c)
-	box := mg.Box(c).Size(22, 22).Radius(11).Center().Shrink(0).Margin(1, 0, 0, 0)
+func checkMark(st driver.CheckStatus) {
+	box := mg.Box().Style(markBox)
 	switch st {
 	case driver.CheckPass:
-		box.Background(p.green).Label(locales.CheckupPassLabel()).Children(func() {
-			mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.white)
+		box.Style(s.Background(pal.green)).Label(locales.CheckupPassLabel()).Children(func() {
+			mg.Icon(icCheck).Style(s.FontSize(iconMicro), s.TextColor(pal.white))
 		})
 	case driver.CheckFail:
-		box.Background(p.red).Label(locales.CheckupFailLabel()).Children(func() {
-			mg.Icon(c, icX).FontSize(iconMicro).TextColor(p.white)
+		box.Style(s.Background(pal.red)).Label(locales.CheckupFailLabel()).Children(func() {
+			mg.Icon(icX).Style(s.FontSize(iconMicro), s.TextColor(pal.white))
 		})
 	case driver.CheckWarn:
-		box.Background(p.amberTint).Border(1, p.amberLine).Label(locales.CheckupWarnLabel()).Children(func() {
-			mg.Icon(c, icAlert).FontSize(iconMicro).TextColor(p.amberDot)
+		box.Style(s.Background(pal.amberTint), s.BorderWidth(1), s.BorderColor(pal.amberLine)).Label(locales.CheckupWarnLabel()).Children(func() {
+			mg.Icon(icAlert).Style(s.FontSize(iconMicro), s.TextColor(pal.amberDot))
 		})
 	default:
-		box.Border(1, p.line2).Label(locales.CheckupSkipLabel()).Children(func() {
-			mg.Icon(c, icMinus).FontSize(iconMicro).TextColor(p.ink3)
+		box.Style(s.BorderWidth(1), s.BorderColor(pal.line2)).Label(locales.CheckupSkipLabel()).Children(func() {
+			mg.Icon(icMinus).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3))
 		})
 	}
 }
+
+var markBox = s.Of(s.Size(22), s.Radius(11), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.MarginTop(1))
 
 // checkWords is an item in the person's words.
 type checkWords struct {
@@ -348,7 +367,6 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 			w.title = locales.CheckADBTitle()
 		}
 		w.text = hostWords(ck.Fix, ck.Detail)
-		w.detail = true
 		if w.text == "" {
 			w.text, w.detail = ck.Detail, false
 		}
@@ -413,18 +431,10 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 			w.detail = false
 		}
 	case driver.CheckCompanion:
-		// keep: an install's error does not replace the note, which says
-		// more.
-		keep := false
 		switch ck.Fix {
 		case "":
 			if pass {
 				w.text, w.detail = locales.CheckCompanionPass(), false
-				if a.comp.state[d.Info.ID] == driver.CompanionManualOn {
-					// On a phone where only the person can turn it on,
-					// what they turned on stays on (issue #94).
-					w.text = locales.CheckCompanionManualOn()
-				}
 			} else {
 				w.text = locales.CheckCompanionNone()
 			}
@@ -446,34 +456,20 @@ func (a *app) checkWords(d gateway.DeviceView, v gateway.CheckupView, ck driver.
 			}
 		case driver.FixUpdateCompanion:
 			w.text, w.detail = locales.CheckCompanionOutdated(), false
-			if a.comp.state[d.Info.ID] == driver.CompanionSignedElsewhere {
-				w.text = locales.CheckCompanionSignedElsewhere()
-			}
-			if a.needsReinstall(d.Info.ID) {
-				// Signed with another key: only a reinstall replaces it.
-				w.note = locales.CompanionReinstallDeletes()
-				if !a.canReinstall(d.Info.ID) && a.refusedUSB(d.Info.ID) {
-					// The error of the refused install would say to try
-					// again, which Automan does not offer here.
-					w.note, keep = locales.CompanionReinstallRefusedUSB(), true
-				}
-			}
 		case driver.FixTurnOnCompanionByHand:
 			// The phone ignores Automan's change to its accessibility
 			// settings (vivo's OriginOS 6): the text says so and the note
-			// says where the switch is. An install's error would only say
-			// the same again.
+			// says where the switch is.
 			w.text, w.detail = locales.CheckCompanionManual(), false
-			w.note, keep = companionManualWhere(b.id), true
+			w.note = companionManualWhere(b.id)
 		case driver.FixReinstallCompanionByHand:
 			// Newer than the bundled build and signed with another key: no
 			// button, as nothing Automan does replaces it (checkAction); the
-			// text says how the person switches, which an install's error
-			// would only say again.
-			w.text, w.detail, keep = locales.CheckCompanionNewerElsewhere(), false, true
+			// text says how the person switches.
+			w.text, w.detail = locales.CheckCompanionNewerElsewhere(), false
 		}
-		if msg := a.comp.err[d.Info.ID]; msg != "" && !pass && !keep {
-			w.note = msg
+		if words := a.link.companionWords; words != nil {
+			words(d, ck, b, &w)
 		}
 	case driver.CheckInput:
 		switch {
@@ -613,7 +609,7 @@ func (a *app) familyOf(id string, v gateway.CheckupView) string {
 	if v.Family != "" || v.System != "" {
 		return v.Family
 	}
-	return a.chk.family[id]
+	return a.link.checkups.Peek().family[id]
 }
 
 // inputSteps says how to let the computer tap on a maker's phones.
@@ -657,53 +653,20 @@ func checkTitle(id string) string {
 }
 
 // checkAction is an item's button, where Automan can fix it.
-func (a *app) checkAction(c *mg.Context, d gateway.DeviceView, ck driver.Check) {
-	if d.Info.Platform == driver.IOS && a.iphoneCheckAction(c, d, ck) {
+func (a *app) checkAction(d gateway.DeviceView, ck driver.Check) {
+	if d.Info.Platform == driver.IOS && a.iphoneCheckAction(d, ck) {
 		return // checkup_iphone.go
 	}
-	id := d.Info.ID
 	switch ck.Fix {
 	case driver.FixInstallCompanion, driver.FixTurnOnCompanion, driver.FixUpdateCompanion:
-		label := locales.CompanionInstall()
-		// reinstall: signed with another key, which only a reinstall the
-		// person confirms replaces (companionDialog).
-		reinstall := ck.Fix == driver.FixUpdateCompanion && a.needsReinstall(id)
-		switch {
-		case ck.Fix == driver.FixTurnOnCompanion:
-			label = locales.CompanionTurnOn()
-		case reinstall:
-			label = locales.CompanionReinstall()
-		case ck.Fix == driver.FixUpdateCompanion:
-			label = locales.CompanionUpdate()
-		}
-		busy := !a.comp.installing[id].IsZero()
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Margin(4, 0, 0, 0).Children(func() {
-			if busy {
-				spinner(c)
-				mg.Text(c, a.allowHint(id)).FontSize(fsSmall).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-				c.After(time.Second)
-				return
-			}
-			if reinstall && !a.canReinstall(id) {
-				return // left to the person: the note and the links say how
-			}
-			if button(c, label, btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				if reinstall {
-					a.askReinstall(id)
-				} else {
-					a.installCompanion(d)
-				}
-			}
-		})
-		if !busy {
-			a.companionByHand(c, d)
+		if buttons := a.link.companionButtons; buttons != nil {
+			buttons(d, ck)
 		}
 	case driver.FixLocalNetwork:
 		if runtime.GOOS == "darwin" {
-			mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-				if button(c, locales.PairingOpenLocalNetwork(), btnOpt{small: true}).Clicked() {
-					openURL(c, localNetworkSettings, func(error) {})
-				}
+			c := mg.Current()
+			itemAction(func() {
+				button(locales.PairingOpenLocalNetwork(), btnOpt{small: true}).OnClick(func() { openURL(c, localNetworkSettings, func(error) {}) })
 			})
 		}
 	case "adb_no_network":
@@ -711,53 +674,53 @@ func (a *app) checkAction(c *mg.Context, d gateway.DeviceView, ck driver.Check) 
 		// that Automan reaches (hostWords): Restart adb server…, as on an
 		// offline phone's page (adbserver.go).
 		if ck.ID == driver.CheckHost {
-			a.serverRestartButton(c, d, true)
-			a.serverRestartDialog(c, d)
+			a.serverRestartButton(d.Info.ID, d.Info.Name, true)
 		}
 	}
+}
+
+// itemAction is the row of an item's buttons, under its words.
+func itemAction(fn func()) mg.Element {
+	return mg.Row().Style(s.MarginTop(4), s.Gap(10), s.Align(s.Center)).Children(fn)
 }
 
 // menuPath draws a menu path as chips joined by arrows: the way through
 // Settings, without a screenshot. tap, when set, is the item at its end to
 // tap 7 times.
-func menuPath(c *mg.Context, path, tap string) {
-	p := pal(c)
+func menuPath(path, tap string) {
 	parts := pathParts(path)
 	all := parts
 	if tap != "" {
 		all = append(append([]string(nil), parts...), tap)
 	}
-	mg.Row(c).Gap(4).Wrap().AlignItems(mg.Center).Role(mg.RoleGroup).Label(strings.Join(all, " › ")).Children(func() {
-		chip := func(i int, s string, target bool) {
-			b := mg.Row(c.Key(i)).Gap(5).Padding(3, 8).Radius(6).AlignItems(mg.Center).Background(p.bg3)
-			if target {
-				b.Background(p.accentTint).Border(1, p.accent)
-			}
-			b.Children(func() {
-				t := mg.Text(c, s).FontSize(fsSmall).FontWeight(fwSemibold)
-				if target {
-					t.TextColor(p.accentInk)
-					mg.Text(c, locales.GuideTapTimes()).FontSize(fsCaption).FontWeight(fwBold).TextColor(p.accentInk)
-				}
-			})
-		}
-		for i, s := range parts {
+	mg.Row().Style(s.Gap(4), s.Wrap(true), s.Align(s.Center)).Role(mg.RoleGroup).Label(strings.Join(all, " › ")).Children(func() {
+		for i, part := range all {
 			if i > 0 {
-				mg.Icon(c.Key(-1-i), icChevR).FontSize(iconMicro).TextColor(p.ink3)
+				mg.Icon(icChevR).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3))
 			}
-			chip(i, s, false)
-		}
-		if tap != "" {
-			if len(parts) > 0 {
-				mg.Icon(c.Key("tap-arrow"), icChevR).FontSize(iconMicro).TextColor(p.ink3)
+			if tap != "" && i == len(all)-1 {
+				mg.Row().Style(pathChip, s.Background(pal.accentTint), s.BorderWidth(1), s.BorderColor(pal.accent)).Children(func() {
+					mg.Text(part).Style(pathText, s.TextColor(pal.accentInk))
+					mg.Text(locales.GuideTapTimes()).Style(s.FontSize(fsCaption), s.FontWeight(fwBold), s.TextColor(pal.accentInk))
+				})
+				continue
 			}
-			chip(len(parts), tap, true)
+			mg.Row().Style(pathChip).Children(func() { mg.Text(part).Style(pathText) })
 		}
 	})
 }
 
-// errText is an error for a status line, without a final period.
+var (
+	pathChip = s.Of(s.Gap(5), s.Padding(3, 8), s.Radius(6), s.Align(s.Center), s.Background(pal.bg3))
+	pathText = s.Of(s.FontSize(fsSmall), s.FontWeight(fwSemibold))
+)
+
+// errText is an error for a status line, without a final period; "" for
+// none.
 func errText(err error) string {
+	if err == nil {
+		return ""
+	}
 	if errors.Is(err, context.DeadlineExceeded) {
 		return locales.CheckupTimeout()
 	}

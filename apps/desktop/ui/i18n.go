@@ -3,7 +3,6 @@ package ui
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
-	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 )
@@ -91,25 +90,4 @@ func languageNow() string {
 func pickLanguage(tag string) {
 	langPicked, langPickedSet = tag, true
 	setAppLocale(tag)
-}
-
-// languageRow is Settings › Advanced › Language.
-func (a *app) languageRow(c *mg.Context) {
-	tags, labels := languageChoices()
-	now := languageNow()
-	choice := labels[0]
-	for i, t := range tags {
-		if t == now {
-			choice = labels[i]
-		}
-	}
-	settingRow(c, locales.SettingsLanguage(), "", false, func() {
-		if mg.Select(c.Key("language"), &choice, labels).Label(locales.SettingsLanguage()).Changed() {
-			for i, l := range labels {
-				if l == choice {
-					pickLanguage(tags[i])
-				}
-			}
-		}
-	})
 }

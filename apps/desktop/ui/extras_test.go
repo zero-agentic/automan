@@ -37,26 +37,28 @@ func TestStepDisplay(t *testing.T) {
 	}
 }
 
-// Step screenshots no build asked for during mediaKeep let go of their
-// pixels; the ones still shown stay, and the sweep comes again for them.
+// Step screenshots unused for mediaKeep let go of their pixels; the ones
+// still fresh stay, and the sweep comes again for them.
 func TestSweepMedia(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
-	ta.mediaCache["old"] = &mediaEntry{usedAt: time.Now().Add(-mediaKeep)}
-	ta.mediaCache["new"] = &mediaEntry{usedAt: time.Now()}
-	ta.mediaSweep = true
+	ta.media.entries = map[string]*mediaEntry{
+		"old": {usedAt: time.Now().Add(-mediaKeep)},
+		"new": {usedAt: time.Now()},
+	}
+	ta.media.sweep = true
 	ta.sweepMedia()
-	if _, ok := ta.mediaCache["old"]; ok {
+	if _, ok := ta.media.entries["old"]; ok {
 		t.Error("a screenshot unused for mediaKeep stayed loaded")
 	}
-	if _, ok := ta.mediaCache["new"]; !ok {
+	if _, ok := ta.media.entries["new"]; !ok {
 		t.Error("a screenshot in use was let go")
 	}
-	if !ta.mediaSweep {
+	if !ta.media.sweep {
 		t.Error("no sweep due for the screenshot that stayed")
 	}
-	ta.mediaCache["new"].usedAt = time.Now().Add(-mediaKeep)
+	ta.media.entries["new"].usedAt = time.Now().Add(-mediaKeep)
 	ta.sweepMedia()
-	if len(ta.mediaCache) != 0 || ta.mediaSweep {
-		t.Errorf("after the last went: %d loaded, sweep due %v", len(ta.mediaCache), ta.mediaSweep)
+	if len(ta.media.entries) != 0 || ta.media.sweep {
+		t.Errorf("after the last went: %d loaded, sweep due %v", len(ta.media.entries), ta.media.sweep)
 	}
 }

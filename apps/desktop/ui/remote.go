@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -17,86 +18,36 @@ import (
 // the person changes it. The agent token is the bearer token; the first
 // connection asks the person as over stdio.
 
-// RemotePath is the path of the MCP endpoint Settings tells remote agents
-// to use: http://<RemoteAddr>/mcp.
-const RemotePath = "/mcp"
-
-// RemoteURL is the URL agents connect to over HTTP.
-func RemoteURL(addr string) string { return "http://" + addr + RemotePath }
-
-// RemoteTailnet is how agents on the person's tailnet reach remote agents,
-// through Tailscale on this computer.
-type RemoteTailnet struct {
-	// Name is this computer's tailnet name, such as
-	// "macbook.tail1234.ts.net"; "" while Tailscale is not connected here.
-	Name string
-	// URL is where `tailscale serve` gives the tailnet Automan's endpoint,
-	// such as "https://macbook.tail1234.ts.net/mcp"; "" when it does not.
-	URL string
-	// Funnel is set when Tailscale Funnel gives URL to the whole internet:
-	// anyone can reach Automan there, and only the agent token keeps them out.
-	Funnel bool
-	// FunnelOff is the command that turns Funnel off for URL; "" when a
-	// `tailscale funnel` command running in a terminal turns it on, which
-	// only stopping that command turns off.
-	FunnelOff string
-	// ServePort is the HTTPS port for the web mirror's `tailscale serve`
-	// command, one Tailscale does not serve on yet, while URL is ""; ""
-	// when it is not known or none is free.
-	ServePort string
-}
-
-// remoteState is Settings › Agents › Remote agents'.
-type remoteState struct {
-	addr      string // the address being typed
-	editing   bool
-	showToken bool
-	err       string
-
-	// token is the agent token the person made here last; "" while it is
-	// still Options.AgentToken.
-	token    string
-	asking   bool // the dialog that asks before a new token shows
-	renewing bool // a new token is being made
-
-	// Tailscale on this computer, read off the main thread.
-	tn     RemoteTailnet
-	tnAddr string // the address tn is for
-	tnAt   time.Time
-	tnBusy bool
-}
-
-// tailnetEveryRemote is how often Remote agents reads Tailscale again.
+// tailnetEveryRemote is how often Remote agents and Web mirror read
+// Tailscale again.
 const tailnetEveryRemote = 5 * time.Second
 
-// remoteTailnet returns what Tailscale last said about reaching Automan at
-// addr through the tailnet, and reads it again off the main thread when
-// it is old or for another address.
-func (a *app) remoteTailnet(c *mg.Context, addr string) RemoteTailnet {
-	r := &a.remote
+// remoteTailnet is what Tailscale says about reaching Automan at addr
+// through the tailnet, read off the main thread as the component making
+// it shows, every tailnetEveryRemote and as addr changes.
+func (a *app) remoteTailnet(addr func() string) *mg.Signal[RemoteTailnet] {
+	tn := mg.NewSignal(RemoteTailnet{})
 	read := a.opt.RemoteTailnet
 	if read == nil {
-		return RemoteTailnet{}
+		return tn
 	}
-	if r.tnAddr != addr {
-		r.tn, r.tnAt = RemoteTailnet{}, time.Time{}
-	}
-	if !r.tnBusy && time.Since(r.tnAt) >= tailnetEveryRemote {
-		r.tnBusy, r.tnAddr = true, addr
-		go func() {
+	seq := 0
+	look := func() {
+		at := addr()
+		readOff(a, &seq, func() RemoteTailnet {
 			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
 			defer cancel()
-			tn := read(ctx, addr)
-			a.post(func() {
-				r.tnBusy = false
-				if r.tnAddr == addr {
-					r.tn, r.tnAt = tn, time.Now()
-				}
-			})
-		}()
+			return read(ctx, at)
+		}, tn.Set)
 	}
-	c.After(tailnetEveryRemote)
-	return r.tn
+	everyWhileShown(tailnetEveryRemote, look)
+	mg.Watch(addr, func(at, prev string) {
+		if prev != "" && at != prev {
+			tn.Set(RemoteTailnet{})
+			look()
+		}
+	})
+	return tn
 }
 
 // serveCommand is the command that has Tailscale serve Automan, listening at
@@ -136,199 +87,216 @@ func checkRemoteAddr(addr string) (msg string, others bool) {
 }
 
 // remoteAgents is the Remote agents part of Settings › Agents.
-func (a *app) remoteAgents(c *mg.Context) {
-	p := pal(c)
-	st := &a.settings
-	r := &a.remote
-	if st.RemoteAddr == "" {
-		st.RemoteAddr = DefaultRemoteAddr
-	}
-	mg.Column(c).Gap(10).Label(locales.RemoteTitle()).Children(func() {
-		settingsHeading(c, locales.RemoteTitle(), locales.RemoteIntro())
-		group(c).Children(func() {
-			a.toggleRow(c, "remote", locales.RemoteToggle(), "", !st.RemoteAgents, &st.RemoteAgents)
-			if !st.RemoteAgents {
-				return
-			}
-			_, others := checkRemoteAddr(st.RemoteAddr)
-			settingRow(c, locales.RemoteAddress(), locales.RemoteAddressDesc(), false, func() {
-				if !r.editing {
-					mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-						mg.Text(c, st.RemoteAddr).Font("monospace").FontSize(13).Selectable()
-						if button(c, locales.SettingsChange(), btnOpt{small: true}).Label(locales.RemoteChangeAddress()).Clicked() {
-							r.editing, r.addr, r.err = true, st.RemoteAddr, ""
-						}
-					})
-					return
-				}
-				mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-					in := mg.TextInput(c.Key("remote-addr"), &r.addr).Label(locales.RemoteAddress()).Placeholder(DefaultRemoteAddr).Width(170).AutoFocus()
-					save := button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary})
-					if save.Clicked() || in.Submitted() {
-						addr := strings.TrimSpace(r.addr)
-						if msg, _ := checkRemoteAddr(addr); msg != "" {
-							r.err = msg
-						} else {
-							st.RemoteAddr, r.editing, r.err = addr, false, ""
-							a.changed()
-						}
-					}
-					if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-						r.editing, r.err = false, ""
-					}
-				})
-			})
-			if r.err != "" {
-				mg.Text(c, r.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp4, sp2, sp4)
-			}
-			if others {
-				remoteWarning(c, locales.RemoteOthersWarning())
-			}
-			url := RemoteURL(st.RemoteAddr)
-			a.copyRow(c, locales.RemoteURLTitle(), url, url, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
-			tn := a.remoteTailnet(c, st.RemoteAddr)
-			a.remoteTailnetURL(c, tn)
-			tok := a.agentToken()
-			if tok == "" {
-				settingRow(c, locales.RemoteToken(), locales.RemoteTokenMissing(), false, nil)
-			} else {
-				shown := strings.Repeat("•", 16)
-				if r.showToken {
-					shown = tok
-				}
-				wideRow(c, locales.RemoteToken(), locales.RemoteTokenDesc(), func() {
-					mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-						mg.Text(c, shown).Font("monospace").FontSize(12.5).MaxWidth(180).SingleLine()
-						word, label := locales.RemoteShow(), locales.RemoteShowToken()
-						if r.showToken {
-							word, label = locales.RemoteHide(), locales.RemoteHideToken()
-						}
-						if button(c, word, btnOpt{small: true}).Label(label).Clicked() {
-							r.showToken = !r.showToken
-						}
-						if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyToken()}).Clicked() {
-							a.copy(c, tok, locales.RemoteCopiedToken())
-						}
-						if a.opt.NewAgentToken != nil {
-							b := button(c, locales.RemoteNewToken(), btnOpt{small: true}).Label(locales.RemoteNewTokenLabel()).Disabled(r.renewing)
-							if b.Clicked() {
-								r.asking = true
-							}
-						}
-					})
-				})
-			}
-			token := "<agent token>"
-			if tok != "" {
-				token = tok
-			}
-			cmd := `claude mcp add --transport http automan ` + url + ` --header "Authorization: Bearer ` + token + `"`
-			shownCmd := cmd
-			if tok != "" && !r.showToken {
-				shownCmd = strings.Replace(cmd, tok, "…", 1)
-			}
-			serve := tn.Name != "" && tn.URL == "" && serveCommand(st.RemoteAddr) != ""
-			commandRow(c, "Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), !serve && !tn.Funnel, func() {
-				if button(c, "", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyCommand()}).Clicked() {
-					a.copy(c, cmd, locales.RemoteCopiedCommand())
+func (a *app) remoteAgents() {
+	on := a.settings.Select(func(s *Settings) bool { return s.RemoteAgents })
+	mg.Column().Style(s10gap).Label(locales.RemoteTitle()).Children(func() {
+		settingsHeading(locales.RemoteTitle(), locales.RemoteIntro())
+		group().Children(func() {
+			mg.DynamicOn(on.Get, func(on bool) {
+				a.settingToggle(locales.RemoteToggle(), "", !on, func(s *Settings) *bool { return &s.RemoteAgents }, nil)
+				if on {
+					a.remoteRows()
 				}
 			})
-			a.remoteTailnetServe(c, tn, st.RemoteAddr)
-			a.remoteFunnelOff(c, tn)
 		})
-		// Make new token can't be undone, as the old token stops working at
-		// once and cuts off agents over HTTP, so Enter clicks Cancel.
-		if r.asking && mg.AlertDialogWith(c.Key("remote-new-token"), &r.asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
-			mg.AlertButton{Label: locales.SettingsCancel()},
-			mg.AlertButton{Label: locales.RemoteNewTokenConfirm(), Destructive: true}) == 1 {
-			a.newAgentToken()
-		}
 	})
 }
 
-// agentToken is the agent token Settings shows: the one the person made
-// here last, or the one Automan started with.
-func (a *app) agentToken() string {
-	if a.remote.token != "" {
-		return a.remote.token
+// remoteRows are Remote agents' rows while it is on: the address, the
+// URL, the tailnet's, the agent token, and the command for Claude Code.
+func (a *app) remoteRows() {
+	c := mg.Current()
+	addr := a.settings.Select(func(s *Settings) string { return nonEmpty(s.RemoteAddr, DefaultRemoteAddr) })
+	url := func() string { return RemoteURL(addr.Get()) }
+	tn := a.remoteTailnet(addr.Get)
+	showToken, asking := mg.NewSignal(false), mg.NewSignal(false)
+	tok := func() string { return nonEmpty(a.agents.token.Get(), a.opt.AgentToken) }
+
+	a.remoteAddressRow(addr)
+	mg.Show(func() bool { _, others := checkRemoteAddr(addr.Get()); return others }, func() {
+		remoteWarning(locales.RemoteOthersWarning())
+	})
+	copyRow(locales.RemoteURLTitle(), url, locales.RemoteCopyURL(), locales.RemoteCopiedURL(), false)
+	mg.DynamicOn(tn.Get, a.remoteTailnetURL)
+	mg.Show(func() bool { return tok() == "" }, func() {
+		settingRow(locales.RemoteToken(), locales.RemoteTokenMissing(), false, nil)
+	}, func() {
+		wideRow(locales.RemoteToken(), locales.RemoteTokenDesc(), func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				mg.Text(func() string {
+					if showToken.Get() {
+						return tok()
+					}
+					return strings.Repeat("•", 16)
+				}).Style(s.Font("monospace"), s.FontSize(12.5), s.MaxWidth(180), s.SingleLine(true))
+				word := func() string { return either(showToken.Get(), locales.RemoteHide(), locales.RemoteShow()) }
+				mg.ButtonBase().Label(func() string { return either(showToken.Get(), locales.RemoteHideToken(), locales.RemoteShowToken()) }).
+					Style(buttonStyles[btnDefault][1][0]).OnClick(func() { showToken.Set(!showToken.Peek()) }).Children(func() {
+					mg.Text(word).Style(s.NoWrap(true))
+				})
+				button("", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyToken()}).
+					OnClick(func() { copyText(c, mg.Untrack(tok), locales.RemoteCopiedToken()) })
+				if a.opt.NewAgentToken != nil {
+					button(locales.RemoteNewToken(), btnOpt{small: true}).Label(locales.RemoteNewTokenLabel()).
+						Disabled(a.agents.renewing).OnClick(func() { asking.Set(true) })
+				}
+			})
+		})
+	})
+	cmd := func() string {
+		token := nonEmpty(tok(), "<agent token>")
+		return `claude mcp add --transport http automan ` + url() + ` --header "Authorization: Bearer ` + token + `"`
 	}
-	return a.opt.AgentToken
+	shownCmd := func() string {
+		if t := tok(); t != "" && !showToken.Get() {
+			return strings.Replace(cmd(), t, "…", 1)
+		}
+		return cmd()
+	}
+	type tail struct {
+		tn    RemoteTailnet
+		serve string
+	}
+	mg.DynamicOn(func() tail {
+		t := tn.Get()
+		serve := ""
+		if t.Name != "" && t.URL == "" {
+			serve = serveCommand(addr.Get())
+		}
+		return tail{t, serve}
+	}, func(t tail) {
+		commandRow("Claude Code", locales.RemoteRunHint(), shownCmd, locales.RemoteCommandLabel(), t.serve == "" && !t.tn.Funnel, func() {
+			button("", btnOpt{small: true, icon: icCopy, label: locales.RemoteCopyCommand()}).
+				OnClick(func() { copyText(c, mg.Untrack(cmd), locales.RemoteCopiedCommand()) })
+		})
+		if t.serve != "" {
+			commandBlock(locales.RemoteTailnetTitle(), locales.RemoteTailnetHint("https://"+t.tn.Name+RemotePath), t.serve,
+				locales.RemoteTailnetCommandLabel(), locales.RemoteCopyCommand(), true)
+		}
+		remoteFunnelOff(t.tn)
+	})
+	// Make new token can't be undone, as the old token stops working at
+	// once and cuts off agents over HTTP, so Enter clicks Cancel.
+	mg.AlertDialog(asking, locales.RemoteNewTokenTitle(), locales.RemoteNewTokenMessage(),
+		mg.AlertButton{Label: locales.SettingsCancel()},
+		mg.AlertButton{Label: locales.RemoteNewTokenConfirm(), Destructive: true, OnClick: a.newAgentToken})
+}
+
+// remoteAddressRow is the address remote agents connect to, which Change
+// edits in place.
+func (a *app) remoteAddressRow(addr *mg.Memo[string]) {
+	editing, typed, bad := mg.NewSignal(false), mg.NewSignal(""), mg.NewSignal("")
+	save := func() {
+		at := strings.TrimSpace(typed.Peek())
+		if msg, _ := checkRemoteAddr(at); msg != "" {
+			bad.Set(msg)
+			return
+		}
+		editing.Set(false)
+		bad.Set("")
+		a.changeSettings(func(s *Settings) { s.RemoteAddr = at })
+	}
+	settingRow(locales.RemoteAddress(), locales.RemoteAddressDesc(), false, func() {
+		mg.Show(editing, func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				mg.TextInput(typed).Placeholder(DefaultRemoteAddr).OnSubmit(save).Label(locales.RemoteAddress()).
+					Style(s.Width(170)).AutoFocus()
+				button(locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).OnClick(save)
+				button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(func() {
+					editing.Set(false)
+					bad.Set("")
+				})
+			})
+		}, func() {
+			mg.Row().Style(s10gap, s.Align(s.Center)).Children(func() {
+				mg.Text(addr).Style(s.Font("monospace"), s.FontSize(13)).Selectable()
+				button(locales.SettingsChange(), btnOpt{small: true}).Label(locales.RemoteChangeAddress()).OnClick(func() {
+					typed.Set(addr.Peek())
+					bad.Set("")
+					editing.Set(true)
+				})
+			})
+		})
+	})
+	mg.Show(func() bool { return bad.Get() != "" }, func() {
+		mg.Text(bad).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.Margin(0, sp4, sp2, sp4)).Role(mg.RoleStatus)
+	})
 }
 
 // newAgentToken makes a new agent token in place of the current one, off
 // the main thread, and says how it went in a notice. Automan takes only the
 // new one from then on and ends remote agents' sessions.
 func (a *app) newAgentToken() {
-	r := &a.remote
 	renew := a.opt.NewAgentToken
-	if renew == nil || r.renewing {
+	r := &a.agents
+	if renew == nil || r.renewing.Peek() {
 		return
 	}
-	r.renewing = true
+	r.renewing.Set(true)
 	go func() {
 		tok, err := renew()
 		a.post(func() {
-			r.renewing = false
+			r.renewing.Set(false)
 			if err != nil {
-				a.toasts = append(a.toasts, locales.RemoteNewTokenFailed(errText(err)))
+				a.toast(locales.RemoteNewTokenFailed(a.errorText(err)))
 				return
 			}
-			r.token = tok
-			a.toasts = append(a.toasts, locales.RemoteNewTokenMade())
+			r.token.Set(tok)
+			a.toast(locales.RemoteNewTokenMade())
 		})
 	}()
 }
 
-// remoteWarning is a warning in Remote agents, under the row it is about.
-func remoteWarning(c *mg.Context, text string) {
-	p := pal(c)
-	mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(10, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).Margin(0, sp4, sp2, sp4).
-		Children(func() {
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber)
-			mg.Text(c, text).
-				FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
-		})
+// remoteWarning is a warning in Remote agents and Web mirror, under the
+// row it is about.
+func remoteWarning(text string) {
+	mg.Row().Style(warningNote).Children(func() {
+		mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amber))
+		mg.Text(text).Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0))
+	})
 }
+
+var warningNote = s.Of(s.Gap(sp2), s.Align(s.Start), s.Padding(10, sp3), s.Radius(rControl), s.Background(pal.amberTint),
+	s.BorderWidth(1), s.BorderColor(pal.amberLine), s.Margin(0, sp4, sp2, sp4))
 
 // Agents on the person's tailnet, such as Grok Bot, reach Automan through
 // Tailscale while it is connected here: at the URL where `tailscale serve`
 // gives Automan to the tailnet (remoteTailnetURL), or once the person runs
-// the command that has it do so (remoteTailnetServe). Agents elsewhere,
-// such as in the cloud, reach it where Tailscale Funnel gives it to the
-// whole internet, which Settings marks as public with a warning and the
-// command that turns Funnel off (remoteFunnelOff), never one that turns it
-// on. Automan only reads Tailscale's state.
+// the command that has it do so. Agents elsewhere, such as in the cloud,
+// reach it where Tailscale Funnel gives it to the whole internet, which
+// Settings marks as public with a warning and the command that turns
+// Funnel off (remoteFunnelOff), never one that turns it on. Automan only
+// reads Tailscale's state.
 
 // remoteTailnetURL is the row of the URL `tailscale serve` gives Automan at,
 // the public URL with a warning while Tailscale Funnel gives it to the
 // internet.
-func (a *app) remoteTailnetURL(c *mg.Context, tn RemoteTailnet) {
+func (a *app) remoteTailnetURL(tn RemoteTailnet) {
 	if tn.URL == "" {
 		return
 	}
+	c := mg.Current()
 	title, desc, copyLabel := locales.RemoteTailnetURL(), locales.RemoteTailnetURLDesc(), locales.RemoteCopyTailnetURL()
 	if tn.Funnel {
 		title, desc, copyLabel = locales.RemoteFunnelURL(), locales.RemoteFunnelURLDesc(), locales.RemoteCopyPublicURL()
 	}
-	wideRow(c, title, desc, func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, tn.URL).Font("monospace").FontSize(12.5).Selectable()
-			if button(c, "", btnOpt{small: true, icon: icCopy, label: copyLabel}).Clicked() {
-				a.copy(c, tn.URL, locales.RemoteCopiedURL())
-			}
+	wideRow(title, desc, func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			mg.Text(tn.URL).Style(s.Font("monospace"), s.FontSize(12.5)).Selectable()
+			button("", btnOpt{small: true, icon: icCopy, label: copyLabel}).OnClick(func() { copyText(c, tn.URL, locales.RemoteCopiedURL()) })
 		})
 	})
 	if tn.Funnel {
-		remoteWarning(c, locales.RemoteFunnelWarning())
+		remoteWarning(locales.RemoteFunnelWarning())
 	}
 }
 
 // wideRow is a row of Remote agents with a wide control, such as a tailnet
 // URL or the agent token with its buttons, which goes under the words
 // where the window is too narrow for both on one line.
-func wideRow(c *mg.Context, title, desc string, control func()) {
-	groupRow(c, mg.Row(c).GapX(sp4).GapY(sp2).AlignItems(mg.Center).Wrap(), false).Children(func() {
-		rowWords(c, mg.Column(c).Basis(180), title, desc)
+func wideRow(title, desc string, control func()) {
+	groupRow(mg.Row().Style(s.GapX(sp4), s.GapY(sp2), s.Align(s.Center), s.Wrap(true)), false).Children(func() {
+		rowWords(mg.Column().Style(s.Basis(180)), title, desc)
 		control()
 	})
 }
@@ -336,44 +304,21 @@ func wideRow(c *mg.Context, title, desc string, control func()) {
 // remoteFunnelOff says how to turn Tailscale Funnel off for Automan, while it
 // gives Automan to the internet: the command, or where a command running in
 // a terminal turns it on.
-func (a *app) remoteFunnelOff(c *mg.Context, tn RemoteTailnet) {
+func remoteFunnelOff(tn RemoteTailnet) {
 	switch {
 	case tn.URL == "" || !tn.Funnel:
 	case tn.FunnelOff != "":
-		a.commandBlock(c, locales.RemoteFunnelOff(), locales.RemoteFunnelOffHint(), tn.FunnelOff,
+		commandBlock(locales.RemoteFunnelOff(), locales.RemoteFunnelOffHint(), tn.FunnelOff,
 			locales.RemoteFunnelOffLabel(), locales.RemoteCopyCommand(), true)
 	default:
-		settingRow(c, locales.RemoteFunnelOff(), locales.RemoteFunnelOffForeground(), true, nil)
+		settingRow(locales.RemoteFunnelOff(), locales.RemoteFunnelOffForeground(), true, nil)
 	}
 }
 
-// remoteTailnetServe is the command that has `tailscale serve` give Automan
-// to the tailnet, while it does not.
-func (a *app) remoteTailnetServe(c *mg.Context, tn RemoteTailnet, addr string) {
-	if tn.Name == "" || tn.URL != "" {
-		return
+// either is on if c, else off.
+func either(c bool, on, off string) string {
+	if c {
+		return on
 	}
-	if cmd := serveCommand(addr); cmd != "" {
-		a.commandBlock(c, locales.RemoteTailnetTitle(), locales.RemoteTailnetHint("https://"+tn.Name+RemotePath), cmd,
-			locales.RemoteTailnetCommandLabel(), locales.RemoteCopyCommand(), true)
-	}
-}
-
-// copyRow is a setting row whose value has a Copy button, named copyLabel,
-// which says copied once it copies.
-func (a *app) copyRow(c *mg.Context, title, shown, value, copyLabel, copied string, last bool) {
-	settingRow(c, title, "", last, func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, shown).Font("monospace").FontSize(12.5).Selectable()
-			if button(c, "", btnOpt{small: true, icon: icCopy, label: copyLabel}).Clicked() {
-				a.copy(c, value, copied)
-			}
-		})
-	})
-}
-
-// copy puts text on the clipboard and says so.
-func (a *app) copy(c *mg.Context, text, said string) {
-	c.WriteClipboard(text)
-	c.Toast(said)
+	return off
 }

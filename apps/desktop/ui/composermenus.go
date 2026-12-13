@@ -1,15 +1,16 @@
 package ui
 
 import (
-	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
-	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -26,99 +27,97 @@ import (
 
 // composerChips are the draft's pictures, as thumbnails, then the chips of
 // the current screen, its schedule and its quotes.
-func (a *app) composerChips(c *mg.Context, dr *draft) {
-	if len(dr.pics) == 0 && !dr.screen && dr.sched == nil && len(dr.quotes) == 0 {
-		return
-	}
-	mg.Row(c).Wrap().Gap(6).AlignItems(mg.Center).Margin(sp1, sp1, sp2, sp1).Children(func() {
-		for i, pic := range dr.pics {
-			if thumbnail(c, i, pic) {
-				dr.removePicture(i)
-			}
-		}
-		if dr.screen && draftChip(c, "screen", icAndroid, locales.ComposerScreen(), false) {
-			dr.screen = false
-		}
-		if dr.sched != nil && draftChip(c, "sched", icClock, a.draftWhen(*dr.sched), false) {
-			dr.sched = nil
-		}
-		for _, q := range dr.quotes {
-			if quoteChip(c, q) {
-				dr.unquote(q)
-			}
-		}
+func (a *app) composerChips(dr *draft) {
+	mg.Show(func() bool {
+		return len(dr.pics.Get()) > 0 || dr.screen.Get() || dr.sched.Get() != nil || len(dr.quotes.Get()) > 0
+	}, func() {
+		mg.Row().Style(chipsRow).Children(func() {
+			mg.For(dr.pics, func(p picture) int64 { return p.id }, func(p picture) {
+				name := func() string {
+					return locales.ComposerPicture(slices.IndexFunc(dr.pics.Get(), func(x picture) bool { return x.id == p.id }) + 1)
+				}
+				thumbnail(p, name, func() {
+					dr.removePicture(slices.IndexFunc(dr.pics.Peek(), func(x picture) bool { return x.id == p.id }))
+				})
+			})
+			mg.Show(dr.screen, func() {
+				draftChip(icAndroid, locales.ComposerScreen(), false, func() { dr.screen.Set(false) })
+			})
+			mg.Dynamic(func() {
+				if sc := dr.sched.Get(); sc != nil {
+					draftChip(icClock, a.draftWhen(*sc), false, func() { dr.sched.Set(nil) })
+				}
+			})
+			mg.For(dr.quotes, func(q string) string { return q }, func(q string) {
+				quoteChip(q, func() { dr.unquote(q) })
+			})
+		})
 	})
 }
 
 // chipHeight is the height of a chip on the box.
 const chipHeight = 24
 
-// draftChip is a chip on the box, its icon and words, and reports a click on
-// its ×.
-func draftChip(c *mg.Context, key string, ic *mg.SVG, text string, mono bool) bool {
-	p := pal(c)
-	removed := false
-	mg.Row(c.Key("chip-"+key)).Height(chipHeight).Padding(0, 2, 0, sp2).Radius(rSmall).Gap(sp1).AlignItems(mg.Center).
-		Background(boxFill(p)).MinWidth(0).MaxWidthPercent(100).Children(func() {
-		mg.Icon(c, ic).FontSize(iconMicro).TextColor(p.ink2).Shrink(0)
-		t := mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink2).SingleLine().MinWidth(0)
+// draftChip is a chip on the box, its icon and words, with a × that runs
+// remove.
+func draftChip(ic *mg.SVG, text string, mono bool, remove func()) {
+	mg.Row().Style(draftChipStyle).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconMicro), s.TextColor(pal.ink2), s.NoShrink(true))
+		t := mg.Text(text).Style(caption, s.SingleLine(true), s.MinWidth(0))
 		if mono {
-			t.Font("monospace")
+			t.Style(s.Font("monospace"))
 		}
-		removed = chipX(c, locales.ComposerRemove(text))
+		chipX(locales.ComposerRemove(text), remove)
 	})
-	return removed
 }
 
+var draftChipStyle = s.Of(s.Height(chipHeight), s.Padding(0, 2, 0, sp2), s.Radius(rSmall), s.Gap(sp1), s.Align(s.Center),
+	s.Background(boxFill), s.MinWidth(0), s.MaxWidth(s.Percent(100)))
+
 // quoteChip is a passage of Automan's reply the draft quotes, on one line
-// after the bar of a quote.
-func quoteChip(c *mg.Context, q string) bool {
-	p := pal(c)
-	removed := false
-	mg.Row(c.Key("quote-"+q)).Height(chipHeight).Padding(0, 2, 0, sp2).Radius(rSmall).Gap(sp1).AlignItems(mg.Center).
-		Background(boxFill(p)).BorderWidth(0, 0, 0, 2).BorderColor(p.accent).Label(locales.AskQuoted(q)).MinWidth(0).MaxWidthPercent(100).Children(func() {
-		mg.Text(c, strings.Join(strings.Fields(q), " ")).FontSize(fsCaption).TextColor(p.ink2).SingleLine().MinWidth(0)
-		removed = chipX(c, locales.AskQuoteRemoveLabel(clipTask(q)))
+// after the bar of a quote, with a × that runs remove.
+func quoteChip(q string, remove func()) {
+	mg.Row().Style(draftChipStyle, s.BorderWidth(0, 0, 0, 2), s.BorderColor(pal.accent)).Label(locales.AskQuoted(q)).Children(func() {
+		mg.Text(strings.Join(strings.Fields(q), " ")).Style(caption, s.SingleLine(true), s.MinWidth(0))
+		chipX(locales.AskQuoteRemoveLabel(clipTask(q)), remove)
 	})
-	return removed
 }
 
 // chipX is the × of a chip, named label.
-func chipX(c *mg.Context, label string) bool {
-	p := pal(c)
-	b := mg.ButtonBase(c).Size(18, 18).Radius(rSmall).Center().Label(label).Shrink(0)
-	ink := p.ink3
-	if b.Hovered() {
-		ink = p.ink
-	}
-	b.TextColor(ink).Children(func() { mg.Icon(c, icX).FontSize(iconMicro) })
-	return b.Clicked()
+func chipX(label string, click func()) {
+	mg.ButtonBase().Label(label).Style(chipXStyle).OnClick(click).Children(func() {
+		mg.Icon(icX).Style(s.FontSize(iconMicro))
+	})
 }
+
+var chipXStyle = s.Of(s.Size(18), s.Radius(rSmall), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.TextColor(pal.ink3),
+	fade, s.Hover(s.TextColor(pal.ink)))
 
 // thumbnailSize is the side of a picture's thumbnail on the box.
 const thumbnailSize = 44
 
-// thumbnail is the i-th picture of the draft, with a × on its corner, and
-// reports a click on it.
-func thumbnail(c *mg.Context, i int, pic picture) bool {
-	p := pal(c)
-	removed := false
-	name := locales.ComposerPicture(i + 1)
-	mg.Box(c.Key("pic-"+strconv.Itoa(i))).Size(thumbnailSize, thumbnailSize).Shrink(0).Label(name).Children(func() {
-		mg.Image(c, pic.bmp).Size(thumbnailSize, thumbnailSize).Fit(mg.Cover).Radius(rControl).Border(1, p.line)
-		x := mg.ButtonBase(c).Absolute().Top(-5).Right(-5).Size(16, 16).Radius(8).Center().Background(p.ink).
-			Border(1.5, p.card).Label(locales.ComposerRemove(name))
-		x.Children(func() { mg.Icon(c, icX).FontSize(10).TextColor(p.card) })
-		removed = x.Clicked()
+// thumbnail is a picture of the draft, named name, with a × on its corner
+// that runs remove.
+func thumbnail(p picture, name func() string, remove func()) {
+	mg.Box().Style(s.Size(thumbnailSize), s.NoShrink(true)).Label(name).Children(func() {
+		if p.bmp != nil {
+			mg.Image(p.bmp).Fit(mg.Cover).Style(thumbStyle)
+		} else {
+			mg.Box().Style(thumbStyle, s.Background(boxFill), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				mg.Icon(icPicture).Style(s.FontSize(iconBody), s.TextColor(pal.ink3))
+			})
+		}
+		mg.ButtonBase().Label(func() string { return locales.ComposerRemove(name()) }).Style(thumbX).OnClick(remove).Children(func() {
+			mg.Icon(icX).Style(s.FontSize(10), s.TextColor(pal.card))
+		})
 	})
-	return removed
 }
 
-// overButton places a menu of the box's toolbar over its button, w wide
-// and left-aligned with it, moved only as far as the window's edge needs.
-func overButton(c *mg.Context, panel, anchor mg.Element, w float32) mg.Element {
-	return menuPanel(c, panel).AttachTo(anchor, mg.AnchorTopLeft, mg.AnchorBottomLeft).Top(-6).Width(w)
-}
+var (
+	thumbStyle = s.Of(s.Size(thumbnailSize), s.Radius(rControl), s.BorderWidth(1), s.BorderColor(pal.line), s.Overflow(s.Clip))
+	thumbX     = s.Of(s.Position(s.Absolute), s.Top(-5), s.Right(-5), s.Size(16), s.Radius(8), s.Align(s.Center), s.Justify(s.Center),
+		s.Background(pal.ink), s.BorderWidth(1.5), s.BorderColor(pal.card))
+)
 
 // The widths of the box's menus.
 const (
@@ -128,108 +127,93 @@ const (
 	sendMenuW   = 220
 )
 
+// overButton places a menu of the box's toolbar over its button, its start
+// with the button's.
+var overButton = mg.Placement{Side: mg.SideTop, Align: s.Start, Offset: 6}
+
 // menuFoot is the foot of a menu of the box: a line over its rows.
-func menuFoot(c *mg.Context, fn func()) {
-	p := pal(c)
-	mg.Box(c).Height(1).Background(p.line).Margin(sp1, -6, 0, -6)
-	mg.Column(c).Gap(2).Padding(6, sp2, 0, sp2).Children(fn)
+func menuFoot(fn func()) {
+	mg.Box().Style(s.Height(1), s.Background(pal.line), s.Margin(sp1, -6, 0, -6))
+	mg.Column().Style(s.Gap(2), s.Padding(6, sp2, 0, sp2)).Children(fn)
 }
 
-// menuFootRow is a row of a menu's foot: what it says, and a link.
-func menuFootRow(c *mg.Context, text, link string) bool {
-	p := pal(c)
-	clicked := false
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).MinHeight(22).Children(func() {
-		mg.Text(c, text).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Grow(1).MinWidth(0)
-		clicked = linkButton(c.Key("foot-"+link), link).Shrink(0).Clicked()
+// menuFootRow is a row of a menu's foot: what it says, and a link that
+// runs click.
+func menuFootRow[V mg.StringValue](text V, link string, click func()) {
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Center), s.MinHeight(22)).Children(func() {
+		mg.Text(text).Style(s.FontSize(fsMicro), s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+		linkButton(link).Style(s.NoShrink(true)).OnClick(click)
 	})
-	return clicked
 }
 
 // menuSearch is the search field at the top of a menu of the box.
-func menuSearch(c *mg.Context, key string, q *string, label string) {
-	mg.TextInput(c.Key(key), q).Placeholder(label).PlaceholderColor(pal(c).hint).Label(label).Search().AutoFocus().FontSize(fsSmall).Margin(0, 0, sp1, 0)
-}
-
-// attachButton is the box's paper clip and its menu: pictures from the
-// computer, on a phone (d) its current screen, and files of any kind where
-// the conversation takes them; disabled where the box takes none.
-func (a *app) attachButton(c *mg.Context, d *gateway.DeviceView, dr *draft, on, files bool) {
-	b := toolButton(c, "attach", icAttach, locales.ComposerAttach(), a.ask.attach, !on, 0).Expanded(a.ask.attach)
-	if b.Clicked() && on {
-		a.ask.attach = a.ask.closeMenus(a.ask.attach)
-	}
-	if !on {
-		a.ask.attach = false
-		return
-	}
-	mg.PopoverBase(c, b, &a.ask.attach, func(panel mg.Element) {
-		overButton(c, panel, b, attachMenuW)
-		full := len(dr.pics) >= operator.MaxImages
-		if menuRow(c, "pictures", icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), false, full).Clicked() && !full {
-			a.ask.attach = false
-			a.pickPictures(dr)
-		}
-		if d != nil && menuRow(c, "screen", phoneIcon(*d), locales.ComposerScreen(), d.Info.Name, dr.screen, false).Clicked() {
-			a.ask.attach = false
-			dr.screen, dr.focus = true, true
-		}
-		if files && menuRow(c, "files", icAttach, locales.ComposerFiles(), locales.ComposerFilesUpTo(operator.MaxFileBytes>>20), false, false).Clicked() {
-			a.ask.attach = false
-			a.pickFiles(dr)
-		}
-	})
+func menuSearch(q *mg.Signal[string], label string) {
+	mg.TextInput(q).Placeholder(label).Search().Label(label).AutoFocus().Style(s.FontSize(fsSmall), s.MarginBottom(sp1))
 }
 
 // menuRow is a row of a menu of the box: an icon, a name and a line under
-// it when there is one, and a check when on.
-func menuRow(c *mg.Context, key string, ic *mg.SVG, name, desc string, on, disabled bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c.Key("row-"+key)).Label(name).Padding(sp2, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Center).Justify(mg.Start).Disabled(disabled)
-	switch {
-	case disabled:
-	case b.Pressed():
-		b.Background(p.sel)
-	case b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b).Children(func() {
-		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink2).Shrink(0)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine()
+// it when there is one, and a check while on (nil for never).
+func menuRow[V mg.StringValue, D mg.BoolValue](ic *mg.SVG, name V, desc string, on func() bool, disabled D) mg.Element {
+	return mg.ButtonBase().Label(name).Disabled(disabled).Style(menuRowStyle).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconBody), s.TextColor(pal.ink2), s.NoShrink(true))
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			mg.Text(name).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink), s.SingleLine(true))
 			if desc != "" {
-				mg.Text(c, desc).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+				mg.Text(desc).Style(s.FontSize(fsMicro), s.TextColor(pal.ink3), s.SingleLine(true))
 			}
 		})
-		if on {
-			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
+		if on != nil {
+			mg.Show(on, func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconSmall), s.TextColor(pal.accent), s.NoShrink(true))
+			})
 		}
 	})
-	return b
 }
 
-// closeMenus closes the box's menus, and returns the state that toggles
-// the one that was open, for its button.
-func (st *askState) closeMenus(open bool) bool {
-	st.model, st.reason, st.mode, st.skills, st.attach, st.meter, st.sendMenu = false, false, false, false, false, false, false
-	return !open
-}
+var menuRowStyle = s.Of(s.Padding(sp2, 10), s.Radius(rSmall), s.Gap(menuGap), s.Align(s.Center), s.Justify(s.Start), fade,
+	s.Hover(s.Background(pal.bg3)), s.Focused(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)),
+	s.Disabled(s.Background(s.Transparent), s.Opacity(0.5)))
 
-// menuOpen says one of the box's menus shows.
-func (st *askState) menuOpen() bool {
-	return st.model || st.reason || st.mode || st.skills || st.attach || st.meter || st.sendMenu
+// attachButton is the box's paper clip and its menu: pictures from the
+// computer, on a phone (dev) its current screen, and files of any kind
+// where the conversation takes them (files); disabled while on says the
+// box takes none.
+func (a *app) attachButton(dev *mg.Memo[gateway.DeviceView], dr *draft, open *mg.Signal[bool], on, files func() bool) {
+	b := toolButton(icAttach, locales.ComposerAttach(), open.Get, func() bool { return !on() }).
+		OnClick(func() { open.Set(!open.Peek()) })
+	mg.PopoverBase(b, open, func(panel mg.Element) {
+		panel.Style(popPanel, s.Width(attachMenuW))
+		full := func() bool { return len(dr.pics.Get()) >= operator.MaxImages }
+		menuRow(icPicture, locales.ComposerPictures(), locales.ComposerPicturesUpTo(operator.MaxImages), nil, full).OnClick(func() {
+			open.Set(false)
+			a.pickPictures(dr)
+		})
+		if dev != nil {
+			d := dev.Peek()
+			menuRow(phoneIcon(d), locales.ComposerScreen(), d.Info.Name, dr.screen.Get, false).OnClick(func() {
+				open.Set(false)
+				dr.screen.Set(true)
+				dr.focus.Set(true)
+			})
+		}
+		mg.Show(files, func() {
+			menuRow(icAttach, locales.ComposerFiles(), locales.ComposerFilesUpTo(operator.MaxFileBytes>>20), nil, false).OnClick(func() {
+				open.Set(false)
+				a.pickFiles(dr)
+			})
+		})
+	}, overButton)
 }
 
 // pictureTypes are the files the picker offers.
 var pictureTypes = []string{"png", "jpg", "jpeg", "gif", "webp"}
 
+// pictureSeq numbers the pictures added to drafts.
+var pictureSeq atomic.Int64
+
 // pickPictures asks for pictures with the system's picker and adds them to
 // the draft; the picker and the reading are off the main thread.
 func (a *app) pickPictures(dr *draft) {
-	if a.ask.picking {
-		return
-	}
-	a.ask.picking = true
 	open := a.openDialog
 	if open == nil {
 		open = mygo.Dialog.Open
@@ -239,9 +223,8 @@ func (a *app) pickPictures(dr *draft) {
 			Filters: []mygo.FileFilter{{Name: locales.ComposerPictures(), Extensions: pictureTypes}}})
 		pics, why := readPictures(paths)
 		a.post(func() {
-			a.ask.picking = false
 			if err != nil {
-				dr.err = locales.SettingsErrChange(err.Error())
+				dr.err.Set(locales.SettingsErrChange(err.Error()))
 				return
 			}
 			if len(paths) > 0 {
@@ -258,8 +241,9 @@ func (a *app) pastePicture(dr *draft) bool {
 	if png == nil {
 		return false
 	}
+	n := len(dr.pics.Peek()) + 1
 	go func() {
-		pic, why := loadPicture(locales.ComposerPicture(len(dr.pics)+1), png)
+		pic, why := loadPicture(locales.ComposerPicture(n), png)
 		var pics []picture
 		if why == "" {
 			pics = append(pics, pic)
@@ -297,107 +281,108 @@ func readPictures(paths []string) ([]picture, string) {
 	return pics, why
 }
 
-// chipButton is a button of the box's toolbar with words: the model, and
-// on All phones the phone.
-func chipButton(c *mg.Context, key, label string, open bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c.Key(key)).Height(30).Padding(0, 6).Radius(rControl).Gap(6).AlignItems(mg.Center).Label(label).
-		MinWidth(0).Shrink(1).Expanded(open)
-	ink := p.ink2
-	if open || b.Hovered() {
-		b.Background(boxFill(p))
-		ink = p.ink
-	}
-	return fillFade(b).TextColor(ink)
+// chipButton is a button of the box's toolbar with words, filled while
+// its menu shows (open).
+func chipButton[V mg.StringValue](label V, open func() bool) mg.Element {
+	return mg.ButtonBase().Label(label).Style(chipBtn, s.When(open, toolOn))
+}
+
+var chipBtn = s.Of(s.Height(30), s.Padding(0, 6), s.Radius(rControl), s.Gap(6), s.Align(s.Center), s.MinWidth(0), s.Shrink(1),
+	s.TextColor(pal.ink2), fade, s.Hover(s.Background(boxFill), s.TextColor(pal.ink)))
+
+// boxConfig is the config the box's model, reasoning and meter show: the
+// conversation's it goes on with (conv), else a new one's.
+func (a *app) boxConfig(conv *mg.Memo[*operator.Status]) *mg.Memo[operator.Config] {
+	return mg.NewMemoFunc(func() operator.Config {
+		if c := conv.Get(); c != nil {
+			return c.Config
+		}
+		return a.askConfig()
+	}, func(x, y operator.Config) bool { return reflect.DeepEqual(x, y) })
 }
 
 // modelChip is the model Automan works with: its provider's logo and its
 // name, which opens the menu of the models to choose from, with a new
-// task's limits and today's use. In a conversation (conv) it is the
-// conversation's model, and a choice is that conversation's from its next
-// request; else it is Ask Automan's, which a choice sets. bare leaves out
-// its chevron. It returns the name's text and the width it takes whole.
-func (a *app) modelChip(c *mg.Context, conv *operator.Status, bare bool) (mg.Element, float32) {
-	p := pal(c)
-	cfg := a.pilotConfig()
-	if conv != nil {
-		cfg = conv.Config
-	}
-	name := a.modelName(cfg.Provider, cfg.Model)
-	b := chipButton(c, "model", name, a.ask.model)
-	if b.Clicked() {
-		a.ask.model, a.ask.mq = a.ask.closeMenus(a.ask.model), ""
-	}
-	var text mg.Element
-	b.Children(func() {
-		if i := a.prov.find(cfg.Provider); i >= 0 {
-			provIcon(c, a.prov.list[i], iconBody, 4, 9)
-		}
-		text = mg.Text(c, name).FontSize(fsSmall).SingleLine().MinWidth(0)
-		if !bare {
-			mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-		}
+// task's limits. In a conversation (conv) it is the conversation's model,
+// and a choice is that conversation's from its next request; else it is
+// Ask Automan's, which a choice sets.
+func (a *app) modelChip(conv *mg.Memo[*operator.Status], dr *draft, open *mg.Signal[bool]) {
+	cfg := a.boxConfig(conv)
+	name := func() string { c := cfg.Get(); return a.modelName(c.Provider, c.Model) }
+	b := chipButton(name, open.Get).OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+		mg.DynamicOn(func() string { return cfg.Get().Provider }, func(id string) {
+			if p, ok := a.prov.list.Peek().Find(id); ok {
+				provIcon(p, iconBody, 4, 9)
+			}
+		})
+		mg.Text(name).Style(s.FontSize(fsSmall), s.SingleLine(true), s.MinWidth(0)).TooltipTruncated()
+		mg.Icon(icChevD).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3), s.NoShrink(true))
 	})
-	mg.PopoverBase(c, b, &a.ask.model, func(panel mg.Element) {
-		overButton(c, panel, b, modelMenuW)
-		menuSearch(c, "models-q", &a.ask.mq, locales.ProvidersSearchModels())
-		mg.Scroll(c).MaxHeight(330).Children(func() {
-			n := 0
-			for _, g := range modelsMatching(a.pickable(), a.ask.mq) {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(sp2, 10, sp1, 10).Children(func() {
-					provIcon(c, g, iconSmall, 4, 8)
-					mg.Text(c, provName(g)).FontSize(fsMicro).FontWeight(fwSemibold).TextColor(p.ink3)
+	mg.PopoverBase(b, open, func(panel mg.Element) {
+		panel.Style(popPanel, s.Width(modelMenuW))
+		q := mg.NewSignal("")
+		groups := mg.NewMemoFunc(func() []models.Provider { return modelsMatching(a.pickable(), q.Get()) }, nil)
+		pick := func(g models.Provider, m models.Model) {
+			open.Set(false)
+			if c := conv.Peek(); c != nil {
+				a.switchModel(c.ID, dr, g, m)
+				return
+			}
+			a.pickModel(g, m)
+		}
+		menuSearch(q, locales.ProvidersSearchModels())
+		mg.ScrollView().Style(s.MaxHeight(330)).Children(func() {
+			mg.For(groups, func(g models.Provider) string { return g.ID }, func(g models.Provider) {
+				mg.Row().Style(s.Gap(6), s.Align(s.Center), s.Padding(sp2, 10, sp1, 10)).Children(func() {
+					provIcon(g, iconSmall, 4, 8)
+					mg.Text(provName(g)).Style(s.FontSize(fsMicro), s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
 				})
 				for _, m := range g.Models {
-					n++
-					if modelRow(c, g, m, g.ID == cfg.Provider && m.ID == cfg.Model).Clicked() {
-						a.ask.model = false
-						if conv != nil {
-							a.switchModel(conv.ID, g, m)
-						} else {
-							a.pickModel(g, m)
-						}
-					}
+					chosen := func() bool { c := cfg.Get(); return g.ID == c.Provider && m.ID == c.Model }
+					modelRow(g, m, chosen).OnClick(func() { pick(g, m) })
 				}
-			}
-			if n == 0 {
-				mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
-			}
+			})
+			mg.Show(func() bool { return len(groups.Get()) == 0 }, func() {
+				mg.Text(locales.ProvidersNoMatchModels()).Style(caption, s.TextColor(pal.ink3), s.Padding(sp2, 10))
+			})
 		})
-		today, used := a.usageToday()
-		if conv != nil && !used {
-			return
+		a.followUsage()
+		used := func() bool { _, ok := a.usageToday(); return ok }
+		settings := func() {
+			open.Set(false)
+			a.openAskSettings()
 		}
-		menuFoot(c, func() {
-			if conv == nil {
-				limits := []string{locales.AskSteps(cfg.MaxSteps), locales.AskMinutes(int(cfg.MaxTime / time.Minute)), limitText(cfg)}
-				if menuFootRow(c, locales.AskTaskLimit(strings.Join(limits, " · ")), locales.SettingsChange()) {
-					a.ask.model = false
-					a.openAskSettings()
-				}
-			}
-			if used && menuFootRow(c, locales.AskToday(today), locales.SettingsAskUsage()) {
-				a.ask.model = false
-				a.openAskSettings()
-			}
+		mg.Show(func() bool { return conv.Get() == nil || used() }, func() {
+			menuFoot(func() {
+				mg.Show(func() bool { return conv.Get() == nil }, func() {
+					menuFootRow(func() string {
+						c := cfg.Get()
+						return locales.AskTaskLimit(strings.Join([]string{locales.AskSteps(c.MaxSteps), locales.AskMinutes(int(c.MaxTime / time.Minute)),
+							limitText(c)}, " · "))
+					}, locales.SettingsChange(), settings)
+				})
+				mg.Show(used, func() {
+					menuFootRow(func() string { today, _ := a.usageToday(); return locales.AskToday(today) }, locales.SettingsAskUsage(), settings)
+				})
+			})
 		})
-	})
-	w, _ := c.MeasureText(0, mg.Span{Text: name, Size: fsSmall})
-	return text, w
+	}, overButton)
 }
 
 // switchModel makes a provider's model the conversation's from its next
-// request, off the main thread: the runner reads its key.
-// Ask Automan's model stays.
-func (a *app) switchModel(id string, g models.Provider, m models.Model) {
-	dr := a.draftOf(id)
-	dr.err = ""
+// request, off the main thread: the runner reads its key. Ask Automan's
+// model stays.
+func (a *app) switchModel(id string, dr *draft, g models.Provider, m models.Model) {
+	dr.err.Set("")
 	model := g.LLM(m)
 	go func() {
 		err := a.opt.Pilot.SetModel(id, model)
-		if err != nil {
-			a.post(func() { dr.err = locales.ComposerErrModel(m.Label(), a.errorText(err)) })
-		}
+		a.post(func() {
+			if err != nil {
+				dr.err.Set(locales.ComposerErrModel(m.Label(), a.errorText(err)))
+			}
+			a.pilotChanged()
+		})
 	}()
 }
 
@@ -405,78 +390,45 @@ func (a *app) switchModel(id string, g models.Provider, m models.Model) {
 // pictures and reasons, its context window and its price a million tokens
 // in and out, the cache's in its tooltip; its ID, and a fill and a check
 // at the end on the current one.
-func modelRow(c *mg.Context, g models.Provider, m models.Model, chosen bool) mg.Element {
-	p := pal(c)
+func modelRow(g models.Provider, m models.Model, chosen func() bool) mg.Element {
 	info := modelInfo(g, m)
 	r, priced := ratesOf(info)
-	b := mg.ButtonBase(c.Key("model-"+g.ID+"/"+m.ID)).Label(m.Label()).Padding(6, 10).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).
-		Justify(mg.Start).Selected(chosen)
+	b := mg.ButtonBase().Label(m.Label()).AccessSelected(chosen).Style(pickRowStyle, s.When(chosen, pickRowOn))
 	if tip := cacheTip(r); priced && tip != "" {
 		b.Tooltip(tip)
 	}
 	if d := capsText(info); d != "" {
 		b.Description(d)
 	}
-	switch {
-	case b.Pressed():
-		b.Background(p.sel)
-	case chosen || b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).MinWidth(0).Children(func() {
-				mg.Text(c, m.Label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine().MinWidth(0)
+	return b.Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+				mg.Text(m.Label()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink), s.SingleLine(true), s.MinWidth(0))
 				if m.Name != "" {
-					mg.Spacer(c)
-					mg.Text(c, m.ID).Font("monospace").FontSize(fsMicro).TextColor(p.ink3).SingleLine().TruncateMiddle().MaxWidth(150).Shrink(3).MinWidth(0)
+					mg.Spacer()
+					mg.Text(m.ID).TruncateMiddle().Style(s.Font("monospace"), s.FontSize(fsMicro), s.TextColor(pal.ink3), s.SingleLine(true),
+						s.MaxWidth(150), s.Shrink(3), s.MinWidth(0))
 				}
 			})
-			mg.Row(c).Gap(6).AlignItems(mg.Center).MinWidth(0).Children(func() {
-				modelCaps(c, info, fsMicro)
+			mg.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+				modelCaps(info, fsMicro)
 				if priced {
-					mg.Text(c, usd(r.Input)+" / "+usd(r.Output)).FontSize(fsMicro).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
+					mg.Text(usd(r.Input)+" / "+usd(r.Output)).Style(s.FontSize(fsMicro), s.TextColor(pal.ink3), s.FontFeatures("tnum"),
+						s.SingleLine(true), s.MinWidth(0))
 				}
 			})
 		})
-		if chosen {
-			mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.accent).Shrink(0)
-		}
+		mg.Show(chosen, func() {
+			mg.Icon(icCheck).Style(s.FontSize(iconSmall), s.TextColor(pal.accent), s.NoShrink(true))
+		})
 	})
-	return b
 }
 
-// modelCaps are, on the line under a model's name, whether it reads
-// pictures and reasons, and its context window; capsText says them.
-func modelCaps(c *mg.Context, info ai.Model, size float32) {
-	p := pal(c)
-	if readsPictures(info) {
-		mg.Icon(c, icPicture).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-	}
-	if info.Reasoning {
-		mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
-	}
-	if info.ContextWindow > 0 {
-		mg.Text(c, tokenCount(int64(info.ContextWindow))).FontSize(size).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
-	}
-}
-
-// capsText is what modelCaps shows, in words.
-func capsText(info ai.Model) string {
-	var parts []string
-	if readsPictures(info) {
-		parts = append(parts, locales.ProvidersModelPictures())
-	}
-	if info.Reasoning {
-		parts = append(parts, locales.ProvidersModelReasoning())
-	}
-	if info.ContextWindow > 0 {
-		parts = append(parts, locales.ProvidersModelWindow(tokenCount(int64(info.ContextWindow))))
-	}
-	return strings.Join(parts, " · ")
-}
-
-func readsPictures(m ai.Model) bool { return slices.Contains(m.Input, ai.InputImage) }
+var (
+	pickRowStyle = s.Of(s.Padding(6, 10), s.Radius(rSmall), s.Gap(sp2), s.Align(s.Center), s.Justify(s.Start), fade,
+		s.Hover(s.Background(pal.bg3)), s.Focused(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)))
+	pickRowOn = s.Background(pal.bg3)
+)
 
 // cacheTip is what a model's cache costs a million tokens, read and
 // written; empty when it costs nothing.
@@ -489,15 +441,4 @@ func cacheTip(r ai.ModelCostRates) string {
 		parts = append(parts, locales.ProvidersCacheWrite(usd(r.CacheWrite)))
 	}
 	return strings.Join(parts, " · ")
-}
-
-// tokenCount is a number of tokens, short: 1M, 1.5M, 272K, 900.
-func tokenCount(n int64) string {
-	switch {
-	case n >= 999_500:
-		return strconv.FormatFloat(math.Round(float64(n)/1e5)/10, 'f', -1, 64) + "M"
-	case n >= 1000:
-		return strconv.FormatInt((n+500)/1000, 10) + "K"
-	}
-	return strconv.FormatInt(n, 10)
 }

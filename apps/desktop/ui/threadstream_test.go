@@ -17,7 +17,7 @@ import (
 // its folded line, and folds the thinking under them until it is opened.
 func TestThreadStreaming(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	now := time.Now()
 	run := operator.Status{ID: "c-run", Device: id, Task: "Book a table", Started: now.Add(-time.Minute), Steps: 2, TaskID: "t-run", Version: 1}
 	showConv(ta, fp, run, convSteps(shotPanelWords["en"], run.Started, "", ""))
@@ -28,12 +28,12 @@ func TestThreadStreaming(t *testing.T) {
 	}}}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Opening it now")
-	if hasText(tt, "Dinely has a table at 7.") {
+	if tt.HasText("Dinely has a table at 7.") {
 		t.Errorf("the folded run shows more than the last line: %q", tt.Texts())
 	}
-	ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
+	ta.right.phone(id).open.Add(threadRef{Conv: "c-run"}.key() + "/run:0")
 	frameUntil(t, ta, tt, "Dinely has a table at 7.\nOpening it now")
-	if hasText(tt, "The list shows two places near the station.") {
+	if tt.HasText("The list shows two places near the station.") {
 		t.Error("the thinking shows before it is opened")
 	}
 	if err := tt.Click(locales.ThreadThinking()); err != nil {
@@ -44,7 +44,7 @@ func TestThreadStreaming(t *testing.T) {
 	fp.mu.Lock()
 	fp.streaming = map[string]ai.AssistantMessage{"c-run": {Content: []ai.Content{ai.ThinkingContent{Thinking: "Which one is open?"}}}}
 	fp.mu.Unlock()
-	ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = false
+	ta.right.phone(id).open.Delete(threadRef{Conv: "c-run"}.key() + "/run:0")
 	frameUntil(t, ta, tt, locales.ThreadThinkingNow())
 }
 
@@ -53,7 +53,7 @@ func TestThreadStreaming(t *testing.T) {
 // person's language, not the runner's words.
 func TestThreadCompaction(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	now := time.Now()
 	run := operator.Status{ID: "c-run", Device: id, Task: "Book a table", Started: now.Add(-time.Minute), Steps: 2, TaskID: "t-run", Version: 1,
 		Priced: true, Compacting: &runtime.Compacting{Reason: agent.CompactThreshold, Started: now}}
@@ -66,7 +66,7 @@ func TestThreadCompaction(t *testing.T) {
 	showConv(ta, fp, run, convSteps(shotPanelWords["en"], run.Started, "", ""))
 	frameUntil(t, ta, tt, locales.ThreadCompacted()+" · "+locales.ThreadCompactedFrom("182K")+" · US$0.02")
 	frameUntil(t, ta, tt, locales.ThreadCompactFailed())
-	if hasText(tt, locales.ThreadCompacting()) || hasText(tt, run.CompactFailed) {
+	if tt.HasText(locales.ThreadCompacting()) || tt.HasText(run.CompactFailed) {
 		t.Errorf("%q", tt.Texts())
 	}
 }
@@ -110,16 +110,16 @@ func TestStepThoughts(t *testing.T) {
 // A finished step's thinking folds under it until it is opened.
 func TestStepThinkingFolds(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	now := time.Now()
 	run := operator.Status{ID: "c-run", Device: id, Task: "Book a table", Started: now.Add(-time.Minute), Ended: now, End: runtime.Done,
 		Summary: "Booked.", Steps: 2, TaskID: "t-run", Version: 1, LogFirst: 1}
 	steps := convSteps(shotPanelWords["en"], run.Started, "", "")
 	run.Log = []operator.Step{{Tool: "phone_tap", At: steps[0].At.Add(time.Second), Thinking: "Settings is on the home screen."}}
 	showConv(ta, fp, run, steps)
-	ta.right.phone(id).open[threadRef{Conv: "c-run"}.key()+"/run:0"] = true
+	ta.right.phone(id).open.Add(threadRef{Conv: "c-run"}.key() + "/run:0")
 	frameUntil(t, ta, tt, steps[0].Text)
-	if hasText(tt, "Settings is on the home screen.") {
+	if tt.HasText("Settings is on the home screen.") {
 		t.Error("the thinking shows before it is opened")
 	}
 	if err := tt.Click(locales.ThreadThinking()); err != nil {

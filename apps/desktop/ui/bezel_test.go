@@ -119,7 +119,7 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			ta.app.api = oa
 			ta.app.videoErr = nil
 			t.Cleanup(func() {
-				ta.closeMirrors()
+				closeAllMirrors(ta)
 				for _, s := range oa.open {
 					s.Close()
 				}
@@ -128,7 +128,9 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			// an iPad after each read.
 			sync := func() {
 				ta.sync()
-				ta.app.devices = oa.Devices()
+				ta.gw.Update(func(v *gwView) {
+					v.Devices = oa.Devices()
+				})
 			}
 			sync()
 			if err := ta.api.StopAll(); err != nil {
@@ -154,14 +156,18 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			playing := func(tt *mg.Tester) func() bool {
 				return func() bool {
 					tt.Frame()
-					m := ta.mirrors[tc.id]
-					return m != nil && m.state == "playing" && m.picW == upW && m.picH == upH
+					m := ta.phone.mirrors[tc.id]
+					if m == nil {
+						return false
+					}
+					sh := m.shape.Peek()
+					return m.state.Peek() == mirrorPlaying && sh.w == upW && sh.h == upH
 				}
 			}
 
 			// The phone's page.
 			ta.selectPhone(tc.id)
-			tt := mg.NewTester(ta.view, 1440, 900)
+			tt := newTester(t, ta.view, 1440, 900)
 			ta.waitFor(t, "the picture on the phone's page", playing(tt))
 			sync()
 			tt.Frame()
@@ -176,7 +182,7 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			if (r.W > r.H) != tc.wide {
 				t.Errorf("phone's page: the screen is %.0fx%.0f", r.W, r.H)
 			}
-			if tc.ipad && !hasText(tt, "iPad · Wi-Fi") {
+			if tc.ipad && !tt.HasText("iPad · Wi-Fi") {
 				t.Errorf("the phone's page does not say iPad: %q", tt.Texts())
 			}
 			shoot("phone", tt)
@@ -184,7 +190,7 @@ func TestBezelFollowsOrientation(t *testing.T) {
 			// All phones: the tile's phone, found as the dark box in the
 			// tile's slot.
 			ta.selectPhone(allPhones)
-			tg := mg.NewTester(ta.view, 1440, 900)
+			tg := newTester(t, ta.view, 1440, 900)
 			ta.waitFor(t, "the picture in All phones", playing(tg))
 			sync()
 			tg.Frame()

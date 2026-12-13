@@ -5,6 +5,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -34,58 +35,60 @@ func TestWallScreenshots(t *testing.T) {
 			ta.app.opt.Pilot = fp
 			saveTestKey(t, ta, providers.Anthropic)
 			useModel(ta, providers.Anthropic, providers.DefaultModel)
-			ta.waitFor(t, "the phones", func() bool { return len(ta.devices) == 12 })
+			ta.waitFor(t, "the phones", func() bool { return len(ta.devices.Peek()) == 12 })
 			ta.selectPhone(allPhones)
 			tt := shotTester(t, ta, lang, dark, 1440, 900)
-			tt.Frame()
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("fleet"))
 
-			ta.needs = []gateway.NeedView{
-				{ID: "w1", Kind: gateway.NeedApproval, DeviceID: "pixel-9", DeviceName: "Pixel 9", Agent: "Claude Code", Title: "Pay $8.50?", Rule: "Payments"},
-				{ID: "w2", Kind: gateway.NeedHandoff, DeviceID: "iphone-17", DeviceName: "iPhone 17", Agent: "Claude Code", Title: "Sign in, please"},
-			}
-			ta.grid.size = sizeMedium
-			tt.Frame()
-			tt.Frame()
+			ta.gw.Update(func(v *gwView) {
+				v.Needs = []gateway.NeedView{
+					{ID: "w1", Kind: gateway.NeedApproval, DeviceID: "pixel-9", DeviceName: "Pixel 9", Agent: "Claude Code", Title: "Pay $8.50?", Rule: "Payments"},
+					{ID: "w2", Kind: gateway.NeedHandoff, DeviceID: "iphone-17", DeviceName: "iPhone 17", Agent: "Claude Code", Title: "Sign in, please"},
+				}
+			})
+			ta.phone.wall.size.Set(sizeMedium)
+			settle(tt)
 			shot(tt, name("needs"))
-			ta.needs, ta.grid.size = nil, sizeLarge
+			ta.gw.Update(func(v *gwView) { v.Needs = nil })
+			ta.phone.wall.size.Set(sizeLarge)
 
-			ta.grid.sel = []string{"pixel-8a", "iphone-16e", "east-05", "east-06"}
-			tt.Frame()
-			tt.Frame()
+			ta.phone.wall.sel.Set([]string{"pixel-8a", "iphone-16e", "east-05", "east-06"})
+			settle(tt)
 			shot(tt, name("selected"))
 
 			ta.openJoin()
-			tt.Frame()
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("join"))
-			ta.grid.join.open = false
+			ta.phone.wall.joinOpen.Set(false)
 
 			w := shotWords[langShort(lang)]
 			ta.showGroup("g-east")
-			ta.grid.size = sizeSmall
-			tt.Frame()
-			tt.Frame()
+			ta.phone.wall.size.Set(sizeSmall)
+			settle(tt)
 			shot(tt, name("group-small"))
-			ta.grid.size = sizeMedium
-			tt.Frame()
-			tt.Frame()
+			ta.phone.wall.size.Set(sizeMedium)
+			settle(tt)
 			shot(tt, name("group-medium"))
 
-			ta.resetSend()
-			ta.compose.text = w.task
-			ta.compose.paste.text = w.paste
-			ta.readPaste()
+			ta.compose.reset()
+			ta.compose.text.Set(w.task)
+			tbl, err := dataset.ParseText("", []byte(w.paste))
+			if err != nil {
+				t.Fatal(err)
+			}
+			ta.useTable(tbl, "")
 			ta.openSend()
-			tt.Frame()
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("page"))
 
+			fp.mu.Lock()
 			fp.jobList = []operator.Job{demoJob("pixel-8a")}
+			fp.mu.Unlock()
+			ta.compose.page.Set(false)
 			ta.selectPhone("pixel-8a")
 			refreshJobs(ta, tt)
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("runcard"))
 		}
 	}
@@ -109,8 +112,7 @@ func TestScheduleTemplateScreenshots(t *testing.T) {
 				t.Fatal(err)
 			}
 			ta.newTemplateSchedule(tp)
-			tt.Frame()
-			tt.Frame()
+			settle(tt)
 			shot(tt, "sched-template-"+theme+"-"+langShort(lang)+".png")
 		}
 	}

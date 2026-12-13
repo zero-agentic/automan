@@ -2,10 +2,12 @@ package ui
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -27,30 +29,16 @@ type wifiSwitcher interface {
 	SetPhoneWiFi(ctx context.Context, deviceID string, on bool) (driver.WiFiState, error)
 }
 
-// phoneWiFiState is the client's part of it, by phone.
-type phoneWiFiState struct {
-	got     map[string]driver.WiFiState
-	at      map[string]time.Time
-	loading map[string]bool
-	busy    map[string]bool
-	err     map[string]string
-
-	// The dialog that turns it on.
-	ask     string
-	askName string
-	askOpen bool
+// phoneWiFi is a phone's Wi-Fi switch: what the gateway last said of it,
+// whether a change is on its way, and why the last one failed.
+type phoneWiFi struct {
+	got  driver.WiFiState
+	have bool
+	busy bool
+	err  string
 }
 
-func (s *phoneWiFiState) init() {
-	if s.got != nil {
-		return
-	}
-	s.got, s.at, s.loading = map[string]driver.WiFiState{}, map[string]time.Time{}, map[string]bool{}
-	s.busy, s.err = map[string]bool{}, map[string]string{}
-}
-
-// wifiEvery is how often a page that shows a phone's Wi-Fi switch reads it
-// again.
+// wifiEvery is how often what shows a phone's Wi-Fi switch reads it again.
 const wifiEvery = 10 * time.Second
 
 // noWirelessDebugging reports whether an Android phone has no Wireless
@@ -67,35 +55,40 @@ func noWirelessDebugging(d gateway.DeviceView) bool {
 	return err == nil && n < 11
 }
 
-// phoneWiFiOf returns what the gateway last said about a phone's Wi-Fi switch,
-// and reads it again off the main thread when it is old.
-func (a *app) phoneWiFiOf(c *mg.Context, d gateway.DeviceView) (driver.WiFiState, bool) {
+// updateWiFi changes what the client keeps of a phone's Wi-Fi switch.
+func (a *app) updateWiFi(id string, fn func(w *phoneWiFi)) {
+	all := maps.Clone(a.link.wifi.Peek())
+	w := all[id]
+	fn(&w)
+	all[id] = w
+	a.link.wifi.Set(all)
+}
+
+// phoneWiFiOf follows a phone's Wi-Fi switch, which it reads off the main
+// thread every wifiEvery while the component making it shows.
+func (a *app) phoneWiFiOf(id string) *mg.Memo[phoneWiFi] {
+	w := mg.NewMemo(func() phoneWiFi { return a.link.wifi.Get()[id] })
 	ws, ok := a.api.(wifiSwitcher)
-	s := &a.phoneWiFi
-	if !ok || d.Info.Platform != driver.Android || d.Info.Virtual {
-		return driver.WiFiState{}, false // an emulator has no Wi-Fi of its own
+	d := a.device(id)
+	if !ok || d == nil || d.Info.Platform != driver.Android || d.Info.Virtual {
+		return w // an emulator has no Wi-Fi of its own
 	}
-	s.init()
-	id := d.Info.ID
-	if !s.loading[id] && !s.busy[id] && time.Since(s.at[id]) >= wifiEvery {
-		s.loading[id] = true
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
-			defer cancel()
-			st, err := ws.PhoneWiFi(ctx, id)
-			a.post(func() {
-				s.loading[id], s.at[id] = false, time.Now()
-				if err == nil {
-					s.got[id] = st
-				} else {
-					delete(s.got, id)
-				}
-			})
-		}()
+	type read struct {
+		st  driver.WiFiState
+		err error
 	}
-	c.After(wifiEvery)
-	st, have := s.got[id]
-	return st, have
+	poll(a, wifiEvery, func(ctx context.Context) read {
+		ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+		defer cancel()
+		st, err := ws.PhoneWiFi(ctx, id)
+		return read{st, err}
+	}, func(r read) {
+		if a.link.wifi.Peek()[id].busy {
+			return
+		}
+		a.updateWiFi(id, func(w *phoneWiFi) { w.got, w.have = r.st, r.err == nil })
+	})
+	return w
 }
 
 // phoneWiFiOffered reports whether a phone shows the Wi-Fi switch: one without
@@ -104,171 +97,168 @@ func phoneWiFiOffered(d gateway.DeviceView, st driver.WiFiState) bool {
 	return st.On || (noWirelessDebugging(d) && d.Info.Connection == "usb")
 }
 
-// phoneWiFiMenu is the switch in the ⋯ menu under the mirror; close closes the
-// menu.
-func (a *app) phoneWiFiMenu(c *mg.Context, d gateway.DeviceView, close func()) {
-	st, have := a.phoneWiFiOf(c, d)
-	if !have || !phoneWiFiOffered(d, st) || a.phoneWiFi.busy[d.Info.ID] {
-		return
-	}
-	switch {
-	case st.Stopped && d.Info.Connection == "usb":
-		if menuItem(c, icWifi, locales.WiFiUseAgain(), mg.Color{}).Clicked() {
-			close()
-			a.setPhoneWiFi(d, true)
+// phoneWiFiMenu is the switch in the ⋯ menu under the mirror; close closes
+// the menu.
+func (a *app) phoneWiFiMenu(id string, close func()) {
+	w := a.phoneWiFiOf(id)
+	ph := a.phoneOf(id)
+	mg.DynamicOn(func() int {
+		x, d := w.Get(), ph.Get()
+		switch {
+		case !x.have || !phoneWiFiOffered(d, x.got) || x.busy:
+			return 0
+		case x.got.Stopped && d.Info.Connection == "usb":
+			return 1
+		case x.got.On:
+			return 2
+		case x.got.Missing == "":
+			return 3
 		}
-	case st.On:
-		if menuItem(c, icWifiOff, locales.WiFiStop(), mg.Color{}).Clicked() {
-			close()
-			a.setPhoneWiFi(d, false)
-		}
-	case st.Missing == "":
-		if menuItem(c, icWifi, locales.WiFiUse(), mg.Color{}).Clicked() {
-			close()
-			a.askPhoneWiFi(d)
-		}
-	}
-}
-
-// askPhoneWiFi opens the dialog that moves a phone to Wi-Fi.
-func (a *app) askPhoneWiFi(d gateway.DeviceView) {
-	s := &a.phoneWiFi
-	s.init()
-	s.ask, s.askName, s.askOpen = d.Info.ID, d.Info.Name, true
-}
-
-// phoneWiFiRow is a phone's Wi-Fi switch in Settings › Phones.
-func (a *app) phoneWiFiRow(c *mg.Context, d gateway.DeviceView) {
-	st, have := a.phoneWiFiOf(c, d)
-	if !have || !(st.On || noWirelessDebugging(d)) {
-		return
-	}
-	p := pal(c)
-	s := &a.phoneWiFi
-	id, name := d.Info.ID, d.Info.Name
-	usb := d.Info.Connection == "usb" && d.Status != gateway.DeviceOffline
-	var desc string
-	var action func()
-	switch {
-	case s.busy[id]:
-		desc = locales.WiFiBusy()
-	case st.Stopped:
-		desc = locales.WiFiStoppedDesc(name)
-		if usb {
-			action = func() {
-				if button(c, locales.WiFiUseAgain(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-					a.setPhoneWiFi(d, true)
-				}
-			}
-		}
-	case st.On:
-		desc = locales.WiFiOnDesc(name, st.Addr)
-		if st.Away {
-			desc += " " + locales.WiFiAlsoAway()
-		}
-		action = func() {
-			if button(c, locales.WiFiStop(), btnOpt{small: true}).Clicked() {
-				a.setPhoneWiFi(d, false)
-			}
-		}
-	case st.Missing == driver.WiFiNoWiFi:
-		desc = locales.WiFiNoWiFi(name)
-	case st.Missing == driver.WiFiNeedsCable || !usb:
-		desc = locales.WiFiNeedsCable(name)
-	default:
-		desc = locales.WiFiOffDesc(name)
-		action = func() {
-			if button(c, locales.WiFiUse(), btnOpt{small: true}).Clicked() {
-				a.askPhoneWiFi(d)
-			}
-		}
-	}
-	groupRow(c, mg.Column(c).Gap(sp1).Justify(mg.Center), false).Children(func() {
-		mg.Row(c).Gap(sp4).AlignItems(mg.Center).Children(func() {
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, locales.WiFiTitle()).FontWeight(fwMedium)
-				mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+		return 0
+	}, func(k int) {
+		d := ph.Peek()
+		switch k {
+		case 1:
+			menuItem(icWifi, locales.WiFiUseAgain(), s.Color{}).OnClick(func() {
+				close()
+				a.setPhoneWiFi(id, d.Info.Name, true)
 			})
-			if s.busy[id] {
-				spinner(c)
-			} else if action != nil {
-				action()
-			}
-		})
-		if msg := s.err[id]; msg != "" {
-			mg.Text(c, msg).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
+		case 2:
+			menuItem(icWifiOff, locales.WiFiStop(), s.Color{}).OnClick(func() {
+				close()
+				a.setPhoneWiFi(id, d.Info.Name, false)
+			})
+		case 3:
+			menuItem(icWifi, locales.WiFiUse(), s.Color{}).OnClick(func() {
+				close()
+				a.link.wifiAsk.ask(id, d.Info.Name)
+			})
 		}
 	})
 }
 
+// phoneWiFiRow is a phone's Wi-Fi switch in Settings › Phones.
+func (a *app) phoneWiFiRow(id string) {
+	w := a.phoneWiFiOf(id)
+	ph := a.phoneOf(id)
+	mg.Show(func() bool { x := w.Get(); return x.have && (x.got.On || noWirelessDebugging(ph.Get())) }, func() {
+		groupRow(mg.Column().Style(s.Gap(sp1), s.Justify(s.Center)), false).Children(func() {
+			mg.Dynamic(func() {
+				x, d := w.Get(), ph.Get()
+				name := d.Info.Name
+				usb := d.Info.Connection == "usb" && d.Status != gateway.DeviceOffline
+				var desc string
+				var action func()
+				switch st := x.got; {
+				case x.busy:
+					desc = locales.WiFiBusy()
+				case st.Stopped:
+					desc = locales.WiFiStoppedDesc(name)
+					if usb {
+						action = func() {
+							button(locales.WiFiUseAgain(), btnOpt{small: true, kind: btnPrimary}).OnClick(func() { a.setPhoneWiFi(id, name, true) })
+						}
+					}
+				case st.On:
+					desc = locales.WiFiOnDesc(name, st.Addr)
+					if st.Away {
+						desc += " " + locales.WiFiAlsoAway()
+					}
+					action = func() {
+						button(locales.WiFiStop(), btnOpt{small: true}).OnClick(func() { a.setPhoneWiFi(id, name, false) })
+					}
+				case st.Missing == driver.WiFiNoWiFi:
+					desc = locales.WiFiNoWiFi(name)
+				case st.Missing == driver.WiFiNeedsCable || !usb:
+					desc = locales.WiFiNeedsCable(name)
+				default:
+					desc = locales.WiFiOffDesc(name)
+					action = func() {
+						button(locales.WiFiUse(), btnOpt{small: true}).OnClick(func() { a.link.wifiAsk.ask(id, name) })
+					}
+				}
+				settingLine(locales.WiFiTitle(), desc, "", func() {
+					if x.busy {
+						spinner()
+					} else if action != nil {
+						action()
+					}
+				})
+				if x.err != "" {
+					mg.Text(x.err).Style(s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				}
+			})
+		})
+	})
+}
+
+// settingLine is a phone's setting in Settings › Phones: its title, what
+// it is now, a note under that, and what control makes at the end.
+func settingLine(title, desc, note string, control func()) {
+	mg.Row().Style(s.Gap(sp4), s.Align(s.Center)).Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwMedium))
+			mg.Text(desc).Style(secondary, s.LineHeight(1.4))
+			if note != "" {
+				mg.Text(note).Style(s.FontSize(fsCaption), s.LineHeight(1.4), s.TextColor(pal.ink3))
+			}
+		})
+		control()
+	})
+}
+
 // setPhoneWiFi moves a phone to Wi-Fi, or stops that.
-func (a *app) setPhoneWiFi(d gateway.DeviceView, on bool) {
+func (a *app) setPhoneWiFi(id, name string, on bool) {
 	ws, ok := a.api.(wifiSwitcher)
-	s := &a.phoneWiFi
-	id, name := d.Info.ID, d.Info.Name
-	if !ok || s.busy[id] {
+	if !ok || a.link.wifi.Peek()[id].busy {
 		return
 	}
-	s.init()
-	s.busy[id], s.err[id] = true, ""
+	a.updateWiFi(id, func(w *phoneWiFi) { w.busy, w.err = true, "" })
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		st, err := ws.SetPhoneWiFi(ctx, id, on)
 		a.post(func() {
-			s.busy[id] = false
-			s.at[id] = time.Time{}
 			if err != nil {
-				s.err[id] = locales.WiFiFailed(name, err.Error())
-				a.toasts = append(a.toasts, s.err[id])
+				msg := locales.WiFiFailed(name, err.Error())
+				a.updateWiFi(id, func(w *phoneWiFi) { w.busy, w.err = false, msg })
+				a.toast(msg)
 				return
 			}
-			s.got[id] = st
-			if a.tn.awayAt != nil {
-				a.tn.awayAt[id] = time.Time{} // Use away from home may have changed with it
-			}
+			a.updateWiFi(id, func(w *phoneWiFi) { w.busy, w.got, w.have = false, st, true })
+			bump(a.link.awayKick) // Use away from home may have changed with it
 			if on {
-				a.toasts = append(a.toasts, locales.WiFiOnToast(name, st.Addr))
+				a.toast(locales.WiFiOnToast(name, st.Addr))
 			} else {
-				a.toasts = append(a.toasts, locales.WiFiOffToast(name))
+				a.toast(locales.WiFiOffToast(name))
 			}
 		})
 	}()
 }
 
 // phoneWiFiDialog asks before a phone's adb listens on the network.
-func (a *app) phoneWiFiDialog(c *mg.Context) {
-	s := &a.phoneWiFi
-	if !s.askOpen {
-		return
-	}
-	d := a.device(s.ask)
-	if d == nil {
-		s.askOpen = false
-		return
-	}
-	p := pal(c)
-	addr := s.got[s.ask].Addr
-	title := locales.WiFiDialogTitle(s.askName)
-	sheet(c.Key("wifi-dialog"), &s.askOpen, func() {
-		mg.Column(c).Width(480).Gap(14).Label(title).Children(func() {
-			mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Text(c, locales.WiFiDialogWhat(nonEmpty(addr, "Wi-Fi"))).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Column(c).Gap(6).Padding(10, 12).Radius(8).Background(p.amberTint).Border(1, p.amberLine).Children(func() {
-				mg.Row(c).Gap(8).AlignItems(mg.Start).Children(func() {
-					mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot).Shrink(0)
-					mg.Text(c, locales.WiFiDialogRisk()).FontSize(fsSmall).Grow(1).MinWidth(0)
-				})
+func (a *app) phoneWiFiDialog() {
+	q := a.link.wifiAsk
+	sheet(q.open, func() {
+		id, name := q.id, q.name
+		addr := a.link.wifi.Peek()[id].got.Addr
+		title := locales.WiFiDialogTitle(name)
+		mg.Column().Style(s.Width(480), s.Gap(14)).Label(title).Children(func() {
+			mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+			mg.Text(locales.WiFiDialogWhat(nonEmpty(addr, "Wi-Fi"))).Style(secondary)
+			mg.Row().Style(problemBox, s.Gap(8), s.Align(s.Start), s.Radius(8)).Children(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot), s.NoShrink(true))
+				mg.Text(locales.WiFiDialogRisk()).Style(s.FontSize(fsSmall), s.Grow(1), s.MinWidth(0))
 			})
-			mg.Text(c, locales.WiFiDialogUntil()).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Row(c).Gap(8).Justify(mg.End).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.WiFiDialogCancel(), btnOpt{}).Clicked() {
-					s.askOpen = false
-				}
-				if button(c, locales.WiFiDialogConfirm(), btnOpt{kind: btnPrimary}).Clicked() {
-					s.askOpen = false
-					a.setPhoneWiFi(*d, true)
-				}
+			mg.Text(locales.WiFiDialogUntil()).Style(secondary)
+			mg.Row().Style(s.Gap(8), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+				button(locales.WiFiDialogCancel(), btnOpt{}).OnClick(func() { q.open.Set(false) })
+				button(locales.WiFiDialogConfirm(), btnOpt{kind: btnPrimary}).OnClick(func() {
+					q.open.Set(false)
+					if a.device(id) != nil {
+						a.setPhoneWiFi(id, name, true)
+					}
+				})
 			})
 		})
 	})
@@ -302,17 +292,19 @@ func networkOfflineText(d gateway.DeviceView) string {
 
 // addAndroidWiFi is the end of Add phone › Android for a phone without
 // Wireless debugging on a cable: how to use it without the cable.
-func (a *app) addAndroidWiFi(c *mg.Context, d gateway.DeviceView) {
-	st, have := a.phoneWiFiOf(c, d)
-	if !have || st.On || st.Missing != "" || !noWirelessDebugging(d) || d.Info.Connection != "usb" {
-		return
-	}
-	mg.Column(c).Gap(8).Children(func() {
-		guideNote(c, locales.AddAndroidNoWirelessDebugging())
-		mg.Row(c).Children(func() {
-			if button(c, locales.WiFiUse(), btnOpt{small: true}).Disabled(a.phoneWiFi.busy[d.Info.ID]).Clicked() {
-				a.askPhoneWiFi(d)
-			}
+func (a *app) addAndroidWiFi(id string) {
+	w := a.phoneWiFiOf(id)
+	ph := a.phoneOf(id)
+	mg.Show(func() bool {
+		x, d := w.Get(), ph.Get()
+		return x.have && !x.got.On && x.got.Missing == "" && noWirelessDebugging(d) && d.Info.Connection == "usb"
+	}, func() {
+		mg.Column().Style(s.Gap(8)).Children(func() {
+			guideNote(locales.AddAndroidNoWirelessDebugging())
+			mg.Row().Children(func() {
+				button(locales.WiFiUse(), btnOpt{small: true}).Disabled(func() bool { return w.Get().busy }).
+					OnClick(func() { a.link.wifiAsk.ask(id, ph.Peek().Info.Name) })
+			})
 		})
 	})
 }

@@ -2,9 +2,6 @@ package ui
 
 import (
 	"context"
-	"image/png"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"testing"
@@ -95,115 +92,91 @@ func (f *fakeApprovals) requestFrom(browser string) {
 	f.reqs = append(f.reqs, webapproval.Request{ID: "req1", Login: "alex@example.com", Browser: browser, Code: "482913", Created: time.Now()})
 }
 
-func webApprovalsApp(t *testing.T) (*testApp, *fakeApprovals) {
+func webApprovalsApp(t *testing.T, on bool) (*testApp, *fakeApprovals, *mg.Tester) {
 	t.Helper()
 	ta := newTestApp(t, fakeapi.OnePhone)
 	fa := &fakeApprovals{}
 	ta.opt.WebMirror = fakeMirror{}
 	ta.opt.WebApprovals = fa
-	ta.settings.WebMirror = true
+	ta.settings.Update(func(s *Settings) { s.WebMirror, s.WebApprovals = true, on })
 	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secPhones
-	return ta, fa
+	ta.openSettings(secPhones)
+	tt := newTester(t, ta.view, 1280, 2600)
+	return ta, fa, tt
 }
 
 // Settings adds a phone only on the person's Allow, after showing the
 // code the phone shows; the link's token goes only to the clipboard.
 func TestWebApprovalsSettings(t *testing.T) {
-	ta, fa := webApprovalsApp(t)
-	tt := mg.NewTester(ta.view, 1280, 2600)
-	ta.waitFor(t, "the switch", func() bool { tt.Frame(); return hasText(tt, "Answer approvals in the browser") })
-	if hasText(tt, "Add a phone") {
+	ta, fa, tt := webApprovalsApp(t, false)
+	ta.waitFor(t, "the switch", func() bool { tt.Frame(); return tt.HasText("Answer approvals in the browser") })
+	if tt.HasText("Make a link") {
 		t.Fatal("Add a phone shows while the switch is off")
 	}
-	ta.settings.WebApprovals = true
-	ta.waitFor(t, "Add a phone", func() bool { tt.Frame(); return hasText(tt, "Make a link") })
-	if err := tt.Click("Make a link"); err != nil {
-		t.Fatal(err)
+	press(t, tt, "Answer approvals in the browser")
+	ta.waitFor(t, "Add a phone", func() bool { tt.Advance(tailnetEveryRemote); return tt.HasText("Make a link") })
+	press(t, tt, "Make a link")
+	settle(tt)
+	if !tt.HasText("Link for your phone") {
+		t.Fatalf("no link: %q", tt.Texts())
 	}
-	ta.waitFor(t, "the link", func() bool { tt.Frame(); return hasText(tt, "Link for your phone") })
-	if hasText(tt, "PAIRTOKEN") {
+	if tt.HasText("PAIRTOKEN") {
 		t.Fatal("the link's token is on screen")
 	}
-	if err := tt.Click("Copy the link for your phone"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Copy the link for your phone")
 	if got := tt.Clipboard(); got != "https://macbook.tail1234.ts.net:8443/approvals#pair=PAIRTOKEN" {
 		t.Fatalf("copied %q", got)
 	}
 
 	fa.request()
-	ta.waitFor(t, "the request", func() bool { tt.Frame(); return hasText(tt, "A browser asks to answer approvals") })
-	if !hasText(tt, "iPhone · Safari · alex@example.com. Allow it only if your phone shows this code:") || !hasText(tt, "482 913") ||
-		hasText(tt, "Link for your phone") {
+	ta.waitFor(t, "the request", func() bool { tt.Advance(webApprovalsEvery); return tt.HasText("A browser asks to answer approvals") })
+	if !tt.HasText("iPhone · Safari · alex@example.com. Allow it only if your phone shows this code:") || !tt.HasText("482 913") ||
+		tt.HasText("Link for your phone") {
 		t.Fatalf("request: %q", tt.Texts())
 	}
 	// No Allow until the person says which phone the browser is on.
-	if slices.Contains(tt.Texts(), "Allow") || !hasText(tt, "Which phone is this browser on?") {
+	if slices.Contains(tt.Texts(), "Allow") || !tt.HasText("Which phone is this browser on?") {
 		t.Fatalf("Allow before the phone is chosen: %q", tt.Texts())
 	}
-	if err := tt.Click("Choose…"); err != nil {
-		t.Fatal(err)
+	press(t, tt, "Choose…")
+	press(t, tt, "Pixel 9")
+	settle(tt)
+	if !slices.Contains(tt.Texts(), "Allow") {
+		t.Fatalf("no Allow once the phone is chosen: %q", tt.Texts())
 	}
-	tt.Frame()
-	// The menu lists Choose…, the phones and Another device: the first
-	// phone.
-	tt.Key(0, mg.KeyDown)
-	tt.Key(0, mg.KeyEnter)
-	ta.waitFor(t, "Allow", func() bool { tt.Frame(); return slices.Contains(tt.Texts(), "Allow") })
 	if len(fa.allowed) != 0 {
 		t.Fatal("allowed by itself")
 	}
-	// Kept by the phone's id, not its label in the menu.
-	if got := ta.webMirror.approvalPick["req1"]; got != ta.devices[0].Info.ID {
-		t.Fatalf("kept %q", got)
-	}
-	if hasText(tt, "This browser says it runs on") {
+	if tt.HasText("This browser says it runs on") {
 		t.Fatal("a warning for a phone connected to Automan")
 	}
-	if err := tt.Click("Allow"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Allow")
 	ta.waitFor(t, "the phone", func() bool {
-		tt.Frame()
-		return hasText(tt, "iPhone · Safari · alex@example.com · on Pixel 9") && !hasText(tt, "A browser asks to answer approvals")
+		tt.Advance(webApprovalsEvery)
+		return tt.HasText("iPhone · Safari · alex@example.com · on Pixel 9") && !tt.HasText("A browser asks to answer approvals")
 	})
-	if len(fa.allowed) != 1 || fa.allowed[0] != "req1" || fa.devices[0] != ta.devices[0].Info.ID || ta.devices[0].Info.Name != "Pixel 9" {
+	// Kept by the phone's id, not its label in the menu.
+	if id := ta.devices.Peek()[0].Info.ID; len(fa.allowed) != 1 || fa.allowed[0] != "req1" || fa.devices[0] != id {
 		t.Fatalf("allowed %v on %v", fa.allowed, fa.devices)
 	}
-	if err := tt.Click("Remove"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "no phone", func() bool { tt.Frame(); return hasText(tt, "None yet.") })
+	press(t, tt, "Remove")
+	ta.waitFor(t, "no phone", func() bool { tt.Frame(); return tt.HasText("None yet.") })
 }
 
 // A browser that says it runs on an Android phone, said to be on another
 // device while an Android phone is connected: Settings warns that it may
 // be that phone, whose agent could then answer.
 func TestWebApprovalsOtherDevice(t *testing.T) {
-	ta, fa := webApprovalsApp(t)
-	ta.settings.WebApprovals = true
+	ta, fa, tt := webApprovalsApp(t, true)
 	fa.requestFrom("Android · Chrome")
-	tt := mg.NewTester(ta.view, 1280, 2600)
-	ta.waitFor(t, "the request", func() bool { tt.Frame(); return hasText(tt, "Which phone is this browser on?") })
-	if err := tt.Click("Choose…"); err != nil {
-		t.Fatal(err)
+	ta.waitFor(t, "the request", func() bool { tt.Advance(webApprovalsEvery); return tt.HasText("Which phone is this browser on?") })
+	press(t, tt, "Choose…")
+	press(t, tt, "Another device")
+	settle(tt)
+	if !tt.HasText("This browser says it runs on an Android phone, and an Android phone is connected to Automan.") {
+		t.Fatalf("no warning: %q", tt.Texts())
 	}
-	tt.Frame()
-	// Choose…, Pixel 9, Another device.
-	tt.Key(0, mg.KeyDown)
-	tt.Key(0, mg.KeyDown)
-	tt.Key(0, mg.KeyEnter)
-	ta.waitFor(t, "the warning", func() bool {
-		tt.Frame()
-		return hasText(tt, "This browser says it runs on an Android phone, and an Android phone is connected to Automan.")
-	})
-	if got := ta.webMirror.approvalPick["req1"]; got != webApprovalsOther {
-		t.Fatalf("kept %q", got)
-	}
-	if err := tt.Click("Allow"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Allow")
 	ta.waitFor(t, "the phone", func() bool { tt.Frame(); return len(fa.Phones()) == 1 })
 	if fa.devices[0] != "" {
 		t.Fatalf("allowed on %q", fa.devices[0])
@@ -214,31 +187,16 @@ func TestWebApprovalsOtherDevice(t *testing.T) {
 // request to answer approvals, in each language and theme, to the folder
 // AUTOMAN_SCREENSHOTS names.
 func TestWebApprovalsScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
-			ta, fa := webApprovalsApp(t)
-			ta.settings.WebApprovals = true
+			ta, fa, _ := webApprovalsApp(t, true)
 			fa.request()
-			tt := mg.NewTester(ta.view, 1280, 2000)
-			inLanguage(t, lang, tt)
-			tt.SetScale(2)
-			tt.SetDark(dark)
-			ta.waitFor(t, "the request", func() bool { tt.Frame(); return len(tt.Texts()) > 0 && ta.webMirror.tn.URL != "" })
-			tt.Frame()
-			tt.Frame()
+			tt := shotTester(t, ta, lang, dark, 1280, 2000)
+			ta.waitFor(t, "the request", func() bool { tt.Advance(webApprovalsEvery); return tt.HasText("482 913") })
+			settle(tt)
 			theme := map[bool]string{false: "light", true: "dark"}[dark]
-			f, err := os.Create(filepath.Join(dir, "web-approvals-settings-"+theme+"-"+langShort(lang)+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			shot(tt, "web-approvals-settings-"+theme+"-"+langShort(lang)+".png")
 		}
 	}
 }

@@ -2,136 +2,259 @@ package ui
 
 import (
 	"context"
-	"os"
+	"maps"
 	"path/filepath"
-	"runtime"
-	"strings"
+	"reflect"
+	"slices"
+	"sort"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/agents"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
-// agentProgram is the program that agents on this computer run to reach
-// this Automan: its own executable, by its full path. Agents started from
-// the Dock or the Start menu find it without the terminal's PATH, where the
-// Linux packages' automanctl is.
-func agentProgram() string {
-	exe, err := os.Executable()
-	if err != nil {
-		return "automanctl"
+// agentList is the gateway's agents as last read (agentLister).
+type agentList struct {
+	List   []gateway.AgentView
+	Loaded bool
+	Err    error
+}
+
+func (l agentList) equal(o agentList) bool { return reflect.DeepEqual(l, o) }
+
+// setupList is the agents on this computer as Options.AgentSetup last
+// found them.
+type setupList struct {
+	List   []agents.Status
+	Loaded bool
+}
+
+func (l setupList) equal(o setupList) bool { return reflect.DeepEqual(l, o) }
+
+// agentChange is how the person's last change of an agent's settings
+// went: under way, failed, or done with what it did.
+type agentChange struct {
+	busy    bool
+	err     string
+	done    bool
+	res     agents.Result
+	removed bool
+}
+
+// agentsShared is what Settings › Agents keeps that other screens read
+// too: the gateway's agents (Ask Automan's mode menu, feedback), the
+// agents on this computer and their changes (the sidebar's card, the
+// thread's hint while none is connected), and the agent token made here.
+type agentsShared struct {
+	a *app
+
+	gw    *mg.Signal[agentList]
+	gwSeq int
+
+	setup    *mg.Signal[setupList]
+	setupSeq int
+	finding  bool
+	// changes are the person's changes of agents' settings, by agent.
+	changes *mg.Signal[map[string]agentChange]
+	// later is the card's Not now, until Automan starts again.
+	later *mg.Signal[bool]
+
+	// token is the agent token the person made here last; "" while it is
+	// still Options.AgentToken. renewing: a new one is being made.
+	token    *mg.Signal[string]
+	renewing *mg.Signal[bool]
+
+	// cards keeps what the person chose on an open first-connection card
+	// (by need id), and left holds an unanswered card that timed out for
+	// cardKept so the agent's next request keeps the person's choice.
+	cards    map[string]agentCardChoice
+	answered map[string]bool
+	left     map[string]leftAgentCard
+}
+
+// cardKept is how long what the person chose on an unanswered
+// first-connection card waits for the agent's next one.
+const cardKept = 10 * time.Minute
+
+type agentCardChoice struct {
+	scope scopeChoice
+	mode  *mg.Signal[policy.Mode]
+}
+
+type leftAgentCard struct {
+	choice agentCardChoice
+	at     time.Time
+}
+
+func (s *agentsShared) init(a *app) {
+	*s = agentsShared{a: a,
+		gw: mg.NewSignalFunc(agentList{}, agentList.equal), setup: mg.NewSignalFunc(setupList{}, setupList.equal),
+		changes: mg.NewSignalFunc[map[string]agentChange](nil, nil), later: mg.NewSignal(false),
+		token: mg.NewSignal(""), renewing: mg.NewSignal(false),
+		cards: map[string]agentCardChoice{}, answered: map[string]bool{}, left: map[string]leftAgentCard{},
 	}
-	if real, err := filepath.EvalSymlinks(exe); err == nil {
-		exe = real
+}
+
+// cardFor returns the signals for a first-connection card, reusing what the
+// person chose on an unanswered card for the same agent that timed out within
+// cardKept.
+func (s *agentsShared) cardFor(n gateway.NeedView) agentCardChoice {
+	if c, ok := s.cards[n.ID]; ok {
+		return c
 	}
-	// macOS runs an app opened from a disk image or the Downloads folder
-	// from a copy of its own, gone once it quits; the app belongs in
-	// Applications.
-	if runtime.GOOS == "darwin" && strings.Contains(exe, "/AppTranslocation/") {
-		exe = "/Applications/Automan.app/Contents/MacOS/" + filepath.Base(exe)
+	if prev, ok := s.left[n.Agent]; ok && n.Agent != "" {
+		delete(s.left, n.Agent)
+		if time.Since(prev.at) < cardKept {
+			c := prev.choice
+			c.scope.asked = n.Apps
+			s.cards[n.ID] = c
+			return c
+		}
 	}
-	return exe
-}
-
-// AgentServer is the MCP server that Settings › Agents adds to agents:
-// this Automan's executable, by its full path, with mcp.
-func AgentServer() agents.Server {
-	return agents.Server{Command: agentProgram(), Args: []string{"mcp"}}
-}
-
-// shellWord quotes s for the shell people paste a command into, when it
-// needs it: in single quotes on macOS and Linux, in double quotes on
-// Windows.
-func shellWord(s string) string {
-	if s != "" && !strings.ContainsAny(s, " \t\"'$`\\!*?[]{}()<>|&;#~=%,") {
-		return s
+	sc := newScopeChoice(gateway.Scope{Mode: gateway.ScopeEverything, Apps: n.Apps})
+	sc.asked = n.Apps
+	var m policy.Mode
+	if n.ReadOnly {
+		m = policy.ModeReadOnly
 	}
-	if runtime.GOOS == "windows" {
-		return `"` + s + `"`
+	c := agentCardChoice{scope: sc, mode: mg.NewSignal(m)}
+	s.cards[n.ID] = c
+	return c
+}
+
+// cardAnswered marks a first-connection need as answered by the person so its
+// choice is forgotten rather than carried over.
+func (s *agentsShared) cardAnswered(n gateway.NeedView) {
+	if newAgentNeed(n) {
+		s.answered[n.ID] = true
+		delete(s.cards, n.ID)
+		delete(s.left, n.Agent)
 	}
-	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// agentCommand is the command line that starts Automan's MCP server over
-// stdio for an agent on this computer.
-func agentCommand() string { return shellWord(agentProgram()) + " mcp" }
-
-// AgentSetup finds the agents on this computer and adds Automan to them, as
-// internal/agents.Setup does. Its methods block: the client calls them off
-// the main thread.
-type AgentSetup interface {
-	Find(ctx context.Context) []agents.Status
-	Connect(ctx context.Context, id string) (agents.Result, error)
-	Remove(ctx context.Context, id string) (agents.Result, error)
+// cardsChanged tracks open first-connection needs across updates: cards the
+// person left unanswered move to left for cardKept; cards they answered are
+// forgotten.
+func (s *agentsShared) cardsChanged(old, now []gateway.NeedView) {
+	open := func(list []gateway.NeedView, id string) bool {
+		return slices.ContainsFunc(list, func(n gateway.NeedView) bool { return n.ID == id })
+	}
+	for _, n := range old {
+		if !newAgentNeed(n) || open(now, n.ID) {
+			continue
+		}
+		c, shown := s.cards[n.ID]
+		delete(s.cards, n.ID)
+		if s.answered[n.ID] || !shown || n.Agent == "" {
+			delete(s.answered, n.ID)
+			continue
+		}
+		s.left[n.Agent] = leftAgentCard{choice: c, at: time.Now()}
+	}
 }
 
-// setupState is Settings › Agents › Connect an agent's, and the sidebar
-// card's.
-type setupState struct {
-	list     []agents.Status
-	loaded   bool
-	seq      int
-	lastLoad time.Time
-	loading  bool
-	busy     map[string]bool          // agents being changed
-	errs     map[string]string        // why the last change failed, by agent
-	done     map[string]agents.Result // the last change that worked, by agent
-	removed  map[string]bool          // ... and it was a removal
-	later    bool                     // the card's Not now, until Automan starts again
-	byHand   bool                     // the commands to add an agent by hand show
-}
-
-// agentURLs are where to get the agents the card suggests to a person who
-// has none.
-var agentURLs = []struct{ id, name, url string }{
-	{"claude-code", "Claude Code", "https://claude.com/product/claude-code"},
-	{"claude-desktop", "Claude Desktop", "https://claude.com/download"},
-}
-
-// loadSetup finds the agents again, off the main thread, unless that was
-// done less than every ago.
-func (a *app) loadSetup(every time.Duration) {
-	s := &a.setup
-	if a.opt.AgentSetup == nil || s.loading || len(s.busy) > 0 || !s.lastLoad.IsZero() && time.Since(s.lastLoad) < every {
+// readGateway reads the gateway's agents again, off the main thread.
+func (s *agentsShared) readGateway() {
+	al, ok := s.a.api.(agentLister)
+	if !ok {
 		return
 	}
-	s.seq++
-	seq := s.seq
-	s.lastLoad, s.loading = time.Now(), true
-	setup := a.opt.AgentSetup
+	a := s.a
+	readOff(a, &s.gwSeq, func() agentList {
+		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Second)
+		defer cancel()
+		list, err := al.Agents(ctx)
+		sort.Slice(list, func(i, j int) bool { return list[i].Name < list[j].Name })
+		return agentList{list, true, err}
+	}, s.gw.Set)
+}
+
+// agentsEvery is how often what shows the gateway's agents reads them
+// again.
+const agentsEvery = 5 * time.Second
+
+// followGateway reads the gateway's agents while the component making it
+// shows: now, every agentsEvery, and as first connections are asked or
+// answered.
+func (s *agentsShared) followGateway() {
+	everyWhileShown(agentsEvery, s.readGateway)
+	asks := func() int {
+		n := 0
+		for _, x := range s.a.needs.Get() {
+			if newAgentNeed(x) {
+				n++
+			}
+		}
+		return n
+	}
+	mg.Watch(asks, func(n, prev int) {
+		if n != prev {
+			s.readGateway()
+		}
+	})
+}
+
+// findSetup finds the agents on this computer again, off the main thread,
+// unless a look or a change is under way.
+func (s *agentsShared) findSetup() {
+	setup := s.a.opt.AgentSetup
+	if setup == nil || s.finding || s.anyBusy() {
+		return
+	}
+	a := s.a
+	s.finding = true
+	s.setupSeq++
+	seq := s.setupSeq
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
 		defer cancel()
 		list := setup.Find(ctx)
 		a.post(func() {
-			s.loading = false
-			if seq != s.seq {
-				return
+			s.finding = false
+			if seq == s.setupSeq {
+				s.setup.Set(setupList{list, true})
 			}
-			s.list, s.loaded, s.lastLoad = list, true, time.Now()
 		})
 	}()
+}
+
+func (s *agentsShared) anyBusy() bool {
+	for _, c := range s.changes.Peek() {
+		if c.busy {
+			return true
+		}
+	}
+	return false
+}
+
+// change is the agent's last change, followed.
+func (s *agentsShared) change(id string) agentChange { return s.changes.Get()[id] }
+
+func (s *agentsShared) setChange(id string, c agentChange) {
+	m := maps.Clone(s.changes.Peek())
+	if m == nil {
+		m = map[string]agentChange{}
+	}
+	m[id] = c
+	s.changes.Set(m)
 }
 
 // changeAgent connects an agent, or removes Automan from it, off the main
 // thread. Only a click of the person's does this.
 func (a *app) changeAgent(id string, remove bool) {
-	s := &a.setup
-	if a.opt.AgentSetup == nil || s.busy[id] {
+	ag := &a.agents
+	setup := a.opt.AgentSetup
+	if setup == nil || ag.changes.Peek()[id].busy {
 		return
 	}
-	if s.busy == nil {
-		s.busy, s.errs, s.done, s.removed = map[string]bool{}, map[string]string{}, map[string]agents.Result{}, map[string]bool{}
-	}
-	s.busy[id] = true
-	delete(s.errs, id)
-	delete(s.done, id)
-	setup := a.opt.AgentSetup
+	ag.setChange(id, agentChange{busy: true})
 	name := id
-	for _, st := range s.list {
+	for _, st := range ag.setup.Peek().List {
 		if st.ID == id {
 			name = st.Name
 		}
@@ -148,53 +271,49 @@ func (a *app) changeAgent(id string, remove bool) {
 		}
 		list := setup.Find(ctx)
 		a.post(func() {
-			delete(s.busy, id)
-			s.seq++ // a Find started before the change reads the old state
-			s.list, s.loaded, s.lastLoad = list, true, time.Now()
+			ag.setupSeq++ // a Find started before the change reads the old state
+			ag.finding = false
+			ag.setup.Set(setupList{list, true})
 			if err != nil {
-				s.errs[id] = err.Error()
+				ag.setChange(id, agentChange{err: err.Error()})
 				return
 			}
-			s.done[id], s.removed[id] = res, remove
+			ag.setChange(id, agentChange{done: true, res: res, removed: remove})
 			switch {
 			case res.ByHand != "":
 				// Windows would not open the extension in the app: show it,
 				// for the person to drag there.
 				a.reveal(res.ByHand)
-				a.toasts = append(a.toasts, locales.ConnectToastByHand(name))
+				a.toast(locales.ConnectToastByHand(name))
 			case res.Opened != "":
-				a.toasts = append(a.toasts, locales.ConnectToastOpened(name))
+				a.toast(locales.ConnectToastOpened(name))
 			case !remove:
-				a.toasts = append(a.toasts, locales.ConnectToastConnected(name))
+				a.toast(locales.ConnectToastConnected(name))
 			}
 		})
 	}()
 }
 
-// agentsConnected reports whether some agent can reach Automan: its
-// settings have Automan, or one has connected (it is in the gateway's list of
-// agents, or ran a task).
+// agentsConnected reports, followed, whether some agent can reach
+// Automan: its settings have Automan, or one has connected (it is in the
+// gateway's list of agents, runs a task, or ran one in Activity).
 func (a *app) agentsConnected() bool {
-	for _, st := range a.setup.list {
-		if st.State != agents.NotConnected {
-			return true
-		}
-	}
-	if len(a.agents.list) > 0 {
+	if slices.ContainsFunc(a.agents.setup.Get().List, func(st agents.Status) bool { return st.State != agents.NotConnected }) {
 		return true
 	}
-	for _, t := range append(append([]gateway.TaskView(nil), a.tasks...), a.act.tasks...) {
-		if t.Agent != "" {
-			return true
-		}
+	if len(a.agents.gw.Get().List) > 0 {
+		return true
 	}
-	return false
+	if slices.ContainsFunc(a.tasks.Get(), func(t gateway.TaskView) bool { return t.Agent != "" }) {
+		return true
+	}
+	return slices.ContainsFunc(a.history.Get(), func(t gateway.TaskView) bool { return t.Agent != "" })
 }
 
 // foundAgents are the agents on this computer.
-func (a *app) foundAgents() []agents.Status {
+func foundAgents(list []agents.Status) []agents.Status {
 	var out []agents.Status
-	for _, st := range a.setup.list {
+	for _, st := range list {
 		if st.Found || st.State != agents.NotConnected {
 			out = append(out, st)
 		}
@@ -202,61 +321,108 @@ func (a *app) foundAgents() []agents.Status {
 	return out
 }
 
+// setupEvery is how often Connect an agent looks for the agents again,
+// and setupCardEvery the sidebar's card.
+const (
+	setupEvery     = 10 * time.Second
+	setupCardEvery = 30 * time.Second
+)
+
+// setupRow is an agent of Connect an agent's list with how its last
+// change went, and whether its row is the last.
+type setupRow struct {
+	st   agents.Status
+	ch   agentChange
+	last bool
+}
+
 // connectAgents is the Connect an agent part of Settings › Agents: the
 // agents on this computer, each with Connect or Remove, then the commands
 // to add one by hand.
-func (a *app) connectAgents(c *mg.Context) {
-	p := pal(c)
-	s := &a.setup
-	a.loadSetup(10 * time.Second)
+func (a *app) connectAgents() {
+	ag := &a.agents
+	byHand := mg.NewSignal(false)
 	if a.opt.AgentSetup != nil {
-		c.After(10 * time.Second)
+		everyWhileShown(setupEvery, ag.findSetup)
 	}
-	// Keyed, as Ask Automan is: the two change places when the first agent
-	// connects (settingsAgents).
-	mg.Column(c.Key("connect-agents")).Gap(10).Label(locales.ConnectTitle()).Children(func() {
+	mg.Column().Style(s10gap).Label(locales.ConnectTitle()).Children(func() {
 		intro := locales.ConnectIntro()
 		if a.opt.AgentSetup == nil {
 			intro = locales.ConnectIntroByHand()
 		}
-		settingsHeading(c, locales.ConnectTitle(), intro)
+		settingsHeading(locales.ConnectTitle(), intro)
 		if a.opt.AgentSetup != nil {
-			found := a.foundAgents()
-			switch {
-			case !s.loaded:
-				mg.Text(c, locales.ConnectLooking()).FontSize(fsSmall).TextColor(p.ink2).Padding(10, 0)
-			case len(found) == 0:
-				a.noAgents(c)
-			default:
-				group(c).Label(locales.ConnectFoundLabel()).Children(func() {
-					for i, st := range found {
-						a.agentRow(c, st, i == len(found)-1)
-					}
-				})
-			}
-			var missing []string
-			for _, st := range s.list {
-				if !st.Found && st.State == agents.NotConnected {
-					missing = append(missing, st.Name)
+			rows := mg.NewMemoFunc(func() []setupRow {
+				found := foundAgents(ag.setup.Get().List)
+				ch := ag.changes.Get()
+				out := make([]setupRow, len(found))
+				for i, st := range found {
+					out[i] = setupRow{st, ch[st.ID], i == len(found)-1}
 				}
+				return out
+			}, func(x, y []setupRow) bool { return reflect.DeepEqual(x, y) })
+			type shown int
+			const (
+				looking shown = iota
+				none
+				some
+			)
+			mg.DynamicOn(func() shown {
+				switch {
+				case !ag.setup.Get().Loaded:
+					return looking
+				case len(rows.Get()) == 0:
+					return none
+				}
+				return some
+			}, func(sh shown) {
+				switch sh {
+				case looking:
+					mg.Text(locales.ConnectLooking()).Style(secondary, s.Padding(10, 0))
+				case none:
+					a.noAgents()
+				default:
+					group().Label(locales.ConnectFoundLabel()).Children(func() {
+						mg.For(rows, func(r setupRow) string { return r.st.ID }, a.agentRow)
+					})
+				}
+			})
+			missing := func() string {
+				l := ag.setup.Get()
+				var names []string
+				for _, st := range l.List {
+					if !st.Found && st.State == agents.NotConnected {
+						names = append(names, st.Name)
+					}
+				}
+				if !l.Loaded || len(names) == 0 || len(rows.Get()) == 0 {
+					return ""
+				}
+				return locales.ConnectNotHere(joinAnd(names))
 			}
-			if s.loaded && len(missing) > 0 && len(found) > 0 {
-				mg.Text(c, locales.ConnectNotHere(joinAnd(missing))).FontSize(fsCaption).TextColor(p.ink3)
-			}
-			if linkButton(c, byHandLabel(s.byHand)).AlignSelf(mg.Start).Clicked() {
-				s.byHand = !s.byHand
-			}
-			if !s.byHand {
-				return
-			}
+			mg.Show(func() bool { return missing() != "" }, func() {
+				mg.Text(missing).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+			})
+			label := func() string { return byHandLabel(byHand.Get()) }
+			mg.ButtonBase().Label(label).Group().Style(s.AlignSelf(s.Start)).OnClick(func() { byHand.Set(!byHand.Peek()) }).
+				Children(func() { mg.Text(label).Style(linkText) })
+			mg.Show(byHand, a.byHandCommands)
+			return
 		}
-		cmd := agentCommand()
-		group(c).Children(func() {
-			a.commandBlock(c, "Claude Code", locales.ConnectClaudeHint(), "claude mcp add --scope user automan -- "+cmd,
-				locales.RemoteCommandLabel(), locales.ConnectCopyClaude(), false)
-			a.commandBlock(c, locales.ConnectOtherTitle(), locales.ConnectOtherHint(), cmd,
-				locales.ConnectCommandLabel(), locales.ConnectCopyOther(), true)
-		})
+		a.byHandCommands()
+	})
+}
+
+var s10gap = s.Gap(10)
+
+// byHandCommands are the commands to add Automan to an agent by hand.
+func (a *app) byHandCommands() {
+	cmd := agentCommand()
+	group().Children(func() {
+		commandBlock("Claude Code", locales.ConnectClaudeHint(), "claude mcp add --scope user automan -- "+cmd,
+			locales.RemoteCommandLabel(), locales.ConnectCopyClaude(), false)
+		commandBlock(locales.ConnectOtherTitle(), locales.ConnectOtherHint(), cmd,
+			locales.ConnectCommandLabel(), locales.ConnectCopyOther(), true)
 	})
 }
 
@@ -268,70 +434,59 @@ func byHandLabel(open bool) string {
 }
 
 // agentRow is an agent on this computer: its name, whether it has Automan,
-// and the button that changes that.
-func (a *app) agentRow(c *mg.Context, st agents.Status, last bool) {
-	p := pal(c)
-	s := &a.setup
-	box := groupRow(c, mg.Column(c.Key("setup-"+st.ID)).Gap(6).Justify(mg.Center).Label(st.Name), last)
-	box.Children(func() {
-		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-			appIcon(c, st.Name, 32, rControl, 14, agentColor(st.ID))
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, st.Name).FontWeight(fwMedium)
-				line, col := agentLine(st), p.ink2
+// the button that changes that, and how its last change went.
+func (a *app) agentRow(r setupRow) {
+	st, ch := r.st, r.ch
+	groupRow(mg.Column().Style(s.Gap(6), s.Justify(s.Center)).Label(st.Name), r.last).Children(func() {
+		mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+			appIcon(st.Name, 32, rControl, 14, agentColor(st.ID))
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				mg.Text(st.Name).Style(s.FontWeight(fwMedium))
+				line := mg.Text(agentLine(st)).Style(secondary, s.LineHeight(1.4))
 				if st.Problem != "" {
-					col = p.red
+					line.Style(s.TextColor(pal.red))
 				}
-				mg.Text(c, line).FontSize(fsSmall).LineHeight(1.4).TextColor(col)
 			})
+			remove := func() {
+				button(locales.ConnectRemove(), btnOpt{}).Label(locales.ConnectRemoveLabel(st.Name)).
+					Tooltip(locales.ConnectRemoveTip(tildePath(st.Settings))).OnClick(func() { a.changeAgent(st.ID, true) })
+			}
 			switch {
-			case s.busy[st.ID]:
-				mg.Spinner(c).FontSize(16).Label(locales.ConnectWorking(st.Name))
+			case ch.busy:
+				mg.Spinner().Style(s.FontSize(16)).Label(locales.ConnectWorking(st.Name))
 			case st.Manual || st.Problem != "" || st.Extension:
 				// Only the agent's app removes or turns on its extension.
 			case st.State == agents.Connected:
-				if button(c, locales.ConnectRemove(), btnOpt{}).Label(locales.ConnectRemoveLabel(st.Name)).
-					Tooltip(locales.ConnectRemoveTip(tildePath(st.Settings))).Clicked() {
-					a.changeAgent(st.ID, true)
-				}
+				remove()
 			case st.State == agents.Outdated:
-				mg.Row(c).Gap(8).Children(func() {
-					if button(c, locales.ConnectRemove(), btnOpt{}).Label(locales.ConnectRemoveLabel(st.Name)).
-						Tooltip(locales.ConnectRemoveTip(tildePath(st.Settings))).Clicked() {
-						a.changeAgent(st.ID, true)
-					}
-					if button(c, locales.ConnectUpdate(), btnOpt{kind: btnPrimary}).Label(locales.ConnectUpdateLabel(st.Name)).
-						Tooltip(locales.ConnectTip(tildePath(st.Settings))).Clicked() {
-						a.changeAgent(st.ID, false)
-					}
+				mg.Row().Style(s.Gap(sp2)).Children(func() {
+					remove()
+					button(locales.ConnectUpdate(), btnOpt{kind: btnPrimary}).Label(locales.ConnectUpdateLabel(st.Name)).
+						Tooltip(locales.ConnectTip(tildePath(st.Settings))).OnClick(func() { a.changeAgent(st.ID, false) })
 				})
 			default:
-				if button(c, locales.ConnectConnect(), btnOpt{kind: btnPrimary}).Label(locales.ConnectConnectLabel(st.Name)).
-					Tooltip(connectTip(st)).Clicked() {
-					a.changeAgent(st.ID, false)
-				}
+				button(locales.ConnectConnect(), btnOpt{kind: btnPrimary}).Label(locales.ConnectConnectLabel(st.Name)).
+					Tooltip(connectTip(st)).OnClick(func() { a.changeAgent(st.ID, false) })
 			}
 		})
 		if st.Problem != "" && !st.Manual && st.Settings != "" {
-			if linkButton(c, locales.ConnectShowFile()).Label(locales.ConnectShowFileLabel(st.Name)).Margin(0, 0, 0, 44).AlignSelf(mg.Start).Clicked() {
-				a.reveal(st.Settings)
-			}
+			linkButton(locales.ConnectShowFile()).Label(locales.ConnectShowFileLabel(st.Name)).Style(s.MarginLeft(44), s.AlignSelf(s.Start)).
+				OnClick(func() { a.reveal(st.Settings) })
 		}
-		if msg := s.errs[st.ID]; msg != "" {
-			mg.Text(c, locales.ConnectFailed(msg)).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Padding(0, 0, 0, 44)
-		} else if res, ok := s.done[st.ID]; ok && !((res.Opened != "" || res.ByHand != "") && st.State == agents.Connected) {
-			mg.Column(c).Gap(4).Padding(0, 0, 0, 44).Children(func() {
-				mg.Text(c, doneLine(st, res, s.removed[st.ID])).FontSize(fsSmall).TextColor(p.ink2).Role(mg.RoleStatus)
+		switch res := ch.res; {
+		case ch.err != "":
+			mg.Text(locales.ConnectFailed(ch.err)).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.PaddingLeft(44)).Role(mg.RoleStatus)
+		case ch.done && !((res.Opened != "" || res.ByHand != "") && st.State == agents.Connected):
+			mg.Column().Style(s.Gap(4), s.PaddingLeft(44)).Children(func() {
+				mg.Text(doneLine(st, res, ch.removed)).Style(secondary).Role(mg.RoleStatus)
 				if res.ByHand != "" {
-					a.showBundle(c, res.ByHand)
+					a.showBundle(res.ByHand)
 				}
 				if len(res.Backups) > 0 {
 					path := res.Backups[len(res.Backups)-1]
-					mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-						mg.Text(c, locales.ConnectKeptCopy()).FontSize(fsCaption).TextColor(p.ink3)
-						if linkButton(c, locales.ConnectShowCopy()).Label(locales.ConnectShowCopyLabel(st.Name)).Clicked() {
-							a.reveal(path)
-						}
+					mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+						mg.Text(locales.ConnectKeptCopy()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+						linkButton(locales.ConnectShowCopy()).Label(locales.ConnectShowCopyLabel(st.Name)).OnClick(func() { a.reveal(path) })
 					})
 				}
 			})
@@ -341,10 +496,8 @@ func (a *app) agentRow(c *mg.Context, st agents.Status, last bool) {
 
 // showBundle is the link that shows Automan's extension, which Automan left
 // for the person to drag into the agent's app, in File Explorer again.
-func (a *app) showBundle(c *mg.Context, path string) {
-	if linkButton(c, locales.ConnectShowBundle(filepath.Base(path))).AlignSelf(mg.Start).Clicked() {
-		a.reveal(path)
-	}
+func (a *app) showBundle(path string) {
+	linkButton(locales.ConnectShowBundle(filepath.Base(path))).Style(s.AlignSelf(s.Start)).OnClick(func() { a.reveal(path) })
 }
 
 // connectTip says what Connect does for an agent.
@@ -406,27 +559,32 @@ func doneLine(st agents.Status, res agents.Result, removed bool) string {
 	return locales.ConnectDoneNow(st.Name)
 }
 
+// agentURLs are where to get the agents the card suggests to a person who
+// has none.
+var agentURLs = []struct{ id, name, url string }{
+	{"claude-code", "Claude Code", "https://claude.com/product/claude-code"},
+	{"claude-desktop", "Claude Desktop", "https://claude.com/download"},
+}
+
 // noAgents is Connect an agent without an agent on this computer: where to
 // get one.
-func (a *app) noAgents(c *mg.Context) {
-	p := pal(c)
-	group(c).Gap(sp3).Padding(sp4).Children(func() {
-		mg.Text(c, locales.ConnectNoneFound()).FontSize(fsSmall).LineHeight(1.4)
-		mg.Row(c).Gap(8).Wrap().Children(func() {
+func (a *app) noAgents() {
+	c := mg.Current()
+	group().Style(s.Gap(sp3), s.Padding(sp4)).Children(func() {
+		mg.Text(locales.ConnectNoneFound()).Style(s.FontSize(fsSmall), s.LineHeight(1.4))
+		mg.Row().Style(s.Gap(sp2), s.Wrap(true)).Children(func() {
 			for _, g := range agentURLs {
-				if button(c, locales.ConnectGet(g.name), btnOpt{small: true}).Clicked() {
-					openURL(c, g.url, func(error) {})
-				}
+				button(locales.ConnectGet(g.name), btnOpt{small: true}).OnClick(func() { openURL(c, g.url, func(error) {}) })
 			}
 		})
 		var others []string
-		for _, st := range a.setup.list {
+		for _, st := range a.agents.setup.Peek().List {
 			if st.ID != agentURLs[0].id && st.ID != agentURLs[1].id {
 				others = append(others, st.Name)
 			}
 		}
 		if len(others) > 0 {
-			mg.Text(c, locales.ConnectAlsoWorks(joinAnd(others))).FontSize(fsCaption).TextColor(p.ink3)
+			mg.Text(locales.ConnectAlsoWorks(joinAnd(others))).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
 		}
 	})
 }
@@ -452,148 +610,190 @@ func agentColor(id string) string {
 	return "#5450d6"
 }
 
-// tildePath writes a path in the home folder as ~/…, as people know it.
-func tildePath(p string) string {
-	home, err := os.UserHomeDir()
-	if err != nil || home == "" || p == "" {
-		return p
-	}
-	if rel, err := filepath.Rel(home, p); err == nil && !strings.HasPrefix(rel, "..") {
-		return filepath.Join("~", rel)
-	}
-	return p
+// The sidebar's card: none, an agent whose entry starts nothing that
+// works, no agent found, one, or several.
+type cardKind int
+
+const (
+	cardNone cardKind = iota
+	cardBroken
+	cardNoAgent
+	cardOne
+	cardMany
+)
+
+// cardShown is what the sidebar's card shows, and of which agent.
+type cardShown struct {
+	kind cardKind
+	id   string
 }
 
 // agentCard is the sidebar's card while no agent can reach Automan: the
 // agents found here to connect, where to get one when there is none, or an
 // agent whose entry no longer starts Automan.
-func (a *app) agentCard(c *mg.Context) {
-	s := &a.setup
+func (a *app) agentCard() {
 	if a.opt.AgentSetup == nil {
 		return
 	}
-	a.loadSetup(30 * time.Second)
-	if !s.loaded || s.later {
-		return
+	ag := &a.agents
+	everyWhileShown(setupCardEvery, ag.findSetup)
+	_, canList := a.api.(agentLister)
+	if canList {
+		// The gateway's agents count too (one added by hand under another
+		// name): wait for its list before suggesting one.
+		ag.readGateway()
 	}
-	if a.page == pageSettings && a.set.sec == secAgents {
-		return // the page says it all
-	}
-	// The gateway's agents count too (one added by hand under another
-	// name): wait for its list before suggesting one.
-	if _, ok := a.api.(agentLister); ok && !a.agents.loaded {
-		if a.agents.lastLoad.IsZero() {
-			a.agents.load(a)
+	shown := func() cardShown {
+		setup := ag.setup.Get()
+		if !setup.Loaded || ag.later.Get() || a.page.Get() == pageSettings && a.settingsSec.Get() == secAgents {
+			return cardShown{}
 		}
-		return
-	}
-	p := pal(c)
-	// An agent whose entry starts nothing that works: fix it.
-	for _, st := range s.list {
-		if st.State == agents.Outdated && st.Why == agents.WhyMissing && st.Problem == "" {
-			sideCard(c, "agent-card", locales.ConnectCardBroken(st.Name), func() {
-				cardHead(c, locales.ConnectCardBroken(st.Name))
-				mg.Text(c, agentLine(st)).FontSize(fsSmall).TextColor(p.ink2)
-				a.cardButtons(c, st, locales.ConnectFix(), locales.ConnectFixLabel(st.Name))
-			})
-			return
+		if canList && !ag.gw.Get().Loaded {
+			return cardShown{}
 		}
-	}
-	if a.agentsConnected() {
-		return
-	}
-	found := a.foundAgents()
-	sideCard(c, "agent-card", locales.ConnectTitle(), func() {
-		cardHead(c, locales.ConnectTitle())
-		switch len(found) {
+		for _, st := range setup.List {
+			if st.State == agents.Outdated && st.Why == agents.WhyMissing && st.Problem == "" {
+				return cardShown{cardBroken, st.ID}
+			}
+		}
+		if a.agentsConnected() {
+			return cardShown{}
+		}
+		switch found := foundAgents(setup.List); len(found) {
 		case 0:
-			mg.Text(c, locales.ConnectCardNone()).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.ConnectCardGet(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-					a.page, a.set.sec = pageSettings, secAgents
-				}
-				if quietButton(c, locales.ConnectCardLater()).Clicked() {
-					s.later = true
-				}
-			})
+			return cardShown{kind: cardNoAgent}
 		case 1:
-			mg.Text(c, locales.ConnectCardFoundOne(found[0].Name)).FontSize(fsSmall).TextColor(p.ink2)
-			if msg := s.errs[found[0].ID]; msg != "" {
-				mg.Text(c, locales.ConnectFailed(msg)).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			} else if res, ok := s.done[found[0].ID]; ok && (res.Opened != "" || res.ByHand != "") {
-				mg.Text(c, doneLine(found[0], res, false)).FontSize(fsSmall).TextColor(p.ink2).Role(mg.RoleStatus)
-				if res.ByHand != "" {
-					a.showBundle(c, res.ByHand)
-				}
-			}
-			a.cardButtons(c, found[0], locales.ConnectConnectLabel(found[0].Name), locales.ConnectConnectLabel(found[0].Name))
-		default:
-			names := make([]string, len(found))
-			for i, st := range found {
-				names[i] = st.Name
-			}
-			mg.Text(c, locales.ConnectCardFound(joinAnd(names))).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.ConnectCardChoose(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-					a.page, a.set.sec = pageSettings, secAgents
-				}
-				if quietButton(c, locales.ConnectCardLater()).Clicked() {
-					s.later = true
-				}
-			})
+			return cardShown{cardOne, found[0].ID}
 		}
-	})
+		return cardShown{kind: cardMany}
+	}
+	mg.DynamicOn(shown, a.agentCardOf)
 }
 
-func cardHead(c *mg.Context, title string) {
-	p := pal(c)
-	mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-		mg.Icon(c, icPlug).FontSize(iconBody).TextColor(p.accentInk)
-		mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).Grow(1).MinWidth(0)
+// agentCardOf is the card of what shows.
+func (a *app) agentCardOf(sh cardShown) {
+	ag := &a.agents
+	status := func() agents.Status {
+		for _, st := range ag.setup.Peek().List {
+			if st.ID == sh.id {
+				return st
+			}
+		}
+		return agents.Status{ID: sh.id, Name: sh.id}
+	}
+	later := func() { ag.later.Set(true) }
+	choose := func(label string) {
+		mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+			button(label, btnOpt{kind: btnPrimary, small: true}).OnClick(func() { a.openSettings(secAgents) })
+			quietButton(locales.ConnectCardLater()).OnClick(later)
+		})
+	}
+	switch sh.kind {
+	case cardBroken:
+		st := status()
+		title := locales.ConnectCardBroken(st.Name)
+		sideCard(title, func() {
+			cardHead(title)
+			mg.Text(agentLine(st)).Style(secondary)
+			a.cardButtons(st, locales.ConnectFix(), locales.ConnectFixLabel(st.Name))
+		})
+	case cardNoAgent:
+		sideCard(locales.ConnectTitle(), func() {
+			cardHead(locales.ConnectTitle())
+			mg.Text(locales.ConnectCardNone()).Style(secondary)
+			choose(locales.ConnectCardGet())
+		})
+	case cardOne:
+		st := status()
+		sideCard(locales.ConnectTitle(), func() {
+			cardHead(locales.ConnectTitle())
+			mg.Text(locales.ConnectCardFoundOne(st.Name)).Style(secondary)
+			// What the last change said: why it failed, or to install or
+			// drag the extension in the agent's app.
+			type said struct{ err, line, bundle string }
+			mg.DynamicOn(func() said {
+				ch := ag.changes.Get()[st.ID]
+				switch res := ch.res; {
+				case ch.err != "":
+					return said{err: ch.err}
+				case ch.done && (res.Opened != "" || res.ByHand != ""):
+					return said{line: doneLine(st, res, false), bundle: res.ByHand}
+				}
+				return said{}
+			}, func(sd said) {
+				switch {
+				case sd.err != "":
+					mg.Text(locales.ConnectFailed(sd.err)).Style(s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				case sd.line != "":
+					mg.Text(sd.line).Style(secondary).Role(mg.RoleStatus)
+					if sd.bundle != "" {
+						a.showBundle(sd.bundle)
+					}
+				}
+			})
+			a.cardButtons(st, locales.ConnectConnectLabel(st.Name), locales.ConnectConnectLabel(st.Name))
+		})
+	case cardMany:
+		sideCard(locales.ConnectTitle(), func() {
+			cardHead(locales.ConnectTitle())
+			mg.Text(func() string {
+				found := foundAgents(ag.setup.Get().List)
+				names := make([]string, len(found))
+				for i, st := range found {
+					names[i] = st.Name
+				}
+				return locales.ConnectCardFound(joinAnd(names))
+			}).Style(secondary)
+			choose(locales.ConnectCardChoose())
+		})
+	}
+}
+
+func cardHead(title string) {
+	mg.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+		mg.Icon(icPlug).Style(s.FontSize(iconBody), s.TextColor(pal.accentInk))
+		mg.Text(title).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.Grow(1), s.MinWidth(0))
 	})
 }
 
 // cardButtons are the card's button that connects one agent, and Not now.
-func (a *app) cardButtons(c *mg.Context, st agents.Status, text, label string) {
-	s := &a.setup
-	mg.Row(c).Gap(10).AlignItems(mg.Center).Wrap().Children(func() {
-		if s.busy[st.ID] {
-			mg.Spinner(c).FontSize(16).Label(locales.ConnectWorking(st.Name))
-			return
-		}
-		if button(c, text, btnOpt{kind: btnPrimary, small: true}).Label(label).Tooltip(connectTip(st)).Clicked() {
-			a.changeAgent(st.ID, false)
-		}
-		if quietButton(c, locales.ConnectCardLater()).Clicked() {
-			s.later = true
-		}
+func (a *app) cardButtons(st agents.Status, text, label string) {
+	ag := &a.agents
+	mg.Row().Style(s10gap, s.Align(s.Center), s.Wrap(true)).Children(func() {
+		mg.Show(func() bool { return ag.change(st.ID).busy }, func() {
+			mg.Spinner().Style(s.FontSize(16)).Label(locales.ConnectWorking(st.Name))
+		}, func() {
+			button(text, btnOpt{kind: btnPrimary, small: true}).Label(label).Tooltip(connectTip(st)).
+				OnClick(func() { a.changeAgent(st.ID, false) })
+			quietButton(locales.ConnectCardLater()).OnClick(func() { ag.later.Set(true) })
+		})
 	})
 }
 
 // commandBlock shows a command under a title and a hint, with a button
 // that copies it; label names the command and copyLabel the button. It is
 // a row of a group, the last one when last is set.
-func (a *app) commandBlock(c *mg.Context, title, hint, cmd, label, copyLabel string, last bool) {
-	commandRow(c, title, hint, cmd, label, last, func() {
-		if button(c, "", btnOpt{small: true, icon: icCopy, label: copyLabel}).Clicked() {
-			a.copy(c, cmd, locales.RemoteCopiedCommand())
-		}
+func commandBlock(title, hint, cmd, label, copyLabel string, last bool) {
+	c := mg.Current()
+	commandRow(title, hint, cmd, label, last, func() {
+		button("", btnOpt{small: true, icon: icCopy, label: copyLabel}).OnClick(func() { copyText(c, cmd, locales.RemoteCopiedCommand()) })
 	})
 }
 
 // commandRow is a row of a group with a command: a title and a hint with
 // buttons at the end, then the command as shown.
-func commandRow(c *mg.Context, title, hint, shown, label string, last bool, buttons func()) {
-	p := pal(c)
-	groupRow(c, mg.Column(c).Gap(sp2), last).Children(func() {
-		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, title).FontWeight(fwMedium)
-				mg.Text(c, hint).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+func commandRow[V mg.StringValue](title, hint string, shown V, label string, last bool, buttons func()) {
+	groupRow(mg.Column().Style(s.Gap(sp2)), last).Children(func() {
+		mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				mg.Text(title).Style(s.FontWeight(fwMedium))
+				mg.Text(hint).Style(secondary, s.LineHeight(1.4))
 			})
 			buttons()
 		})
-		mg.Text(c, shown).Font("monospace").FontSize(fsCaption).LineHeight(1.5).Padding(10, sp3).Radius(rControl).
-			Background(p.bg).Border(1, p.line).Selectable().Label(label)
+		mg.Text(shown).Style(commandText).Selectable().Label(label)
 	})
 }
+
+var commandText = s.Of(s.Font("monospace"), s.FontSize(fsCaption), s.LineHeight(1.5), s.Padding(10, sp3), s.Radius(rControl),
+	s.Background(pal.bg), s.BorderWidth(1), s.BorderColor(pal.line))

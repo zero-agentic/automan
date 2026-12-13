@@ -27,10 +27,10 @@ func TestGatewayRemoveAgent(t *testing.T) {
 	g := ga.w.Gateway
 	n := firstConnection(t, ga)
 	g.SetAgentScope(gateway.BuiltinAgent, gateway.Scope{Mode: gateway.ScopeEverything})
-	ga.page, ga.set.sec = pageSettings, secAgents
-	tt := mg.NewTester(ga.view, 1280, 820)
+	ga.openSettings(secAgents)
+	tt := newTester(t, ga.view, 1280, 2400)
 	listed := func(name string) (gateway.AgentView, bool) {
-		for _, ag := range ga.agents.list {
+		for _, ag := range ga.agents.gw.Peek().List {
 			if ag.Name == name {
 				return ag, true
 			}
@@ -49,7 +49,8 @@ func TestGatewayRemoveAgent(t *testing.T) {
 		ag, ok := listed("Codex")
 		return ok && !ag.Approved
 	})
-	if _, ok := tt.Access("Remove Codex"); ok {
+	settle(tt)
+	if _, ok := tt.AccessNamed("Remove Codex"); ok {
 		t.Fatal("an agent whose first connection waits has Remove")
 	}
 
@@ -57,7 +58,7 @@ func TestGatewayRemoveAgent(t *testing.T) {
 	ga.approveAgent(n, gateway.Scope{Mode: gateway.ScopeEverything}, "")
 	var task gateway.TaskView
 	ga.waitFor(t, "Codex's task", func() bool {
-		for _, tk := range ga.tasks {
+		for _, tk := range ga.tasks.Peek() {
 			if tk.Agent == "Codex" && running(tk.State) {
 				task = tk
 				return true
@@ -65,49 +66,51 @@ func TestGatewayRemoveAgent(t *testing.T) {
 		}
 		return false
 	})
-	ga.agents.load(ga.app)
+	ga.agents.readGateway()
 	ga.waitFor(t, "Codex allowed", func() bool {
 		tt.Frame()
 		ag, ok := listed("Codex")
 		_, automan := listed(gateway.BuiltinAgent)
 		return ok && ag.Approved && automan
 	})
-	tt.Frame()
-	if _, ok := tt.Access("Remove " + gateway.BuiltinAgent); ok {
+	settle(tt)
+	if _, ok := tt.AccessNamed("Remove " + gateway.BuiltinAgent); ok {
 		t.Fatal("Automan's own agent has Remove")
 	}
 
 	// Remove asks first; Escape and Enter keep the agent.
-	clickSeen(t, tt, "Remove Codex")
-	if !ga.agents.rm.asking || !hasText(tt, "Remove Codex?") {
+	asking := func() bool { return tt.HasText("Remove Codex?") }
+	press(t, tt, "Remove Codex")
+	settle(tt)
+	if !asking() {
 		t.Fatalf("Remove did not ask first: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
-	clickSeen(t, tt, "Remove Codex")
+	settle(tt)
+	press(t, tt, "Remove Codex")
+	settle(tt)
 	tt.Key(0, mg.KeyEnter)
-	tt.Frame()
+	settle(tt)
 	ga.sync()
-	if ga.agents.rm.asking || len(ga.agents.rm.busy) > 0 || !known("Codex") {
-		t.Fatalf("Escape or Enter removed the agent: %+v", ga.agents.rm)
+	if asking() || !known("Codex") {
+		t.Fatalf("Escape or Enter removed the agent: asking %v", asking())
 	}
 
 	// The alert's Remove.
-	clickSeen(t, tt, "Remove Codex")
-	if err := tt.Click("Remove"); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
+	press(t, tt, "Remove Codex")
+	settle(tt)
+	press(t, tt, "Remove")
 	toasted := false
 	ga.waitFor(t, "the removal", func() bool {
-		toasted = toasted || slices.Contains(ga.toasts, "Removed Codex")
 		tt.Frame()
+		toasted = toasted || tt.HasText("Removed Codex")
 		_, ok := listed("Codex")
-		return toasted && !ok && len(ga.agents.rm.busy) == 0
+		return toasted && !ok
 	})
 	if known("Codex") {
 		t.Fatal("the gateway still lists the removed agent")
 	}
-	ga.agents.load(ga.app)
+	ga.agents.readGateway()
 	ga.waitFor(t, "the list read again", func() bool {
 		tt.Frame()
 		_, ok := listed(gateway.BuiltinAgent)
@@ -117,12 +120,29 @@ func TestGatewayRemoveAgent(t *testing.T) {
 		t.Fatal("the removed agent came back to the list")
 	}
 	// Its task stopped as with Stop, and the phone is free.
-	if i := slices.IndexFunc(ga.tasks, func(tk gateway.TaskView) bool { return tk.ID == task.ID }); i < 0 || ga.tasks[i].State != gateway.TaskStopped {
-		t.Fatalf("its task after the removal: %+v", ga.tasks)
+	tasks := ga.tasks.Peek()
+	if i := slices.IndexFunc(tasks, func(tk gateway.TaskView) bool { return tk.ID == task.ID }); i < 0 || tasks[i].State != gateway.TaskStopped {
+		t.Fatalf("its task after the removal: %+v", tasks)
 	}
 	if d := ga.device(pixel); d.Status != gateway.DeviceIdle {
 		t.Fatalf("the phone after the removal: %q", d.Status)
 	}
 	// Its next connection asks the person again.
 	firstConnection(t, ga)
+}
+
+// pixel is the demo's Pixel.
+const pixel = "fake-pixel-9"
+
+// firstConnection opens a session of the agent Codex that asks to connect
+// for a task on these apps, and returns its first-connection need.
+func firstConnection(t *testing.T, ga *gwApp, apps ...string) gateway.NeedView {
+	t.Helper()
+	s := ga.w.Gateway.OpenSession(gateway.AgentInfo{Name: "Codex", Client: "codex 1.0"})
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(func() { cancel(); s.Close() })
+	go s.Connect(ctx, gateway.ConnectRequest{Call: gateway.Call{Device: pixel}, Task: "Lunch", Apps: apps})
+	var n gateway.NeedView
+	ga.waitFor(t, "the New agent approval", func() (ok bool) { n, ok = ga.need(newAgentNeed); return })
+	return n
 }

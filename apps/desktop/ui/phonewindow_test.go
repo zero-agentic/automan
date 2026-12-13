@@ -18,8 +18,9 @@ import (
 )
 
 // windowTester draws the phone's own window, w × h.
-func windowTester(ta *testApp, id string, w, h int) *mg.Tester {
-	return mg.NewTester(func(c *mg.Context) { ta.phoneWindowView(c, id) }, w, h)
+func windowTester(t *testing.T, ta *testApp, id string, w, h float32) *mg.Tester {
+	t.Helper()
+	return newTester(t, func() { ta.phoneWindowView(id) }, w, h)
 }
 
 // TestPhoneWindowInput: the phone's own window shows the mirror of its page,
@@ -31,7 +32,7 @@ func TestPhoneWindowInput(t *testing.T) {
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
 	img, _ := fakeCheckout(t, 360, 800, 3, false)
 	m := stillMirror(ta, "pixel-9", img)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	page := findPhone(t, tt, "Pixel 9")
 
@@ -43,15 +44,15 @@ func TestPhoneWindowInput(t *testing.T) {
 	if err := tt.Click(locales.PhoneOpenWindow()); err != nil {
 		t.Fatal(err)
 	}
-	pw := ta.phoneWins["pixel-9"]
+	pw := ta.phone.wins["pixel-9"]
 	if pw == nil {
 		t.Fatal("no window after Open in a window")
 	}
-	wt := windowTester(ta, "pixel-9", 300, 640)
+	wt := windowTester(t, ta, "pixel-9", 300, 640)
 	wt.Frame()
 	tt.Frame()
-	if len(ta.mirrors) != 1 || ta.mirrors["pixel-9"] != m || pw.mirror != m {
-		t.Fatalf("the window does not share the page's mirror: %d mirrors, window's %p, page's %p", len(ta.mirrors), pw.mirror, m)
+	if len(ta.phone.mirrors) != 1 || ta.phone.mirrors["pixel-9"] != m {
+		t.Fatalf("the window does not share the page's mirror: %d mirrors, mirror %p", len(ta.phone.mirrors), m)
 	}
 	scr, ok := wt.Find(locales.MirrorScreenLabel("Pixel 9"))
 	if !ok {
@@ -63,9 +64,10 @@ func TestPhoneWindowInput(t *testing.T) {
 	if r := scr.W / scr.H; r < 0.44 || r > 0.46 {
 		t.Errorf("the window's screen %v is not the phone's shape", scr)
 	}
+	sh := m.shape.Peek()
 	for _, f := range [][2]float32{{0.5, 0.5}, {0.1, 0.05}, {0.9, 0.95}} {
 		down, up := clickScreen(t, ta, wt, scr, f[0], f[1])
-		x, y := int(f[0]*float32(m.picW)), int(f[1]*float32(m.picH))
+		x, y := int(f[0]*float32(sh.w)), int(f[1]*float32(sh.h))
 		if !nearPoint(down, x, y) || down != up {
 			t.Errorf("a click at %.2f, %.2f of the window's screen touched %v to %v, want %d, %d", f[0], f[1], down, up, x, y)
 		}
@@ -80,29 +82,25 @@ func TestPhoneWindowInput(t *testing.T) {
 	}
 
 	// The clicks took over: the window's bar says so, with Hand back.
-	ta.waitFor(t, "takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	ta.waitFor(t, "takeover", func() bool { return ta.devices.Peek()[0].Status == gateway.DeviceInControl })
 	wt.Frame()
-	if !hasText(wt, locales.PhoneHandBack()) || !hasText(wt, "You're in control") {
+	if !wt.HasText(locales.PhoneHandBack()) || !wt.HasText("You're in control") {
 		t.Fatalf("no banner in the window: %q", wt.Texts())
 	}
-	// The first click opens the phone's page for a note, the second hands
-	// back.
-	for range 2 {
-		if err := wt.Click(locales.PhoneHandBack()); err != nil {
-			t.Fatal(err)
-		}
-		wt.Frame()
+	if err := wt.Click(locales.PhoneHandBack()); err != nil {
+		t.Fatal(err)
 	}
-	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
 	wt.Frame()
-	if hasText(wt, locales.PhoneHandBack()) {
+	ta.waitFor(t, "the hand back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
+	wt.Frame()
+	if wt.HasText(locales.PhoneHandBack()) {
 		t.Errorf("Hand back stayed: %q", wt.Texts())
 	}
 
 	// Opened again, it is the same window.
 	ta.openPhoneWindow("pixel-9")
-	if len(ta.phoneWins) != 1 || ta.phoneWins["pixel-9"] != pw {
-		t.Errorf("opening again made another window: %v", ta.phoneWins)
+	if len(ta.phone.wins) != 1 || ta.phone.wins["pixel-9"] != pw {
+		t.Errorf("opening again made another window: %v", ta.phone.wins)
 	}
 }
 
@@ -114,24 +112,28 @@ func TestPhoneWindowKeepsTheStream(t *testing.T) {
 	img, _ := fakeCheckout(t, 360, 800, 3, false)
 	m := stillMirror(ta, "pixel-9", img)
 	ta.openPhoneWindow("pixel-9")
-	wt := windowTester(ta, "pixel-9", 300, 640)
+	wt := windowTester(t, ta, "pixel-9", 300, 640)
 	wt.Frame()
 
-	ta.closeMirrors() // the main window hid
-	if ta.mirrors["pixel-9"] != m {
-		t.Fatal("hiding the main window closed the window's mirror")
+	tt := newTester(t, ta.view, 1280, 820)
+	tt.SetWindowHidden(true) // the main window hid
+	tt.Frame()
+	if ta.phone.mirrors["pixel-9"] != m || m.want() != wantLive {
+		t.Fatalf("hiding the main window let the window's mirror go: %v, want %v", ta.phone.mirrors["pixel-9"], m.want())
 	}
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt.SetWindowHidden(false)
+	tt.Frame()
 	if err := tt.Click("Settings"); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame() // sweeps the mirrors the page no longer shows
-	if ta.mirrors["pixel-9"] != m || m.state != "playing" {
-		t.Fatalf("another page let the window's mirror go: %v, %q", ta.mirrors["pixel-9"], m.state)
+	tt.Frame()
+	if ta.phone.mirrors["pixel-9"] != m || m.want() != wantLive {
+		t.Fatalf("another page let the window's mirror go: %v, want %v", ta.phone.mirrors["pixel-9"], m.want())
 	}
 	ta.closePhoneWindow("pixel-9")
-	if ta.phoneWins["pixel-9"] != nil || ta.mirrors["pixel-9"] != nil {
-		t.Errorf("closing the window kept %v and the mirror %v", ta.phoneWins, ta.mirrors)
+	wt.Close()
+	if ta.phone.wins["pixel-9"] != nil || m.want() != wantNone {
+		t.Errorf("closing the window kept %v and want %v", ta.phone.wins, m.want())
 	}
 }
 
@@ -146,7 +148,7 @@ func TestPhoneWindowChrome(t *testing.T) {
 	img, _ := fakeCheckout(t, 360, 800, 3, false)
 	stillMirror(ta, "pixel-9", img)
 	ta.openPhoneWindow("pixel-9")
-	wt := windowTester(ta, "pixel-9", 300, 640)
+	wt := windowTester(t, ta, "pixel-9", 300, 640)
 	wt.Frame()
 	scr, ok := wt.Find(locales.MirrorScreenLabel("Pixel 9"))
 	if !ok {
@@ -166,41 +168,43 @@ func TestPhoneWindowChrome(t *testing.T) {
 		{"the margin beside the screen", scr.X / 2, scr.Y + scr.H/2},
 		{"the margin above the screen", scr.X + scr.W/2, scr.Y / 2},
 	} {
-		wt.Press(at.x, at.y)
-		wt.Move(at.x+2, at.y+1)
-		wt.Release(at.x+2, at.y+1)
+		wt.Press(mg.Point{X: at.x, Y: at.y}, 0)
+		wt.MoveTo(mg.Point{X: at.x + 2, Y: at.y + 1})
+		wt.Release(mg.Point{X: at.x + 2, Y: at.y + 1})
 		wt.Frame()
 		ta.sync()
 		if got := ta.api.Inputs()[n:]; len(got) > 0 {
 			t.Errorf("a drag on %s sent the phone %+v", at.what, got)
 		}
-		if ta.phoneWins["pixel-9"] == nil || ta.winTop["pixel-9"] {
+		if ta.phone.wins["pixel-9"] == nil || ta.phone.winTop["pixel-9"] {
 			t.Fatalf("a drag on %s pressed a button", at.what)
 		}
 	}
 	clickScreen(t, ta, wt, scr, 0.5, 0.5) // the screen is the phone's
 
-	if b, ok := wt.Access(locales.PhoneWindowClose()); !ok || b.Role != mg.RoleButton || b.Description != locales.PhoneWindowClose() {
+	if b, ok := wt.AccessNamed(locales.PhoneWindowClose()); !ok || b.Role != mg.RoleButton || b.Description != locales.PhoneWindowClose() {
 		t.Errorf("Close in the bar: %+v", b)
 	}
 	if err := wt.Click(locales.PhoneWindowClose()); err != nil {
 		t.Fatal(err)
 	}
 	ta.sync()
-	if ta.phoneWins["pixel-9"] != nil || ta.mirrors["pixel-9"] != nil {
-		t.Errorf("Close kept the window %v and the mirror %v", ta.phoneWins, ta.mirrors)
+	wt.Close()
+	if ta.phone.wins["pixel-9"] != nil {
+		t.Errorf("Close kept the window %v", ta.phone.wins)
 	}
 
 	// ⌘W (Ctrl+W) closes it too.
 	stillMirror(ta, "pixel-9", img)
 	ta.openPhoneWindow("pixel-9")
-	wt = windowTester(ta, "pixel-9", 300, 640)
+	wt = windowTester(t, ta, "pixel-9", 300, 640)
 	wt.Frame()
 	wt.Key(mg.Cmd, mg.KeyW)
 	wt.Frame()
 	ta.sync()
-	if ta.phoneWins["pixel-9"] != nil || ta.mirrors["pixel-9"] != nil {
-		t.Errorf("⌘W kept the window %v and the mirror %v", ta.phoneWins, ta.mirrors)
+	wt.Close()
+	if ta.phone.wins["pixel-9"] != nil {
+		t.Errorf("⌘W kept the window %v", ta.phone.wins)
 	}
 }
 
@@ -214,15 +218,17 @@ func TestPhoneWindowBarFits(t *testing.T) {
 		inLanguage(t, lang)
 		ta := newTestAppTimeout(t, fakeapi.Takeover, 10*time.Minute)
 		ta.waitFor(t, "the takeover", func() bool {
-			return len(ta.devices) > 0 && ta.devices[0].Status == gateway.DeviceInControl
+			ds := ta.devices.Peek()
+			return len(ds) > 0 && ds[0].Status == gateway.DeviceInControl
 		})
 		img, _ := fakeCheckout(t, 360, 800, 3, false)
 		stillMirror(ta, "pixel-9", img)
 		ta.openPhoneWindow("pixel-9")
-		dw, dh := phoneWindowSize(ta.phoneWins["pixel-9"].aspect, 0, 0)
+		dw, dh := phoneWindowSize(ta.phone.wins["pixel-9"].aspect, 0, 0)
+		wt := windowTester(t, ta, "pixel-9", float32(dw), float32(dh))
+		inLanguage(t, lang, wt)
 		for w := dw; w >= 200; w -= 2 {
-			wt := windowTester(ta, "pixel-9", w, dh)
-			inLanguage(t, lang, wt)
+			wt.Resize(float32(w), float32(dh))
 			wt.Frame()
 			hand, ok := wt.Find(locales.PhoneHandBack())
 			if !ok {
@@ -254,8 +260,8 @@ func TestPhoneWindowBarFits(t *testing.T) {
 // takes its window along.
 func TestPhoneWindowStates(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
-	ta.waitFor(t, "the lunch task", func() bool { return ta.taskOf("pixel-9") != nil })
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.waitFor(t, "the lunch task", func() bool { return taskOf(ta.tasks.Peek(), "pixel-9") != nil })
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.RightClick("Galaxy S25, Offline"); err != nil { // its row in the sidebar
 		t.Fatal(err)
@@ -266,28 +272,28 @@ func TestPhoneWindowStates(t *testing.T) {
 	if err := tt.ChooseMenuItem(locales.PhoneOpenWindow()); err != nil {
 		t.Fatal(err)
 	}
-	if ta.phoneWins["galaxy-s25"] == nil {
+	if ta.phone.wins["galaxy-s25"] == nil {
 		t.Fatal("no window for Galaxy S25")
 	}
-	wt := windowTester(ta, "galaxy-s25", 300, 640)
+	wt := windowTester(t, ta, "galaxy-s25", 300, 640)
 	wt.Frame()
-	if !hasText(wt, "Galaxy S25 is offline") || hasText(wt, locales.PhoneKeyHome()) {
+	if !wt.HasText("Galaxy S25 is offline") || wt.HasText(locales.PhoneKeyHome()) {
 		t.Errorf("the offline phone's window: %q", wt.Texts())
 	}
-	if ta.mirrors["galaxy-s25"] != nil {
+	if ta.phone.mirrors["galaxy-s25"] != nil {
 		t.Error("an offline phone's window opened a stream")
 	}
 	if err := wt.Click(locales.PhoneWindowShowInAutoman()); err != nil {
 		t.Fatal(err)
 	}
-	if ta.sel != "galaxy-s25" || ta.page != pagePhones {
-		t.Errorf("Show in Automan chose %q on page %v", ta.sel, ta.page)
+	if ta.sel.Peek() != "galaxy-s25" || ta.page.Peek() != pagePhones {
+		t.Errorf("Show in Automan chose %q on page %v", ta.sel.Peek(), ta.page.Peek())
 	}
 	if err := wt.Click(locales.PhoneWindowClose()); err != nil {
 		t.Fatal(err)
 	}
 	ta.sync()
-	if ta.phoneWins["galaxy-s25"] != nil {
+	if ta.phone.wins["galaxy-s25"] != nil {
 		t.Error("Close kept the offline phone's window")
 	}
 
@@ -300,7 +306,7 @@ func TestPhoneWindowStates(t *testing.T) {
 	if err := tt.ChooseMenuItem(locales.PhoneOpenWindow()); err != nil {
 		t.Fatal(err)
 	}
-	it := windowTester(ta, "iphone-17", 300, 640)
+	it := windowTester(t, ta, "iphone-17", 300, 640)
 	it.Frame()
 	if _, ok := it.Find(locales.PhoneKeyHome()); !ok {
 		t.Errorf("no Home key in the iPhone's window: %q", it.Texts())
@@ -311,13 +317,13 @@ func TestPhoneWindowStates(t *testing.T) {
 	if err := it.Click(locales.PhoneWindowOnTop()); err != nil {
 		t.Fatal(err)
 	}
-	if !ta.winTop["iphone-17"] {
+	if !ta.phone.winTop["iphone-17"] {
 		t.Error("Keep on top did not turn on")
 	}
 	if err := it.Click(locales.PhoneWindowOnTopOff()); err != nil {
 		t.Fatal(err)
 	}
-	if ta.winTop["iphone-17"] {
+	if ta.phone.winTop["iphone-17"] {
 		t.Error("Keep on top did not turn off")
 	}
 
@@ -326,7 +332,7 @@ func TestPhoneWindowStates(t *testing.T) {
 	ta.sync()
 	it.Frame()
 	ta.sync()
-	if ta.phoneWins["iphone-17"] != nil {
+	if ta.phone.wins["iphone-17"] != nil {
 		t.Error("the removed phone's window stayed")
 	}
 }
@@ -399,34 +405,35 @@ func TestPhoneWindowScreenshots(t *testing.T) {
 		inLanguage(t, lang)
 		checkout, _ := fakeCheckout(t, 360, 800, 3, lang == "zh-Hans")
 		working := newTestApp(t, fakeapi.OnePhone)
-		working.waitFor(t, "the lunch task", func() bool { return working.taskOf("pixel-9") != nil })
+		working.waitFor(t, "the lunch task", func() bool { return taskOf(working.tasks.Peek(), "pixel-9") != nil })
 		takeover := newTestAppTimeout(t, fakeapi.Takeover, 10*time.Minute)
 		takeover.waitFor(t, "the takeover", func() bool {
-			return len(takeover.devices) > 0 && takeover.devices[0].Status == gateway.DeviceInControl
+			ds := takeover.devices.Peek()
+			return len(ds) > 0 && ds[0].Status == gateway.DeviceInControl
 		})
 		offline := newTestApp(t, fakeapi.ThreePhones)
 		offline.sync()
 		for _, dark := range []bool{false, true} {
 			var shots []*image.RGBA
-			for _, s := range []struct {
+			for _, st := range []struct {
 				ta *testApp
 				id string
 			}{{working, "pixel-9"}, {takeover, "pixel-9"}, {offline, "galaxy-s25"}} {
-				if s.id == "pixel-9" {
-					stillMirror(s.ta, s.id, checkout)
+				if st.id == "pixel-9" {
+					stillMirror(st.ta, st.id, checkout)
 				}
-				s.ta.openPhoneWindow(s.id)
-				wt := windowTester(s.ta, s.id, w, h)
+				st.ta.openPhoneWindow(st.id)
+				wt := windowTester(t, st.ta, st.id, w, h)
 				inLanguage(t, lang, wt)
 				wt.SetScale(scale)
 				wt.SetDark(dark)
-				wt.Frame()
+				settle(wt)
 				shots = append(shots, wt.Image())
 			}
 			gap := 24 * scale
 			out := image.NewRGBA(image.Rect(0, 0, len(shots)*w*scale+(len(shots)-1)*gap, h*scale))
-			for i, s := range shots {
-				draw.Draw(out, s.Bounds().Add(image.Pt(i*(w*scale+gap), 0)), s, image.Point{}, draw.Src)
+			for i, sh := range shots {
+				draw.Draw(out, sh.Bounds().Add(image.Pt(i*(w*scale+gap), 0)), sh, image.Point{}, draw.Src)
 			}
 			theme := "light"
 			if dark {

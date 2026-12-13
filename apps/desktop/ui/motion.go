@@ -3,6 +3,7 @@ package ui
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 )
 
@@ -14,107 +15,60 @@ import (
 // approval's buttons and Stop answer as soon as they show.
 //
 // While the system asks for less motion (Preferences.ReduceMotion), MyGo
-// shows moves at once and only fades, in place.
+// shows moves at once and only fades, in place. Tests settle what moves by
+// advancing the tester's clock (settle).
 const (
 	motionQuick = 120 * time.Millisecond // a fill under the pointer
 	motionShort = 160 * time.Millisecond // a page, a section, a step
 	motionMove  = 200 * time.Millisecond // a card or a row coming and going
 )
 
-// stillMotion shows every change at once. Tests set it: their clock
-// stands still until they move it, which would leave what arrives
-// halfway in their pictures and checks.
-var stillMotion bool
+var (
+	// fade fades an element's fill, border and text as hover and press
+	// change them.
+	fade = mg.Animate(&mg.Transition{Colors: true, Animation: mg.Animation{Duration: motionQuick}})
 
-// motionFor returns d, or the negative duration that shows a change at
-// once while stillMotion is set.
-func motionFor(d time.Duration) time.Duration {
-	if stillMotion {
-		return -1
-	}
-	return d
-}
+	// swapIn fades in content that takes the place of other content,
+	// rising a little: a page, a Settings section, a step of Add phone.
+	// What it replaces goes at once, so the two never show together.
+	swapIn = s.Of(
+		mg.Animate(&mg.Transition{Opacity: true, Pose: true, Animation: mg.Animation{Duration: motionShort}}),
+		s.Enter(s.Opacity(0), s.Y(4)),
+	)
 
-// fillFade fades e's fill and border as hover and press change them.
-func fillFade(e mg.Element) mg.Element {
-	return e.Transition(mg.ElementTransition{Colors: true, Duration: motionFor(motionQuick)})
-}
+	// cardIn is a card that arrives in a list, as an approval in Needs
+	// you: it fades in, coming down a little to its place, while the cards
+	// after it slide down to make room; it collapses as it goes, and they
+	// close up.
+	cardIn = s.Of(
+		mg.Animate(&mg.Transition{Opacity: true, Pose: true, Position: true, Animation: mg.Animation{Duration: motionMove}}),
+		s.Enter(s.Opacity(0), s.Y(-6)),
+		s.Exit(s.Opacity(0), s.Collapse(true)),
+	)
 
-// swapIn fades in content that takes the place of other content, rising
-// a little: a page, a Settings section, a step of Add phone. Key e by
-// what it shows. What it replaces goes at once, so the two never show
-// together.
-func swapIn() mg.ElementTransition {
-	return mg.ElementTransition{
-		Colors:       true,
-		Duration:     motionFor(motionShort),
-		Enter:        &mg.Motion{Y: 4},
-		ExitDuration: -1,
-	}
-}
+	// rowIn is a row that joins or leaves a list, as a step of a task or
+	// a phone in the sidebar: it grows in and collapses out, fading, and
+	// the rows after it move with it. Its fill follows the pointer too.
+	rowIn = s.Of(
+		mg.Animate(&mg.Transition{Colors: true, Opacity: true, Position: true, Animation: mg.Animation{Duration: motionMove}}),
+		s.Enter(s.Opacity(0), s.Collapse(true)),
+		s.Exit(s.Opacity(0), s.Collapse(true)),
+	)
 
-// cardIn is a card that arrives in a list, as an approval in Needs you:
-// it fades in, coming down a little to its place, while the cards after
-// it slide down to make room; it collapses as it goes, and they close up.
-func cardIn() mg.ElementTransition {
-	return mg.ElementTransition{
-		Position: true,
-		Duration: motionFor(motionMove),
-		Enter:    &mg.Motion{Y: -6},
-		Exit:     &mg.Motion{Collapse: true},
-	}
-}
+	// slide moves an element to its new place, as a section under a list
+	// that grew.
+	slide = mg.Animate(&mg.Transition{Position: true, Animation: mg.Animation{Duration: motionMove}})
 
-// rowIn is a row that joins or leaves a list, as a step of a task or a
-// phone in the sidebar: it grows in and collapses out, fading, and the
-// rows after it move with it.
-func rowIn() mg.ElementTransition {
-	return mg.ElementTransition{
-		Position: true,
-		Duration: motionFor(motionMove),
-		Enter:    &mg.Motion{Collapse: true},
-		Exit:     &mg.Motion{Collapse: true},
-	}
-}
+	// bannerIn is a strip that comes and goes, as the unlock window's: it
+	// fades in, coming down a little.
+	bannerIn = s.Of(
+		mg.Animate(&mg.Transition{Opacity: true, Pose: true, Animation: mg.Animation{Duration: motionMove}}),
+		s.Enter(s.Opacity(0), s.Y(-6)),
+	)
+)
 
-// listRow is rowIn for a row whose fill also follows the pointer, as a
-// phone's in the sidebar.
-func listRow() mg.ElementTransition {
-	t := rowIn()
-	t.Colors = true
-	return t
-}
-
-// slide moves e to its new place, as a section under a list that grew.
-func slide() mg.ElementTransition {
-	return mg.ElementTransition{Position: true, Duration: motionFor(motionMove)}
-}
-
-// bannerIn is a strip that comes and goes, as the unlock window's: it
-// fades in, coming down a little.
-func bannerIn() mg.ElementTransition {
-	return mg.ElementTransition{
-		Colors:       true,
-		Duration:     motionFor(motionMove),
-		Enter:        &mg.Motion{Y: -6},
-		ExitDuration: -1,
-	}
-}
-
-// colorTo moves e's color under key to col over a short fade, as a
-// status dot changing from working to waiting.
-func colorTo(e mg.Element, key any, col mg.Color) mg.Color {
-	if stillMotion {
-		return col
-	}
-	return e.AnimateColor(key, col, mg.Animation{Duration: motionMove, Oklab: true})
-}
-
-// textSwap fades a short text between its old and new words, as a
-// status line does when the status changes.
+// textSwap fades a short text between its old and new words, as a status
+// line does when the status changes.
 func textSwap(e mg.Element) mg.Element {
-	if stillMotion {
-		return e
-	}
-	return e.ContentTransition(mg.ContentTransition{Animation: &mg.Animation{Duration: motionMove}})
+	return e.ContentTransition(mg.ContentTransition{Animation: mg.Animation{Duration: motionMove}})
 }

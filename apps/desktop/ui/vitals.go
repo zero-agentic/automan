@@ -2,10 +2,12 @@ package ui
 
 import (
 	"context"
+	"maps"
 	"strconv"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -21,8 +23,7 @@ import (
 // offline, paused or waits for a step shows none.
 //
 // The client asks the gateway (gateway.PhoneVitals) about once a minute
-// while a page that shows them builds, which MyGo does not do while the
-// window is hidden or covered. The gateway reads the phone at most once a
+// while something shows them. The gateway reads the phone at most once a
 // minute for the battery and every ten minutes for the storage, never a
 // phone that is paused, and without waking it (driver.VitalsReader).
 
@@ -31,22 +32,7 @@ type vitalsSource interface {
 	PhoneVitals(ctx context.Context, deviceID string) (gateway.PhoneVitals, error)
 }
 
-// phoneVitalsState is the client's part of it, by phone.
-type phoneVitalsState struct {
-	got     map[string]gateway.PhoneVitals
-	at      map[string]time.Time
-	loading map[string]bool
-}
-
-func (s *phoneVitalsState) init() {
-	if s.got != nil {
-		return
-	}
-	s.got, s.at, s.loading = map[string]gateway.PhoneVitals{}, map[string]time.Time{}, map[string]bool{}
-}
-
-// vitalsEvery is how often a page that shows a phone's battery asks for it
-// again.
+// vitalsEvery is how often what shows a phone's battery asks for it again.
 const vitalsEvery = time.Minute
 
 // lowStorage is the share of the storage free below which the storage bar
@@ -60,120 +46,142 @@ func vitalsShown(d gateway.DeviceView) bool {
 		d.Status != gateway.DeviceNeedsSetup && d.Info.State == driver.StateOnline
 }
 
-// vitalsOf returns what the gateway last said of a phone's battery and
-// storage, and asks again off the main thread when that is old. A phone
-// that does not show them returns nothing and is not asked about.
-func (a *app) vitalsOf(c *mg.Context, d gateway.DeviceView) gateway.PhoneVitals {
+// vitalsOf follows what the gateway last said of a phone's battery and
+// storage, and asks again every vitalsEvery while the component making it
+// shows and the phone shows them. A phone that does not show them has
+// nothing, and its page asks at once when it is back.
+func (a *app) vitalsOf(dev *mg.Memo[gateway.DeviceView]) func() gateway.PhoneVitals {
 	vs, ok := a.api.(vitalsSource)
 	if !ok {
-		return gateway.PhoneVitals{}
+		return func() gateway.PhoneVitals { return gateway.PhoneVitals{} }
 	}
-	s := &a.vit
-	s.init()
-	id := d.Info.ID
-	if !vitalsShown(d) {
-		// Forget them, so the phone's page asks at once when it is back.
-		delete(s.got, id)
-		delete(s.at, id)
-		return gateway.PhoneVitals{}
-	}
-	if !s.loading[id] && time.Since(s.at[id]) >= vitalsEvery {
-		s.loading[id] = true
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
+	id := dev.Peek().Info.ID
+	mg.Watch(func() bool { return vitalsShown(dev.Get()) }, func(on, _ bool) {
+		if !on {
+			if _, had := a.phone.vitals.Peek()[id]; had {
+				a.setVitals(id, nil)
+			}
+			return
+		}
+		type read struct {
+			v   gateway.PhoneVitals
+			err error
+		}
+		poll(a, vitalsEvery, func(ctx context.Context) read {
+			ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
 			defer cancel()
 			v, err := vs.PhoneVitals(ctx, id)
-			a.post(func() {
-				s.loading[id], s.at[id] = false, time.Now()
-				if err == nil {
-					s.got[id] = v
-				} else {
-					delete(s.got, id) // quiet: the battery and storage just do not show
-				}
-			})
-		}()
+			return read{v, err}
+		}, func(r read) {
+			if r.err != nil {
+				a.setVitals(id, nil) // quiet: the battery and storage just do not show
+				return
+			}
+			a.setVitals(id, &r.v)
+		})
+	})
+	return func() gateway.PhoneVitals {
+		if !vitalsShown(dev.Get()) {
+			return gateway.PhoneVitals{}
+		}
+		return a.phone.vitals.Get()[id]
 	}
-	c.After(vitalsEvery)
-	return s.got[id]
+}
+
+// setVitals keeps what the gateway said of a phone, nil for nothing.
+func (a *app) setVitals(id string, v *gateway.PhoneVitals) {
+	all := maps.Clone(a.phone.vitals.Peek())
+	if v == nil {
+		delete(all, id)
+	} else {
+		all[id] = *v
+	}
+	a.phone.vitals.Set(all)
+}
+
+// batteryView is a phone's battery, while it has one.
+type batteryView struct {
+	b  driver.Battery
+	ok bool
+}
+
+// batteryOf follows a phone's battery as vitals say.
+func batteryOf(v func() gateway.PhoneVitals) *mg.Memo[batteryView] {
+	return mg.NewMemo(func() batteryView {
+		if b := v().Battery; b != nil {
+			return batteryView{*b, true}
+		}
+		return batteryView{}
+	})
 }
 
 // phoneAbout is the button at the end of a phone's page header: its
 // battery, or an info mark for a phone without one (an emulator), which
 // opens what Automan knows of the phone. Nothing shows while Automan knows
 // neither its battery nor its storage.
-func (a *app) phoneAbout(c *mg.Context, d gateway.DeviceView) {
-	v := a.vitalsOf(c, d)
-	if v.Empty() {
-		return
-	}
-	p := pal(c)
-	id := d.Info.ID
-	key := "about:" + id
-	open := a.more[key]
-	label := locales.PhoneAboutButton(d.Info.Name)
-	b := mg.ButtonBase(c.Key("about-"+id)).Height(30).Padding(0, sp2).Radius(rControl).Gap(6).AlignItems(mg.Center).Shrink(0).
-		Label(label).Tooltip(label)
-	if b.Hovered() || open {
-		b.Background(p.bg3)
-	}
-	if b.Clicked() {
-		open = !open
-	}
-	b.Children(func() {
-		if bt := v.Battery; bt != nil {
-			batteryBadge(c, *bt, fsSmall)
-		} else {
-			mg.Icon(c, icInfo).FontSize(iconBody).TextColor(p.ink2)
-		}
+func (a *app) phoneAbout(dev *mg.Memo[gateway.DeviceView]) {
+	v := a.vitalsOf(dev)
+	bat := batteryOf(v)
+	mg.Show(func() bool { return !v().Empty() }, func() {
+		open := mg.NewSignal(false)
+		label := func() string { return locales.PhoneAboutButton(dev.Get().Info.Name) }
+		b := mg.ButtonBase().Label(label).Tooltip(label).Style(aboutBtn, s.When(open.Get, s.Background(pal.bg3))).
+			OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+			mg.DynamicOn(bat.Get, func(x batteryView) {
+				if x.ok {
+					batteryBadge(x.b, fsSmall)
+					return
+				}
+				mg.Icon(icInfo).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
+			})
+		})
+		mg.PopoverBase(b, open, func(panel mg.Element) {
+			panel.Style(popPanel, s.MinWidth(300), s.MaxWidth(420), s.Padding(sp4))
+			mg.Dynamic(func() { phoneAboutPanel(dev.Get(), v()) })
+		}, mg.Placement{Align: s.End, Offset: 6})
 	})
-	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
-		menuPanel(c, panel).MinWidth(300).MaxWidth(420).Padding(sp4).Margin(6, 0, 0, 0).
-			AttachTo(b, mg.AnchorBottomEnd, mg.AnchorTopEnd)
-		phoneAboutPanel(c, d, v)
-	})
-	a.more[key] = open
 }
+
+var aboutBtn = s.Of(s.Height(30), s.Padding(0, sp2), s.Radius(rControl), s.Gap(6), s.Align(s.Center), s.NoShrink(true), fade,
+	s.Hover(s.Background(pal.bg3)))
 
 // tileBattery is a phone's battery at the end of the row of its name in
 // All phones.
-func (a *app) tileBattery(c *mg.Context, d gateway.DeviceView) {
-	b := a.vitalsOf(c, d).Battery
-	if b == nil {
-		return
-	}
-	mg.Spacer(c)
-	batteryBadge(c, *b, fsCaption)
+func (a *app) tileBattery(dev *mg.Memo[gateway.DeviceView]) {
+	bat := batteryOf(a.vitalsOf(dev))
+	mg.DynamicOn(bat.Get, func(x batteryView) {
+		if x.ok {
+			mg.Spacer()
+			batteryBadge(x.b, fsCaption)
+		}
+	})
 }
 
 // phoneAboutPanel is what the header's button opens: the phone's model and
 // system, then its battery and storage.
-func phoneAboutPanel(c *mg.Context, d gateway.DeviceView, v gateway.PhoneVitals) {
-	p := pal(c)
-	model := d.Info.Model
-	if model == "" {
-		model = d.Info.Name
-	}
-	mg.Column(c).Gap(2).Children(func() {
-		mg.Text(c, model).FontSize(fsHeadline).FontWeight(fwSemibold)
+func phoneAboutPanel(d gateway.DeviceView, v gateway.PhoneVitals) {
+	model := nonEmpty(d.Info.Model, d.Info.Name)
+	mg.Column().Style(s.Gap(2)).Children(func() {
+		mg.Text(model).Style(headline)
 		if os := gateway.OSName(d.Info); os != "" {
-			mg.Text(c, os).FontSize(fsSmall).TextColor(p.ink2)
+			mg.Text(os).Style(secondary)
 		}
 	})
-	mg.Box(c).Height(1).Background(p.line).Margin(sp3, 0)
-	mg.Grid(c).ColumnTracks(mg.FitContent(), mg.Fr(1)).Gap(sp3).AlignItems(mg.Center).Children(func() {
+	mg.Box().Style(s.Height(1), s.Background(pal.line), s.Margin(sp3, 0))
+	mg.Box().Style(s.Columns(s.Tracks(s.FitContent(), s.Fr(1))), s.Gap(sp3), s.Align(s.Center)).Children(func() {
 		if b := v.Battery; b != nil {
-			mg.Text(c, locales.PhoneAboutBattery()).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).MinWidth(0).Children(func() {
-				batteryGlyph(c, *b)
-				mg.Text(c, batteryText(*b)).FontSize(fsSmall).FontFeatures("tnum")
+			mg.Text(locales.PhoneAboutBattery()).Style(secondary)
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+				batteryGlyph(*b)
+				mg.Text(batteryText(*b)).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"))
 			})
 		}
-		if s := v.Storage; s != nil {
-			mg.Text(c, locales.PhoneAboutStorage()).FontSize(fsSmall).TextColor(p.ink2).AlignSelf(mg.Start)
-			mg.Column(c).Gap(sp2).MinWidth(0).Children(func() {
-				free, total := gateway.StorageText(s.Free), gateway.StorageText(s.Total)
-				mg.Text(c, locales.PhoneAboutStorageFree(free, total)).FontSize(fsSmall).FontFeatures("tnum")
-				storageBar(c, *s)
+		if st := v.Storage; st != nil {
+			mg.Text(locales.PhoneAboutStorage()).Style(secondary, s.AlignSelf(s.Start))
+			mg.Column().Style(s.Gap(sp2), s.MinWidth(0)).Children(func() {
+				free, total := gateway.StorageText(st.Free), gateway.StorageText(st.Total)
+				mg.Text(locales.PhoneAboutStorageFree(free, total)).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"))
+				storageBar(*st)
 			})
 		}
 	})
@@ -198,58 +206,55 @@ func batteryText(b driver.Battery) string {
 
 // storageBar shows how much of the storage is used, amber when little is
 // free.
-func storageBar(c *mg.Context, s driver.Storage) {
-	p := pal(c)
+func storageBar(st driver.Storage) {
 	used := float32(1)
-	if s.Total > 0 {
-		used = min(max(1-float32(s.Free)/float32(s.Total), 0), 1)
+	if st.Total > 0 {
+		used = min(max(1-float32(st.Free)/float32(st.Total), 0), 1)
 	}
-	col := p.accent
-	if s.Total > 0 && float64(s.Free) < lowStorage*float64(s.Total) {
-		col = p.amberDot
+	col := pal.accent
+	if st.Total > 0 && float64(st.Free) < lowStorage*float64(st.Total) {
+		col = pal.amberDot
 	}
-	bar := mg.Box(c).Height(5).Radius(3).Background(p.bg3)
-	bar.Draw(func(pt *mg.Painter, r mg.Rect) {
+	mg.Box().Style(s.Height(5), s.Radius(3), s.Background(pal.bg3)).Draw(func(pt *mg.Painter, r mg.Rect) {
 		pt.Fill(mg.Rect{X: r.X, Y: r.Y, W: max(r.W*used, r.H), H: r.H}, col, r.H/2)
 	})
 }
 
 // batteryBadge is the battery's level and a battery filled to it, as a
 // computer's menu bar shows them.
-func batteryBadge(c *mg.Context, b driver.Battery, size float32) {
-	p := pal(c)
-	mg.Row(c).Gap(sp1).AlignItems(mg.Center).Shrink(0).Label(locales.PhoneAboutBatteryLabel(b.Level)).Children(func() {
-		mg.Text(c, locales.PhoneAboutPercent(b.Level)).FontSize(size).TextColor(p.ink2).FontFeatures("tnum")
-		batteryGlyph(c, b)
+func batteryBadge(b driver.Battery, size float32) {
+	mg.Row().Style(s.Gap(sp1), s.Align(s.Center), s.NoShrink(true)).Label(locales.PhoneAboutBatteryLabel(b.Level)).Children(func() {
+		mg.Text(locales.PhoneAboutPercent(b.Level)).Style(s.FontSize(size), s.TextColor(pal.ink2), s.FontFeatures("tnum"))
+		batteryGlyph(b)
 	})
 }
 
 // batteryGlyph is a battery filled to its level: green while it charges,
 // red at 20% and below off the charger, and a bolt beside it while it
 // charges.
-func batteryGlyph(c *mg.Context, b driver.Battery) {
-	p := pal(c)
-	fill := p.ink2
+func batteryGlyph(b driver.Battery) {
+	fill := pal.ink2
 	switch {
 	case b.Charging || b.Full && b.Plugged:
-		fill = p.green
+		fill = pal.green
 	case b.Level <= 20 && !b.Plugged:
-		fill = p.red
+		fill = pal.red
 	}
-	const w, h = 22, 11
 	level := float32(min(max(b.Level, 0), 100)) / 100
-	mg.Row(c).Gap(1).AlignItems(mg.Center).Shrink(0).Children(func() {
-		mg.Box(c).Size(w, h).Shrink(0).Radius(3.5).Border(1, p.ink3).Draw(func(pt *mg.Painter, r mg.Rect) {
+	mg.Row().Style(s.Gap(1), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		mg.Box().Style(batteryCase).Draw(func(pt *mg.Painter, r mg.Rect) {
 			// Inside the border, 1.5 from it.
 			iw := r.W - 5
 			pt.Fill(mg.Rect{X: r.X + 2.5, Y: r.Y + 2.5, W: max(iw*level, 2), H: r.H - 5}, fill, 1.5)
 		})
-		mg.Box(c).Size(1.5, 4).Shrink(0).Radius(1).Background(p.ink3)
+		mg.Box().Style(s.Width(1.5), s.Height(4), s.NoShrink(true), s.Radius(1), s.Background(pal.ink3))
 		if b.Charging {
-			mg.Icon(c, icBolt).FontSize(iconMicro).TextColor(p.green).Margin(0, 0, 0, 2)
+			mg.Icon(icBolt).Style(s.FontSize(iconMicro), s.TextColor(pal.green), s.MarginLeft(2))
 		}
 	})
 }
+
+var batteryCase = s.Of(s.Width(22), s.Height(11), s.NoShrink(true), s.Radius(3.5), s.BorderWidth(1), s.BorderColor(pal.ink3))
 
 var (
 	icInfo = mingcute("information_line")

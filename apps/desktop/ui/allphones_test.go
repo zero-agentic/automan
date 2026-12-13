@@ -2,11 +2,8 @@ package ui
 
 import (
 	"image"
-	"image/png"
 	"math"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
@@ -46,7 +43,7 @@ func TestAllPhonesGrid(t *testing.T) {
 	ta.sync()
 	ta.selectPhone(allPhones)
 	for _, w := range []int{1040, 1280, 1500, 1920} {
-		tt := mg.NewTester(ta.view, w, 4000)
+		tt := newTester(t, ta.view, float32(w), 4000)
 		tt.Frame()
 		rs := tileRects(t, tt)
 		cols := 0
@@ -79,7 +76,7 @@ func TestAllPhonesGrid(t *testing.T) {
 	ta.api.Play(fakeapi.ThreePhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1700, 820)
+	tt := newTester(t, ta.view, 1700, 820)
 	tt.Frame()
 	var rs []mg.Rect
 	for _, name := range manyPhones[:3] {
@@ -110,7 +107,7 @@ func TestAllPhonesScrolls(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	line := locales.PhoneConnected(6) + " · " + locales.PhoneOfflineCount(2)
 	head, ok := tt.Find(line)
@@ -125,7 +122,7 @@ func TestAllPhonesScrolls(t *testing.T) {
 	// Find gives what shows of an element: all of a tile, as the first's.
 	first, _ := tt.Find(locales.PhoneShow("Pixel 9"))
 	whole := func(r mg.Rect) bool { return near(r.W, first.W) && near(r.H, first.H) }
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 2000)
+	tt.Scroll(first.Center(), 0, 2000)
 	tt.Frame()
 	r, _ = tt.Find(last)
 	if !whole(r) {
@@ -134,18 +131,15 @@ func TestAllPhonesScrolls(t *testing.T) {
 	if h, _ := tt.Find(line); h != head {
 		t.Errorf("the header moved with the tiles: %v, was %v", h, head)
 	}
-	for range 2 {
-		if err := tt.Click(last); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if ta.sel != "moto-g" {
-		t.Errorf("a double click on Moto G's tile selected %q", ta.sel)
+	tt.ClickCount(r.Center(), 2)
+	tt.Frame()
+	if ta.sel.Peek() != "moto-g" {
+		t.Errorf("a double click on Moto G's tile selected %q", ta.sel.Peek())
 	}
 
 	// Tab reaches the last tile, and brings it into view.
 	ta.selectPhone(allPhones)
-	tt = mg.NewTester(ta.view, 1280, 820)
+	tt = newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	for i := 0; i < 80 && !tt.Focused(last); i++ {
 		tt.Key(0, mg.KeyTab)
@@ -165,29 +159,31 @@ func TestAllPhonesScrolls(t *testing.T) {
 func TestSidebarScrolls(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1040, 560)
+	tt := newTester(t, ta.view, 1040, 560)
 	tt.Frame()
 	for _, s := range []string{locales.SidebarAddPhone(), locales.SidebarActivity(), locales.SidebarSettings(), locales.SidebarStopAll()} {
 		if r, ok := tt.Find(s); !ok || r.H == 0 || r.Y+r.H > 560 {
 			t.Errorf("%s at %v, out of the window", s, r)
 		}
 	}
-	d := ta.devices[len(ta.devices)-1]
+	devs := ta.devices.Peek()
+	d := devs[len(devs)-1]
 	row := locales.SidebarPhoneRow(d.Info.Name, statusLine(d))
-	first, _ := tt.Find(locales.SidebarPhoneRow(ta.devices[0].Info.Name, statusLine(ta.devices[0])))
-	if r, _ := tt.Find(row); near(r.H, first.H) {
-		t.Fatalf("%s's row shows at once (%v): the test needs more phones", d.Info.Name, r)
+	first, _ := tt.Find(locales.SidebarPhoneRow(devs[0].Info.Name, statusLine(devs[0])))
+	add, _ := tt.Find(locales.SidebarAddPhone())
+	if r, _ := tt.Find(row); r.Y+r.H <= add.Y {
+		t.Fatalf("%s's row shows at once (%v, Add phone at %v): the test needs more phones", d.Info.Name, r, add)
 	}
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 2000)
+	tt.Scroll(first.Center(), 0, 2000)
 	tt.Frame()
-	if r, _ := tt.Find(row); !near(r.H, first.H) {
-		t.Fatalf("%s's row after scrolling the sidebar: %v, a row is %v", d.Info.Name, r, first)
+	if r, _ := tt.Find(row); r.Y < first.Y || r.Y+r.H > add.Y+1 {
+		t.Fatalf("%s's row after scrolling the sidebar: %v, Add phone at %v", d.Info.Name, r, add)
 	}
 	if err := tt.Click(row); err != nil {
 		t.Fatal(err)
 	}
-	if ta.sel != d.Info.ID {
-		t.Errorf("clicking %s's row selected %q", d.Info.Name, ta.sel)
+	if ta.sel.Peek() != d.Info.ID {
+		t.Errorf("clicking %s's row selected %q", d.Info.Name, ta.sel.Peek())
 	}
 	if r, ok := tt.Find(locales.SidebarStopAll()); !ok || r.H == 0 || r.Y+r.H > 560 {
 		t.Errorf("Stop all at %v after scrolling, out of the window", r)
@@ -211,7 +207,7 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	}
 	ta.waitFor(t, "the tasks to stop", func() bool { return !ta.anyRunning() })
 	online := 0
-	for _, d := range ta.devices {
+	for _, d := range ta.devices.Peek() {
 		if d.Info.State == driver.StateOnline {
 			online++
 		}
@@ -223,35 +219,35 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	}
 	ta.app.api = sa
 	ta.app.videoErr = nil
-	t.Cleanup(ta.closeMirrors)
+	t.Cleanup(func() { closeAllMirrors(ta) })
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 
 	// The first row plays; iPhone 15 Pro's tile, in the third, does not
 	// show, but its stream is open.
 	const far = "iphone-15-pro"
-	ta.frameUntil(t, tt, "the first row's pictures", func() bool {
+	waitMirror(t, ta, tt, "the first row's pictures", func() bool {
 		for _, id := range []string{"pixel-9", "iphone-17"} {
-			if m := ta.mirrors[id]; m == nil || m.bitmap == nil {
+			if m := ta.phone.mirrors[id]; m == nil || m.bitmap == nil {
 				return false
 			}
 		}
-		m := ta.mirrors[far]
-		return m != nil && m.state == "playing"
+		m := ta.phone.mirrors[far]
+		return m != nil && m.state.Peek() == mirrorPlaying
 	})
-	if r, _ := tt.Find(locales.PhoneShow("iPhone 15 Pro")); r.H > 0 {
+	if r, _ := tt.Find(locales.PhoneShow("iPhone 15 Pro")); r.Y < 820 {
 		t.Fatalf("iPhone 15 Pro's tile shows at once: %v", r)
 	}
-	m := ta.mirrors[far]
+	m := ta.phone.mirrors[far]
 	gen := m.gen
 	sa.mu.Lock()
 	opened := len(sa.open)
 	sa.mu.Unlock()
 
 	first, _ := tt.Find(locales.PhoneShow("Pixel 9"))
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 2000)
-	ta.frameUntil(t, tt, "iPhone 15 Pro's picture", func() bool { return m.bitmap != nil })
+	tt.Scroll(first.Center(), 0, 2000)
+	waitMirror(t, ta, tt, "iPhone 15 Pro's picture", func() bool { return m.bitmap != nil })
 	tile, _ := tt.Find(locales.PhoneShow("iPhone 15 Pro"))
 	if !near(tile.H, first.H) {
 		t.Fatalf("iPhone 15 Pro's tile after scrolling: %v", tile)
@@ -273,7 +269,7 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	sa.mu.Unlock()
 	// An idle iPhone's tile may hold its picture by now (tileStill),
 	// which lets the stream go but opens none.
-	if ta.mirrors[far] != m || (m.gen != gen && m.state != "still") || again != 0 {
+	if ta.phone.mirrors[far] != m || (m.gen != gen && m.state.Peek() != mirrorStill) || again != 0 {
 		t.Errorf("scrolling opened streams again: %d more, the mirror's generation %d, was %d", again, m.gen, gen)
 	}
 }
@@ -284,36 +280,38 @@ func TestSidebarFollowsSelection(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 560)
+	tt := newTester(t, ta.view, 1040, 560)
 	tt.Frame()
-	d := ta.devices[len(ta.devices)-1]
+	devs := ta.devices.Peek()
+	d := devs[len(devs)-1]
 	row := locales.SidebarPhoneRow(d.Info.Name, statusLine(d))
-	full, _ := tt.Find(locales.SidebarPhoneRow(ta.devices[0].Info.Name, statusLine(ta.devices[0])))
-	if r, _ := tt.Find(row); near(r.H, full.H) {
-		t.Fatalf("%s's row shows at once: %v", d.Info.Name, r)
+	full, _ := tt.Find(locales.SidebarPhoneRow(devs[0].Info.Name, statusLine(devs[0])))
+	add, _ := tt.Find(locales.SidebarAddPhone())
+	if r, _ := tt.Find(row); r.Y+r.H <= add.Y {
+		t.Fatalf("%s's row shows at once: %v (Add phone at %v)", d.Info.Name, r, add)
 	}
 	tile := locales.PhoneShow(d.Info.Name)
-	first, _ := tt.Find(locales.PhoneShow(ta.devices[0].Info.Name))
-	tt.Scroll(first.X+first.W/2, first.Y+first.H/2, 0, 1e5)
+	first, _ := tt.Find(locales.PhoneShow(devs[0].Info.Name))
+	tt.Scroll(first.Center(), 0, 1e5)
 	tt.Frame()
-	for range 2 {
-		if err := tt.Click(tile); err != nil {
-			t.Fatal(err)
-		}
+	tr, ok := tt.Find(tile)
+	if !ok {
+		t.Fatalf("no tile for %s", d.Info.Name)
 	}
+	tt.ClickCount(tr.Center(), 2)
 	tt.Frame()
 	tt.Frame()
-	if ta.sel != d.Info.ID {
-		t.Fatalf("clicking %s's tile selected %q", d.Info.Name, ta.sel)
+	if ta.sel.Peek() != d.Info.ID {
+		t.Fatalf("clicking %s's tile selected %q", d.Info.Name, ta.sel.Peek())
 	}
-	if r, _ := tt.Find(row); !near(r.H, full.H) {
-		t.Errorf("%s's row once it is chosen: %v, a row is %v", d.Info.Name, r, full)
+	if r, _ := tt.Find(row); r.Y < full.Y || r.Y+r.H > add.Y+1 {
+		t.Errorf("%s's row once it is chosen: %v, Add phone at %v", d.Info.Name, r, add)
 	}
 	// Scrolled away by hand, it stays where the person put it.
-	tt.Scroll(full.X+full.W/2, 300, 0, -1e5)
+	tt.Scroll(mg.Point{X: full.X + full.W/2, Y: 300}, 0, -1e5)
 	tt.Frame()
 	tt.Frame()
-	if r, _ := tt.Find(row); near(r.H, full.H) {
+	if r, _ := tt.Find(row); r.Y+r.H <= add.Y {
 		t.Errorf("%s's row came back into view: %v", d.Info.Name, r)
 	}
 }
@@ -324,26 +322,12 @@ func TestSidebarFollowsSelection(t *testing.T) {
 // phones in a short window, scrolled to its end. The fake's phones show
 // no picture.
 func TestAllPhonesScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write All phones' screenshots")
-	}
-	shoot := func(name string, tt *mg.Tester) {
-		t.Helper()
-		f, err := os.Create(filepath.Join(dir, name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-	}
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		suffix := "-" + langShort(lang)
 		inLanguage(t, lang)
 		ta := newTestApp(t, fakeapi.ManyPhones)
-		ta.waitFor(t, "the lunch task", func() bool { return ta.taskOf("pixel-9") != nil })
+		ta.waitFor(t, "the lunch task", func() bool { return taskOf(ta.tasks.Peek(), "pixel-9") != nil })
 		ta.selectPhone(allPhones)
 		for _, dark := range []bool{false, true} {
 			if dark && lang != "en" {
@@ -353,31 +337,22 @@ func TestAllPhonesScreenshots(t *testing.T) {
 			if dark {
 				theme = "-dark"
 			}
-			tt := mg.NewTester(ta.view, 1280, 820)
-			inLanguage(t, lang, tt)
-			tt.SetScale(2)
-			tt.SetDark(dark)
-			tt.Frame()
-			tt.Frame()
-			shoot("all-phones"+suffix+theme, tt)
-			tt.Scroll(500, 400, 0, 2000)
-			tt.Frame()
-			tt.Frame()
-			shoot("all-phones-end"+suffix+theme, tt)
+			tt := shotTester(t, ta, lang, dark, 1280, 820)
+			settle(tt)
+			shot(tt, "all-phones"+suffix+theme+".png")
+			tt.Scroll(mg.Point{X: 500, Y: 400}, 0, 2000)
+			settle(tt)
+			shot(tt, "all-phones-end"+suffix+theme+".png")
 		}
 	}
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.ManyPhones, Speed: 50, HoldSetup: true})
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1040, 560)
-	inLanguage(t, "en", tt)
-	tt.SetScale(2)
-	tt.Frame()
-	tt.Scroll(100, 300, 0, 2000)
-	tt.Move(100, 30) // off the rows
-	tt.Frame()
-	tt.Frame()
-	shoot("sidebar-many-phones-en", tt)
+	tt := shotTester(t, ta, "en", false, 1040, 560)
+	tt.Scroll(mg.Point{X: 100, Y: 300}, 0, 2000)
+	tt.MoveTo(mg.Point{X: 100, Y: 30}) // off the rows
+	settle(tt)
+	shot(tt, "sidebar-many-phones-en.png")
 }
 
 // TestPanelToggle: the header's button hides the panel right of All phones
@@ -387,7 +362,7 @@ func TestPanelToggle(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ManyPhones)
 	ta.sync()
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	columns := func() int {
 		rs := tileRects(t, tt)
@@ -404,13 +379,13 @@ func TestPanelToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if _, ok := tt.Find(locales.PanelShow()); !ok || !ta.settings.HideRightPanel {
-		t.Fatalf("no Show after Hide (setting %v)", ta.settings.HideRightPanel)
+	if _, ok := tt.Find(locales.PanelShow()); !ok || !ta.settings.Peek().HideRightPanel {
+		t.Fatalf("no Show after Hide (setting %v)", ta.settings.Peek().HideRightPanel)
 	}
 	if without := columns(); without <= with {
 		t.Errorf("%d columns without the panel, %d with it", without, with)
 	}
-	ta.selectPhone(ta.devices[0].Info.ID)
+	ta.selectPhone(ta.devices.Peek()[0].Info.ID)
 	tt.Frame()
 	if _, ok := tt.Find(locales.PanelShow()); !ok {
 		t.Fatal("a phone's page has no Show")
@@ -419,7 +394,7 @@ func TestPanelToggle(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if ta.settings.HideRightPanel {
+	if ta.settings.Peek().HideRightPanel {
 		t.Error("Show left the panel hidden")
 	}
 }

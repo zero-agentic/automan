@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -17,112 +19,109 @@ import (
 // on with (conv). The person's skills that are on have a check box each,
 // which Select all and Clear set together; the guides that come with
 // Automan are always checked. It shows where the runner keeps skills,
-// disabled where the box takes none.
-func (a *app) skillsButton(c *mg.Context, dr *draft, conv *operator.Status, on bool) {
+// disabled while on says the box takes none.
+func (a *app) skillsButton(dr *draft, conv *mg.Memo[*operator.Status], open *mg.Signal[bool], on func() bool) {
 	if a.opt.Pilot.Skills() == nil {
 		return
 	}
-	b := toolButton(c, "skills", icSkill, locales.ComposerSkills(), a.ask.skills, !on, 0).Expanded(a.ask.skills)
-	if b.Clicked() && on {
-		a.ask.skills, a.ask.sq = a.ask.closeMenus(a.ask.skills), ""
-	}
-	if !on {
-		a.ask.skills = false
-		return
-	}
-	mg.PopoverBase(c, b, &a.ask.skills, func(panel mg.Element) {
-		p := pal(c)
-		overButton(c, panel, b, skillsMenuW)
-		a.readSkills()
-		var mine []skills.Skill
-		for _, sk := range a.skills.list {
-			if sk.On {
-				mine = append(mine, sk)
+	b := toolButton(icSkill, locales.ComposerSkills(), open.Get, func() bool { return !on() }).OnClick(func() { open.Set(!open.Peek()) })
+	mg.PopoverBase(b, open, func(panel mg.Element) {
+		panel.Style(popPanel, s.Width(skillsMenuW))
+		readWhileShown(a.readSkills)
+		mine := mg.NewMemoFunc(func() []skills.Skill {
+			var out []skills.Skill
+			for _, sk := range a.kit.skills.Get().List {
+				if sk.On {
+					out = append(out, sk)
+				}
 			}
-		}
-		chosen := chosenSkills(dr, conv, mine)
+			return out
+		}, func(x, y []skills.Skill) bool { return reflect.DeepEqual(x, y) })
+		chosen := mg.NewMemoFunc(func() []string { return chosenSkills(dr.skills.Get(), conv.Get(), mine.Get()) }, slices.Equal)
 		set := func(names []string) {
-			if conv == nil {
-				dr.skills = names
+			if c := conv.Peek(); c != nil {
+				a.setSkills(c.ID, dr, names)
 				return
 			}
-			a.setSkills(conv.ID, dr, names)
+			dr.skills.Set(names)
 		}
-		menuHead(c, icSkill, locales.ComposerSkills(), "", func() {
-			if len(mine) == 0 {
-				return
-			}
-			if menuLink(c, "skills-all", locales.ComposerSkillsAll(), len(chosen) < len(mine)) {
-				set(skillNamesOf(mine))
-			}
-			mg.Box(c).Size(1, 12).Background(p.line2).Shrink(0)
-			if menuLink(c, "skills-none", locales.ComposerSkillsClear(), len(chosen) > 0) {
-				set([]string{})
-			}
-		})
-		menuSearch(c, "skills-q", &a.ask.sq, locales.SettingsSkillsSearch())
-		q := strings.ToLower(strings.TrimSpace(a.ask.sq))
+		q := mg.NewSignal("")
 		match := func(words ...string) bool {
+			q := strings.ToLower(strings.TrimSpace(q.Get()))
 			return q == "" || strings.Contains(strings.ToLower(strings.Join(words, " ")), q)
 		}
-		mg.Scroll(c).MaxHeight(320).Children(func() {
-			n := 0
-			var shown []skills.Skill
-			for _, sk := range mine {
+		menuHead(icSkill, locales.ComposerSkills(), "", func() {
+			mg.Show(func() bool { return len(mine.Get()) > 0 }, func() {
+				menuLink(locales.ComposerSkillsAll(), func() bool { return len(chosen.Get()) < len(mine.Get()) }).
+					OnClick(func() { set(skillNamesOf(mine.Peek())) })
+				mg.Box().Style(s.Width(1), s.Height(12), s.Background(pal.line2), s.NoShrink(true))
+				menuLink(locales.ComposerSkillsClear(), func() bool { return len(chosen.Get()) > 0 }).OnClick(func() { set([]string{}) })
+			})
+		})
+		menuSearch(q, locales.SettingsSkillsSearch())
+		shown := mg.NewMemoFunc(func() []skills.Skill {
+			var out []skills.Skill
+			for _, sk := range mine.Get() {
 				if match(sk.Name, sk.Description) {
-					shown = append(shown, sk)
+					out = append(out, sk)
 				}
 			}
-			if len(shown) > 0 {
-				menuSection(c, icPerson, locales.ComposerSkillsPersonal())
-				for _, sk := range shown {
-					n++
-					on := slices.Contains(chosen, sk.Name)
-					if skillCheck(c, "skill-"+sk.Name, sk.Name, sk.Description, false, on, false) {
-						if on {
-							set(slices.DeleteFunc(slices.Clone(chosen), func(n string) bool { return n == sk.Name }))
-						} else {
-							set(append(slices.Clone(chosen), sk.Name))
-						}
+			return out
+		}, func(x, y []skills.Skill) bool { return reflect.DeepEqual(x, y) })
+		gs := mg.NewMemoFunc(func() []guides.Guide {
+			var out []guides.Guide
+			for _, g := range guides.All() {
+				if match(append([]string{g.App, g.ID}, g.Names...)...) {
+					out = append(out, g)
+				}
+			}
+			return out
+		}, func(x, y []guides.Guide) bool { return reflect.DeepEqual(x, y) })
+		mg.ScrollView().Style(s.MaxHeight(320)).Children(func() {
+			mg.Show(func() bool { return len(shown.Get()) > 0 }, func() {
+				menuSection(icPerson, locales.ComposerSkillsPersonal())
+			})
+			mg.For(shown, func(sk skills.Skill) string { return sk.Name }, func(sk skills.Skill) {
+				has := func() bool { return slices.Contains(chosen.Get(), sk.Name) }
+				skillCheck(sk.Name, sk.Description, false, has, false, func() {
+					names := chosen.Peek()
+					if slices.Contains(names, sk.Name) {
+						set(slices.DeleteFunc(slices.Clone(names), func(n string) bool { return n == sk.Name }))
+					} else {
+						set(append(slices.Clone(names), sk.Name))
 					}
-				}
-			}
-			gs := guides.All()
-			first := true
-			for _, g := range gs {
-				if !match(append([]string{g.App, g.ID}, g.Names...)...) {
-					continue
-				}
-				if first {
-					menuSection(c, icGuide, locales.ComposerSkillsBuiltIn())
-					first = false
-				}
-				n++
+				})
+			})
+			mg.Show(func() bool { return len(gs.Get()) > 0 }, func() {
+				menuSection(icGuide, locales.ComposerSkillsBuiltIn())
+			})
+			mg.For(gs, func(g guides.Guide) string { return g.ID }, func(g guides.Guide) {
 				sub, mono := strings.Join(appIDs(g.Android, g.IOS), ", "), true
 				if sub == "" {
 					sub, mono = locales.SettingsSkillsBuiltIn(), false
 				}
-				skillCheck(c, "guide-"+g.ID, g.App, sub, mono, true, true)
-			}
-			if n == 0 {
-				mg.Text(c, locales.ComposerNoMatchSkills()).FontSize(fsCaption).TextColor(p.ink3).Padding(sp2, 10)
-			}
+				skillCheck(g.App, sub, mono, always, true, nil)
+			})
+			mg.Show(func() bool { return len(shown.Get())+len(gs.Get()) == 0 }, func() {
+				mg.Text(locales.ComposerNoMatchSkills()).Style(caption, s.TextColor(pal.ink3), s.Padding(sp2, 10))
+			})
 		})
-		menuFoot(c, func() {
-			if menuFootRow(c, locales.ComposerSkillsCount(len(chosen)+len(guides.All())), locales.ComposerManage()) {
-				a.ask.skills = false
-				a.page, a.set.sec, a.agents.tab = pageSettings, secAgents, tabSkills
-			}
+		menuFoot(func() {
+			menuFootRow(func() string { return locales.ComposerSkillsCount(len(chosen.Get()) + len(guides.All())) }, locales.ComposerManage(), func() {
+				open.Set(false)
+				a.agentTab.Set(tabSkills)
+				a.openSettings(secAgents)
+			})
 		})
-	})
+	}, overButton)
 }
 
 // chosenSkills are the names of the person's skills of mine the
-// conversation may use: the draft's choice of a new one (every one when it
+// conversation may use: the draft's choice (draft) of a new one (every one when it
 // has made none), or the choice on its way to the conversation conv, else
 // conv's own.
-func chosenSkills(dr *draft, conv *operator.Status, mine []skills.Skill) []string {
-	names := dr.skills
+func chosenSkills(draft []string, conv *operator.Status, mine []skills.Skill) []string {
+	names := draft
 	switch {
 	case names != nil:
 	case conv != nil:
@@ -152,14 +151,14 @@ func skillNamesOf(list []skills.Skill) []string {
 // main thread and in the order they were chosen; the menu shows them
 // meanwhile.
 func (a *app) setSkills(id string, dr *draft, names []string) {
-	dr.skills, dr.skillsSeq = names, dr.skillsSeq+1
-	seq := dr.skillsSeq
+	dr.skills.Set(names)
 	a.call("skills:"+id, locales.ComposerCallSkills(), func() error {
 		err := a.opt.Pilot.SetSkills(id, names)
 		a.post(func() {
-			if dr.skillsSeq == seq {
-				dr.skills = nil
+			if slices.Equal(dr.skills.Peek(), names) {
+				dr.skills.Set(nil)
 			}
+			a.pilotChanged()
 		})
 		return err
 	})
@@ -168,95 +167,82 @@ func (a *app) setSkills(id string, dr *draft, names []string) {
 // menuHead is the head of a menu of the box: its icon and title, a line
 // under them when there is one, and what right, when not nil, puts at its
 // end.
-func menuHead(c *mg.Context, ic *mg.SVG, title, desc string, right func()) {
-	p := pal(c)
-	mg.Row(c).Gap(menuGap).AlignItems(mg.Start).Padding(sp1, 10, sp2, 10).Children(func() {
-		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink).Margin(1, 0, 0, 0).Shrink(0)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, title).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+func menuHead(ic *mg.SVG, title, desc string, right func()) {
+	mg.Row().Style(s.Gap(menuGap), s.Align(s.Start), s.Padding(sp1, 10, sp2, 10)).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconBody), s.TextColor(pal.ink), s.MarginTop(1), s.NoShrink(true))
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(title).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink), s.SingleLine(true))
 			if desc != "" {
-				mg.Text(c, desc).FontSize(fsMicro).LineHeight(1.4).TextColor(p.ink3)
+				mg.Text(desc).Style(s.FontSize(fsMicro), s.LineHeight(1.4), s.TextColor(pal.ink3))
 			}
 		})
 		if right != nil {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(right)
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.NoShrink(true)).Children(right)
 		}
 	})
-	mg.Box(c).Height(1).Background(p.line).Margin(0, -6, sp1, -6)
+	mg.Box().Style(s.Height(1), s.Background(pal.line), s.Margin(0, -6, sp1, -6))
 }
 
-// menuLink is a small link at the head of a menu, dimmed when it would
-// change nothing, and reports a click.
-func menuLink(c *mg.Context, key, text string, on bool) bool {
-	p := pal(c)
-	b := mg.ButtonBase(c.Key(key)).Label(text).Disabled(!on)
-	ink := p.ink3
-	if on {
-		ink = p.accentInk
-	}
-	hovered := on && b.Hovered()
-	b.Children(func() {
-		t := mg.Text(c, text).FontSize(fsCaption).FontWeight(fwMedium).TextColor(ink)
-		if hovered {
-			t.Underline()
-		}
+// menuLink is a small link at the head of a menu, dimmed while on says it
+// would change nothing.
+func menuLink(text string, on func() bool) mg.Element {
+	return mg.ButtonBase().Label(text).Disabled(func() bool { return !on() }).DimDisabled(false).Group().Children(func() {
+		mg.Text(text).Style(menuLinkText)
 	})
-	return on && b.Clicked()
 }
+
+var menuLinkText = s.Of(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(pal.accentInk), s.GroupHover(s.Underline(true)),
+	s.Disabled(s.TextColor(pal.ink3), s.Underline(false)))
 
 // menuSection is the label over a group of a menu's rows, with its icon.
-func menuSection(c *mg.Context, ic *mg.SVG, text string) {
-	p := pal(c)
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(sp2, 10, sp1, 10).Children(func() {
-		mg.Icon(c, ic).FontSize(iconSmall).TextColor(p.ink3)
-		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3)
+func menuSection(ic *mg.SVG, text string) {
+	mg.Row().Style(s.Gap(6), s.Align(s.Center), s.Padding(sp2, 10, sp1, 10)).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
+		mg.Text(text).Style(caption, s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
 	})
 }
 
 // skillCheck is a skill of the menu: a check box, its name in bold and a
-// line of what it is about. A locked one is checked and cannot change. It
-// reports a click that changes it.
-func skillCheck(c *mg.Context, key, name, desc string, mono, on, locked bool) bool {
-	p := pal(c)
-	checked := on
-	b := mg.CheckboxBase(c.Key(key), &checked).Label(name).Padding(6, 10).Radius(rSmall).Gap(10).AlignItems(mg.Start).
-		Disabled(locked).DimDisabled(false)
-	hot := !locked && (b.Hovered() || b.Focused())
-	if hot {
-		b.Background(p.bg3)
+// line of what it is about, checked while on. A locked one is checked and
+// cannot change; toggle runs as the person changes another.
+func skillCheck(name, desc string, mono bool, on func() bool, locked bool, toggle func()) {
+	checked := mg.NewSignal(mg.Untrack(on))
+	if !locked {
+		mg.Watch(on, func(v, _ bool) { checked.Set(v) })
 	}
-	fillFade(b).Children(func() {
-		tickBox(c, on, locked, hot).Margin(1, 0, 0, 0)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Text(c, name).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
+	b := mg.CheckboxBase(checked).Label(name).Disabled(locked).DimDisabled(false).Style(skillOption)
+	if !locked {
+		b.Style(s.Hover(s.Background(pal.bg3)), s.Focused(s.Background(pal.bg3))).OnChange(toggle)
+	}
+	b.Children(func() {
+		tickBox(checked, locked).Style(s.MarginTop(1))
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			mg.Text(name).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink), s.SingleLine(true))
 			if desc != "" {
-				t := mg.Text(c, desc).FontSize(fsMicro).TextColor(p.ink3).SingleLine()
+				t := mg.Text(desc).Style(s.FontSize(fsMicro), s.TextColor(pal.ink3), s.SingleLine(true))
 				if mono {
-					t.Font("monospace")
+					t.Style(s.Font("monospace"))
 				}
 			}
 		})
 	})
-	return !locked && b.Changed()
 }
 
+var skillOption = s.Of(s.Padding(6, 10), s.Radius(rSmall), s.Gap(10), s.Align(s.Start), s.Justify(s.Start), fade)
+
 // tickBox is the box of a check box row: filled with the accent and a
-// check when on, paler when it cannot change, an outline when off.
-func tickBox(c *mg.Context, on, locked, hot bool) mg.Element {
-	p := pal(c)
-	box := mg.Box(c).Size(16, 16).Radius(4).Shrink(0).Center()
-	switch {
-	case on && locked:
-		box.Background(p.accentBtn.Alpha(0.45))
-	case on:
-		box.Background(p.accentBtn)
-	case hot:
-		box.Background(p.panel).Border(1.5, p.ink3)
-	default:
-		box.Background(p.panel).Border(1.5, p.line2)
+// check while on, paler when it cannot change, an outline when off.
+func tickBox(on *mg.Signal[bool], locked bool) mg.Element {
+	fill := pal.accentBtn
+	if locked {
+		fill = pal.accentBtn.Alpha(0.45)
 	}
-	if on {
-		box.Children(func() { mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.white) })
-	}
-	return box
+	return mg.Box().Style(tickStyle, s.When(on, s.Background(fill), s.BorderColor(s.Transparent))).Children(func() {
+		mg.Show(on, func() {
+			mg.Icon(icCheck).Style(s.FontSize(iconMicro), s.TextColor(pal.white))
+		})
+	})
 }
+
+var tickStyle = s.Of(s.Size(16), s.Radius(4), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center), s.Background(pal.panel),
+	s.BorderWidth(1.5), s.BorderColor(pal.line2), fade, s.GroupHover(s.BorderColor(pal.ink3)))

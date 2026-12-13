@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 )
 
@@ -23,11 +24,12 @@ func TestDurationsDoNotWrap(t *testing.T) {
 
 	const size = 40
 	plain, joined := "Pixel 9 · 38 s", "Pixel 9 · 38"+nbsp+"s"
-	measure := mg.NewTester(func(c *mg.Context) {
-		mg.Column(c).AlignItems(mg.Start).Children(func() {
-			mg.Text(c, "Pixel 9 · 38").FontSize(size).NoWrap()
-			mg.Text(c, plain).FontSize(size).NoWrap()
-			mg.Text(c, "38 s").FontSize(size).NoWrap()
+	unwrapped := s.Of(s.FontSize(size), s.NoWrap(true))
+	measure := newTester(t, func() {
+		mg.Column().Style(s.Align(s.Start)).Children(func() {
+			mg.Text("Pixel 9 · 38").Style(unwrapped)
+			mg.Text(plain).Style(unwrapped)
+			mg.Text("38 s").Style(unwrapped)
 		})
 	}, 800, 400)
 	upTo38, ok1 := measure.Find("Pixel 9 · 38")
@@ -37,10 +39,10 @@ func TestDurationsDoNotWrap(t *testing.T) {
 		t.Fatalf("cannot measure: %+v %+v %+v", upTo38, whole, unit)
 	}
 	w := (upTo38.W + whole.W) / 2 // room up to "38", not for the "s"
-	tt := mg.NewTester(func(c *mg.Context) {
-		mg.Column(c).AlignItems(mg.Start).Gap(30).Padding(10).Children(func() {
-			mg.Text(c, plain).FontSize(size).Width(w)
-			mg.Text(c, joined).FontSize(size).Width(w)
+	tt := newTester(t, func() {
+		mg.Column().Style(s.Align(s.Start), s.Gap(30), s.Padding(10)).Children(func() {
+			mg.Text(plain).Style(s.FontSize(size), s.Width(w))
+			mg.Text(joined).Style(s.FontSize(size), s.Width(w))
 		})
 	}, 800, 400)
 	img := tt.Image()

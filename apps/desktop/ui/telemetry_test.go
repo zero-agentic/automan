@@ -3,14 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
-	"image/png"
 	"net/url"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+	"unicode"
 
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
@@ -64,7 +62,7 @@ func newTelApp(t *testing.T, b telemetry.Backend) *telApp {
 	tel := telemetry.Open(opt)
 	ta := &telApp{testApp: newTestApp(t, fakeapi.OnePhone), tel: tel, dir: dir}
 	ta.app.opt.Telemetry = tel
-	ta.app.settings.UsageStats = true
+	ta.app.settings.Update(func(st *Settings) { st.UsageStats = true })
 	ta.app.opt.OnSettings = func(_, s Settings) {
 		ta.mu.Lock()
 		ta.changes = append(ta.changes, s)
@@ -86,7 +84,7 @@ func (ta *telApp) lastChange() (Settings, bool) {
 // eventually syncs until cond holds.
 func (ta *telApp) eventually(t *testing.T, tt *mg.Tester, what string, cond func() bool) {
 	t.Helper()
-	for i := 0; i < 250; i++ {
+	for range 250 {
 		ta.sync()
 		if tt != nil {
 			tt.Frame()
@@ -101,8 +99,8 @@ func (ta *telApp) eventually(t *testing.T, tt *mg.Tester, what string, cond func
 
 func TestNoNoteAboutUsageStatistics(t *testing.T) {
 	ta := newTelApp(t, &reports{})
-	tt := mg.NewTester(ta.view, 1280, 820)
-	if hasText(tt, "usage statistics") || !ta.settings.UsageStats || !ta.tel.Usage() || !DefaultSettings().UsageStats {
+	tt := newTester(t, ta.view, 1280, 820)
+	if tt.HasText("usage statistics") || !ta.settings.Peek().UsageStats || !ta.tel.Usage() || !DefaultSettings().UsageStats {
 		t.Fatalf("a note, or statistics off by default: %q", tt.Texts())
 	}
 }
@@ -110,31 +108,28 @@ func TestNoNoteAboutUsageStatistics(t *testing.T) {
 func TestPrivacySettings(t *testing.T) {
 	ta := newTelApp(t, &reports{})
 	ta.tel.Count("runs.started")
-	ta.page, ta.set.sec = pageSettings, secPrivacy
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.openSettings(secPrivacy)
+	tt := newTester(t, ta.view, 1280, 820)
+	settle(tt)
 	for _, want := range []string{"Share anonymous usage statistics and crash reports", "What's shared", "Send feedback…"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Show what's shared"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Show what's shared")
+	settle(tt)
 	for _, want := range []string{"What Automan shares", `"install_id"`, `"runs.started": 1`, "never include what is on your phones' screens"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click("Close"); err != nil {
-		t.Fatal(err)
-	}
-	if hasText(tt, "What Automan shares") {
+	press(t, tt, "Close")
+	settle(tt)
+	if tt.HasText("What Automan shares") {
 		t.Fatal("the dialog stayed open")
 	}
 
-	if err := tt.Click("Share anonymous usage statistics and crash reports"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Share anonymous usage statistics and crash reports")
 	ta.eventually(t, tt, "usage statistics off", func() bool { return !ta.tel.Usage() })
 	if s, _ := ta.lastChange(); s.UsageStats {
 		t.Fatal("the switch did not save")
@@ -144,9 +139,10 @@ func TestPrivacySettings(t *testing.T) {
 	}
 
 	t.Setenv("DO_NOT_TRACK", "1")
-	tt.Frame()
-	if !hasText(tt, "Off: DO_NOT_TRACK is set on this computer.") {
-		t.Fatalf("DO_NOT_TRACK not shown: %q", tt.Texts())
+	tt2 := newTester(t, ta.view, 1280, 820)
+	settle(tt2)
+	if !tt2.HasText("Off: DO_NOT_TRACK is set on this computer.") {
+		t.Fatalf("DO_NOT_TRACK not shown: %q", tt2.Texts())
 	}
 }
 
@@ -166,71 +162,56 @@ func openedIssue(t *testing.T, tt *mg.Tester) url.Values {
 
 func TestFeedbackOpensAGitHubIssue(t *testing.T) {
 	ta := newTelApp(t, &reports{})
-	ta.page, ta.set.sec = pageSettings, secAdvanced
-	tt := mg.NewTester(ta.view, 1280, 820)
-	if err := tt.Click("Send feedback…"); err != nil {
-		t.Fatal(err)
-	}
-	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.t.fb.reading })
+	ta.openSettings(secAdvanced)
+	tt := newTester(t, ta.view, 1280, 820)
+	settle(tt)
+	press(t, tt, "Send feedback…")
+	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.fb.reading.Peek() })
+	settle(tt)
 	for _, want := range []string{"What happened, or what would make Automan better?", "Issues are public."} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Fatalf("no %q in %q", want, tt.Texts())
 		}
 	}
 	tt.Type("The mirror froze after I unlocked the phone.")
-	if err := tt.Click("Review diagnostics"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Phones (1):") || !hasText(tt, "Automan 1.2.3") {
+	press(t, tt, "Review diagnostics")
+	settle(tt)
+	if !tt.HasText("Phones (1):") || !tt.HasText("Automan 1.2.3") {
 		t.Fatalf("diagnostics: %q", tt.Texts())
 	}
-	if err := tt.Click("Open on GitHub"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, "Open on GitHub")
+	settle(tt)
 	q := openedIssue(t, tt)
 	if q.Get("template") != telemetry.IssueTemplate || q.Get("title") != "The mirror froze after I unlocked the phone." ||
 		q.Get("message") != "The mirror froze after I unlocked the phone." || !strings.HasPrefix(q.Get("version"), "Automan 1.2.3 · ") ||
 		!strings.Contains(q.Get("diagnostics"), "Phones (1):") {
 		t.Fatalf("issue %v", q)
 	}
-	for _, d := range ta.devices {
+	for _, d := range ta.devices.Peek() {
 		if strings.Contains(q.Get("diagnostics"), d.Info.ID) {
 			t.Fatalf("the diagnostics name the phone %q", d.Info.ID)
 		}
 	}
-	if ta.t.fb.open || ta.t.fb.message != "" {
-		t.Fatalf("the dialog stayed open with its draft: %+v", ta.t.fb)
+	if ta.fb.open.Peek() || ta.fb.message.Peek() != "" {
+		t.Fatalf("the dialog stayed open with its draft: open=%v message=%q", ta.fb.open.Peek(), ta.fb.message.Peek())
 	}
 }
 
 func TestFeedbackWithoutDiagnostics(t *testing.T) {
 	ta := newTelApp(t, nil) // a development build: feedback needs no backend
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	ta.openFeedback()
-	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.t.fb.reading })
-	if err := tt.Click("Title"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("Dark icon")
-	if err := tt.Click("Message"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Type("Please add one.")
-	if err := tt.Click("Attach diagnostics: versions, settings, phone models and Automan's recent logs"); err != nil {
-		t.Fatal(err)
-	}
-	if err := tt.Click("Copy feedback"); err != nil {
-		t.Fatal(err)
-	}
+	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.fb.reading.Peek() })
+	settle(tt)
+	typeIn(t, tt, "Title", "Dark icon")
+	typeIn(t, tt, "Message", "Please add one.")
+	press(t, tt, "Attach diagnostics: versions, settings, phone models and Automan's recent logs")
+	press(t, tt, "Copy feedback")
 	if got := tt.Clipboard(); !strings.HasPrefix(got, "Dark icon\n\nPlease add one.") || strings.Contains(got, "Phones (") {
 		t.Fatalf("clipboard %q", got)
 	}
-	if err := tt.Click("Open on GitHub"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, "Open on GitHub")
+	settle(tt)
 	q := openedIssue(t, tt)
 	if q.Get("title") != "Dark icon" || q.Get("message") != "Please add one." || q.Has("diagnostics") || q.Get("version") == "" {
 		t.Fatalf("issue %v", q)
@@ -239,17 +220,16 @@ func TestFeedbackWithoutDiagnostics(t *testing.T) {
 
 func TestFeedbackWhenTheBrowserFails(t *testing.T) {
 	ta := newTelApp(t, &reports{})
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.FailOpenURL(errors.New("no browser"))
 	ta.openFeedback()
-	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.t.fb.reading })
+	ta.eventually(t, tt, "the diagnostics", func() bool { return !ta.fb.reading.Peek() })
+	settle(tt)
 	tt.Type("Hi")
-	if err := tt.Click("Open on GitHub"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Couldn't open the browser") || !ta.t.fb.open || ta.t.fb.message != "Hi" {
-		t.Fatalf("after a failed open: %q, %+v", tt.Texts(), ta.t.fb)
+	press(t, tt, "Open on GitHub")
+	settle(tt)
+	if !tt.HasText("Couldn't open the browser") || !ta.fb.open.Peek() || ta.fb.message.Peek() != "Hi" {
+		t.Fatalf("after a failed open: %q, open=%v message=%q", tt.Texts(), ta.fb.open.Peek(), ta.fb.message.Peek())
 	}
 }
 
@@ -260,17 +240,17 @@ func TestMenusOfferFeedback(t *testing.T) {
 		t.Fatalf("help menu %+v", help)
 	}
 	help.Submenu[0].Click(help.Submenu[0], (*mygo.Window)(nil))
-	if !ta.t.fb.open {
+	if !ta.fb.open.Peek() {
 		t.Fatal("Send Feedback… did not open the dialog")
 	}
 	plain := newTestApp(t, fakeapi.OnePhone)
 	if plain.helpMenu() != nil {
 		t.Fatal("a Help menu without telemetry")
 	}
-	tt := mg.NewTester(plain.view, 1280, 820)
-	plain.page = pageSettings
-	tt.Frame()
-	if hasText(tt, "Send feedback…") {
+	tt := newTester(t, plain.view, 1280, 820)
+	plain.page.Set(pageSettings)
+	settle(tt)
+	if tt.HasText("Send feedback…") {
 		t.Fatal("Send feedback without telemetry")
 	}
 }
@@ -278,48 +258,59 @@ func TestMenusOfferFeedback(t *testing.T) {
 // TestTelemetryScreenshots renders Send Feedback, What Automan shares and
 // Settings › Privacy in light and dark into $AUTOMAN_SCREENSHOTS.
 func TestTelemetryScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
-	shoot := func(ta *telApp, name string, setup func()) {
+	write := shotWriter(t)
+	shoot := func(ta *telApp, name string, setup func(*mg.Tester)) {
 		t.Helper()
 		for _, dark := range []bool{false, true} {
-			tt := mg.NewTester(ta.view, 1280, 820)
+			tt := newTester(t, ta.view, 1280, 820)
 			tt.SetScale(2)
 			tt.SetDark(dark)
 			if setup != nil {
-				setup()
+				setup(tt)
 			}
-			ta.eventually(t, tt, "posted work", func() bool { return !ta.t.fb.reading })
-			tt.Frame()
+			ta.eventually(t, tt, "posted work", func() bool { return !ta.fb.reading.Peek() })
+			settle(tt)
 			suffix := "-light.png"
 			if dark {
 				suffix = "-dark.png"
 			}
-			f, err := os.Create(filepath.Join(dir, name+suffix))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+			write(tt, name+suffix)
 		}
 	}
 	ta := newTelApp(t, &reports{})
 	ta.tel.Count("runs.started")
 	ta.tel.Count("tools.phone_tap")
-	shoot(ta, "feedback", func() {
-		if !ta.t.fb.open {
+	shoot(ta, "feedback", func(*mg.Tester) {
+		if !ta.fb.open.Peek() {
 			ta.openFeedback()
-			ta.t.fb.title = "Mirror froze"
-			ta.t.fb.message = "The mirror froze after I unlocked the phone from the computer."
-			ta.t.fb.review = true
+			ta.fb.title.Set("Mirror froze")
+			ta.fb.message.Set("The mirror froze after I unlocked the phone from the computer.")
+			ta.fb.review.Set(true)
 		}
 	})
-	ta.t.fb.open = false
-	ta.page, ta.set.sec = pageSettings, secPrivacy
+	ta.fb.open.Set(false)
+	ta.openSettings(secPrivacy)
 	shoot(ta, "settings-privacy", nil)
-	shoot(ta, "whats-shared", func() { ta.openShared() })
+	shoot(ta, "whats-shared", func(tt *mg.Tester) {
+		settle(tt)
+		press(t, tt, "Show what's shared")
+	})
+}
+
+// TestFeedbackDiagnosticsStayEnglish: the diagnostics in a feedback issue
+// are for whoever reads the issue, in English, whatever language the app
+// shows.
+func TestFeedbackDiagnosticsStayEnglish(t *testing.T) {
+	inLanguage(t, "zh-Hans")
+	ta := newTestApp(t, fakeapi.OnePhone)
+	lines := strings.Join(ta.diagnosticLines(), "\n")
+	if !strings.Contains(lines, "keep 30 days") {
+		t.Errorf("the diagnostics do not say the retention in English: %q", lines)
+	}
+	for _, r := range lines {
+		if unicode.Is(unicode.Han, r) {
+			t.Errorf("Chinese in the diagnostics: %q", lines)
+			break
+		}
+	}
 }

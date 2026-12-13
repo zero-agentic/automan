@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"testing"
 	"time"
 
@@ -27,20 +26,20 @@ import (
 func TestCompanionNewerElsewhereIsLeftToThePerson(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
 	ut.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionNewerElsewhere)
-	tt := mg.NewTester(ut.view, 1280, 820)
-	ut.frameUntil(t, tt, "the card", func() bool { return hasText(tt, locales.CompanionNewerElsewhereTitle()) })
-	mustHave(t, tt, locales.CompanionNewerElsewhereBody())
+	tt := newTester(t, ut.view, 1280, 820)
+	waitText(t, ut.testApp, tt, "the card", locales.CompanionNewerElsewhereTitle())
+	textsLack(t, tt, "the card", locales.CompanionNewerElsewhereBody())
 	for _, label := range []string{locales.CompanionReinstallLabel("Pixel 9"), locales.CompanionInstallLabel("Pixel 9"), locales.CompanionUpdateLabel("Pixel 9")} {
 		if _, ok := tt.Find(label); ok {
 			t.Errorf("the card offers %q: %q", label, tt.Texts())
 		}
 	}
 	for _, s := range []string{locales.CompanionReinstallTitle(), locales.CompanionReinstallDeletes(), locales.UpdateCompanionAuto(), locales.CompanionAllowHint()} {
-		if hasText(tt, s) {
+		if tt.HasText(s) {
 			t.Errorf("the card says %q: %q", s, tt.Texts())
 		}
 	}
-	if !ut.phoneTasksFor(*ut.device("pixel-9")) {
+	if !mg.Untrack(func() bool { return ut.phoneTasksFor(*ut.device("pixel-9")) }) {
 		t.Error("no tasks on the phone, where Automan on the phone is installed")
 	}
 
@@ -50,27 +49,27 @@ func TestCompanionNewerElsewhereIsLeftToThePerson(t *testing.T) {
 	}
 	ut.updateTick(time.Now().Add(7 * time.Hour))
 	ut.sync()
-	if ut.companionUpdating("pixel-9") || len(ut.api.CompanionUpdates()) != 0 || len(ut.api.Replaces()) != 0 || len(ut.api.Installs()) != 0 {
+	if mg.Untrack(func() bool { return ut.companionUpdating("pixel-9") }) || len(ut.api.CompanionUpdates()) != 0 || len(ut.api.Replaces()) != 0 || len(ut.api.Installs()) != 0 {
 		t.Fatalf("Automan changed the app by itself: updates %v, reinstalls %v, installs %v", ut.api.CompanionUpdates(), ut.api.Replaces(), ut.api.Installs())
 	}
 
 	d := *ut.device("pixel-9")
 	for name, run := range map[string]func(gateway.DeviceView){"Install": ut.installCompanion, "Reinstall": ut.replaceCompanion} {
-		ut.comp.state["pixel-9"] = driver.CompanionOutdated // as read before
+		ut.setCompanionState("pixel-9", driver.CompanionOutdated) // as read before
 		run(d)
-		ut.frameUntil(t, tt, name, func() bool { return ut.comp.installing["pixel-9"].IsZero() })
-		if got := ut.comp.state["pixel-9"]; got != driver.CompanionNewerElsewhere {
+		ut.waitFor(t, name, func() bool { settle(tt); return ut.phone.comp.installing.Peek()["pixel-9"].IsZero() })
+		settle(tt)
+		if got := ut.phone.comp.state.Peek()["pixel-9"]; got != driver.CompanionNewerElsewhere {
 			t.Errorf("%s: state %q, want newer_elsewhere", name, got)
 		}
-		if ut.comp.confirm != "" || ut.comp.err["pixel-9"] != "" || ut.comp.removed["pixel-9"] || ut.comp.reinstalled["pixel-9"] {
-			t.Errorf("%s: asking about %q, error %q, removed %v, reinstalled %v", name, ut.comp.confirm, ut.comp.err["pixel-9"],
-				ut.comp.removed["pixel-9"], ut.comp.reinstalled["pixel-9"])
+		if ut.phone.comp.confirmOpen.Peek() || ut.phone.comp.err.Peek()["pixel-9"] != "" || ut.phone.comp.removed.PeekHas("pixel-9") || ut.phone.comp.reinstalled.PeekHas("pixel-9") {
+			t.Errorf("%s: asking %v, error %q, removed %v, reinstalled %v", name, ut.phone.comp.confirmOpen.Peek(), ut.phone.comp.err.Peek()["pixel-9"],
+				ut.phone.comp.removed.PeekHas("pixel-9"), ut.phone.comp.reinstalled.PeekHas("pixel-9"))
 		}
-		if slices.Contains(ut.toasts, locales.CompanionOnToast("Pixel 9")) {
-			t.Errorf("%s: a ready toast: %q", name, ut.toasts)
+		if tt.HasText(locales.CompanionOnToast("Pixel 9")) {
+			t.Errorf("%s: a ready toast: %q", name, tt.Texts())
 		}
-		tt.Frame()
-		mustHave(t, tt, locales.CompanionNewerElsewhereTitle(), locales.CompanionNewerElsewhereBody())
+		textsLack(t, tt, name, locales.CompanionNewerElsewhereTitle(), locales.CompanionNewerElsewhereBody())
 	}
 	if len(ut.api.Replaces()) != 0 || len(ut.api.Installs()) != 0 {
 		t.Errorf("reinstalls %v, installs %v", ut.api.Replaces(), ut.api.Installs())
@@ -98,16 +97,19 @@ func TestCompanionReinstallInPlaceSaysDataKept(t *testing.T) {
 			ta := newTestApp(t, fakeapi.Companion)
 			ta.api.SetCompanion("pixel-9", c.cs)
 			ta.waitFor(t, "Pixel 9", func() bool { return ta.device("pixel-9") != nil })
+			tt := newTester(t, ta.view, 1280, 820)
+			settle(tt)
 			ta.setUpCompanion(*ta.device("pixel-9"), c.replace)
-			ta.waitFor(t, "the install", func() bool { return ta.comp.installing["pixel-9"].IsZero() })
-			if !slices.Contains(ta.toasts, c.want) {
-				t.Errorf("toasts %q, want %q", ta.toasts, c.want)
+			ta.waitFor(t, "the install", func() bool { return ta.phone.comp.installing.Peek()["pixel-9"].IsZero() })
+			settle(tt)
+			if !tt.HasText(c.want) {
+				t.Errorf("no toast %q: %q", c.want, tt.Texts())
 			}
-			if other := map[string]string{kept: ready, ready: kept}[c.want]; slices.Contains(ta.toasts, other) {
-				t.Errorf("toasts %q, and %q among them", ta.toasts, other)
+			if other := map[string]string{kept: ready, ready: kept}[c.want]; tt.HasText(other) {
+				t.Errorf("unexpected toast %q: %q", other, tt.Texts())
 			}
-			if ta.comp.reinstalled["pixel-9"] || len(ta.api.Replaces()) != 0 || ta.comp.err["pixel-9"] != "" {
-				t.Errorf("reinstalled %v, reinstalls %v, error %q", ta.comp.reinstalled["pixel-9"], ta.api.Replaces(), ta.comp.err["pixel-9"])
+			if ta.phone.comp.reinstalled.PeekHas("pixel-9") || len(ta.api.Replaces()) != 0 || ta.phone.comp.err.Peek()["pixel-9"] != "" {
+				t.Errorf("reinstalled %v, reinstalls %v, error %q", ta.phone.comp.reinstalled.PeekHas("pixel-9"), ta.api.Replaces(), ta.phone.comp.err.Peek()["pixel-9"])
 			}
 		})
 	}
@@ -124,20 +126,20 @@ func TestCompanionLineAndCheckupForNewerElsewhere(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
 	ta.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionNewerElsewhere)
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionNewerElsewhere })
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { settle(tt); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionNewerElsewhere })
 	ta.openCheckup(*ta.device("pixel-9"))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
-	mustHave(t, tt, locales.CheckCompanionNewerElsewhere())
+	checkedUp(t, ta, tt, "pixel-9")
+	textsLack(t, tt, "the checkup", locales.CheckCompanionNewerElsewhere())
 	for _, b := range []string{locales.CompanionReinstall(), locales.CompanionInstall(), locales.CompanionUpdate(), locales.CompanionTurnOn()} {
 		if _, ok := tt.Find(b); ok {
 			t.Errorf("the checkup offers %q: %q", b, tt.Texts())
 		}
 	}
-	if hasText(tt, locales.CompanionReinstallDeletes()) {
+	if tt.HasText(locales.CompanionReinstallDeletes()) {
 		t.Errorf("the checkup speaks of a reinstall: %q", tt.Texts())
 	}
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt.Frame()
-	mustHave(t, tt, line)
+	ta.openSettings(secPhones)
+	settle(tt)
+	textsLack(t, tt, "Settings › Phones", line)
 }

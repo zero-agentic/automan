@@ -1,8 +1,10 @@
 package ui
 
 import (
+	"reflect"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -25,8 +27,8 @@ const (
 )
 
 // control is a phone's state of control, worked out once for every
-// surface: the header's chip, the phone's window, the dock's bar, the tile, the
-// handoff card, the job row and the composer.
+// surface: the header's chip, the phone's window, the tile, the handoff
+// card, the job row and the composer.
 type control struct {
 	state controlState
 	agent string           // the task's agent, at the start of a sentence
@@ -122,18 +124,25 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	return ctl
 }
 
-// controlAt is the control of phone d now.
+// controlAt is the control of phone d now; followed where it is read in a
+// binding.
 func (a *app) controlAt(d gateway.DeviceView) control {
 	var conv *operator.Status
-	if s, ok := a.activeConv(d.Info.ID); ok {
-		conv = &s
+	if st, ok := a.activeConv(d.Info.ID); ok {
+		conv = &st
 	}
-	return a.controlOf(d, a.taskOf(d.Info.ID), conv)
+	return a.controlOf(d, taskOf(a.tasks.Get(), d.Info.ID), conv)
 }
 
-// approvalOn says an approval waits for the person on a phone.
+// controlMemo follows the control of the phone dev.
+func (a *app) controlMemo(dev *mg.Memo[gateway.DeviceView]) *mg.Memo[control] {
+	return mg.NewMemoFunc(func() control { return a.controlAt(dev.Get()) },
+		func(x, y control) bool { return reflect.DeepEqual(x, y) })
+}
+
+// approvalOn says an approval waits for the person on a phone; followed.
 func (a *app) approvalOn(device string) bool {
-	for _, n := range a.needs {
+	for _, n := range a.needs.Get() {
 		if n.DeviceID == device && n.Kind == gateway.NeedApproval {
 			return true
 		}
@@ -141,57 +150,52 @@ func (a *app) approvalOn(device string) bool {
 	return false
 }
 
+// handoffFor returns the open handoff on a phone; followed. The gateway
+// ranks it above the person's control, so a phone the person took over
+// shows as needing them once the agent calls phone_handoff to wait.
+func (a *app) handoffFor(deviceID string) (gateway.NeedView, bool) {
+	for _, n := range a.needs.Get() {
+		if n.Kind == gateway.NeedHandoff && n.DeviceID == deviceID {
+			return n, true
+		}
+	}
+	return gateway.NeedView{}, false
+}
+
 // controlButtons are the control's Take over, Done and Hand back, and Stop
 // where stop says the surface has it, with o's look.
-func (a *app) controlButtons(c *mg.Context, id string, ctl control, o btnOpt, stop bool) {
+func (a *app) controlButtons(id string, ctl *mg.Memo[control], o btnOpt, stop bool) {
 	primary := o
 	if !o.dark {
 		primary.kind = btnPrimary
 	}
-	if ctl.takeOver && button(c.Key("ctl-take-"+id), locales.PhoneTakeOver(), o).Clicked() {
-		a.takeOver(id)
+	on := func(f func(control) bool) func() bool { return func() bool { return f(ctl.Get()) } }
+	mg.Show(on(func(c control) bool { return c.takeOver }), func() {
+		button(locales.PhoneTakeOver(), o).OnClick(func() { a.takeOver(id) })
+	})
+	mg.Show(on(func(c control) bool { return c.done }), func() {
+		button(locales.NeedsDone(), primary).Tooltip(func() string { return locales.NeedsDoneTooltip(ctl.Get().who) }).
+			OnClick(func() { a.handBack(id) })
+	})
+	mg.Show(on(func(c control) bool { return c.handBack }), func() {
+		button(locales.PhoneHandBack(), primary).OnClick(func() { a.handBack(id) })
+	})
+	if !stop {
+		return
 	}
-	if ctl.done && button(c.Key("ctl-done-"+id), locales.NeedsDone(), primary).Tooltip(locales.NeedsDoneTooltip(ctl.who)).Clicked() {
-		a.handBack(id)
-	}
-	if ctl.handBack && button(c.Key("ctl-back-"+id), locales.PhoneHandBack(), primary).Clicked() {
-		a.handBack(id)
-	}
-	if stop && ctl.stop {
+	mg.Show(on(func(c control) bool { return c.stop }), func() {
 		red := o
-		red.kind, red.label = btnRed, locales.DockStop(ctl.who)
-		if button(c.Key("ctl-stop-"+id), locales.TasksStop(), red).Tooltip(locales.DockStop(ctl.who)).Clicked() {
-			a.stop(id)
-		}
-	}
+		red.kind = btnRed
+		stopLabel := func() string { return locales.DockStop(ctl.Get().who) }
+		button(locales.TasksStop(), red).Label(stopLabel).Tooltip(stopLabel).OnClick(func() { a.stop(id) })
+	})
 }
 
-// controlButtonsWidth is how wide controlButtons draws, without Stop, small
-// or not, with gap between them.
-func controlButtonsWidth(c *mg.Context, ctl control, small bool, gap float32) float32 {
-	var w float32
-	n := 0
-	for _, b := range []struct {
-		on    bool
-		label string
-	}{{ctl.takeOver, locales.PhoneTakeOver()}, {ctl.done, locales.NeedsDone()}, {ctl.handBack, locales.PhoneHandBack()}} {
-		if b.on {
-			w += buttonWidth(c, b.label, small)
-			n++
-		}
-	}
-	if n > 1 {
-		w += float32(n-1) * gap
-	}
-	return w
-}
-
-// handBack is Hand back, or Done, anywhere but the composer: it hands
-// back at once, with what the box under the phone's thread holds as the
-// note.
+// handBack is Hand back, or Done, anywhere: it hands back at once, with
+// what the box under the phone's thread holds as the note.
 func (a *app) handBack(id string) {
 	if d := a.device(id); d != nil {
-		a.giveBack(id, a.controlAt(*d))
+		a.giveBack(id, mg.Untrack(func() control { return a.controlAt(*d) }))
 	}
 }
 
@@ -205,11 +209,8 @@ func (a *app) giveBack(id string, ctl control) {
 	note := ""
 	if ctl.noted() {
 		dr := a.backDraft(id, ctl)
-		note = strings.TrimSpace(dr.text)
-		if dr.text != "" {
-			dr.text = ""
-			dr.gen++
-		}
+		note = strings.TrimSpace(dr.text.Peek())
+		dr.text.Set("")
 	}
 	if ctl.state == ctlWaiting {
 		a.decide(ctl.need, gateway.AllowOnce, note)
@@ -221,8 +222,16 @@ func (a *app) giveBack(id string, ctl control) {
 // backDraft is the draft the composer holds the note in: the running
 // conversation's, else the phone's new conversation's.
 func (a *app) backDraft(id string, ctl control) *draft {
-	if s, ok := a.activeConv(id); ok && ctl.task != "" && s.TaskID == ctl.task {
-		return a.draftOf(s.ID)
+	type active struct {
+		st operator.Status
+		ok bool
+	}
+	res := mg.Untrack(func() active {
+		st, ok := a.activeConv(id)
+		return active{st, ok}
+	})
+	if res.ok && ctl.task != "" && res.st.TaskID == ctl.task {
+		return a.draftOf(res.st.ID)
 	}
 	return a.draftOf(newDraft(id))
 }
@@ -230,45 +239,46 @@ func (a *app) backDraft(id string, ctl control) *draft {
 // controlText is what the control says: its bold start and the rest.
 type controlText struct{ bold, rest string }
 
+// words is all the control says.
+func (t controlText) words() string { return strings.TrimSpace(t.bold + t.rest) }
+
 // controlDot is the control's dot: green and pulsing while the agent
 // works, gray while the person holds the phone or the agent left, and the
 // color of the request's card while it waits for the person: violet for a
 // handoff, amber for an answer.
-func controlDot(p *palette, ctl control) (col mg.Color, live bool) {
+func controlDot(ctl control) (col s.Color, live bool) {
 	switch {
 	case ctl.holding(), ctl.left:
-		return p.ink3, false
+		return pal.ink3, false
 	case ctl.state == ctlWorking:
-		return p.green, true
+		return pal.green, true
 	case ctl.state == ctlWaiting:
-		return p.accent, false
+		return pal.accent, false
 	}
-	return p.amberDot, false
+	return pal.amberDot, false
 }
 
 // headChip is a state in a page's header: a pill for a dot, the words and
-// small buttons, no narrower than least.
-func headChip(c *mg.Context, label string, least float32) mg.Element {
-	p := pal(c)
-	return mg.Row(c).Height(30).Shrink(1).MinWidth(least).Gap(sp2).AlignItems(mg.Center).Padding(0, 3, 0, 10).
-		Radius(8).Background(p.bg2).Border(1, p.line).Role(mg.RoleStatus).Label(label)
+// small buttons.
+func headChip[V mg.StringValue](label V) mg.Element {
+	return mg.Row().Style(headChipStyle).Role(mg.RoleStatus).Label(label)
 }
+
+var headChipStyle = s.Of(s.Height(30), s.Shrink(1), s.Gap(sp2), s.Align(s.Center), s.Padding(0, 3, 0, 10), s.Radius(8),
+	s.Background(pal.bg2), s.BorderWidth(1), s.BorderColor(pal.line))
 
 // controlChip is the control in the phone page's header, after the
 // phone's name: its dot, its bold start and its buttons. All its words
 // are its tooltip; a handoff's reason is on the Needs you card too.
 // Nothing of it is over or above the mirror, which keeps its place as the
-// control changes.
-func (a *app) controlChip(c *mg.Context, id string, ctl control) {
-	p := pal(c)
-	words := strings.TrimSpace(ctl.text.bold + ctl.text.rest)
-	// In a narrow window the words give way, never the buttons: the
-	// phone's name and line beside the chip shrink first.
-	least := 10 + 8 + 2*sp2 + controlButtonsWidth(c, ctl, true, sp1) + 3 + 2
-	headChip(c.Key("control-"+id), words, least).Tooltip(words).Children(func() {
-		col, live := controlDot(p, ctl)
-		dot(c, col, live)
-		mg.Text(c, strings.TrimRight(ctl.text.bold, " :：")).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().MinWidth(0).Shrink(1)
-		mg.Row(c).Gap(sp1).Shrink(0).Children(func() { a.controlButtons(c, id, ctl, btnOpt{small: true}, false) })
+// control changes. In a narrow window the words give way, never the
+// buttons: the phone's name and line beside the chip shrink first.
+func (a *app) controlChip(id string, ctl *mg.Memo[control]) {
+	words := func() string { return ctl.Get().text.words() }
+	headChip(words).Tooltip(words).Style(s.NoShrink(false)).Children(func() {
+		dot(func() s.Color { col, _ := controlDot(ctl.Get()); return col }, func() bool { _, live := controlDot(ctl.Get()); return live })
+		mg.Text(func() string { return strings.TrimRight(ctl.Get().text.bold, " :：") }).
+			Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.SingleLine(true), s.MinWidth(0), s.Shrink(1))
+		mg.Row().Style(s.Gap(sp1), s.NoShrink(true)).Children(func() { a.controlButtons(id, ctl, btnOpt{small: true}, false) })
 	})
 }

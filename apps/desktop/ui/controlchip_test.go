@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -25,9 +26,12 @@ import (
 // have no video.
 func stillMirror(ta *testApp, id string, img image.Image) *mirror {
 	b := img.Bounds()
-	m := &mirror{a: ta.app, id: id, state: "playing", bitmap: mg.NewBitmap(img),
-		picW: b.Dx(), picH: b.Dy(), used: ta.buildSeq, retry: time.Now().Add(time.Hour)}
-	ta.mirrors[id] = m
+	m := ta.mirrorOf(id, false)
+	m.bitmap = mg.NewBitmap(img)
+	m.state.Set(mirrorPlaying)
+	m.shape.Set(picShape{w: b.Dx(), h: b.Dy()})
+	m.pic.Set(true)
+	m.retry = time.Now().Add(time.Hour)
 	return m
 }
 
@@ -64,13 +68,13 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 	}
 	words := []string{locales.ControlInControl(), locales.ControlNeedsYou(""), locales.DockWorking(""), locales.ControlAnswer("")}
 	for _, x := range tt.AccessAll() {
-		s, r := x.Name, x.Bounds
+		nm, r := x.Name, x.Bounds
 		if r.X <= sidebarWidth || r.X+r.W > panel.X || r.W == 0 {
 			continue
 		}
 		for _, w := range words {
-			if strings.Contains(s, strings.TrimSpace(w)) {
-				b.text, b.words = r, s
+			if strings.Contains(nm, strings.TrimSpace(w)) {
+				b.text, b.words = r, nm
 			}
 		}
 	}
@@ -85,7 +89,7 @@ func findPhone(t *testing.T, tt *mg.Tester, name string) phoneBoxes {
 func clickScreen(t *testing.T, ta *testApp, tt *mg.Tester, scr mg.Rect, fx, fy float32) (down, up screen.Point) {
 	t.Helper()
 	n := len(ta.api.Inputs())
-	tt.ClickAt(scr.X+fx*scr.W, scr.Y+fy*scr.H)
+	tt.ClickAt(mg.Point{X: scr.X + fx*scr.W, Y: scr.Y + fy*scr.H})
 	var got []fakeapi.Input
 	ta.waitFor(t, "the touch", func() bool { got = ta.api.Inputs()[n:]; return len(got) >= 2 })
 	if got[0].Kind != "touch" || got[0].Action != driver.TouchDown || got[1].Action != driver.TouchUp {
@@ -115,20 +119,21 @@ func TestControlChipInTheHeader(t *testing.T) {
 					ta := newTestAppTimeout(t, sc, 10*time.Minute)
 					ta.waitFor(t, "the phone in the person's hands", func() bool {
 						if sc == fakeapi.Handoff {
-							_, ok := ta.handoffFor("pixel-9")
-							return ok
+							return mg.Untrack(func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
 						}
-						return len(ta.devices) > 0 && ta.devices[0].Status == gateway.DeviceInControl
+						ds := ta.devices.Peek()
+						return len(ds) > 0 && ds[0].Status == gateway.DeviceInControl
 					})
 					img, _ := fakeCheckout(t, 360, 800, 3, lang != "en")
 					m := stillMirror(ta, "pixel-9", img)
 					w, h := float32(size[0]), float32(size[1])
-					tt := mg.NewTester(ta.view, size[0], size[1])
+					tt := newTester(t, ta.view, w, h)
 					inLanguage(t, lang, tt)
 					tt.Frame()
 					b := findPhone(t, tt, "Pixel 9")
 					checkChip(t, b, w, h)
 					first := b.screen
+					sh := m.shape.Peek()
 
 					// Clicks along the top of the screen and down its
 					// middle reach the phone where they land on its
@@ -136,7 +141,7 @@ func TestControlChipInTheHeader(t *testing.T) {
 					for _, fy := range []float32{0.01, 0.035, 0.065, 0.5, 0.97} {
 						for _, fx := range []float32{0.04, 0.5, 0.96} {
 							down, up := clickScreen(t, ta, tt, b.screen, fx, fy)
-							x, y := int(fx*float32(m.picW)), int(fy*float32(m.picH))
+							x, y := int(fx*float32(sh.w)), int(fy*float32(sh.h))
 							if !nearPoint(down, x, y) || down != up {
 								t.Errorf("a click at %.2f, %.2f of the screen touched %v to %v, want %d, %d", fx, fy, down, up, x, y)
 							}
@@ -152,7 +157,8 @@ func TestControlChipInTheHeader(t *testing.T) {
 						}
 					}
 					if size == [2]int{1040, 620} {
-						tt.SetSize(900, 600)
+						tt.Resize(900, 600)
+						tt.Frame()
 						checkChip(t, findPhone(t, tt, "Pixel 9"), 900, 600)
 					}
 				})
@@ -194,21 +200,21 @@ func TestTouchTakesOverInPlace(t *testing.T) {
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
 	img, _ := fakeCheckout(t, 360, 800, 3, false)
 	stillMirror(ta, "pixel-9", img)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	before := findPhone(t, tt, "Pixel 9")
 	if !before.chip || strings.HasPrefix(before.words, locales.ControlInControl()) {
 		t.Fatalf("no chip with Take over while the agent works: %q", tt.Texts())
 	}
-	x, y := before.screen.X+before.screen.W/2, before.screen.Y+before.screen.H*0.3
-	tt.Press(x, y)
-	ta.waitFor(t, "the takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	pt := mg.Point{X: before.screen.X + before.screen.W/2, Y: before.screen.Y + before.screen.H*0.3}
+	tt.Press(pt, 0)
+	ta.waitFor(t, "the takeover", func() bool { return ta.devices.Peek()[0].Status == gateway.DeviceInControl })
 	tt.Frame()
 	held := findPhone(t, tt, "Pixel 9")
 	if !strings.HasPrefix(held.words, locales.ControlInControl()) || held.screen != before.screen {
 		t.Errorf("the finger is down: the chip says %q, the mirror moved from %v to %v", held.words, before.screen, held.screen)
 	}
-	tt.Release(x, y)
+	tt.Release(pt)
 	var got []fakeapi.Input
 	ta.waitFor(t, "the touch", func() bool { got = ta.api.Inputs(); return len(got) >= 2 })
 	if got[0].Action != driver.TouchDown || got[1].Action != driver.TouchUp || got[0].Point != got[1].Point {
@@ -227,7 +233,7 @@ func TestTouchTakesOverInPlace(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	ta.waitFor(t, "the hand back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	ta.waitFor(t, "the hand back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 	tt.Frame()
 	if b := findPhone(t, tt, "Pixel 9"); strings.HasPrefix(b.words, locales.ControlInControl()) || b.screen != before.screen {
 		t.Errorf("after the hand back: the chip says %q, the screen %v (was %v)", b.words, b.screen, before.screen)
@@ -240,11 +246,14 @@ func TestTouchTakesOverInPlace(t *testing.T) {
 // it leaves. A click goes to the phone either way.
 func TestLockGivesWayUnderThePointer(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Locked)
-	ta.waitFor(t, "the lock", func() bool { return len(ta.devices) > 0 && ta.isLocked(ta.devices[0]) })
+	ta.waitFor(t, "the lock", func() bool {
+		ds := ta.devices.Peek()
+		return len(ds) > 0 && mg.Untrack(func() bool { return ta.isLocked(ds[0]) })
+	})
 	white := image.NewRGBA(image.Rect(0, 0, 1080, 2400))
 	draw.Draw(white, white.Bounds(), image.NewUniform(color.White), image.Point{}, draw.Src)
 	stillMirror(ta, "pixel-9", white)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	b := findPhone(t, tt, "Pixel 9")
 	pill, ok := tt.Find(locales.MirrorLocked("Pixel 9"))
@@ -262,7 +271,7 @@ func TestLockGivesWayUnderThePointer(t *testing.T) {
 	if light(away) > 160 || light(under) > 160 {
 		t.Errorf("the locked screen is not dimmed: %d away from the pill, %d on it", light(away), light(under))
 	}
-	tt.Move(b.screen.X+b.screen.W/2, b.screen.Y+b.screen.H*0.6)
+	tt.MoveTo(mg.Point{X: b.screen.X + b.screen.W/2, Y: b.screen.Y + b.screen.H*0.6})
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
 	if light(away) < 240 || light(under) < 240 {
@@ -271,7 +280,7 @@ func TestLockGivesWayUnderThePointer(t *testing.T) {
 	if _, up := clickScreen(t, ta, tt, b.screen, 0.5, 0.6); !nearPoint(up, 540, 1440) {
 		t.Errorf("a click on the locked screen touched %v, want 540, 1440", up)
 	}
-	tt.Move(110, 400) // the sidebar
+	tt.MoveTo(mg.Point{X: 110, Y: 400}) // the sidebar
 	tt.Advance(300 * time.Millisecond)
 	tt.Frame()
 	if light(away) > 160 {
@@ -289,43 +298,44 @@ func fakePinPad(t *testing.T, w, h int, scale float32, zh bool) image.Image {
 	if zh {
 		title, emergency = "输入 PIN 码", "紧急呼叫"
 	}
-	white, dim := hex("#ffffff"), mg.RGBA(255, 255, 255, 0.16)
-	key := func(c *mg.Context, s string) {
-		k := mg.Box(c).Size(72, 72).Radius(36).Center()
-		if s != "" {
-			k.Background(dim)
+	white, dim := s.Hex("#ffffff"), s.RGBA(255, 255, 255, 0.16)
+	key := func(label string) {
+		k := mg.Box().Style(s.Size(72), s.Radius(36), s.Align(s.Center), s.Justify(s.Center))
+		if label != "" {
+			k.Style(s.Background(dim))
 		}
-		k.Children(func() { mg.Text(c, s).FontSize(30).TextColor(white) })
+		k.Children(func() { mg.Text(label).Style(s.FontSize(30), s.TextColor(white)) })
 	}
-	view := func(c *mg.Context) {
-		mg.Column(c).Fill().Background(hex("#1d2740")).AlignItems(mg.Center).Children(func() {
-			mg.Row(c).Height(48).Padding(0, 28).AlignItems(mg.Center).FillWidth().Children(func() {
-				mg.Text(c, "9:41").FontSize(16).FontWeight(650).TextColor(white)
+	view := func() {
+		mg.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#1d2740")), s.Align(s.Center)).Children(func() {
+			mg.Row().Style(s.Height(48), s.Padding(0, 28), s.Align(s.Center), s.Width(s.Fill)).Children(func() {
+				mg.Text("9:41").Style(s.FontSize(16), s.FontWeight(650), s.TextColor(white))
 			})
-			mg.Icon(c, icLock).FontSize(24).TextColor(white).Margin(56, 0, 0, 0)
-			mg.Text(c, title).FontSize(20).TextColor(white).Margin(16, 0, 0, 0)
-			mg.Row(c).Gap(16).Margin(22, 0, 0, 0).Children(func() {
+			mg.Icon(icLock).Style(s.FontSize(24), s.TextColor(white), s.MarginTop(56))
+			mg.Text(title).Style(s.FontSize(20), s.TextColor(white), s.MarginTop(16))
+			mg.Row().Style(s.Gap(16), s.MarginTop(22)).Children(func() {
 				for i := 0; i < 4; i++ {
-					d := mg.Box(c).Size(14, 14).Radius(7).Border(1.5, white)
+					d := mg.Box().Style(s.Size(14), s.Radius(7), s.BorderWidth(1.5), s.BorderColor(white))
 					if i < 2 {
-						d.Background(white)
+						d.Style(s.Background(white))
 					}
 				}
 			})
-			mg.Spacer(c)
-			mg.Column(c).Gap(18).Children(func() {
+			mg.Spacer()
+			mg.Column().Style(s.Gap(18)).Children(func() {
 				for _, row := range [][]string{{"1", "2", "3"}, {"4", "5", "6"}, {"7", "8", "9"}, {"", "0", ""}} {
-					mg.Row(c).Gap(30).Children(func() {
-						for _, s := range row {
-							key(c, s)
+					mg.Row().Style(s.Gap(30)).Children(func() {
+						for _, label := range row {
+							key(label)
 						}
 					})
 				}
 			})
-			mg.Text(c, emergency).FontSize(16).TextColor(white).Margin(30, 0, 44, 0)
+			mg.Text(emergency).Style(s.FontSize(16), s.TextColor(white), s.Margin(30, 0, 44, 0))
 		})
 	}
-	tt := mg.NewTester(view, w, h)
+	tt := mg.NewTester(view, float32(w), float32(h))
+	defer tt.Close()
 	tt.SetScale(scale)
 	tt.Frame()
 	return tt.Image()
@@ -373,14 +383,11 @@ func TestControlChipScreenshots(t *testing.T) {
 		render := func(ta *testApp, img image.Image, dark, hover bool) *image.RGBA {
 			t.Helper()
 			stillMirror(ta, "pixel-9", img)
-			tt := mg.NewTester(ta.view, 1280, 820)
-			inLanguage(t, lang, tt)
-			tt.SetScale(scale)
-			tt.SetDark(dark)
-			tt.Frame()
+			tt := shotTester(t, ta, lang, dark, 1280, 820)
+			settle(tt)
 			if hover {
 				b := findPhone(t, tt, "Pixel 9")
-				tt.Move(b.screen.X+b.screen.W/2, b.screen.Y+b.screen.H*0.6)
+				tt.MoveTo(mg.Point{X: b.screen.X + b.screen.W/2, Y: b.screen.Y + b.screen.H*0.6})
 				tt.Advance(300 * time.Millisecond)
 				tt.Frame()
 			}
@@ -388,21 +395,29 @@ func TestControlChipScreenshots(t *testing.T) {
 		}
 		takeover := newTestAppTimeout(t, fakeapi.Takeover, 10*time.Minute)
 		takeover.waitFor(t, "the takeover", func() bool {
-			return len(takeover.devices) > 0 && takeover.devices[0].Status == gateway.DeviceInControl
+			ds := takeover.devices.Peek()
+			return len(ds) > 0 && ds[0].Status == gateway.DeviceInControl
 		})
 		handoff := newTestAppTimeout(t, fakeapi.Handoff, 10*time.Minute)
-		handoff.waitFor(t, "the handoff", func() bool { _, ok := handoff.handoffFor("pixel-9"); return ok })
+		handoff.waitFor(t, "the handoff", func() bool {
+			return mg.Untrack(func() bool { _, ok := handoff.handoffFor("pixel-9"); return ok })
+		})
 		if zh {
-			for i := range handoff.needs {
-				if handoff.needs[i].Kind == gateway.NeedHandoff {
-					handoff.needs[i].Title = "请先登录 Dinely。" // "Sign in to Dinely first, please."
+			needs := append([]gateway.NeedView(nil), handoff.needs.Peek()...)
+			for i := range needs {
+				if needs[i].Kind == gateway.NeedHandoff {
+					needs[i].Title = "请先登录 Dinely。" // "Sign in to Dinely first, please."
 				}
 			}
+			handoff.show(needs...)
 		}
 		working := newTestApp(t, fakeapi.OnePhone)
 		working.waitFor(t, "the payment approval", func() bool { _, ok := working.approval(); return ok })
 		locked := newTestApp(t, fakeapi.Locked)
-		locked.waitFor(t, "the lock", func() bool { return len(locked.devices) > 0 && locked.isLocked(locked.devices[0]) })
+		locked.waitFor(t, "the lock", func() bool {
+			ds := locked.devices.Peek()
+			return len(ds) > 0 && mg.Untrack(func() bool { return locked.isLocked(ds[0]) })
+		})
 
 		for _, dark := range []bool{false, true} {
 			shots := []*image.RGBA{
@@ -419,14 +434,14 @@ func TestControlChipScreenshots(t *testing.T) {
 			crop := image.Rect(sidebarWidth*scale, 0, (1280-rightPanelWidth)*scale, 820*scale)
 			gap := 24 * scale
 			out := image.NewRGBA(image.Rect(0, 0, len(shots)*crop.Dx()+(len(shots)-1)*gap, crop.Dy()))
-			bg := lightPalette.bg
+			bg := s.Hex("#f7f7f8")
 			if dark {
-				bg = darkPalette.bg
+				bg = s.Hex("#212125")
 			}
 			draw.Draw(out, out.Bounds(), image.NewUniform(color.RGBA{bg.R, bg.G, bg.B, 255}), image.Point{}, draw.Src)
-			for i, s := range shots {
+			for i, sh := range shots {
 				at := image.Pt(i*(crop.Dx()+gap), 0)
-				draw.Draw(out, crop.Sub(crop.Min).Add(at), s, crop.Min, draw.Src)
+				draw.Draw(out, crop.Sub(crop.Min).Add(at), sh, crop.Min, draw.Src)
 			}
 			short := langShort(lang)
 			write("mirror-bar-"+short+"-"+theme(dark)+".png", out)

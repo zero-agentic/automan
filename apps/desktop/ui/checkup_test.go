@@ -1,13 +1,9 @@
 package ui
 
 import (
-	"context"
-	"errors"
-	"fmt"
 	"runtime"
 	"strings"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -15,229 +11,123 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
-	"github.com/zero-agentic/automan/internal/update"
 )
 
-// frameUntil builds frames and syncs until cond holds.
-func (ta *testApp) frameUntil(t *testing.T, tt *mg.Tester, what string, cond func() bool) {
+// addStepTester shows the app at a step of Add phone, h high.
+func addStepTester(t *testing.T, ta *testApp, step addStep, h float32) *mg.Tester {
 	t.Helper()
-	ta.waitFor(t, what, func() bool { tt.Frame(); return cond() })
-	tt.Frame()
+	ta.addPhone(step, "")
+	tt := newTester(t, ta.view, 1280, h)
+	settle(tt)
+	return tt
 }
 
-func TestCheckupOfXiaomiPhone(t *testing.T) {
-	ta := newTestApp(t, fakeapi.Checkup)
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	tt.Frame()
-	if err := tt.Click("More phone controls"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Checkup"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("redmi-k80"); return r != nil && r.have })
-	for _, want := range []string{"Checkup: Redmi K80", "2 items to fix", "System: HyperOS 2.0",
-		"Tapping and typing", locales.CheckInputRefused(), locales.CheckInputXiaomi(), locales.CheckInputXiaomiNote(),
-		"Automan on the phone", locales.CheckCompanionMissing(), "Seeing the screen", "Working in the background", "Wi-Fi"} {
-		if !hasText(tt, want) {
-			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
+// partTester shows what part makes alone, with the main window's toasts
+// and the dialogs of adding and connecting phones.
+func partTester(t *testing.T, ta *testApp, w, h float32, part func()) *mg.Tester {
+	t.Helper()
+	return newTester(t, func() {
+		ta.mainCtx = mg.Current()
+		mg.Column().Children(part)
+		ta.linkView()
+	}, w, h)
+}
+
+// checkupTester shows a phone's checkup panel alone, as the Phone screen
+// shows it in place of the mirror.
+func checkupTester(t *testing.T, ta *testApp, id string, h float32) *mg.Tester {
+	t.Helper()
+	return partTester(t, ta, 1000, h, func() { ta.checkupPanel(id) })
+}
+
+// checkedUp syncs until the phone's checkup has finished.
+func checkedUp(t *testing.T, ta *testApp, tt *mg.Tester, id string) {
+	t.Helper()
+	ta.waitFor(t, "the checkup of "+id, func() bool {
+		settle(tt)
+		r := ta.link.checkups.Peek().runs[id]
+		return r.have && !r.running
+	})
+	settle(tt)
+}
+
+// textsLack fails the test for each of want the tester does not show.
+func textsLack(t *testing.T, tt *mg.Tester, what string, want ...string) {
+	t.Helper()
+	for _, w := range want {
+		if !tt.HasText(w) {
+			t.Errorf("%s lacks %q: %q", what, w, tt.Texts())
 		}
 	}
-	// The way to Developer options is Xiaomi's.
-	if !hasText(tt, "Additional settings") {
-		t.Errorf("no Xiaomi path: %q", tt.Texts())
-	}
-	// Installing fails as on a Xiaomi phone with Install via USB off: the
-	// note says what to turn on there.
-	if err := tt.Click("Install"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the install to fail", func() bool { return ta.comp.err["redmi-k80"] != "" })
-	if got := ta.comp.err["redmi-k80"]; got != locales.CompanionErrRestrictedXiaomi() {
-		t.Errorf("the install error = %q", got)
-	}
-	if !hasText(tt, locales.CompanionErrRestrictedXiaomi()) {
-		t.Errorf("the checkup does not say why the install failed: %q", tt.Texts())
-	}
-	// Once the phone allows installs, installing again passes the item:
-	// the checkup runs again by itself.
-	ta.api.SetInstallError("redmi-k80", nil)
-	if err := tt.Click("Install"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the install", func() bool {
-		r := ta.checkupOf("redmi-k80")
-		return ta.comp.installing["redmi-k80"].IsZero() && ta.comp.err["redmi-k80"] == "" && r != nil && !r.running
-	})
-	if !hasText(tt, locales.CheckCompanionPass()) || !hasText(tt, "1 item to fix") {
-		t.Errorf("after the install: %q", tt.Texts())
-	}
-	if err := tt.Click("Back to the phone"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if hasText(tt, "Checkup: Redmi K80") {
-		t.Errorf("the checkup still shows")
-	}
 }
 
-// TestXiaomiThatRefusesUSBInstalls: once a phone refuses an install over
-// USB, as a Xiaomi without a SIM card must, the checkup and the phone's
-// card show the APK to install by hand and link to the README's steps, in
-// the app's language, until the companion is installed.
-func TestXiaomiThatRefusesUSBInstalls(t *testing.T) {
+func TestCheckupOfXiaomiWords(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Checkup)
-	const apk = "/Applications/Automan.app/Contents/Resources/automan-android.apk"
-	ta.opt.CompanionAPK = func() (string, int, error) { return apk, 480, nil }
-	var revealed, opened []string
-	ta.reveal = func(p string) { revealed = append(revealed, p) }
-	saved := openURL
-	openURL = func(_ *mg.Context, u string, done func(error)) { opened = append(opened, u); done(nil) }
-	t.Cleanup(func() { openURL = saved })
 	ta.sync()
-	ta.sel = "redmi-k80"
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.frameUntil(t, tt, "the companion card", func() bool { return hasText(tt, "Install Automan on the phone") })
-	if hasText(tt, locales.CompanionShowAPK()) || hasText(tt, locales.CompanionByHandHow()) {
-		t.Errorf("the APK shows before an install failed: %q", tt.Texts())
-	}
+	tt := checkupTester(t, ta, "redmi-k80", 1400)
 	ta.openCheckup(*ta.device("redmi-k80"))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("redmi-k80"); return r != nil && r.have && !r.running })
-	if err := tt.Click("Install"); err != nil {
-		t.Fatal(err)
+	checkedUp(t, ta, tt, "redmi-k80")
+	textsLack(t, tt, "the checkup", "Checkup: Redmi K80", "2 items to fix", "System: HyperOS 2.0",
+		"Tapping and typing", locales.CheckInputRefused(), locales.CheckInputXiaomi(), locales.CheckInputXiaomiNote(),
+		"Automan on the phone", locales.CheckCompanionMissing(), "Seeing the screen", "Working in the background", "Wi-Fi",
+		"Additional settings") // the way to Developer options is Xiaomi's
+	if ta.link.checkupShown.Peek() != "redmi-k80" || ta.sel.Peek() != "redmi-k80" {
+		t.Errorf("shown %q, phone %q", ta.link.checkupShown.Peek(), ta.sel.Peek())
 	}
-	ta.frameUntil(t, tt, "the install to fail", func() bool { return ta.comp.err["redmi-k80"] != "" })
-	// The person saw it fail: no sidebar card to tell them again.
-	if r := ta.comp.byHand["redmi-k80"]; r != (update.CompanionByHand{Phone: "Redmi K80", Build: 480, Seen: true}) || ta.comp.apk != apk {
-		t.Fatalf("by hand %+v, APK %q", r, ta.comp.apk)
-	}
-	if err := tt.Click(locales.CompanionShowAPK()); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
-	if len(revealed) != 1 || revealed[0] != apk {
-		t.Errorf("revealed %q", revealed)
-	}
-	if err := tt.Click(locales.CompanionByHandHow()); err != nil {
-		t.Fatal(err)
-	}
-	inLanguage(t, "zh-Hans", tt)
-	tt.Frame()
-	if err := tt.Click(locales.CompanionByHandHow()); err != nil {
-		t.Fatalf("%v: %q", err, tt.Texts())
-	}
-	if len(opened) != 2 || opened[0] != companionByHandDocs || opened[1] != companionByHandDocsZh {
-		t.Errorf("opened %q", opened)
-	}
-	inLanguage(t, "en", tt)
-	if err := tt.Click("Back to the phone"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, locales.CompanionErrRestrictedXiaomi()) || !hasText(tt, locales.CompanionShowAPK()) {
-		t.Errorf("the card after the refusal: %q", tt.Texts())
-	}
-	ta.api.SetInstallError("redmi-k80", nil)
-	if err := tt.Click("Install Automan on Redmi K80"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if hasText(tt, locales.CompanionShowAPK()) {
-		t.Errorf("the APK shows while Automan installs: %q", tt.Texts())
-	}
-	ta.frameUntil(t, tt, "the install", func() bool { return ta.comp.installing["redmi-k80"].IsZero() })
-	if _, ok := ta.comp.byHand["redmi-k80"]; ta.comp.err["redmi-k80"] != "" || ok || hasText(tt, locales.CompanionShowAPK()) {
-		t.Errorf("after the install: %q, %q", ta.comp.err["redmi-k80"], tt.Texts())
+	press(t, tt, "Back to the phone")
+	if ta.link.checkupShown.Peek() != "" {
+		t.Errorf("the checkup still shows")
 	}
 }
 
 func TestCheckupAllGood(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	d := ta.device("pixel-9")
-	ta.openCheckup(*d)
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
-	if !hasText(tt, "Everything works.") || !hasText(tt, locales.CheckInputPass()) || hasText(tt, "items to fix") {
+	tt := checkupTester(t, ta, "pixel-9", 1000)
+	ta.openCheckup(*ta.device("pixel-9"))
+	checkedUp(t, ta, tt, "pixel-9")
+	if !tt.HasText("Everything works.") || !tt.HasText(locales.CheckInputPass()) || tt.HasText("items to fix") {
 		t.Errorf("a phone that has everything: %q", tt.Texts())
 	}
-	// The checkup of a phone that is gone says how to connect it again.
+	// The checkup of a phone that is gone says how to connect it again:
+	// it runs again by itself as the phone goes.
 	ta.api.Unplug("pixel-9")
-	ta.frameUntil(t, tt, "the phone to go", func() bool { return ta.device("pixel-9").Info.State == driver.StateOffline })
-	ta.frameUntil(t, tt, "the checkup to run again", func() bool {
-		r := ta.checkupOf("pixel-9")
-		return r != nil && !r.running && r.state == driver.StateOffline
+	ta.waitFor(t, "the checkup to run again", func() bool {
+		settle(tt)
+		r := ta.link.checkups.Peek().runs["pixel-9"]
+		return !r.running && r.state == driver.StateOffline
 	})
-	for _, want := range []string{"Pixel 9 isn't connected.", locales.CheckConnectionAndroidStepCable(), locales.CheckupWaitOnline()} {
-		if !hasText(tt, want) {
-			t.Errorf("an offline phone's checkup lacks %q: %q", want, tt.Texts())
-		}
-	}
+	settle(tt)
+	textsLack(t, tt, "an offline phone's checkup", "Pixel 9 isn't connected.", locales.CheckConnectionAndroidStepCable(), locales.CheckupWaitOnline())
 }
 
-func TestCheckupFromOfflinePhone(t *testing.T) {
-	ta := newTestApp(t, fakeapi.ThreePhones)
+func TestCheckupInChinese(t *testing.T) {
+	inLanguage(t, "zh-Hans")
+	ta := newTestApp(t, fakeapi.Checkup)
 	ta.sync()
-	ta.sel = "galaxy-s25"
-	tt := mg.NewTester(ta.view, 1280, 820)
-	tt.Frame()
-	if err := tt.Click("Checkup"); err != nil {
-		t.Fatalf("no Checkup on an offline phone's page: %v %q", err, tt.Texts())
-	}
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("galaxy-s25"); return r != nil && r.have })
-	if !hasText(tt, "Galaxy S25 isn't connected.") {
-		t.Errorf("the offline phone's checkup: %q", tt.Texts())
-	}
-}
-
-func TestCheckupFromSettings(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
-	tt.Frame()
-	if err := tt.Click("Checkup of Pixel 9"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if ta.page != pagePhones || ta.sel != "pixel-9" || ta.chk.showing != "pixel-9" {
-		t.Errorf("page %v, phone %q, checkup %q", ta.page, ta.sel, ta.chk.showing)
-	}
+	tt := checkupTester(t, ta, "redmi-k80", 1400)
+	inLanguage(t, "zh-Hans", tt)
+	ta.openCheckup(*ta.device("redmi-k80"))
+	checkedUp(t, ta, tt, "redmi-k80")
+	textsLack(t, tt, "the Chinese checkup", "Redmi K80 体检", "点按和输入", "USB调试（安全设置）", "更多设置")
 }
 
 func TestAddAndroidSteps(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
 	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	ta.add.step = "android"
-	tt := mg.NewTester(ta.view, 1280, 820)
-	tt.Frame()
-	for _, want := range []string{"Which phone is it?", "Xiaomi · Redmi · POCO", "Samsung", "Other",
+	tt := addStepTester(t, ta, addAndroid, 1400)
+	textsLack(t, tt, "the Android steps", "Which phone is it?", "Xiaomi · Redmi · POCO", "Samsung", "Other",
 		"Turn on Developer options", "Build number", "Turn on USB debugging", "Plug in the phone and allow this computer",
-		"Allow USB debugging?", "Looking for your phone…"} {
-		if !hasText(tt, want) {
-			t.Errorf("the Android steps lack %q: %q", want, tt.Texts())
-		}
-	}
+		"Allow USB debugging?", "Looking for your phone…")
 	// Each maker's steps: Xiaomi's tap OS version and turn on its two
 	// switches; Samsung's turn Auto Blocker off.
-	if err := tt.Click("Xiaomi · Redmi · POCO"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	for _, want := range []string{locales.GuideXiaomiTap(), locales.AddAndroidTurnOn(locales.GuideXiaomiSwitchSecurity()),
-		locales.AddAndroidTurnOn(locales.GuideXiaomiSwitchInstall())} {
-		if !hasText(tt, want) {
-			t.Errorf("Xiaomi's steps lack %q: %q", want, tt.Texts())
-		}
-	}
-	if err := tt.Click("Samsung"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, locales.AddAndroidTurnOff(locales.GuideSamsungAutoBlocker())) || hasText(tt, locales.GuideXiaomiSwitchSecurity()) {
+	press(t, tt, "Xiaomi · Redmi · POCO")
+	settle(tt)
+	textsLack(t, tt, "Xiaomi's steps", locales.GuideXiaomiTap(), locales.AddAndroidTurnOn(locales.GuideXiaomiSwitchSecurity()),
+		locales.AddAndroidTurnOn(locales.GuideXiaomiSwitchInstall()))
+	press(t, tt, "Samsung")
+	settle(tt)
+	if !tt.HasText(locales.AddAndroidTurnOff(locales.GuideSamsungAutoBlocker())) || tt.HasText(locales.GuideXiaomiSwitchSecurity()) {
 		t.Errorf("Samsung's steps: %q", tt.Texts())
 	}
 
@@ -245,121 +135,120 @@ func TestAddAndroidSteps(t *testing.T) {
 	// steps switch to Xiaomi's, and its checkup says what to fix.
 	cu := fakeapi.XiaomiCheckup()
 	id := ta.api.ConnectPhoneAs("Redmi K80", &cu)
-	ta.frameUntil(t, tt, "the phone", func() bool { return ta.device(id) != nil })
-	if !hasText(tt, "Found Redmi K80. Unlock it and tap Allow on the phone.") {
+	ta.waitFor(t, "the phone", func() bool { settle(tt); return ta.device(id) != nil })
+	if !tt.HasText("Found Redmi K80. Unlock it and tap Allow on the phone.") || tt.HasText(locales.AddAndroidNoPrompt()) {
 		t.Errorf("waiting for Allow: %q", tt.Texts())
 	}
-	ta.droid.waiting[id] = time.Now().Add(-time.Minute)
-	tt.Frame()
-	if !hasText(tt, locales.AddAndroidNoPrompt()) {
+	tt.Advance(noPromptAfter)
+	if !tt.HasText(locales.AddAndroidNoPrompt()) {
 		t.Errorf("no help when the phone shows no prompt: %q", tt.Texts())
 	}
 	ta.api.FinishSetup()
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(id); return r != nil && r.have && !r.running })
-	if ta.droid.brand != "xiaomi" {
-		t.Errorf("the steps did not switch to Xiaomi's: %q", ta.droid.brand)
+	checkedUp(t, ta, tt, id)
+	if !tt.Checked("Xiaomi · Redmi · POCO") {
+		t.Error("the steps did not switch to Xiaomi's")
 	}
-	for _, want := range []string{"Automan recognized HyperOS 2.0 on Redmi K80: these are its steps.", "Check the phone",
-		locales.CheckInputXiaomi(), "Done", "Check again"} {
-		if !hasText(tt, want) {
-			t.Errorf("after the phone came online, no %q: %q", want, tt.Texts())
-		}
-	}
+	textsLack(t, tt, "after the phone came online", "Automan recognized HyperOS 2.0 on Redmi K80: these are its steps.",
+		"Check the phone", locales.CheckInputXiaomi(), "Done", "Check again")
 	// The finished steps' marks are named Done too: Done is the button
 	// left of Check again.
 	again, ok := tt.Find("Check again")
 	if !ok {
 		t.Fatal("no Check again")
 	}
-	tt.ClickAt(again.X-30, again.Y+again.H/2)
-	tt.Frame()
-	if ta.page != pagePhones || ta.sel != id {
-		t.Errorf("Done: page %v, phone %q", ta.page, ta.sel)
+	tt.ClickAt(mg.Point{X: again.X - 30, Y: again.Y + again.H/2})
+	if ta.page.Peek() != pagePhones || ta.sel.Peek() != id {
+		t.Errorf("Done: page %v, phone %q", ta.page.Peek(), ta.sel.Peek())
 	}
 }
 
-func TestAddAndroidUSBPermission(t *testing.T) {
+// androidWaiting is Add phone › Android with a phone in the list that
+// waits for a setup step.
+func androidWaiting(t *testing.T, info driver.Info) *mg.Tester {
+	t.Helper()
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
 	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	ta.add.step = "android"
-	ta.devices = append(ta.devices, gateway.DeviceView{Info: driver.Info{ID: "usb:1-2", Platform: driver.Android, Name: "usb:1-2",
-		State: driver.StateNeedsSetup, Detail: "This computer has no permission to use the phone over USB (missing udev rules? user is in the plugdev group)."}})
-	tt := mg.NewTester(func(c *mg.Context) { ta.addPhonePage(c) }, 1280, 820)
-	tt.Frame()
+	ta.load([]gateway.DeviceView{{Info: info}}, nil, nil, true, false, false)
+	return addStepTester(t, ta, addAndroid, 1400)
+}
+
+func TestAddAndroidUSBPermission(t *testing.T) {
+	tt := androidWaiting(t, driver.Info{ID: "usb:1-2", Platform: driver.Android, Name: "usb:1-2", State: driver.StateNeedsSetup,
+		Detail: "This computer has no permission to use the phone over USB (missing udev rules? user is in the plugdev group)."})
 	if runtime.GOOS == "linux" {
-		if !hasText(tt, locales.CheckUSBPermission()) || !hasText(tt, locales.CheckUSBPermissionNote()) {
+		if !tt.HasText(locales.CheckUSBPermission()) || !tt.HasText(locales.CheckUSBPermissionNote()) {
 			t.Errorf("no udev help: %q", tt.Texts())
 		}
 		return
 	}
 	// Elsewhere (a Windows phone without a USB driver) the driver's words say why.
-	if !hasText(tt, locales.CheckUSBNotReady()) || !hasText(tt, "missing udev rules") {
+	if !tt.HasText(locales.CheckUSBNotReady()) || !tt.HasText("missing udev rules") {
 		t.Errorf("no help for a phone the computer cannot use yet: %q", tt.Texts())
 	}
 }
 
 func TestAddAndroidSetupCodes(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
-	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	ta.add.step = "android"
 	for _, c := range []struct {
 		setup, want string
 	}{
 		{driver.SetupUSBPermission, locales.CheckUSBPermissionNote()},
 		{driver.SetupUSBDriver, "Install the Google USB Driver"},
 	} {
-		ta.devices = []gateway.DeviceView{{Info: driver.Info{ID: "usb:1", Platform: driver.Android, Name: "Phone",
-			State: driver.StateNeedsSetup, Setup: c.setup, Detail: "Install the Google USB Driver, or the driver from the phone's maker."}}}
-		tt := mg.NewTester(func(c *mg.Context) { ta.addPhonePage(c) }, 1280, 900)
-		tt.Frame()
-		if !hasText(tt, c.want) {
+		tt := androidWaiting(t, driver.Info{ID: "usb:1", Platform: driver.Android, Name: "Phone", State: driver.StateNeedsSetup,
+			Setup: c.setup, Detail: "Install the Google USB Driver, or the driver from the phone's maker."})
+		if !tt.HasText(c.want) {
 			t.Errorf("%s: no %q in %q", c.setup, c.want, tt.Texts())
 		}
-		if c.setup == driver.SetupUSBDriver && hasText(tt, locales.CheckUSBPermissionNote()) {
+		if c.setup == driver.SetupUSBDriver && tt.HasText(locales.CheckUSBPermissionNote()) {
 			t.Errorf("a phone without a USB driver gets udev's steps")
 		}
 	}
 }
 
-func TestCompanionErrors(t *testing.T) {
-	restricted := errors.New("adb: Failure [INSTALL_FAILED_USER_RESTRICTED: Install canceled by user]")
-	// The service's own wait, which the client must not take for the
-	// install's: issue #56, an Android 10 phone told to allow an install
-	// that had finished.
-	noAnswer := &driver.CompanionStartError{Detail: "no answer within 10s; Android lists it as enabled but has not bound it"}
-	for _, c := range []struct {
-		err      error
-		family   string
-		timedOut bool
-		want     string
-	}{
-		{errors.New("context deadline exceeded: x"), "", false, locales.CompanionErrOther("context deadline exceeded: x")},
-		{fmt.Errorf("companion did not start within 10s: %w", context.DeadlineExceeded), "", true, locales.CompanionErrTimeout()},
-		{fmt.Errorf("pinging: %w", context.DeadlineExceeded), "", false, locales.CompanionErrOther("pinging: " + context.DeadlineExceeded.Error())},
-		{noAnswer, "", false, locales.CompanionErrNoAnswer(noAnswer.Detail)},
-		{fmt.Errorf("%w (and restoring the setting failed: x)", noAnswer), "xiaomi", false, locales.CompanionErrNoAnswer(noAnswer.Detail)},
-		{&driver.CompanionStartError{Reason: driver.CompanionStartUIAutomation, Detail: "x"}, "", false, locales.CompanionErrUIAutomation()},
-		{&driver.CompanionStartError{Reason: driver.CompanionStartNotUnlocked, Detail: "x"}, "", false, locales.CompanionErrNotUnlocked()},
-		// Issue #94: vivo's OriginOS 6 takes the change and keeps nothing.
-		{&driver.CompanionStartError{Reason: driver.CompanionStartSettingIgnored, Detail: "x"}, "vivo", false, locales.CompanionErrSettingIgnored()},
-		{fmt.Errorf("%w (and restoring the setting failed: x)", &driver.CompanionStartError{Reason: driver.CompanionStartSettingIgnored}), "", false, locales.CompanionErrSettingIgnored()},
-		{restricted, "xiaomi", false, locales.CompanionErrRestrictedXiaomi()},
-		{restricted, "", false, locales.CompanionErrRestricted()},
-		{restricted, "vivo", false, locales.CompanionErrRestricted()},
-		{errors.New("adb: Failure [INSTALL_FAILED_ABORTED: User rejected permissions]"), "vivo", false, locales.CompanionErrDeclined()},
-		{errors.New("adb: Failure [INSTALL_FAILED_VERIFICATION_FAILURE]"), "", false, locales.CompanionErrPlayProtect()},
-		{errors.New("adb shell settings: exit status 255: java.lang.SecurityException: Permission denial, must have one of: [android.permission.WRITE_SECURE_SETTINGS]"),
-			"xiaomi", false, locales.CompanionErrSettingsXiaomi()},
-		{errors.New("Permission denial: writing to settings requires:android.permission.WRITE_SECURE_SETTINGS"), "oppo", false, locales.CompanionErrSettingsOppo()},
-		{driver.ErrOffline, "", false, locales.CompanionErrOffline()},
-	} {
-		if got := companionError(c.err, c.family, c.timedOut); got != c.want {
-			t.Errorf("companionError(%v, %q, %v) = %q, want %q", c.err, c.family, c.timedOut, got, c.want)
-		}
+// hostAPI is the fake with a computer that lacks something for Android
+// phones.
+type hostAPI struct {
+	*fakeapi.API
+	host driver.HostCheck
+}
+
+func (h hostAPI) HostChecks() map[driver.Platform]driver.HostCheck {
+	return map[driver.Platform]driver.HostCheck{driver.Android: h.host}
+}
+
+// hostProblemTester is Add phone › Android on a computer whose host check
+// says host.
+func hostProblemTester(t *testing.T, host driver.HostCheck) *mg.Tester {
+	t.Helper()
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
+	ta.app.api = hostAPI{ta.api, host}
+	ta.sync()
+	tt := addStepTester(t, ta, addAndroid, 1400)
+	words := hostWords(host.Missing, host.Detail)
+	ta.waitFor(t, "the host check", func() bool { settle(tt); return tt.HasText(words) })
+	return tt
+}
+
+func TestAddAndroidHostProblem(t *testing.T) {
+	tt := hostProblemTester(t, driver.HostCheck{Missing: "adb_restarts", Detail: "the adb server went away 4 times in 10 minutes"})
+	if !tt.HasText(locales.CheckHostADBRestarts()) || !tt.HasText("went away 4 times") {
+		t.Errorf("no word of the adb that keeps being replaced: %q", tt.Texts())
+	}
+	// Restarting the server is for one that cannot reach the network only
+	// (TestAddAndroidServerNoNetwork).
+	if hasRestartButton(tt) {
+		t.Errorf("Restart adb server… under another problem: %q", tt.Texts())
+	}
+}
+
+// TestAddAndroidOtherServer: Add phone › Android says which port the adb
+// server that holds the phone is on, in Chinese too.
+func TestAddAndroidOtherServer(t *testing.T) {
+	inLanguage(t, "zh-Hans")
+	tt := hostProblemTester(t, driver.HostCheck{Missing: "adb_other_server",
+		Detail: "Another program's adb server, on port 5049, holds Redmi K70 over USB, so the adb server Automan uses cannot reach it."})
+	if !strings.Contains(locales.CheckHostADBOtherServer("5049"), "端口 5049") {
+		t.Errorf("no word of the other adb server's port: %q", tt.Texts())
 	}
 }
 
@@ -379,71 +268,6 @@ func TestMenuPathParts(t *testing.T) {
 		if len(pathParts(b.about())) < 1 || b.tap() == "" || len(pathParts(b.dev())) < 2 || len(b.switches()) == 0 {
 			t.Errorf("%s's steps are incomplete", b.id)
 		}
-	}
-}
-
-func TestCheckupInChinese(t *testing.T) {
-	inLanguage(t, "zh-Hans")
-	ta := newTestApp(t, fakeapi.Checkup)
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	inLanguage(t, "zh-Hans", tt)
-	d := ta.device("redmi-k80")
-	ta.openCheckup(*d)
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("redmi-k80"); return r != nil && r.have && !r.running })
-	for _, want := range []string{"Redmi K80 体检", "点按和输入", "USB调试（安全设置）", "更多设置"} {
-		if !hasText(tt, want) {
-			t.Errorf("the Chinese checkup lacks %q: %q", want, tt.Texts())
-		}
-	}
-}
-
-// hostAPI is the fake with a computer that lacks something for Android
-// phones.
-type hostAPI struct {
-	*fakeapi.API
-	host driver.HostCheck
-}
-
-func (h hostAPI) HostChecks() map[driver.Platform]driver.HostCheck {
-	return map[driver.Platform]driver.HostCheck{driver.Android: h.host}
-}
-
-func TestAddAndroidHostProblem(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
-	ta.app.api = hostAPI{ta.api, driver.HostCheck{Missing: "adb_restarts", Detail: "the adb server went away 4 times in 10 minutes"}}
-	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	ta.add.step = "android"
-	tt := mg.NewTester(func(c *mg.Context) { ta.addPhonePage(c) }, 1280, 900)
-	ta.frameUntil(t, tt, "the host check", func() bool { return ta.droid.host.Missing != "" })
-	if !hasText(tt, locales.CheckHostADBRestarts()) || !hasText(tt, "went away 4 times") {
-		t.Errorf("no word of the adb that keeps being replaced: %q", tt.Texts())
-	}
-	// Restarting the server is for one that cannot reach the network only
-	// (TestAddAndroidServerNoNetwork).
-	if hasRestartButton(tt) {
-		t.Errorf("Restart adb server… under another problem: %q", tt.Texts())
-	}
-}
-
-// TestAddAndroidOtherServer: Add phone › Android says which port the adb
-// server that holds the phone is on, in Chinese too.
-func TestAddAndroidOtherServer(t *testing.T) {
-	inLanguage(t, "zh-Hans")
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
-	ta.app.api = hostAPI{ta.api, driver.HostCheck{Missing: "adb_other_server",
-		Detail: "Another program's adb server, on port 5049, holds Redmi K70 over USB, so the adb server Automan uses cannot reach it."}}
-	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	ta.add.step = "android"
-	tt := mg.NewTester(func(c *mg.Context) { ta.addPhonePage(c) }, 1280, 900)
-	inLanguage(t, "zh-Hans", tt)
-	ta.frameUntil(t, tt, "the host check", func() bool { return ta.droid.host.Missing != "" })
-	if !hasText(tt, locales.CheckHostADBOtherServer("5049")) || !strings.Contains(locales.CheckHostADBOtherServer("5049"), "端口 5049") {
-		t.Errorf("no word of the other adb server: %q", tt.Texts())
 	}
 }
 
@@ -528,5 +352,18 @@ func TestNotSeenOnWiFiWords(t *testing.T) {
 		Info: driver.Info{Name: "Ada's iPhone", Platform: driver.IOS, State: driver.StateOffline, Setup: driver.SetupNotOnWiFi}}
 	if got := networkOfflineText(d); got != locales.PhoneNotSeenOnWiFi("Ada's iPhone") || !strings.Contains(got, "VPN") {
 		t.Fatalf("Phone screen: %q", got)
+	}
+}
+
+// TestCheckupFromSettings: a phone's Checkup in Settings › Phones opens its
+// checkup on the Phones page.
+func TestCheckupFromSettings(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.sync()
+	ta.openSettings(secPhones)
+	tt := newTester(t, ta.view, 1280, 1400)
+	press(t, tt, locales.SettingsPhonesCheckupLabel("Pixel 9"))
+	if ta.page.Peek() != pagePhones || ta.sel.Peek() != "pixel-9" || ta.link.checkupShown.Peek() != "pixel-9" {
+		t.Errorf("page %v, phone %q, checkup %q", ta.page.Peek(), ta.sel.Peek(), ta.link.checkupShown.Peek())
 	}
 }

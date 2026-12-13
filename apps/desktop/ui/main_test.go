@@ -29,14 +29,7 @@ func TestMain(m *testing.M) {
 		}
 		testLang.Store(tag)
 	}
-	// The helper's words are told by the tests' clock, which is the
-	// computer's until a test sets it (clockAt).
 	timeNow = testNow
-	// The tests' clock stands still, so what arrives shows at once rather
-	// than halfway (withMotion turns the motion back on).
-	stillMotion = true
-	// The form's plan is read as soon as the test asks (planSettled).
-	planWait = 0
 	os.Exit(m.Run())
 }
 
@@ -61,7 +54,13 @@ func inLanguage(t testing.TB, tag string, testers ...*mg.Tester) {
 	for _, tt := range testers {
 		tt.SetLocale(tag)
 	}
-	t.Cleanup(func() { testLang.Store("en") })
+	t.Cleanup(func() {
+		testLang.Store("en")
+		// A Tester's language is the catalogs' until the next Tester.
+		for _, tt := range testers {
+			tt.SetLocale("")
+		}
+	})
 }
 
 // testClock is the time a test set with clockAt; nil leaves the computer's

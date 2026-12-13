@@ -26,6 +26,9 @@ func TestTileStill(t *testing.T) {
 	done := &gateway.TaskView{ID: "t3", State: gateway.TaskDone}
 	inControl := iphone
 	inControl.Status = gateway.DeviceInControl
+	tileStill := func(d gateway.DeviceView, tk *gateway.TaskView) bool {
+		return mg.Untrack(func() bool { return ta.tileStill(d, tk) })
+	}
 	for _, tc := range []struct {
 		name string
 		d    gateway.DeviceView
@@ -39,17 +42,19 @@ func TestTileStill(t *testing.T) {
 		{"iPhone the person holds", inControl, nil, false},
 		{"idle Android phone", android, nil, false},
 	} {
-		if got := ta.tileStill(tc.d, tc.t); got != tc.want {
+		if got := tileStill(tc.d, tc.t); got != tc.want {
 			t.Errorf("%s: tileStill = %v, want %v", tc.name, got, tc.want)
 		}
 	}
-	ta.needs = []gateway.NeedView{{ID: "n1", Kind: gateway.NeedHandoff, DeviceID: "iphone"}}
-	if ta.tileStill(iphone, nil) {
+	ta.gw.Update(func(v *gwView) {
+		v.Needs = []gateway.NeedView{{ID: "n1", Kind: gateway.NeedHandoff, DeviceID: "iphone"}}
+	})
+	if tileStill(iphone, nil) {
 		t.Error("an iPhone handed to the person shows a still")
 	}
-	ta.needs = nil
-	ta.settings.LiveIPhones = []string{"iphone"}
-	if ta.tileStill(iphone, nil) {
+	ta.gw.Update(func(v *gwView) { v.Needs = nil })
+	ta.settings.Update(func(s *Settings) { s.LiveIPhones = []string{"iphone"} })
+	if tileStill(iphone, nil) {
 		t.Error("an iPhone kept live in Settings shows a still")
 	}
 }
@@ -59,11 +64,12 @@ func TestTileStill(t *testing.T) {
 func TestLiveIdleSetting(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 2400)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 2400)
 	tt.Frame()
 	n := 0
-	for _, d := range ta.devices {
+	for _, d := range ta.devices.Peek() {
 		if d.Info.Platform == driver.IOS {
 			n++
 		}
@@ -77,11 +83,11 @@ func TestLiveIdleSetting(t *testing.T) {
 	if n == 0 || len(switches) != n {
 		t.Fatalf("%d switches for %d iPhones", len(switches), n)
 	}
-	b := switches[0].Bounds
-	tt.ClickAt(b.X+b.W/2, b.Y+b.H/2)
+	tt.ClickAt(switches[0].Bounds.Center())
 	tt.Frame()
-	if len(ta.settings.LiveIPhones) != 1 || ta.device(ta.settings.LiveIPhones[0]).Info.Platform != driver.IOS {
-		t.Errorf("kept live: %v", ta.settings.LiveIPhones)
+	live := ta.settings.Peek().LiveIPhones
+	if len(live) != 1 || ta.device(live[0]).Info.Platform != driver.IOS {
+		t.Errorf("kept live: %v", live)
 	}
 }
 
@@ -100,7 +106,7 @@ func TestAllPhonesIPhoneStill(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
 	ta.app.videoErr = nil
-	t.Cleanup(ta.closeMirrors)
+	t.Cleanup(func() { closeAllMirrors(ta) })
 	streaming := func(id string) bool {
 		for _, d := range ta.api.Devices() {
 			if d.Info.ID == id {
@@ -110,79 +116,79 @@ func TestAllPhonesIPhoneStill(t *testing.T) {
 		return false
 	}
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 
 	// The iPhone's task runs: its tile is live, past stillAfter.
-	if tk := ta.taskOf(iphone); tk == nil || !running(tk.State) {
+	if tk := taskOf(ta.tasks.Peek(), iphone); tk == nil || !running(tk.State) {
 		t.Fatalf("iPhone 17's task: %+v", tk)
 	}
-	ta.frameUntil(t, tt, "both tiles' pictures", func() bool {
-		mi, mp := ta.mirrors[iphone], ta.mirrors[pixel]
+	waitMirror(t, ta, tt, "both tiles' pictures", func() bool {
+		mi, mp := ta.phone.mirrors[iphone], ta.phone.mirrors[pixel]
 		return mi != nil && mi.bitmap != nil && mp != nil && mp.bitmap != nil
 	})
-	ta.frameUntil(t, tt, "a while after the first picture", func() bool {
-		return time.Since(ta.mirrors[iphone].firstAt) > 2*stillAfter
+	waitMirror(t, ta, tt, "a while after the first picture", func() bool {
+		return time.Since(ta.phone.mirrors[iphone].firstAt) > 2*stillAfter
 	})
-	if m := ta.mirrors[iphone]; m.state != "playing" || !streaming(iphone) {
-		t.Fatalf("iPhone 17's tile while its task runs: %s, streaming %v", m.state, streaming(iphone))
+	if m := ta.phone.mirrors[iphone]; m.state.Peek() != mirrorPlaying || !streaming(iphone) {
+		t.Fatalf("iPhone 17's tile while its task runs: %v, streaming %v", m.state.Peek(), streaming(iphone))
 	}
 
 	// The task ends: the tile keeps the picture and the stream closes.
 	if err := ta.api.Stop(iphone); err != nil {
 		t.Fatal(err)
 	}
-	m := ta.mirrors[iphone]
-	ta.frameUntil(t, tt, "iPhone 17's still", func() bool {
-		return m.state == "still" && m.player == nil && !streaming(iphone)
+	m := ta.phone.mirrors[iphone]
+	waitMirror(t, ta, tt, "iPhone 17's still", func() bool {
+		return m.state.Peek() == mirrorStill && m.player == nil && !streaming(iphone)
 	})
-	if ta.mirrors[iphone] != m || m.bitmap == nil {
+	if ta.phone.mirrors[iphone] != m || m.bitmap == nil {
 		t.Fatalf("iPhone 17's still has no picture")
 	}
-	if mp := ta.mirrors[pixel]; mp.state != "playing" || !streaming(pixel) {
-		t.Errorf("Pixel 9's tile: %s, streaming %v", mp.state, streaming(pixel))
+	if mp := ta.phone.mirrors[pixel]; mp.state.Peek() != mirrorPlaying || !streaming(pixel) {
+		t.Errorf("Pixel 9's tile: %v, streaming %v", mp.state.Peek(), streaming(pixel))
 	}
 	for range 5 {
 		tt.Frame()
 		ta.sync()
 	}
-	if m.state != "still" || streaming(iphone) {
-		t.Fatalf("iPhone 17's still opened its stream again: %s", m.state)
+	if m.state.Peek() != mirrorStill || streaming(iphone) {
+		t.Fatalf("iPhone 17's still opened its stream again: %v", m.state.Peek())
 	}
 
 	// The pointer on its tile makes it live, until pageLookFor after it
 	// left.
 	tile, _ := tt.Find(locales.PhoneShow("iPhone 17"))
-	tt.Move(tile.X+tile.W/2, tile.Y+tile.H/2)
-	ta.frameUntil(t, tt, "iPhone 17's tile live under the pointer", func() bool {
-		return m.state == "playing" && streaming(iphone)
+	tt.MoveTo(tile.Center())
+	waitMirror(t, ta, tt, "iPhone 17's tile live under the pointer", func() bool {
+		return m.state.Peek() == mirrorPlaying && streaming(iphone)
 	})
-	tt.Move(5, 5)
+	tt.MoveTo(mg.Point{X: 5, Y: 5})
 	tt.Frame()
-	if m.state != "playing" {
-		t.Fatalf("iPhone 17's tile right after the pointer left: %s", m.state)
+	if m.state.Peek() != mirrorPlaying {
+		t.Fatalf("iPhone 17's tile right after the pointer left: %v", m.state.Peek())
 	}
-	ta.grid.looked[iphone] = time.Now().Add(-pageLookFor)
-	ta.frameUntil(t, tt, "iPhone 17's still after the look", func() bool {
-		return m.state == "still" && !streaming(iphone)
+	tt.Advance(pageLookFor + time.Second)
+	waitMirror(t, ta, tt, "iPhone 17's still after the look", func() bool {
+		return m.state.Peek() == mirrorStill && !streaming(iphone)
 	})
 
 	// Its own page is live again, and back on All phones it holds.
 	ta.selectPhone(iphone)
-	ta.frameUntil(t, tt, "iPhone 17's page live", func() bool {
-		return m.state == "playing" && m.player != nil && streaming(iphone)
+	waitMirror(t, ta, tt, "iPhone 17's page live", func() bool {
+		return m.state.Peek() == mirrorPlaying && m.player != nil && streaming(iphone)
 	})
 	ta.selectPhone(allPhones)
-	ta.frameUntil(t, tt, "iPhone 17's still again", func() bool {
-		return ta.mirrors[iphone] == m && m.state == "still" && !streaming(iphone)
+	waitMirror(t, ta, tt, "iPhone 17's still again", func() bool {
+		return ta.phone.mirrors[iphone] == m && m.state.Peek() == mirrorStill && !streaming(iphone)
 	})
 
 	// Another page lets go of the streams; the still stays for All phones.
 	ta.selectPhone(pixel)
-	ta.page = pageActivity
-	ta.frameUntil(t, tt, "the streams closed", func() bool { return !streaming(iphone) && !streaming(pixel) })
-	if ta.mirrors[iphone] != m || m.state != "still" {
-		t.Errorf("iPhone 17's still after another page: %v", ta.mirrors[iphone])
+	ta.page.Set(pageActivity)
+	waitMirror(t, ta, tt, "the streams closed", func() bool { return !streaming(iphone) && !streaming(pixel) })
+	if ta.phone.mirrors[iphone] != m || m.state.Peek() != mirrorStill {
+		t.Errorf("iPhone 17's still after another page: %v", ta.phone.mirrors[iphone])
 	}
 }
 
@@ -194,22 +200,28 @@ func TestStillKeepsItsPicture(t *testing.T) {
 	pic := mg.NewBitmap(image.NewRGBA(image.Rect(0, 0, 2, 4)))
 	for _, tc := range []struct {
 		name  string
-		state string
+		state mirrorState
 		ago   time.Duration
-		want  string
+		want  mirrorState
 	}{
-		{"waiting", "connecting", time.Second, "connecting"},
-		{"no picture", "connecting", stillGiveUp + time.Second, "still"},
-		{"failed", "failed", time.Second, "still"},
+		{"waiting", mirrorConnecting, time.Second, mirrorConnecting},
+		{"no picture", mirrorConnecting, stillGiveUp + time.Second, mirrorStill},
+		{"failed", mirrorFailed, time.Second, mirrorStill},
 	} {
-		m := &mirror{a: ta.app, id: "pixel-9", state: tc.state, bitmap: pic,
-			openedAt: time.Now().Add(-tc.ago), retry: time.Now().Add(time.Hour)}
-		ta.mirrors["pixel-9"] = m
-		if got := ta.stillFor("pixel-9"); got != m || m.state != tc.want {
-			t.Errorf("%s: %s, want %s", tc.name, m.state, tc.want)
+		delete(ta.phone.mirrors, "pixel-9")
+		m := ta.mirrorOf("pixel-9", false)
+		m.state.Set(tc.state)
+		m.bitmap = pic
+		m.pic.Set(true)
+		m.openedAt = time.Now().Add(-tc.ago)
+		m.retry = time.Now().Add(time.Hour)
+		m.setWant(1, wantStill)
+		if m.state.Peek() != tc.want {
+			t.Errorf("%s: %v, want %v", tc.name, m.state.Peek(), tc.want)
 		}
-		if tc.want == "still" && m.bitmap != pic {
+		if tc.want == mirrorStill && m.bitmap != pic {
 			t.Errorf("%s: the picture went", tc.name)
 		}
+		m.close()
 	}
 }

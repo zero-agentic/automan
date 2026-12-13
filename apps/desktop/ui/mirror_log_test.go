@@ -73,7 +73,7 @@ func logMirror(t *testing.T, buf *bytes.Buffer, api *logAPI) (*mirror, *logPosts
 	posts := &logPosts{}
 	a.postHook = posts.post
 	t.Cleanup(a.end)
-	return &mirror{a: a, id: "pixel-9"}, posts
+	return a.mirrorOf("pixel-9", false), posts
 }
 
 // TestMirrorLogsItsLife: what the mirror does reaches the log the
@@ -87,7 +87,7 @@ func TestMirrorLogsItsLife(t *testing.T) {
 	m, posts := logMirror(t, &buf, api)
 
 	m.open()
-	posts.until(t, func() bool { return m.state == "failed" })
+	posts.until(t, func() bool { return m.state.Peek() == mirrorFailed })
 	m.ended(errors.New("EOF")) // the stream ended after it played
 	m.close()
 
@@ -109,8 +109,8 @@ func TestMirrorLogsItsLife(t *testing.T) {
 		t.Errorf("the log says a stream opened that did not:\n%s", got)
 	}
 	// The mirror still shows the failure and tries again, as before.
-	if m.state != "failed" || m.err == nil || m.err.Error() != "EOF" {
-		t.Errorf("the mirror's state %q, error %v", m.state, m.err)
+	if m.state.Peek() != mirrorFailed || m.err == nil || m.err.Error() != "EOF" {
+		t.Errorf("the mirror's state %v, error %v", m.state.Peek(), m.err)
 	}
 	if d := time.Until(m.retry); d < time.Second || d > 3*time.Second {
 		t.Errorf("the mirror tries again in %v, want about two seconds", d)
@@ -126,7 +126,7 @@ func TestMirrorLogsAgentDisplay(t *testing.T) {
 	m.agent = true
 
 	m.open()
-	posts.until(t, func() bool { return m.state == "failed" })
+	posts.until(t, func() bool { return m.state.Peek() == mirrorFailed })
 
 	got := buf.String()
 	t.Logf("the log:\n%s", got)
@@ -163,7 +163,7 @@ func TestMirrorLogsTheStreamEnding(t *testing.T) {
 	if err := st.Close(); err != nil {
 		t.Fatal(err)
 	}
-	posts.until(t, func() bool { return m.state == "failed" })
+	posts.until(t, func() bool { return m.state.Peek() == mirrorFailed })
 
 	got := buf.String()
 	t.Logf("the log:\n%s", got)

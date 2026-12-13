@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
@@ -194,8 +195,9 @@ func TestEveryErrorHasALabel(t *testing.T) {
 // A typed error is said in the app's words, whatever it wraps, and never in
 // Go's; the person's Cancel says nothing.
 func TestErrorText(t *testing.T) {
-	ta, _, _ := newAskApp(t, true, true)
-	phone := ta.devices[0].Info
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.sync()
+	phone := ta.devices.Peek()[0].Info
 	for _, c := range []struct {
 		err  error
 		want string

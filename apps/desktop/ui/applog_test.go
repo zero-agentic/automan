@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -71,8 +70,8 @@ func TestAFailedUpdateCheckIsLogged(t *testing.T) {
 	t.Cleanup(srv.Close)
 	ut.u.Feed = srv.URL + "/latest.json"
 	ut.check(t)
-	if ut.upd.rel != nil || ut.upd.checkErr != "" {
-		t.Errorf("after a failed check: release %+v, error shown %q", ut.upd.rel, ut.upd.checkErr)
+	if ut.upd.rel.Peek() != nil || ut.upd.checkErr.Peek() != "" {
+		t.Errorf("after a failed check: release %+v, error shown %q", ut.upd.rel.Peek(), ut.upd.checkErr.Peek())
 	}
 	wantLog(t, l, `level=WARN msg="automan: update check failed" err="GET `+srv.URL+`/latest.json: 500 Internal Server Error"`)
 }
@@ -84,12 +83,16 @@ func TestUpdatesAreLogged(t *testing.T) {
 	ut := newUpdateTest(t, fakeapi.Companion)
 	l := logInto(ut.app)
 	ut.check(t)
-	good := ut.upd.rel.Asset
-	ut.upd.rel.Asset.SHA256 = hexenc.EncodeToString(make([]byte, 32)) // the download will not match
+	good := ut.upd.rel.Peek().Asset
+	bad := *ut.upd.rel.Peek()
+	bad.Asset.SHA256 = hexenc.EncodeToString(make([]byte, 32)) // the download will not match
+	ut.upd.rel.Set(&bad)
 	now := time.Now()
 	ut.updateTick(now)
-	ut.waitFor(t, "the failed download", func() bool { return ut.upd.phase == updIdle && ut.upd.failures == 1 })
-	ut.upd.rel.Asset = good
+	ut.waitFor(t, "the failed download", func() bool { return ut.upd.phase.Peek() == updIdle && ut.upd.failures == 1 })
+	ok := *ut.upd.rel.Peek()
+	ok.Asset = good
+	ut.upd.rel.Set(&ok)
 	ut.updateTick(now.Add(61 * time.Minute))
 	ut.waitFor(t, "the restart", func() bool { return ut.quits > 0 })
 	wantLog(t, l,
@@ -107,12 +110,13 @@ func TestUpdatesAreLogged(t *testing.T) {
 func TestAFailedActionStaysOutOfTheLog(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	l := logInto(ta.app)
+	tt := newTester(t, ta.view, 1280, 820)
 	typed := errors.New(`character 'é': without the pasteboard service only printable ASCII can be typed on iPhone`)
 	ta.call("p1", locales.MirrorCallType(), func() error { return typed })
 	// The call logs before it posts its toast, so the toast comes after
 	// anything it wrote.
 	toast := locales.ToastCouldNot(locales.MirrorCallType(), typed.Error())
-	ta.waitFor(t, "the toast", func() bool { return slices.Contains(ta.toasts, toast) })
+	ta.waitFor(t, "the toast", func() bool { tt.Frame(); return tt.HasText(toast) })
 	if got := l.String(); strings.Contains(got, "pasteboard") || strings.Contains(got, "é") || strings.Contains(got, "automan: "+locales.MirrorCallType()) {
 		t.Errorf("the log has the failed action:\n%s", got)
 	}

@@ -1,11 +1,13 @@
 package ui
 
 import (
-	"fmt"
+	"reflect"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -18,51 +20,43 @@ import (
 // the tasks that ended, a tab each, and the page of a task (jobs.go);
 // Datasets keeps the tables (datasets.go).
 
-// batch reports whether the runner keeps datasets and templates, so that the
-// sidebar offers Tasks and Datasets.
-func (a *app) batch() bool {
-	p := a.opt.Pilot
-	return p != nil && p.Datasets() != nil && p.Templates() != nil
-}
-
-// tasksTab is a tab of Tasks.
-type tasksTab int
-
+// The tabs of Tasks.
 const (
-	tabRunning tasksTab = iota
+	tabRunning = iota
 	tabTemplates
 	tabSchedules
 	tabHistory
 )
 
-// tplEdit is the sheet that changes a template's name and instruction.
-type tplEdit struct {
-	open       bool
-	id         string
-	name, text string
-	err        string
-	gen        int
-}
-
 // tasksPage is Tasks: a tab of tasks, templates or schedules, or the page of
 // a task.
-func (a *app) tasksPage(c *mg.Context) {
-	a.readJobs()
-	a.jobsAfter(c)
-	if j, ok := a.jobs.job(a.jobs.open); ok {
-		a.jobPage(c, j)
-		return
+func (a *app) tasksPage() {
+	tab := mg.NewSignal(tabRunning)
+	query := mg.NewSignal("")
+	shown := func() string {
+		id := a.jobs.open.Get()
+		if slices.ContainsFunc(a.jobs.list.Get(), func(j operator.Job) bool { return j.ID == id }) {
+			return id
+		}
+		return ""
 	}
-	a.jobs.open = ""
-	a.tasksHeader(c)
-	switch a.jobs.tab {
-	case tabTemplates:
-		a.templatesTab(c)
-	case tabSchedules:
-		a.schedulesTab(c)
-	default:
-		a.jobList(c, a.jobs.tab == tabHistory)
-	}
+	mg.DynamicOn(shown, func(id string) {
+		if id != "" {
+			a.jobPage(id)
+			return
+		}
+		a.tasksHeader(tab, query)
+		mg.DynamicOn(tab.Get, func(t int) {
+			switch t {
+			case tabTemplates:
+				a.templatesTab(query)
+			case tabSchedules:
+				a.schedulesTab()
+			default:
+				a.jobList(query, t == tabHistory)
+			}
+		})
+	})
 }
 
 // ended reports whether a task ended: done, failed or stopped.
@@ -70,117 +64,293 @@ func ended(j operator.Job) bool {
 	return !j.State.Live() && j.State != operator.JobProposed && j.State != operator.JobInterrupted
 }
 
-// tasksHeader is the title of Tasks, its tabs, the search and the buttons
-// that send a task.
-func (a *app) tasksHeader(c *mg.Context) {
-	p := pal(c)
-	st := &a.jobs
-	pageHeader(c, func() {
-		pageTitle(c, locales.SidebarTasks())
-		tab := int(st.tab)
-		if segmented(c.Key("tasks-tab"), &tab, locales.JobsStateRunning(), locales.TasksTemplates(), locales.TasksSchedules(), locales.TasksHistory()).
-			Label(locales.SidebarTasks()).Changed() {
-			st.tab = tasksTab(tab)
-		}
-		mg.Spacer(c)
-		if st.tab != tabSchedules {
-			mg.Row(c).Width(220).Height(32).Padding(0, 10).Radius(rControl).Background(p.bg2).Border(1, p.line).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				mg.Icon(c, icSearch).FontSize(iconBody).TextColor(p.ink3)
-				mg.TextInputBase(c.Key("job-search"), &st.query).Grow(1).Placeholder(locales.JobsSearch()).Label(locales.JobsSearch()).FontSize(fsBody)
-			})
-		}
-		if button(c, locales.SendTitle(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).Clicked() {
-			a.openSend()
-		}
+// tasksHeader is the title of Tasks, its tabs, the search and the button
+// that sends a task.
+func (a *app) tasksHeader(tab *mg.Signal[int], query *mg.Signal[string]) {
+	pageHeader(func() {
+		pageTitle(locales.SidebarTasks())
+		segmented(tab, locales.JobsStateRunning(), locales.TasksTemplates(), locales.TasksSchedules(), locales.TasksHistory()).Label(locales.SidebarTasks())
+		mg.Spacer()
+		mg.Show(func() bool { return tab.Get() != tabSchedules }, func() {
+			searchField(query, locales.JobsSearch(), 220)
+		})
+		button(locales.SendTitle(), btnOpt{small: true, kind: btnPrimary, icon: icPlus}).OnClick(a.openSend)
 	})
 }
 
+// searchField is a page header's search, width wide.
+func searchField(query *mg.Signal[string], label string, width float32) {
+	mg.Row().Style(searchBox, s.Width(width)).Children(func() {
+		mg.Icon(icSearch).Style(s.FontSize(iconBody), s.TextColor(pal.ink3))
+		mg.TextInputBase(query).Placeholder(label).Label(label).Style(s.Grow(1), s.FontSize(fsBody))
+	})
+}
+
+var searchBox = s.Of(s.Height(32), s.Padding(0, 10), s.Radius(rControl), s.Background(pal.bg2), s.BorderWidth(1), s.BorderColor(pal.line),
+	s.Gap(sp2), s.Align(s.Center))
+
 // matches reports whether the search finds text.
-func (st *jobsState) matches(text string) bool {
-	q := strings.ToLower(strings.TrimSpace(st.query))
+func matches(query, text string) bool {
+	q := strings.ToLower(strings.TrimSpace(query))
 	return q == "" || strings.Contains(strings.ToLower(text), q)
 }
 
 // jobList is the tasks that run, with the counters over them, or those that
 // ended.
-func (a *app) jobList(c *mg.Context, history bool) {
-	st := &a.jobs
-	var list []operator.Job
-	for _, j := range st.list {
-		if ended(j) == history && st.matches(j.Spec.Heading()) {
-			list = append(list, j)
+func (a *app) jobList(query *mg.Signal[string], history bool) {
+	now := clockEvery(time.Second)
+	list := mg.NewMemoFunc(func() []operator.Job {
+		var out []operator.Job
+		for _, j := range a.jobs.list.Get() {
+			if ended(j) == history && matches(query.Get(), j.Spec.Heading()) {
+				out = append(out, j)
+			}
 		}
+		return out
+	}, func(x, y []operator.Job) bool { return reflect.DeepEqual(x, y) })
+	if !history {
+		mg.Show(func() bool { return len(a.jobs.list.Get()) > 0 }, func() { a.jobCounters(now) })
 	}
-	if !history && len(st.list) > 0 {
-		a.jobCounters(c)
-	}
-	if len(list) == 0 {
+	mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
 		text := locales.JobsEmpty()
 		if history {
 			text = locales.TasksNoHistory()
 		}
-		mg.Column(c).Grow(1).MinHeight(0).Padding(sp6).Children(func() { emptyWell(c, icTasks, text, nil) })
-		return
-	}
-	pad := float32(sp4)
-	if !history {
-		pad = 0
-	}
-	mg.Scroll(c.Key("jobs")).Grow(1).MinHeight(0).Padding(pad, sp6, sp4, sp6).Label(locales.SidebarTasks()).Children(func() {
-		a.jobListHead(c)
-		now := c.Now()
-		for _, j := range list {
-			a.jobListRow(c, j, now)
+		mg.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp6)).Children(func() { emptyWell(icTasks, text, nil) })
+	}, func() {
+		top := float32(sp4)
+		if !history {
+			top = 0
 		}
+		mg.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(top, sp6, sp4, sp6)).Children(func() {
+			jobListHead()
+			mg.List(list, jobKey, func(j operator.Job, _ mg.ListRow) { a.jobListRow(j, now) }).
+				Label(locales.SidebarTasks()).Style(s.Grow(1))
+		})
 	})
 }
 
-// templatesTab is the templates: each with Run, Schedule, Edit and Delete.
-func (a *app) templatesTab(c *mg.Context) {
-	p := pal(c)
-	st := &a.jobs
-	store := a.opt.Pilot.Templates()
-	var list []operator.Template
-	for _, tp := range store.List() {
-		if st.matches(tp.Name) {
-			list = append(list, tp)
-		}
-	}
-	if len(list) == 0 {
-		mg.Column(c).Grow(1).MinHeight(0).Padding(sp6).Children(func() { emptyWell(c, icTasks, locales.TasksNoTemplates(), nil) })
-	} else {
-		mg.Scroll(c.Key("templates")).Grow(1).MinHeight(0).Padding(sp4, sp6, sp4, sp6).Label(locales.TasksTemplates()).Children(func() {
-			for _, tp := range list {
-				mg.Row(c.Key(tp.ID)).Gap(sp3).AlignItems(mg.Center).Padding(sp3).Shrink(0).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-					mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-						mg.Text(c, tp.Name).FontWeight(fwSemibold).SingleLine()
-						first, _, _ := strings.Cut(tp.Spec.Current().Text, "\n")
-						mg.Text(c, joinDot(a.targetName(tp.Spec.Target.Phones, tp.Spec.Target.Group), first)).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
-					})
-					if button(c, locales.TasksRunTemplate(), btnOpt{small: true, kind: btnPrimary, icon: icPlay}).Disabled(st.busy).Clicked() {
-						a.runTemplate(tp)
-					}
-					if a.schedOn() && iconButton(c, icCalendar, locales.JobsScheduleTemplate(tp.Name), locales.JobsSchedule(), false).Clicked() {
-						a.newTemplateSchedule(tp)
-					}
-					if button(c, locales.SettingsEdit(), btnOpt{small: true}).Clicked() {
-						st.tplEd = tplEdit{open: true, id: tp.ID, name: tp.Name, text: tp.Spec.Current().Text, gen: st.tplEd.gen + 1}
-					}
-					if iconButton(c, icDelete, locales.JobsDeleteTemplate(tp.Name), locales.SettingsDelete(), false).Clicked() {
-						st.tplDel.ask(tp.Name)
-						st.tplDelID = tp.ID
-					}
-				})
+// The columns of the list, from the right: what has a width of its own.
+const (
+	listBarW     = 360
+	listStateW   = 104
+	listTimeW    = 64
+	listCostW    = 72
+	listStartedW = 76
+)
+
+// dayCounts are the four numbers over the list.
+type dayCounts struct {
+	running, needs, done, failed int
+	cost                         float64
+}
+
+// jobCounters are the four numbers over the list: the rows at work and the
+// ones that wait for the person, the rows that ended today and what the day
+// cost.
+func (a *app) jobCounters(now *mg.Signal[time.Time]) {
+	counts := mg.NewMemo(func() dayCounts {
+		var n dayCounts
+		t := now.Get()
+		y, m, d := t.Date()
+		midnight := time.Date(y, m, d, 0, 0, 0, 0, t.Location())
+		at := a.jobs.at.Get()
+		for _, j := range a.jobs.list.Get() {
+			today, _ := jobSpent(j, midnight)
+			n.cost += today
+			for _, sub := range j.Subs {
+				pa, ok := at[sub.Device]
+				waiting := ok && pa.job == j.ID && pa.row == sub.Row && pa.waiting
+				switch {
+				case sub.State == operator.SubRunning && waiting, sub.State == operator.SubHeld:
+					n.needs++
+				case sub.State == operator.SubRunning:
+					n.running++
+				case sub.State == operator.SubDone && !sub.Ended.Before(midnight):
+					n.done++
+				case sub.State == operator.SubFailed && !sub.Ended.Before(midnight):
+					n.failed++
+				}
 			}
+		}
+		return n
+	})
+	tile := func(label string, value func() string, tint func() bool, extra func() string) {
+		mg.Column().Style(counterTile, s.When(tint, s.Background(pal.amberTint), s.BorderColor(pal.amberLine))).Children(func() {
+			mg.Text(label).Style(caption, s.SingleLine(true), s.TextColor(pal.ink3), s.When(tint, s.TextColor(pal.amber)))
+			mg.Row().Style(s.Gap(sp2), s.Align(s.End)).Children(func() {
+				mg.Text(value).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.SingleLine(true))
+				mg.Show(func() bool { return extra() != "" }, func() {
+					mg.Text(extra).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.SingleLine(true), s.MarginBottom(3))
+				})
+			})
 		})
 	}
-	if st.tplDel.answered(c) {
-		if err := store.Delete(st.tplDelID); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
+	none := func() string { return "" }
+	mg.Row().Style(s.Gap(sp3), s.Padding(sp4, sp6, sp3, sp6), s.NoShrink(true)).Children(func() {
+		tile(locales.JobsStateRunning(), func() string { return strconv.Itoa(counts.Get().running) }, never, none)
+		tile(locales.NeedsSection(), func() string { return strconv.Itoa(counts.Get().needs) }, func() bool { return counts.Get().needs > 0 }, none)
+		tile(locales.JobsDoneToday(), func() string { return strconv.Itoa(counts.Get().done) }, never, func() string {
+			if n := counts.Get().failed; n > 0 {
+				return locales.JobsFailedCount(n)
+			}
+			return ""
+		})
+		tile(locales.JobsCostToday(), func() string { return dollars(counts.Get().cost) }, never, none)
+	})
+}
+
+var counterTile = s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(sp3, sp4), s.Gap(sp1), s.Radius(rCard), s.BorderWidth(1),
+	s.BorderColor(pal.line), s.Background(pal.card))
+
+// jobListHead names the list's columns.
+func jobListHead() {
+	head := func(text string, w float32, end bool) {
+		t := mg.Text(text).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true))
+		if w == 0 {
+			t.Style(s.Grow(1), s.MinWidth(0))
+			return
+		}
+		t.Style(s.Width(w), s.NoShrink(true))
+		if end {
+			t.Style(s.TextAlign(s.End))
 		}
 	}
-	a.templateSheet(c)
+	mg.Row().Style(s.Gap(sp3), s.Padding(sp2, sp3), s.NoShrink(true)).Children(func() {
+		head(locales.JobsColTask(), 0, false)
+		head(locales.JobsSumRows(), listBarW, false)
+		head(locales.JobsColState(), listStateW, false)
+		head(locales.JobsColTime(), listTimeW, true)
+		head(locales.JobsColCost(), listCostW, true)
+		head(locales.JobsColStarted(), listStartedW, true)
+	})
 }
+
+// jobListRow is a batch task in the list: its title, a bar of its rows, how
+// it stands, and when it ran. A click opens its page.
+func (a *app) jobListRow(j operator.Job, now *mg.Signal[time.Time]) {
+	rows := mg.NewMemoFunc(func() []jobRow { return a.jobRows(j) }, sameRows)
+	title := j.Spec.Heading()
+	row := mg.ButtonBase().Style(jobListRowStyle).Label(title).OnClick(func() { a.openJob(j.ID) })
+	row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
+		pt.Fill(mg.Rect{X: r.X + sp3, Y: r.Y + r.H - 1, W: r.W - 2*sp3, H: 1}, pal.line, 0)
+	})
+	row.Children(func() {
+		mg.Column().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwSemibold), s.SingleLine(true))
+			mg.Text(func() string { return jobMeta(j, len(rows.Get())) }).Style(caption, s.SingleLine(true))
+		})
+		mg.Column().Style(s.Width(listBarW), s.NoShrink(true), s.Gap(5)).Children(func() {
+			rowBar(func() []rowKind { return rowKinds(rows.Get()) }, 6)
+			mg.Text(func() string { return countsLine(rows.Get()) }).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true))
+		})
+		mg.Row().Style(s.Width(listStateW), s.NoShrink(true)).Children(func() { jobStateChip(func() operator.JobState { return j.State }) })
+		cell := func(text func() string, w float32) {
+			mg.Text(text).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"), s.TextAlign(s.End), s.Width(w), s.NoShrink(true), s.SingleLine(true))
+		}
+		cell(func() string { return clock(jobElapsed(j, now.Get())) }, listTimeW)
+		cell(func() string { return jobCost(j) }, listCostW)
+		cell(func() string { return startedLabel(j.Started, now.Get()) }, listStartedW)
+	})
+}
+
+var jobListRowStyle = s.Of(s.Padding(sp3, sp3), s.Gap(sp3), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Radius(rControl),
+	fade, s.Hover(s.Background(pal.bg2)))
+
+// startedLabel is when a batch task started: the time of day today, the day
+// before.
+func startedLabel(t, now time.Time) string {
+	if t.IsZero() {
+		return "—"
+	}
+	if dayLabel(t, now) == locales.DayToday() {
+		return t.Format("15:04")
+	}
+	return dayLabel(t, now)
+}
+
+// templatesTab is the templates: each with Run, Schedule, Edit and Delete.
+func (a *app) templatesTab(query *mg.Signal[string]) {
+	store := a.opt.Pilot.Templates()
+	all := mg.NewSignalFunc([]operator.Template(nil), func(x, y []operator.Template) bool { return reflect.DeepEqual(x, y) })
+	readWhileShown(func() { all.Set(store.List()) })
+	list := mg.NewMemoFunc(func() []operator.Template {
+		var out []operator.Template
+		for _, tp := range all.Get() {
+			if matches(query.Get(), tp.Name) {
+				out = append(out, tp)
+			}
+		}
+		return out
+	}, func(x, y []operator.Template) bool { return reflect.DeepEqual(x, y) })
+	del := newDeleteAsk()
+	var delID string
+	editing := mg.NewSignal(false)
+	var edit operator.Template
+	mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
+		mg.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp6)).Children(func() { emptyWell(icTasks, locales.TasksNoTemplates(), nil) })
+	}, func() {
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4, sp6, sp4, sp6)).Label(locales.TasksTemplates()).Children(func() {
+			mg.For(list, func(tp operator.Template) string { return tp.ID }, func(tp operator.Template) {
+				mg.Row().Style(templateRow).Children(func() {
+					mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						mg.Text(tp.Name).Style(s.FontWeight(fwSemibold), s.SingleLine(true))
+						first, _, _ := strings.Cut(tp.Spec.Current().Text, "\n")
+						mg.Text(joinDot(a.targetName(tp.Spec.Target.Phones, tp.Spec.Target.Group), first)).Style(caption, s.SingleLine(true))
+					})
+					button(locales.TasksRunTemplate(), btnOpt{small: true, kind: btnPrimary, icon: icPlay}).Disabled(a.jobs.busy).
+						OnClick(func() { a.runTemplate(tp) })
+					mg.Show(a.schedOn, func() {
+						iconButton(icCalendar, locales.JobsScheduleTemplate(tp.Name), locales.JobsSchedule(), false).
+							OnClick(func() { a.newTemplateSchedule(tp) })
+					})
+					button(locales.SettingsEdit(), btnOpt{small: true}).OnClick(func() {
+						edit = tp
+						editing.Set(true)
+					})
+					iconButton(icDelete, locales.JobsDeleteTemplate(tp.Name), locales.SettingsDelete(), false).OnClick(func() {
+						delID = tp.ID
+						del.ask(tp.Name)
+					})
+				})
+			})
+		})
+	})
+	del.dialog(func(string) {
+		if err := store.Delete(delID); err != nil {
+			a.toast(locales.SettingsErrChange(a.errorText(err)))
+		}
+		all.Set(store.List())
+	})
+	sheet(editing, func() {
+		name, text := mg.NewSignal(edit.Name), mg.NewSignal(edit.Spec.Current().Text)
+		why := mg.NewSignal("")
+		save := func() {
+			tp, ok := store.Get(edit.ID)
+			if !ok {
+				why.Set(a.errorText(operator.ErrNoTemplate))
+				return
+			}
+			tp.Name = name.Peek()
+			tp.Spec.Instructions = []operator.Instruction{{Text: strings.TrimSpace(text.Peek())}}
+			if _, err := store.Save(tp); err != nil {
+				why.Set(a.errorText(err))
+				return
+			}
+			editing.Set(false)
+			all.Set(store.List())
+		}
+		mg.Text(locales.TasksEditTemplate()).Style(titleText).Role(mg.RoleHeading)
+		mg.Column().Style(s.Width(520), s.Gap(sp3)).Children(func() {
+			field(locales.SettingsName(), func() { mg.TextInput(name).Label(locales.SettingsName()) })
+			field(locales.TasksInstruction(), func() { mg.TextArea(text).Lines(4, 10).Label(locales.TasksInstruction()) })
+		})
+		redText(why)
+		sheetActions(editing, locales.SettingsSave(), func() bool { return strings.TrimSpace(text.Get()) == "" }, save)
+	})
+}
+
+var templateRow = s.Of(s.Gap(sp3), s.Align(s.Center), s.Padding(sp3), s.NoShrink(true), s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line))
 
 // targetName is the name of a template's group, or how many phones it
 // names.
@@ -200,262 +370,50 @@ func (a *app) targetName(phones []string, group string) string {
 // runTemplate sends a template's task: at once when it names its phones and
 // its data, else in Send task, filled from it, which asks for what it lacks.
 func (a *app) runTemplate(tp operator.Template) {
-	s := tp.Spec
-	if len(s.Target.Phones) == 0 && s.Target.Group == "" || s.Source.Kind == operator.SourceAsk {
+	sp := tp.Spec
+	if len(sp.Target.Phones) == 0 && sp.Target.Group == "" || sp.Source.Kind == operator.SourceAsk {
 		a.useTemplate(tp)
 		return
 	}
-	st := &a.jobs
-	st.busy = true
-	cfg := a.pilotConfig()
-	go func() {
-		id, err := a.opt.Pilot.StartJob(cfg, s)
-		a.post(func() {
-			st.busy, st.read = false, time.Time{}
-			if err != nil {
-				if text := a.errorText(err); text != "" {
-					a.toasts = append(a.toasts, locales.ToastCouldNot(locales.JobsCallRunAgain(), text))
-				}
-				return
-			}
-			a.openJob(id)
-		})
-	}()
-}
-
-// templateSheet is Edit template: its name and instruction.
-func (a *app) templateSheet(c *mg.Context) {
-	e := &a.jobs.tplEd
-	if !e.open {
-		return
-	}
-	sheet(c.Key("tpl-edit"), &e.open, func() {
-		mg.Text(c, locales.TasksEditTemplate()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Column(c).Width(520).Gap(sp3).Children(func() {
-			field(c, locales.SettingsName(), func() {
-				mg.TextInput(c.Key(fmt.Sprintf("tpl-name-%d", e.gen)), &e.name).Label(locales.SettingsName())
-			})
-			field(c, locales.TasksInstruction(), func() {
-				mg.TextArea(c.Key(fmt.Sprintf("tpl-text-%d", e.gen)), &e.text).Label(locales.TasksInstruction()).Lines(4, 10)
-			})
-		})
-		redText(c, e.err)
-		if sheetActions(c, &e.open, locales.SettingsSave(), strings.TrimSpace(e.text) == "") {
-			a.saveTemplateEdit()
-		}
-	})
-}
-
-// saveTemplateEdit keeps the template with the sheet's name and its words
-// as its instruction.
-func (a *app) saveTemplateEdit() {
-	e := &a.jobs.tplEd
-	store := a.opt.Pilot.Templates()
-	tp, ok := store.Get(e.id)
-	if !ok {
-		e.err = a.errorText(operator.ErrNoTemplate)
-		return
-	}
-	tp.Name = e.name
-	tp.Spec.Instructions = []operator.Instruction{{Text: strings.TrimSpace(e.text)}}
-	if _, err := store.Save(tp); err != nil {
-		e.err = a.errorText(err)
-		return
-	}
-	e.open = false
+	a.startJob(a.pilotConfig(), sp)
 }
 
 // schedulesTab is the templates' schedules: each with its template, its
 // phones and when it runs next. A click opens it.
-func (a *app) schedulesTab(c *mg.Context) {
-	p := pal(c)
-	var list []schedule.Schedule
-	if a.opt.Schedules != nil {
-		for _, s := range a.opt.Schedules.List() {
-			if s.Template != "" {
-				list = append(list, s)
+func (a *app) schedulesTab() {
+	list := mg.NewMemoFunc(func() []schedule.Schedule {
+		var out []schedule.Schedule
+		for _, sc := range a.sched.list.Get() {
+			if sc.Template != "" {
+				out = append(out, sc)
 			}
 		}
-	}
-	if len(list) == 0 {
-		mg.Column(c).Grow(1).MinHeight(0).Padding(sp6).Children(func() { emptyWell(c, icCalendar, locales.TasksNoSchedules(), nil) })
-		return
-	}
-	store := a.opt.Pilot.Templates()
-	mg.Scroll(c.Key("schedules")).Grow(1).MinHeight(0).Padding(sp4, sp6, sp4, sp6).Label(locales.TasksSchedules()).Children(func() {
-		for _, s := range list {
-			name := locales.TasksTemplateGone()
-			if tp, ok := store.Get(s.Template); ok {
-				name = tp.Name
-			}
-			row := mg.ButtonBase(c.Key(s.ID)).Padding(sp3).Gap(sp3).AlignItems(mg.Center).Justify(mg.Start).FillWidth().Radius(rControl).Label(name).Shrink(0)
-			if row.Hovered() {
-				row.Background(p.bg2)
-			}
-			if row.Clicked() {
-				a.openSchedule(s.ID)
-			}
-			row.Children(func() {
-				ic, ink := icCalendar, p.accentInk
-				if s.Paused {
-					ic, ink = icPause, p.ink3
+		return out
+	}, func(x, y []schedule.Schedule) bool { return reflect.DeepEqual(x, y) })
+	mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
+		mg.Column().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp6)).Children(func() { emptyWell(icCalendar, locales.TasksNoSchedules(), nil) })
+	}, func() {
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4, sp6, sp4, sp6)).Label(locales.TasksSchedules()).Children(func() {
+			mg.For(list, func(sc schedule.Schedule) string { return sc.ID }, func(sc schedule.Schedule) {
+				name := locales.TasksTemplateGone()
+				if tp, ok := a.opt.Pilot.Templates().Get(sc.Template); ok {
+					name = tp.Name
 				}
-				mg.Icon(c, ic).FontSize(iconBody).TextColor(ink)
-				mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					mg.Text(c, name).FontWeight(fwSemibold).SingleLine()
-					target := a.targetName(s.Target.Phones, s.Target.Group)
-					mg.Text(c, joinDot(target, a.nextText(s))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
+				mg.ButtonBase().Style(scheduleRow).Label(name).OnClick(func() { a.openSchedule(sc.ID) }).Children(func() {
+					ic, ink := icCalendar, pal.accentInk
+					if sc.Paused {
+						ic, ink = icPause, pal.ink3
+					}
+					mg.Icon(ic).Style(s.FontSize(iconBody), s.TextColor(ink))
+					mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						mg.Text(name).Style(s.FontWeight(fwSemibold), s.SingleLine(true))
+						mg.Text(joinDot(a.targetName(sc.Target.Phones, sc.Target.Group), a.nextText(sc))).Style(caption, s.SingleLine(true))
+					})
 				})
 			})
-		}
-	})
-}
-
-// The columns of the list, from the right: what has a width of its own.
-const (
-	listBarW     = 360
-	listStateW   = 104
-	listTimeW    = 64
-	listCostW    = 72
-	listStartedW = 76
-)
-
-// jobCounters are the four numbers over the list: the rows at work and the
-// ones that wait for the person, the rows that ended today and what the day
-// cost.
-func (a *app) jobCounters(c *mg.Context) {
-	p := pal(c)
-	var running, needs, done, failed int
-	var cost float64
-	y, m, d := c.Now().Date()
-	midnight := time.Date(y, m, d, 0, 0, 0, 0, c.Now().Location())
-	v := a.jobsView()
-	for _, j := range a.jobs.list {
-		today, _ := jobSpent(j, midnight)
-		cost += today
-		for _, s := range j.Subs {
-			switch {
-			case s.State == operator.SubRunning && v.waiting(j, s), s.State == operator.SubHeld:
-				needs++
-			case s.State == operator.SubRunning:
-				running++
-			case s.State == operator.SubDone && !s.Ended.Before(midnight):
-				done++
-			case s.State == operator.SubFailed && !s.Ended.Before(midnight):
-				failed++
-			}
-		}
-	}
-	tile := func(key, label string, value string, tint bool, extra string) {
-		box := mg.Column(c.Key(key)).Grow(1).Basis(0).MinWidth(0).Padding(sp3, sp4).Gap(sp1).Radius(rCard).Border(1, p.line).Background(p.card)
-		if tint {
-			box.Background(p.amberTint).Border(1, p.amberLine)
-		}
-		box.Children(func() {
-			mg.Text(c, label).FontSize(fsCaption).TextColor(pickInk(tint, p.amber, p.ink3)).SingleLine()
-			mg.Row(c).Gap(sp2).AlignItems(mg.End).Children(func() {
-				mg.Text(c, value).FontSize(fsTitle2).FontWeight(fwSemibold).FontFeatures("tnum").SingleLine()
-				if extra != "" {
-					mg.Text(c, extra).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Margin(0, 0, 3, 0)
-				}
-			})
 		})
-	}
-	mg.Row(c).Gap(sp3).Padding(sp4, sp6, sp3, sp6).Shrink(0).Children(func() {
-		tile("running", locales.JobsStateRunning(), strconv.Itoa(running), false, "")
-		tile("needs", locales.NeedsSection(), strconv.Itoa(needs), needs > 0, "")
-		extra := ""
-		if failed > 0 {
-			extra = locales.JobsFailedCount(failed)
-		}
-		tile("done", locales.JobsDoneToday(), strconv.Itoa(done), false, extra)
-		tile("cost", locales.JobsCostToday(), dollars(cost), false, "")
 	})
 }
 
-func pickInk(tint bool, on, off mg.Color) mg.Color {
-	if tint {
-		return on
-	}
-	return off
-}
-
-func (a *app) jobListHead(c *mg.Context) {
-	p := pal(c)
-	head := func(text string, w float32, end bool) {
-		t := mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
-		if w == 0 {
-			t.Grow(1).MinWidth(0)
-			return
-		}
-		t.Width(w).Shrink(0)
-		if end {
-			t.TextAlign(mg.End)
-		}
-	}
-	mg.Row(c).Gap(sp3).Padding(sp2, sp3).Shrink(0).Children(func() {
-		head(locales.JobsColTask(), 0, false)
-		head(locales.JobsSumRows(), listBarW, false)
-		head(locales.JobsColState(), listStateW, false)
-		head(locales.JobsColTime(), listTimeW, true)
-		head(locales.JobsColCost(), listCostW, true)
-		head(locales.JobsColStarted(), listStartedW, true)
-	})
-}
-
-// jobListRow is a batch task in the list: its title, a bar of its rows, how
-// it stands, and when it ran. A click opens its page.
-func (a *app) jobListRow(c *mg.Context, j operator.Job, now time.Time) {
-	p := pal(c)
-	rows := a.jobRows(j)
-	title := j.Spec.Heading()
-	row := mg.ButtonBase(c.Key(j.ID)).Padding(sp3, sp3).Gap(sp3).AlignItems(mg.Center).Justify(mg.Start).FillWidth().Radius(rControl).
-		Label(title).Shrink(0)
-	if row.Hovered() {
-		row.Background(p.bg2)
-	}
-	if row.Clicked() {
-		a.openJob(j.ID)
-	}
-	row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-		pt.Fill(mg.Rect{X: r.X + sp3, Y: r.Y + r.H - 1, W: r.W - 2*sp3, H: 1}, p.line, 0)
-	})
-	row.Children(func() {
-		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, title).FontWeight(fwSemibold).SingleLine()
-			mg.Text(c, jobMeta(j, len(rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
-		})
-		kinds := make([]rowKind, len(rows))
-		for i, r := range rows {
-			kinds[i] = r.kind
-		}
-		mg.Column(c).Width(listBarW).Shrink(0).Gap(5).Children(func() {
-			rowBar(c, "bar", kinds, 6)
-			mg.Text(c, countsLine(rows)).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
-		})
-		mg.Row(c).Width(listStateW).Shrink(0).Children(func() { jobStateChip(c, j.State) })
-		cell := func(text string, w float32) {
-			mg.Text(c, text).FontSize(fsSmall).FontFeatures("tnum").TextAlign(mg.End).Width(w).Shrink(0).SingleLine()
-		}
-		cell(clock(jobElapsed(j, now)), listTimeW)
-		cell(jobCost(j), listCostW)
-		cell(startedLabel(j.Started, now), listStartedW)
-	})
-}
-
-// jobMeta is over how many phones a job runs, and how many rows.
-func jobMeta(j operator.Job, rows int) string {
-	return locales.JobsMeta(len(j.Spec.Target.Phones), rows)
-}
-
-// startedLabel is when a batch task started: the time of day today, the day
-// before.
-func startedLabel(t, now time.Time) string {
-	if t.IsZero() {
-		return "—"
-	}
-	if dayLabel(t, now) == locales.DayToday() {
-		return t.Format("15:04")
-	}
-	return dayLabel(t, now)
-}
+var scheduleRow = s.Of(s.Padding(sp3), s.Gap(sp3), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), s.Radius(rControl), s.NoShrink(true),
+	fade, s.Hover(s.Background(pal.bg2)))

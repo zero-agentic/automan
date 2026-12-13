@@ -1,13 +1,11 @@
 package ui
 
 import (
-	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -28,8 +26,8 @@ func TestRulesFileEditor(t *testing.T) {
 	rules := filepath.Join(dir, "rules.yaml")
 	ga := newGatewayApp(t, true, func(o *demogw.Options) { o.ConfigDir = dir })
 	g := ga.w.Gateway
-	ga.page, ga.set.sec = pageSettings, secAdvanced
-	tt := mg.NewTester(ga.view, 1280, 1000)
+	ga.openSettings(secAdvanced)
+	tt := newTester(t, ga.view, 1280, 1000)
 	read := func() string {
 		t.Helper()
 		data, err := os.ReadFile(rules)
@@ -38,59 +36,52 @@ func TestRulesFileEditor(t *testing.T) {
 		}
 		return string(data)
 	}
-	s := &ga.rulesText
+	shown := func() bool { return tt.HasText("Edit rules.yaml") && tt.HasText(rules) }
 	open := func(label string) {
 		t.Helper()
-		tt.Frame()
-		if err := tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		ga.waitFor(t, "the editor", func() bool { tt.Frame(); return s.code != nil })
+		press(t, tt, label)
+		ga.waitFor(t, "the editor", func() bool { tt.Frame(); return shown() && editorText(tt) != "" })
 	}
 	save := func() {
 		t.Helper()
-		tt.Frame()
-		if err := tt.Click(locales.SettingsSave()); err != nil {
-			t.Fatal(err)
-		}
+		press(t, tt, locales.SettingsSave())
 	}
 
 	open("Edit rules file")
-	if !hasText(tt, "Edit rules.yaml") || !hasText(tt, rules) || s.code.Buffer.String() != read() {
-		t.Fatalf("the editor: %q", tt.Texts())
-	}
 	orig := read()
+	if got := editorText(tt); got != orig {
+		t.Fatalf("the editor holds %q, the file %q", got, orig)
+	}
 
 	// A text that does not parse: not saved, with the parser's words.
-	s.code.Buffer.Set(orig + "  - name: [Chatter\n")
+	setEditorText(tt, orig+"  - name: [Chatter\n")
 	save()
-	ga.waitFor(t, "the error", func() bool { tt.Frame(); return strings.Contains(s.err, "yaml: line") })
-	if !s.open || read() != orig {
-		t.Fatalf("a text that cannot be used: open %v, file\n%s", s.open, read())
+	ga.waitFor(t, "the error", func() bool { tt.Frame(); return tt.HasText("yaml: line") })
+	if !shown() || read() != orig {
+		t.Fatalf("a text that cannot be used: shown %v, file\n%s", shown(), read())
 	}
 
 	// Changed elsewhere meanwhile: not written over; Reload shows it.
 	mine := strings.Replace(orig, "\nrules:\n", "\nrules:\n  - name: Chatter asks\n    match: { app: Chatter, action: commit }\n    decision: ask\n", 1)
 	theirs := orig + "# Theirs.\n"
 	handEdit(t, rules, theirs)
-	s.code.Buffer.Set(mine)
+	setEditorText(tt, mine)
 	save()
-	ga.waitFor(t, "the refusal", func() bool { tt.Frame(); return s.changed })
-	if !hasText(tt, locales.SettingsRulesFileChanged("rules.yaml")) || read() != theirs {
-		t.Fatalf("a file changed elsewhere: %q\n%s", tt.Texts(), read())
+	ga.waitFor(t, "the refusal", func() bool { tt.Frame(); return tt.HasText(locales.SettingsRulesFileChanged("rules.yaml")) })
+	if read() != theirs {
+		t.Fatalf("a file changed elsewhere was written over:\n%s", read())
 	}
-	if err := tt.Click(locales.SettingsRulesFileReload()); err != nil {
-		t.Fatal(err)
-	}
-	ga.waitFor(t, "the file again", func() bool { tt.Frame(); return s.code != nil && s.code.Buffer.String() == theirs })
+	press(t, tt, locales.SettingsRulesFileReload())
+	ga.waitFor(t, "the file again", func() bool { tt.Frame(); return editorText(tt) == theirs })
 
 	// A good text: saved, in force at once, and the sheet closes.
-	s.code.Buffer.Set(strings.Replace(mine, orig, theirs, 1) + "# Theirs.\n")
-	want := s.code.Buffer.String()
+	want := strings.Replace(mine, orig, theirs, 1) + "# Theirs.\n"
+	setEditorText(tt, want)
 	save()
-	ga.waitFor(t, "the toast", func() bool { return slices.Contains(ga.toasts, locales.SettingsRulesFileSaved("rules.yaml")) })
-	if s.open || read() != want {
-		t.Fatalf("saved: open %v, file\n%s", s.open, read())
+	ga.waitFor(t, "the toast", func() bool { tt.Frame(); return tt.HasText(locales.SettingsRulesFileSaved("rules.yaml")) })
+	settle(tt)
+	if shown() || read() != want {
+		t.Fatalf("saved: shown %v, file\n%s", shown(), read())
 	}
 	if !slices.ContainsFunc(g.Rules().File, func(r gateway.RuleView) bool { return r.Name == "Chatter asks" }) {
 		t.Fatalf("the saved rule is not in force: %+v", g.Rules().File)
@@ -99,16 +90,56 @@ func TestRulesFileEditor(t *testing.T) {
 	// A broken file: its note's Edit opens the editor, which fixes it.
 	good := read()
 	handEdit(t, rules, good+"  - name: [Chatter\n")
-	ga.files.lastLoad = time.Time{}
-	ga.waitFor(t, "the note", func() bool { tt.Frame(); return hasText(tt, "Edit rules.yaml") })
+	ga.waitFor(t, "the note", func() bool { tt.Frame(); return tt.HasText(locales.SettingsFileProblemTitle("rules.yaml")) })
 	open("Edit rules.yaml")
-	s.code.Buffer.Set(good)
+	setEditorText(tt, good)
 	save()
-	ga.waitFor(t, "the fix", func() bool { tt.Frame(); return !s.open && len(g.FileProblems()) == 0 })
+	ga.waitFor(t, "the fix", func() bool { tt.Frame(); return len(g.FileProblems()) == 0 })
 	ga.waitFor(t, "the note gone", func() bool {
 		tt.Frame()
-		return !hasText(tt, locales.SettingsFileProblemTitle("rules.yaml"))
+		return !tt.HasText(locales.SettingsFileProblemTitle("rules.yaml"))
 	})
+}
+
+// focusEditor gives the rules file editor the focus.
+func focusEditor(tt *mg.Tester) {
+	for _, f := range tt.AccessAll() {
+		if f.Role == mg.RoleTextField && strings.HasPrefix(f.Name, "Edit ") {
+			tt.ClickAt(f.Bounds.Center())
+			return
+		}
+	}
+}
+
+// editorText is the text of the rules file editor.
+func editorText(tt *mg.Tester) string {
+	focusEditor(tt)
+	tt.SetClipboard("")
+	tt.Command("selectAll")
+	tt.Command("copy")
+	return tt.Clipboard()
+}
+
+// setEditorText replaces the text of the rules file editor.
+func setEditorText(tt *mg.Tester, text string) {
+	focusEditor(tt)
+	tt.Command("selectAll")
+	tt.SetClipboard(text)
+	tt.Command("paste")
+	tt.Frame()
+}
+
+// handEdit saves a rules file as most editors do: to a new file renamed
+// over the old one.
+func handEdit(t *testing.T, path, data string) {
+	t.Helper()
+	tmp := path + ".edit"
+	if err := os.WriteFile(tmp, []byte(data), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // TestYAMLDiagnostics underlines the line a YAML error names, from its
@@ -133,30 +164,18 @@ func (e errorString) Error() string { return string(e) }
 // TestRulesFileEditorScreenshots draws the rules file editor, with a text
 // the gateway refuses, in each language.
 func TestRulesFileEditorScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		ta := newTestApp(t, fakeapi.OnePhone)
 		ta.sync()
-		ta.page, ta.set.sec = pageSettings, secAdvanced
-		tt := mg.NewTester(ta.view, 1280, 900)
-		inLanguage(t, lang, tt)
-		tt.SetScale(2)
-		ta.openRulesText("rules.yaml")
-		ta.waitFor(t, "the editor", func() bool { tt.Frame(); return ta.rulesText.code != nil })
-		ta.rulesText.code.Buffer.Set(ta.rulesText.code.Buffer.String() + "  - name: [Chatter\n")
-		ta.saveRulesText()
-		ta.waitFor(t, "the error", func() bool { tt.Frame(); return ta.rulesText.err != "" })
-		tt.Frame()
-		f, err := os.Create(filepath.Join(dir, "rules-editor-"+lang+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := png.Encode(f, tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-		f.Close()
+		ta.openSettings(secAdvanced)
+		tt := shotTester(t, ta, lang, false, 1280, 900)
+		press(t, tt, locales.SettingsAdvancedEditRules())
+		ta.waitFor(t, "the editor", func() bool { tt.Frame(); return editorText(tt) != "" })
+		setEditorText(tt, editorText(tt)+"  - name: [Chatter\n")
+		press(t, tt, locales.SettingsSave())
+		ta.waitFor(t, "the error", func() bool { tt.Frame(); return tt.HasText("line") })
+		settle(tt)
+		shot(tt, "rules-editor-"+lang+".png")
 	}
 }

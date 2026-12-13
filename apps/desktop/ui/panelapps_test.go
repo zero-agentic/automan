@@ -1,69 +1,53 @@
 package ui
 
 import (
+	"context"
+	"strings"
 	"testing"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/apps/desktop/ui/demogw"
+	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
+// pickerAPI is the fake gateway whose phones have more apps than the list
+// under "Only the apps I choose" shows without a field to narrow it.
+type pickerAPI struct{ *fakeapi.API }
+
+func (pickerAPI) InstalledApps(context.Context) []gateway.InstalledApp {
+	var list []gateway.InstalledApp
+	for _, name := range []string{"Calendar", "Chatter", "Clock", "Dinely", "Mail", "Maps", "Notes", "Tally", "Weather"} {
+		list = append(list, gateway.InstalledApp{ID: "app." + strings.ToLower(name), Name: name})
+	}
+	return list
+}
+
 // TestPanelAppsPickerKeepsButtons: choosing "Only the apps I choose" on a
 // first connection in the floating panel shows the list of apps, and the
-// panel grows so that Deny and Approve still show (zero-agentic/automan#158).
+// panel grows so that Deny and Allow still show (zero-agentic/automan#158).
 func TestPanelAppsPickerKeepsButtons(t *testing.T) {
-	ga := newGatewayApp(t, false)
-	done := ga.agent(t, "Claude Code", pixel, (*demogw.Agent).ReorderLunch)
-	var n gateway.NeedView
-	ga.waitFor(t, "the New agent approval", func() (ok bool) { n, ok = ga.need(newAgentNeed); return })
-	// More apps than the list shows at once, as on a real phone: the field
-	// that narrows them down shows, and the list takes its whole height.
-	pickerApps(ga)
-	panel := mg.NewTester(ga.panelView, panelW, panelH)
-	panel.Frame()
-	ga.agents.makeMaps()
-	ga.agents.choice[n.ID] = string(gateway.ScopeApps)
-	ga.waitFor(t, "the list of apps", func() bool {
-		panel.SetSize(ga.panelSize()) // as fitPanel sizes the window
-		panel.Frame()
-		return !hasText(panel, "Looking for the apps on your phones…")
-	})
-	panel.SetSize(ga.panelSize())
-	panel.Frame()
-	w, h := ga.panelSize()
+	ta := newTestApp(t, fakeapi.NewAgent)
+	ta.app.api = pickerAPI{ta.api}
+	ta.waitFor(t, "the first connection", func() bool { n, ok := ta.approval(); return ok && newAgentNeed(n) })
+	panel := newTester(t, ta.panelView, panelW, 1400)
+	chooseOption(t, panel, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
+	frameUntil(t, ta, panel, "Weather")
 	for _, lang := range []string{"en", "zh-Hans", "ja"} {
-		panel.SetLocale(lang)
-		panel.Frame()
-		// Deny and Allow are the panel's last row: the lowest box drawn
-		// must end inside the panel.
-		var bottom float32
-		for _, s := range panel.Texts() {
-			if r, ok := panel.Find(s); ok && r.H > 0 {
-				bottom = max(bottom, r.Y+r.H)
-			}
-		}
-		if bottom == 0 || bottom > float32(h) || w != panelW {
-			t.Errorf("%s: the panel's content ends at %v, the %dx%d panel at %d: %q", lang, bottom, w, h, h, panel.Texts())
-		}
-		// Find clips to the panel, and a button pushed out of it has no
-		// height there; its accessibility bounds are where it is laid out.
+		inLanguage(t, lang, panel)
+		settle(panel)
+		card := panelBox(t, panel)
 		for _, b := range []string{locales.NeedsDeny(), locales.NeedsAllow()} {
-			if r, ok := panel.AccessByRole(mg.RoleButton, b); !ok || r.Bounds.Y+r.Bounds.H > float32(h) {
-				t.Errorf("%s: %q at %+v, outside the %dx%d panel", lang, b, r.Bounds, w, h)
+			if r, ok := panel.AccessByRole(mg.RoleButton, b); !ok || !within(r.Bounds, card) {
+				t.Errorf("%s: %q at %+v, off the panel %v", lang, b, r.Bounds, card)
 			}
 		}
 	}
-	panel.SetLocale("en")
-	panel.Frame()
-	for _, b := range []string{"Deny", "Allow"} {
-		if r, ok := panel.Find(b); !ok || r.H == 0 || r.Y+r.H > float32(h) {
-			t.Errorf("%q at %+v, outside the %dx%d panel", b, r, w, h)
-		}
+	inLanguage(t, "en", panel)
+	settle(panel)
+	press(t, panel, "Deny")
+	if x := ta.float.answers.Peek(); len(x) != 1 || x[0].d != gateway.Deny {
+		t.Errorf("answered %+v", x)
 	}
-	if err := panel.Click("Deny"); err != nil {
-		t.Fatal(err)
-	}
-	_ = wait(t, done, "the agent")
 }

@@ -4,6 +4,7 @@ import (
 	"image"
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/internal/screen"
@@ -32,108 +33,111 @@ func fakeCheckout(t *testing.T, w, h int, scale float32, zh bool) (image.Image, 
 			"button": "提交订单 · ¥12.80",
 		}
 	}
-	orange, ink, ink2, line := hex("#ff6a13"), hex("#1c1c1e"), hex("#8a8a8e"), hex("#e6e6ea")
-	section := func(c *mg.Context, title string, body func()) {
-		mg.Column(c).Gap(8).Children(func() {
-			mg.Text(c, title).FontSize(13).FontWeight(600).TextColor(ink2)
-			mg.Column(c).Padding(14, 16).Radius(14).Background(hex("#ffffff")).Gap(10).Children(body)
+	orange, ink, ink2, line, white := s.Hex("#ff6a13"), s.Hex("#1c1c1e"), s.Hex("#8a8a8e"), s.Hex("#e6e6ea"), s.Hex("#ffffff")
+	text := func(t string, size float32, weight s.Weight, col s.Color) mg.Element {
+		return mg.Text(t).Style(s.FontSize(size), s.FontWeight(weight), s.TextColor(col))
+	}
+	section := func(title string, body func()) {
+		mg.Column().Style(s.Gap(8)).Children(func() {
+			text(title, 13, 600, ink2)
+			mg.Column().Style(s.Padding(14, 16), s.Radius(14), s.Background(white), s.Gap(10)).Children(body)
 		})
 	}
-	row := func(c *mg.Context, left, right string, bold bool) {
-		mg.Row(c).AlignItems(mg.Center).Children(func() {
-			l := mg.Text(c, left).FontSize(16).TextColor(ink)
-			mg.Spacer(c)
-			r := mg.Text(c, right).FontSize(16).TextColor(ink)
-			if bold {
-				l.FontWeight(700)
-				r.FontWeight(700)
-			}
+	row := func(left, right string, bold bool) {
+		weight := s.Weight(400)
+		if bold {
+			weight = 700
+		}
+		mg.Row().Style(s.Align(s.Center)).Children(func() {
+			text(left, 16, weight, ink)
+			mg.Spacer()
+			text(right, 16, weight, ink)
 		})
 	}
-	order := func(c *mg.Context) {
-		mg.Row(c).Gap(12).AlignItems(mg.Center).Padding(14, 16).Radius(14).Background(hex("#ffffff")).Children(func() {
-			mg.Box(c).Size(48, 48).Radius(12).Background(orange).Center().Children(func() {
-				mg.Text(c, string([]rune(words["shop"])[:1])).FontSize(22).FontWeight(800).TextColor(hex("#ffffff"))
+	order := func() {
+		mg.Row().Style(s.Gap(12), s.Align(s.Center), s.Padding(14, 16), s.Radius(14), s.Background(white)).Children(func() {
+			mg.Box().Style(s.Size(48), s.Radius(12), s.Background(orange), s.Align(s.Center), s.Justify(s.Center)).Children(func() {
+				text(string([]rune(words["shop"])[:1]), 22, 800, white)
 			})
-			mg.Column(c).Gap(2).Children(func() {
-				mg.Text(c, words["shop"]).FontSize(17).FontWeight(650).TextColor(ink)
-				mg.Text(c, words["eta"]).FontSize(14).TextColor(ink2)
+			mg.Column().Style(s.Gap(2)).Children(func() {
+				text(words["shop"], 17, 650, ink)
+				text(words["eta"], 14, 400, ink2)
 			})
 		})
-		section(c, words["order"], func() {
-			mg.Row(c).Gap(10).AlignItems(mg.Start).Children(func() {
-				mg.Text(c, "1×").FontSize(16).FontWeight(600).TextColor(orange)
-				mg.Column(c).Grow(1).Gap(2).Children(func() {
-					mg.Text(c, words["item"]).FontSize(16).TextColor(ink)
-					mg.Text(c, words["note"]).FontSize(14).TextColor(ink2)
+		section(words["order"], func() {
+			mg.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+				text("1×", 16, 600, orange)
+				mg.Column().Style(s.Grow(1), s.Gap(2)).Children(func() {
+					text(words["item"], 16, 400, ink)
+					text(words["note"], 14, 400, ink2)
 				})
-				mg.Text(c, words["price"]).FontSize(16).TextColor(ink)
+				text(words["price"], 16, 400, ink)
 			})
-			mg.Box(c).Height(1).FillWidth().Background(line)
-			row(c, words["sub"], words["price"], false)
-			row(c, words["fee"], words["feeP"], false)
-			row(c, words["total"], words["totalP"], true)
+			mg.Box().Style(s.Height(1), s.Width(s.Fill), s.Background(line))
+			row(words["sub"], words["price"], false)
+			row(words["fee"], words["feeP"], false)
+			row(words["total"], words["totalP"], true)
 		})
 	}
-	pay := func(c *mg.Context) {
-		section(c, words["pay"], func() {
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				mg.Box(c).Size(34, 22).Radius(4).Background(hex("#1a1f71"))
-				mg.Text(c, words["card"]).FontSize(16).TextColor(ink).Grow(1)
-				mg.Icon(c, icChevR).FontSize(16).TextColor(ink2)
+	pay := func() {
+		section(words["pay"], func() {
+			mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				mg.Box().Style(s.Width(34), s.Height(22), s.Radius(4), s.Background(s.Hex("#1a1f71")))
+				text(words["card"], 16, 400, ink).Style(s.Grow(1))
+				mg.Icon(icChevR).Style(s.FontSize(16), s.TextColor(ink2))
 			})
 		})
-		section(c, words["to"], func() {
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, words["addr"]).FontSize(16).TextColor(ink).Grow(1)
-				mg.Icon(c, icChevR).FontSize(16).TextColor(ink2)
+		section(words["to"], func() {
+			mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+				text(words["addr"], 16, 400, ink).Style(s.Grow(1))
+				mg.Icon(icChevR).Style(s.FontSize(16), s.TextColor(ink2))
 			})
 		})
 	}
-	place := func(c *mg.Context) {
-		mg.Box(c).Height(54).FillWidth().Radius(27).Background(orange).Center().Label("place-order").Children(func() {
-			mg.Text(c, words["button"]).FontSize(17).FontWeight(650).TextColor(hex("#ffffff"))
+	place := func() {
+		mg.Box().Style(s.Height(54), s.Width(s.Fill), s.Radius(27), s.Background(orange), s.Align(s.Center), s.Justify(s.Center)).
+			Label("place-order").Children(func() {
+			text(words["button"], 17, 650, white)
 		})
 	}
-	view := func(c *mg.Context) {
+	view := func() {
 		wide := w > h
-		mg.Column(c).Fill().Background(hex("#f2f2f7")).Children(func() {
+		mg.Column().Style(s.Width(s.Fill), s.Height(s.Fill), s.Background(s.Hex("#f2f2f7"))).Children(func() {
 			// The status bar, the navigation bar.
-			mg.Row(c).Height(48).Padding(0, 28).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, "9:41").FontSize(16).FontWeight(650).TextColor(ink)
-				mg.Spacer(c)
-				mg.Box(c).Size(26, 12).Radius(3.5).Border(1, ink2).Padding(2).Children(func() {
-					mg.Box(c).Size(17, 6).Radius(1.5).Background(ink)
+			mg.Row().Style(s.Height(48), s.Padding(0, 28), s.Align(s.Center)).Children(func() {
+				text("9:41", 16, 650, ink)
+				mg.Spacer()
+				mg.Box().Style(s.Width(26), s.Height(12), s.Radius(3.5), s.BorderWidth(1), s.BorderColor(ink2), s.Padding(2)).Children(func() {
+					mg.Box().Style(s.Width(17), s.Height(6), s.Radius(1.5), s.Background(ink))
 				})
 			})
-			mg.Row(c).Height(44).Padding(0, 12).AlignItems(mg.Center).Children(func() {
-				mg.Row(c).Gap(2).AlignItems(mg.Center).Width(110).Children(func() {
-					mg.Icon(c, icChevL).FontSize(22).TextColor(orange)
-					mg.Text(c, words["back"]).FontSize(17).TextColor(orange)
+			mg.Row().Style(s.Height(44), s.Padding(0, 12), s.Align(s.Center)).Children(func() {
+				mg.Row().Style(s.Gap(2), s.Align(s.Center), s.Width(110)).Children(func() {
+					mg.Icon(icChevL).Style(s.FontSize(22), s.TextColor(orange))
+					text(words["back"], 17, 400, orange)
 				})
-				mg.Text(c, words["title"]).FontSize(17).FontWeight(650).TextColor(ink).Grow(1).TextAlign(mg.Center)
-				mg.Box(c).Width(110)
+				text(words["title"], 17, 650, ink).Style(s.Grow(1), s.TextAlign(s.Center))
+				mg.Box().Style(s.Width(110))
 			})
 			if wide {
-				mg.Row(c).Grow(1).Padding(8, 28, 24, 28).Gap(24).AlignItems(mg.Start).Children(func() {
-					mg.Column(c).Grow(1).Basis(0).Gap(18).Children(func() { order(c) })
-					mg.Column(c).Grow(1).Basis(0).Gap(18).Children(func() {
-						pay(c)
-						place(c)
+				mg.Row().Style(s.Grow(1), s.Padding(8, 28, 24, 28), s.Gap(24), s.Align(s.Start)).Children(func() {
+					mg.Column().Style(s.Grow(1), s.Basis(0), s.Gap(18)).Children(order)
+					mg.Column().Style(s.Grow(1), s.Basis(0), s.Gap(18)).Children(func() {
+						pay()
+						place()
 					})
 				})
 				return
 			}
-			mg.Column(c).Grow(1).Padding(8, 18, 0, 18).Gap(18).Children(func() {
-				order(c)
-				pay(c)
+			mg.Column().Style(s.Grow(1), s.Padding(8, 18, 0, 18), s.Gap(18)).Children(func() {
+				order()
+				pay()
 			})
-			mg.Column(c).Padding(12, 18, 34, 18).Background(hex("#ffffff")).BorderWidth(1, 0, 0, 0).BorderColor(line).Children(func() {
-				place(c)
-			})
+			mg.Column().Style(s.Padding(12, 18, 34, 18), s.Background(white), s.BorderWidth(1, 0, 0, 0), s.BorderColor(line)).Children(place)
 		})
 	}
-	tt := mg.NewTester(view, w, h)
+	tt := mg.NewTester(view, float32(w), float32(h))
+	defer tt.Close()
 	tt.SetScale(scale)
 	tt.Frame()
 	r, ok := tt.Find("place-order")

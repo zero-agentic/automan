@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,10 +12,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -23,16 +26,9 @@ import (
 // D2): the composer under the phone wall, and Expand's full page with the
 // same state. Its phones are the wall's selection, else the group the wall
 // shows, else the idle phones. How to split it: Every phone or By data (free
-// phones pull rows). Data is pasted, a file, a dataset or an
-// ended task's result. A task for one phone, split Every phone, with no
-// outputs and no trial is an ordinary chat task on that phone.
-
-// sendKey is the key of the apps and mode chosen for a task, for appsPicker
-// and modePicker.
-const sendKey = "send"
-
-// errNoApps: "Only the apps I choose" is on and none is chosen.
-var errNoApps = errors.New("ui: no app chosen")
+// phones pull rows). Data is pasted, a file, a dataset or an ended task's
+// result. A task for one phone, split Every phone, with no outputs and no
+// trial is an ordinary chat task on that phone.
 
 // Where a task's data comes from.
 const (
@@ -51,106 +47,141 @@ var sendAssigns = []operator.Assign{operator.AssignQueue, operator.AssignColumn,
 // The output fields' types, in their order.
 var fieldTypes = []operator.FieldType{operator.FieldText, operator.FieldNumber, operator.FieldBool, operator.FieldImage}
 
-// sendForm is Send task's state, the composer's and the page's.
-type sendForm struct {
-	page  bool // the full page shows
-	gen   int  // the instruction's field starts anew
-	text  string
-	title string
-	dist  operator.Dist
+// sendData is the task's data: where it comes from, the table pasted or
+// read (or the dataset chosen as it was), and the ended task's columns.
+type sendData struct {
+	kind    int
+	table   dataset.Table
+	file    string // the file read, by name
+	dsID    string
+	jobID   string
+	jobName string
+	cols    []string
+}
 
-	data  int
-	table dataset.Table // pasted or read, or the dataset chosen as it was
+func (d sendData) equal(o sendData) bool { return reflect.DeepEqual(d, o) }
+
+// sendForm is Send task: the composer's and the page's. Its phones are where
+// the wall sends it (sel and group), the template's while those are what
+// the template chose (tpl).
+type sendForm struct {
+	page   *mg.Signal[bool] // the full page shows
+	text   *mg.Signal[string]
+	title  *mg.Signal[string]
+	dist   *mg.Signal[int] // of sendDists
+	data   *mg.Signal[sendData]
+	name   *mg.Signal[string] // the column that names a row
+	assign *mg.Signal[int]    // of sendAssigns
+	phone  *mg.Signal[string] // the column that names a row's phone
+
+	outputs *mg.Signal[[]operator.OutputField]
+	outName *mg.Signal[string]
+	outType *mg.Signal[string]
+
+	trial     *mg.Signal[bool]
+	once      *mg.Signal[string] // how many phones at once; "" is every phone
+	retry     *mg.Signal[int]
+	limits    *mg.Signal[operator.Limits]
+	total     *mg.Signal[string]
+	totalSet  *mg.Signal[bool]
+	agent     *mg.Signal[string]
+	mode      *mg.Signal[policy.Mode]
+	appsOnly  *mg.Signal[bool]
+	apps      scopeChoice
+	install   *mg.Signal[*operator.InstallSpec]
+	clearData *mg.Signal[bool]
 
 	// tpl is the target of the template the form was filled from, which
-	// holds while the wall shows what the template chose (tplSel, tplGroup):
-	// a phone it names that is away stays in it.
+	// holds while the wall's selection and group are what the template
+	// chose: a phone it names that is away stays in it.
 	tpl      *operator.Target
 	tplSel   []string
 	tplGroup string
-	file     string // the file read, by name
-	dsID     string
-	jobID    string
-	jobName  string
-	cols     []string // the ended task's columns
-	nameCol  string
-	paste    pasteForm
-	reading  bool // a file is being read
 
-	outputs []operator.OutputField
-	outName string
-	outType string
-
-	trial       bool
-	assign      operator.Assign
-	phoneCol    string
-	concurrency int // 0 is every phone
-	retry       int
-	limits      operator.Limits
-	total       string
-	totalSet    bool
-	agent       string
-	appsOnly    bool
-	install     *operator.InstallSpec
-	clearData   bool
-	picking     bool // the .apk dialog is open
-
-	// starting is the wait for the person's authorization; the token tells
-	// it from the wait of a form that was replaced.
-	starting *struct{}
-	plan     jobPlan
-	err      string
-
+	reading  *mg.Signal[bool] // a file is being read
+	picking  *mg.Signal[bool] // the .apk dialog is open
+	starting *mg.Signal[bool] // waits for the person's authorization
+	err      *mg.Signal[string]
 	// replaces is the proposed batch task the form was opened to edit,
-	// which a task started from it discards.
+	// which a task started from it discards; seq tells a start from one of
+	// a form replaced since.
 	replaces string
-
-	pop    string // the composer's open popover
-	save   nameForm
-	tpls   bool // the list of templates shows
-	tplDel deleteAsk
-	tplID  string
+	seq      int
 }
 
-// pasteForm is the sheet that takes pasted data.
-type pasteForm struct {
-	open bool
-	text string
-	err  string
-	gen  int
+func newSendForm() *sendForm {
+	f := &sendForm{page: mg.NewSignal(false),
+		reading: mg.NewSignal(false), picking: mg.NewSignal(false), starting: mg.NewSignal(false)}
+	f.text, f.title = mg.NewSignal(""), mg.NewSignal("")
+	f.dist, f.data = mg.NewSignal(0), mg.NewSignalFunc(sendData{}, sendData.equal)
+	f.name, f.assign, f.phone = mg.NewSignal(""), mg.NewSignal(0), mg.NewSignal("")
+	f.outputs = mg.NewSignalFunc([]operator.OutputField(nil), slices.Equal)
+	f.outName, f.outType = mg.NewSignal(""), mg.NewSignal(string(operator.FieldText))
+	f.trial, f.once, f.retry = mg.NewSignal(false), mg.NewSignal(""), mg.NewSignal(0)
+	f.limits, f.total, f.totalSet = mg.NewSignal(operator.Limits{}), mg.NewSignal(""), mg.NewSignal(false)
+	f.agent, f.mode, f.appsOnly = mg.NewSignal(""), mg.NewSignal[policy.Mode](""), mg.NewSignal(false)
+	f.apps = newScopeChoice(gateway.Scope{})
+	f.install, f.clearData = mg.NewSignal[*operator.InstallSpec](nil), mg.NewSignal(false)
+	f.err = mg.NewSignal("")
+	return f
+}
+
+// reset empties the form, but where its phones go.
+func (f *sendForm) reset() {
+	f.seq++
+	f.text.Set("")
+	f.title.Set("")
+	f.dist.Set(0)
+	f.data.Set(sendData{})
+	f.name.Set("")
+	f.assign.Set(0)
+	f.phone.Set("")
+	f.outputs.Set(nil)
+	f.outName.Set("")
+	f.outType.Set(string(operator.FieldText))
+	f.trial.Set(false)
+	f.once.Set("")
+	f.retry.Set(0)
+	f.limits.Set(operator.Limits{})
+	f.total.Set("")
+	f.totalSet.Set(false)
+	f.agent.Set("")
+	f.mode.Set("")
+	f.appsOnly.Set(false)
+	f.apps.apps.Set("")
+	f.install.Set(nil)
+	f.clearData.Set(false)
+	f.tpl, f.tplSel, f.tplGroup = nil, nil, ""
+	f.starting.Set(false)
+	f.err.Set("")
+	f.replaces = ""
 }
 
 // openSend shows Send task's page, as it is.
 func (a *app) openSend() {
-	if len(a.devices) > 0 {
+	if len(a.devices.Peek()) > 0 {
 		a.selectPhone(allPhones)
 	}
-	a.page, a.compose.page = pagePhones, true
-	a.agents.makeMaps()
-	a.ds.reload(a.opt.Pilot.Datasets())
-}
-
-// resetSend empties the form, but where its phones come from.
-func (a *app) resetSend() {
-	f := &a.compose
-	*f = sendForm{gen: f.gen + 1, page: f.page, save: f.save}
-	a.agents.makeMaps()
-	a.agents.forget(sendKey)
+	a.page.Set(pagePhones)
+	a.compose.page.Set(true)
 }
 
 // target is the phones the form's task goes to now.
 func (a *app) target() operator.Target {
-	if f := &a.compose; f.tpl != nil && slices.Equal(a.grid.sel, f.tplSel) && a.grid.group == f.tplGroup {
+	f, w := a.compose, a.phone.wall
+	sel, group := w.sel.Get(), w.group.Get()
+	if f.tpl != nil && slices.Equal(sel, f.tplSel) && group == f.tplGroup {
 		return operator.Target{Phones: slices.Clone(f.tpl.Phones), Group: f.tpl.Group}
 	}
-	return a.opt.Pilot.TargetOf(a.wallSelection(), a.grid.group)
+	return a.opt.Pilot.TargetOf(a.wallSelection(), group)
 }
 
 // targetLabel says where the task goes: the selection, a group, the idle
 // phones.
 func (a *app) targetLabel(t operator.Target) string {
+	f := a.compose
 	switch {
-	case a.compose.tpl != nil && t.Group == "" && len(t.Phones) > 0:
+	case f.tpl != nil && t.Group == "" && len(t.Phones) > 0:
 		return locales.SendSelected(len(t.Phones))
 	case len(a.wallSelection()) > 0:
 		return locales.SendSelected(len(t.Phones))
@@ -163,13 +194,13 @@ func (a *app) targetLabel(t operator.Target) string {
 }
 
 // columns are the data's columns a row's words can use.
-func (f *sendForm) columns() []string {
-	switch f.data {
+func (d sendData) columns() []string {
+	switch d.kind {
 	case dataJob:
-		return slices.Clone(f.cols)
+		return slices.Clone(d.cols)
 	case dataTable, dataSet:
 		var names []string
-		for _, c := range f.table.Columns {
+		for _, c := range d.table.Columns {
 			names = append(names, c.Name)
 		}
 		return names
@@ -178,67 +209,81 @@ func (f *sendForm) columns() []string {
 }
 
 // rows is how many rows the data has.
-func (f *sendForm) rows() int {
-	switch f.data {
+func (d sendData) rows() int {
+	switch d.kind {
 	case dataTable, dataSet:
-		return len(f.table.Cells)
+		return len(d.table.Cells)
 	}
 	return 0
 }
 
-// spec is the task the form describes for target, with the mode and the
-// apps chosen. It fails on what only the form knows.
-func (f *sendForm) spec(target operator.Target, mode policy.Mode, apps []string) (operator.JobSpec, error) {
-	dist := f.dist
-	if dist == "" {
-		dist = operator.DistEach
+// name is the data in a chip: its name and rows.
+func (d sendData) name() string {
+	switch d.kind {
+	case dataTable:
+		return locales.SendDataRows(nonEmpty(d.file, locales.SendPasted()), len(d.table.Cells))
+	case dataSet:
+		return locales.SendDataRows(d.table.Name, len(d.table.Cells))
+	case dataJob:
+		return d.jobName
 	}
-	s := operator.JobSpec{Title: strings.TrimSpace(f.title), Dist: dist, Target: target, Outputs: slices.Clone(f.outputs), Trial: f.trial,
-		Concurrency: f.concurrency, Retry: f.retry, Agent: f.agent, Mode: mode, PerRow: f.limits, ClearAfterRow: f.clearData}
-	if strings.TrimSpace(f.text) != "" {
-		s.Instructions = []operator.Instruction{{Text: strings.TrimSpace(f.text)}}
+	return ""
+}
+
+// spec is the task the form describes for target. It fails on what only
+// the form knows. Read in a binding, it follows the form.
+func (f *sendForm) spec(target operator.Target) (operator.JobSpec, error) {
+	dist := sendDists[f.dist.Get()]
+	s := operator.JobSpec{Title: strings.TrimSpace(f.title.Get()), Dist: dist, Target: target, Outputs: slices.Clone(f.outputs.Get()),
+		Trial: f.trial.Get(), Concurrency: onceOf(f.once.Get()), Retry: f.retry.Get(), Agent: f.agent.Get(), Mode: f.mode.Get(),
+		PerRow: f.limits.Get(), ClearAfterRow: f.clearData.Get()}
+	if text := strings.TrimSpace(f.text.Get()); text != "" {
+		s.Instructions = []operator.Instruction{{Text: text}}
 	}
-	if f.install != nil {
-		in := *f.install
-		s.Install = &in
+	if in := f.install.Get(); in != nil {
+		c := *in
+		s.Install = &c
 	}
 	if dist == operator.DistRows {
-		s.Assign, s.NameColumn = f.assign, f.nameCol
-		if s.Assign == "" {
-			s.Assign = operator.AssignQueue
-		}
+		s.Assign, s.NameColumn = sendAssigns[f.assign.Get()], f.name.Get()
 		if s.Assign == operator.AssignColumn {
-			s.PhoneColumn = f.phoneCol
+			s.PhoneColumn = f.phone.Get()
 		}
-		switch f.data {
+		switch d := f.data.Get(); d.kind {
 		case dataTable:
-			src := operator.Source{Kind: operator.SourceRows}
-			for _, c := range f.table.Columns {
-				src.Columns = append(src.Columns, c.Name)
-			}
-			for _, row := range f.table.Cells {
+			src := operator.Source{Kind: operator.SourceRows, Columns: d.columns()}
+			for _, row := range d.table.Cells {
 				src.Rows = append(src.Rows, slices.Clone(row))
 			}
 			s.Source = src
 		case dataSet:
-			s.Source = operator.Source{Kind: operator.SourceDataset, Dataset: f.dsID}
+			s.Source = operator.Source{Kind: operator.SourceDataset, Dataset: d.dsID}
 		case dataJob:
-			s.Source = operator.Source{Kind: operator.SourceJob, Job: f.jobID}
+			s.Source = operator.Source{Kind: operator.SourceJob, Job: d.jobID}
 		}
 	}
-	if t := strings.TrimSpace(f.total); t != "" {
+	if t := strings.TrimSpace(f.total.Get()); t != "" {
 		v, err := strconv.ParseFloat(t, 64)
 		if err != nil {
 			return s, operator.ErrLimits
 		}
 		s.Total = v
 	}
-	if f.appsOnly {
-		if s.Apps = slices.Clone(apps); len(s.Apps) == 0 {
+	if f.appsOnly.Get() {
+		if s.Apps = splitApps(f.apps.apps.Get()); len(s.Apps) == 0 {
 			return s, errNoApps
 		}
 	}
 	return s, nil
+}
+
+// onceOf is how many phones work at once, as typed: 0 is every phone.
+func onceOf(text string) int {
+	n, err := strconv.Atoi(strings.TrimSpace(text))
+	if err != nil || n < 0 {
+		return 0
+	}
+	return n
 }
 
 // chatTask reports whether a spec is an ordinary task on one phone: split
@@ -250,22 +295,31 @@ func chatTask(s operator.JobSpec) bool {
 		s.PerRow == (operator.Limits{}) && s.Total == 0 && !s.ClearAfterRow
 }
 
-// sendSpec is the task the form describes now.
-func (a *app) sendSpec() (operator.JobSpec, error) {
-	a.agents.makeMaps()
-	return a.compose.spec(a.target(), a.agents.modes[sendKey], splitApps(a.agents.apps[sendKey]))
+// sendSpec is the task the form describes now, followed in a binding.
+func (a *app) sendSpec() (operator.JobSpec, error) { return a.compose.spec(a.target()) }
+
+// specOrErr is a spec, or why the form has none.
+type specOrErr struct {
+	spec operator.JobSpec
+	err  error
+}
+
+// sendSpecNow is the task the form describes now, for a handler.
+func (a *app) sendSpecNow() (operator.JobSpec, error) {
+	sp := mg.Untrack(func() specOrErr { sp, err := a.sendSpec(); return specOrErr{sp, err} })
+	return sp.spec, sp.err
 }
 
 // sendTask sends the task: a chat on its one phone, or a job, which opens
 // its page. StartJob runs off the main thread: it may wait for the
 // person's authorization.
 func (a *app) sendTask() {
-	f := &a.compose
-	if f.starting != nil {
+	f := a.compose
+	if f.starting.Peek() {
 		return
 	}
-	f.err = ""
-	spec, err := a.sendSpec()
+	f.err.Set("")
+	spec, err := a.sendSpecNow()
 	if err != nil {
 		a.sendFailed(err)
 		return
@@ -275,15 +329,16 @@ func (a *app) sendTask() {
 		return
 	}
 	cfg := a.pilotConfig()
-	token := new(struct{})
-	f.starting = token
+	f.starting.Set(true)
+	seq := f.seq
 	go func() {
 		id, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.post(func() {
-			if f.starting == token {
-				f.starting = nil
-				a.sendStarted(id, err)
+			if f.seq != seq {
+				return
 			}
+			f.starting.Set(false)
+			a.sendStarted(id, err)
 		})
 	}()
 }
@@ -298,8 +353,8 @@ func (a *app) startChat(spec operator.JobSpec) {
 		return
 	}
 	a.dropReplaced()
-	a.resetSend()
-	a.compose.page = false
+	a.compose.reset()
+	a.compose.page.Set(false)
 	a.pickThread(device, threadRef{Conv: id})
 }
 
@@ -311,12 +366,10 @@ func (a *app) sendStarted(id string, err error) {
 		return
 	}
 	a.dropReplaced()
-	a.resetSend()
-	a.compose.page = false
-	a.grid.sel = nil
-	a.page = pageTasks
-	a.openJob(id)
-	a.jobs.read = time.Time{}
+	a.compose.reset()
+	a.compose.page.Set(false)
+	a.clearWallSelection()
+	a.showJob(id)
 }
 
 // dropReplaced discards the proposed batch task the form edited.
@@ -329,76 +382,64 @@ func (a *app) dropReplaced() {
 
 // sendFailed says why the task did not start.
 func (a *app) sendFailed(err error) {
-	f := &a.compose
-	switch {
-	case errors.Is(err, operator.ErrNoModel):
+	if errors.Is(err, operator.ErrNoModel) {
 		a.openAskSettings()
-	default:
-		f.err = a.errorText(err)
+		return
 	}
+	a.compose.err.Set(a.errorText(err))
 }
 
 // --- data ---
 
-// useTable makes a parsed table the task's data, split by data.
+// useData makes d the task's data, split by data.
+func (f *sendForm) useData(d sendData) {
+	f.data.Set(d)
+	f.name.Set("")
+	f.phone.Set("")
+	f.dist.Set(slices.Index(sendDists, operator.DistRows))
+	f.err.Set("")
+}
+
+// useTable makes a parsed table the task's data.
 func (a *app) useTable(t dataset.Table, file string) {
-	f := &a.compose
-	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataTable, t, file, "", "", nil, "", ""
-	f.dist, f.err = operator.DistRows, ""
+	a.compose.useData(sendData{kind: dataTable, table: t, file: file})
 }
 
 // useDataset makes a dataset the task's data.
 func (a *app) useDataset(id string) {
-	f := &a.compose
 	t, err := a.opt.Pilot.Datasets().Get(id)
 	if err != nil {
-		f.err = a.errorText(err)
+		a.compose.err.Set(a.errorText(err))
 		return
 	}
-	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataSet, t, "", id, "", nil, "", ""
-	f.dist, f.err = operator.DistRows, ""
+	a.compose.useData(sendData{kind: dataSet, table: t, dsID: id})
 }
 
 // useJob makes an ended task's result the task's data: its columns and its
 // outputs.
 func (a *app) useJob(j operator.Job) {
-	f := &a.compose
 	cols := slices.Clone(j.Columns)
 	for _, o := range j.Spec.Outputs {
 		cols = append(cols, o.Name)
 	}
-	f.data, f.table, f.file, f.dsID, f.jobID, f.jobName, f.cols, f.nameCol, f.phoneCol = dataJob, dataset.Table{}, "", "", j.ID, j.Spec.Heading(), cols, "", ""
-	f.dist, f.err = operator.DistRows, ""
+	a.compose.useData(sendData{kind: dataJob, jobID: j.ID, jobName: j.Spec.Heading(), cols: cols})
 }
 
 // dropData leaves the task without data.
-func (a *app) dropData() {
-	f := &a.compose
-	f.data, f.table, f.file, f.dsID, f.jobID, f.cols, f.nameCol, f.phoneCol = dataNone, dataset.Table{}, "", "", "", nil, "", ""
-	if f.dist == operator.DistRows {
-		f.dist = operator.DistEach
-	}
-}
-
-// readPaste reads the pasted text as a table.
-func (a *app) readPaste() {
-	pf := &a.compose.paste
-	t, err := dataset.ParseText("", []byte(pf.text))
-	if err != nil {
-		pf.err = a.errorText(err)
-		return
-	}
-	pf.open, pf.text, pf.err = false, "", ""
-	a.useTable(t, "")
+func (f *sendForm) dropData() {
+	f.data.Set(sendData{})
+	f.name.Set("")
+	f.phone.Set("")
+	f.dist.Set(0)
 }
 
 // readFile asks for a file and reads it as a table, off the main thread.
 func (a *app) readFile() {
-	f := &a.compose
-	if f.reading {
+	f := a.compose
+	if f.reading.Peek() {
 		return
 	}
-	f.reading = true
+	f.reading.Set(true)
 	open := a.openDialog
 	if open == nil {
 		open = mygo.Dialog.Open
@@ -415,12 +456,12 @@ func (a *app) readFile() {
 			}
 		}
 		a.post(func() {
-			f.reading = false
+			f.reading.Set(false)
 			switch {
 			case derr != nil:
-				a.toasts = append(a.toasts, locales.SettingsErrChange(derr.Error()))
+				a.toast(locales.SettingsErrChange(derr.Error()))
 			case err != nil:
-				f.err = a.errorText(err)
+				f.err.Set(a.errorText(err))
 			case len(paths) > 0:
 				a.useTable(t, filepath.Base(paths[0]))
 			}
@@ -428,11 +469,13 @@ func (a *app) readFile() {
 	}()
 }
 
+// maxEnded is how many ended tasks the data menu offers.
+const maxEnded = 12
+
 // endedJobs are the tasks whose results can be data, newest first.
 func (a *app) endedJobs() []operator.Job {
-	a.readJobs()
 	var out []operator.Job
-	for _, j := range a.jobs.list {
+	for _, j := range a.jobs.list.Peek() {
 		if !j.State.Live() && j.State != operator.JobProposed && len(j.Subs) > 0 {
 			out = append(out, j)
 		}
@@ -443,106 +486,74 @@ func (a *app) endedJobs() []operator.Job {
 	return out
 }
 
-// maxEnded is how many ended tasks the data menu offers.
-const maxEnded = 12
-
 // dataMenu is where the data comes from: pasted, a file, a dataset, the
 // last results.
-func (a *app) dataMenu(m *mg.Menu) {
-	f := &a.compose
-	if m.Item(locales.SendPaste()).Chosen() {
-		f.paste = pasteForm{open: true, gen: f.paste.gen + 1}
-	}
-	if m.Item(locales.SendFile()).Chosen() {
-		a.readFile()
-	}
-	a.readDatasets()
-	if list := a.ds.list; len(list) > 0 {
+func (a *app) dataMenu(m *mg.Menu, paste func()) {
+	f := a.compose
+	m.Item(locales.SendPaste()).OnClick(paste)
+	m.Item(locales.SendFile()).OnClick(a.readFile)
+	if list := a.datasets.Peek().List; len(list) > 0 {
 		m.Submenu(locales.JobsDataset(), func(m *mg.Menu) {
 			for _, d := range list {
-				if m.Item(d.Name).Chosen() {
-					a.useDataset(d.ID)
-				}
+				m.Item(d.Name).OnClick(func() { a.useDataset(d.ID) })
 			}
 		})
 	}
 	if jobs := a.endedJobs(); len(jobs) > 0 {
 		m.Submenu(locales.SendLastResult(), func(m *mg.Menu) {
 			for _, j := range jobs {
-				if m.Item(j.Spec.Heading()).Chosen() {
-					a.useJob(j)
-				}
+				m.Item(j.Spec.Heading()).OnClick(func() { a.useJob(j) })
 			}
 		})
 	}
-	if f.data != dataNone {
+	if f.data.Peek().kind != dataNone {
 		m.Separator()
-		if m.Item(locales.SendNoData()).Chosen() {
-			a.dropData()
-		}
+		m.Item(locales.SendNoData()).OnClick(f.dropData)
 	}
-}
-
-// dataName is the data in a chip: its name and rows.
-func (f *sendForm) dataName() string {
-	switch f.data {
-	case dataTable:
-		return locales.SendDataRows(nonEmpty(f.file, locales.SendPasted()), len(f.table.Cells))
-	case dataSet:
-		return locales.SendDataRows(f.table.Name, len(f.table.Cells))
-	case dataJob:
-		return f.jobName
-	}
-	return ""
 }
 
 // pasteSheet takes pasted data.
-func (a *app) pasteSheet(c *mg.Context) {
-	pf := &a.compose.paste
-	if !pf.open {
-		return
-	}
+func (a *app) pasteSheet(open *mg.Signal[bool]) {
 	title := locales.SendPasteTitle()
-	sheet(c.Key("send-paste"), &pf.open, func() {
-		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.TextArea(c.Key("paste-"+strconv.Itoa(pf.gen)), &pf.text).Label(title).Lines(8, 14).Width(520).AutoFocus().Font("monospace").FontSize(fsSmall)
-		redText(c, pf.err)
-		if sheetActions(c, &pf.open, locales.SendUse(), strings.TrimSpace(pf.text) == "") {
-			a.readPaste()
+	sheet(open, func() {
+		text, why := mg.NewSignal(""), mg.NewSignal("")
+		use := func() {
+			t, err := dataset.ParseText("", []byte(text.Peek()))
+			if err != nil {
+				why.Set(a.errorText(err))
+				return
+			}
+			open.Set(false)
+			a.useTable(t, "")
 		}
+		mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+		mg.TextArea(text).Lines(8, 14).Label(title).Style(s.Width(520), s.Font("monospace"), s.FontSize(fsSmall)).AutoFocus()
+		redText(why)
+		sheetActions(open, locales.SendUse(), func() bool { return strings.TrimSpace(text.Get()) == "" }, use)
 	})
 }
 
 // --- variables and outputs ---
 
 // insertVariable puts {{name}} at the end of the instruction.
-func (a *app) insertVariable(name string) {
-	f := &a.compose
-	if f.text != "" && !strings.HasSuffix(f.text, " ") && !strings.HasSuffix(f.text, "\n") {
-		f.text += " "
+func (f *sendForm) insertVariable(name string) {
+	text := f.text.Peek()
+	if text != "" && !strings.HasSuffix(text, " ") && !strings.HasSuffix(text, "\n") {
+		text += " "
 	}
-	f.text += "{{" + name + "}}"
-	f.gen++
+	f.text.Set(text + "{{" + name + "}}")
 }
 
 // variablesButton inserts a column of the data as a variable.
-func (a *app) variablesButton(c *mg.Context, small bool) {
-	names := a.compose.columns()
-	if len(names) == 0 {
-		return
-	}
-	var b mg.Element
-	if small {
-		b = toolButton(c, "vars", icQuote, locales.JobsInsertVariable(), false, false, 0)
-	} else {
-		b = button(c, locales.JobsInsertVariable(), btnOpt{small: true})
-	}
-	b.PopoverMenuButton(func(m *mg.Menu) {
-		for _, name := range names {
-			if m.Item(name).Chosen() {
-				a.insertVariable(name)
+func (a *app) variablesButton() {
+	f := a.compose
+	names := mg.NewMemoFunc(func() []string { return f.data.Get().columns() }, slices.Equal)
+	mg.Show(func() bool { return len(names.Get()) > 0 }, func() {
+		button(locales.JobsInsertVariable(), btnOpt{small: true}).PopoverMenuButton(func(m *mg.Menu) {
+			for _, name := range names.Peek() {
+				m.Item(name).OnClick(func() { f.insertVariable(name) })
 			}
-		}
+		})
 	})
 }
 
@@ -560,213 +571,93 @@ func fieldTypeLabel(t operator.FieldType) string {
 
 // addOutput adds the field being typed.
 func (a *app) addOutput() {
-	f := &a.compose
-	name := strings.TrimSpace(f.outName)
+	f := a.compose
+	name := strings.TrimSpace(f.outName.Peek())
 	if name == "" {
 		return
 	}
-	typ := operator.FieldType(f.outType)
-	if typ == "" {
-		typ = operator.FieldText
-	}
-	out := append(slices.Clone(f.outputs), operator.OutputField{Name: name, Type: typ})
-	if s := (operator.JobSpec{Dist: operator.DistEach, Instructions: []operator.Instruction{{Text: "-"}}, Target: operator.Target{Phones: []string{"-"}}, Outputs: out}); s.Check() != nil {
-		f.err = a.errorText(s.Check())
+	typ := operator.FieldType(f.outType.Peek())
+	out := append(slices.Clone(f.outputs.Peek()), operator.OutputField{Name: name, Type: typ})
+	check := operator.JobSpec{Dist: operator.DistEach, Instructions: []operator.Instruction{{Text: "-"}}, Target: operator.Target{Phones: []string{"-"}}, Outputs: out}
+	if err := check.Check(); err != nil {
+		f.err.Set(a.errorText(err))
 		return
 	}
-	f.outputs, f.outName, f.err = out, "", ""
+	f.outputs.Set(out)
+	f.outName.Set("")
+	f.err.Set("")
 }
 
 // outputsEditor is the fields each row brings back, and the one to add.
-func (a *app) outputsEditor(c *mg.Context) {
-	f := &a.compose
-	p := pal(c)
-	mg.Column(c).Gap(sp2).Children(func() {
-		if len(f.outputs) > 0 {
-			mg.Row(c).Gap(6).Wrap().Children(func() {
-				for i, o := range f.outputs {
-					mg.Row(c.Key("out-"+o.Name)).Gap(5).AlignItems(mg.Center).Padding(3, 4, 3, 10).Radius(rSmall).Background(p.accentTint).Children(func() {
-						mg.Text(c, o.Name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.accentInk).SingleLine()
-						mg.Text(c, fieldTypeLabel(o.Type)).FontSize(fsCaption).TextColor(p.ink3)
-						if iconButton(c, icX, locales.SendRemoveOutput(o.Name), "", false).Size(20, 20).Clicked() {
-							f.outputs = slices.Delete(slices.Clone(f.outputs), i, i+1)
-						}
+func (a *app) outputsEditor() {
+	f := a.compose
+	mg.Column().Style(s.Gap(sp2)).Children(func() {
+		mg.Show(func() bool { return len(f.outputs.Get()) > 0 }, func() {
+			mg.Row().Style(s.Gap(6), s.Wrap(true)).Children(func() {
+				mg.For(f.outputs, func(o operator.OutputField) string { return o.Name }, func(o operator.OutputField) {
+					mg.Row().Style(s.Gap(5), s.Align(s.Center), s.Padding(3, 4, 3, 10), s.Radius(rSmall), s.Background(pal.accentTint)).Children(func() {
+						mg.Text(o.Name).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.accentInk), s.SingleLine(true))
+						mg.Text(fieldTypeLabel(o.Type)).Style(caption, s.TextColor(pal.ink3))
+						iconButton(icX, locales.SendRemoveOutput(o.Name), "", false).Style(s.Size(20)).OnClick(func() {
+							f.outputs.Set(slices.DeleteFunc(slices.Clone(f.outputs.Peek()), func(x operator.OutputField) bool { return x.Name == o.Name }))
+						})
 					})
-				}
+				})
 			})
-		}
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			in := mg.TextInput(c.Key("out-name"), &f.outName).Label(locales.SendOutputName()).Placeholder(locales.SendOutputName()).Width(180)
-			labels := make([]string, len(fieldTypes))
-			cur := fieldTypeLabel(operator.FieldType(f.outType))
-			for i, t := range fieldTypes {
-				labels[i] = fieldTypeLabel(t)
-			}
-			if mg.Select(c.Key("out-type"), &cur, labels).Label(locales.SendOutputType()).Width(120).Changed() {
-				f.outType = string(fieldTypes[slices.Index(labels, cur)])
-			}
-			if button(c, locales.SendAddOutput(), btnOpt{small: true, icon: icPlus}).Disabled(strings.TrimSpace(f.outName) == "").Clicked() || in.Submitted() {
-				a.addOutput()
-			}
+		})
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			mg.TextInput(f.outName).Placeholder(locales.SendOutputName()).OnSubmit(a.addOutput).Label(locales.SendOutputName()).Style(s.Width(180))
+			choiceSelect(locales.SendOutputType(), fieldTypes, fieldTypeLabel,
+				func() operator.FieldType { return operator.FieldType(f.outType.Get()) },
+				func(t operator.FieldType) { f.outType.Set(string(t)) }).Style(s.Width(120))
+			button(locales.SendAddOutput(), btnOpt{small: true, icon: icPlus}).Disabled(func() bool { return strings.TrimSpace(f.outName.Get()) == "" }).
+				OnClick(a.addOutput)
 		})
 	})
 }
 
 // targetChip chooses where the task goes: the idle phones, the selection,
 // or a group.
-func (a *app) targetChip(c *mg.Context, t operator.Target) {
-	f := &a.compose
-	p := pal(c)
-	label := a.targetLabel(t)
-	b := chipButton(c, "send-target", locales.SendTarget(), f.pop == "target").Shrink(0)
-	if b.Clicked() {
-		f.pop = popToggle(f.pop, "target")
-	}
-	open := f.pop == "target"
+func (a *app) targetChip() {
+	open := mg.NewSignal(false)
+	b := chipButton(locales.SendTarget(), open.Get).Style(s.NoShrink(true)).OnClick(func() { open.Set(!open.Peek()) })
 	b.Children(func() {
-		mg.Icon(c, icGrid).FontSize(iconSmall).Shrink(0)
-		mg.Text(c, label).FontSize(fsSmall).SingleLine().MinWidth(0)
-		mg.Icon(c, icChevD).FontSize(iconMicro).TextColor(p.ink3).Shrink(0)
+		mg.Icon(icGrid).Style(s.FontSize(iconSmall), s.NoShrink(true))
+		mg.Text(func() string { return a.targetLabel(a.target()) }).Style(s.FontSize(fsSmall), s.SingleLine(true), s.MinWidth(0))
+		mg.Icon(icChevD).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3), s.NoShrink(true))
 	})
-	mg.PopoverBase(c, b, &open, func(panel mg.Element) {
-		menuPanel(c, panel).Width(260).Margin(sp2, 0, 0, 0)
-		sel := a.wallSelection()
-		idle := a.opt.Pilot.TargetOf(nil, "")
-		if a.targetOption(c, "idle", locales.SendIdle(len(idle.Phones)), len(sel) == 0 && a.grid.group == "") {
-			a.grid.sel, a.grid.group = nil, ""
+	mg.Popover(b, open, func(panel mg.Element) {
+		w := a.phone.wall
+		panel.Style(s.Width(260))
+		option := func(text string, on bool, pick func()) {
+			menuItem(icCheck, text, pickInk(on, pal.accentInk, pal.ink)).OnClick(func() {
+				open.Set(false)
+				pick()
+			})
 		}
+		sel := a.wallSelectionPeek()
+		idle := a.opt.Pilot.TargetOf(nil, "")
+		option(locales.SendIdle(len(idle.Phones)), len(sel) == 0 && w.group.Peek() == "", func() {
+			a.clearWallSelection()
+			w.group.Set("")
+		})
 		if len(sel) > 0 {
-			a.targetOption(c, "sel", locales.SendSelected(len(sel)), true)
+			option(locales.SendSelected(len(sel)), true, func() {})
 		}
 		for _, g := range a.groups() {
-			if a.targetOption(c, "g-"+g.ID, locales.SendGroup(g.Name, len(g.Members)), len(sel) == 0 && a.grid.group == g.ID) {
-				a.grid.sel, a.grid.group = nil, g.ID
-			}
+			option(locales.SendGroup(g.Name, len(g.Members)), len(sel) == 0 && w.group.Peek() == g.ID, func() {
+				a.clearWallSelection()
+				w.group.Set(g.ID)
+			})
 		}
-	})
-	if !open && f.pop == "target" {
-		f.pop = ""
-	}
-}
-
-// targetOption is a place for the task to go, ticked when chosen; it
-// reports a click and closes the popover.
-func (a *app) targetOption(c *mg.Context, key, text string, on bool) bool {
-	p := pal(c)
-	b := menuItem(c.Key("tgt-"+key), icCheck, text, mg.Color{})
-	if !on {
-		b.TextColor(p.ink)
-	}
-	if b.Clicked() {
-		a.compose.pop = ""
-		return true
-	}
-	return false
-}
-
-// popToggle opens the popover key, or closes it when it shows.
-func popToggle(cur, key string) string {
-	if cur == key {
-		return ""
-	}
-	return key
+	}, mg.Placement{Side: mg.SideBottom, Align: s.Start})
 }
 
 func distLabel(d operator.Dist) string {
-	switch d {
-	case operator.DistRows:
+	if d == operator.DistRows {
 		return locales.SendByData()
 	}
 	return locales.SendEveryPhone()
-}
-
-// setDist splits the task so; data goes only with By data, so the other
-// splits leave it.
-func (a *app) setDist(d operator.Dist) {
-	if d != operator.DistRows && a.compose.data != dataNone {
-		a.dropData()
-	}
-	a.compose.dist = d
-}
-
-func nonDist(d operator.Dist) operator.Dist {
-	if d == "" {
-		return operator.DistEach
-	}
-	return d
-}
-
-// --- the page ---
-
-// sendPage is Send task's full page: the instruction and outputs, how it
-// splits, the data, how it runs, and beside them where it goes, the
-// authorization and Start.
-func (a *app) sendPage(c *mg.Context) {
-	f := &a.compose
-	p := pal(c)
-	a.agents.makeMaps()
-	c.After(skillsRefresh)
-	pageHeader(c, func() {
-		if linkButton(c, locales.PhoneAllPhones()).Clicked() {
-			f.page = false
-		}
-		mg.Icon(c, icChevR).FontSize(iconSmall).TextColor(p.ink3)
-		pageTitle(c, locales.SendTitle())
-		mg.Spacer(c)
-		if button(c, locales.JobsTemplatesTitle(), btnOpt{small: true}).Disabled(len(a.opt.Pilot.Templates().List()) == 0).Clicked() {
-			f.tpls = true
-		}
-		if button(c, locales.JobsSaveTemplate(), btnOpt{small: true}).Clicked() {
-			a.saveTemplate()
-		}
-	})
-	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
-		mg.Scroll(c.Key("send-form")).Grow(1).MinWidth(0).Padding(sp5, sp6).Gap(sp3).Children(func() {
-			sendCard(c, "what", locales.SendInstruction(), func() { a.variablesButton(c, false) }, func() {
-				mg.TextArea(c.Key("send-page-text-"+strconv.Itoa(f.gen)), &f.text).Label(locales.SendInstruction()).Placeholder(locales.SendPlaceholder()).
-					Lines(4, 12)
-				mg.Text(c, locales.SendOutputs()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink2).Margin(sp1, 0, 0, 0)
-				a.outputsEditor(c)
-			})
-			sendCard(c, "split", locales.SendSplit(), nil, func() {
-				i := slices.Index(sendDists, nonDist(f.dist))
-				if segmented(c.Key("send-dist"), &i, locales.SendEveryPhone(), locales.SendByData()).Label(locales.SendSplit()).AlignSelf(mg.Start).Changed() {
-					a.setDist(sendDists[i])
-				}
-			})
-			if nonDist(f.dist) == operator.DistRows {
-				a.dataCard(c)
-			}
-			a.runCard(c)
-		})
-		a.sendRail(c)
-	})
-	a.pasteSheet(c)
-	a.templateSheets(c)
-}
-
-// sendCard is a card of the page: its title, what sits at the end of the
-// title, and its body.
-func sendCard(c *mg.Context, key, title string, head, body func()) {
-	p := pal(c)
-	card(c, mg.Column(c.Key("send-card-"+key))).Shrink(0).Clip().Children(func() {
-		mg.Row(c).Gap(sp3).Padding(sp2, sp4).MinHeight(44).AlignItems(mg.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-			mg.Text(c, title).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Spacer(c)
-			if head != nil {
-				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(head)
-			}
-		})
-		mg.Column(c).Padding(sp3, sp4, sp4).Gap(sp3).Children(body)
-	})
-}
-
-// sendField is a labelled line of a card.
-func sendField(c *mg.Context, label string, fn func()) {
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).Wrap().Children(func() {
-		mg.Text(c, label).FontSize(fsSmall).TextColor(pal(c).ink2).Width(150).Shrink(0)
-		fn()
-	})
 }
 
 func assignLabel(as operator.Assign) string {
@@ -779,65 +670,140 @@ func assignLabel(as operator.Assign) string {
 	return locales.SendAssignQueue()
 }
 
-// dataCard is the data: where it comes from, a few rows, and how rows go to
-// the phones.
-func (a *app) dataCard(c *mg.Context) {
-	f := &a.compose
-	p := pal(c)
-	sendCard(c, "data", locales.SendData(), func() {
-		label := locales.SendChooseData()
-		if f.data != dataNone {
-			label = f.dataName()
-		}
-		b := button(c, label, btnOpt{small: true, icon: icAttach, maxW: 320}).Disabled(f.reading)
-		b.PopoverMenuButton(a.dataMenu)
-	}, func() {
-		if f.data == dataNone {
-			mg.Text(c, locales.SendNoData()).FontSize(fsSmall).TextColor(p.ink3)
-			return
-		}
-		if f.data != dataJob {
-			dataPreview(c, f.table)
-		}
-		text := f.columns()
-		if f.data != dataJob {
-			sendField(c, locales.JobsRowName(), func() {
-				row := locales.JobsRowNumber()
-				choices := append(slices.Clone(text), row)
-				cur := row
-				switch {
-				case f.nameCol == operator.NameRowNumber:
-				case f.nameCol != "":
-					cur = f.nameCol
-				case len(text) > 0:
-					cur = text[0]
-				}
-				if mg.Select(c.Key("send-name"), &cur, choices).Label(locales.JobsRowName()).MinWidth(200).Changed() {
-					f.nameCol = cur
-					if cur == row {
-						f.nameCol = operator.NameRowNumber
-					}
-				}
+// --- the page ---
+
+// sendPage is Send task's full page: the instruction and outputs, how it
+// splits, the data, how it runs, and beside them where it goes, the
+// authorization and Start.
+func (a *app) sendPage() {
+	f := a.compose
+	readWhileShown(a.readDatasets)
+	tpls := mg.NewSignal(false)
+	save := newNameForm()
+	paste := mg.NewSignal(false)
+	pageHeader(func() {
+		linkButton(locales.PhoneAllPhones()).OnClick(func() { f.page.Set(false) })
+		mg.Icon(icChevR).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
+		pageTitle(locales.SendTitle())
+		mg.Spacer()
+		button(locales.JobsTemplatesTitle(), btnOpt{small: true}).OnClick(func() { tpls.Set(true) })
+		button(locales.JobsSaveTemplate(), btnOpt{small: true}).OnClick(func() { a.saveTemplate(save) })
+	})
+	mg.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+		mg.ScrollView().Style(s.Grow(1), s.MinWidth(0), s.Padding(sp5, sp6), s.Gap(sp3)).Children(func() {
+			sendCard(locales.SendInstruction(), a.variablesButton, func() {
+				mg.TextArea(f.text).Lines(4, 12).Placeholder(locales.SendPlaceholder()).Label(locales.SendInstruction())
+				mg.Text(locales.SendOutputs()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.MarginTop(sp1))
+				a.outputsEditor()
 			})
+			sendCard(locales.SendSplit(), nil, func() {
+				segmented(f.dist, locales.SendEveryPhone(), locales.SendByData()).Label(locales.SendSplit()).Style(s.AlignSelf(s.Start))
+			})
+			mg.Show(func() bool { return sendDists[f.dist.Get()] == operator.DistRows }, func() { a.dataCard(paste) })
+			a.runSettingsCard()
+		})
+		a.sendRail()
+	})
+	// Data goes only with By data: the other split leaves it.
+	mg.Watch(f.dist.Get, func(d, _ int) {
+		if sendDists[d] != operator.DistRows && f.data.Peek().kind != dataNone {
+			f.data.Set(sendData{})
+			f.name.Set("")
+			f.phone.Set("")
 		}
-		sendField(c, locales.JobsAssign(), func() {
-			i := max(0, slices.Index(sendAssigns, f.assign))
-			if segmented(c.Key("send-assign"), &i, assignLabel(sendAssigns[0]), assignLabel(sendAssigns[1]), assignLabel(sendAssigns[2])).
-				Label(locales.JobsAssign()).Changed() {
-				f.assign = sendAssigns[i]
+	})
+	a.pasteSheet(paste)
+	a.templatesSheet(tpls)
+	a.nameSheet(save)
+}
+
+// sendCard is a card of the page: its title, what sits at the end of the
+// title, and its body.
+func sendCard(title string, head, body func()) {
+	mg.Column().Style(card, s.NoShrink(true), s.Overflow(s.Clip)).Children(func() {
+		mg.Row().Style(s.Gap(sp3), s.Padding(sp2, sp4), s.MinHeight(44), s.Align(s.Center), s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwSemibold)).Role(mg.RoleHeading)
+			mg.Spacer()
+			if head != nil {
+				mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(head)
 			}
 		})
-		if f.assign == operator.AssignColumn && len(text) > 0 {
-			sendField(c, locales.SendPhoneColumn(), func() {
-				cur := f.phoneCol
-				if !slices.Contains(text, cur) {
-					cur, f.phoneCol = text[0], text[0]
-				}
-				if mg.Select(c.Key("send-phone-col"), &cur, text).Label(locales.SendPhoneColumn()).MinWidth(200).Changed() {
-					f.phoneCol = cur
-				}
-			})
+		mg.Column().Style(s.Padding(sp3, sp4, sp4), s.Gap(sp3)).Children(body)
+	})
+}
+
+// sendField is a labelled line of a card.
+func sendField(label string, fn func()) {
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		mg.Text(label).Style(s.FontSize(fsSmall), s.TextColor(pal.ink2), s.Width(150), s.NoShrink(true))
+		fn()
+	})
+}
+
+// dataCard is the data: where it comes from, a few rows, and how rows go to
+// the phones.
+func (a *app) dataCard(paste *mg.Signal[bool]) {
+	f := a.compose
+	kind := func() int { return f.data.Get().kind }
+	text := mg.NewMemoFunc(func() []string { return f.data.Get().columns() }, slices.Equal)
+	sendCard(locales.SendData(), func() {
+		label := func() string {
+			if d := f.data.Get(); d.kind != dataNone {
+				return d.name()
+			}
+			return locales.SendChooseData()
 		}
+		mg.ButtonBase().Style(buttonStyles[btnDefault][1][0], s.MaxWidth(320)).Label(label).Disabled(f.reading).Children(func() {
+			mg.Icon(icAttach).Style(s.FontSize(iconBody))
+			mg.Text(label).Style(s.SingleLine(true), s.MinWidth(0)).TruncateMiddle().TooltipTruncated()
+		}).PopoverMenuButton(func(m *mg.Menu) { a.dataMenu(m, func() { paste.Set(true) }) })
+	}, func() {
+		mg.DynamicOn(kind, func(k int) {
+			if k == dataNone {
+				mg.Text(locales.SendNoData()).Style(secondary, s.TextColor(pal.ink3))
+				return
+			}
+			if k != dataJob {
+				mg.Dynamic(func() { dataPreview(f.data.Get().table) })
+				sendField(locales.JobsRowName(), func() {
+					row := locales.JobsRowNumber()
+					choices := func() []string { return append(slices.Clone(text.Get()), row) }
+					shown := mg.NewSignal("")
+					mg.Watch(func() string {
+						switch n := f.name.Get(); {
+						case n == operator.NameRowNumber:
+							return row
+						case n != "":
+							return n
+						case len(text.Get()) > 0:
+							return text.Get()[0]
+						}
+						return row
+					}, func(v, _ string) { shown.Set(v) })
+					mg.Select(shown, choices).Label(locales.JobsRowName()).Style(s.MinWidth(200)).OnChange(func() {
+						if v := shown.Peek(); v == row {
+							f.name.Set(operator.NameRowNumber)
+						} else {
+							f.name.Set(v)
+						}
+					})
+				})
+			}
+			sendField(locales.JobsAssign(), func() {
+				segmented(f.assign, assignLabel(sendAssigns[0]), assignLabel(sendAssigns[1]), assignLabel(sendAssigns[2])).Label(locales.JobsAssign())
+			})
+			// The phone's column is one of the data's.
+			mg.WatchFunc(text.Get, func(cols, _ []string) {
+				if len(cols) > 0 && !slices.Contains(cols, f.phone.Peek()) {
+					f.phone.Set(cols[0])
+				}
+			}, slices.Equal)
+			mg.Show(func() bool { return sendAssigns[f.assign.Get()] == operator.AssignColumn && len(text.Get()) > 0 }, func() {
+				sendField(locales.SendPhoneColumn(), func() {
+					mg.Select(f.phone, text).Label(locales.SendPhoneColumn()).Style(s.MinWidth(200))
+				})
+			})
+		})
 	})
 }
 
@@ -845,39 +811,38 @@ func (a *app) dataCard(c *mg.Context) {
 const previewRows = 4
 
 // dataPreview is the first rows of a table.
-func dataPreview(c *mg.Context, t dataset.Table) {
-	p := pal(c)
+func dataPreview(t dataset.Table) {
 	line := func(i int, last bool, cell func(col int)) {
-		row := mg.Row(c.Key(fmt.Sprintf("preview-%d", i))).Gap(sp3).Padding(6, sp3).AlignItems(mg.Center)
+		row := mg.Row().Style(s.Gap(sp3), s.Padding(6, sp3), s.Align(s.Center))
 		if !last {
 			row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-				pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.line, 0)
+				pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, pal.line, 0)
 			})
 		}
 		row.Children(func() {
-			mg.Box(c).Width(22).Shrink(0).Children(func() {
+			mg.Box().Style(s.Width(22), s.NoShrink(true)).Children(func() {
 				if i >= 0 {
-					mg.Text(c, strconv.Itoa(i+1)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+					mg.Text(strconv.Itoa(i+1)).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"))
 				}
 			})
 			for col := range t.Columns {
-				mg.Row(c).Grow(1).Basis(0).MinWidth(0).Gap(4).AlignItems(mg.Center).Children(func() { cell(col) })
+				mg.Row().Style(s.Grow(1), s.Basis(0), s.MinWidth(0), s.Gap(4), s.Align(s.Center)).Children(func() { cell(col) })
 			}
 		})
 	}
 	shown := min(previewRows, len(t.Cells))
 	more := len(t.Cells) - shown
-	mg.Column(c).Radius(rControl).Background(p.bg).Border(1, p.line).Clip().Children(func() {
+	mg.Column().Style(s.Radius(rControl), s.Background(pal.bg), s.BorderWidth(1), s.BorderColor(pal.line), s.Overflow(s.Clip)).Children(func() {
 		line(-1, false, func(col int) {
-			mg.Text(c, t.Columns[col].Name).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink3).SingleLine().MinWidth(0)
+			mg.Text(t.Columns[col].Name).Style(caption, s.FontWeight(fwMedium), s.TextColor(pal.ink3), s.SingleLine(true), s.MinWidth(0))
 		})
-		for i := 0; i < shown; i++ {
+		for i := range shown {
 			line(i, i == shown-1 && more == 0, func(col int) {
-				mg.Text(c, t.Cells[i][col]).FontSize(fsSmall).TextColor(p.ink).SingleLine().MinWidth(0)
+				mg.Text(t.Cells[i][col]).Style(s.FontSize(fsSmall), s.TextColor(pal.ink), s.SingleLine(true), s.MinWidth(0))
 			})
 		}
 		if more > 0 {
-			mg.Text(c, locales.JobsMoreRows(more)).FontSize(fsCaption).TextColor(p.ink3).Padding(6, sp3)
+			mg.Text(locales.JobsMoreRows(more)).Style(caption, s.TextColor(pal.ink3), s.Padding(6, sp3))
 		}
 	})
 }
@@ -890,306 +855,359 @@ func nonZero[T int | float64](v, def T) T {
 	return v
 }
 
-// runCard is how the task runs: at once, retries, limits, the agent, its
-// mode and apps, and what goes on the phones first.
-func (a *app) runCard(c *mg.Context) {
-	f := &a.compose
+// withNow are choices with now among them.
+func withNow[T comparable](choices []T, now T) []T {
+	if slices.Contains(choices, now) {
+		return choices
+	}
+	return append([]T{now}, choices...)
+}
+
+// runSettingsCard is how the task runs: at once, retries, limits, the
+// agent, its mode and apps, and what goes on the phones first.
+func (a *app) runSettingsCard() {
+	f := a.compose
 	cfg := a.pilotConfig()
-	sendCard(c, "run", locales.JobsRunTitle(), nil, func() {
-		sendField(c, locales.JobsAtOnce(), func() {
-			n := strconv.Itoa(f.concurrency)
-			if f.concurrency == 0 {
-				n = ""
-			}
-			if mg.TextInput(c.Key("send-once"), &n).Label(locales.JobsAtOnce()).Placeholder(locales.SendAllPhones()).Width(120).Changed() {
-				v, err := strconv.Atoi(strings.TrimSpace(n))
-				if err != nil || v < 0 {
-					v = 0
+	limit := func(set func(l *operator.Limits)) {
+		l := f.limits.Peek()
+		set(&l)
+		f.limits.Set(l)
+	}
+	sendCard(locales.JobsRunTitle(), nil, func() {
+		sendField(locales.JobsAtOnce(), func() {
+			mg.TextInput(f.once).Placeholder(locales.SendAllPhones()).Label(locales.JobsAtOnce()).Style(s.Width(120))
+		})
+		sendField(locales.JobsRetry(), func() {
+			segmented(f.retry, locales.SettingsSkillsOff(), "1", "2", "3").Label(locales.JobsRetry())
+		})
+		sendField(locales.JobsLimitSteps(), func() {
+			now := nonZero(f.limits.Peek().Steps, cfg.MaxSteps)
+			choiceSelect(locales.JobsLimitSteps(), withNow(stepChoices, now), locales.AskSteps,
+				func() int { return nonZero(f.limits.Get().Steps, cfg.MaxSteps) }, func(v int) { limit(func(l *operator.Limits) { l.Steps = v }) })
+		})
+		sendField(locales.JobsLimitTime(), func() {
+			def := int(cfg.MaxTime / time.Minute)
+			now := nonZero(f.limits.Peek().Minutes, def)
+			choiceSelect(locales.JobsLimitTime(), withNow(minuteChoices, now), locales.AskMinutes,
+				func() int { return nonZero(f.limits.Get().Minutes, def) }, func(v int) { limit(func(l *operator.Limits) { l.Minutes = v }) })
+		})
+		sendField(locales.JobsLimitCost(), func() {
+			now := nonZero(f.limits.Peek().Cost, cfg.MaxCost)
+			choiceSelect(locales.JobsLimitCost(), withNow(costChoices, now), dollars,
+				func() float64 { return nonZero(f.limits.Get().Cost, cfg.MaxCost) }, func(v float64) { limit(func(l *operator.Limits) { l.Cost = v }) })
+		})
+		sendField(locales.JobsTotal(), func() {
+			// The total follows the rows until the person types one.
+			mg.Watch(func() string {
+				if f.totalSet.Get() {
+					return f.total.Peek()
 				}
-				f.concurrency = v
-			}
-		})
-		sendField(c, locales.JobsRetry(), func() {
-			segmented(c.Key("send-retry"), &f.retry, locales.SettingsSkillsOff(), "1", "2", "3").Label(locales.JobsRetry())
-		})
-		sendField(c, locales.JobsLimitSteps(), func() {
-			if v, ok := limitSelect(c, "send-steps", locales.JobsLimitSteps(), stepChoices, nonZero(f.limits.Steps, cfg.MaxSteps), locales.AskSteps); ok {
-				f.limits.Steps = v
-			}
-		})
-		sendField(c, locales.JobsLimitTime(), func() {
-			if v, ok := limitSelect(c, "send-time", locales.JobsLimitTime(), minuteChoices, nonZero(f.limits.Minutes, int(cfg.MaxTime/time.Minute)), locales.AskMinutes); ok {
-				f.limits.Minutes = v
-			}
-		})
-		sendField(c, locales.JobsLimitCost(), func() {
-			if v, ok := limitSelect(c, "send-cost", locales.JobsLimitCost(), costChoices, nonZero(f.limits.Cost, cfg.MaxCost), dollars); ok {
-				f.limits.Cost = v
-			}
-		})
-		sendField(c, locales.JobsTotal(), func() {
-			if !f.totalSet {
-				f.total = a.suggestedTotal()
-			}
-			if mg.TextInput(c.Key("send-total"), &f.total).Label(locales.JobsTotal()).Width(120).Changed() {
-				f.totalSet = true
-			}
+				return a.suggestedTotal()
+			}, func(v, _ string) { f.total.Set(v) })
+			mg.TextInput(f.total).Label(locales.JobsTotal()).Style(s.Width(120)).OnChange(func() { f.totalSet.Set(true) })
 		})
 		if a.opt.Pilot.Definitions() != nil {
-			a.readDefs()
-			if names, builtin, own := a.agentNames(); own || f.agent != "" {
-				cur := nonEmpty(f.agent, builtin)
-				if !slices.Contains(names, cur) {
+			readWhileShown(a.readDefs)
+			type agentChoice struct {
+				names   []string
+				builtin string
+			}
+			agents := mg.NewMemoFunc(func() agentChoice {
+				names, builtin, own := agentNames(a.kit.defs.Get().List)
+				if !own && f.agent.Get() == "" {
+					return agentChoice{}
+				}
+				if cur := nonEmpty(f.agent.Get(), builtin); !slices.Contains(names, cur) {
 					names = append(names, cur)
 				}
-				sendField(c, locales.SettingsAskAgent(), func() {
-					if mg.Select(c.Key("send-agent"), &cur, names).Label(locales.SettingsAskAgent()).MinWidth(200).Changed() {
-						f.agent = cur
-						if cur == builtin {
-							f.agent = ""
-						}
-					}
-				})
-			}
-		}
-		sendField(c, locales.SettingsAgentsMode(), func() {
-			follows, _ := a.followedMode("")
-			a.modePicker(c, sendKey, locales.SettingsAgentsMode(), "", follows, false)
-		})
-		sendField(c, locales.SettingsAgentsApps(), func() {
-			mg.Column(c).Gap(sp2).Grow(1).MinWidth(0).Children(func() {
-				mg.Checkbox(c, &f.appsOnly, locales.ScopeApps())
-				if f.appsOnly {
-					a.appsPicker(c, sendKey)
+				return agentChoice{names, builtin}
+			}, func(x, y agentChoice) bool { return reflect.DeepEqual(x, y) })
+			mg.DynamicOn(func() bool { return len(agents.Get().names) > 0 }, func(show bool) {
+				if !show {
+					return
 				}
+				sendField(locales.SettingsAskAgent(), func() {
+					names, builtin := agents.Peek().names, agents.Peek().builtin
+					choiceSelect(locales.SettingsAskAgent(), names, func(n string) string { return n },
+						func() string { return nonEmpty(f.agent.Get(), builtin) },
+						func(n string) {
+							if n == builtin {
+								n = ""
+							}
+							f.agent.Set(n)
+						}).Style(s.MinWidth(200))
+				})
+			})
+		}
+		sendField(locales.SettingsAgentsMode(), func() {
+			mg.DynamicOn(func() policy.Mode { m, _ := a.followedMode(""); return m }, func(follows policy.Mode) {
+				a.modePicker(locales.SettingsAgentsMode(), f.mode, follows, false)
 			})
 		})
-		a.installFields(c)
+		sendField(locales.SettingsAgentsApps(), func() {
+			mg.Column().Style(s.Gap(sp2), s.Grow(1), s.MinWidth(0)).Children(func() {
+				mg.Checkbox(f.appsOnly, locales.ScopeApps())
+				mg.Show(f.appsOnly, func() { a.appsPicker(f.apps) })
+			})
+		})
+		a.installFields()
 	})
 }
 
 // suggestedTotal is a row's cost limit times the rows, or the phones, as
-// the field shows it; empty when there is nothing to count.
+// the field shows it; empty when there is nothing to count. Read in a
+// binding, it follows the form.
 func (a *app) suggestedTotal() string {
-	f := &a.compose
-	n := f.rows()
-	if nonDist(f.dist) != operator.DistRows {
-		n = len(a.target().Phones)
-		if g, ok := a.groupNamed(a.target().Group); ok {
+	f := a.compose
+	n := f.data.Get().rows()
+	if sendDists[f.dist.Get()] != operator.DistRows {
+		t := a.target()
+		n = len(t.Phones)
+		if g, ok := a.groupNamed(t.Group); ok {
 			n = len(g.Members)
 		}
 	}
 	if n == 0 {
 		return ""
 	}
-	spec := operator.JobSpec{Agent: f.agent, PerRow: f.limits}
+	spec := operator.JobSpec{Agent: f.agent.Get(), PerRow: f.limits.Get()}
 	return strconv.FormatFloat(spec.SuggestedTotal(a.pilotConfig(), n), 'f', 2, 64)
 }
 
 // sendRail is the column beside the page: the title, where the task goes,
 // what it is, the authorization it asks for, Trial and Start.
-func (a *app) sendRail(c *mg.Context) {
-	f := &a.compose
-	p := pal(c)
-	spec, specErr := a.sendSpec()
-	cfg := spec.RowConfig(a.pilotConfig()).Normalize()
-	t := a.target()
-	mg.Column(c.Key("send-rail")).Width(310).Shrink(0).Padding(sp5).Gap(sp3).AlignItems(mg.Stretch).
-		Background(p.group).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Children(func() {
-		mg.TextInput(c.Key("send-title"), &f.title).Label(locales.JobsTitleField()).Placeholder(nonEmpty(spec.Heading(), locales.JobsTitleField()))
-		mg.Row(c).Children(func() { a.targetChip(c, t) })
-		kv := func(label, value string) {
-			mg.Row(c).Gap(sp3).Padding(5, 0).AlignItems(mg.Center).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-				mg.Text(c, label).FontSize(fsSmall).TextColor(p.ink3).Shrink(0)
-				mg.Text(c, value).FontSize(fsSmall).TextAlign(mg.End).Grow(1).MinWidth(0).FontFeatures("tnum")
+func (a *app) sendRail() {
+	f := a.compose
+	spec := mg.NewMemoFunc(func() specOrErr {
+		sp, err := a.sendSpec()
+		return specOrErr{sp, err}
+	}, func(x, y specOrErr) bool { return reflect.DeepEqual(x, y) })
+	plan := a.specPlan(func() planAsk {
+		sp := spec.Get()
+		if sp.err != nil || chatTask(sp.spec) {
+			return planAsk{}
+		}
+		s := sp.spec
+		key := fmt.Sprintf("%q|%s|%v|%q|%q|%q|%v|%+v|%d", s.Current().Text, s.Source.Dataset, f.data.Get().table.Updated, s.Target.Phones,
+			s.Target.Group, s.Apps, s.ClearAfterRow, s.Install, len(s.Source.Rows))
+		return planAsk{key, s}
+	}, planWait)
+	needed := func() bool { return plan.Get().needed() }
+	mg.Column().Style(sendRailStyle).Children(func() {
+		mg.TextInput(f.title).Placeholder(func() string { return nonEmpty(spec.Get().spec.Heading(), locales.JobsTitleField()) }).
+			Label(locales.JobsTitleField())
+		mg.Row().Children(a.targetChip)
+		kv := func(label string, value func() string) {
+			mg.Row().Style(s.Gap(sp3), s.Padding(5, 0), s.Align(s.Center), s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line)).Children(func() {
+				mg.Text(label).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.NoShrink(true))
+				mg.Text(value).Style(s.FontSize(fsSmall), s.TextAlign(s.End), s.Grow(1), s.MinWidth(0), s.FontFeatures("tnum"))
 			})
 		}
-		kv(locales.SendSplit(), distLabel(nonDist(f.dist)))
-		if nonDist(f.dist) == operator.DistRows {
-			kv(locales.JobsSumRows(), strconv.Itoa(f.rows()))
-		}
-		kv(locales.JobsSumPerRow(), locales.AskSteps(cfg.MaxSteps)+" · "+locales.AskMinutes(int(cfg.MaxTime/time.Minute))+" · "+limitText(cfg))
-		total := "—"
-		if spec.Total > 0 {
-			total = dollars(spec.Total)
-		}
-		kv(locales.JobsSumTotal(), total)
-		needed := false
-		if specErr == nil && !chatTask(spec) {
-			plan, err := a.jobPlan(spec)
-			if needed = err == nil && plan.Needed(); needed {
-				a.grantCard(c, plan)
-			}
-		}
-		mg.Spacer(c)
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			toggle(c, &f.trial, locales.SendTrial())
-			mg.Text(c, locales.SendTrial()).FontSize(fsSmall).FontWeight(fwMedium)
+		byData := func() bool { return sendDists[f.dist.Get()] == operator.DistRows }
+		kv(locales.SendSplit(), func() string { return distLabel(sendDists[f.dist.Get()]) })
+		mg.Show(byData, func() {
+			kv(locales.JobsSumRows(), func() string { return strconv.Itoa(f.data.Get().rows()) })
 		})
-		redText(c, f.err)
-		label, opt := locales.AskStart(), btnOpt{kind: btnPrimary}
-		switch {
-		case needed:
-			label, opt.icon = locales.JobsAuthorize(), icShield
-		case f.trial:
-			label = locales.SendStartTrial()
+		kv(locales.JobsSumPerRow(), func() string {
+			cfg := spec.Get().spec.RowConfig(a.pilotConfig()).Normalize()
+			return locales.AskSteps(cfg.MaxSteps) + " · " + locales.AskMinutes(int(cfg.MaxTime/time.Minute)) + " · " + limitText(cfg)
+		})
+		kv(locales.JobsSumTotal(), func() string {
+			if t := spec.Get().spec.Total; t > 0 {
+				return dollars(t)
+			}
+			return "—"
+		})
+		mg.Show(func() bool { return plan.Get().needed() }, func() {
+			mg.Dynamic(func() { grantCard(plan.Get().plan) })
+		})
+		mg.Spacer()
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			toggle(f.trial, locales.SendTrial())
+			mg.Text(locales.SendTrial()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium))
+		})
+		redText(f.err)
+		label := func() string {
+			switch {
+			case needed():
+				return locales.JobsAuthorize()
+			case f.trial.Get():
+				return locales.SendStartTrial()
+			}
+			return locales.AskStart()
 		}
-		if button(c, label, opt).Height(38).Disabled(f.starting != nil || strings.TrimSpace(f.text) == "").Clicked() {
-			a.sendTask()
-		}
+		mg.ButtonBase().Style(buttonStyles[btnPrimary][0][0], s.Height(38)).Label(label).
+			Disabled(func() bool { return f.starting.Get() || strings.TrimSpace(f.text.Get()) == "" }).OnClick(a.sendTask).Children(func() {
+			mg.Show(needed, func() { mg.Icon(icShield).Style(s.FontSize(iconBody)) })
+			mg.Text(label).Style(s.NoWrap(true))
+		})
 	})
 }
 
+var sendRailStyle = s.Of(s.Width(310), s.NoShrink(true), s.Padding(sp5), s.Gap(sp3), s.Align(s.Stretch), s.Background(pal.group),
+	s.BorderWidth(0, 0, 0, 1), s.BorderColor(pal.line))
+
 // --- templates ---
 
-// saveTemplate asks for a name for the form as it is, which Save keeps,
-// with its phones and data.
-func (a *app) saveTemplate() {
-	f := &a.compose
-	f.err = ""
-	spec, err := a.sendSpec()
+// saveTemplate asks in f for a name for the form as it is, which Save
+// keeps, with its phones and data.
+func (a *app) saveTemplate(f *nameForm) {
+	a.compose.err.Set("")
+	spec, err := a.sendSpecNow()
 	if err != nil {
 		a.sendFailed(err)
 		return
 	}
-	if !f.totalSet {
+	if !a.compose.totalSet.Peek() {
 		spec.Total = 0 // what follows the rows is not the template's
 	}
 	name := spec.Heading()
 	if utf8.RuneCountInString(name) > operator.MaxTemplateName {
 		name = string([]rune(name)[:operator.MaxTemplateName])
 	}
-	st := &f.save
-	*st = nameForm{open: true, title: locales.JobsSaveTemplateTitle(), label: locales.SettingsName(), value: name, gen: st.gen + 1,
-		apply: func(name string, done func(error)) {
-			_, err := a.opt.Pilot.Templates().Save(operator.Template{Name: name, Spec: spec})
-			done(err)
-		}}
+	f.start(locales.JobsSaveTemplateTitle(), locales.SettingsName(), name, func(name string, done func(error)) {
+		_, err := a.opt.Pilot.Templates().Save(operator.Template{Name: name, Spec: spec})
+		done(err)
+	})
 }
 
-// useTemplate fills the form with a template, its phones on the wall, and
+// useTemplate fills the form with a template, its phones where it goes, and
 // shows the page.
 func (a *app) useTemplate(tp operator.Template) {
-	a.resetSend()
-	s := tp.Spec
-	f := &a.compose
-	f.text, f.title, f.dist, f.outputs = s.Current().Text, s.Title, s.Dist, slices.Clone(s.Outputs)
-	f.trial, f.assign, f.phoneCol, f.concurrency, f.retry = s.Trial, s.Assign, s.PhoneColumn, s.Concurrency, s.Retry
-	f.agent, f.limits, f.clearData = s.Agent, s.PerRow, s.ClearAfterRow
-	if s.Install != nil {
-		in := *s.Install
-		f.install = &in
+	f := a.compose
+	f.reset()
+	sp := tp.Spec
+	f.text.Set(sp.Current().Text)
+	f.title.Set(sp.Title)
+	f.outputs.Set(slices.Clone(sp.Outputs))
+	f.trial.Set(sp.Trial)
+	f.assign.Set(max(0, slices.Index(sendAssigns, sp.Assign)))
+	if sp.Concurrency > 0 {
+		f.once.Set(strconv.Itoa(sp.Concurrency))
 	}
-	if s.Total > 0 {
-		f.total, f.totalSet = strconv.FormatFloat(s.Total, 'f', 2, 64), true
+	f.retry.Set(sp.Retry)
+	f.agent.Set(sp.Agent)
+	f.limits.Set(sp.PerRow)
+	f.clearData.Set(sp.ClearAfterRow)
+	if sp.Install != nil {
+		in := *sp.Install
+		f.install.Set(&in)
 	}
-	a.agents.makeMaps()
-	a.agents.modes[sendKey] = s.Mode
-	if len(s.Apps) > 0 {
-		f.appsOnly = true
-		a.agents.apps[sendKey] = strings.Join(s.Apps, ", ")
+	if sp.Total > 0 {
+		f.total.Set(strconv.FormatFloat(sp.Total, 'f', 2, 64))
+		f.totalSet.Set(true)
 	}
-	switch s.Source.Kind {
+	f.mode.Set(sp.Mode)
+	if len(sp.Apps) > 0 {
+		f.appsOnly.Set(true)
+		f.apps.apps.Set(strings.Join(sp.Apps, ", "))
+	}
+	switch sp.Source.Kind {
 	case operator.SourceDataset:
-		a.useDataset(s.Source.Dataset)
+		a.useDataset(sp.Source.Dataset)
 	case operator.SourceRows:
 		t := dataset.Table{Info: dataset.Info{Name: tp.Name}}
-		for _, col := range s.Source.Columns {
+		for _, col := range sp.Source.Columns {
 			t.Columns = append(t.Columns, dataset.Column{Name: col})
 		}
-		for _, row := range s.Source.Rows {
+		for _, row := range sp.Source.Rows {
 			cells := make([]string, len(t.Columns))
 			copy(cells, row)
 			t.Cells = append(t.Cells, cells)
 		}
 		a.useTable(t, tp.Name)
 	case operator.SourceJob:
-		if j, ok := a.opt.Pilot.Job(s.Source.Job); ok {
+		if j, ok := a.opt.Pilot.Job(sp.Source.Job); ok {
 			a.useJob(j)
 		}
 	}
-	f.dist, f.nameCol = s.Dist, s.NameColumn
+	f.dist.Set(max(0, slices.Index(sendDists, sp.Dist)))
+	f.name.Set(sp.NameColumn)
+	f.phone.Set(sp.PhoneColumn)
 	a.openSend()
-	a.grid.sel, a.grid.group = nil, ""
+	var sel []string
+	group := ""
 	switch {
-	case s.Target.Group != "":
-		if _, ok := a.groupNamed(s.Target.Group); ok {
-			a.grid.group = s.Target.Group
+	case sp.Target.Group != "":
+		if _, ok := a.groupNamed(sp.Target.Group); ok {
+			group = sp.Target.Group
 		}
 	default:
-		for _, id := range s.Target.Phones {
+		for _, id := range sp.Target.Phones {
 			if a.device(id) != nil {
-				a.grid.sel = append(a.grid.sel, id)
+				sel = append(sel, id)
 			}
 		}
 	}
-	if len(s.Target.Phones) > 0 || s.Target.Group != "" {
-		f.tpl = &operator.Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group}
-		f.tplSel, f.tplGroup = slices.Clone(a.grid.sel), a.grid.group
+	a.phone.wall.sel.Set(sel)
+	a.phone.wall.anchor = ""
+	a.phone.wall.group.Set(group)
+	if len(sp.Target.Phones) > 0 || sp.Target.Group != "" {
+		f.tpl = &operator.Target{Phones: slices.Clone(sp.Target.Phones), Group: sp.Target.Group}
+		f.tplSel, f.tplGroup = sel, group
 	}
 }
 
-// templateSheets are the list of templates, the question before one is
-// deleted, and the sheet that names the form as a template.
-func (a *app) templateSheets(c *mg.Context) {
-	f := &a.compose
-	a.nameSheet(c, "tpl-name", &f.save)
-	if !f.tpls {
-		return
-	}
+// editProposed opens Send task's form with a proposed batch task: what
+// starts from there replaces it.
+func (a *app) editProposed(j operator.Job) {
+	a.useTemplate(operator.Template{Name: j.Spec.Heading(), Spec: j.Spec})
+	a.compose.replaces = j.ID
+}
+
+// templatesSheet is the list of templates: a click fills the form with
+// one; each can be scheduled or deleted, which asks first.
+func (a *app) templatesSheet(open *mg.Signal[bool]) {
 	store := a.opt.Pilot.Templates()
-	list := store.List()
-	if len(list) == 0 {
-		f.tpls = false
-		return
-	}
-	var use, sched *operator.Template
-	sheet(c.Key("tpl-list"), &f.tpls, func() {
-		mg.Text(c, locales.JobsTemplatesTitle()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Scroll(c.Key("tpl-rows")).Width(420).MaxHeight(320).Radius(rControl).Background(pal(c).bg).Border(1, pal(c).line).Clip().Children(func() {
-			for i := range list {
-				tp := &list[i]
-				clicked := paneRow(c, "tpl-"+tp.ID, false, i == len(list)-1, tp.Name,
-					paneWords(c, tp.Name, tp.Spec.Heading(), distLabel(tp.Spec.Dist), false, false, false),
-					func() {
-						if a.schedOn() && button(c, "", btnOpt{icon: icCalendar, small: true, label: locales.JobsScheduleTemplate(tp.Name)}).Padding(0).Width(28).Clicked() {
-							sched = tp
-						}
-						if button(c, "", btnOpt{icon: icDelete, small: true, label: locales.JobsDeleteTemplate(tp.Name)}).Padding(0).Width(28).Clicked() {
-							f.tplDel.ask(tp.Name)
-							f.tplID = tp.ID
-						}
+	del := newDeleteAsk()
+	var delID string
+	sheet(open, func() {
+		list := mg.NewSignalFunc(store.List(), func(x, y []operator.Template) bool { return reflect.DeepEqual(x, y) })
+		mg.Text(locales.JobsTemplatesTitle()).Style(titleText).Role(mg.RoleHeading)
+		mg.ScrollView().Style(s.Width(420), s.MaxHeight(320), s.Radius(rControl), s.Background(pal.bg), s.BorderWidth(1),
+			s.BorderColor(pal.line), s.Overflow(s.Clip)).Children(func() {
+			mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
+				mg.Column().Style(s.Padding(sp4)).Children(func() { emptyWell(icTasks, locales.TasksNoTemplates(), nil) })
+			})
+			mg.For(list, func(tp operator.Template) string { return tp.ID }, func(tp operator.Template) {
+				last := func() bool { l := list.Peek(); return len(l) > 0 && l[len(l)-1].ID == tp.ID }
+				paneRow(never, mg.Untrack(last), tp.Name, func() {
+					open.Set(false)
+					a.useTemplate(tp)
+				}, func() { paneWords(tp.Name, tp.Spec.Heading(), distLabel(tp.Spec.Dist), false, false, false) }, func() {
+					mg.Show(a.schedOn, func() {
+						button("", btnOpt{icon: icCalendar, small: true, label: locales.JobsScheduleTemplate(tp.Name)}).Style(s.Padding(0), s.Width(28)).
+							OnClick(func() {
+								open.Set(false)
+								a.newTemplateSchedule(tp)
+							})
 					})
-				if clicked {
-					use = tp
-				}
-			}
+					button("", btnOpt{icon: icDelete, small: true, label: locales.JobsDeleteTemplate(tp.Name)}).Style(s.Padding(0), s.Width(28)).
+						OnClick(func() {
+							delID = tp.ID
+							del.ask(tp.Name)
+						})
+				})
+			})
 		})
-		mg.Row(c).Justify(mg.End).Children(func() {
-			if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-				f.tpls = false
+		mg.Row().Style(s.Justify(s.End)).Children(func() {
+			button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(func() { open.Set(false) })
+		})
+		del.dialog(func(string) {
+			if err := store.Delete(delID); err != nil {
+				a.toast(locales.SettingsErrChange(a.errorText(err)))
 			}
+			list.Set(store.List())
 		})
 	})
-	if f.tplDel.answered(c) {
-		if err := store.Delete(f.tplID); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
-		}
-	}
-	if use != nil {
-		f.tpls = false
-		a.useTemplate(*use)
-	}
-	if sched != nil {
-		f.tpls = false
-		a.newTemplateSchedule(*sched)
-	}
 }
+
+// never is a condition that never holds.
+func never() bool { return false }
 
 // installOnSelection asks for the .apk to install on the selected phones,
 // and opens the page with it.
 func (a *app) installOnSelection() {
-	f := &a.compose
-	f.dist = operator.DistEach
+	a.compose.dist.Set(0)
 	a.pickInstall(a.openSend)
 }

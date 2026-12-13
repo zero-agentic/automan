@@ -1,6 +1,7 @@
 package ui
 
 import (
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -26,29 +27,11 @@ func modeIcon(m policy.Mode) *mg.SVG {
 }
 
 // modeInk is the color of a mode's icon: amber for Full access, else ink.
-func modeInk(p *palette, m policy.Mode, ink mg.Color) mg.Color {
+func modeInk(m policy.Mode, ink s.Color) s.Color {
 	if m == policy.ModeFull {
-		return p.amber
+		return pal.amber
 	}
 	return ink
-}
-
-// followedMode is the mode the conversations of an agent ("" for
-// Automan) follow while the person chose none for them: the agent's own in
-// Settings › Agents (fromAgent), else the default.
-func (a *app) followedMode(agent string) (m policy.Mode, fromAgent bool) {
-	if agent == "" {
-		agent = gateway.BuiltinAgent
-	}
-	if !a.agents.loaded && a.agents.lastLoad.IsZero() {
-		a.agents.load(a)
-	}
-	for _, ag := range a.agents.list {
-		if ag.Name == agent && ag.Mode.Valid() {
-			return ag.Mode, true
-		}
-	}
-	return a.settings.Mode, false
 }
 
 // modeButton is the conversation's permission mode, which opens the menu
@@ -56,90 +39,125 @@ func (a *app) followedMode(agent string) (m policy.Mode, fromAgent bool) {
 // starts in; the one the box goes on with (conv) changes from its next
 // action, also while it runs. An agent's read-only task has none to
 // choose.
-func (a *app) modeButton(c *mg.Context, dr *draft, conv *operator.Status) {
-	if conv != nil && conv.ReadOnly {
-		a.ask.mode = false
-		return
+func (a *app) modeButton(dr *draft, conv *mg.Memo[*operator.Status], open *mg.Signal[bool]) {
+	a.agents.readGateway()
+	type state struct {
+		agent     string
+		cur       policy.Mode
+		set       bool
+		followed  policy.Mode
+		fromAgent bool
+		readOnly  bool
 	}
-	p := pal(c)
-	agent, cur, set := "", dr.mode, dr.mode != ""
-	if conv != nil {
-		agent, cur, set = conv.By, conv.Mode, conv.ModeSet
-	}
-	followed, fromAgent := a.followedMode(agent)
-	if !set && conv == nil {
-		cur = followed
-	}
-	b := mg.ButtonBase(c.Key("mode")).Size(28, 30).Radius(rControl).Center().Label(locales.ComposerMode()).
-		Tooltip(locales.ComposerModeLevel(modeLabel(cur))).Shrink(0).Expanded(a.ask.mode)
-	ink := p.ink2
-	if a.ask.mode || b.Hovered() {
-		b.Background(boxFill(p))
-		ink = p.ink
-	}
-	if b.Clicked() {
-		a.ask.mode = a.ask.closeMenus(a.ask.mode)
-	}
-	fillFade(b).TextColor(modeInk(p, cur, ink)).Children(func() { mg.Icon(c, modeIcon(cur)).FontSize(iconBody) })
-	pick := func(m policy.Mode) {
-		a.ask.mode = false
-		if conv == nil {
-			dr.mode = m
-			return
+	st := mg.NewMemo(func() state {
+		x := state{cur: dr.mode.Get(), set: dr.mode.Get() != ""}
+		c := conv.Get()
+		if c != nil {
+			x = state{agent: c.By, cur: c.Mode, set: c.ModeSet, readOnly: c.ReadOnly}
 		}
-		a.setMode(conv.ID, m)
-	}
-	mg.PopoverBase(c, b, &a.ask.mode, func(panel mg.Element) {
-		overButton(c, panel, b, modeMenuW)
-		a.readRules()
-		menuHead(c, icShield, locales.ComposerMode(), locales.ComposerModeAbout(), nil)
-		for _, m := range policy.Modes {
-			note := ""
-			if m == cur && !set {
-				note = locales.ComposerModeFollowing()
-			}
-			if pickRow(c, "mode-"+string(m), modeIcon(m), modeInk(p, m, p.ink2), modeLabel(m), modeDesc(m, a.askRules()), note, m == cur).Clicked() {
-				pick(m)
+		who := x.agent
+		if who == "" {
+			who = gateway.BuiltinAgent
+		}
+		x.followed, x.fromAgent = a.settings.Get().Mode, false
+		for _, ag := range a.agents.gw.Get().List {
+			if ag.Name == who && ag.Mode.Valid() {
+				x.followed, x.fromAgent = ag.Mode, true
 			}
 		}
-		menuFoot(c, func() {
-			who := agent
-			if who == "" {
-				who = gateway.BuiltinAgent
-			}
-			if set {
-				follow := locales.ComposerModeFollow()
-				if fromAgent {
-					follow = locales.ComposerModeFollowAgent(who)
-				}
-				if menuFootRow(c, locales.ComposerModeChosen(), follow) {
-					pick("")
-				}
-			}
-			line := locales.ComposerModeDefault(modeLabel(followed))
-			if fromAgent {
-				line = locales.ComposerModeAgent(who, modeLabel(followed))
-			}
-			if menuFootRow(c, line, locales.SettingsChange()) {
-				a.ask.mode = false
-				a.page, a.set.sec = pageSettings, secSafety
-				if fromAgent {
-					a.set.sec, a.agents.tab = secAgents, tabConnected
-				}
-			}
-		})
+		if !x.set && c == nil {
+			x.cur = x.followed
+		}
+		return x
 	})
+	mg.Show(func() bool { return !st.Get().readOnly }, func() {
+		b := mg.ButtonBase().Label(locales.ComposerMode()).Tooltip(func() string { return locales.ComposerModeLevel(modeLabel(st.Get().cur)) }).
+			Style(toolBtn, s.When(open, toolOn)).OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+			mg.Icon(func() *mg.SVG { return modeIcon(st.Get().cur) }).Style(s.FontSize(iconBody),
+				s.When(func() bool { return st.Get().cur == policy.ModeFull }, s.TextColor(pal.amber)))
+		})
+		pick := func(m policy.Mode) {
+			open.Set(false)
+			if c := conv.Peek(); c != nil {
+				a.setMode(c.ID, dr, m)
+				return
+			}
+			dr.mode.Set(m)
+		}
+		mg.PopoverBase(b, open, func(panel mg.Element) {
+			panel.Style(popPanel, s.Width(modeMenuW))
+			readWhileShown(a.readRules)
+			menuHead(icShield, locales.ComposerMode(), locales.ComposerModeAbout(), nil)
+			for _, m := range policy.Modes {
+				note := func() string {
+					if x := st.Get(); m == x.cur && !x.set {
+						return locales.ComposerModeFollowing()
+					}
+					return ""
+				}
+				about := func() string { return modeDesc(m, a.askRules()) }
+				pickLine(modeIcon(m), modeInk(m, pal.ink2), modeLabel(m), about, note, func() bool { return st.Get().cur == m }).
+					OnClick(func() { pick(m) })
+			}
+			menuFoot(func() {
+				who := func() string { return nonEmpty(st.Get().agent, gateway.BuiltinAgent) }
+				mg.Show(func() bool { return st.Get().set }, func() {
+					follow := func() string {
+						if st.Get().fromAgent {
+							return locales.ComposerModeFollowAgent(who())
+						}
+						return locales.ComposerModeFollow()
+					}
+					menuFootRow(locales.ComposerModeChosen(), mg.Untrack(follow), func() { pick("") })
+				})
+				menuFootRow(func() string {
+					x := st.Get()
+					if x.fromAgent {
+						return locales.ComposerModeAgent(who(), modeLabel(x.followed))
+					}
+					return locales.ComposerModeDefault(modeLabel(x.followed))
+				}, locales.SettingsChange(), func() {
+					open.Set(false)
+					if st.Peek().fromAgent {
+						a.agentTab.Set(tabConnected)
+						a.openSettings(secAgents)
+						return
+					}
+					a.openSettings(secSafety)
+				})
+			})
+		}, overButton)
+	})
+}
+
+// followedMode is the permission mode a conversation without its own
+// follows: the agent's mode (agent, or Automan's when ""), else the
+// default, and whether it came from the agent. Read in a binding, it
+// follows the settings and the gateway's agents.
+func (a *app) followedMode(agent string) (policy.Mode, bool) {
+	if agent == "" {
+		agent = gateway.BuiltinAgent
+	}
+	for _, ag := range a.agents.gw.Get().List {
+		if ag.Name == agent && ag.Mode.Valid() {
+			return ag.Mode, true
+		}
+	}
+	return a.settings.Get().Mode, false
 }
 
 // setMode makes m the conversation's permission mode, "" to follow again,
 // off the main thread: the runner waits while the conversation's file is
 // busy.
-func (a *app) setMode(id string, m policy.Mode) {
-	dr := a.draftOf(id)
-	dr.err = ""
+func (a *app) setMode(id string, dr *draft, m policy.Mode) {
+	dr.err.Set("")
 	go func() {
-		if err := a.opt.Pilot.SetMode(id, m); err != nil {
-			a.post(func() { dr.err = locales.ComposerErrMode(a.errorText(err)) })
-		}
+		err := a.opt.Pilot.SetMode(id, m)
+		a.post(func() {
+			if err != nil {
+				dr.err.Set(locales.ComposerErrMode(a.errorText(err)))
+			}
+			a.pilotChanged()
+		})
 	}()
 }

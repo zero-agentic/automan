@@ -1,8 +1,10 @@
 package ui
 
 import (
-	"time"
+	"reflect"
+	"slices"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -57,6 +59,11 @@ func alwaysRow(x gateway.Exemption) (name, sub, remove string) {
 	return device, x.Agent, locales.SettingsSafetyAlwaysRemoveAgentItem(locales.RuleActionPhoneSettings(), x.Agent, device)
 }
 
+// alwaysKey tells answers apart: by what they allow, where and for whom.
+func alwaysKey(x gateway.Exemption) string {
+	return x.Rule + "\x00" + x.AppID + "\x00" + x.AppName + "\x00" + x.Agent + "\x00" + x.DeviceID + "\x00" + x.Signer
+}
+
 // alwaysAllowLabel is the More options item: "Always allow payments in
 // Dinely".
 func alwaysAllowLabel(n gateway.NeedView) string {
@@ -74,108 +81,74 @@ func alwaysAllowLabel(n gateway.NeedView) string {
 	return locales.NeedsAlwaysAllow(kindNoun(n.Rule))
 }
 
-// alwaysState is Settings › Safety's list of Always allow answers.
-type alwaysState struct {
-	list     []gateway.Exemption
-	loaded   bool
-	seq      int
-	lastLoad time.Time
-}
-
-func (s *alwaysState) load(a *app, k exemptionKeeper) {
-	s.seq++
-	seq := s.seq
-	s.lastLoad = time.Now()
-	go func() {
-		list := k.Exemptions()
-		a.post(func() {
-			if seq != s.seq {
-				return
-			}
-			s.list, s.loaded = list, true
-		})
-	}()
-}
-
-// stale makes Settings read the list again when it shows next.
-func (s *alwaysState) stale() { s.lastLoad = time.Time{} }
-
-// alwaysAllowed is Settings › Safety › Always allowed.
-func (a *app) alwaysAllowed(c *mg.Context) {
+// alwaysAllowed is Settings › Safety › Always allowed, read off the main
+// thread every listRefresh while it shows, and again after the rules file
+// is saved: the answers are kept in it.
+func (v *settingsView) alwaysAllowed() {
+	a := v.a
 	k, ok := a.api.(exemptionKeeper)
 	if !ok {
 		return
 	}
-	p := pal(c)
-	st := &a.always
-	if !st.loaded || time.Since(st.lastLoad) > 5*time.Second {
-		st.load(a, k)
-	}
-	c.After(5 * time.Second)
-	mg.Column(c).Gap(10).Label(locales.SettingsSafetyAlways()).Children(func() {
-		settingsHeading(c, locales.SettingsSafetyAlways(), locales.SettingsSafetyAlwaysIntro())
-		if !st.loaded {
-			return
-		}
-		group(c).Children(func() {
-			if len(st.list) == 0 {
-				groupRow(c, mg.Row(c).AlignItems(mg.Center), true).Children(func() {
-					mg.Text(c, locales.SettingsSafetyAlwaysNone()).FontSize(fsSmall).TextColor(p.ink3)
-				})
-			}
-			for i, x := range st.list {
-				x := x
-				name, sub, remove := alwaysRow(x)
-				row := mg.Row(c.Key("always-" + x.Rule + "\x00" + x.AppID + "\x00" + x.AppName + "\x00" + x.Agent + "\x00" + x.DeviceID + "\x00" + x.Signer)).Gap(sp3).AlignItems(mg.Center)
-				groupRow(c, row, i == len(st.list)-1).Padding(sp2, sp3, sp2, sp4).Children(func() {
-					if x.DeviceID != "" && x.Rule == rulePhoneSettings {
-						mg.Row(c).Size(28, 28).Radius(7).Center().Background(p.bg3).Children(func() {
-							mg.Icon(c, icSettings).FontSize(iconBody).TextColor(p.ink2)
-						})
-					} else {
-						appIcon(c, name, 28, 7, 13, "")
-					}
-					mg.Column(c).Grow(1).MinWidth(0).Children(func() {
-						mg.Text(c, name).FontWeight(fwMedium).SingleLine()
-						if sub != "" {
-							mg.Text(c, sub).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
-						}
-					})
-					mg.Text(c, ruleName(x.Rule)).FontSize(fsSmall).TextColor(p.ink2)
-					// While rules.yaml cannot be used, the gateway would refuse.
-					off := a.fileBroken(rulesYAML)
-					rm := mg.ButtonBase(c).Size(26, 26).Radius(rSmall).Center().Disabled(off).
-						Label(remove).Tooltip(locales.SettingsSafetyAlwaysRemove())
-					if off {
-						rm.Opacity(0.35)
-					} else if rm.Hovered() {
-						rm.Background(p.bg3)
-					}
-					if rm.Clicked() {
-						a.takeBackAlways(k, x)
-					}
-					rm.TextColor(p.ink3).Children(func() { mg.Icon(c, icX).FontSize(iconSmall) })
-				})
-			}
+	list := mg.NewSignalFunc[[]gateway.Exemption](nil, func(x, y []gateway.Exemption) bool { return reflect.DeepEqual(x, y) })
+	loaded := mg.NewSignal(false)
+	seq := 0
+	read := func() {
+		readOff(a, &seq, k.Exemptions, func(l []gateway.Exemption) {
+			list.Set(l)
+			loaded.Set(true)
 		})
-	})
-}
-
-// takeBackAlways removes an Always allow answer: its rules ask again in
-// its app.
-func (a *app) takeBackAlways(k exemptionKeeper, x gateway.Exemption) {
-	st := &a.always
-	kept := st.list[:0:0]
-	for _, y := range st.list {
-		if y.Rule != x.Rule || y.AppID != x.AppID || y.AppName != x.AppName || y.Agent != x.Agent || y.DeviceID != x.DeviceID || y.Signer != x.Signer {
-			kept = append(kept, y)
-		}
 	}
-	st.list = kept
-	st.seq++ // a read in flight may still list it
-	a.call("", locales.CallTakeBackAlways(), func() error {
-		err := k.RemoveExemption(x)
-		a.post(st.stale)
-		return err
+	readWhileShown(read)
+	mg.Watch(v.saved.Get, func(n, _ int) {
+		if n > 0 {
+			read()
+		}
+	})
+	// takeBack removes an answer: its rules ask again in its app.
+	takeBack := func(x gateway.Exemption) {
+		list.Set(slices.DeleteFunc(slices.Clone(list.Peek()), func(y gateway.Exemption) bool { return alwaysKey(y) == alwaysKey(x) }))
+		seq++ // a read under way may still list it
+		a.call("", locales.CallTakeBackAlways(), func() error {
+			err := k.RemoveExemption(x)
+			a.post(read)
+			return err
+		})
+	}
+	// While rules.yaml cannot be used, the gateway would refuse.
+	off := v.broken(rulesYAML)
+	mg.Column().Style(s.Gap(10)).Label(locales.SettingsSafetyAlways()).Children(func() {
+		settingsHeading(locales.SettingsSafetyAlways(), locales.SettingsSafetyAlwaysIntro())
+		mg.Show(loaded, func() {
+			group().Children(func() {
+				mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
+					groupRow(mg.Row().Style(s.Align(s.Center)), true).Children(func() {
+						mg.Text(locales.SettingsSafetyAlwaysNone()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+					})
+				})
+				mg.For(func() []marked[gateway.Exemption] { return withLast(list.Get()) },
+					markedKey(alwaysKey), func(m marked[gateway.Exemption]) {
+						x := m.v
+						name, sub, remove := alwaysRow(x)
+						groupRow(mg.Row().Style(s.Gap(sp3), s.Align(s.Center)), m.last).Style(listRowPad).Children(func() {
+							if x.DeviceID != "" && x.Rule == rulePhoneSettings {
+								mg.Row().Style(listTile).Children(func() {
+									mg.Icon(icSettings).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
+								})
+							} else {
+								appIcon(name, 28, 7, 13, "")
+							}
+							mg.Column().Style(s.Grow(1), s.MinWidth(0)).Children(func() {
+								mg.Text(name).Style(s.FontWeight(fwMedium), s.SingleLine(true))
+								if sub != "" {
+									mg.Text(sub).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.SingleLine(true))
+								}
+							})
+							mg.Text(ruleName(x.Rule)).Style(secondary)
+							iconButton(icX, remove, locales.SettingsSafetyAlwaysRemove(), off).OnClick(func() { takeBack(x) })
+						})
+					})
+			})
+		})
 	})
 }

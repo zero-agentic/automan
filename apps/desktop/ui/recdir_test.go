@@ -2,7 +2,6 @@ package ui
 
 import (
 	"path/filepath"
-	"slices"
 	"testing"
 
 	"github.com/egoist/mygo"
@@ -35,26 +34,25 @@ func TestChooseRecordingsFolderRefused(t *testing.T) {
 	ta.app.api = recDirAPI{API: ta.api, own: own}
 	var reported []Settings
 	ta.opt.OnSettings = func(_, s Settings) { reported = append(reported, s) }
+	ta.openSettings(secPrivacy)
+	tt := newTester(t, ta.view, 1280, 900)
+	frameUntil(t, ta, tt, locales.SettingsPrivacyRecordFolderChoose())
+
 	pick := ""
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{pick}, nil }
-	choose := func(dir string) {
-		t.Helper()
-		pick = dir
-		ta.chooseRecordingsFolder(ta.settings.RecordingsDir)
-		ta.waitFor(t, "the folder picker to close", func() bool { return !ta.set.picking })
-	}
 
-	choose(filepath.Join(own, "mine"))
-	if ta.settings.RecordingsDir != "" || len(reported) != 0 {
-		t.Errorf("a refused folder was kept: %q, reported %v", ta.settings.RecordingsDir, reported)
-	}
-	if !slices.Contains(ta.toasts, locales.SettingsPrivacyRecordFolderInside()) {
-		t.Errorf("toasts %q", ta.toasts)
+	pick = filepath.Join(own, "mine")
+	press(t, tt, locales.SettingsPrivacyRecordFolderChoose())
+	frameUntil(t, ta, tt, locales.SettingsPrivacyRecordFolderInside())
+	if ta.settings.Peek().RecordingsDir != "" || len(reported) != 0 {
+		t.Errorf("a refused folder was kept: %q, reported %v", ta.settings.Peek().RecordingsDir, reported)
 	}
 
 	elsewhere := filepath.Join(t.TempDir(), "elsewhere")
-	choose(elsewhere)
-	if ta.settings.RecordingsDir != elsewhere || len(reported) != 1 || reported[0].RecordingsDir != elsewhere {
-		t.Errorf("a good folder was not kept: %q, reported %v", ta.settings.RecordingsDir, reported)
+	pick = elsewhere
+	press(t, tt, locales.SettingsPrivacyRecordFolderChoose())
+	ta.waitFor(t, "the good folder", func() bool { tt.Frame(); return ta.settings.Peek().RecordingsDir == elsewhere })
+	if len(reported) != 1 || reported[0].RecordingsDir != elsewhere {
+		t.Errorf("a good folder was not kept: %q, reported %v", ta.settings.Peek().RecordingsDir, reported)
 	}
 }

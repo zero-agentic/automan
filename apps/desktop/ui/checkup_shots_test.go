@@ -1,12 +1,8 @@
 package ui
 
 import (
-	"image/png"
 	"os"
-	"path/filepath"
 	"testing"
-
-	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -14,77 +10,53 @@ import (
 
 // TestCheckupScreenshots draws Add phone's Android steps for every brand,
 // and checkups, in each of the client's languages, into
-// $AUTOMAN_SCREENSHOTS:
+// $AUTOMAN_SCREENSHOTS (dark with AUTOMAN_SCREENSHOTS_DARK set):
 //
 //	AUTOMAN_SCREENSHOTS=dir go test ./apps/desktop/ui -run TestCheckupScreenshots
 func TestCheckupScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
+	shot := shotWriter(t)
 	dark := os.Getenv("AUTOMAN_SCREENSHOTS_DARK") != ""
 	for _, lang := range testLanguages() {
-		short := langShort(lang)
-		shoot := func(name string, view func(*mg.Context), w, h int) {
-			t.Helper()
-			tt := mg.NewTester(view, w, h)
-			inLanguage(t, lang, tt)
-			tt.SetScale(2)
-			tt.SetDark(dark)
-			tt.Frame()
-			tt.Frame()
-			f, err := os.Create(filepath.Join(dir, name+"-"+short+".png"))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
-		}
 		inLanguage(t, lang)
+		name := func(what string) string { return what + "-" + langShort(lang) + ".png" }
 
 		// Add phone › Android, for each brand, before the phone shows up.
 		ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
 		ta.sync()
-		ta.page = pageAddPhone
-		ta.add.reset(ta.app)
-		ta.add.step = "android"
+		ta.addPhone(addAndroid, "")
+		tt := shotTester(t, ta, lang, dark, 1280, 1500)
 		for _, b := range brands() {
-			ta.droid.brand = b.id
-			shoot("add-android-"+b.id, func(c *mg.Context) { ta.addPhonePage(c) }, 820, 1500)
+			press(t, tt, b.name())
+			settle(tt)
+			shot(tt, name("add-android-"+b.id))
 		}
 
 		// A Redmi waits for Allow, then comes online and gets its checkup.
-		ta.droid.brand = ""
 		cu := fakeapi.XiaomiCheckup()
 		id := ta.api.ConnectPhoneAs("Redmi K80", &cu)
-		ta.waitFor(t, "the phone", func() bool { return ta.device(id) != nil })
-		shoot("add-android-allow", func(c *mg.Context) { ta.addPhonePage(c) }, 820, 1100)
+		ta.waitFor(t, "the phone", func() bool { settle(tt); return ta.device(id) != nil })
+		settle(tt)
+		shot(tt, name("add-android-allow"))
 		ta.api.FinishSetup()
-		tt := mg.NewTester(func(c *mg.Context) { ta.addPhonePage(c) }, 820, 1400)
-		inLanguage(t, lang, tt)
-		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(id); return r != nil && r.have && !r.running })
-		shoot("add-android-checkup", func(c *mg.Context) { ta.addPhonePage(c) }, 820, 1400)
+		checkedUp(t, ta, tt, id)
+		shot(tt, name("add-android-checkup"))
 
-		// The checkup page of the Redmi, and of a phone that is fine.
-		ta = newTestApp(t, fakeapi.Checkup)
-		ta.sync()
-		ta.openCheckup(*ta.device("redmi-k80"))
-		tt = mg.NewTester(ta.view, 1280, 1100)
-		inLanguage(t, lang, tt)
-		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("redmi-k80"); return r != nil && r.have && !r.running })
-		shoot("checkup-xiaomi", ta.view, 1280, 1100)
+		// The checkups of the Redmi, of a phone that is fine, of an OPPO
+		// phone that refuses input, and of a phone that went offline.
+		checkup := func(ta *testApp, id, what string, h float32) {
+			t.Helper()
+			ta.sync()
+			tt := checkupTester(t, ta, id, h)
+			tt.SetScale(2)
+			tt.SetDark(dark)
+			inLanguage(t, lang, tt)
+			ta.openCheckup(*ta.device(id))
+			checkedUp(t, ta, tt, id)
+			shot(tt, name("checkup-"+what))
+		}
+		checkup(newTestApp(t, fakeapi.Checkup), "redmi-k80", "xiaomi", 1100)
+		checkup(newTestApp(t, fakeapi.OnePhone), "pixel-9", "pixel", 900)
 		ta = newTestApp(t, fakeapi.OnePhone)
-		ta.sync()
-		ta.openCheckup(*ta.device("pixel-9"))
-		tt = mg.NewTester(ta.view, 1280, 900)
-		inLanguage(t, lang, tt)
-		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
-		shoot("checkup-pixel", ta.view, 1280, 900)
-		// An OPPO phone that refuses input, on Android 12 over Wi-Fi.
-		ta = newTestApp(t, fakeapi.OnePhone)
-		ta.sync()
 		oppo := fakeapi.XiaomiCheckup()
 		oppo.Family, oppo.System = "oppo", "ColorOS 12.1"
 		for i, c := range oppo.Checks {
@@ -93,18 +65,7 @@ func TestCheckupScreenshots(t *testing.T) {
 			}
 		}
 		ta.api.SetCheckup("pixel-9", oppo)
-		ta.openCheckup(*ta.device("pixel-9"))
-		tt = mg.NewTester(ta.view, 1280, 1000)
-		inLanguage(t, lang, tt)
-		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have && !r.running })
-		shoot("checkup-oppo", ta.view, 1280, 1000)
-		// A phone that went offline.
-		ta = newTestApp(t, fakeapi.ThreePhones)
-		ta.sync()
-		ta.openCheckup(*ta.device("galaxy-s25"))
-		tt = mg.NewTester(ta.view, 1280, 820)
-		inLanguage(t, lang, tt)
-		ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("galaxy-s25"); return r != nil && r.have && !r.running })
-		shoot("checkup-offline", ta.view, 1280, 820)
+		checkup(ta, "pixel-9", "oppo", 1000)
+		checkup(newTestApp(t, fakeapi.ThreePhones), "galaxy-s25", "offline", 820)
 	}
 }

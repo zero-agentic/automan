@@ -1,14 +1,10 @@
 package ui
 
 import (
-	"image/png"
-	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -41,20 +37,7 @@ var shotPrompt = map[string][2]string{
 // tabs (the lists, the import sheet, the forms), in each language and
 // theme, to the folder AUTOMAN_SCREENSHOTS names.
 func TestAgentsScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
-	shot := func(tt *mg.Tester, name string) {
-		f, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-	}
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -62,10 +45,8 @@ func TestAgentsScreenshots(t *testing.T) {
 				theme = "dark"
 			}
 			name := func(what string) string { return "agents-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
-			ta, fp, tt := newAgentsApp(t, tabSkills)
-			tt.SetScale(2)
-			tt.SetDark(dark)
-			inLanguage(t, lang, tt)
+			ta, fp, _ := newAgentsApp(t, tabSkills)
+			tt := shotTester(t, ta, lang, dark, 1280, 820)
 			words := shotSkill[langShort(lang)]
 
 			// Two skills, one switched off, and a folder that is not one.
@@ -81,44 +62,43 @@ func TestAgentsScreenshots(t *testing.T) {
 				writeFile(t, filepath.Join(fp.skillsDir, "demo-app-sign-in", filepath.FromSlash(f)), "# "+f+"\n")
 			}
 			writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
-			ta.skills.read = time.Time{}
+			ta.readSkills()
 
-			ta.agents.tab = tabConnected
-			tt.Frame()
+			ta.agentTab.Set(tabConnected)
+			settle(tt)
 			shot(tt, name("connected"))
 
-			ta.agents.tab = tabSkills
-			tt.Frame()
-			tt.Frame()
+			ta.agentTab.Set(tabSkills)
+			reread(ta, tt)
+			settle(tt)
 			shot(tt, name("skills"))
 
-			ta.skills.filter = filterBuiltIn
-			tt.Frame()
+			press(t, tt, locales.SettingsSkillsBuiltIn())
+			settle(tt)
 			shot(tt, name("skills-builtin"))
-			ta.skills.filter = filterAll
+			press(t, tt, locales.SettingsSkillsAll())
+			settle(tt)
 
-			ta.skills.sel = "problem:Bad Name"
-			tt.Frame()
+			press(t, tt, "Bad Name")
+			settle(tt)
 			shot(tt, name("skills-refused"))
-			ta.skills.sel = ""
 
 			src := skillFolder(t, "demo-app-sign-in", words[0], words[1], map[string]string{"steps/otp.md": "# OTP\n", "steps/home.md": "# Home\n", ".hidden": "x", "pic.bin": "\xff\xfe"})
-			prev, err := fp.skills.Preview(src)
-			if err != nil {
-				t.Fatal(err)
-			}
-			ta.skills.imp = skillImport{open: true, src: src, prev: prev, gen: 1}
-			tt.Frame()
-			tt.Frame()
+			importFrom(t, ta, tt, src)
 			shot(tt, name("skills-import"))
-			ta.skills.imp.open = false
+			press(t, tt, locales.SettingsCancel())
+			sheetGone(t, ta, tt, locales.SettingsSkillsImportTitle())
 
-			ta.newSkill()
-			ta.skills.form.name, ta.skills.form.desc, ta.skills.form.apps, ta.skills.form.body = "order-lunch", words[2], "com.dinely.app", words[1]
-			tt.Frame()
-			tt.Frame()
+			press(t, tt, locales.SettingsSkillsNew())
+			settle(tt)
+			typeIn(t, tt, locales.SettingsName(), "order-lunch")
+			typeIn(t, tt, locales.SettingsDescription(), words[2])
+			typeIn(t, tt, locales.SettingsAgentsApps(), "com.dinely.app")
+			typeIn(t, tt, locales.SettingsSkillsText(), words[1])
+			settle(tt)
 			shot(tt, name("skills-new"))
-			ta.skills.form.open = false
+			press(t, tt, locales.SettingsCancel())
+			settle(tt)
 
 			// Definitions: the built-in one, the person's, and a file refused.
 			pr := shotPrompt[langShort(lang)]
@@ -129,32 +109,30 @@ func TestAgentsScreenshots(t *testing.T) {
 			}
 			writeFile(t, filepath.Join(fp.defsDir, "risky.md"), "---\nname: risky\ndescription: x\ntools: [phone_connect]\n---\nx\n")
 			writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
-			ta.agents.tab, ta.defs.read = tabDefs, time.Time{}
-			tt.Frame()
-			tt.Frame()
+			ta.agentTab.Set(tabDefs)
+			rereadDefs(ta, tt)
+			settle(tt)
 			shot(tt, name("defs-builtin"))
-			ta.defs.sel = "careful-operator"
-			tt.Frame()
+			press(t, tt, "careful-operator")
+			settle(tt)
 			shot(tt, name("defs"))
-			ta.defs.sel = "problem:risky.md"
-			tt.Frame()
+			press(t, tt, "risky.md")
+			settle(tt)
 			shot(tt, name("defs-refused"))
-			d, _ := fp.defs.Get("careful-operator")
-			ta.editDefinition(d)
-			tt.Frame()
-			tt.Frame()
+			press(t, tt, "careful-operator")
+			settle(tt)
+			press(t, tt, locales.SettingsEdit())
+			settle(tt)
 			shot(tt, name("defs-edit"))
-			ta.defs.form.open = false
+			press(t, tt, locales.SettingsCancel())
+			settle(tt)
 
 			// Ask Automan's settings, with the select of the agent.
-			ta.agents.tab, ta.settings.PilotAgent = tabConnected, "careful-operator"
-			tall := mg.NewTester(ta.view, 1280, 1500)
-			tall.SetScale(2)
-			tall.SetDark(dark)
-			inLanguage(t, lang, tall)
+			ta.agentTab.Set(tabConnected)
+			ta.settings.Update(func(s *Settings) { s.PilotAgent = "careful-operator" })
+			tall := shotTester(t, ta, lang, dark, 1280, 1500)
 			ta.openAskSettings()
-			tall.Frame()
-			tall.Frame()
+			settle(tall)
 			shot(tall, name("ask-agent"))
 		}
 	}

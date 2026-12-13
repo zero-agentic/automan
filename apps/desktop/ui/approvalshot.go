@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -173,13 +174,6 @@ func zoomOn(iw, ih int, m shotMarks, bw, bh float32) (mg.Rect, float32) {
 	return mg.Rect{X: x, Y: y, W: rw, H: rh}, s
 }
 
-func clampF(v, lo, hi float32) float32 {
-	if hi < lo {
-		return lo
-	}
-	return max(lo, min(v, hi))
-}
-
 // figureHeight is the natural height of the figure for an iw × ih
 // screenshot at width w: tall DIPs for a portrait screen, beside its
 // zoom; a landscape screen across the width, at most wideMax high, with a
@@ -233,61 +227,42 @@ func shotLayout(r mg.Rect, iw, ih int, zoom bool) (whole, lens mg.Rect) {
 	return whole, lens
 }
 
-// shotBitmap returns the approval's screenshot as a bitmap, made once.
-func (a *app) shotBitmap(n gateway.NeedView) *mg.Bitmap {
-	if n.Screenshot == nil {
-		return nil
-	}
-	bm := a.shots[n.ID]
-	if bm == nil {
-		bm = mg.NewBitmap(n.Screenshot)
-		a.shots[n.ID] = bm
-	}
-	return bm
-}
-
 // approvalFigure draws the approval's screenshot, which n must have,
 // across its parent's width: the whole screen with the target marked, and
 // the part around it zoomed. The caller sets its height. With open it is a
 // button that shows the screenshot larger.
-func (a *app) approvalFigure(c *mg.Context, n gateway.NeedView, open func()) mg.Element {
-	p := pal(c)
-	bm := a.shotBitmap(n)
+func (a *app) approvalFigure(n gateway.NeedView, open func()) mg.Element {
+	bm := mg.NewBitmap(n.Screenshot)
 	iw, ih := bm.Size()
 	m := marksOf(n)
 	_, zoom := m.focus(iw, ih)
 	var fig mg.Element
-	hovered := false
 	if open != nil {
-		fig = mg.ButtonBase(c).Cursor(mg.CursorPointer).Tooltip(locales.ShotEnlarge())
-		hovered = fig.Hovered() || fig.FocusVisible()
-		if fig.Clicked() {
-			open()
-		}
+		fig = mg.ButtonBase().Style(s.Cursor(s.CursorPointer)).Tooltip(locales.ShotEnlarge()).OnClick(open)
 	} else {
-		fig = mg.Box(c)
+		fig = mg.Box()
 	}
-	fig.FillWidth().Label(locales.PanelShotLabel(n.DeviceName))
-	fig.Draw(func(pt *mg.Painter, r mg.Rect) {
+	return fig.Style(s.Width(s.Fill)).Label(locales.PanelShotLabel(n.DeviceName)).Draw(func(pt *mg.Painter, r mg.Rect) {
 		if iw == 0 || ih == 0 {
 			return
 		}
+		hovered := open != nil && pt.Hovered()
 		all := mg.Rect{W: float32(iw), H: float32(ih)}
 		if !zoom {
 			// The screen alone, on a tray across the figure, the mark in
 			// the tray's corner.
-			pt.Fill(r, trayColor(p), 12)
+			pt.Fill(r, shotTray, 12)
 			whole, _ := shotLayout(mg.Rect{X: r.X + 8, Y: r.Y + 8, W: r.W - 16, H: r.H - 16}, iw, ih, false)
-			drawScreen(pt, p, bm, whole, all, m, iw, ih, shotThumb)
+			drawScreen(pt, bm, whole, all, m, iw, ih, shotThumb)
 			if open != nil {
 				drawEnlarge(pt, r, mg.Rect{X: r.X, Y: r.Y}, hovered)
 			}
 			return
 		}
 		whole, lens := shotLayout(r, iw, ih, true)
-		drawScreen(pt, p, bm, whole, all, m, iw, ih, shotThumb)
+		drawScreen(pt, bm, whole, all, m, iw, ih, shotThumb)
 		src, _ := zoomOn(iw, ih, m, lens.W, lens.H)
-		drawScreen(pt, p, bm, lens, src, m, iw, ih, shotLens)
+		drawScreen(pt, bm, lens, src, m, iw, ih, shotLens)
 		if open != nil {
 			// In the corner away from the target, so as not to hide it.
 			f, _ := m.focus(iw, ih)
@@ -296,7 +271,6 @@ func (a *app) approvalFigure(c *mg.Context, n gateway.NeedView, open func()) mg.
 			drawEnlarge(pt, lens, at, hovered)
 		}
 	})
-	return fig
 }
 
 // shotMode is how large a screenshot draws: the whole screen beside the
@@ -309,17 +283,18 @@ const (
 	shotLarge
 )
 
-func trayColor(p *palette) mg.Color {
-	if p.dark {
-		return mg.RGBA(255, 255, 255, 0.05)
-	}
-	return mg.RGBA(60, 40, 10, 0.06)
-}
+var (
+	// shotTray is the tray a screenshot without a zoom sits on, and
+	// shotEdge the line round a screenshot.
+	shotTray = s.LightDark(s.RGBA(60, 40, 10, 0.06), s.RGBA(255, 255, 255, 0.05))
+	shotEdge = s.LightDark(s.RGBA(0, 0, 0, 0.14), s.RGBA(255, 255, 255, 0.16))
+	shotHalo = s.RGBA(255, 255, 255, 0.92)
+)
 
 // drawScreen draws the part src of the screenshot into dst, rounded, with
 // its marks: marks that show at a thumbnail's size, and in the zoom what
 // is around the target dimmed.
-func drawScreen(pt *mg.Painter, p *palette, bm *mg.Bitmap, dst, src mg.Rect, m shotMarks, iw, ih int, mode shotMode) {
+func drawScreen(pt *mg.Painter, bm *mg.Bitmap, dst, src mg.Rect, m shotMarks, iw, ih int, mode shotMode) {
 	if dst.W <= 0 || dst.H <= 0 {
 		return
 	}
@@ -327,31 +302,26 @@ func drawScreen(pt *mg.Painter, p *palette, bm *mg.Bitmap, dst, src mg.Rect, m s
 	if mode == shotThumb {
 		rad = min(10, dst.W*0.09)
 	}
-	pt.Shadow(dst, rad, 0, 1, 3, 0, mg.RGBA(0, 0, 0, 0.16))
+	pt.Shadow(dst, rad, 0, 1, 3, 0, s.RGBA(0, 0, 0, 0.16))
 	pt.Clip(dst, rad, func() {
-		pt.Fill(dst, hex("#000000"), rad)
-		pt.ImageRegion(bm, src, dst, mg.ImageOptions{})
-		drawMarks(pt, p, dst, src, m, iw, ih, mode)
+		pt.Fill(dst, s.Hex("#000000"), rad)
+		pt.ImageRegion(bm, src, dst)
+		drawMarks(pt, dst, src, m, iw, ih, mode)
 	})
-	edge := mg.RGBA(0, 0, 0, 0.14)
-	if p.dark {
-		edge = mg.RGBA(255, 255, 255, 0.16)
-	}
-	pt.Stroke(dst, edge, rad, 1)
+	pt.Border(dst, shotEdge, 1, rad)
 }
 
 // drawMarks marks m on a picture of the screenshot's part src drawn into
 // dst: the target outlined, a touch without one as a ring, a swipe as an
 // arrow from where the finger goes down, a drag as an arrow through its
 // stops, and a pinch as two arrows.
-func drawMarks(pt *mg.Painter, p *palette, dst, src mg.Rect, m shotMarks, iw, ih int, mode shotMode) {
+func drawMarks(pt *mg.Painter, dst, src mg.Rect, m shotMarks, iw, ih int, mode shotMode) {
 	thumb := mode == shotThumb
-	s := dst.W / src.W
+	sc := dst.W / src.W
 	at := func(x, y int) (float32, float32) {
-		return dst.X + (float32(x)-src.X)*s, dst.Y + (float32(y)-src.Y)*s
+		return dst.X + (float32(x)-src.X)*sc, dst.Y + (float32(y)-src.Y)*sc
 	}
-	halo := mg.RGBA(255, 255, 255, 0.92)
-	accent := p.ovl
+	accent := pal.ovl
 	width, pad, least := float32(2.5), float32(5), float32(0)
 	if thumb {
 		width, pad, least = 2, 2.5, 12
@@ -359,7 +329,7 @@ func drawMarks(pt *mg.Painter, p *palette, dst, src mg.Rect, m shotMarks, iw, ih
 	t, outline := m.outlined(iw, ih)
 	if outline {
 		x, y := at(t.X, t.Y)
-		box := mg.Rect{X: x - pad, Y: y - pad, W: float32(t.W)*s + 2*pad, H: float32(t.H)*s + 2*pad}
+		box := mg.Rect{X: x - pad, Y: y - pad, W: float32(t.W)*sc + 2*pad, H: float32(t.H)*sc + 2*pad}
 		if box.W < least {
 			box.X, box.W = box.X-(least-box.W)/2, least
 		}
@@ -374,8 +344,8 @@ func drawMarks(pt *mg.Painter, p *palette, dst, src mg.Rect, m shotMarks, iw, ih
 		// dimming alone: an outline would be two lines across.
 		through := (box.X < dst.X && box.X+box.W > dst.X+dst.W) || (box.Y < dst.Y && box.Y+box.H > dst.Y+dst.H)
 		if !through {
-			pt.Stroke(grow(box, 1.5), halo, rad+1.5, width+3)
-			pt.Stroke(box, accent, rad, width)
+			pt.Border(grow(box, 1.5), shotHalo, width+3, rad+1.5)
+			pt.Border(box, accent, width, rad)
 		}
 	}
 	switch {
@@ -385,11 +355,11 @@ func drawMarks(pt *mg.Painter, p *palette, dst, src mg.Rect, m shotMarks, iw, ih
 			x, y := at(q.X, q.Y)
 			route = append(route, mg.Point{X: x, Y: y})
 		}
-		drawArrow(pt, route, thumb, accent, halo)
+		drawArrow(pt, route, thumb, accent, shotHalo)
 		if m.pinch() {
 			x0, y0 := at(m.point2.X, m.point2.Y)
 			x1, y1 := at(m.to2.X, m.to2.Y)
-			drawArrow(pt, []mg.Point{{X: x0, Y: y0}, {X: x1, Y: y1}}, thumb, accent, halo)
+			drawArrow(pt, []mg.Point{{X: x0, Y: y0}, {X: x1, Y: y1}}, thumb, accent, shotHalo)
 		}
 	case m.touch() && !outline:
 		x, y := at(m.point.X, m.point.Y)
@@ -399,10 +369,10 @@ func drawMarks(pt *mg.Painter, p *palette, dst, src mg.Rect, m shotMarks, iw, ih
 		}
 		var o, in mg.Path
 		o.Circle(x, y, ring)
-		pt.StrokePath(&o, width+3, halo)
+		pt.StrokePath(&o, width+3, shotHalo)
 		pt.StrokePath(&o, width, accent)
 		in.Circle(x, y, dotR+1.5)
-		pt.FillPath(&in, halo)
+		pt.FillPath(&in, shotHalo)
 		var d mg.Path
 		d.Circle(x, y, dotR)
 		pt.FillPath(&d, accent)
@@ -430,12 +400,12 @@ func dimAround(pt *mg.Painter, r, hole mg.Rect, rad float32) {
 	path.LineTo(x1, y0+rad)
 	path.CubeTo(x1, y0+rad-k, x1-rad+k, y0, x1-rad, y0)
 	path.Close()
-	pt.FillPath(&path, mg.RGBA(0, 0, 0, 0.14))
+	pt.FillPath(&path, s.RGBA(0, 0, 0, 0.14))
 }
 
 // drawArrow draws a finger's way: a dot where it goes down, a line
 // through the points between, and a head where it lifts.
-func drawArrow(pt *mg.Painter, route []mg.Point, thumb bool, accent, halo mg.Color) {
+func drawArrow(pt *mg.Painter, route []mg.Point, thumb bool, accent, halo s.Color) {
 	var pts []mg.Point
 	for _, q := range route {
 		if n := len(pts); n == 0 || math.Hypot(float64(q.X-pts[n-1].X), float64(q.Y-pts[n-1].Y)) >= 1 {
@@ -494,21 +464,21 @@ func drawEnlarge(pt *mg.Painter, r, away mg.Rect, strong bool) {
 	if strong {
 		alpha = 0.78
 	}
-	pt.Fill(b, mg.RGBA(20, 20, 24, alpha), 7)
-	pt.Icon(icExpand, mg.Rect{X: b.X + 5, Y: b.Y + 5, W: 14, H: 14}, hex("#ffffff"))
+	pt.Fill(b, s.RGBA(20, 20, 24, alpha), 7)
+	pt.Icon(icExpand, mg.Rect{X: b.X + 5, Y: b.Y + 5, W: 14, H: 14}, pal.white)
 }
 
-// missingShot says why an approval about the screen has no screenshot:
-// the phone is locked, Automan takes none of a blocked app, or the phone
-// sent none. It is empty for approvals that are about no screen: copying
-// files, giving the agent a recording, reading an app's logs or network traffic, and the agent's own questions and
-// first connection.
+// missingShot says why an approval about the screen has no screenshot,
+// followed: the phone is locked, Automan takes none of a blocked app, or
+// the phone sent none. It is empty for approvals that are about no screen:
+// copying files, giving the agent a recording, reading an app's logs or
+// network traffic, and the agent's own questions and first connection.
 func (a *app) missingShot(n gateway.NeedView) (string, *mg.SVG) {
 	if n.Screenshot != nil || n.Kind != gateway.NeedApproval || newAgentNeed(n) || n.Rule == "Agent request" || n.Rule == "Files" ||
 		n.Rule == "Recordings" || n.Rule == "App logs" || n.Rule == "Network traffic" {
 		return "", nil
 	}
-	if d := a.device(n.DeviceID); d != nil && a.isLocked(*d) {
+	if d := a.deviceOf(n.DeviceID); d != nil && a.isLocked(*d) {
 		return locales.ShotMissingLocked(d.Info.Name), icLock
 	}
 	if n.App != "" && a.blockedApp(n.App) {
@@ -520,9 +490,10 @@ func (a *app) missingShot(n gateway.NeedView) (string, *mg.SVG) {
 	return "", nil
 }
 
-// blockedApp reports whether Settings › Safety lists the app, by its name.
+// blockedApp reports whether Settings › Safety lists the app, by its name,
+// followed.
 func (a *app) blockedApp(name string) bool {
-	for _, b := range a.settings.BlockedApps {
+	for _, b := range a.settings.Get().BlockedApps {
 		if strings.EqualFold(b.Name, name) {
 			return true
 		}
@@ -531,63 +502,50 @@ func (a *app) blockedApp(name string) bool {
 }
 
 // missingShotNote is the line that stands for a missing screenshot.
-func (a *app) missingShotNote(c *mg.Context, n gateway.NeedView) {
-	text, ic := a.missingShot(n)
-	if text == "" {
-		return
-	}
-	p := pal(c)
-	mg.Row(c).Margin(12, 0, 0, 0).Padding(9, 12).Radius(10).Background(trayColor(p)).Gap(8).AlignItems(mg.Center).Children(func() {
-		mg.Icon(c, ic).FontSize(iconBody).TextColor(p.ink3).Shrink(0)
-		mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)
+func (a *app) missingShotNote(n gateway.NeedView) {
+	text := func() string { t, _ := a.missingShot(n); return t }
+	mg.Show(func() bool { return text() != "" }, func() {
+		mg.Row().Style(missingNote).Children(func() {
+			mg.Icon(func() *mg.SVG { _, ic := a.missingShot(n); return ic }).Style(s.FontSize(iconBody), s.TextColor(pal.ink3), s.NoShrink(true))
+			mg.Text(text).Style(secondary, s.MaxLines(2))
+		})
 	})
 }
 
+var missingNote = s.Of(s.MarginTop(12), s.Padding(9, 12), s.Radius(10), s.Background(shotTray), s.Gap(8), s.Align(s.Center))
+
 // --- the screenshot, larger ---
 
-// shotViewer shows n's screenshot as large as w × h DIPs allow, or as
-// its parent allows for fill, under the approval's phone, app and title,
-// with a close button.
-func (a *app) shotViewer(c *mg.Context, n gateway.NeedView, w, h float32, fill bool, close func()) {
-	p := pal(c)
-	bm := a.shotBitmap(n)
-	if bm == nil {
-		return
-	}
+// shotViewer shows n's screenshot as large as its box, under the
+// approval's phone, app and title, with a close button. The box fills its
+// parent, or with size takes the size it gives.
+func (a *app) shotViewer(n gateway.NeedView, size func() mg.Rect, close func()) {
+	bm := mg.NewBitmap(n.Screenshot)
 	iw, ih := bm.Size()
 	m := marksOf(n)
-	col := mg.Column(c).Gap(10).Label(locales.ShotLabel(n.DeviceName))
-	if fill {
-		col.Fill()
+	col := mg.Column().Style(s.Gap(10)).Label(locales.ShotLabel(n.DeviceName))
+	if size == nil {
+		col.Style(s.Width(s.Fill), s.Height(s.Fill))
 	}
 	col.Children(func() {
-		mg.Row(c).Gap(12).AlignItems(mg.Start).Children(func() {
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				a.needEyebrow(c, n, false, false)
-				mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(4, 0, 0, 0)
+		mg.Row().Style(s.Gap(12), s.Align(s.Start)).Children(func() {
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				a.needEyebrow(n, still, false)
+				mg.Text(needTitle(n)).Style(headline, s.LineHeight(1.3), s.MaxLines(2), s.MarginTop(4))
 			})
-			b := mg.ButtonBase(c).Size(28, 28).Radius(8).Center().Label(locales.ShotClose()).Shrink(0)
-			ink := p.ink2
-			if b.Hovered() {
-				b.Background(p.bg3)
-				ink = p.ink
-			}
-			b.TextColor(ink).Children(func() { mg.Icon(c, icX).FontSize(iconBody) })
-			if b.Clicked() {
-				close()
-			}
+			iconButton(icX, locales.ShotClose(), "", false).Style(s.NoShrink(true)).OnClick(close)
 		})
-		box := mg.Box(c).Label(locales.PanelShotLabel(n.DeviceName))
-		if fill {
-			box.Grow(1).MinHeight(0).FillWidth()
+		box := mg.Box().Label(locales.PanelShotLabel(n.DeviceName))
+		if size == nil {
+			box.Style(s.Grow(1), s.MinHeight(0), s.Width(s.Fill))
 		} else {
-			img := viewerImage(w, h, iw, ih)
-			box.Size(img.W, img.H).AlignSelf(mg.Center)
+			box.Style(s.AlignSelf(s.Center),
+				s.Width(func() s.Length { return s.Px(size().W) }), s.Height(func() s.Length { return s.Px(size().H) }))
 		}
 		box.Draw(func(pt *mg.Painter, r mg.Rect) {
 			img := viewerImage(r.W, r.H, iw, ih)
 			img.X, img.Y = r.X+(r.W-img.W)/2, r.Y+(r.H-img.H)/2
-			drawScreen(pt, p, bm, img, mg.Rect{W: float32(iw), H: float32(ih)}, m, iw, ih, shotLarge)
+			drawScreen(pt, bm, img, mg.Rect{W: float32(iw), H: float32(ih)}, m, iw, ih, shotLarge)
 		})
 	})
 }
@@ -606,20 +564,6 @@ func viewerImage(w, h float32, iw, ih int) mg.Rect {
 // padding, the eyebrow and a title of a line, the gap.
 const viewerChrome = 16 + 42 + 10 + 16
 
-// viewingNeed returns the need whose screenshot shows larger beside the
-// floating panel.
-func (a *app) viewingNeed() (gateway.NeedView, bool) {
-	if a.viewing == "" {
-		return gateway.NeedView{}, false
-	}
-	for _, n := range a.needs {
-		if n.ID == a.viewing && n.Screenshot != nil {
-			return n, true
-		}
-	}
-	return gateway.NeedView{}, false
-}
-
 // openShot shows n's screenshot larger, in a window beside the floating
 // panel, which takes the keyboard without making Automan the active app:
 // Esc closes it.
@@ -627,39 +571,41 @@ func (a *app) openShot(n gateway.NeedView) {
 	if n.Screenshot == nil {
 		return
 	}
-	a.viewing = n.ID
+	f := a.float
+	f.viewing.Set(n.ID)
 	if a.panel == nil {
 		return // tests have no windows
 	}
 	w, h := a.viewerSize(n)
-	if a.viewer == nil {
-		a.viewer = mygo.NewWindow(mygo.WindowOptions{
+	if f.viewer == nil {
+		f.viewer = mygo.NewWindow(mygo.WindowOptions{
 			Title: locales.ShotLabel(n.DeviceName), Width: w, Height: h,
 			Panel: true, Frameless: true, Transparent: true, CornerRadius: 14,
 			DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 			SkipTaskbar: true, AlwaysOnTop: true,
 			Content: mg.View(a.viewerView),
 		})
-		v := a.viewer
+		v := f.viewer
 		v.OnClosed(func() {
-			if a.viewer == v {
-				a.viewer, a.viewing = nil, ""
+			if f.viewer == v {
+				f.viewer = nil
+				f.viewing.Set("")
 			}
 		})
 	} else {
-		a.viewer.SetTitle(locales.ShotLabel(n.DeviceName))
-		a.viewer.SetSize(w, h)
+		f.viewer.SetTitle(locales.ShotLabel(n.DeviceName))
+		f.viewer.SetSize(w, h)
 	}
 	a.placeViewer(w)
-	a.viewer.Show()
-	a.viewer.Invalidate()
+	f.viewer.Show()
 }
 
 // closeShot closes the large view.
 func (a *app) closeShot() {
-	a.viewing = ""
-	if v := a.viewer; v != nil {
-		a.viewer = nil
+	f := a.float
+	f.viewing.Set("")
+	if v := f.viewer; v != nil {
+		f.viewer = nil
 		v.Close()
 	}
 }
@@ -678,9 +624,6 @@ func (a *app) viewerSize(n gateway.NeedView) (int, int) {
 
 // panelDisplay is the work area of the display the floating panel is on.
 func (a *app) panelDisplay() mygo.Rectangle {
-	if a.panel == nil {
-		return mygo.Rectangle{}
-	}
 	x, y := a.panel.Position()
 	return mygo.Screen.DisplayNearestPoint(mygo.Point{X: x + panelW/2, Y: y + 20}).WorkArea
 }
@@ -694,48 +637,47 @@ func (a *app) placeViewer(w int) {
 	if vx < wa.X+8 {
 		vx = wa.X + 8
 	}
-	a.viewer.SetPosition(vx, y)
+	a.float.viewer.SetPosition(vx, y)
 }
 
-// viewerView is the large view's window.
-func (a *app) viewerView(c *mg.Context) {
-	p := applyTheme(c)
-	c.Root().Background(mg.Transparent)
-	n, ok := a.viewingNeed()
-	box := mg.Column(c).Fill().Radius(14).Background(p.panel).Border(1, p.line2).Padding(16).Clip()
-	if !ok {
-		a.post(a.closeShot)
-		return
-	}
-	if c.Shortcut(0, mg.KeyEscape) {
-		a.post(a.closeShot)
-	}
-	box.Children(func() {
-		a.shotViewer(c, n, 0, 0, true, func() { a.post(a.closeShot) })
-	})
-}
-
-// shotDialog shows a screenshot larger over the main window, from a Needs
-// you card.
-func (a *app) shotDialog(c *mg.Context) {
-	if a.shotOpen == "" {
-		return
-	}
-	var n gateway.NeedView
-	found := false
-	for _, x := range a.needs {
-		if x.ID == a.shotOpen && x.Screenshot != nil {
-			n, found = x, true
-		}
-	}
-	open := found
-	w, h := c.Size()
-	sheet(c.Key("shot-"+a.shotOpen), &open, func() {
-		mg.Column(c).Children(func() {
-			a.shotViewer(c, n, w*0.7, h*0.86-viewerChrome, false, func() { a.shotOpen = "" })
+// viewerView is the large view's window: the screenshot of the approval
+// the floating panel shows.
+func (a *app) viewerView() {
+	useTheme()
+	mg.Current().Root().Style(s.Background(s.Transparent))
+	mg.Shortcut(0, mg.KeyEscape, a.closeShot)
+	mg.Column().Style(viewerBox).Children(func() {
+		mg.DynamicOn(a.float.viewing.Get, func(id string) {
+			if n, ok := a.needOf(id); ok && n.Screenshot != nil {
+				a.shotViewer(n, nil, a.closeShot)
+			}
 		})
 	})
-	if !open {
-		a.shotOpen = ""
+}
+
+var viewerBox = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Radius(14), s.Background(pal.panel), s.BorderWidth(1), s.BorderColor(pal.line2),
+	s.Padding(16), s.Overflow(s.Clip))
+
+// needOf is the request of that id the gateway shows now, not followed.
+func (a *app) needOf(id string) (gateway.NeedView, bool) {
+	for _, n := range a.needs.Peek() {
+		if n.ID == id {
+			return n, true
+		}
 	}
+	return gateway.NeedView{}, false
+}
+
+// shotDialog shows a card's screenshot larger over the main window while
+// open says so.
+func (a *app) shotDialog(n gateway.NeedView, open *mg.Signal[bool]) {
+	size := mg.Current().Size()
+	img := func() mg.Rect {
+		z := size.Get()
+		b := n.Screenshot.Bounds()
+		return viewerImage(z.Width*0.7, z.Height*0.86-viewerChrome, b.Dx(), b.Dy())
+	}
+	sheet(open, func() {
+		a.shotViewer(n, img, func() { open.Set(false) })
+	})
 }

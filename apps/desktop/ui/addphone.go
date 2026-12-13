@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"strings"
-	"time"
+	"reflect"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -11,152 +11,329 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// addState is the Add phone wizard's. Over USB it finds the new phone by
-// watching Devices for one it did not know when the step began; over
-// Wi-Fi the gateway's pairing says which phone paired.
-type addState struct {
-	step     string // "choose", "android", "qr", "address", "tailnet", "iphone", "virtual"
-	known    map[string]bool
-	old      bool   // the older-iPhone path
-	oldPick  string // "helper" or "mirror"
-	tryAgain bool
-	pair     pairState // pairing an Android phone over Wi-Fi
+// Add phone: a card of steps over the wings' gray, from the choice of kind
+// to the phone working. Over USB a step finds the new phone by watching
+// the phones for one it did not know as the step began; over Wi-Fi the
+// gateway's pairing says which phone paired. The steps are the page's
+// own: they start afresh each time the page shows, and when Add phone is
+// chosen again (addPhone).
 
-	// The iPhone steps (addiphone.go): when they began, and what the
-	// computer lacks for iPhones, asked every 2 s.
-	since    time.Time
-	focus    string // the iPhone the Phone screen sent the person here for
-	host     driver.HostCheck
-	hostAt   time.Time
-	hostBusy bool
-	dl       diskDownload // the developer disk image from the mirror
+// linkState is what adding and connecting phones keeps that more than one
+// screen reads: the Phone screen and Settings read the checkups, the
+// helper's installs, the virtual phones, the restarts of the adb server
+// and the device service, the phones found on Wi-Fi, the Wi-Fi switch and
+// Use away from home as Add phone does.
+type linkState struct {
+	// addFrom is where Add phone starts; a new one makes its steps anew.
+	addFrom *mg.Signal[addStart]
+	// pairing is on while a QR pairing waits for a phone: an automatic
+	// update waits for it (update.go).
+	pairing bool
+
+	checkups     *mg.Signal[checkups] // checkup.go
+	checkupShown *mg.Signal[string]   // the phone whose checkup shows in place of its mirror
+	// companionWords adds to a checkup's item about the companion app what
+	// the companion's part of the client knows of the phone's app, and
+	// companionButtons makes the item's buttons (companion.go); nil leaves
+	// the item as the checkup says it, without buttons.
+	companionWords   func(d gateway.DeviceView, ck driver.Check, b brand, w *checkWords)
+	companionButtons func(d gateway.DeviceView, ck driver.Check)
+
+	helpers *mg.Signal[map[string]helperRun] // helper.go
+	// canHelper is whether Automan can install the helper from the
+	// window, as last asked (followCanInstallHelper).
+	canHelper *mg.Signal[bool]
+	liteOpen  *mg.Signal[bool]
+	liteName  string
+
+	virt     *mg.Signal[virtList] // addvirtual.go
+	virtActs *mg.Signal[map[string]virtAct]
+	virtKick *mg.Signal[int] // lists the virtual phones again at once
+
+	// The adb server's restart, and how many it has had (adbserver.go).
+	serverRestarting *mg.Signal[bool]
+	serverRestarts   *mg.Signal[int]
+
+	foundBusy         *mg.Set[string] // wifi.go
+	serviceRestarting *mg.Signal[bool]
+	quiet             *mg.Signal[quietState]
+
+	wifi    *mg.Signal[map[string]phoneWiFi] // wifiswitch.go
+	wifiAsk *asked
+
+	tailnet     *mg.Signal[tailnetRead] // tailnet.go
+	tailnetKick *mg.Signal[int]
+	away        *mg.Signal[map[string]awayRun]
+	awayKick    *mg.Signal[int] // reads Use away from home again at once
+	awayAsk     *asked
+	handAsk     *asked
+
+	// awake keeps the computer from idle sleep while a phone is away;
+	// tests replace it.
+	awake   func(on bool)
+	awakeOn bool
 }
 
-func (s *addState) reset(a *app) {
-	a.stopPairing()
-	seq := s.pair.seq // stays counting, so a stale pairing's answer is dropped
-	*s = addState{step: "choose"}
-	s.pair.seq = seq
-	s.snapshot(a)
-}
+func newLinkState(api gateway.API) *linkState {
+	return &linkState{
+		addFrom:      mg.NewSignal(addStart{}),
+		checkups:     mg.NewSignalFunc(checkups{}, nil),
+		checkupShown: mg.NewSignal(""),
+		helpers:      mg.NewSignalFunc(map[string]helperRun{}, nil),
+		canHelper:    mg.NewSignal(readCanHelper(api)),
+		liteOpen:     mg.NewSignal(false),
+		virt:         mg.NewSignalFunc(virtList{}, nil),
+		virtActs:     mg.NewSignalFunc(map[string]virtAct{}, nil),
+		virtKick:     mg.NewSignal(0),
 
-func (s *addState) snapshot(a *app) {
-	s.known = map[string]bool{}
-	for _, d := range a.devices {
-		s.known[d.Info.ID] = true
+		serverRestarting: mg.NewSignal(false),
+		serverRestarts:   mg.NewSignal(0),
+
+		foundBusy:         mg.NewSet[string](),
+		serviceRestarting: mg.NewSignal(false),
+		quiet:             mg.NewSignal(readQuiet(api)),
+
+		wifi:    mg.NewSignalFunc(map[string]phoneWiFi{}, nil),
+		wifiAsk: newAsked(),
+
+		tailnet:     mg.NewSignalFunc(tailnetRead{}, nil),
+		tailnetKick: mg.NewSignal(0),
+		away:        mg.NewSignalFunc(map[string]awayRun{}, nil),
+		awayKick:    mg.NewSignal(0),
+		awayAsk:     newAsked(),
+		handAsk:     newAsked(),
+
+		awake: keepAwakeAway,
 	}
 }
 
-// fresh returns the newest device of the platform that was not there
-// when the step began.
-func (s *addState) fresh(a *app, pf driver.Platform) *gateway.DeviceView {
+// asked is a dialog about one phone: whether it shows, and the phone.
+type asked struct {
+	open     *mg.Signal[bool]
+	id, name string
+}
+
+func newAsked() *asked { return &asked{open: mg.NewSignal(false)} }
+
+func (q *asked) ask(id, name string) {
+	q.id, q.name = id, name
+	q.open.Set(true)
+}
+
+// linkView is what adding and connecting phones adds to the main window:
+// its dialogs, and the computer kept awake while a phone is away.
+func (a *app) linkView() {
+	mg.Watch(func() bool { return a.settings.Get().KeepAwakeAway && anyAway(a.devices.Get()) }, func(on, _ bool) {
+		a.setAwayAwake(on)
+	})
+	a.liteDialog()
+	a.phoneWiFiDialog()
+	a.awayDialog()
+	a.awayByHandDialog()
+}
+
+// phoneOf follows the phone of that id as the gateway shows it: what it
+// is and its status, not what changes with each step of a task. A phone
+// the gateway does not list is the zero DeviceView.
+func (a *app) phoneOf(id string) *mg.Memo[gateway.DeviceView] {
+	return mg.NewMemoFunc(func() gateway.DeviceView {
+		for _, d := range a.devices.Get() {
+			if d.Info.ID == id {
+				return d
+			}
+		}
+		return gateway.DeviceView{}
+	}, samePhone)
+}
+
+// samePhone reports whether two views of a phone show it alike: what it
+// is and its status, not what changes with each step of a task.
+func samePhone(x, y gateway.DeviceView) bool {
+	return x.Status == y.Status && x.Paused == y.Paused && reflect.DeepEqual(x.Info, y.Info)
+}
+
+// addStep is a step of Add phone.
+type addStep int
+
+const (
+	addChoose addStep = iota
+	addAndroid
+	addQR      // pairing.go
+	addAddress // Connect by IP address (pairing.go)
+	addTailnet // tailnet.go
+	addIPhone  // addiphone.go
+	addVirtual // addvirtual.go
+)
+
+// addStart is where Add phone starts: its step, and the iPhone the Phone
+// screen sent the person there for. n tells one start from the next.
+type addStart struct {
+	step  addStep
+	focus string
+	n     int
+}
+
+// addPhone shows Add phone, afresh, at step, following the iPhone focus.
+func (a *app) addPhone(step addStep, focus string) {
+	a.link.addFrom.Set(addStart{step: step, focus: focus, n: a.link.addFrom.Peek().n + 1})
+	a.page.Set(pageAddPhone)
+}
+
+// addView is Add phone's steps while they show.
+type addView struct {
+	a     *app
+	step  *mg.Signal[addStep]
+	focus string
+	// known are the phones there were as the step began.
+	known map[string]bool
+	// brand is the maker whose Android steps show, which the Wi-Fi
+	// pairing's path shows too; auto is the phone whose checkup picked it,
+	// and what it picked.
+	brand *mg.Signal[string]
+	auto  *mg.Signal[autoPick]
+}
+
+// autoPick is the maker a phone's checkup picked for the Android steps.
+type autoPick struct{ id, brand string }
+
+func (a *app) newAddView(from addStart) *addView {
+	step := from.step
+	if step == addVirtual && a.launcher() == nil {
+		step = addChoose
+	}
+	v := &addView{a: a, step: mg.NewSignal(step), focus: from.focus, brand: mg.NewSignal("other"), auto: mg.NewSignal(autoPick{})}
+	v.snapshot()
+	return v
+}
+
+// goTo shows a step, which follows the phones that arrive from now on.
+func (v *addView) goTo(step addStep) {
+	v.snapshot()
+	v.step.Set(step)
+}
+
+func (v *addView) snapshot() {
+	v.known = map[string]bool{}
+	for _, d := range v.a.devices.Peek() {
+		v.known[d.Info.ID] = true
+	}
+}
+
+// fresh returns the newest phone of the platform that was not there as
+// the step began; followed where it is read in a binding.
+func (v *addView) fresh(pf driver.Platform) *gateway.DeviceView {
 	var out *gateway.DeviceView
-	for i := range a.devices {
-		d := &a.devices[i]
-		if !s.known[d.Info.ID] && d.Info.Platform == pf {
+	devs := v.a.devices.Get()
+	for i := range devs {
+		if d := &devs[i]; !v.known[d.Info.ID] && d.Info.Platform == pf {
 			out = d
 		}
 	}
 	return out
 }
 
-func (a *app) addPhonePage(c *mg.Context) {
-	p := pal(c)
-	s := &a.add
-	if s.step == "" {
-		s.reset(a)
-	}
-	// As in the prototype, the wizard has no header: a strip at the top
-	// drags the window.
-	mg.Row(c).Height(32).Shrink(0).Background(p.bg2).DragWindow()
-	// Steps taller than the window scroll inside the card.
-	_, h := c.Size()
-	mg.Column(c).Grow(1).Center().Padding(0, sp6, sp8, sp6).Background(p.bg2).Children(func() {
-		card := mg.Scroll(c).FillWidth().MaxWidth(480).MaxHeight(max(h-64, 240)).Padding(sp8).Radius(rSheet).Background(p.panel).Border(1, p.line).Gap(sp5).Label(locales.AddPhoneLabel())
-		shadow(c, card).Children(func() {
-			// Back and Cancel, on a row of their own where there is one
-			// of them: the first step of a first phone has neither, and
-			// an empty row would leave a gap over its title.
-			if s.step != "choose" || len(a.devices) > 0 {
-				mg.Row(c).MinHeight(22).AlignItems(mg.Center).Margin(0, 0, -6, 0).Children(func() {
-					if s.step != "choose" && linkButton(c, locales.AddPhoneBack()).Clicked() {
-						switch s.step {
-						case "qr", "address", "tailnet":
-							s.step = "android"
-						default:
-							s.step, s.old, s.oldPick, s.since = "choose", false, "", time.Time{}
-						}
-						s.snapshot(a)
-					}
-					mg.Spacer(c)
-					if len(a.devices) > 0 && quietButton(c, locales.AddPhoneCancel()).Clicked() {
-						a.page = pagePhones
-					}
-				})
-			}
-			// Each step fades in where the last one was.
-			mg.Column(c.Key(s.step)).Gap(sp5).Transition(swapIn()).Children(func() {
-				switch s.step {
-				case "android":
-					a.addAndroid(c)
-				case "qr":
-					a.addQR(c)
-				case "address":
-					a.addAddress(c)
-				case "tailnet":
-					a.addTailnet(c)
-				case "iphone":
-					a.addIPhone(c)
-				case "virtual":
-					a.addVirtual(c)
-				default:
-					a.addChoose(c)
-				}
-			})
+// done shows the phone added, which ends Add phone.
+func (v *addView) done(id string) { v.a.selectPhone(id) }
+
+// addPhonePage is Add phone. As in the prototype it has no header: a
+// strip at the top drags the window, and steps taller than the window
+// scroll inside the card.
+func (a *app) addPhonePage() {
+	size := mg.Current().Size()
+	mg.Row().Style(s.Height(32), s.NoShrink(true), s.Background(pal.bg2)).DragWindow()
+	mg.Column().Style(addPage).Children(func() {
+		mg.ScrollView().Style(addCard, s.MaxHeight(func() s.Length { return s.Px(max(size.Get().Height-64, 240)) })).
+			Label(locales.AddPhoneLabel()).Children(func() {
+			mg.DynamicOn(a.link.addFrom.Get, func(from addStart) { a.newAddView(from).view() })
 		})
 	})
 }
 
-func heading(c *mg.Context, title, desc string) {
-	p := pal(c)
-	mg.Column(c).Children(func() {
-		mg.Text(c, title).FontSize(fsTitle2).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Text(c, desc).FontSize(fsBody).LineHeight(1.5).TextColor(p.ink2).Margin(6, 0, 0, 0)
+var (
+	addPage = s.Of(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(0, sp6, sp8, sp6), s.Background(pal.bg2))
+	addCard = s.Of(s.Width(s.Fill), s.MaxWidth(480), s.Padding(sp8), s.Radius(rSheet), s.Background(pal.panel),
+		s.BorderWidth(1), s.BorderColor(pal.line), s.Gap(sp5), floating)
+)
+
+func (v *addView) view() {
+	a := v.a
+	phones := func() bool { return len(a.devices.Get()) > 0 }
+	// Back and Cancel, on a row of their own where there is one of them:
+	// the first step of a first phone has neither, and an empty row would
+	// leave a gap over its title.
+	mg.Show(func() bool { return v.step.Get() != addChoose || phones() }, func() {
+		mg.Row().Style(s.MinHeight(22), s.Align(s.Center), s.MarginBottom(-6)).Children(func() {
+			mg.Show(func() bool { return v.step.Get() != addChoose }, func() {
+				linkButton(locales.AddPhoneBack()).OnClick(v.back)
+			})
+			mg.Spacer()
+			mg.Show(phones, func() {
+				quietButton(locales.AddPhoneCancel()).OnClick(func() { a.page.Set(pagePhones) })
+			})
+		})
+	})
+	// Each step fades in where the last one was.
+	mg.DynamicOn(v.step.Get, func(step addStep) {
+		mg.Column().Style(s.Gap(sp5), swapIn).Children(func() {
+			switch step {
+			case addAndroid:
+				v.android()
+			case addQR:
+				v.qr()
+			case addAddress:
+				v.address()
+			case addTailnet:
+				v.tailnet()
+			case addIPhone:
+				v.iphone()
+			case addVirtual:
+				v.virtual()
+			default:
+				v.choose()
+			}
+		})
+	})
+}
+
+// back goes to the step before: the Android steps from their ways over
+// the network, the choice of kind from the others.
+func (v *addView) back() {
+	switch v.step.Peek() {
+	case addQR, addAddress, addTailnet:
+		v.goTo(addAndroid)
+	default:
+		v.goTo(addChoose)
+	}
+}
+
+// heading is a step's title and what it is about.
+func heading(title, desc string) {
+	mg.Column().Children(func() {
+		mg.Text(title).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold)).Role(mg.RoleHeading)
+		mg.Text(desc).Style(s.FontSize(fsBody), s.LineHeight(1.5), s.TextColor(pal.ink2), s.MarginTop(6))
 	})
 }
 
 // statusBox is the prototype's role=status line.
-func statusBox(c *mg.Context, fn func()) {
-	p := pal(c)
-	mg.Row(c).Gap(10).Padding(sp3, 14).Radius(rControl).Background(p.bg2).AlignItems(mg.Center).Role(mg.RoleStatus).Children(fn)
+func statusBox(fn func()) mg.Element {
+	return mg.Row().Style(statusStyle).Role(mg.RoleStatus).Children(fn)
 }
 
-func (a *app) addChoose(c *mg.Context) {
-	p := pal(c)
-	s := &a.add
-	heading(c, locales.AddPhoneChooseTitle(), locales.AddPhoneChooseDetail())
-	mg.Grid(c).Columns(2).Gap(sp3).Children(func() {
-		choice := func(ic *mg.SVG, title, desc, step string) {
-			b := mg.ButtonBase(c.Key(step)).Padding(sp4).Radius(rCard).Gap(sp1).AlignItems(mg.Start).Justify(mg.Start).Column().Label(title)
-			border := p.line2
-			if b.Hovered() {
-				border = p.accent
-				b.Shadow(0, 0, 0, 1, p.accent)
-			}
-			if b.Clicked() {
-				s.step = step
-				s.snapshot(a)
-			}
-			b.Border(1, border).Background(p.panel).Children(func() {
-				tileIcon(c, ic).Margin(0, 0, sp2, 0)
-				mg.Text(c, title).FontSize(fsHeadline).FontWeight(fwSemibold)
-				mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-			})
-		}
-		choice(icAndroid, "Android", locales.AddPhoneChooseAndroid(), "android")
-		choice(icIphone, "iPhone / iPad", locales.AddPhoneChooseIPhone(), "iphone")
+var statusStyle = s.Of(s.Gap(10), s.Padding(sp3, 14), s.Radius(rControl), s.Background(pal.bg2), s.Align(s.Center))
+
+// statusText is the words of a statusBox, which give way to what is beside
+// them.
+func statusText[V mg.StringValue](text V) mg.Element {
+	return mg.Text(text).Style(s.Grow(1), s.MinWidth(0))
+}
+
+func (v *addView) choose() {
+	heading(locales.AddPhoneChooseTitle(), locales.AddPhoneChooseDetail())
+	mg.Box().Style(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(sp3)).Children(func() {
+		v.choice(icAndroid, "Android", locales.AddPhoneChooseAndroid(), addAndroid)
+		v.choice(icIphone, "iPhone / iPad", locales.AddPhoneChooseIPhone(), addIPhone)
 	})
-	if a.launcher() == nil {
+	if v.a.launcher() == nil {
 		return
 	}
 	// Virtual phones: a row under the two, as fewer people want one.
@@ -164,302 +341,59 @@ func (a *app) addChoose(c *mg.Context) {
 	if guideOS == "darwin" {
 		desc = locales.AddPhoneChooseVirtualMac()
 	}
-	b := mg.ButtonBase(c.Key("virtual")).Padding(sp3, sp4).Radius(rCard).Gap(sp3).AlignItems(mg.Center).Label(title)
-	border := p.line2
-	if b.Hovered() {
-		border = p.accent
-		b.Shadow(0, 0, 0, 1, p.accent)
-	}
-	if b.Clicked() {
-		s.step = "virtual"
-		s.snapshot(a)
-	}
-	b.Border(1, border).Background(p.panel).Children(func() {
-		tileIcon(c, icMonitor)
-		mg.Column(c).Gap(2).Grow(1).MinWidth(0).AlignItems(mg.Start).Children(func() {
-			mg.Text(c, title).FontSize(fsHeadline).FontWeight(fwSemibold)
-			mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+	mg.ButtonBase().Label(title).Style(choiceRow).OnClick(func() { v.goTo(addVirtual) }).Children(func() {
+		tileIcon(icMonitor)
+		mg.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0), s.Align(s.Start)).Children(func() {
+			mg.Text(title).Style(headline)
+			mg.Text(desc).Style(choiceDesc)
 		})
 	})
 }
+
+// choice is a kind of phone to add, as a tile.
+func (v *addView) choice(ic *mg.SVG, title, desc string, step addStep) {
+	mg.ButtonBase().Label(title).Style(choiceTile).OnClick(func() { v.goTo(step) }).Children(func() {
+		tileIcon(ic).Style(s.MarginBottom(sp2))
+		mg.Text(title).Style(headline)
+		mg.Text(desc).Style(choiceDesc)
+	})
+}
+
+var (
+	choiceLook = s.Of(s.Radius(rCard), s.BorderWidth(1), s.BorderColor(pal.line2), s.Background(pal.panel), fade,
+		s.Hover(s.BorderColor(pal.accent), s.Shadow(s.BoxShadow{Spread: 1, Color: pal.accent})))
+	choiceTile = s.Of(choiceLook, s.Direction(s.Vertical), s.Padding(sp4), s.Gap(sp1), s.Align(s.Start), s.Justify(s.Start))
+	choiceRow  = s.Of(choiceLook, s.Padding(sp3, sp4), s.Gap(sp3), s.Align(s.Center), s.Justify(s.Start))
+	choiceDesc = s.Of(s.FontSize(fsSmall), s.LineHeight(1.4), s.TextColor(pal.ink2))
+)
 
 // tileIcon is the icon of a choice of Add phone, on a square of its own
 // so that the choices' titles line up whatever the icon's shape.
-func tileIcon(c *mg.Context, ic *mg.SVG) mg.Element {
-	p := pal(c)
-	b := mg.Box(c).Size(36, 36).Radius(rControl).Background(p.bg3).Center().Shrink(0)
-	b.Children(func() { mg.Icon(c, ic).FontSize(iconLarge).TextColor(p.ink2) })
-	return b
-}
-
-func (a *app) addQR(c *mg.Context) {
-	p := pal(c)
-	s := &a.add
-	st := &s.pair
-	_, canPair := a.api.(pairer)
-	switch {
-	case !canPair:
-		heading(c, locales.PairingTitle(), locales.PairingUnsupported())
-	case st.form && st.connect:
-		heading(c, locales.PairingConnectTitle(), locales.PairingConnectDetail())
-		a.pairConnectForm(c, "192.168.1.20:41234")
-	case st.form:
-		heading(c, locales.PairingCodeTitle(), locales.PairingCodeDetail())
-		a.wirelessPath(c)
-		a.pairCodeForm(c)
-	default:
-		if st.state == "" {
-			a.startPairing()
-		}
-		heading(c, locales.PairingTitle(), locales.PairingQRDetail())
-		a.wirelessPath(c)
-		mg.Box(c).AlignSelf(mg.Center).Padding(6).Radius(16).Background(hex("#ffffff")).Border(1, p.line).Children(func() {
-			if st.code != nil {
-				qrView(c, st.code, 208)
-				return
-			}
-			mg.Column(c).Size(208, 208).Center().Gap(8).Padding(16).Children(func() {
-				if st.state == "failed" {
-					mg.Icon(c, icAlert).FontSize(iconHero).TextColor(hex("#975800"))
-					mg.Text(c, locales.PairingNoCode()).FontSize(fsSmall).TextColor(hex("#5b5b64"))
-				} else {
-					spinner(c)
-				}
-			})
-		})
-	}
-	if canPair && !st.form && st.state == "failed" {
-		// Why it failed, with what to do next under it: the code where it
-		// may help, Restart adb server… where the server could not reach
-		// the network (adbserver.go), and a new QR code.
-		mg.Column(c).Gap(10).Padding(sp3, 14).Radius(rControl).Background(p.bg2).Role(mg.RoleStatus).Children(func() {
-			mg.Row(c).Gap(10).AlignItems(mg.Start).Children(func() {
-				mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot).Shrink(0)
-				mg.Text(c, st.err).Grow(1).MinWidth(0)
-			})
-			mg.Row(c).Gap(10).Justify(mg.End).Wrap().Children(func() {
-				if st.noNet {
-					a.serverRestartAt(c, "pair")
-				}
-				if st.errCode && button(c, locales.PairingUseCode(), btnOpt{small: true}).Clicked() {
-					a.stopPairing()
-					st.form, st.formErr = true, ""
-					return
-				}
-				if button(c, locales.AddPhoneTryAgain(), btnOpt{small: true}).Clicked() {
-					a.startPairing()
-				}
-			})
-		})
-	} else if canPair && !st.form {
-		statusBox(c, func() {
-			switch st.state {
-			case "waiting":
-				spinner(c)
-				c.After(time.Second) // the progress has no events
-				msg := locales.PairingWaiting()
-				switch pr := st.prog(); {
-				case pr.Paired:
-					msg = locales.PairingConnecting()
-				case pr.Found:
-					msg = locales.PairingFound()
-				}
-				mg.Text(c, msg).Grow(1).MinWidth(0)
-			default:
-				spinner(c)
-				mg.Text(c, locales.PairingGettingCode())
-			}
-		})
-	}
-	stuck := canPair && !st.form && a.pairStuck(c)
-	if d := s.fresh(a, driver.Android); d != nil && d.Info.State == driver.StateOnline {
-		statusBox(c, func() {
-			dot(c, p.green, false)
-			mg.Text(c, locales.AddPhoneFound(d.Info.Name)).FontWeight(fwSemibold)
-		})
-		mg.Row(c).Children(func() {
-			if button(c, locales.AddPhoneDone(), btnOpt{kind: btnPrimary}).Clicked() {
-				a.selectPhone(d.Info.ID)
-				s.step = ""
-			}
-		})
-		return
-	}
-	mg.Row(c).Gap(16).Wrap().Children(func() {
-		// A stuck pairing offers the pairing code in its note, a failed one
-		// next to Try again.
-		if canPair && (st.form || !stuck && !(st.state == "failed" && st.errCode)) {
-			other := locales.PairingUseCode()
-			if st.form {
-				other = locales.PairingUseQR()
-			}
-			if linkButton(c, other).Clicked() {
-				st.form, st.formErr, st.connect = !st.form, "", false
-				if st.form {
-					a.stopPairing()
-				}
-			}
-		}
-		if linkButton(c, locales.PairingUseUSB()).Clicked() {
-			s.step = "android"
-			s.snapshot(a)
-		}
+func tileIcon(ic *mg.SVG) mg.Element {
+	return mg.Box().Style(tileIconBox).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconLarge), s.TextColor(pal.ink2))
 	})
 }
 
-// pairCodeForm is Pair device with pairing code: the address and port,
-// and the six-digit code.
-func (a *app) pairCodeForm(c *mg.Context) {
-	p := pal(c)
-	st := &a.add.pair
-	mg.Column(c).Gap(12).Children(func() {
-		field := func(label string) {
-			mg.Text(c, label).FontSize(fsSmall).FontWeight(fwSemibold)
+var tileIconBox = s.Of(s.Size(36), s.Radius(rControl), s.Background(pal.bg3), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true))
+
+// doneButton is Done under a phone that is ready: it shows the phone.
+func (v *addView) doneButton(id func() string) mg.Element {
+	return button(locales.AddPhoneDone(), btnOpt{kind: btnPrimary}).OnClick(func() { v.done(id()) })
+}
+
+// bump counts one more of what n counts, as a restart.
+func bump(n *mg.Signal[int]) { n.Set(n.Peek() + 1) }
+
+// onChange runs fn each time what get reads changes, while the component
+// making it shows.
+func onChange[T comparable](get func() T, fn func()) {
+	first := true
+	mg.Watch(get, func(T, T) {
+		if first {
+			first = false
+			return
 		}
-		var addr, code mg.Element
-		mg.Column(c).Gap(6).Children(func() {
-			field(locales.PairingAddrField())
-			addr = mg.TextInput(c.Key("pair-addr"), &st.addr).Placeholder("192.168.1.20:37123").Label(locales.PairingAddrField()).AutoFocus()
-		})
-		mg.Column(c).Gap(6).Children(func() {
-			field(locales.PairingCodeField())
-			code = mg.TextInput(c.Key("pair-code"), &st.pin).Placeholder(locales.PairingCodePlaceholder()).Label(locales.PairingCodeField()).MaxWidth(160)
-		})
-		if code.Changed() {
-			st.pin = keepDigits(st.pin, 6)
-		}
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-			pair := button(c, locales.PairingPair(), btnOpt{kind: btnPrimary}).Disabled(st.formBusy || len(st.pin) < 6 || st.addr == "")
-			if (pair.Clicked() || code.Submitted() || addr.Submitted()) && !st.formBusy && len(st.pin) == 6 {
-				a.pairWithCode()
-			}
-			if st.formBusy {
-				spinner(c)
-				mg.Text(c, locales.PairingBusy()).FontSize(fsSmall).TextColor(p.ink2)
-			}
-		})
-		if st.formErr != "" {
-			mg.Text(c, st.formErr).FontSize(fsBody).TextColor(p.red).Role(mg.RoleStatus)
-			if st.formNoNet {
-				a.serverRestartAt(c, "pair-code")
-			}
-		}
+		fn()
 	})
-}
-
-// pairConnectForm is the form of the connect step, the address and port at
-// the top of Wireless debugging for a phone that paired but that Automan
-// could not find on the network, and of Connect by IP address.
-// placeholder is an address of the kind to type.
-func (a *app) pairConnectForm(c *mg.Context, placeholder string) {
-	p := pal(c)
-	st := &a.add.pair
-	mg.Column(c).Gap(12).Children(func() {
-		var addr mg.Element
-		mg.Column(c).Gap(6).Children(func() {
-			mg.Text(c, locales.PairingAddrField()).FontSize(fsSmall).FontWeight(fwSemibold)
-			addr = mg.TextInput(c.Key("connect-addr"), &st.connAddr).Placeholder(placeholder).Label(locales.PairingAddrField()).AutoFocus()
-		})
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-			connect := button(c, locales.PairingConnect(), btnOpt{kind: btnPrimary}).Disabled(st.formBusy || strings.TrimSpace(st.connAddr) == "")
-			if (connect.Clicked() || addr.Submitted()) && !st.formBusy && strings.TrimSpace(st.connAddr) != "" {
-				a.connectWiFi()
-			}
-			if st.formBusy {
-				spinner(c)
-				mg.Text(c, locales.PairingConnectBusy()).FontSize(fsSmall).TextColor(p.ink2)
-			}
-		})
-		if st.formErr != "" {
-			mg.Text(c, st.formErr).FontSize(fsBody).TextColor(p.red).Role(mg.RoleStatus)
-			if st.formNoNet {
-				a.serverRestartAt(c, "pair-connect")
-			}
-		}
-	})
-}
-
-// addAddress is Connect by IP address: the connect step's form without a
-// pairing, for a phone whose adb already listens on the network. An
-// Android 10 phone has no Wireless debugging to pair with: after adb tcpip,
-// or Use Wi-Fi instead… in Automan on another computer, it listens at port
-// 5555, and a computer with no cable to it, such as a virtual machine,
-// reaches it only by its address. It also adds back a phone the person
-// removed, which adb connect in a terminal does not: that connects the adb
-// server, and Automan keeps a removed phone off its list whatever other
-// tools do with it (GitHub zero-agentic/automan#296).
-func (a *app) addAddress(c *mg.Context) {
-	heading(c, locales.AddAndroidAddressTitle(), locales.AddAndroidAddressDetail())
-	a.pairConnectForm(c, "192.168.1.20:5555")
-}
-
-func (a *app) addIPhone(c *mg.Context) {
-	p := pal(c)
-	s := &a.add
-	d := s.fresh(a, driver.IOS)
-	if !s.old {
-		a.addIPhoneSteps(c)
-		return
-	}
-	heading(c, locales.AddPhoneIPhoneTitle(), locales.AddPhoneOlderDetail())
-	if d != nil {
-		statusBox(c, func() {
-			dot(c, p.amberDot, false)
-			mg.Text(c, strings.TrimSpace(locales.AddPhoneFoundIOS(d.Info.Name, d.Info.OSVersion)))
-		})
-	}
-	mg.Column(c).Padding(sp4, 18).Radius(rCard).Background(p.amberTint).Border(1, p.amberLine).Gap(10).Children(func() {
-		mg.Text(c, locales.AddPhoneOlderTitle()).FontSize(fsHeadline).FontWeight(fwSemibold)
-		opt := func(key, title, desc string) {
-			b := mg.ButtonBase(c.Key(key)).Column().Gap(3).AlignItems(mg.Start).Padding(sp3, 14).Radius(rControl).Background(p.panel).Label(title)
-			border := p.line2
-			if b.Hovered() || s.oldPick == key {
-				border = p.accent
-				b.Shadow(0, 0, 0, 1, p.accent)
-			}
-			if b.Clicked() {
-				s.oldPick = key
-			}
-			b.Border(1, border).Children(func() {
-				mg.Text(c, title).FontWeight(fwSemibold)
-				mg.Text(c, desc).FontSize(fsSmall).TextColor(p.ink2)
-			})
-		}
-		opt("helper", locales.AddPhoneOlderHelper(), locales.AddPhoneOlderHelperDetail())
-		opt("mirror", locales.AddPhoneOlderMirroring(), locales.AddPhoneOlderMirroringDetail())
-	})
-	switch s.oldPick {
-	case "":
-		mg.Text(c, locales.AddPhoneOlderUpdate()).FontSize(fsSmall).TextColor(p.ink2).Margin(-6, 0, 0, 0)
-	case "mirror":
-		mg.Text(c, locales.AddPhoneOlderMirrorNotYet()).FontSize(fsSmall).TextColor(p.ink2)
-	default:
-		// The helper, installed from here on a Mac with Xcode: on the
-		// iPhone Automan found, else on the one Xcode finds; once it is
-		// installed, the steps follow the phone. An install begun before
-		// Automan found the phone keeps its place.
-		id, name := "", locales.HelperThisIPhone()
-		if d != nil && a.helper.runs[""] == nil {
-			id, name = d.Info.ID, d.Info.Name
-		}
-		done := func() { s.old, s.oldPick = false, "" }
-		if !a.helperInstall(c, id, name, helperOpt{note: true, done: done}) {
-			mg.Text(c, locales.AddPhoneOlderHelperHow()).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-			mg.Row(c).Children(func() {
-				if linkButton(c, locales.CheckHelperHow()).Clicked() {
-					openURL(c, helperDocs, func(error) {})
-				}
-			})
-		}
-	}
-}
-
-func keepDigits(s string, n int) string {
-	var b strings.Builder
-	for _, r := range s {
-		if r >= '0' && r <= '9' && b.Len() < n {
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }

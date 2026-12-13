@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -32,29 +33,28 @@ func TestConfirmQuestion(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			inLanguage(t, lang)
 			n := confirmQuestion("d-1", 80)
-			ta := shotApp(t, n)
-			h := panelHeight(n)
-			tt := mg.NewTester(ta.panelView, panelW, h)
+			ta := shotApp(t, gateway.DeviceIdle, n)
+			tt := panelTester(t, ta)
 			inLanguage(t, lang, tt)
 			tt.Frame()
+			card := panelBox(t, tt)
 			for _, s := range []string{needTitle(n), locales.NeedsDeny(), locales.NeedsAllow()} {
-				if r, ok := tt.Find(s); !ok || !within(r, panelW, float32(h)) {
-					t.Errorf("%q at %v (found %v) is not in the panel: %q", s, r, ok, tt.Texts())
+				if r, ok := tt.Find(s); !ok || !within(r, card) {
+					t.Errorf("%q at %v (found %v) is not on the panel: %q", s, r, ok, tt.Texts())
 				}
 			}
-			if hasText(tt, locales.NeedsAllowMore()) || !hasText(tt, "+Oslo, Rome") || !hasText(tt, "Automan") {
+			if tt.HasText(locales.NeedsAllowMore()) || !tt.HasText("+Oslo, Rome") || !tt.HasText("Automan") {
 				t.Errorf("the panel: %q", tt.Texts())
 			}
-			card := mg.NewTester(func(c *mg.Context) { ta.needCard(c, n, false) }, 360, 700)
-			inLanguage(t, lang, card)
-			card.Frame()
-			if hasText(card, locales.NeedsAllowMore()) || !hasText(card, "-Oslo") {
-				t.Errorf("the card: %q", card.Texts())
+			ct := newTester(t, func() { ta.needCard(n) }, 360, 700)
+			inLanguage(t, lang, ct)
+			ct.Frame()
+			if ct.HasText(locales.NeedsAllowMore()) || !ct.HasText("-Oslo") {
+				t.Errorf("the card: %q", ct.Texts())
 			}
 			tt.Key(0, mg.KeyEnter)
-			tt.Frame()
-			if len(ta.answered) != 1 || ta.answered[0].d != gateway.AllowOnce {
-				t.Errorf("Return: %+v", ta.answered)
+			if x := ta.float.answers.Peek(); len(x) != 1 || x[0].d != gateway.AllowOnce {
+				t.Errorf("Return: %+v", x)
 			}
 		})
 	}
@@ -65,15 +65,18 @@ func TestConfirmQuestion(t *testing.T) {
 func TestConfirmQuestionOnItsPhone(t *testing.T) {
 	phone, none := confirmQuestion("d-1", 0), confirmQuestion("d-2", 0)
 	phone.DeviceID, phone.DeviceName, phone.Title = "pixel-9", "Pixel 9", "Overwrite a.txt?"
-	ta := shotApp(t, phone, none)
-	dock := mg.NewTester(func(c *mg.Context) { ta.dock(c, ta.devices[0]) }, 400, 900)
-	dock.Frame()
-	all := mg.NewTester(ta.allPhonesDock, 400, 900)
-	all.Frame()
-	if !hasText(dock, needTitle(phone)) || !hasText(dock, needTitle(none)) {
+	ta := shotApp(t, gateway.DeviceIdle, phone, none)
+	dev := func() *mg.Memo[gateway.DeviceView] {
+		return mg.NewMemoFunc(func() gateway.DeviceView { return ta.devices.Get()[0] }, nil)
+	}
+	dock := newTester(t, func() {
+		mg.Column().Style(s.Height(s.Fill)).Children(func() { ta.dock(dev()) })
+	}, 400, 900)
+	all := newTester(t, ta.allPhonesDock, 400, 900)
+	if !dock.HasText(needTitle(phone)) || !dock.HasText(needTitle(none)) {
 		t.Errorf("the phone's page: %q", dock.Texts())
 	}
-	if hasText(all, needTitle(phone)) || !hasText(all, needTitle(none)) {
+	if all.HasText(needTitle(phone)) || !all.HasText(needTitle(none)) {
 		t.Errorf("All phones: %q", all.Texts())
 	}
 }

@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -44,11 +42,7 @@ func TestApprovePaymentWithRealGateway(t *testing.T) {
 		for _, fn := range qq {
 			fn()
 		}
-		a.devices, a.tasks = g.Devices(), g.Tasks()
-		a.setNeeds(g.Needs())
-		first := !a.loaded
-		a.loaded = true
-		a.afterRefresh(first)
+		a.load(g.Devices(), g.Tasks(), g.Needs(), true, true, true)
 	}
 
 	ctx := context.Background()
@@ -82,7 +76,7 @@ func TestApprovePaymentWithRealGateway(t *testing.T) {
 	go func() { done <- s.Act(ctx, gateway.Call{}, gateway.Action{Tool: "tap", Ref: place}) }()
 	for i := 0; ; i++ {
 		syncUI()
-		if len(a.needs) > 0 {
+		if len(a.needs.Peek()) > 0 {
 			break
 		}
 		if i > 200 {
@@ -90,13 +84,11 @@ func TestApprovePaymentWithRealGateway(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if a.needs[0].Rule != "Payments" {
-		t.Fatalf("need: %+v", a.needs[0])
+	if a.needs.Peek()[0].Rule != "Payments" {
+		t.Fatalf("need: %+v", a.needs.Peek()[0])
 	}
-	tt := mg.NewTester(a.view, 1280, 820)
-	if err := tt.Click("Allow"); err != nil {
-		t.Fatal(err)
-	}
+	tt := newTester(t, a.view, 1280, 820)
+	press(t, tt, "Allow")
 	tt.Frame()
 	for i := 0; i < 300; i++ {
 		syncUI()

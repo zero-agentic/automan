@@ -3,75 +3,106 @@ package ui
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 )
 
 // palette holds the prototype's colors (its CSS variables), with the
 // changes docs/notes/client.md explains: amber and red moved away from the
-// brand's watermelon, which is added for the focus ring.
+// brand's watermelon, which is added for the focus ring. Each is a pair,
+// light and dark, which shows as the window's theme is: styles take them
+// as they are and follow the theme without a binding.
 type palette struct {
-	dark bool
+	bg, bg2, bg3, sel, panel s.Color
+	line, line2              s.Color
+	ink, ink2, ink3          s.Color
+	hint                     s.Color // a field's placeholder
 
-	bg, bg2, bg3, sel, panel mg.Color
-	line, line2              mg.Color
-	ink, ink2, ink3          mg.Color
-	hint                     mg.Color // a field's placeholder
+	accent, accentInk, accentBtn, accentTint, accentLine s.Color
 
-	accent, accentInk, accentBtn, accentTint, accentLine mg.Color
+	amber, amberDot, amberTint, amberLine, amberEdge s.Color
+	red, redTint, redLine                            s.Color
+	green                                            s.Color
 
-	amber, amberDot, amberTint, amberLine, amberEdge mg.Color
-	red, redTint, redLine                            mg.Color
-	green                                            mg.Color
+	ovl   s.Color // the agent's overlay on the mirror
+	phone s.Color // the phone's bezel
 
-	ovl   mg.Color // the agent's overlay on the mirror
-	phone mg.Color // the phone's bezel
-
-	brand    mg.Color // watermelon: the focus ring
-	shadowLo mg.Color // the two layers of the prototype's --shadow
-	shadowHi mg.Color
-	white    mg.Color
+	brand    s.Color // watermelon: the focus ring
+	shadowLo s.Color // the two layers of the prototype's --shadow
+	shadowHi s.Color
+	// lift is the faint shadow under a push button and a card, which the
+	// dark theme leaves out.
+	lift, liftLo s.Color
+	white        s.Color
 
 	// The surfaces of the layout: the sidebar and the panel on the right
 	// are the wings around the page, the cards sit on them, the groups of
 	// rows sit on a page, and the rim is the phone's metal edge.
-	wing, card, group, rim mg.Color
+	wing, card, group, rim s.Color
 
 	// segTrack is a segmented control's track and segOn its chosen segment.
-	segTrack, segOn mg.Color
+	segTrack, segOn s.Color
 }
 
-var lightPalette = palette{
-	bg: hex("#ffffff"), bg2: hex("#f7f7f8"), bg3: hex("#efeff2"), sel: hex("#e7e7ed"), panel: hex("#ffffff"),
-	line: hex("#ebebef"), line2: hex("#d9d9e0"),
-	ink: hex("#1d1d22"), ink2: hex("#5b5b64"), ink3: hex("#6c6c75"), hint: hex("#a6a6ae"),
-	accent: hex("#5450d6"), accentInk: hex("#4542c4"), accentBtn: hex("#5450d6"), accentTint: hex("#f1f0fd"), accentLine: hex("#dad7fa"),
-	amber: hex("#975800"), amberDot: hex("#df8601"), amberTint: hex("#fff7ed"), amberLine: hex("#f4dcbc"), amberEdge: hex("#e79733"),
-	red: hex("#c32c18"), redTint: hex("#fef0ed"), redLine: hex("#f0c6bd"),
-	green: hex("#2f9e5a"), ovl: hex("#5048e5"), phone: hex("#131317"),
-	brand:    hex("#ee4d6c"),
-	shadowLo: mg.RGBA(18, 18, 28, 0.05), shadowHi: mg.RGBA(18, 18, 28, 0.10),
-	white: hex("#ffffff"),
-	wing:  hex("#f5f5f7"), card: hex("#ffffff"), group: hex("#f7f7f9"), rim: hex("#3a3a41"),
-	segTrack: hex("#ebebef"), segOn: hex("#ffffff"),
+// ld is a color of the palette: light, then dark.
+func ld(light, dark string) s.Color { return s.LightDark(s.Hex(light), s.Hex(dark)) }
+
+var pal = palette{
+	bg: ld("#ffffff", "#1c1c1f"), bg2: ld("#f7f7f8", "#212125"), bg3: ld("#efeff2", "#2b2b30"), sel: ld("#e7e7ed", "#323238"), panel: ld("#ffffff", "#202024"),
+	line: ld("#ebebef", "#2e2e34"), line2: ld("#d9d9e0", "#404047"),
+	ink: ld("#1d1d22", "#ededf2"), ink2: ld("#5b5b64", "#b3b3bc"), ink3: ld("#6c6c75", "#a3a3ad"), hint: ld("#a6a6ae", "#6e6e77"),
+	accent: ld("#5450d6", "#9895ff"), accentInk: ld("#4542c4", "#b0aeff"), accentBtn: ld("#5450d6", "#5b57e0"), accentTint: ld("#f1f0fd", "#262549"), accentLine: ld("#dad7fa", "#3d3b78"),
+	amber: ld("#975800", "#f7a74e"), amberDot: ld("#df8601", "#f7a74e"), amberTint: ld("#fff7ed", "#322a23"), amberLine: ld("#f4dcbc", "#5a4530"), amberEdge: ld("#e79733", "#b6762a"),
+	red: ld("#c32c18", "#f87a60"), redTint: ld("#fef0ed", "#3a1e19"), redLine: ld("#f0c6bd", "#723b31"),
+	green: ld("#2f9e5a", "#4cc38a"), ovl: ld("#5048e5", "#7a73ff"), phone: ld("#131317", "#050506"),
+	brand:    ld("#ee4d6c", "#ff8a9b"),
+	shadowLo: s.LightDark(s.RGBA(18, 18, 28, 0.05), s.RGBA(0, 0, 0, 0.4)),
+	shadowHi: s.LightDark(s.RGBA(18, 18, 28, 0.10), s.RGBA(0, 0, 0, 0.45)),
+	lift:     s.LightDark(s.RGBA(18, 18, 28, 0.04), s.Transparent),
+	liftLo:   s.LightDark(s.RGBA(18, 18, 28, 0.03), s.Transparent),
+	white:    s.Hex("#ffffff"),
+	wing:     ld("#f5f5f7", "#212125"), card: ld("#ffffff", "#29292e"), group: ld("#f7f7f9", "#232327"), rim: ld("#3a3a41", "#3c3c44"),
+	segTrack: ld("#ebebef", "#18181b"), segOn: ld("#ffffff", "#3a3a41"),
 }
 
-var darkPalette = palette{
-	dark: true,
-	bg:   hex("#1c1c1f"), bg2: hex("#212125"), bg3: hex("#2b2b30"), sel: hex("#323238"), panel: hex("#202024"),
-	line: hex("#2e2e34"), line2: hex("#404047"),
-	ink: hex("#ededf2"), ink2: hex("#b3b3bc"), ink3: hex("#a3a3ad"), hint: hex("#6e6e77"),
-	accent: hex("#9895ff"), accentInk: hex("#b0aeff"), accentBtn: hex("#5b57e0"), accentTint: hex("#262549"), accentLine: hex("#3d3b78"),
-	amber: hex("#f7a74e"), amberDot: hex("#f7a74e"), amberTint: hex("#322a23"), amberLine: hex("#5a4530"), amberEdge: hex("#b6762a"),
-	red: hex("#f87a60"), redTint: hex("#3a1e19"), redLine: hex("#723b31"),
-	green: hex("#4cc38a"), ovl: hex("#7a73ff"), phone: hex("#050506"),
-	brand:    hex("#ff8a9b"),
-	shadowLo: mg.RGBA(0, 0, 0, 0.4), shadowHi: mg.RGBA(0, 0, 0, 0.45),
-	white: hex("#ffffff"),
-	wing:  hex("#212125"), card: hex("#29292e"), group: hex("#232327"), rim: hex("#3c3c44"),
-	segTrack: hex("#18181b"), segOn: hex("#3a3a41"),
+// The themes of MyGo's own controls, made from the palette: the window
+// follows the system's appearance (or the one Options forces) with them.
+var lightTheme, darkTheme = theme(false), theme(true)
+
+func theme(dark bool) *mg.Theme {
+	side := func(c s.Color) s.Color {
+		l, d, ok := c.Pair()
+		switch {
+		case !ok:
+			return c
+		case dark:
+			return d
+		}
+		return l
+	}
+	t := *mg.LightTheme()
+	if dark {
+		t = *mg.DarkTheme()
+	}
+	t.Background, t.Surface = side(pal.bg), side(pal.panel)
+	t.SurfaceHover, t.SurfacePressed = side(pal.bg3), side(pal.sel)
+	t.Border, t.Text, t.TextMuted = side(pal.line2), side(pal.ink), side(pal.ink2)
+	btn := side(pal.accentBtn)
+	t.Accent, t.AccentHover, t.AccentPressed, t.AccentText = btn, btn, btn, pal.white
+	// MyGo's own controls keep the accent in a window that is not active,
+	// as the client's buttons, drawn in the palette's colors, do.
+	t.InactiveAccent = btn
+	t.Danger, t.Warning, t.Success = side(pal.red), side(pal.amberDot), side(pal.green)
+	t.Focus = side(pal.brand)
+	t.FocusRingWidth = focusRing
+	t.Selection = side(pal.accent).Alpha(0.28)
+	t.FontSize = fsBody
+	t.Radius = rControl
+	return &t
 }
 
-func hex(s string) mg.Color { return mg.Hex(s) }
+// useTheme gives the window of the view running the palette's themes.
+func useTheme() { mg.Current().SetThemes(lightTheme, darkTheme) }
 
 // The type ramp. Every size the client draws text at is one of these,
 // but for the few drawn things that are pictures more than text (a PIN's
@@ -89,10 +120,10 @@ const (
 
 // The weights: text, labels and controls, titles, and the largest titles.
 const (
-	fwRegular  = 400
-	fwMedium   = 500
-	fwSemibold = 600
-	fwBold     = 700
+	fwRegular  = s.Regular
+	fwMedium   = s.Medium
+	fwSemibold = s.Semibold
+	fwBold     = s.Bold
 )
 
 // The spacing scale, on a grid of 4 points.
@@ -114,38 +145,30 @@ const (
 	rSheet   = 16 // dialogs
 )
 
+// focusRing is the width of the focus ring.
+const focusRing = 2
+
 // headerHeight is the height of the sidebar's brand row and of a page's
 // header beside it, which line up.
 const headerHeight = 52
 
-// pal returns the palette of the theme the view builds with.
-func pal(c *mg.Context) *palette {
-	if c.Theme().Dark {
-		return &darkPalette
-	}
-	return &lightPalette
-}
+// rowInset is the padding at the start of a row that can be selected, which
+// section labels above rows share.
+const rowInset = 12
 
-// applyTheme sets the window's theme from the palette, following the
-// system's appearance (or the one forced in Options).
-func applyTheme(c *mg.Context) *palette {
-	p := pal(c)
-	t := *c.Theme()
-	t.Background, t.Surface = p.bg, p.panel
-	t.SurfaceHover, t.SurfacePressed = p.bg3, p.sel
-	t.Border, t.Text, t.TextMuted = p.line2, p.ink, p.ink2
-	t.Accent, t.AccentHover, t.AccentPressed, t.AccentText = p.accentBtn, p.accentBtn, p.accentBtn, p.white
-	// MyGo's own controls keep the accent in a window that is not active,
-	// as the client's buttons, drawn in the palette's colors, do.
-	t.InactiveAccent = t.Accent
-	t.Danger, t.Warning, t.Success = p.red, p.amberDot, p.green
-	t.Focus = p.brand
-	t.Selection = p.accent.Alpha(0.28)
-	t.FontSize = 14
-	t.Radius = 8
-	c.SetTheme(&t)
-	return p
-}
+// The text styles the screens share.
+var (
+	// eyebrow is a section's label over its rows.
+	eyebrow = s.Of(s.FontSize(fsCaption), s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
+	// secondary is a line under a name or a title.
+	secondary = s.Of(s.FontSize(fsSmall), s.TextColor(pal.ink2))
+	// caption is meta beside or under a name: a count, a time.
+	caption = s.Of(s.FontSize(fsCaption), s.TextColor(pal.ink2))
+	// headline is a card's or a group's title.
+	headline = s.Of(s.FontSize(fsHeadline), s.FontWeight(fwSemibold))
+	// titleText is a page's title in its header.
+	titleText = s.Of(s.FontSize(fsTitle3), s.FontWeight(fwSemibold))
+)
 
 // --- small building blocks, after the prototype's CSS classes ---
 
@@ -166,16 +189,15 @@ type btnOpt struct {
 	dark  bool   // the dark, translucent buttons over a tile
 	// maxW is the most the button is wide, where it has less room than
 	// its label takes: the label then keeps its start and its end, around
-	// an ellipsis.
+	// an ellipsis, and shows whole in a tooltip.
 	maxW float32
 	// shrink keeps a button of words no wider than the row or column it is
-	// in, its label cut as with maxW where that has less room, and then
-	// whole in a tooltip.
+	// in, its label cut as with maxW where that has less room.
 	shrink bool
 }
 
 // A button's sizes: its height and the padding beside its label, for a
-// regular and a small one, and its border (button, buttonWidth).
+// regular and a small one, and its border.
 const (
 	buttonHeight      = 34
 	buttonPadX        = 14
@@ -184,232 +206,190 @@ const (
 	buttonBorder      = 1
 )
 
-// buttonSize returns a button's height, the padding beside its label and
-// the size of its label: a small button's when small.
-func buttonSize(small bool) (h, px, fs float32) {
-	if small {
-		return smallButtonHeight, smallButtonPadX, fsSmall
-	}
-	return buttonHeight, buttonPadX, fsBody
-}
+// The fills of buttons that the palette has no name for: the primary
+// lighter under the pointer and darker pressed, and the red one pressed.
+var (
+	primaryHover   = pal.accentBtn.Mix(s.RGB(255, 255, 255), 0.08)
+	primaryPressed = pal.accentBtn.Mix(s.RGB(0, 0, 0), 0.12)
+	redPressed     = pal.redTint.Mix(pal.redLine, 0.5)
+	overTile       = s.RGBA(20, 20, 24, 0.9)
+)
 
-// buttonWidth returns how wide button draws a button with the label text
-// and no icon, for what lays out the words beside it.
-func buttonWidth(c *mg.Context, text string, small bool) float32 {
-	_, px, fs := buttonSize(small)
-	w, _ := c.MeasureText(0, mg.Span{Text: text, Size: fs, Weight: fwMedium})
-	return w + 2*(px+buttonBorder)
-}
-
-// segmented is mg.Segmented with the chosen segment raised from a tinted
-// track, its label darker than the others.
-func segmented(c *mg.Context, selected *int, labels ...string) mg.Element {
-	p := pal(c)
-	parts := mg.SegmentedBase(c, selected, len(labels))
-	parts.Track.AlignItems(mg.Stretch).Padding(2).Gap(2).Radius(rControl).Background(p.segTrack).Children(func() {
-		for i, label := range labels {
-			s := parts.Segment(i).Padding(4, sp3).Radius(rSmall)
-			fg := p.ink2
-			switch {
-			case i == *selected:
-				s.Background(p.segOn).Shadow(0, 1, 2, 0, p.shadowHi)
-				fg = p.ink
-			case s.Hovered():
-				fg = p.ink
+// buttonStyles are the looks of button, by kind, size (1 small) and
+// whether it is over a tile (1 dark).
+var buttonStyles = func() (st [4][2][2]s.Attr) {
+	for k := range st {
+		for small := range st[k] {
+			for dark := range st[k][small] {
+				st[k][small][dark] = buttonStyle(btnKind(k), small == 1, dark == 1)
 			}
-			fillFade(s).TextColor(fg).Children(func() {
-				mg.Text(c, label).FontSize(fsBody).FontWeight(fwMedium).SingleLine()
-			})
 		}
-	})
-	return parts.Track
+	}
+	return st
+}()
+
+func buttonStyle(kind btnKind, small, dark bool) s.Attr {
+	h, px, fs, r := float32(buttonHeight), float32(buttonPadX), float32(fsBody), float32(8)
+	if small {
+		h, px, fs, r = smallButtonHeight, smallButtonPadX, fsSmall, 7
+	}
+	size := s.Of(s.Height(h), s.Padding(0, px), s.Radius(r), s.Gap(7), s.Justify(s.Center), s.Align(s.Center),
+		s.BorderWidth(buttonBorder), s.FontSize(fs), s.FontWeight(fwMedium), fade)
+	if dark {
+		fg := pal.white
+		if kind == btnRed {
+			fg = s.Hex("#ffb4a8")
+		}
+		return s.Of(size, s.Background(overTile), s.BorderColor(s.Transparent), s.TextColor(fg))
+	}
+	// A push button stands a hair off the page, as the system's do.
+	push := s.Shadow(s.BoxShadow{Y: 1, Blur: 1, Color: pal.lift})
+	switch kind {
+	case btnPrimary:
+		return s.Of(size, push, s.Background(pal.accentBtn), s.BorderColor(pal.accentBtn), s.TextColor(pal.white),
+			s.Hover(s.Background(primaryHover), s.BorderColor(primaryHover)),
+			s.Pressed(s.Background(primaryPressed), s.BorderColor(primaryPressed)))
+	case btnQuiet:
+		return s.Of(size, s.Background(s.Transparent), s.BorderColor(s.Transparent), s.TextColor(pal.ink2),
+			s.Hover(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)))
+	case btnRed:
+		return s.Of(size, push, s.Background(pal.panel), s.BorderColor(pal.redLine), s.TextColor(pal.red),
+			s.Hover(s.Background(pal.redTint)), s.Pressed(s.Background(redPressed)))
+	}
+	return s.Of(size, push, s.Background(pal.panel), s.BorderColor(pal.line2), s.TextColor(pal.ink),
+		s.Hover(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)))
 }
 
 // button draws the prototype's .btn: 34 high, a border, a quiet hover.
-func button(c *mg.Context, text string, o btnOpt) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Gap(7).Justify(mg.Center).AlignItems(mg.Center)
-	h, px, fs := buttonSize(o.small)
-	r := float32(8)
+func button(text string, o btnOpt) mg.Element {
+	small, dark := 0, 0
 	if o.small {
-		r = 7
-	}
-	b.Height(h).Padding(0, px).Radius(r)
-	bg, border, fg := p.panel, p.line2, p.ink
-	hovered, pressed := b.Hovered(), b.Pressed()
-	switch o.kind {
-	case btnPrimary:
-		bg, border, fg = p.accentBtn, p.accentBtn, p.white
-		switch {
-		case pressed:
-			bg = bg.Mix(mg.RGB(0, 0, 0), 0.12)
-		case hovered:
-			bg = bg.Mix(mg.RGB(255, 255, 255), 0.08)
-		}
-		border = bg
-	case btnQuiet:
-		bg, border, fg = mg.Transparent, mg.Transparent, p.ink2
-		switch {
-		case pressed:
-			bg = p.sel
-		case hovered:
-			bg = p.bg3
-		}
-	case btnRed:
-		fg, border = p.red, p.redLine
-		switch {
-		case pressed:
-			bg = p.redTint.Mix(p.redLine, 0.5)
-		case hovered:
-			bg = p.redTint
-		}
-	default:
-		switch {
-		case pressed:
-			bg = p.sel
-		case hovered:
-			bg = p.bg3
-		}
+		small = 1
 	}
 	if o.dark {
-		bg, border, fg = mg.RGBA(20, 20, 24, 0.9), mg.Transparent, p.white
-		if o.kind == btnRed {
-			fg = hex("#ffb4a8")
-		}
+		dark = 1
 	}
-	fillFade(b.Background(bg).Border(buttonBorder, border).TextColor(fg))
-	if !o.dark && !p.dark && o.kind != btnQuiet {
-		// A push button stands a hair off the page, as the system's do.
-		b.Shadow(0, 1, 1, 0, mg.RGBA(18, 18, 28, 0.04))
-	}
-	if o.label != "" {
+	b := mg.ButtonBase().Style(buttonStyles[o.kind][small][dark])
+	switch {
+	case o.label != "":
 		b.Label(o.label)
-	} else if text != "" {
+	case text != "":
 		b.Label(text)
 	}
-	b.Children(func() {
-		if o.icon != nil {
-			mg.Icon(c, o.icon).FontSize(iconBody)
-		}
-		if text != "" {
-			t := mg.Text(c, text).FontSize(fs).FontWeight(fwMedium)
-			if o.maxW > 0 || o.shrink {
-				t.SingleLine().TruncateMiddle().MinWidth(0)
-			} else {
-				t.NoWrap()
-			}
-		}
-	})
 	if o.maxW > 0 {
-		b.MaxWidth(o.maxW)
+		b.Style(s.MaxWidth(o.maxW))
 	}
 	if o.shrink {
-		b.MaxWidthPercent(100)
-		// Narrower than its label in the last frame, which a tooltip does
-		// not change: the label whole.
-		if lb := b.LayoutBounds(); lb.W > 0 && lb.W < buttonWidth(c, text, o.small)-0.01 {
-			b.Tooltip(text)
-		}
+		b.Style(s.MaxWidth(s.Percent(100)))
 	}
-	return b
+	return b.Children(func() {
+		if o.icon != nil {
+			mg.Icon(o.icon).Style(s.FontSize(iconBody))
+		}
+		if text == "" {
+			return
+		}
+		t := mg.Text(text)
+		if o.maxW > 0 || o.shrink {
+			t.Style(s.SingleLine(true), s.MinWidth(0)).TruncateMiddle().TooltipTruncated()
+		} else {
+			t.Style(s.NoWrap(true))
+		}
+	})
 }
+
+// segmented is a segmented control with the chosen segment raised from a
+// tinted track, its label darker than the others.
+func segmented(selected *mg.Signal[int], labels ...string) mg.Element {
+	parts := mg.SegmentedBase(selected)
+	return parts.Group.Style(segTrack).Children(func() {
+		for _, label := range labels {
+			parts.Segment().Style(segment).Children(func() {
+				mg.Text(label).Style(s.SingleLine(true))
+			})
+		}
+	})
+}
+
+var (
+	segTrack = s.Of(s.Align(s.Stretch), s.Padding(2), s.Gap(2), s.Radius(rControl), s.Background(pal.segTrack))
+	segment  = s.Of(s.Padding(4, sp3), s.Radius(rSmall), s.FontSize(fsBody), s.FontWeight(fwMedium), s.TextColor(pal.ink2), fade,
+		s.Hover(s.TextColor(pal.ink)),
+		s.Checked(s.Background(pal.segOn), s.TextColor(pal.ink), s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: pal.shadowHi})))
+)
 
 // ringInside draws e's focus ring inside its edge rather than around it,
 // for an element in what clips its surroundings, as a list that scrolls,
 // and returns e.
-func ringInside(c *mg.Context, e mg.Element) mg.Element {
-	w := c.Theme().FocusRingWidth
-	if w <= 0 {
-		w = 2 // MyGo's, where the theme sets none
-	}
-	return e.FocusRingOffset(-w)
-}
+func ringInside(e mg.Element) mg.Element { return e.FocusRingOffset(-focusRing) }
 
 // linkButton is the prototype's .link: accent text that underlines on hover.
-func linkButton(c *mg.Context, text string) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Label(text)
-	hovered := b.Hovered()
-	b.Children(func() {
-		t := mg.Text(c, text).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.accentInk)
-		if hovered {
-			t.Underline()
-		}
+func linkButton(text string) mg.Element {
+	return mg.ButtonBase().Label(text).Group().Children(func() {
+		mg.Text(text).Style(linkText)
 	})
-	return b
-}
-
-// quietButtonWidth returns how wide quietButton draws text, for what lays
-// it out beside other buttons.
-func quietButtonWidth(c *mg.Context, text string) float32 {
-	w, _ := c.MeasureText(0, mg.Span{Text: text, Size: fsSmall, Weight: fwMedium})
-	return w
 }
 
 // quietButton is a text button in the secondary ink.
-func quietButton(c *mg.Context, text string) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Label(text)
-	hovered := b.Hovered()
-	b.Children(func() {
-		t := mg.Text(c, text).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink2)
-		if hovered {
-			t.TextColor(p.ink).Underline()
-		}
+func quietButton(text string) mg.Element {
+	return mg.ButtonBase().Label(text).Group().Children(func() {
+		mg.Text(text).Style(quietText)
 	})
-	return b
 }
 
-// dot is the prototype's 8-pixel status dot; live ones pulse. A dot that
-// changes color, as a phone's from working to waiting, fades to it.
-func dot(c *mg.Context, col mg.Color, live bool) mg.Element {
-	d := mg.Box(c).Size(8, 8).Radius(4).Shrink(0)
-	d.Background(colorTo(d, "color", col))
-	if live && !c.Preferences().ReduceMotion {
-		d.Opacity(0.35 + 0.65*d.Loop("pulse", 1600*time.Millisecond, mg.Bounce(mg.EaseInOut)))
-	}
-	return d
+var (
+	linkText  = s.Of(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.accentInk), s.GroupHover(s.Underline(true)))
+	quietText = s.Of(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.GroupHover(s.TextColor(pal.ink), s.Underline(true)))
+)
+
+// dot is the prototype's 8-pixel status dot. A dot that changes color, as
+// a phone's from working to waiting, fades to it; live ones pulse while
+// live says so.
+func dot[V s.ColorValue](col V, live func() bool) mg.Element {
+	return mg.Box().Style(s.Size(8), s.NoShrink(true)).Children(func() {
+		mg.DynamicOn(live, func(on bool) {
+			d := mg.Box().Style(dotStyle, s.Background(col))
+			if on {
+				d.Style(mg.LiveOpacity(mg.Keyframes([]mg.Keyframe{{Value: 1}, {At: 800 * time.Millisecond, Value: 0.35, Ease: mg.EaseInOut}},
+					mg.KeyframeOptions{Repeat: mg.RepeatForever, Alternate: true})))
+			}
+		})
+	})
 }
+
+// still is the live of a dot that never pulses.
+func still() bool { return false }
+
+var dotStyle = s.Of(s.Size(8), s.Radius(4), mg.Animate(&mg.Transition{Colors: true, Animation: mg.Animation{Duration: motionMove, Oklab: true}}))
 
 // hollowDot is the offline dot: a ring.
-func hollowDot(c *mg.Context) mg.Element {
-	p := pal(c)
-	return mg.Box(c).Size(8, 8).Radius(4).Border(1.5, p.ink3).Shrink(0)
-}
+func hollowDot() mg.Element { return mg.Box().Style(hollow) }
+
+var hollow = s.Of(s.Size(8), s.Radius(4), s.BorderWidth(1.5), s.BorderColor(pal.ink3), s.NoShrink(true))
 
 // sectionLabel is the heading of a section of a panel or a list.
-func sectionLabel(c *mg.Context, text string) mg.Element {
-	p := pal(c)
-	return mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Margin(0, 0, sp2, 0)
+func sectionLabel(text string) mg.Element {
+	return mg.Text(text).Style(eyebrow, s.Margin(0, 0, sp2, 0))
 }
 
 // toggle is the prototype's switch: 36 × 20, the knob sliding across.
-func toggle(c *mg.Context, on *bool, label string) mg.Element {
-	p := pal(c)
-	s := mg.SwitchBase(c, on).Label(label).Size(36, 20).Radius(999).Shrink(0)
-	bg := p.line2
-	if *on {
-		bg = p.accentBtn
-	}
-	x := float32(2)
-	if *on {
-		x = 18
-	}
-	x = s.Animate("knob", x, 150*time.Millisecond)
-	s.Background(colorTo(s, "track", bg)).Draw(func(pt *mg.Painter, r mg.Rect) {
-		k := mg.Rect{X: r.X + x, Y: r.Y + 2, W: 16, H: 16}
-		pt.Shadow(k, 8, 0, 1, 2, 0, mg.RGBA(0, 0, 0, 0.25))
-		pt.Fill(k, p.white, 8)
+func toggle(on *mg.Signal[bool], label string) mg.Element {
+	return mg.SwitchBase(on).Label(label).Style(switchTrack).Children(func() {
+		mg.Box().Style(switchKnob, s.When(on, s.X(16)))
 	})
-	return s
 }
 
-// rowInset is the padding at the start of a row that can be selected, which
-// section labels above rows share.
-const rowInset = 12
+var (
+	switchTrack = s.Of(s.Width(36), s.Height(20), s.Radius(999), s.NoShrink(true), s.Padding(2),
+		s.Background(pal.line2), s.Checked(s.Background(pal.accentBtn)),
+		mg.Animate(&mg.Transition{Colors: true, Animation: mg.Animation{Duration: motionMove, Oklab: true}}))
+	switchKnob = s.Of(s.Size(16), s.Radius(8), s.Background(pal.white),
+		s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: s.RGBA(0, 0, 0, 0.25)}),
+		mg.Animate(&mg.Transition{Pose: true, Animation: mg.Animation{Duration: 150 * time.Millisecond}}))
+)
 
 // appIcon is the letter icon of an app in Activity and Settings.
-func appIcon(c *mg.Context, name string, size, radius, font float32, col string) mg.Element {
+func appIcon(name string, size, radius, font float32, col string) mg.Element {
 	if col == "" {
 		col = appColor(name)
 	}
@@ -417,102 +397,75 @@ func appIcon(c *mg.Context, name string, size, radius, font float32, col string)
 	if name != "" {
 		letter = string([]rune(name)[:1])
 	}
-	b := mg.Box(c).Size(size, size).Radius(radius).Background(hex(col)).Center().Shrink(0)
-	b.Children(func() {
-		mg.Text(c, letter).FontSize(font).FontWeight(fwBold).TextColor(hex("#ffffff"))
-	})
-	return b
+	return mg.Box().Style(s.Size(size), s.Radius(radius), s.Background(s.Hex(col)), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).
+		Children(func() {
+			mg.Text(letter).Style(s.FontSize(font), s.FontWeight(fwBold), s.TextColor(pal.white))
+		})
 }
 
-// shadow lifts an element that floats over the page: a banner, a
-// popover, the phone's keys.
-func shadow(c *mg.Context, e mg.Element) mg.Element {
-	p := pal(c)
-	return e.Shadow(0, 1, 2, 0, p.shadowLo).Shadow(0, 10, 30, 0, p.shadowHi)
-}
+// The looks of what sits over the page and of what is raised a little.
+var (
+	// floating lifts an element that floats over the page: a banner, a
+	// popover, the phone's keys.
+	floating = s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: pal.shadowLo}, s.BoxShadow{Y: 10, Blur: 30, Color: pal.shadowHi})
+	// raised lifts a card a little off the panel it sits on.
+	raised = s.Shadow(s.BoxShadow{Y: 1, Blur: 2, Color: pal.lift}, s.BoxShadow{Y: 2, Blur: 8, Color: pal.liftLo})
+	// card is a card on a wing: the right panel's tasks, a tile.
+	card = s.Of(raised, s.Background(pal.card), s.BorderWidth(1), s.BorderColor(pal.line), s.Radius(rCard))
+	// groupBox is a rounded group of rows on a page, as the system's
+	// settings draw theirs. Its rows separate with groupRow.
+	groupBox = s.Of(s.Background(pal.group), s.BorderWidth(1), s.BorderColor(pal.line), s.Radius(rCard), s.Overflow(s.Clip))
+	// popPanel is a drawn popover, as the prototype's .pop.
+	popPanel = s.Of(floating, s.Background(pal.panel), s.BorderWidth(1), s.BorderColor(pal.line2), s.Radius(rCard), s.Padding(6))
+)
 
-// raised lifts a card a little off the panel it sits on.
-func raised(c *mg.Context, e mg.Element) mg.Element {
-	if pal(c).dark {
-		return e
-	}
-	return e.Shadow(0, 1, 2, 0, mg.RGBA(18, 18, 28, 0.04)).Shadow(0, 2, 8, 0, mg.RGBA(18, 18, 28, 0.03))
-}
-
-// card is a card on a wing: the right panel's tasks, a tile.
-func card(c *mg.Context, e mg.Element) mg.Element {
-	p := pal(c)
-	return raised(c, e.Background(p.card).Border(1, p.line).Radius(rCard))
-}
-
-// group is a rounded group of rows on a page, as the system's settings
-// draw theirs. Its rows separate with groupRow.
-func group(c *mg.Context) mg.Element {
-	p := pal(c)
-	return mg.Column(c).Background(p.group).Border(1, p.line).Radius(rCard).Clip()
-}
+// group is a group of rows (groupBox).
+func group() mg.Element { return mg.Column().Style(groupBox) }
 
 // groupRow pads a row of a group and draws the line under it, inset from
 // both sides, unless it is the last.
-func groupRow(c *mg.Context, row mg.Element, last bool) mg.Element {
-	p := pal(c)
-	row.Padding(sp3, sp4).MinHeight(48)
+func groupRow(row mg.Element, last bool) mg.Element {
+	row.Style(s.Padding(sp3, sp4), s.MinHeight(48))
 	if !last {
 		row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-			pt.Fill(mg.Rect{X: r.X + sp4, Y: r.Y + r.H - 1, W: r.W - 2*sp4, H: 1}, p.line, 0)
+			pt.Fill(mg.Rect{X: r.X + sp4, Y: r.Y + r.H - 1, W: r.W - 2*sp4, H: 1}, pal.line, 0)
 		})
 	}
 	return row
 }
 
-// sheet is a dialog over the window, as mg.Modal shows one, with the
-// app's corners, padding and shadow.
-func sheet(c *mg.Context, open *bool, fn func()) mg.Element {
-	p := pal(c)
-	w, h := c.Size()
-	return mg.DialogBase(c, open, func(back, panel mg.Element) {
-		// The backdrop fades in, and the dialog with it, rising a little
-		// and growing from just under its size. Both go at once when
-		// closed: MyGo builds no dialog to see go.
-		back.Background(mg.RGBA(0, 0, 0, 0.32)).Transition(mg.ElementTransition{
-			Colors: true, Duration: motionFor(motionShort), Enter: &mg.Motion{}, ExitDuration: -1,
-		})
-		panel.Transition(mg.ElementTransition{
-			Colors: true, Duration: motionFor(motionMove), Enter: &mg.Motion{Y: 8, Scale: 0.98}, ExitDuration: -1,
-		})
-		panel.Padding(sp6).Gap(sp3).Radius(rSheet).Background(p.panel).Border(1, p.line).
-			MaxWidth(w-2*sp6).MaxHeight(h-2*sp6).
-			Shadow(0, 1, 3, 0, p.shadowLo).Shadow(0, 24, 60, 0, mg.RGBA(0, 0, 0, 0.22))
+// sheet is a dialog over the window, with the app's corners, padding and
+// shadow: the backdrop fades in, and the dialog with it, rising a little
+// and growing from just under its size.
+func sheet(open *mg.Signal[bool], fn func()) {
+	size := mg.Current().Size()
+	mg.DialogBase(open, func(back, panel mg.Element) {
+		back.Style(s.Background(s.RGBA(0, 0, 0, 0.32)))
+		panel.Style(sheetPanel,
+			s.MaxWidth(func() s.Length { return s.Px(size.Get().Width - 2*sp6) }),
+			s.MaxHeight(func() s.Length { return s.Px(size.Get().Height - 2*sp6) }))
 		fn()
 	})
 }
 
-// menuPanel styles a drawn popover like the prototype's .pop.
-func menuPanel(c *mg.Context, panel mg.Element) mg.Element {
-	p := pal(c)
-	return shadow(c, panel.Background(p.panel).Border(1, p.line2).Radius(rCard).Padding(6))
+var sheetPanel = s.Of(s.Padding(sp6), s.Gap(sp3), s.Radius(rSheet), s.Background(pal.panel), s.BorderWidth(1), s.BorderColor(pal.line),
+	s.Shadow(s.BoxShadow{Y: 1, Blur: 3, Color: pal.shadowLo}, s.BoxShadow{Y: 24, Blur: 60, Color: s.RGBA(0, 0, 0, 0.22)}),
+	mg.Animate(&mg.Transition{Animation: mg.Animation{Duration: motionMove}}),
+	s.Enter(s.Opacity(0), s.Y(8), s.Scale(0.98)))
+
+// menuItem is the prototype's .mi row, its words in col, or the ink.
+func menuItem(ic *mg.SVG, text string, col s.Color) mg.Element {
+	if col == (s.Color{}) {
+		col = pal.ink
+	}
+	return mg.ButtonBase().Label(text).Style(menuItemStyle, s.TextColor(col)).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconBody))
+		mg.Text(text).Style(s.FontSize(fsBody))
+	})
 }
 
-// menuItem is the prototype's .mi row.
-func menuItem(c *mg.Context, ic *mg.SVG, text string, col mg.Color) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Label(text).MinHeight(32).Padding(6, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Center).Justify(mg.Start)
-	switch {
-	case b.Pressed():
-		b.Background(p.sel)
-	case b.Hovered() || b.Focused():
-		b.Background(p.bg3)
-	}
-	fillFade(b)
-	if col == (mg.Color{}) {
-		col = p.ink
-	}
-	b.TextColor(col).Children(func() {
-		mg.Icon(c, ic).FontSize(iconBody)
-		mg.Text(c, text).FontSize(fsBody)
-	})
-	return b
-}
+var menuItemStyle = s.Of(s.MinHeight(32), s.Padding(6, 10), s.Radius(rSmall), s.Gap(menuGap), s.Align(s.Center), s.Justify(s.Start), fade,
+	s.Hover(s.Background(pal.bg3)), s.Focused(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)))
 
 // menuGap is the room between a menu row's icon and its words, and
 // menuIndent the room before content that lines up with the words.
@@ -524,38 +477,41 @@ const (
 // menuText is the words of a menu row with a line under its name, as
 // Work in background and Pause connection have: the name at the size of
 // menuItem's, the line smaller and secondary.
-func menuText(c *mg.Context, ic *mg.SVG, name, desc string, ink mg.Color) {
-	p := pal(c)
-	mg.Row(c).Grow(1).MinWidth(0).Gap(menuGap).AlignItems(mg.Start).Children(func() {
+func menuText(ic *mg.SVG, name, desc string, ink s.Color) {
+	mg.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(menuGap), s.Align(s.Start)).Children(func() {
 		// The icon sits beside the name, the first line.
-		mg.Icon(c, ic).FontSize(iconBody).TextColor(ink).Margin(1, 0, 0, 0)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, name).FontSize(fsBody).TextColor(ink)
-			mg.Text(c, desc).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2)
+		mg.Icon(ic).Style(s.FontSize(iconBody), s.TextColor(ink), s.Margin(1, 0, 0, 0))
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(name).Style(s.FontSize(fsBody), s.TextColor(ink))
+			mg.Text(desc).Style(s.FontSize(fsCaption), s.LineHeight(1.4), s.TextColor(pal.ink2))
 		})
 	})
 }
 
 // spinner is the prototype's .spin: a ring with an accent arc, turning.
-func spinner(c *mg.Context) mg.Element {
-	p := pal(c)
-	b := mg.Box(c).Size(14, 14).Shrink(0)
-	b.Draw(func(pt *mg.Painter, r mg.Rect) {
+func spinner() mg.Element {
+	return mg.Box().Style(s.Size(14), s.NoShrink(true)).Draw(func(pt *mg.Painter, r mg.Rect) {
 		pt.AnimationFrame()
 		cx, cy, rad := r.X+7, r.Y+7, float32(6)
 		var ring mg.Path
 		ring.Circle(cx, cy, rad)
-		pt.StrokePath(&ring, 2, p.accentTint)
-		turn := float32(pt.Now().UnixMilli()%900) / 900
+		pt.StrokePath(&ring, 2, pal.accentTint)
+		from := float32(pt.Now().UnixMilli()%900) / 900
 		var arc mg.Path
 		arc.Circle(cx, cy, rad)
-		from := turn
-		pt.StrokePath(arc.Trim(from, from+0.25), 2, p.accent)
+		pt.StrokePath(arc.Trim(from, from+0.25), 2, pal.accent)
 		if from+0.25 > 1 {
 			var arc2 mg.Path
 			arc2.Circle(cx, cy, rad)
-			pt.StrokePath(arc2.Trim(0, from+0.25-1), 2, p.accent)
+			pt.StrokePath(arc2.Trim(0, from+0.25-1), 2, pal.accent)
 		}
 	})
-	return b
+}
+
+// pickInk is on where tint, else off: a selected row's ink.
+func pickInk(tint bool, on, off s.Color) s.Color {
+	if tint {
+		return on
+	}
+	return off
 }

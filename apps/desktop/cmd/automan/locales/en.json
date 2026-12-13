@@ -7640,10 +7640,6 @@
   "@pairingCodeIncomplete": {
     "description": "Pair with a code: the error under the form when the code typed has fewer than six digits."
   },
-  "pairingCodePlaceholder": "6 digits",
-  "@pairingCodePlaceholder": {
-    "description": "Pair with a code: the placeholder of the pairing code field, a narrow field."
-  },
   "pairingCodeTitle": "Pair with a code",
   "@pairingCodeTitle": {
     "description": "Pair over Wi-Fi: the heading of the form that pairs with the address and the six-digit code the phone shows."
@@ -13897,20 +13893,6 @@
       "count": {
         "type": "int",
         "example": "3"
-      }
-    }
-  },
-  "datasetsCell": "{column} · Row {row}",
-  "@datasetsCell": {
-    "description": "Datasets: the edit bar above the grid, which cell its field shows and edits: the column's name and the row's number.",
-    "placeholders": {
-      "column": {
-        "type": "String",
-        "example": "Email"
-      },
-      "row": {
-        "type": "int",
-        "example": "4"
       }
     }
   },

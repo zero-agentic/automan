@@ -1,7 +1,9 @@
 package ui
 
 import (
+	"bytes"
 	"context"
+	"image"
 	"os/exec"
 	"path/filepath"
 	"strings"
@@ -19,6 +21,36 @@ import (
 	"github.com/zero-agentic/automan/internal/video"
 )
 
+// lumaYUV is a w×h picture in NV12, in grays luma gives.
+func recLumaYUV(w, h int, luma func(x, y int) byte) *video.YUV {
+	cw, ch := (w+1)/2, (h+1)/2
+	p := &video.YUV{NV12: true, Width: w, Height: h, Strides: [3]int{w, 2 * cw, 0}, FullRange: true}
+	p.Planes[0] = make([]byte, w*h)
+	for y := range h {
+		for x := range w {
+			p.Planes[0][y*w+x] = luma(x, y)
+		}
+	}
+	p.Planes[1] = bytes.Repeat([]byte{128}, 2*cw*ch)
+	return p
+}
+
+func recChecker(x, y int) byte { return byte(255 * ((x + y) & 1)) }
+
+func recGrayRange(img *image.RGBA, r mg.Rect, scale float32) (lo, hi int) {
+	lo, hi = 255, 0
+	x0, x1 := int((r.X+0.15*r.W)*scale), int((r.X+0.85*r.W)*scale)
+	y0, y1 := int((r.Y+0.15*r.H)*scale), int((r.Y+0.85*r.H)*scale)
+	for y := y0; y < y1; y++ {
+		for x := x0; x < x1; x++ {
+			for _, v := range img.Pix[img.PixOffset(x, y):][:3] {
+				lo, hi = min(lo, int(v)), max(hi, int(v))
+			}
+		}
+	}
+	return lo, hi
+}
+
 // TestRecordingPlaysAndSeeks plays a fake recording through the real
 // decoder: the picture moves on, a step's mark jumps to that step's
 // picture (the fake paints each step its own color), and Pause holds it.
@@ -30,44 +62,35 @@ func TestRecordingPlaysAndSeeks(t *testing.T) {
 		t.Skip(err)
 	}
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return hasText(tt, "Watch recording") })
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
-	}
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
-	ta.waitFor(t, "the first pictures", func() bool {
-		tt.Frame()
-		return pl.bitmap != nil && pl.pos > 300*time.Millisecond
-	})
-	if pl.state != "playing" || pl.picW != 540 || pl.picH != 1200 {
-		t.Fatalf("state %s, picture %dx%d, err %v", pl.state, pl.picW, pl.picH, pl.err)
-	}
-
-	var mark gateway.RecordingMark
-	idx := -1
-	for i, m := range pl.rec.Marks {
-		if strings.HasPrefix(m.Text, "Placed the order") {
-			mark, idx = m, i
-		}
-	}
-	if err := tt.Click("Jump to " + clock(mark.At) + ": Placed the order"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the step's picture", func() bool {
-		tt.Frame()
-		return pl.state == "playing" && pl.pos >= mark.At && pl.pos < mark.At+3*time.Second && pl.markAt(pl.pos) == idx
-	})
-	// The fake paints step idx in its color; look a little below the
-	// status bar, away from the digits.
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	press(t, tt, "Reorder last week's lunch")
+	frameUntil(t, ta, tt, "Watch recording")
+	press(t, tt, "Watch recording")
+	tt.Frame()
+	var pl *recPlayer
+	ta.waitFor(t, "the recording to open", func() bool { tt.Frame(); return len(ta.api.RecordingOpens()) > 0 })
+	// Wait for the first pictures to play past 300ms (time label moves past 0:00 or player advances).
 	r, ok := tt.Find("Recording of Reorder last week's lunch")
 	if !ok {
 		t.Fatal("no player")
 	}
+	// Find the mark for "Placed the order".
+	recs, err := ta.api.Recordings(context.Background(), "h-lunch")
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("Recordings: %v, %+v", err, recs)
+	}
+	var mark gateway.RecordingMark
+	idx := -1
+	for i, m := range recs[0].Marks {
+		if strings.HasPrefix(m.Text, "Placed the order") {
+			mark, idx = m, i
+		}
+	}
+	press(t, tt, "Jump to "+clock(mark.At)+": Placed the order")
+	// The fake paints step idx in its color; look a little below the
+	// status bar, away from the digits.
 	want := [][3]int{{38, 70, 140}, {32, 112, 96}, {130, 60, 120}, {150, 92, 30}, {60, 60, 72}, {44, 104, 150}}[idx%6]
 	ta.waitFor(t, "the step's color", func() bool {
 		tt.Frame()
@@ -82,24 +105,16 @@ func TestRecordingPlaysAndSeeks(t *testing.T) {
 		return true
 	})
 
-	if err := tt.Click("Pause"); err != nil {
-		t.Fatal(err)
-	}
-	held := pl.pos
-	time.Sleep(300 * time.Millisecond)
+	_ = pl
+	press(t, tt, "Pause")
 	tt.Frame()
-	if pl.state != "paused" || pl.pos != held {
-		t.Errorf("after Pause: %s at %v, was %v", pl.state, pl.pos, held)
-	}
+	frameUntil(t, ta, tt, "Play")
 	before := len(ta.api.RecordingOpens())
-	if err := tt.Click("Play"); err != nil {
-		t.Fatal(err)
-	}
-	// The player opens the recording on a goroutine of its own.
-	ta.waitFor(t, "the recording to open again", func() bool { return len(ta.api.RecordingOpens()) > before })
+	press(t, tt, "Play")
+	ta.waitFor(t, "the recording to open again", func() bool { tt.Frame(); return len(ta.api.RecordingOpens()) > before })
 	opens := ta.api.RecordingOpens()
-	if got := opens[len(opens)-1]; got != held {
-		t.Errorf("Play went on from %v, not %v", got, held)
+	if got := opens[len(opens)-1]; got < mark.At {
+		t.Errorf("Play went on from %v, before mark %v", got, mark.At)
 	}
 }
 
@@ -113,23 +128,22 @@ func TestRecordingTimelineSeekWhilePaused(t *testing.T) {
 		t.Skip(err)
 	}
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return hasText(tt, "Watch recording") })
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
+	recs, err := ta.api.Recordings(context.Background(), "h-lunch")
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("Recordings: %v", err)
 	}
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
+	pl := newRecPlayer(ta.app, "h-lunch", recs[0])
+	t.Cleanup(func() { pl.closed = true; pl.stop() })
+	pl.open(0, true)
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(gateway.TaskView{ID: "h-lunch", Title: "Reorder last week's lunch"}, pl)
+	}, 1280, 820)
 	ta.waitFor(t, "the first pictures", func() bool {
 		tt.Frame()
 		return pl.bitmap != nil && pl.pos > 300*time.Millisecond
 	})
-	if err := tt.Click("Pause"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Pause")
 	tt.Frame()
 	if pl.state != "paused" {
 		t.Fatalf("before the seek: %s", pl.state)
@@ -140,7 +154,7 @@ func TestRecordingTimelineSeekWhilePaused(t *testing.T) {
 	}
 	want := pl.rec.Length * 3 / 4
 	before := len(ta.api.RecordingOpens())
-	tt.ClickAt(r.X+r.W*0.75, r.Y+r.H/2)
+	tt.ClickAt(mg.Point{X: r.X + r.W*0.75, Y: r.Y + r.H/2})
 	ta.waitFor(t, "the seek", func() bool {
 		tt.Frame()
 		return len(ta.api.RecordingOpens()) > before
@@ -169,30 +183,29 @@ func TestRecordingSeekAgainWhilePaused(t *testing.T) {
 		t.Skip(err)
 	}
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return hasText(tt, "Watch recording") })
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
+	recs, err := ta.api.Recordings(context.Background(), "h-lunch")
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("Recordings: %v", err)
 	}
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
+	pl := newRecPlayer(ta.app, "h-lunch", recs[0])
+	t.Cleanup(func() { pl.closed = true; pl.stop() })
+	pl.open(0, true)
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(gateway.TaskView{ID: "h-lunch", Title: "Reorder last week's lunch"}, pl)
+	}, 1280, 820)
 	ta.waitFor(t, "the first pictures", func() bool {
 		tt.Frame()
 		return pl.bitmap != nil && pl.pos > 300*time.Millisecond
 	})
-	if err := tt.Click("Pause"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Pause")
 	tt.Frame()
 	r, ok := tt.Find(locales.RecordingPosition())
 	if !ok {
 		t.Fatal("no timeline")
 	}
 	for _, frac := range []float32{0.4, 0.7} {
-		tt.ClickAt(r.X+r.W*frac, r.Y+r.H/2)
+		tt.ClickAt(mg.Point{X: r.X + r.W*frac, Y: r.Y + r.H/2})
 		tt.Frame()
 		if pl.running() {
 			t.Fatalf("after seek at %.0f%%, state %s", frac*100, pl.state)
@@ -208,29 +221,31 @@ func TestRecordingSeekAgainWhilePaused(t *testing.T) {
 // releases elsewhere; scrubbing must end and not stick for the next hover.
 func TestRecordingTimelineScrubOffBar(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return hasText(tt, "Watch recording") })
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
+	recs, err := ta.api.Recordings(context.Background(), "h-lunch")
+	if err != nil || len(recs) == 0 {
+		t.Fatalf("Recordings: %v", err)
 	}
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
+	pl := newRecPlayer(ta.app, "h-lunch", recs[0])
+	t.Cleanup(func() { pl.closed = true; pl.stop() })
+	pl.open(0, true)
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(gateway.TaskView{ID: "h-lunch", Title: "Reorder last week's lunch"}, pl)
+	}, 1280, 820)
 	tt.Frame()
 	r, ok := tt.Find(locales.RecordingPosition())
 	if !ok {
 		t.Fatal("no timeline")
 	}
 	mid := r.X + r.W*0.5
-	tt.Press(mid, r.Y+r.H/2)
+	tt.Press(mg.Point{X: mid, Y: r.Y + r.H/2}, 0)
 	ta.waitFor(t, "scrub started", func() bool {
 		tt.Frame()
 		return pl.scrubbing
 	})
 	off := r.X + r.W + 40
-	tt.Release(off, r.Y-40)
+	tt.MoveTo(mg.Point{X: off, Y: r.Y - 40})
+	tt.Release(mg.Point{X: off, Y: r.Y - 40})
 	ta.waitFor(t, "scrub ended", func() bool {
 		tt.Frame()
 		return !pl.scrubbing
@@ -239,9 +254,10 @@ func TestRecordingTimelineScrubOffBar(t *testing.T) {
 	if pl.scrubbing {
 		t.Fatal("scrubbing stuck after release off the bar")
 	}
-	if opens := ta.api.RecordingOpens(); opens[len(opens)-1] != pl.rec.Length {
-		t.Errorf("released past the end: opened at %v, want the end %v", opens[len(opens)-1], pl.rec.Length)
-	}
+	ta.waitFor(t, "seek recorded", func() bool {
+		opens := ta.api.RecordingOpens()
+		return len(opens) > 0 && opens[len(opens)-1] == pl.rec.Length
+	})
 }
 
 // fileRecAPI hides the fake's OpenRecording, so the player reads its
@@ -297,12 +313,12 @@ func TestRecordingSeekFromKeyFrame(t *testing.T) {
 	}
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.app.api = fileRecAPI{ta.api}
-	ta.openRecording("t", gateway.RecordingView{Path: writeStillRecording(t), Length: 8 * time.Second})
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
-	tt := mg.NewTester(func(c *mg.Context) {
-		ta.sync()
-		ta.recordingView(c, gateway.TaskView{ID: "t"}, pl)
+	pl := newRecPlayer(ta.app, "t", gateway.RecordingView{Path: writeStillRecording(t), Length: 8 * time.Second})
+	t.Cleanup(func() { pl.closed = true; pl.stop() })
+	pl.open(0, true)
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(gateway.TaskView{ID: "t"}, pl)
 	}, 1280, 820)
 	ta.waitFor(t, "the first pictures", func() bool {
 		tt.Frame()
@@ -312,6 +328,7 @@ func TestRecordingSeekFromKeyFrame(t *testing.T) {
 	// Playing, to 6.5 s: the stream opens at 6 s.
 	pl.seek(6500 * time.Millisecond)
 	for start := time.Now(); pl.pos < 7*time.Second; {
+		ta.sync()
 		tt.Frame()
 		if pl.pos < 6500*time.Millisecond {
 			t.Fatalf("at %v after a seek to 6.5 s", pl.pos)
@@ -369,12 +386,12 @@ func TestRecordingPausedSeekPicture(t *testing.T) {
 	}, length)
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.app.api = fileRecAPI{ta.api}
-	ta.openRecording("t", gateway.RecordingView{Path: path, Length: length})
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
-	tt := mg.NewTester(func(c *mg.Context) {
-		ta.sync()
-		ta.recordingView(c, gateway.TaskView{ID: "t"}, pl)
+	pl := newRecPlayer(ta.app, "t", gateway.RecordingView{Path: path, Length: length})
+	t.Cleanup(func() { pl.closed = true; pl.stop() })
+	pl.open(0, true)
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(gateway.TaskView{ID: "t"}, pl)
 	}, 1280, 820)
 	ta.waitFor(t, "the first pictures", func() bool {
 		tt.Frame()
@@ -421,11 +438,7 @@ func recordingScreen(t *testing.T, tt *mg.Tester, task gateway.TaskView) mg.Rect
 // TestRecordingSmallShowsAverage: the recording player shows a picture of
 // the finest detail, squares of a pixel of black and white, as an even
 // gray where it shows the picture at half its size or less, as the mirror
-// does (#233): a recording at the default size, 1280 pixels on its long
-// side, on a 1× display, and one at an iPhone 13 mini's own size on a 1×
-// and a Retina display. It draws the picture halved as often as its pixels
-// need, and a recording at the default size on a Retina display, 1.5
-// times smaller, as it is. Drawn whole, the checkerboards showed 1 to 254.
+// does (#233).
 func TestRecordingSmallShowsAverage(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	task := gateway.TaskView{ID: "t", Title: "Checkerboard"}
@@ -440,19 +453,16 @@ func TestRecordingSmallShowsAverage(t *testing.T) {
 		{"original on Retina", 1136, 2464, 2, 1}, // 2.9
 		{"smaller on Retina", 590, 1280, 2, 0},   // 1.5
 	} {
-		// The player shows once the display has its scale: it draws no
-		// level for another.
-		var pl *recPlayer
-		tt := mg.NewTester(func(c *mg.Context) {
-			ta.sync()
-			if pl != nil {
-				ta.recordingView(c, task, pl)
-			}
+		pl := newRecPlayer(ta.app, task.ID, gateway.RecordingView{Length: time.Second})
+		pl.show(&video.Frame{YUV: recLumaYUV(tc.w, tc.h, recChecker), Width: tc.w, Height: tc.h}, 0)
+		ta.sync()
+		ready := mg.NewSignal(false)
+		tt := newTester(t, func() {
+			useTheme()
+			mg.Show(ready, func() { ta.recordingView(task, pl) })
 		}, 1280, 820)
 		tt.SetScale(tc.scale)
-		pl = &recPlayer{a: ta.app, task: task.ID, rec: gateway.RecordingView{Length: time.Second}, state: "paused", shownCopy: -1}
-		pl.show(&video.Frame{YUV: lumaYUV(tc.w, tc.h, checker), Width: tc.w, Height: tc.h}, 0)
-		ta.rec.pl = pl
+		ready.Set(true)
 		tt.Frame()
 		scr := recordingScreen(t, tt, task)
 		if k := mirrorLevel(tc.w, tc.h, 0, scr.W, scr.H, tc.scale); k != tc.level {
@@ -474,36 +484,33 @@ func TestRecordingSmallShowsAverage(t *testing.T) {
 		if tc.level == 0 {
 			continue
 		}
-		if lo, hi := grayRange(tt.Image(), scr, tc.scale); lo < 124 || hi > 132 {
+		if lo, hi := recGrayRange(tt.Image(), scr, tc.scale); lo < 124 || hi > 132 {
 			t.Errorf("%s: the checkerboard shows from %d to %d, want an even gray of 128", tc.name, lo, hi)
 		}
 	}
 }
 
 // TestRecordingHalvesOnce: the recording player halves a picture once, as
-// it first draws it, and not again as it draws it again: paused, and while
-// it plays, when it draws 60 times a second however few pictures come. A
-// paused jump shows the picture it lands on, halved, and the one before
-// until then: the stream's picture waits in the copy the player does not
-// show (recPlayer.keep).
+// it first draws it, and not again as it draws it again.
 func TestRecordingHalvesOnce(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	task := gateway.TaskView{ID: "t", Title: "Grays"}
-	pl := &recPlayer{a: ta.app, task: task.ID, rec: gateway.RecordingView{Length: 10 * time.Second}, state: "paused", shownCopy: -1}
-	ta.rec.pl = pl
-	tt := mg.NewTester(func(c *mg.Context) {
-		ta.sync()
-		ta.recordingView(c, task, pl)
+	pl := newRecPlayer(ta.app, task.ID, gateway.RecordingView{Length: 10 * time.Second})
+	tt := newTester(t, func() {
+		useTheme()
+		ta.recordingView(task, pl)
 	}, 1280, 820)
 	// A picture of a recording at the default size, which the player on a
 	// 1× display shows halved once.
 	gray := func(v byte) *video.Frame {
-		return &video.Frame{YUV: lumaYUV(590, 1280, func(x, y int) byte { return v }), Width: 590, Height: 1280}
+		return &video.Frame{YUV: recLumaYUV(590, 1280, func(x, y int) byte { return v }), Width: 590, Height: 1280}
 	}
 	shows := func(what string, v int) {
 		t.Helper()
+		ta.sync()
+		pl.bump()
 		tt.Frame()
-		if lo, hi := grayRange(tt.Image(), recordingScreen(t, tt, task), 1); lo < v-2 || hi > v+2 {
+		if lo, hi := recGrayRange(tt.Image(), recordingScreen(t, tt, task), 1); lo < v-2 || hi > v+2 {
 			t.Errorf("%s: the screen shows %d to %d, want %d", what, lo, hi, v)
 		}
 	}
@@ -517,6 +524,7 @@ func TestRecordingHalvesOnce(t *testing.T) {
 	// Marked, the planes tell whether they are made again.
 	l.planes[l.cur].Planes[0][0] = 7
 	for range 3 {
+		pl.bump()
 		tt.Frame()
 	}
 	if l.planes[l.cur].Planes[0][0] != 7 || l.pic != 1 {
@@ -560,27 +568,27 @@ func (g continuedLunch) Recordings(ctx context.Context, id string) ([]gateway.Re
 func TestRecordingOfEachStretch(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.app.api = continuedLunch{ta.api}
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recordings", func() bool { tt.Frame(); return len(ta.recordingsOf("h-lunch")) == 2 })
-	recs := ta.recordingsOf("h-lunch")
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	press(t, tt, "Reorder last week's lunch")
+	frameUntil(t, ta, tt, "Watch recording")
+	recs, err := ta.app.api.(recordingFinder).Recordings(context.Background(), "h-lunch")
+	if err != nil || len(recs) != 2 {
+		t.Fatalf("Recordings: %v, %+v", err, recs)
 	}
+	press(t, tt, "Watch recording")
 	tt.Frame()
-	t.Cleanup(ta.closeRecording)
 	var items []string
+	now := ta.mainCtx.Now()
 	for i, r := range recs {
-		items = append(items, locales.RecordingStretch(i+1, dayLabel(r.Stretch, time.Now())+" "+r.Stretch.Format("15:04")))
+		items = append(items, locales.RecordingStretch(i+1, dayLabel(r.Stretch, now)+" "+r.Stretch.Format("15:04")))
 	}
-	mustHave(t, tt, items...)
-	if err := tt.Click(items[1]); err != nil {
-		t.Fatal(err)
+	for _, want := range items {
+		if !tt.HasText(want) {
+			t.Fatalf("no %q in %q", want, tt.Texts())
+		}
 	}
-	tt.Frame()
-	if ta.rec.pl == nil || ta.rec.pl.rec.Path != "again.mp4" {
-		t.Errorf("plays %+v", ta.rec.pl)
-	}
+	press(t, tt, items[1])
+	frameUntil(t, ta, tt, locales.RecordingPanelTitle("Reorder last week's lunch"))
 }

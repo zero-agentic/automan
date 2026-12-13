@@ -3,8 +3,6 @@ package ui
 import (
 	"testing"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 )
@@ -23,18 +21,17 @@ func TestBlockedAppsShareAName(t *testing.T) {
 		{Name: "Trust", ID: "com.sixdays.trust", Kind: "Finance"},
 		{Name: "Trust", ID: "sg.trust", Kind: "Finance"},
 	}
-	ta.settings.BlockedApps = append([]BlockedApp(nil), rows...)
-	ta.reported.BlockedApps = append([]BlockedApp(nil), rows...)
-	ta.page, ta.set.sec = pageSettings, secSafety
-	tt := mg.NewTester(ta.view, 1280, 2600)
-	tt.Frame()
+	ta.settings.Update(func(s *Settings) { s.BlockedApps = append([]BlockedApp(nil), rows...) })
+	ta.openSettings(secSafety)
+	tt := newTester(t, ta.view, 1280, 2600)
+	settle(tt)
 
 	// Click finds the first remove button of that label: the first row's.
 	if err := tt.Click(locales.SettingsSafetyUnblockApp("Trust")); err != nil {
 		t.Fatal(err)
 	}
-	tt.Frame()
-	if got := ta.settings.BlockedApps; len(got) != 1 || got[0].ID != "sg.trust" {
+	settle(tt)
+	if got := ta.settings.Peek().BlockedApps; len(got) != 1 || got[0].ID != "sg.trust" {
 		t.Fatalf("after removing the first Trust: %+v", got)
 	}
 	if len(reported) == 0 {

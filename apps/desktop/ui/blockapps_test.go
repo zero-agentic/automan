@@ -15,36 +15,30 @@ import (
 // and a name no app has gets a warning before it is blocked as typed.
 func TestAddAppPicksFromThePhones(t *testing.T) {
 	ga := newGatewayApp(t, true)
-	ga.page, ga.set.sec = pageSettings, secSafety
-	tt := mg.NewTester(ga.view, 1280, 2600)
-	ga.waitFor(t, "the phones", func() bool { tt.Frame(); return len(ga.devices) > 0 })
+	ga.openSettings(secSafety)
+	tt := newTester(t, ga.view, 1280, 2600)
+	ga.waitFor(t, "the phones", func() bool { tt.Frame(); return len(ga.devices.Peek()) > 0 })
+	adding := func() bool { _, ok := tt.AccessByRole(mg.RoleTextField, locales.SettingsSafetyAppLabel()); return ok }
 	open := func() {
 		t.Helper()
-		if err := tt.Click(locales.SettingsSafetyAddApp()); err != nil {
-			t.Fatal(err)
-		}
-		ga.waitFor(t, "the phones' apps", func() bool { tt.Frame(); return ga.apps.loaded && !ga.apps.at.IsZero() && len(ga.apps.list) > 0 })
-		tt.Frame()
+		press(t, tt, locales.SettingsSafetyAddApp())
+		ga.waitFor(t, "the phones' apps", func() bool { tt.Frame(); return tt.HasText(locales.SettingsSafetyAppsOnPhones()) })
 	}
 	blocked := func(name, id string) bool {
-		return slices.ContainsFunc(ga.settings.BlockedApps, func(b BlockedApp) bool { return b.Name == name && b.ID == id })
+		return slices.ContainsFunc(ga.settings.Peek().BlockedApps, func(b BlockedApp) bool { return b.Name == name && b.ID == id })
 	}
 
 	open()
-	if !hasText(tt, locales.SettingsSafetyAppsOnPhones()) || !hasText(tt, "Chatter") || !hasText(tt, "com.chatter.app") {
+	if !tt.HasText("Chatter") || !tt.HasText("com.chatter.app") {
 		t.Fatalf("the phones' apps are not offered: %q", tt.Texts())
 	}
 	tt.Type("chat")
-	tt.Frame()
-	if !hasText(tt, "Chatter") || hasText(tt, "Dinely") || hasText(tt, locales.SettingsSafetyAppNoMatch("chat")) {
+	if !tt.HasText("Chatter") || tt.HasText("Dinely") || tt.HasText(locales.SettingsSafetyAppNoMatch("chat")) {
 		t.Fatalf("typing did not narrow the apps: %q", tt.Texts())
 	}
-	if err := tt.Click(locales.SettingsSafetyBlockApp("Chatter")); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !blocked("Chatter", "com.chatter.app") || ga.set.adding {
-		t.Fatalf("Chatter not blocked by its id: %+v", ga.settings.BlockedApps)
+	press(t, tt, locales.SettingsSafetyBlockApp("Chatter"))
+	if !blocked("Chatter", "com.chatter.app") || adding() {
+		t.Fatalf("Chatter not blocked by its id: %+v", ga.settings.Peek().BlockedApps)
 	}
 
 	// An exact name, typed: the app of that name, by its id.
@@ -53,28 +47,20 @@ func TestAddAppPicksFromThePhones(t *testing.T) {
 		t.Fatal("Chatter is offered again")
 	}
 	tt.Type("dinely")
-	tt.Frame()
-	if err := tt.Click(locales.SettingsSafetyBlock()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, locales.SettingsSafetyBlock())
 	if !blocked("Dinely", "com.dinely.app") {
-		t.Fatalf("Dinely not blocked by its id: %+v", ga.settings.BlockedApps)
+		t.Fatalf("Dinely not blocked by its id: %+v", ga.settings.Peek().BlockedApps)
 	}
 
 	// A typo: warned, and blocked by the name as typed.
 	open()
 	tt.Type("Nortbank")
-	tt.Frame()
-	if !hasText(tt, locales.SettingsSafetyAppNoMatch("Nortbank")) {
+	if !tt.HasText(locales.SettingsSafetyAppNoMatch("Nortbank")) {
 		t.Fatalf("no warning for a name no app has: %q", tt.Texts())
 	}
-	if err := tt.Click(locales.SettingsSafetyBlock()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	tt.Key(0, mg.KeyEnter)
 	if !blocked("Nortbank", "") {
-		t.Fatalf("the typed name is not blocked: %+v", ga.settings.BlockedApps)
+		t.Fatalf("the typed name is not blocked: %+v", ga.settings.Peek().BlockedApps)
 	}
 }
 

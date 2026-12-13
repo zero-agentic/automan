@@ -2,8 +2,8 @@ package ui
 
 import (
 	"strconv"
-	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -13,72 +13,58 @@ import (
 
 func iconPNG() []byte { return assets.Icon256 }
 
-// view builds the main window: the sidebar and the page it chose.
-func (a *app) view(c *mg.Context) {
-	p := applyTheme(c)
-	a.buildSeq++
-	a.unseen = c.WindowHidden() || time.Since(a.hidAt) < hideSettle
-	for _, msg := range a.toasts {
-		c.Toast(msg)
-	}
-	a.toasts = nil
-	a.oneByOneTick()
-	if c.Shortcut(mg.Cmd, mg.KeyW) && a.main != nil {
-		a.main.Hide()
-	}
+// view is the main window: the sidebar and the page it chose. It runs
+// once; what changes follows the app's signals.
+func (a *app) view() {
+	useTheme()
+	c := mg.Current()
+	a.mainCtx = c
+	a.followOneByOne()
+	a.followTray()
+	mg.Shortcut(mg.Cmd, mg.KeyW, func() {
+		if a.main != nil {
+			a.main.Hide()
+		}
+	})
 	// Where the window shows its material, the root draws no background
 	// and the sidebar none of its own: the material is the sidebar's.
-	if c.Vibrancy() {
-		c.Root().Background(mg.Transparent)
-	}
-	mg.Row(c).Fill().AlignItems(mg.Stretch).Children(func() {
-		a.sidebar(c)
-		mg.Column(c).Grow(1).MinWidth(0).Background(p.bg).Children(func() {
+	vibrant := c.Vibrancy()
+	c.Root().Style(s.When(vibrant.Get, s.Background(s.Transparent)))
+	mg.Row().Style(s.Width(s.Fill), s.Height(s.Fill), s.Align(s.Stretch)).Children(func() {
+		a.sidebar()
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Background(pal.bg)).Children(func() {
 			// A page fades in where the last one was.
-			mg.Column(c.Key(a.page)).Grow(1).MinHeight(0).Transition(swapIn()).Children(func() {
-				switch a.page {
-				case pageActivity:
-					a.activityPage(c)
-				case pageSettings:
-					a.settingsPage(c)
-				case pageAddPhone:
-					a.addPhonePage(c)
-				case pageTasks:
-					a.tasksPage(c)
-				case pageDatasets:
-					a.datasetsPage(c)
-				case pageNeeds:
-					a.needsPage(c)
-				default:
-					a.phonesPage(c)
-				}
+			mg.DynamicOn(a.page.Get, func(p page) {
+				mg.Column().Style(s.Grow(1), s.MinHeight(0), swapIn).Children(func() { a.pageView(p) })
 			})
 		})
 	})
-	a.telemetryDialogs(c)
-	a.updateDialogs(c)
-	a.shotDialog(c)
-	a.removeDialog(c)
-	a.companionDialog(c)
-	a.awayDialog(c)
-	a.awayByHandDialog(c)
-	a.phoneWiFiDialog(c)
-	a.schedDialog(c)
-	a.liteDialog(c)
-	a.sweepMirrors()
-	// A QR pairing lasts while its step shows, and a recording plays while
-	// Activity does.
-	if (a.page != pageAddPhone || a.add.step != "qr" || a.add.pair.form) && a.add.pair.cancel != nil {
-		a.stopPairing()
-	}
-	if a.page != pageActivity && a.rec.pl != nil {
-		a.closeRecording()
-	}
-	// The panel shows approvals the page cannot: sync it after a page
-	// change, once this build is done.
-	if a.page != a.panelPage && a.main != nil {
-		a.panelPage = a.page
-		a.main.Update(a.syncPanel)
+	a.linkView()
+	a.schedDialog()
+	a.feedbackDialog()
+	a.updateDialogs()
+	a.removeDialog()
+	a.companionDialog()
+	a.wallDialogs()
+}
+
+// pageView is a page of the main window.
+func (a *app) pageView(p page) {
+	switch p {
+	case pageActivity:
+		a.activityPage()
+	case pageSettings:
+		a.settingsPage()
+	case pageAddPhone:
+		a.addPhonePage()
+	case pageTasks:
+		a.tasksPage()
+	case pageDatasets:
+		a.datasetsPage()
+	case pageNeeds:
+		a.needsPage()
+	default:
+		a.phonesPage()
 	}
 }
 
@@ -92,147 +78,144 @@ const (
 
 // sidebar is the prototype's nav: the logo, the phones, Add phone, and
 // Tasks, Datasets, Activity, Settings and Stop all at the bottom.
-func (a *app) sidebar(c *mg.Context) {
-	p := pal(c)
+func (a *app) sidebar() {
+	c := mg.Current()
 	bar := c.TitleBar()
-	side := mg.Column(c).Width(sidebarWidth).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(p.line).
-		Padding(0, sp2, sp3, sp2).Gap(2)
-	if !c.Vibrancy() {
-		side.Background(p.wing)
-	}
-	side.Children(func() {
+	vibrant := c.Vibrancy()
+	mg.Column().Style(sideStyle, s.When(func() bool { return !vibrant.Get() }, s.Background(pal.wing))).Children(func() {
 		// The header: the window controls, then the brand.
-		left := float32(6)
-		if bar.Left > 0 {
-			left = bar.Left - 8 + 10
-		}
-		mg.Row(c).Height(headerHeight).Shrink(0).AlignItems(mg.Center).Gap(sp2).Padding(0, 6, 0, left).DragWindow().Children(func() {
-			mg.Image(c, logo).Size(20, 20).Label("Automan")
-			mg.Text(c, "Automan").FontSize(fsBody).FontWeight(fwSemibold).TextColor(p.ink)
-		})
-		mg.Text(c, locales.SidebarPhones()).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(sp1, rowInset, 6, rowInset)
-		a.sidebarPhones(c)
-		on := a.page == pageAddPhone
-		add := phoneRow(c, on).MinHeight(32)
-		if add.Clicked() {
-			a.page = pageAddPhone
-			a.add.reset(a)
-		}
-		add.TextColor(navInk(c, add, on)).Label(locales.SidebarAddPhone()).Children(func() {
-			mg.Icon(c, icPlus).FontSize(iconBody)
-			mg.Text(c, locales.SidebarAddPhone()).FontSize(fsBody)
-		})
-
-		mg.Spacer(c)
-		a.agentCard(c)
-		a.oldHomeCard(c)
-		a.updateCards(c)
-		mg.Column(c).Gap(2).Padding(sp2, 0, 0, 0).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-			if a.batch() {
-				footRow(c, icInbox, icInboxOn, locales.NeedsSection(), a.needsCount(), a.page == pageNeeds, func() { a.openNeeds("") })
-				footRow(c, icTasks, icTasksOn, locales.SidebarTasks(), len(a.runningJobs()), a.page == pageTasks, func() {
-					// The row of the page that shows leads back to the list.
-					if a.page == pageTasks {
-						a.jobs.open = ""
-					}
-					a.page = pageTasks
-				})
-				footRow(c, icDatasets, icDatasetsOn, locales.SidebarDatasets(), 0, a.page == pageDatasets, func() { a.page = pageDatasets })
+		left := func() float32 {
+			if l := bar.Get().Left; l > 0 {
+				return l - 8 + 10
 			}
-			footRow(c, icHistory, icHistoryOn, locales.SidebarActivity(), 0, a.page == pageActivity, func() {
-				a.page = pageActivity
-				a.act.load(a)
-			})
-			footRow(c, icSettings, icSettingsOn, locales.SidebarSettings(), 0, a.page == pageSettings, func() { a.page = pageSettings })
+			return 6
+		}
+		mg.Row().Style(brandRow, s.PaddingLeft(left)).DragWindow().Children(func() {
+			mg.Image(logo).Style(s.Size(20)).Label("Automan")
+			mg.Text("Automan").Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.TextColor(pal.ink))
+		})
+		mg.Text(locales.SidebarPhones()).Style(eyebrow, s.Padding(sp1, rowInset, 6, rowInset))
+		a.sidebarPhones()
+		navRow(icPlus, icPlus, locales.SidebarAddPhone(), nil, a.onPage(pageAddPhone), func() { a.addPhone(addChoose, "") }).
+			Style(s.MinHeight(32))
+
+		mg.Spacer()
+		a.agentCard()
+		a.oldHomeCard()
+		a.updateCards()
+		mg.Column().Style(s.Gap(2), s.PaddingTop(sp2), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).Children(func() {
+			if a.batch() {
+				a.followJobs()
+				needs := func() string { return count(a.needsCount()) }
+				navRow(icInbox, icInboxOn, locales.NeedsSection(), needs, a.onPage(pageNeeds), func() {
+					a.needsShown.Set("")
+					a.page.Set(pageNeeds)
+				}).Style(footRowStyle)
+				running := func() string { return count(a.runningCount()) }
+				navRow(icTasks, icTasksOn, locales.SidebarTasks(), running, a.onPage(pageTasks), func() {
+					// The row of the page that shows leads back to the list.
+					if a.page.Peek() == pageTasks {
+						a.jobs.open.Set("")
+					}
+					a.page.Set(pageTasks)
+				}).Style(footRowStyle)
+				navRow(icDatasets, icDatasetsOn, locales.SidebarDatasets(), nil, a.onPage(pageDatasets), func() { a.page.Set(pageDatasets) }).Style(footRowStyle)
+			}
+			navRow(icHistory, icHistoryOn, locales.SidebarActivity(), nil, a.onPage(pageActivity), func() { a.page.Set(pageActivity) }).Style(footRowStyle)
+			navRow(icSettings, icSettingsOn, locales.SidebarSettings(), nil, a.onPage(pageSettings), func() { a.page.Set(pageSettings) }).Style(footRowStyle)
 			// Stop all shows once Automan lists a phone: before that it has
 			// nothing to stop. Its shortcut works either way.
-			if len(a.devices) == 0 {
-				return
-			}
-			stop := mg.ButtonBase(c).Height(32).Padding(0, 10, 0, rowInset).Radius(rControl).Gap(10).AlignItems(mg.Center).Justify(mg.Start).Label(locales.SidebarStopAll())
-			switch {
-			case stop.Pressed():
-				stop.Background(p.redTint.Mix(p.redLine, 0.5))
-			case stop.Hovered():
-				stop.Background(p.redTint)
-			}
-			if stop.Clicked() {
-				a.stopAll()
-			}
-			stop.TextColor(p.red).Children(func() {
-				mg.Icon(c, icStop).FontSize(iconBody)
-				mg.Text(c, locales.SidebarStopAll()).FontSize(fsBody).Grow(1)
-				mg.Text(c, a.shortcutLabel()).FontSize(fsCaption).TextColor(p.ink3)
+			mg.Show(func() bool { return len(a.devices.Get()) > 0 }, func() {
+				mg.ButtonBase().Label(locales.SidebarStopAll()).Style(stopRow).OnClick(a.stopAll).Children(func() {
+					mg.Icon(icStop).Style(s.FontSize(iconBody))
+					mg.Text(locales.SidebarStopAll()).Style(s.FontSize(fsBody), s.Grow(1))
+					mg.Text(a.shortcutLabel).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+				})
 			})
 		})
 	})
 }
 
-// sidebarPhones are the sidebar's rows of phones, after All phones once
-// there is one; with more than fleetPhones, All phones and the
-// groups (sidebarGroups). They scroll when there are more than the window
-// shows, between the brand and Add phone, which stay in view with
-// Activity, Settings and Stop all. The selected phone's row comes into
-// view when the selection changes, as by a tile of All phones.
-func (a *app) sidebarPhones(c *mg.Context) {
-	p := pal(c)
-	phones := a.page == pagePhones
-	reveal := func(row mg.Element, id string) {
-		if a.selShown != id {
-			a.selShown = id
-			row.ScrollIntoView()
-		}
+var (
+	sideStyle = s.Of(s.Width(sidebarWidth), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(pal.line),
+		s.Padding(0, sp2, sp3, sp2), s.Gap(2))
+	brandRow = s.Of(s.Height(headerHeight), s.NoShrink(true), s.Align(s.Center), s.Gap(sp2), s.PaddingRight(6))
+	stopRow  = s.Of(s.Height(32), s.Padding(0, 10, 0, rowInset), s.Radius(rControl), s.Gap(10), s.Align(s.Center), s.Justify(s.Start),
+		s.TextColor(pal.red), fade, s.Hover(s.Background(pal.redTint)), s.Pressed(s.Background(redPressed)))
+	footRowStyle = s.Height(32)
+)
+
+// onPage returns whether the main window shows p, followed.
+func (a *app) onPage(p page) func() bool {
+	return func() bool { return a.page.Get() == p }
+}
+
+// count is a count for a badge, "" for none.
+func count(n int) string {
+	if n == 0 {
+		return ""
 	}
+	return strconv.Itoa(n)
+}
+
+// batch reports whether the runner keeps datasets and templates, so that the
+// sidebar offers Tasks and Datasets.
+func (a *app) batch() bool {
+	p := a.opt.Pilot
+	return p != nil && p.Datasets() != nil && p.Templates() != nil
+}
+
+// sidebarPhones are the sidebar's rows of phones, after All phones once
+// there is one. They scroll when there are more than the window shows,
+// between the brand and Add phone, which stay in view with Activity,
+// Settings and Stop all. The selected phone's row comes into view when the
+// selection changes, as by a tile of All phones.
+func (a *app) sidebarPhones() {
+	phones := a.onPage(pagePhones)
 	// The margins and padding leave room for the rows' focus rings, which
 	// the view would clip, without moving the rows.
-	ring := float32(3)
-	list := mg.Scroll(c).MinHeight(0).Margin(-ring, -8).Padding(ring, 8).Gap(2).Label(locales.SidebarPhones())
-	list.Children(func() {
-		if a.fleetGroups() {
-			a.sidebarGroups(c)
-			return
-		}
-		if len(a.devices) > 0 {
-			on := phones && a.sel == allPhones
-			row := phoneRow(c, on)
-			if row.Clicked() {
-				a.showGroup("")
-			}
-			if on {
-				reveal(row, allPhones)
-			}
-			row.MinHeight(32).TextColor(navInk(c, row, on)).Label(locales.SidebarAllPhones()).Children(func() {
-				mg.Icon(c, pick(on, icGridOn, icGrid)).FontSize(iconBody)
-				mg.Text(c, locales.SidebarAllPhones()).FontSize(fsBody)
+	const ring = 3
+	mg.ScrollView().Style(s.MinHeight(0), s.Margin(-ring, -8), s.Padding(ring, 8), s.Gap(2)).Label(locales.SidebarPhones()).Children(func() {
+		mg.Show(a.fleetGroups, a.sidebarGroups, func() {
+			mg.Show(func() bool { return len(a.devices.Get()) > 0 }, func() {
+				on := func() bool { return phones() && a.sel.Get() == allPhones }
+				row := navRow(icGrid, icGridOn, locales.SidebarAllPhones(), nil, on, func() { a.selectPhone(allPhones) })
+				revealWhen(row, on)
 			})
-		}
-		for _, d := range a.devices {
-			d := d
-			on := phones && a.sel == d.Info.ID
-			// A phone joining or leaving the list grows in or closes up.
-			row := phoneRow(c.Key(d.Info.ID), on).Transition(listRow())
-			if row.Clicked() {
-				a.selectPhone(d.Info.ID)
-			}
-			if on {
-				reveal(row, d.Info.ID)
-			}
-			row.ContextMenu(func(m *mg.Menu) { a.phoneMenu(m, d) })
-			row.MinHeight(44).Label(locales.SidebarPhoneRow(d.Info.Name, sidebarLine(d))).Children(func() {
-				statusDot(c, d)
-				mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-					name := mg.Text(c, d.Info.Name).FontSize(fsBody).FontWeight(fwMedium).SingleLine()
-					if d.Status == gateway.DeviceOffline {
-						name.TextColor(p.ink2)
-					}
-					// No empty second line: it would lift the name off the
-					// dot beside it.
-					if line := sidebarLine(d); line != "" {
-						textSwap(mg.Text(c, line).FontSize(fsCaption).TextColor(p.ink2).SingleLine())
-					}
+			mg.ForStore(a.devices, deviceKey, func(d *mg.Store[gateway.DeviceView]) {
+				id := d.Peek().Info.ID
+				on := func() bool { return phones() && a.sel.Get() == id }
+				name := d.Select(func(v *gateway.DeviceView) string { return v.Info.Name })
+				line := d.Select(func(v *gateway.DeviceView) string { return sidebarLine(*v) })
+				offline := d.Select(func(v *gateway.DeviceView) bool { return v.Status == gateway.DeviceOffline })
+				// A phone joining or leaving the list grows in or closes up.
+				row := navRowBase(on).Style(rowIn, s.MinHeight(44)).OnClick(func() { a.selectPhone(id) }).
+					ContextMenu(a.phoneMenu(id)).
+					Label(func() string { return locales.SidebarPhoneRow(name.Get(), line.Get()) })
+				revealWhen(row, on)
+				row.Children(func() {
+					statusDot(d)
+					mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+						mg.Text(name).Style(s.FontSize(fsBody), s.FontWeight(fwMedium), s.SingleLine(true), s.TextColor(pal.ink),
+							s.When(offline, s.TextColor(pal.ink2)))
+						// No empty second line: it would lift the name off the
+						// dot beside it.
+						mg.Show(func() bool { return line.Get() != "" }, func() {
+							textSwap(mg.Text(line).Style(caption, s.SingleLine(true)))
+						})
+					})
+					a.webMirrorBadge(id)
 				})
-				a.webMirrorBadge(c, d.Info.ID)
 			})
+		})
+	})
+}
+
+// revealWhen scrolls row into view as on turns true.
+func revealWhen(row mg.Element, on func() bool) {
+	mg.Watch(on, func(v, _ bool) {
+		if v {
+			row.ScrollIntoView(mg.ScrollIntoViewOptions{})
 		}
 	})
 }
@@ -252,19 +235,11 @@ func sidebarLine(d gateway.DeviceView) string {
 	return virtualKind(d.Info.Platform) + " · " + line
 }
 
-// phoneRow is a row of the sidebar: a phone, All phones, Add phone.
-func phoneRow(c *mg.Context, on bool) mg.Element {
-	p := pal(c)
-	row := mg.ButtonBase(c).MinHeight(32).Padding(6, 10, 6, rowInset).Radius(rControl).Gap(10).AlignItems(mg.Center).Justify(mg.Start).FillWidth()
-	switch {
-	case on:
-		row.Background(p.ink.Alpha(wingSelAlpha))
-	case row.Pressed():
-		row.Background(p.ink.Alpha(wingSelAlpha))
-	case row.Hovered():
-		row.Background(p.ink.Alpha(wingHoverAlpha))
-	}
-	return fillFade(row)
+// navRowBase is a row of the sidebar that on selects: a phone, All
+// phones, Add phone, a page at its foot. Its words are the secondary ink
+// at rest and the primary one when selected or hovered.
+func navRowBase(on func() bool) mg.Element {
+	return mg.ButtonBase().Style(navRowStyle, s.When(on, navRowOn))
 }
 
 // A sidebar row's fill when selected and when hovered: the ink, faint, so
@@ -274,30 +249,27 @@ const (
 	wingHoverAlpha = 0.045
 )
 
-// navInk is the ink of a row of the sidebar with an icon and one line:
-// the secondary ink at rest, the primary when selected or hovered.
-func navInk(c *mg.Context, row mg.Element, on bool) mg.Color {
-	p := pal(c)
-	if on || row.Hovered() {
-		return p.ink
-	}
-	return p.ink2
-}
+var (
+	navRowStyle = s.Of(s.Width(s.Fill), s.MinHeight(32), s.Padding(6, 10, 6, rowInset), s.Radius(rControl), s.Gap(10),
+		s.Align(s.Center), s.Justify(s.Start), s.TextColor(pal.ink2), fade,
+		s.Hover(s.Background(pal.ink.Alpha(wingHoverAlpha)), s.TextColor(pal.ink)),
+		s.Pressed(s.Background(pal.ink.Alpha(wingSelAlpha))))
+	navRowOn = s.Of(s.Background(pal.ink.Alpha(wingSelAlpha)), s.TextColor(pal.ink),
+		s.Hover(s.Background(pal.ink.Alpha(wingSelAlpha))))
+	countStyle = s.Of(s.FontSize(fsCaption), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.TextColor(pal.white),
+		s.Padding(1, 6), s.Radius(999), s.Background(pal.accentBtn))
+)
 
-// footRow is a row at the foot of the sidebar: Activity, Settings. Its
-// icon is icOn while the row is selected.
-func footRow(c *mg.Context, ic, icOn *mg.SVG, text string, count int, on bool, click func()) {
-	row := phoneRow(c, on).Height(32).Label(text)
-	if row.Clicked() {
-		click()
-	}
-	row.TextColor(navInk(c, row, on)).Children(func() {
-		mg.Icon(c, pick(on, icOn, ic)).FontSize(iconBody)
-		mg.Text(c, text).FontSize(fsBody).Grow(1)
-		if count > 0 {
-			p := pal(c)
-			mg.Text(c, strconv.Itoa(count)).FontSize(fsCaption).FontWeight(fwSemibold).FontFeatures("tnum").TextColor(p.white).
-				Padding(1, 6).Radius(999).Background(p.accentBtn)
+// navRow is a sidebar row of an icon and words, the icon icOn while the
+// row is selected, with a count after the words while count gives one.
+func navRow(ic, icOn *mg.SVG, text string, count func() string, on func() bool, click func()) mg.Element {
+	return navRowBase(on).Label(text).OnClick(click).Children(func() {
+		mg.Icon(func() *mg.SVG { return pick(on(), icOn, ic) }).Style(s.FontSize(iconBody))
+		mg.Text(text).Style(s.FontSize(fsBody), s.Grow(1))
+		if count != nil {
+			mg.Show(func() bool { return count() != "" }, func() {
+				mg.Text(count).Style(countStyle)
+			})
 		}
 	})
 }
@@ -313,44 +285,52 @@ func pick(on bool, a, b *mg.SVG) *mg.SVG {
 
 // statusDot is a phone's dot: green and pulsing while an agent works,
 // amber when it needs the person or setup, gray at rest, a ring offline.
-func statusDot(c *mg.Context, d gateway.DeviceView) mg.Element {
-	p := pal(c)
-	switch d.Status {
-	case gateway.DeviceWorking:
-		if d.AgentLeft {
-			return dot(c, p.ink3, false)
-		}
-		return dot(c, p.green, true)
-	case gateway.DeviceNeedsYou, gateway.DeviceNeedsSetup, gateway.DeviceLocked:
-		return dot(c, p.amberDot, false)
-	case gateway.DeviceOffline:
-		return hollowDot(c)
-	}
-	return dot(c, p.ink3, false)
+func statusDot(d *mg.Store[gateway.DeviceView]) {
+	status := d.Select(func(v *gateway.DeviceView) gateway.DeviceStatus { return v.Status })
+	left := d.Select(func(v *gateway.DeviceView) bool { return v.AgentLeft })
+	statusDotOf(status.Get, left.Get)
+}
+
+func statusDotOf(status func() gateway.DeviceStatus, left func() bool) {
+	mg.Show(func() bool { return status() == gateway.DeviceOffline }, func() { hollowDot() }, func() {
+		dot(func() s.Color {
+			switch status() {
+			case gateway.DeviceWorking:
+				if left() {
+					return pal.ink3
+				}
+				return pal.green
+			case gateway.DeviceNeedsYou, gateway.DeviceNeedsSetup, gateway.DeviceLocked:
+				return pal.amberDot
+			}
+			return pal.ink3
+		}, func() bool { return status() == gateway.DeviceWorking && !left() })
+	})
 }
 
 // pageHeader is the header of a page, as high as the sidebar's brand
 // row beside it, which drags the window.
-func pageHeader(c *mg.Context, fn func()) {
-	pad := float32(sp6)
-	if bar := c.TitleBar(); bar.Right > 0 {
-		pad = bar.Right + sp3
-	}
-	pageHeaderPad(c, pad, fn)
+func pageHeader(fn func()) {
+	bar := mg.Current().TitleBar()
+	pageHeaderPad(func() float32 {
+		if r := bar.Get().Right; r > 0 {
+			return r + sp3
+		}
+		return sp6
+	}, fn)
 }
 
 // pageHeaderPad is a page's header with pad on its right: beside the
 // right panel, whose own head leaves the title bar's buttons room.
-func pageHeaderPad(c *mg.Context, pad float32, fn func()) {
-	p := pal(c)
-	mg.Row(c).MinHeight(headerHeight).Shrink(0).Padding(sp2, pad, sp2, sp6).Gap(10).AlignItems(mg.Center).
-		BorderWidth(0, 0, 1, 0).BorderColor(p.line).DragWindow().Children(fn)
+func pageHeaderPad(pad func() float32, fn func()) {
+	mg.Row().Style(pageHead, s.PaddingRight(pad)).DragWindow().Children(fn)
 }
 
+var pageHead = s.Of(s.MinHeight(headerHeight), s.NoShrink(true), s.Padding(sp2, sp6), s.Gap(10), s.Align(s.Center),
+	s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line))
+
 // pageTitle is the title in a page's header.
-func pageTitle(c *mg.Context, text string) mg.Element {
-	return mg.Text(c, text).FontSize(fsTitle3).FontWeight(fwSemibold)
-}
+func pageTitle(text string) mg.Element { return mg.Text(text).Style(titleText) }
 
 // unlockIcon is the icon of Unlock.
 func unlockIcon() *mg.SVG { return icUnlock }

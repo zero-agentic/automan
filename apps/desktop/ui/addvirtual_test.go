@@ -14,93 +14,106 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// addVirtualApp opens Add phone on a Mac, on a fake whose virtual phones
-// wait for BootVirtual once started.
-func addVirtualApp(t *testing.T) (*testApp, *mg.Tester) {
+// simUDID is the fake's first Simulator.
+const simUDID = "5F1E7A2C-SIM-17"
+
+// virtualApp is a Mac's client, on a fake whose virtual phones wait for
+// BootVirtual once started.
+func virtualApp(t *testing.T) *testApp {
+	t.Helper()
 	old := guideOS
 	guideOS = "darwin"
 	t.Cleanup(func() { guideOS = old })
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
 	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
-	return ta, mg.NewTester(ta.view, 1280, 820)
+	return ta
+}
+
+// addVirtualStep opens Add phone › Virtual phone, once its list shows.
+func addVirtualStep(t *testing.T, ta *testApp) *mg.Tester {
+	t.Helper()
+	ta.addPhone(addVirtual, "")
+	tt := newTester(t, ta.view, 1280, 820)
+	waitText(t, ta, tt, "the list", "iPhone 17 Pro")
+	return tt
 }
 
 // TestAddVirtualPhone starts a Simulator from Add phone › Virtual phone:
 // it shows Starting… until it runs, then Open takes the person to it; Shut
-// down takes it offline, and its page starts it again.
+// down takes it offline.
 func TestAddVirtualPhone(t *testing.T) {
-	ta, tt := addVirtualApp(t)
-	tt.Frame()
-	mustHave(t, tt, "Virtual phone", "An iOS Simulator or an Android emulator on this Mac")
-	if err := clickInView(tt, "Virtual phone"); err != nil {
-		t.Fatal(err)
+	ta := virtualApp(t)
+	ta.addPhone(addChoose, "")
+	tt := newTester(t, ta.view, 1280, 820)
+	if !tt.HasText("Virtual phone") || !tt.HasText("An iOS Simulator or an Android emulator on this Mac") {
+		t.Fatalf("no choice of a virtual phone: %q", tt.Texts())
 	}
-	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iPhone 17 Pro") })
-	mustHave(t, tt, "Virtual phones", "Only you can start them; agents can't.",
+	press(t, tt, "Virtual phone")
+	waitText(t, ta, tt, "the list", "iPhone 17 Pro")
+	for _, want := range []string{"Virtual phones", "Only you can start them; agents can't.",
 		"iOS Simulators", "iPhone 17 Pro · iOS 26.5", "iPad Air", "Automan builds its helper for Simulators",
-		"Android emulators", "Pixel 9 · Android 16", "Can't start: Its system image is not installed.")
-	if r, _ := tt.Find("iOS Simulators"); func() bool { a, _ := tt.Find("Android emulators"); return a.Y < r.Y }() {
+		"Android emulators", "Pixel 9 · Android 16", "Can't start: Its system image is not installed."} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
+	}
+	if ios, _ := tt.Find("iOS Simulators"); func() bool { a, _ := tt.Find("Android emulators"); return a.Y < ios.Y }() {
 		t.Error("Android emulators show before iOS Simulators")
 	}
 
 	// The first Start is the iPhone's: iOS comes first.
-	if err := clickInView(tt, "Start"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "Starting…", func() bool { tt.Frame(); return hasText(tt, "Starting…") })
-	if starts := waitStarts(t, ta, 1); !slices.Equal(starts, []string{"ios/5F1E7A2C-SIM-17"}) {
+	pressInView(t, tt, "Start")
+	waitText(t, ta, tt, "Starting…", "Starting…")
+	if starts := waitStarts(t, ta, 1); !slices.Equal(starts, []string{"ios/" + simUDID}) {
 		t.Fatalf("starts %q", starts)
 	}
 	ta.api.BootVirtual()
-	ta.waitFor(t, "the running Simulator", func() bool { tt.Frame(); return hasText(tt, "iPhone 17 Pro · iOS 26.5 · Running") })
-	ta.waitFor(t, "Open", func() bool { tt.Frame(); _, ok := tt.Find("Open"); return ok })
-	if err := clickInView(tt, "Open"); err != nil {
-		t.Fatal(err)
+	waitText(t, ta, tt, "the running Simulator", "iPhone 17 Pro · iOS 26.5 · Running")
+	ta.waitFor(t, "Open", func() bool { settle(tt); _, ok := tt.Find("Open"); return ok })
+	pressInView(t, tt, "Open")
+	if ta.page.Peek() != pagePhones || ta.sel.Peek() != simUDID {
+		t.Fatalf("Open went to page %v, phone %q", ta.page.Peek(), ta.sel.Peek())
 	}
-	ta.sync()
-	if ta.page != pagePhones || ta.sel != "5F1E7A2C-SIM-17" {
-		t.Fatalf("Open went to page %v, phone %q", ta.page, ta.sel)
-	}
-	tt.Frame()
-	mustHave(t, tt, "iPhone · Simulator")
 
-	// Shut down from Add phone: the phone goes offline and can start again.
-	ta.page = pageAddPhone
-	ta.add.step = "virtual"
-	tt.Frame()
-	if err := clickInView(tt, "Shut down"); err != nil {
-		t.Fatal(err)
-	}
+	// Shut down from Add phone: the phone goes offline.
+	ta.addPhone(addVirtual, "")
+	waitText(t, ta, tt, "Shut down", "Shut down")
+	pressInView(t, tt, "Shut down")
 	ta.waitFor(t, "the Simulator shut down", func() bool {
-		tt.Frame()
-		d := ta.device("5F1E7A2C-SIM-17")
-		return d != nil && d.Info.State == driver.StateOffline && !hasText(tt, "Running")
+		settle(tt)
+		d := ta.device(simUDID)
+		return d != nil && d.Info.State == driver.StateOffline && !tt.HasText("Running")
 	})
-	if _, stops := ta.api.VirtualCalls(); !slices.Equal(stops, []string{"ios/5F1E7A2C-SIM-17"}) {
+	if _, stops := ta.api.VirtualCalls(); !slices.Equal(stops, []string{"ios/" + simUDID}) {
 		t.Fatalf("stops %q", stops)
 	}
+}
 
-	// Its page says it isn't running and starts it.
-	ta.selectPhone("5F1E7A2C-SIM-17")
-	tt.Frame()
-	mustHave(t, tt, "iPhone · Simulator · offline", "It isn't running.")
-	if hasText(tt, "Reconnect") {
-		t.Error("the page of a virtual phone offers to reconnect it")
-	}
-	if err := tt.Click("Start"); err != nil {
+// TestStartVirtualButton: the page of a virtual phone that is not running
+// starts it, Starting… until it runs.
+func TestStartVirtualButton(t *testing.T) {
+	ta := virtualApp(t)
+	if err := ta.api.StartVirtual(t.Context(), driver.IOS, simUDID); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "Starting… on its page", func() bool { tt.Frame(); return hasText(tt, "Starting…") })
-	if starts := waitStarts(t, ta, 2); len(starts) != 2 || starts[1] != "ios/5F1E7A2C-SIM-17" {
+	ta.api.BootVirtual()
+	ta.waitFor(t, "the Simulator", func() bool { return ta.device(simUDID) != nil })
+	if err := ta.api.StopVirtual(t.Context(), driver.IOS, simUDID); err != nil {
+		t.Fatal(err)
+	}
+	ta.waitFor(t, "the Simulator offline", func() bool { return ta.device(simUDID).Info.State == driver.StateOffline })
+	d := *ta.device(simUDID)
+	if !ta.canStartVirtual(d) {
+		t.Fatal("its page cannot start it")
+	}
+	tt := newTester(t, func() { ta.startVirtualButton(d) }, 400, 200)
+	press(t, tt, "Start")
+	waitText(t, ta, tt, "Starting…", "Starting…")
+	if starts := waitStarts(t, ta, 2); starts[1] != "ios/"+simUDID {
 		t.Fatalf("starts %q", starts)
 	}
 	ta.api.BootVirtual()
-	ta.waitFor(t, "the phone back", func() bool {
-		d := ta.device("5F1E7A2C-SIM-17")
-		return d != nil && d.Info.State == driver.StateOnline
-	})
+	ta.waitFor(t, "the phone back", func() bool { return ta.device(simUDID).Info.State == driver.StateOnline })
 }
 
 // waitStarts waits until the fake has had n StartVirtual calls and returns
@@ -120,18 +133,12 @@ func waitStarts(t *testing.T, ta *testApp, n int) []string {
 
 // TestAddVirtualFails: what failed shows under the phone's row.
 func TestAddVirtualFails(t *testing.T) {
-	ta, tt := addVirtualApp(t)
+	ta := virtualApp(t)
 	ta.api.SetVirtualError(errors.New("Unable to boot the Simulator."))
-	ta.add.step = "virtual"
-	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iPhone 17 Pro") })
-	if err := clickInView(tt, "Start"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the error", func() bool {
-		tt.Frame()
-		return hasText(tt, "Couldn't start iPhone 17 Pro: Unable to boot the Simulator.")
-	})
-	if _, ok := tt.Find("Start"); !ok {
+	tt := addVirtualStep(t, ta)
+	pressInView(t, tt, "Start")
+	waitText(t, ta, tt, "the error", "Couldn't start iPhone 17 Pro: Unable to boot the Simulator.")
+	if !tt.HasText("Start") {
 		t.Error("no Start to try again")
 	}
 }
@@ -140,73 +147,67 @@ func TestAddVirtualFails(t *testing.T) {
 // boots, as an emulator that crashed, stops showing Starting… and says
 // why, in Add phone and on its page, until it starts again.
 func TestAddVirtualQuitWhileStarting(t *testing.T) {
-	ta, tt := addVirtualApp(t)
-	ta.add.step = "virtual"
-	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iPhone 17 Pro") })
-	if err := clickInView(tt, "Start"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "Starting…", func() bool { tt.Frame(); return hasText(tt, "Starting…") })
+	ta := virtualApp(t)
+	tt := addVirtualStep(t, ta)
+	pressInView(t, tt, "Start")
+	waitText(t, ta, tt, "Starting…", "Starting…")
 	waitStarts(t, ta, 1)
 	const why = "signal: abort trap: detected a hanging thread 'QEMU2 main loop'"
 	ta.api.FailVirtual(why)
 	ta.waitFor(t, "the reason", func() bool {
-		tt.Frame()
-		return hasText(tt, "Couldn't start iPhone 17 Pro: "+why) && !hasText(tt, "Starting…")
+		settle(tt)
+		return tt.HasText("Couldn't start iPhone 17 Pro: "+why) && !tt.HasText("Starting…")
 	})
 
-	// Its page, once it ran and quit while it started again.
-	ta.api.BootVirtual() // nothing starts: no change
-	if err := clickInView(tt, "Start"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "Starting… again", func() bool { tt.Frame(); return hasText(tt, "Starting…") })
-	if hasText(tt, "Couldn't start") {
+	pressInView(t, tt, "Start")
+	waitText(t, ta, tt, "Starting… again", "Starting…")
+	if tt.HasText("Couldn't start") {
 		t.Error("the old reason shows while it starts again")
 	}
 	waitStarts(t, ta, 2)
 	ta.api.BootVirtual()
-	ta.waitFor(t, "the phone", func() bool { d := ta.device("5F1E7A2C-SIM-17"); return d != nil && d.Info.State == driver.StateOnline })
-	if err := ta.api.StopVirtual(t.Context(), driver.IOS, "5F1E7A2C-SIM-17"); err != nil {
+	ta.waitFor(t, "the phone", func() bool { d := ta.device(simUDID); return d != nil && d.Info.State == driver.StateOnline })
+	if err := ta.api.StopVirtual(t.Context(), driver.IOS, simUDID); err != nil {
 		t.Fatal(err)
 	}
-	// Shut down outside Automan soon after it started: the page shows Start
+	// Shut down outside Automan soon after it started: its page shows Start
 	// once a listing says it no longer runs, not Starting… for minutes.
-	ta.selectPhone("5F1E7A2C-SIM-17")
-	ta.waitFor(t, "its page", func() bool {
-		tt.Frame()
-		_, ok := tt.Find("Start")
-		return hasText(tt, "It isn't running.") && ok && !hasText(tt, "Starting…")
+	ta.waitFor(t, "the Simulator offline", func() bool { return ta.device(simUDID).Info.State == driver.StateOffline })
+	d := *ta.device(simUDID)
+	page := newTester(t, func() { ta.startVirtualButton(d) }, 400, 200)
+	ta.waitFor(t, "Start on its page", func() bool {
+		settle(tt)
+		settle(page)
+		return page.HasText("Start") && !page.HasText("Starting…")
 	})
-	if err := tt.Click("Start"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "Starting… on its page", func() bool { tt.Frame(); return hasText(tt, "Starting…") })
+	press(t, page, "Start")
+	waitText(t, ta, page, "Starting… on its page", "Starting…")
 	waitStarts(t, ta, 3)
 	ta.api.FailVirtual(why)
 	ta.waitFor(t, "the reason on its page", func() bool {
-		tt.Frame()
-		return hasText(tt, "Couldn't start iPhone 17 Pro: "+why) && !hasText(tt, "Starting…")
+		settle(tt)
+		settle(page)
+		return page.HasText("Couldn't start iPhone 17 Pro: "+why) && !page.HasText("Starting…") && page.HasText("Start")
 	})
-	if _, ok := tt.Find("Start"); !ok {
-		t.Error("no Start to try again")
-	}
 }
 
 // TestAddVirtualMissing says what the computer lacks for each platform.
 func TestAddVirtualMissing(t *testing.T) {
-	ta, tt := addVirtualApp(t)
+	ta := virtualApp(t)
 	ta.api.SetVirtualMissing(driver.VirtualPhones{Platform: driver.IOS, Missing: "xcode"})
 	ta.api.SetVirtualMissing(driver.VirtualPhones{Platform: driver.Android, Missing: "emulator", Where: "/Users/me/Library/Android/sdk"})
-	ta.add.step = "virtual"
-	ta.waitFor(t, "the list", func() bool { tt.Frame(); return hasText(tt, "iOS Simulators need Xcode") })
-	mustHave(t, tt, "The Android SDK in /Users/me/Library/Android/sdk has no emulator.")
-	if hasText(tt, "Automan builds its helper") {
+	ta.addPhone(addVirtual, "")
+	tt := newTester(t, ta.view, 1280, 820)
+	waitText(t, ta, tt, "the list", "iOS Simulators need Xcode")
+	if !tt.HasText("The Android SDK in /Users/me/Library/Android/sdk has no emulator.") {
+		t.Errorf("no word of the emulator: %q", tt.Texts())
+	}
+	if tt.HasText("Automan builds its helper") {
 		t.Error("the helper note shows without Xcode")
 	}
 
 	ta.api.SetVirtualMissing(driver.VirtualPhones{Platform: driver.Android, Missing: "android_sdk"})
-	ta.waitFor(t, "no SDK", func() bool { tt.Frame(); return hasText(tt, "Android emulators need the Android SDK") })
+	waitText(t, ta, tt, "no SDK", "Android emulators need the Android SDK")
 }
 
 func TestVirtualMissingWords(t *testing.T) {
@@ -242,50 +243,10 @@ func TestVirtualLines(t *testing.T) {
 		{connectionLine(off), "Android · Emulator · offline"},
 		{osLine(sim), "iOS 26.5 · Simulator"},
 		{osLine(emu), "Android 16 · Emulator"},
+		{virtualLine(driver.IOS, driver.VirtualPhone{Model: "iPhone 17", OSVersion: "26.5", Running: true}), "iPhone 17 · iOS 26.5 · Running"},
 	} {
 		if c.got != c.want {
 			t.Errorf("got %q, want %q", c.got, c.want)
 		}
 	}
-	if notes := removeNotes(&emu, driver.Android); len(notes) != 1 || !strings.Contains(notes[0], "Add phone › Virtual phone") {
-		t.Errorf("remove notes %q", notes)
-	}
-}
-
-// TestSimulatorHelperPage: while Automan builds its helper for a booted
-// Simulator, the phone's page says so with nothing to fix; when the build
-// failed, it says why and Try again builds it again. No iPhone steps show.
-func TestSimulatorHelperPage(t *testing.T) {
-	ta, tt := addVirtualApp(t)
-	const udid = "5F1E7A2C-SIM-17"
-	if err := ta.api.StartVirtual(t.Context(), driver.IOS, udid); err != nil {
-		t.Fatal(err)
-	}
-	ta.api.BootVirtual()
-	ta.api.SetIPhone(udid, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupPreparing,
-		Detail: "Automan is building WebDriverAgent for this Simulator with Xcode."})
-	ta.waitFor(t, "the Simulator", func() bool { return ta.device(udid) != nil })
-	ta.selectPhone(udid)
-	tt.Frame()
-	mustHave(t, tt, "Automan is building its helper for Simulators with Xcode.")
-	for _, no := range []string{"See what's wrong", "Show the steps", "Try again"} {
-		if hasText(tt, no) {
-			t.Errorf("%q shows while the helper builds", no)
-		}
-	}
-
-	ta.api.SetIPhone(udid, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupSimulatorHelper,
-		Detail: "xcodebuild failed: no iOS 26.5 SDK."})
-	ta.waitFor(t, "the failed build", func() bool { tt.Frame(); return hasText(tt, "Automan couldn't build its helper for Simulators") })
-	mustHave(t, tt, "xcodebuild failed: no iOS 26.5 SDK.")
-	if hasText(tt, "Show the steps") {
-		t.Error("a Simulator shows an iPhone's steps")
-	}
-	if err := tt.Click("Try again"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the retry", func() bool {
-		starts, _ := ta.api.VirtualCalls()
-		return len(starts) == 2 && starts[1] == "ios/"+udid
-	})
 }

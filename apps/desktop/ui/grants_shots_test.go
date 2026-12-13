@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,6 +22,9 @@ var shotSteps = map[string][]string{
 // and theme.
 func TestGrantScreenshots(t *testing.T) {
 	shot := shotWriter(t)
+	saved := planWait
+	planWait = 0
+	t.Cleanup(func() { planWait = saved })
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -30,32 +34,37 @@ func TestGrantScreenshots(t *testing.T) {
 			name := func(what string) string { return "grants-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
 			ta, fp, _ := newAskApp(t, true, true)
 			tt := shotTester(t, ta, lang, dark, 1280, 1500)
-			device := ta.devices[0].Info.ID
+			device := ta.devices.Peek()[0].Info.ID
 			info := saveDataset(t, fp, "Demo App accounts", shotAccounts[langShort(lang)])
 			in, err := operator.ReadInstall(testAPK)
 			if err != nil {
 				t.Fatal(err)
 			}
 
-			ta.grid.sel = []string{device}
+			ta.phone.wall.sel.Set([]string{device})
 			ta.openSend()
 			tt.Frame()
-			f := &ta.compose
-			f.text = strings.Join(shotSteps[langShort(lang)], "\n")
+			f := ta.compose
+			f.text.Set(strings.Join(shotSteps[langShort(lang)], "\n"))
 			ta.useDataset(info.ID)
-			f.assign, f.retry = operator.AssignRoundRobin, 1
-			f.install, f.clearData = &in, true
-			tt.Frame()
-			tt.Frame()
+			f.assign.Set(slices.Index(sendAssigns, operator.AssignRoundRobin))
+			f.retry.Set(1)
+			f.install.Set(&in)
+			f.clearData.Set(true)
+			settle(tt)
+			ta.sync()
+			settle(tt)
 			shot(tt, name("card"))
 
 			job := shotJob(device, langShort(lang), false)
+			fp.mu.Lock()
 			fp.jobList = []operator.Job{job}
 			fp.grants = []operator.Grant{{Job: job.ID, Devices: job.Spec.Target.Phones, Install: &in, Clear: true,
 				Expires: time.Now().Add(7 * time.Hour)}}
-			ta.page, ta.set.sec = pageSettings, secSafety
+			fp.mu.Unlock()
+			ta.openSettings(secSafety)
 			refreshJobs(ta, tt)
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("safety"))
 		}
 	}

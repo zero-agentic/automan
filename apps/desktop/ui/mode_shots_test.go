@@ -2,8 +2,10 @@ package ui
 
 import (
 	"testing"
-	"time"
 
+	mg "github.com/egoist/mygo/ui"
+
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -25,54 +27,60 @@ func TestModeScreenshots(t *testing.T) {
 			ta, _, _ := newAskApp(t, true, true)
 			tt := shotTester(t, ta, lang, dark, 1280, 1500)
 
-			ta.page, ta.set.sec = pageSettings, secSafety
-			tt.Frame()
-			ta.set.fullAccess = true
-			tt.Frame()
-			tt.Frame()
+			ta.openSettings(secSafety)
+			settle(tt)
+			press(t, tt, locales.ModeFull())
+			settle(tt)
 			shot(tt, name("safety-confirm"))
-			ta.set.fullAccess, ta.settings.Mode = false, policy.ModeFull
+			press(t, tt, locales.SettingsSafetyFullConfirm())
 			base := ta.api.Rules().File
 			if err := ta.api.SetRules(base, append(base, ta.api.Rules().Templates[0])); err != nil {
 				t.Fatal(err)
 			}
-			ta.rules.lastLoad = time.Time{}
-			ta.waitFor(t, "the rule", func() bool { tt.Frame(); return len(ta.rules.view.File) == len(base)+1 })
-			tt.Frame()
+			ta.readRules()
+			ta.waitFor(t, "the rule", func() bool { tt.Frame(); return len(ta.safety.rules.Peek().view.File) == len(base)+1 })
+			settle(tt)
 			shot(tt, name("safety-full"))
-			ta.rules.common = true
-			tt.Frame()
-			tt.Frame()
+			press(t, tt, locales.SettingsRulesAddCommon())
+			settle(tt)
 			shot(tt, name("safety-common"))
-			ta.rules.common = false
-			ta.settings.Mode = policy.ModeAuto
+			tt.Key(0, mg.KeyEscape)
+			settle(tt)
+			ta.settings.Update(func(s *Settings) { s.Mode = policy.ModeAuto })
 
 			ta.api.SetAgentScope("Claude Code", gateway.Scope{Mode: gateway.ScopeEverything})
 			ta.api.SetAgentScope("Codex", gateway.Scope{Mode: gateway.ScopeApps, Apps: []string{"Dinely"}})
 			if err := ta.api.SetAgentMode("Codex", policy.ModeRules); err != nil {
 				t.Fatal(err)
 			}
-			ta.page, ta.set.sec, ta.agents.tab = pageSettings, secAgents, tabConnected
-			ta.agents.load(ta.app)
-			ta.waitFor(t, "the agents", func() bool { tt.Frame(); return ta.agents.loaded && len(ta.agents.list) >= 2 })
-			ta.agents.editing = "Claude Code"
-			ta.agents.makeMaps()
-			ta.agents.modes["Claude Code"] = policy.ModeFull
-			tt.Frame()
-			tt.Frame()
+			ta.openSettings(secAgents)
+			ta.agentTab.Set(tabConnected)
+			ta.agents.readGateway()
+			ta.waitFor(t, "the agents", func() bool {
+				tt.Frame()
+				g := ta.agents.gw.Peek()
+				return g.Loaded && len(g.List) >= 2
+			})
+			press(t, tt, locales.SettingsAgentsChangeLabel("Claude Code"))
+			settle(tt)
+			press(t, tt, locales.SettingsAgentsMode())
+			settle(tt)
+			press(t, tt, locales.ModeFull())
+			settle(tt)
 			shot(tt, name("agents-full"))
-			ta.agents.editing = ""
-			ta.setNeeds([]gateway.NeedView{{ID: "ap-agent", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Bookkeeper",
-				Title: "Let Bookkeeper use your phones?", ReadOnly: true, Detail: "Bookkeeper wants to connect for “Read the balances”."}})
-			tt.Frame()
-			tt.Frame()
+			press(t, tt, locales.SettingsAgentsChangeLabel("Claude Code"))
+			settle(tt)
+			ta.gw.Update(func(v *gwView) {
+				v.Needs = []gateway.NeedView{{ID: "ap-agent", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Bookkeeper",
+					Title: "Let Bookkeeper use your phones?", ReadOnly: true, Detail: "Bookkeeper wants to connect for “Read the balances”."}}
+			})
+			settle(tt)
 			shot(tt, name("agents-new"))
-			ta.setNeeds(nil)
+			ta.gw.Update(func(v *gwView) { v.Needs = nil })
 
 			ta.openSend()
-			ta.agents.modes[sendKey] = policy.ModeReadOnly
-			tt.Frame()
-			tt.Frame()
+			ta.compose.mode.Set(policy.ModeReadOnly)
+			settle(tt)
 			shot(tt, name("job"))
 		}
 	}

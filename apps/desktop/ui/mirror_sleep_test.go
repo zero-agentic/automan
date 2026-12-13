@@ -87,22 +87,23 @@ func gatedMirror(t *testing.T, recorded []driver.Packet) (ta *testApp, tt *mg.Te
 	ta = newTestApp(t, fakeapi.OnePhone)
 	ta.app.api = &gatedAPI{API: ta.api, s: gs}
 	ta.app.videoErr = nil
-	t.Cleanup(ta.closeMirrors)
+	t.Cleanup(func() { closeAllMirrors(ta) })
 	ta.sync()
 	if err := ta.api.StopAll(); err != nil { // no touch drawn on the mirror
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the task to stop", func() bool { return !ta.anyRunning() })
-	tt = mg.NewTester(ta.view, 1280, 820)
-	ta.frameUntil(t, tt, "the mirror to open", func() bool {
-		m := ta.mirrors["pixel-9"]
+	tt = newTester(t, ta.view, 1280, 820)
+	waitMirror(t, ta, tt, "the mirror to open", func() bool {
+		m := ta.phone.mirrors["pixel-9"]
 		return m != nil && m.player != nil
 	})
-	return ta, tt, ta.mirrors["pixel-9"], send
+	return ta, tt, ta.phone.mirrors["pixel-9"], send
 }
 
 // TestMirrorSleepsOnStillScreen: a mirror paints while pictures come,
-// stops painting a moment after the last, and the next picture wakes it.
+// stops painting once no new picture comes, and the next picture paints it
+// again.
 func TestMirrorSleepsOnStillScreen(t *testing.T) {
 	ta, tt, m, send := gatedMirror(t, recordTestStream(t, "testsrc2", 5))
 	shown := func(seq uint64) func() bool {
@@ -110,23 +111,22 @@ func TestMirrorSleepsOnStillScreen(t *testing.T) {
 	}
 
 	send()
-	ta.frameUntil(t, tt, "the first picture", shown(1))
-	tt.Advance(100 * time.Millisecond)
-	if !tt.FramePending() || m.asleep.Load() {
-		t.Fatal("the mirror stopped painting right after a picture")
-	}
-	// The screen stays still.
-	tt.Advance(time.Second)
-	if tt.FramePending() || !m.asleep.Load() {
-		t.Fatalf("the mirror still paints a still screen (asks for a frame: %v)", tt.FramePending())
+	waitMirror(t, ta, tt, "the first picture", shown(1))
+	// With no new picture coming, the mirror asks for no further frames.
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatal("the mirror still paints a still screen")
 	}
 
-	// A new picture wakes it.
+	// A new picture wakes it and schedules a repaint.
 	send()
-	ta.waitFor(t, "the wake", func() bool { return !m.asleep.Load() })
-	ta.frameUntil(t, tt, "the second picture", shown(2))
-	if !tt.FramePending() {
-		t.Fatal("the woken mirror does not paint")
+	ta.waitFor(t, "the second picture", shown(2))
+	if !tt.FrameRequested() {
+		t.Fatal("the new picture did not ask to paint")
+	}
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatal("the mirror kept painting after showing the second picture")
 	}
 }
 
@@ -141,12 +141,12 @@ func TestMirrorSleepsThroughRepeats(t *testing.T) {
 	// The key frame and the picture that refines it.
 	send()
 	send()
-	ta.frameUntil(t, tt, "the first two pictures", func() bool {
+	waitMirror(t, ta, tt, "the first two pictures", func() bool {
 		return got() == 2 && m.frame != nil && m.frame.Seq == m.player.Stats().Decoded
 	})
-	tt.Advance(time.Second)
-	if tt.FramePending() || !m.asleep.Load() {
-		t.Fatalf("the mirror still paints a still screen (asks for a frame: %v)", tt.FramePending())
+	tt.Frame()
+	if tt.FrameRequested() {
+		t.Fatal("the mirror still paints a still screen")
 	}
 
 	// The same picture again and again.
@@ -154,9 +154,8 @@ func TestMirrorSleepsThroughRepeats(t *testing.T) {
 		send()
 	}
 	ta.waitFor(t, "the rest of the pictures", func() bool { return got() == pictures })
-	tt.Frame()
-	if tt.FramePending() || !m.asleep.Load() {
-		t.Fatalf("the repeats woke the mirror (asks for a frame: %v)", tt.FramePending())
+	if tt.FrameRequested() {
+		t.Fatal("the repeats woke the mirror")
 	}
 	if st := m.player.Stats(); st.Repeats < pictures-3 {
 		t.Fatalf("stats %+v: want the still pictures skipped as repeats", st)

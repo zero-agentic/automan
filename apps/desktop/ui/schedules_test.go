@@ -71,7 +71,7 @@ func (f *schedFakePilot) running(device string) bool {
 // newSchedApp is newAskApp with scheduled tasks in a temporary file.
 func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 	t.Helper()
-	ta, fp, tt := newAskApp(t, true, true)
+	ta, fp, _ := newAskApp(t, true, true)
 	sp := &schedFakePilot{fakePilot: fp}
 	ta.app.opt.Pilot = sp
 	st, err := schedule.Open(filepath.Join(t.TempDir(), "schedules.json"))
@@ -79,12 +79,13 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 		t.Fatal(err)
 	}
 	ta.app.opt.Schedules = st
-	ta.settings.AskAutoman = true
+	ta.settings.Update(func(s *Settings) { s.AskAutoman = true })
 	ta.startSchedules()
 	t.Cleanup(ta.stopSchedules)
 	schedPoll = 10 * time.Millisecond
 	t.Cleanup(func() { schedPoll = 500 * time.Millisecond })
-	return ta, sp, tt, ta.devices[0].Info.ID
+	tt := newTester(t, ta.view, 1280, 820)
+	return ta, sp, tt, ta.devices.Peek()[0].Info.ID
 }
 
 // A schedule keeps its words: words longer than a message's pasted text
@@ -94,14 +95,13 @@ func TestScheduleKeepsLongWords(t *testing.T) {
 	ta, _, tt, id := newSchedApp(t)
 	dr := ta.draftOf(newDraft(id))
 	long := strings.Repeat("x", operator.MaxPastedChars+1)
-	dr.text = long
-	dr.sched = &schedule.Schedule{Repeat: schedule.Daily, Times: []string{"08:00"}}
+	dr.text.Set(long)
+	dr.sched.Set(&schedule.Schedule{Repeat: schedule.Daily, Times: []string{"08:00"}})
 	frameUntil(t, ta, tt, locales.ComposerSchedule())
-	if err := tt.Click(locales.ComposerSchedule()); err != nil {
-		t.Fatal(err)
-	}
-	if dr.text != long || len(dr.pasted) != 0 || dr.err != locales.SchedErrLong() {
-		t.Fatalf("words %d, pasted %d, err %q", len(dr.text), len(dr.pasted), dr.err)
+	press(t, tt, locales.ComposerSchedule())
+	tt.Frame()
+	if dr.text.Peek() != long || len(dr.pasted.Peek()) != 0 || dr.err.Peek() != locales.SchedErrLong() {
+		t.Fatalf("words %d, pasted %d, err %q", len(dr.text.Peek()), len(dr.pasted.Peek()), dr.err.Peek())
 	}
 }
 
@@ -113,37 +113,32 @@ func TestScheduleKeepsLongWords(t *testing.T) {
 func TestScheduleDialog(t *testing.T) {
 	ta, _, tt, id := newSchedApp(t)
 	dr := ta.draftOf(newDraft(id))
-	dr.text, dr.skills = "Check the weather", []string{}
+	dr.text.Set("Check the weather")
+	dr.skills.Set([]string{})
 	frameUntil(t, ta, tt, locales.SchedButton())
-	if err := tt.Click(locales.SchedButton()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.SchedButton())
 	frameUntil(t, ta, tt, locales.SchedTitleNew())
-	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || ta.sched.draft != dr.key {
-		t.Fatalf("dialog: %+v", ta.sched)
+	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || ta.sched.edit.draft != dr.key {
+		t.Fatalf("dialog: %+v", ta.sched.edit)
 	}
 	frameUntil(t, ta, tt, locales.SchedDesktopNote())
 
 	// A bad time says why, in the preview, and Done refuses.
-	ta.sched.times = "25:00"
+	typeIn(t, tt, locales.SchedTimes(), "25:00")
 	frameUntil(t, ta, tt, locales.SchedErrTime())
-	if err := tt.Click(locales.ComposerScheduleDone()); err != nil {
-		t.Fatal(err)
-	}
-	if !ta.sched.open || dr.sched != nil {
+	press(t, tt, locales.ComposerScheduleDone())
+	tt.Frame()
+	if !ta.sched.open.Peek() || dr.sched.Peek() != nil {
 		t.Fatal("took a bad time")
 	}
 
-	ta.sched.times = "08:00, 20:00"
-	ta.sched.cond = "it will rain"
-	ta.sched.err = ""
+	typeIn(t, tt, locales.SchedTimes(), "08:00, 20:00")
+	typeIn(t, tt, locales.SchedCondition(), "it will rain")
 	frameUntil(t, ta, tt, locales.SchedCooldown())
-	if err := tt.Click(locales.ComposerScheduleDone()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.ComposerScheduleDone())
 	tt.Frame()
-	if ta.sched.open || dr.sched == nil || len(ta.opt.Schedules.List()) != 0 {
-		t.Fatalf("the box's schedule: open %v, %+v, err %q", ta.sched.open, dr.sched, ta.sched.err)
+	if ta.sched.open.Peek() || dr.sched.Peek() == nil || len(ta.opt.Schedules.List()) != 0 {
+		t.Fatalf("the box's schedule: open %v, %+v", ta.sched.open.Peek(), dr.sched.Peek())
 	}
 	if b, ok := tt.AccessByRole(mg.RoleButton, locales.ComposerSchedule()); !ok || b.Disabled {
 		t.Fatalf("no Schedule to send: %q", tt.Texts())
@@ -151,46 +146,39 @@ func TestScheduleDialog(t *testing.T) {
 	if b, ok := tt.AccessByRole(mg.RoleButton, locales.ComposerAttach()); !ok || !b.Disabled {
 		t.Errorf("Attach with a schedule: %+v", b)
 	}
-	if err := tt.Click(locales.ComposerSchedule()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.ComposerSchedule())
+	tt.Frame()
 	list := ta.opt.Schedules.List()
 	if len(list) != 1 {
-		t.Fatalf("not saved: %d schedules, err %q", len(list), dr.err)
+		t.Fatalf("not saved: %d schedules, err %q", len(list), dr.err.Peek())
 	}
 	s := list[0]
 	if s.Task != "Check the weather" || s.Device != id || s.Condition != "it will rain" || len(s.Times) != 2 {
 		t.Errorf("saved %+v", s)
 	}
-	if dr.text != "" || dr.sched != nil || dr.skills != nil {
+	if dr.text.Peek() != "" || dr.sched.Peek() != nil || dr.skills.Peek() != nil {
 		t.Error("the box kept the scheduled task")
 	}
 	frameUntil(t, ta, tt, locales.ThreadSchedules())
-	if err := tt.Click(locales.ThreadSchedules()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if _, ok := tt.Access(locales.SchedOpen(s.Task)); !ok {
+	press(t, tt, locales.ThreadSchedules())
+	frameUntil(t, ta, tt, s.Task)
+	if _, ok := tt.AccessNamed(locales.SchedOpen(s.Task)); !ok {
 		t.Fatalf("no row: %q", tt.Texts())
 	}
 
 	// Opened again: Pause, then Delete.
-	if err := tt.Click(locales.SchedOpen(s.Task)); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.SchedOpen(s.Task))
 	frameUntil(t, ta, tt, locales.SchedTitleEdit())
 	frameUntil(t, ta, tt, locales.SchedNoRuns())
-	if err := tt.Click(locales.SchedPause()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.SchedPause())
+	tt.Frame()
 	if got, _ := ta.opt.Schedules.Get(s.ID); !got.Paused {
 		t.Error("not paused")
 	}
-	if err := tt.Click(locales.SchedDelete()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.SchedDelete())
 	ta.sync()
-	if len(ta.opt.Schedules.List()) != 0 || ta.sched.open {
+	tt.Frame()
+	if len(ta.opt.Schedules.List()) != 0 || ta.sched.open.Peek() {
 		t.Error("not deleted")
 	}
 }
@@ -225,7 +213,7 @@ func TestScheduleCheck(t *testing.T) {
 	if got := check(); got != schedule.SkipBusy {
 		t.Errorf("Ask Automan busy: %q", got)
 	}
-	ta.settings.AskAutoman = false
+	ta.settings.Update(func(s *Settings) { s.AskAutoman = false })
 	if got := check(); got != schedule.SkipOff {
 		t.Errorf("Ask Automan off: %q", got)
 	}
@@ -234,7 +222,8 @@ func TestScheduleCheck(t *testing.T) {
 // Run passes the condition and the last results to the agent and copies
 // how the task ended and its conversation; Report notifies in the language shown.
 func TestScheduleRun(t *testing.T) {
-	ta, sp, _, id := newSchedApp(t)
+	ta, sp, tt, id := newSchedApp(t)
+	tt.Frame()
 	h := schedHost{ta.app}
 	due := time.Now().Add(-time.Minute)
 	s, err := ta.opt.Schedules.Save(schedule.Schedule{Task: "Check the weather", Device: id, Repeat: schedule.Daily,
@@ -288,16 +277,15 @@ func TestScheduleRun(t *testing.T) {
 	// With the window in front, a toast.
 	ta.focused = true
 	ta.notifySchedule(s, r)
-	if n := len(ta.toasts); n == 0 || !strings.Contains(ta.toasts[n-1], locales.SchedNotifyTitle("Check the weather")) {
-		t.Errorf("toasts = %q", ta.toasts)
-	}
+	frameUntil(t, ta, tt, locales.SchedNotifyTitle("Check the weather"))
 }
 
 // A template's schedule starts the template as a job on its phones with
 // nobody watching, returns as it started, tells the person of a row that
 // waits for them, and records the run when the job ends.
 func TestScheduleTemplate(t *testing.T) {
-	ta, sp, _, id := newSchedApp(t)
+	ta, sp, tt, id := newSchedApp(t)
+	tt.Frame()
 	h := schedHost{ta.app}
 	tp, err := sp.templates.Save(operator.Template{Name: "Store prices", Spec: operator.JobSpec{Dist: operator.DistEach,
 		Instructions: []operator.Instruction{{Text: "Read the prices"}}, Target: operator.Target{Phones: []string{"gone"}}}})
@@ -348,9 +336,7 @@ func TestScheduleTemplate(t *testing.T) {
 	sp.setJob("job1", func(j *operator.Job) {
 		j.Subs = []operator.SubTask{{Row: 1, Attempt: 1, Device: id, State: operator.SubHeld, Held: &operator.Held{Rule: "Payments"}}}
 	})
-	ta.waitFor(t, "the held row's toast", func() bool {
-		return slices.ContainsFunc(ta.toasts, func(m string) bool { return strings.Contains(m, locales.SchedHeldTitle("Store prices")) })
-	})
+	frameUntil(t, ta, tt, locales.SchedHeldTitle("Store prices"))
 
 	sp.setJob("job1", func(j *operator.Job) {
 		j.Subs[0].State, j.State, j.Ended = operator.SubDone, operator.JobDone, time.Now()
@@ -377,16 +363,15 @@ func TestScheduleTemplateDialog(t *testing.T) {
 	}
 	ta.newTemplateSchedule(tp)
 	frameUntil(t, ta, tt, locales.SchedNeedsYou())
-	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || hasText(tt, locales.SchedCondition()) {
+	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || tt.HasText(locales.SchedCondition()) {
 		t.Errorf("a task's fields: %q", tt.Texts())
 	}
 	chooseOption(t, tt, locales.SchedNeedsYou(), locales.SchedWait(60))
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, locales.SettingsSave())
+	tt.Frame()
 	list := ta.opt.Schedules.List()
-	if len(list) != 1 || ta.sched.open {
-		t.Fatalf("saved %+v, err %q", list, ta.sched.err)
+	if len(list) != 1 || ta.sched.open.Peek() {
+		t.Fatalf("saved %+v, open %v", list, ta.sched.open.Peek())
 	}
 	if s := list[0]; s.Template != tp.ID || !slices.Equal(s.Target.Phones, []string{id}) || s.Wait != 60 || !s.Notify || s.Device != "" || s.Task != "" {
 		t.Errorf("saved %+v", s)

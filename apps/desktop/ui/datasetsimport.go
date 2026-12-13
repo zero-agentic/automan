@@ -2,7 +2,6 @@ package ui
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -10,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -22,135 +22,68 @@ import (
 // each. It keeps a dataset of its own, or adds the rows to one there is,
 // matching them by a key column. Nothing is written before Keep.
 
-// datasetImport is the sheet.
-type datasetImport struct {
-	open   bool
-	paste  bool   // the text is typed, not read from src
-	src    string // the file's path
-	text   string // what is pasted
-	parsed string // the text last read
-	name   string
-	// base is the table as read, every column text; table is base with the
-	// kinds chosen, by column name.
-	base  dataset.Table
+// importer opens the import sheet, with a file the person picks or a
+// field to paste into.
+type importer struct {
+	d       *datasetsView
+	open    *mg.Signal[bool]
+	picking *mg.Signal[bool]
+	from    *mg.Signal[importSource]
+}
+
+// importSource is what the sheet imports: pasted text, or a file as read.
+type importSource struct {
+	paste bool
+	path  string
+	// table is the file's table, every column text, or err why it is
+	// not one.
 	table dataset.Table
-	kinds map[string]dataset.Kind
-	// into is the dataset the rows are added to, "" for one of their own;
-	// key is the column that finds the row a row updates.
-	into    string
-	key     string
-	err     string // why the text is not a table
-	fail    string // why it was not kept
-	keeping bool
-	gen     int
-
-	// Smart parse (tidyPasted): whether the model is at work, why it
-	// failed, the text as pasted and the text it wrote, which Restore puts
-	// back while the text is as it wrote it, and the lines it left out.
-	tidying bool
-	tidyErr string
-	before  string
-	tidied  string
-	missed  []int
-	tgen    int // bumped when the text is replaced, to start the field afresh
+	err   string
 }
 
-// kind is the kind a column of base is kept as.
-func (im *datasetImport) kind(name string) dataset.Kind {
-	if k := im.kinds[name]; k != "" {
-		return k
-	}
-	return dataset.KindText
+func newImporter(d *datasetsView) importer {
+	return importer{d: d, open: mg.NewSignal(false), picking: mg.NewSignal(false), from: mg.NewSignalFunc(importSource{}, nil)}
 }
 
-// rebuild makes table again from base with the kinds chosen; a column whose
-// kind its cells do not take stays text, and failed says why, by column.
-func (im *datasetImport) rebuild() (failed map[string]error) {
-	t := im.base
-	for i, col := range t.Columns {
-		kind := im.kind(col.Name)
-		if kind == dataset.KindText {
-			continue
-		}
-		nt, err := t.SetKind(i, kind)
-		if err != nil {
-			if failed == nil {
-				failed = map[string]error{}
-			}
-			failed[col.Name] = err
-			continue
-		}
-		t = nt
-	}
-	im.table = t
-	return failed
+// paste opens the sheet with a field to paste a table into.
+func (im importer) paste() {
+	im.from.Set(importSource{paste: true})
+	im.open.Set(true)
 }
 
-// importParsed shows a table just read; the kinds chosen for columns of the
-// same name stay where the cells take them.
-func (im *datasetImport) importParsed(t dataset.Table) {
-	im.base = t
-	if im.kinds == nil {
-		im.kinds = map[string]dataset.Kind{}
-	}
-	failed := im.rebuild()
-	for name := range failed {
-		delete(im.kinds, name)
-	}
-	if len(failed) > 0 {
-		im.rebuild()
-	}
-}
-
-// chooseImport applies a kind for a column, or puts the last one back and
-// says why the cells do not take it.
-func (a *app) chooseImport(name string, kind dataset.Kind) {
-	im := &a.ds.imp
-	was := im.kinds[name]
-	im.kinds[name] = kind
-	im.fail = ""
-	if err := im.rebuild()[name]; err != nil {
-		im.kinds[name] = was
-		im.rebuild()
-		im.fail = a.errorText(err)
-	}
-}
-
-// importDataset asks for a file and shows what keeping it would do. The
-// picker, the reading and the parsing are off the main thread.
-func (a *app) importDataset() {
-	st := &a.ds
-	if st.picking {
+// pickFile asks for a file and shows what keeping it would do. The picker,
+// the reading and the parsing are off the main thread.
+func (im importer) pickFile() {
+	if im.picking.Peek() {
 		return
 	}
-	st.picking = true
+	a := im.d.a
+	im.picking.Set(true)
 	open := a.openDialog
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
 	go func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.DatasetsImportTitle()})
-		var t dataset.Table
-		var perr error
+		var src importSource
 		if err == nil && len(paths) > 0 {
-			var data []byte
-			if data, perr = readImport(paths[0]); perr == nil {
-				t, perr = dataset.ParseText(filepath.Base(paths[0]), data)
+			src.path = paths[0]
+			data, perr := readImport(src.path)
+			if perr == nil {
+				src.table, perr = dataset.ParseText(filepath.Base(src.path), data)
+			}
+			if perr != nil {
+				src.err = a.errorText(perr)
 			}
 		}
 		a.post(func() {
-			st.picking = false
+			im.picking.Set(false)
 			switch {
 			case err != nil:
-				a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
-			case len(paths) > 0:
-				im := &st.imp
-				*im = datasetImport{open: true, src: paths[0], name: t.Name, into: im.into, key: im.key, gen: im.gen + 1}
-				if perr != nil {
-					im.err = a.errorText(perr)
-					return
-				}
-				im.importParsed(t)
+				im.d.c.Toast(locales.SettingsErrChange(err.Error()))
+			case src.path != "":
+				im.from.Set(src)
+				im.open.Set(true)
 			}
 		})
 	}()
@@ -164,66 +97,198 @@ func readImport(path string) ([]byte, error) {
 	return os.ReadFile(path)
 }
 
-// pasteDataset opens the sheet with a field to paste a table into.
-func (a *app) pasteDataset() {
-	im := &a.ds.imp
-	*im = datasetImport{open: true, paste: true, name: locales.DatasetsPastedName(), gen: im.gen + 1}
+// sheet is the sheet, its form made anew each time it opens.
+func (im importer) sheet() {
+	sheet(im.open, func() { newImportForm(im).view() })
 }
 
-// readPasted reads the text again when it changed.
-func (a *app) readPasted() {
-	im := &a.ds.imp
-	if im.text == im.parsed {
-		return
-	}
-	im.parsed = im.text
-	im.base, im.table, im.err, im.fail, im.tidyErr = dataset.Table{}, dataset.Table{}, "", "", ""
-	if strings.TrimSpace(im.text) == "" {
-		return
-	}
-	t, err := dataset.ParseText("", []byte(im.text))
-	if err != nil {
-		im.err = a.errorText(err)
-		return
-	}
-	im.importParsed(t)
+// importForm is the sheet's form while it shows.
+type importForm struct {
+	im    importer
+	a     *app
+	paste bool
+
+	text  *mg.Signal[string] // what is pasted
+	name  *mg.Signal[string]
+	kinds *mg.Signal[map[string]dataset.Kind]
+	// into is the dataset the rows are added to, "" for one of their own,
+	// and key the column that finds the row a row updates.
+	into, key *mg.Signal[string]
+	fail      *mg.Signal[string] // why it was not kept
+	keeping   *mg.Signal[bool]
+
+	// Smart parse (tidy): whether the model is at work, why it failed, and
+	// the text it wrote over the one pasted.
+	tidying *mg.Signal[bool]
+	tidyErr *mg.Signal[string]
+	tidied  *mg.Signal[tidyResult]
+
+	// base is the table as read, every column text, or why it is not one;
+	// table is base with the kinds chosen; target the dataset into names.
+	base   *mg.Memo[parsedTable]
+	table  *mg.Memo[dataset.Table]
+	target *mg.Memo[*dataset.Info]
 }
+
+type parsedTable struct {
+	table dataset.Table
+	err   string
+}
+
+// tidyResult is what Smart parse wrote in place of before, and the lines
+// it left out.
+type tidyResult struct {
+	before, text string
+	missed       []int
+}
+
+func newImportForm(im importer) *importForm {
+	a := im.d.a
+	src := im.from.Peek()
+	f := &importForm{im: im, a: a, paste: src.paste,
+		text: mg.NewSignal(""), name: mg.NewSignal(locales.DatasetsPastedName()),
+		kinds: mg.NewSignalFunc(map[string]dataset.Kind{}, nil),
+		into:  mg.NewSignal(""), key: mg.NewSignal(""), fail: mg.NewSignal(""), keeping: mg.NewSignal(false),
+		tidying: mg.NewSignal(false), tidyErr: mg.NewSignal(""), tidied: mg.NewSignalFunc(tidyResult{}, nil),
+	}
+	f.base = mg.NewMemoFunc(func() parsedTable {
+		src := im.from.Get()
+		if !src.paste {
+			return parsedTable{src.table, src.err}
+		}
+		text := f.text.Get()
+		if strings.TrimSpace(text) == "" {
+			return parsedTable{}
+		}
+		t, err := dataset.ParseText("", []byte(text))
+		if err != nil {
+			return parsedTable{err: a.errorText(err)}
+		}
+		return parsedTable{table: t}
+	}, nil)
+	f.table = mg.NewMemoFunc(func() dataset.Table {
+		t := f.base.Get().table
+		kinds := f.kinds.Get()
+		for i, col := range t.Columns {
+			if k := kinds[col.Name]; k != "" && k != dataset.KindText {
+				// A kind the cells do not take leaves the column text.
+				if nt, err := t.SetKind(i, k); err == nil {
+					t = nt
+				}
+			}
+		}
+		return t
+	}, nil)
+	f.target = mg.NewMemo(func() *dataset.Info {
+		into := f.into.Get()
+		for _, d := range a.datasets.Get().List {
+			if d.ID == into {
+				return &d
+			}
+		}
+		return nil
+	})
+	// A file picked again names the table anew.
+	mg.WatchFunc(im.from.Get, func(src, _ importSource) {
+		if !src.paste {
+			f.name.Set(src.table.Name)
+		}
+	}, nil)
+	return f
+}
+
+// view is the sheet's content.
+func (f *importForm) view() {
+	title := locales.DatasetsImportTitle()
+	if f.paste {
+		title = locales.DatasetsPasteTitle()
+	}
+	mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+	mg.Column().Style(s.Width(560), s.Gap(sp3)).Children(func() {
+		if f.paste {
+			mg.TextArea(f.text).Lines(5, 10).Label(locales.DatasetsPasteLabel()).Style(s.Font("monospace")).AutoFocus()
+		} else {
+			f.fileRow()
+		}
+		redText(func() string { return f.base.Get().err })
+		if f.paste {
+			f.tidyNote()
+		}
+		mg.Show(func() bool { return len(f.base.Get().table.Columns) > 0 }, func() {
+			f.where()
+			f.columns()
+		})
+	})
+	redText(f.fail)
+	var lead func()
+	if _, ok := f.a.opt.Pilot.(PilotTables); ok && f.paste {
+		lead = f.tidyButton
+	}
+	disabled := func() bool { return len(f.table.Get().Columns) == 0 || f.keeping.Get() || f.tidying.Get() }
+	mg.DynamicOn(f.keepLabel, func(label string) {
+		sheetActionsAfter(f.im.open, label, disabled, lead, f.keep)
+	})
+}
+
+// keepLabel is the sheet's main button: Keep, Replace when a dataset has
+// the name, or how many rows are added to one.
+func (f *importForm) keepLabel() string {
+	if f.target.Get() != nil {
+		return locales.DatasetsAppendRows(len(f.table.Get().Cells))
+	}
+	name := strings.TrimSpace(f.name.Get())
+	for _, d := range f.a.datasets.Get().List {
+		if strings.EqualFold(d.Name, name) {
+			return locales.SettingsSkillsReplace()
+		}
+	}
+	return locales.SettingsSkillsKeep()
+}
+
+// fileRow is the file read, and Choose, which picks another.
+func (f *importForm) fileRow() {
+	mg.Row().Style(fileRowStyle).Children(func() {
+		mg.Icon(icInbox).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
+		mg.Text(func() string { return f.im.from.Get().path }).Style(s.Font("monospace"), s.FontSize(fsCaption), s.SingleLine(true),
+			s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		button(locales.DatasetsChoose(), btnOpt{small: true}).Disabled(f.im.picking).OnClick(f.im.pickFile)
+	})
+}
+
+var fileRowStyle = s.Of(s.Gap(sp2), s.Align(s.Center), s.Padding(6, 6, 6, sp3), s.Radius(rControl), s.Background(pal.bg2),
+	s.BorderWidth(1), s.BorderColor(pal.line))
 
 // tidyButton is Smart parse, or what it is doing while the model works.
-func (a *app) tidyButton(c *mg.Context) {
-	im := &a.ds.imp
-	if im.tidying {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			spinner(c)
-			mg.Text(c, locales.DatasetsTidying()).FontSize(fsSmall).TextColor(pal(c).ink2).Role(mg.RoleStatus)
+func (f *importForm) tidyButton() {
+	mg.Show(f.tidying, func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			spinner()
+			mg.Text(locales.DatasetsTidying()).Style(secondary).Role(mg.RoleStatus)
 		})
-		return
-	}
-	b := button(c, locales.DatasetsTidy(), btnOpt{small: true, icon: icSparkle}).Tooltip(locales.DatasetsTidyTooltip(dataset.SampleLines))
-	if b.Disabled(strings.TrimSpace(im.text) == "").Clicked() {
-		a.tidyPasted()
-	}
+	}, func() {
+		button(locales.DatasetsTidy(), btnOpt{small: true, icon: icSparkle}).Tooltip(locales.DatasetsTidyTooltip(dataset.SampleLines)).
+			Disabled(func() bool { return strings.TrimSpace(f.text.Get()) == "" }).OnClick(f.tidy)
+	})
 }
 
 // tidyNote says why Smart parse failed, or which lines it left out, with
 // Restore while the text is as it wrote it.
-func (a *app) tidyNote(c *mg.Context) {
-	im := &a.ds.imp
-	redText(c, im.tidyErr)
-	if im.tidied == "" || im.text != im.tidied {
-		return
-	}
-	p := pal(c)
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-		if len(im.missed) > 0 {
-			mg.Text(c, locales.DatasetsTidyMissed(len(im.missed), lineList(im.missed))).FontSize(fsSmall).TextColor(p.ink2).Grow(1).MinWidth(0)
-		} else {
-			mg.Spacer(c)
-		}
-		if button(c, locales.DatasetsTidyRestore(), btnOpt{small: true}).Clicked() {
-			im.text, im.tidied, im.missed = im.before, "", nil
-			im.tgen++
-		}
+func (f *importForm) tidyNote() {
+	redText(f.tidyErr)
+	shown := func() bool { t := f.tidied.Get(); return t.text != "" && f.text.Get() == t.text }
+	mg.Show(shown, func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			mg.Text(func() string {
+				if m := f.tidied.Get().missed; len(m) > 0 {
+					return locales.DatasetsTidyMissed(len(m), lineList(m))
+				}
+				return ""
+			}).Style(secondary, s.Grow(1), s.MinWidth(0))
+			button(locales.DatasetsTidyRestore(), btnOpt{small: true}).OnClick(func() {
+				f.text.Set(f.tidied.Peek().before)
+				f.tidied.Set(tidyResult{})
+			})
+		})
 	})
 }
 
@@ -243,21 +308,21 @@ func lineList(lines []int) string {
 	return s
 }
 
-// tidyPasted is Smart parse: the model of Ask Automan works out the columns
-// of the pasted text from its first lines (dataset.Sample), and every line is
+// tidy is Smart parse: the model of Ask Automan works out the columns of
+// the pasted text from its first lines (dataset.Sample), and every line is
 // read with them on this computer, the table in place of the text. Nothing
 // else of the text leaves the computer, and each value stays as typed.
-func (a *app) tidyPasted() {
-	tb, ok := a.opt.Pilot.(PilotTables)
-	im := &a.ds.imp
-	if !ok || im.tidying {
+func (f *importForm) tidy() {
+	tb, ok := f.a.opt.Pilot.(PilotTables)
+	if !ok || f.tidying.Peek() {
 		return
 	}
-	cfg := a.pilotConfig()
-	text, gen := im.text, im.gen
-	im.tidying, im.tidyErr = true, ""
+	cfg := f.a.pilotConfig()
+	text := f.text.Peek()
+	f.tidying.Set(true)
+	f.tidyErr.Set("")
 	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
+		ctx, cancel := context.WithTimeout(f.a.ctx, checkWait)
 		defer cancel()
 		rule, res := tb.TableRule(ctx, cfg, dataset.Sample(text))
 		var out string
@@ -266,20 +331,16 @@ func (a *app) tidyPasted() {
 		if res.OK {
 			out, missed, err = rule.Apply(text)
 		}
-		a.post(func() {
-			if im.gen != gen || !im.open {
-				return // the sheet closed, or holds another text
-			}
-			im.tidying = false
+		f.a.post(func() {
+			f.tidying.Set(false)
 			switch {
 			case !res.OK:
-				im.tidyErr = tidyProblem(res)
+				f.tidyErr.Set(tidyProblem(res))
 			case err != nil:
-				im.tidyErr = a.errorText(err)
-			case im.text == text:
-				im.before, im.tidied, im.missed = text, out, missed
-				im.text = out
-				im.tgen++
+				f.tidyErr.Set(f.a.errorText(err))
+			case f.text.Peek() == text:
+				f.tidied.Set(tidyResult{before: text, text: out, missed: missed})
+				f.text.Set(out)
 			}
 		})
 	}()
@@ -299,16 +360,6 @@ func tidyProblem(r ai.CheckResult) string {
 	return checkText(r)
 }
 
-// importTarget is the dataset the rows are added to, when there is one.
-func (a *app) importTarget() *dataset.Info {
-	for i, d := range a.ds.list {
-		if d.ID == a.ds.imp.into {
-			return &a.ds.list[i]
-		}
-	}
-	return nil
-}
-
 // importKeys are the columns that can match rows: those the table and the
 // dataset both have.
 func importKeys(in []dataset.Column, into *dataset.Info) []string {
@@ -321,251 +372,225 @@ func importKeys(in []dataset.Column, into *dataset.Info) []string {
 	return keys
 }
 
-// datasetImportSheet is the sheet.
-func (a *app) datasetImportSheet(c *mg.Context) {
-	st := &a.ds
-	im := &st.imp
-	if !im.open {
-		// What was pasted or read does not stay once the sheet is closed
-		// and its table is kept.
-		if (im.text != "" || len(im.base.Columns) > 0) && !im.keeping {
-			*im = datasetImport{gen: im.gen, into: im.into}
-		}
-		return
-	}
-	p := pal(c)
-	if im.paste {
-		a.readPasted()
-	}
-	title := locales.DatasetsImportTitle()
-	if im.paste {
-		title = locales.DatasetsPasteTitle()
-	}
-	into := a.importTarget()
-	if into == nil {
-		im.into = ""
-	}
-	var replaces bool
-	for _, d := range st.list {
-		replaces = replaces || strings.EqualFold(d.Name, strings.TrimSpace(im.name))
-	}
-	sheet(c.Key("ds-import"), &im.open, func() {
-		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Column(c.Key(fmt.Sprintf("import-%d", im.gen))).Width(560).Gap(sp3).Children(func() {
-			if im.paste {
-				mg.TextArea(c.Key(fmt.Sprintf("paste-%d", im.tgen)), &im.text).Label(locales.DatasetsPasteLabel()).Font("monospace").Lines(5, 10).AutoFocus()
-			} else {
-				mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, sp3).Radius(rControl).Background(p.bg2).Border(1, p.line).Children(func() {
-					mg.Icon(c, icInbox).FontSize(iconBody).TextColor(p.ink2)
-					mg.Text(c, im.src).Font("monospace").FontSize(fsCaption).SingleLine().TruncateMiddle().Grow(1).MinWidth(0)
-					if button(c, locales.DatasetsChoose(), btnOpt{small: true}).Disabled(st.picking).Clicked() {
-						a.importDataset()
-					}
-				})
-			}
-			redText(c, im.err)
-			if im.paste {
-				a.tidyNote(c)
-			}
-			if len(im.base.Columns) == 0 {
+// where is where the table goes: a dataset of its own and its name, or the
+// dataset its rows are added to and the column that matches them.
+func (f *importForm) where() {
+	list := func() []dataset.Info { return f.a.datasets.Get().List }
+	mg.Show(func() bool { return len(list()) > 0 }, func() {
+		mode := mg.NewSignal(0)
+		mg.Watch(mode.Get, func(m, prev int) {
+			if m == prev {
 				return
 			}
-			a.importWhere(c, into)
-			a.importColumns(c)
+			f.into.Set("")
+			f.key.Set("")
+			if m == 1 {
+				f.into.Set(f.appendTo())
+			}
 		})
-		redText(c, im.fail)
-		keep := locales.SettingsSkillsKeep()
-		switch {
-		case into != nil:
-			keep = locales.DatasetsAppendRows(len(im.table.Cells))
-		case replaces:
-			keep = locales.SettingsSkillsReplace()
-		}
-		var lead func()
-		if _, ok := a.opt.Pilot.(PilotTables); ok && im.paste {
-			lead = func() { a.tidyButton(c) }
-		}
-		if sheetActionsAfter(c, &im.open, keep, len(im.table.Columns) == 0 || im.keeping || im.tidying, lead) {
-			a.keepDataset()
-		}
+		mg.Row().Children(func() {
+			segmented(mode, locales.DatasetsImportNew(), locales.DatasetsImportAppend())
+		})
+	})
+	mg.Show(func() bool { return f.target.Get() == nil }, func() {
+		field(locales.SettingsName(), func() { mg.TextInput(f.name).Label(locales.SettingsName()) })
+	}, func() {
+		mg.Row().Style(s.Gap(sp4)).Children(func() {
+			mg.Column().Style(halfColumn).Children(func() {
+				field(locales.DatasetsImportAppend(), func() {
+					mg.DynamicOn(func() string {
+						if t := f.target.Get(); t != nil {
+							return t.Name
+						}
+						return ""
+					}, func(name string) {
+						button(name, btnOpt{icon: icDatasets, shrink: true}).Label(locales.DatasetsImportAppend()).
+							PopoverMenuButton(func(m *mg.Menu) {
+								for _, d := range list() {
+									m.Item(d.Name).Checked(d.ID == f.into.Peek()).OnClick(func() {
+										if d.ID != f.into.Peek() {
+											f.into.Set(d.ID)
+											f.key.Set("")
+										}
+									})
+								}
+							})
+					})
+				})
+			})
+			mg.Column().Style(halfColumn).Children(func() {
+				field(locales.DatasetsImportKey(), func() {
+					mg.DynamicOn(f.chosenKey, func(key string) {
+						shown := key
+						if shown == "" {
+							shown = locales.DatasetsImportNoKey()
+						}
+						button(shown, btnOpt{shrink: true}).Label(locales.DatasetsImportKey()).
+							Disabled(func() bool { return len(f.keys()) == 0 }).
+							PopoverMenuButton(func(m *mg.Menu) {
+								m.Item(locales.DatasetsImportNoKey()).Checked(key == "").OnClick(func() { f.key.Set("") })
+								for _, k := range f.keys() {
+									m.Item(k).Checked(k == key).OnClick(func() { f.key.Set(k) })
+								}
+							})
+					})
+				})
+			})
+		})
 	})
 }
 
-// importWhere is where the table goes: a dataset of its own and its name,
-// or the dataset its rows are added to and the column that matches them.
-func (a *app) importWhere(c *mg.Context, into *dataset.Info) {
-	st := &a.ds
-	im := &st.imp
-	if len(st.list) > 0 {
-		mode := 0
-		if into != nil {
-			mode = 1
-		}
-		changed := false
-		mg.Row(c).Children(func() {
-			changed = segmented(c.Key("import-mode"), &mode, locales.DatasetsImportNew(), locales.DatasetsImportAppend()).Changed()
-		})
-		if changed {
-			im.into, im.key = "", ""
-			if mode == 1 {
-				im.into = st.list[0].ID
-				for _, d := range st.list {
-					if d.ID == st.sel {
-						im.into = d.ID
-					}
-				}
-			}
-			into = a.importTarget()
-		}
+var halfColumn = s.Of(s.Grow(1), s.Basis(0), s.MinWidth(0))
+
+// appendTo is the dataset rows are added to when the sheet turns to adding
+// them: the one Datasets shows, or the first.
+func (f *importForm) appendTo() string {
+	list := f.a.datasets.Peek().List
+	shown := f.im.d.shown.Peek()
+	if i := slices.IndexFunc(list, func(d dataset.Info) bool { return d.ID == shown }); i >= 0 {
+		return shown
 	}
-	if into == nil {
-		field(c, locales.SettingsName(), func() { mg.TextInput(c, &im.name).Label(locales.SettingsName()) })
-		return
+	if len(list) > 0 {
+		return list[0].ID
 	}
-	keys := importKeys(im.table.Columns, into)
-	if !slices.Contains(keys, im.key) {
-		im.key = ""
+	return ""
+}
+
+// keys are the columns that can match rows in the dataset the rows are
+// added to, and chosenKey the one chosen, "" for none.
+func (f *importForm) keys() []string {
+	if t := f.target.Get(); t != nil {
+		return importKeys(f.table.Get().Columns, t)
 	}
-	mg.Row(c).Gap(sp4).Children(func() {
-		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			field(c, locales.DatasetsImportAppend(), func() {
-				b := button(c, into.Name, btnOpt{icon: icDatasets, shrink: true}).Label(locales.DatasetsImportAppend())
-				b.PopoverMenuButton(func(m *mg.Menu) {
-					for _, d := range st.list {
-						if m.Item(d.Name).Checked(d.ID == into.ID).Chosen() && d.ID != into.ID {
-							im.into, im.key = d.ID, ""
-						}
-					}
-				})
-			})
-		})
-		mg.Column(c).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			field(c, locales.DatasetsImportKey(), func() {
-				shown := im.key
-				if shown == "" {
-					shown = locales.DatasetsImportNoKey()
-				}
-				b := button(c, shown, btnOpt{shrink: true}).Label(locales.DatasetsImportKey()).Disabled(len(keys) == 0)
-				b.PopoverMenuButton(func(m *mg.Menu) {
-					if m.Item(locales.DatasetsImportNoKey()).Checked(im.key == "").Chosen() {
-						im.key = ""
-					}
-					for _, k := range keys {
-						if m.Item(k).Checked(k == im.key).Chosen() {
-							im.key = k
-						}
-					}
-				})
-			})
-		})
-	})
+	return nil
+}
+
+func (f *importForm) chosenKey() string {
+	if k := f.key.Get(); slices.Contains(f.keys(), k) {
+		return k
+	}
+	return ""
 }
 
 // importKinds are the kinds a column can be imported as.
 var importKinds = []dataset.Kind{dataset.KindText, dataset.KindNumber, dataset.KindBool}
 
-// importColumns lists the table's columns with a sample and the kind each
-// is kept as, which a menu changes.
-func (a *app) importColumns(c *mg.Context) {
-	p := pal(c)
-	im := &a.ds.imp
-	t := im.table
-	paneLabel(c, locales.DatasetsColumns(), locales.DatasetsRowsCount(len(t.Cells)))
-	mg.Scroll(c.Key("cols")).MaxHeight(260).Radius(rControl).Background(p.bg).Border(1, p.line).Children(func() {
+// importColumn is a column of the sheet's table: its name, the first
+// cell, and the kind it is kept as.
+type importColumn struct {
+	name, sample string
+	kind         dataset.Kind
+	last         bool
+}
+
+// columns lists the table's columns with a sample and the kind each is
+// kept as, which a menu changes.
+func (f *importForm) columns() {
+	cols := mg.NewMemoFunc(func() []importColumn {
+		t := f.table.Get()
+		out := make([]importColumn, len(t.Columns))
 		for i, col := range t.Columns {
-			row := mg.Row(c.Key(fmt.Sprintf("col-%d", i))).Gap(sp3).Padding(6, sp3).AlignItems(mg.Center)
-			if i < len(t.Columns)-1 {
+			out[i] = importColumn{name: col.Name, kind: col.Kind, last: i == len(t.Columns)-1}
+			if len(t.Cells) > 0 {
+				out[i].sample = t.Cells[0][i]
+			}
+		}
+		return out
+	}, slices.Equal)
+	paneLabel(locales.DatasetsColumns(), func() string { return locales.DatasetsRowsCount(len(f.table.Get().Cells)) })
+	mg.ScrollView().Style(columnsBox).Children(func() {
+		mg.For(cols, func(c importColumn) string { return c.name }, func(c importColumn) {
+			row := mg.Row().Style(s.Gap(sp3), s.Padding(6, sp3), s.Align(s.Center))
+			if !c.last {
 				row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-					pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, p.line, 0)
+					pt.Fill(mg.Rect{X: r.X, Y: r.Y + r.H - 1, W: r.W, H: 1}, pal.line, 0)
 				})
 			}
 			row.Children(func() {
-				mg.Text(c, col.Name).FontWeight(fwMedium).SingleLine().Width(140).Shrink(0).TruncateMiddle()
-				sample := ""
-				if len(t.Cells) > 0 {
-					sample = t.Cells[0][i]
-				}
-				mg.Text(c, sample).FontSize(fsCaption).TextColor(p.ink3).SingleLine().Grow(1).MinWidth(0)
-				name := col.Name
-				b := button(c.Key(fmt.Sprintf("kind-%d", i)), kindLabel(col.Kind), btnOpt{small: true}).Label(name)
-				b.PopoverMenuButton(func(m *mg.Menu) {
+				mg.Text(c.name).Style(s.FontWeight(fwMedium), s.SingleLine(true), s.Width(140), s.NoShrink(true)).TruncateMiddle()
+				mg.Text(c.sample).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+				button(kindLabel(c.kind), btnOpt{small: true}).Label(c.name).PopoverMenuButton(func(m *mg.Menu) {
 					for _, k := range importKinds {
-						if m.Item(kindLabel(k)).Checked(k == col.Kind).Chosen() && k != col.Kind {
-							a.chooseImport(name, k)
-						}
+						m.Item(kindLabel(k)).Checked(k == c.kind).OnClick(func() {
+							if k != c.kind {
+								f.chooseKind(c.name, k)
+							}
+						})
 					}
 				})
 			})
-		}
+		})
 	})
 }
 
-// keepDataset saves the table the sheet shows, off the main thread: a new
-// dataset, the one of that name replaced, or its rows added to the dataset
-// chosen.
-func (a *app) keepDataset() {
-	st := &a.ds
-	im := &st.imp
-	if im.into != "" {
-		a.appendDataset()
+var columnsBox = s.Of(s.MaxHeight(260), s.Radius(rControl), s.Background(pal.bg), s.BorderWidth(1), s.BorderColor(pal.line))
+
+// chooseKind keeps a column as kind, or says why its cells do not take it.
+func (f *importForm) chooseKind(name string, kind dataset.Kind) {
+	t := f.table.Peek()
+	if _, err := t.SetKind(t.Index(name), kind); err != nil {
+		f.fail.Set(f.a.errorText(err))
 		return
 	}
-	t, err := im.table.Rename(im.name)
+	f.fail.Set("")
+	kinds := map[string]dataset.Kind{}
+	for k, v := range f.kinds.Peek() {
+		kinds[k] = v
+	}
+	kinds[name] = kind
+	f.kinds.Set(kinds)
+}
+
+// keep saves the table the sheet shows, off the main thread: a new
+// dataset, the one of that name replaced, or its rows added to the
+// dataset chosen, a row whose key matches one there changing it.
+func (f *importForm) keep() {
+	store := f.a.opt.Pilot.Datasets()
+	f.fail.Set("")
+	if into := f.target.Peek(); into != nil {
+		in, key, id := f.table.Peek(), f.chosenKey(), into.ID
+		f.keeping.Set(true)
+		go func() {
+			info, err := func() (dataset.Info, error) {
+				t, err := store.Get(id)
+				if err != nil {
+					return dataset.Info{}, err
+				}
+				merged, err := dataset.Merge(t, in, key)
+				if err != nil {
+					return dataset.Info{}, err
+				}
+				return store.Save(merged)
+			}()
+			f.a.post(func() { f.kept(info, err) })
+		}()
+		return
+	}
+	t, err := f.table.Peek().Rename(f.name.Peek())
 	if err != nil {
-		im.fail = a.errorText(err)
+		f.fail.Set(f.a.errorText(err))
 		return
 	}
-	for _, d := range st.list {
+	for _, d := range f.a.datasets.Peek().List {
 		if strings.EqualFold(d.Name, t.Name) {
 			t.ID = d.ID
 		}
 	}
-	im.keeping, im.fail = true, ""
-	store := a.opt.Pilot.Datasets()
+	f.keeping.Set(true)
 	go func() {
 		info, err := store.Save(t)
-		a.post(func() { a.kept(info, err) })
-	}()
-}
-
-// appendDataset adds the sheet's rows to the dataset chosen, off the main
-// thread, rows whose key matches one there changing it.
-func (a *app) appendDataset() {
-	st := &a.ds
-	im := &st.imp
-	into := a.importTarget()
-	if into == nil {
-		return
-	}
-	im.keeping, im.fail = true, ""
-	store := a.opt.Pilot.Datasets()
-	in, key, id := im.table, im.key, into.ID
-	go func() {
-		info, err := func() (dataset.Info, error) {
-			t, err := store.Get(id)
-			if err != nil {
-				return dataset.Info{}, err
-			}
-			merged, err := dataset.Merge(t, in, key)
-			if err != nil {
-				return dataset.Info{}, err
-			}
-			return store.Save(merged)
-		}()
-		a.post(func() { a.kept(info, err) })
+		f.a.post(func() { f.kept(info, err) })
 	}()
 }
 
 // kept closes the sheet when its table was kept, and shows the dataset.
-func (a *app) kept(info dataset.Info, err error) {
-	st := &a.ds
-	im := &st.imp
-	im.keeping = false
+func (f *importForm) kept(info dataset.Info, err error) {
+	f.keeping.Set(false)
 	if err != nil {
-		im.fail = a.errorText(err)
+		f.fail.Set(f.a.errorText(err))
 		return
 	}
-	im.open = false
-	st.reload(a.opt.Pilot.Datasets())
-	a.chooseDataset(info.ID)
+	f.im.open.Set(false)
+	f.a.readDatasets()
+	f.a.datasetShown.Set(info.ID)
 }

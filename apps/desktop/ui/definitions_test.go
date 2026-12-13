@@ -6,7 +6,6 @@ import (
 	"reflect"
 	"slices"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -16,7 +15,7 @@ import (
 
 // rereadDefs has the pane read the agents folder again.
 func rereadDefs(ta *testApp, tt *mg.Tester) {
-	ta.defs.read = time.Time{}
+	ta.readDefs()
 	tt.Frame()
 }
 
@@ -42,23 +41,23 @@ func TestDefinitionsList(t *testing.T) {
 	writeFile(t, filepath.Join(fp.defsDir, "Bad Name.md"), "no header")
 	rereadDefs(ta, tt)
 	for _, want := range []string{"operator", "assistant", locales.SettingsDefsInherit(), "careful", "risky", "Bad Name.md", "Not loaded: no front matter", "Not loaded: tools: Automan never gives phone_connect to a task", locales.SettingsDefsDuplicate()} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
 	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
-		if _, ok := tt.Access(no); ok {
+		if _, ok := tt.AccessNamed(no); ok {
 			t.Errorf("the built-in offers %q", no)
 		}
 	}
 
 	press(t, tt, "assistant")
 	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
-		if _, ok := tt.Access(no); ok {
+		if _, ok := tt.AccessNamed(no); ok {
 			t.Errorf("the assistant offers %q", no)
 		}
 	}
-	if _, ok := tt.Access(locales.SettingsDefsDuplicate()); !ok {
+	if _, ok := tt.AccessNamed(locales.SettingsDefsDuplicate()); !ok {
 		t.Error("the assistant lacks Duplicate")
 	}
 
@@ -67,11 +66,11 @@ func TestDefinitionsList(t *testing.T) {
 	}
 	tt.Frame()
 	for _, want := range []string{locales.SettingsEdit(), locales.SettingsDelete()} {
-		if _, ok := tt.Access(want); !ok {
+		if _, ok := tt.AccessNamed(want); !ok {
 			t.Errorf("a person's definition lacks %q", want)
 		}
 	}
-	if _, ok := tt.Access(locales.SettingsDefsDuplicate()); ok {
+	if _, ok := tt.AccessNamed(locales.SettingsDefsDuplicate()); ok {
 		t.Error("a person's definition offers Duplicate")
 	}
 }
@@ -79,22 +78,20 @@ func TestDefinitionsList(t *testing.T) {
 // Duplicate opens a copy of the built-in under a new name; Save keeps it and
 // the built-in stays as it was.
 func TestDefinitionDuplicateBuiltIn(t *testing.T) {
-	ta, fp, tt := newAgentsApp(t, tabDefs)
+	_, fp, tt := newAgentsApp(t, tabDefs)
 	if err := tt.Click(locales.SettingsDefsDuplicate()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	op, _ := fp.defs.Get("operator")
-	f := &ta.defs.form
-	if !f.open || f.old != "" || f.name != "operator-copy" || f.body != op.Body {
+	if f, ok := tt.AccessByRole(mg.RoleTextField, locales.SettingsName()); !ok || f.Value != "operator-copy" ||
+		!tt.HasText(locales.SettingsDefsNew()) {
 		t.Fatalf("the form opened with %+v", f)
 	}
-	if err := tt.Click(locales.SettingsSave()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, locales.SettingsSave())
+	settle(tt)
 	cp, ok := fp.defs.Get("operator-copy")
-	if !ok || cp.Builtin || cp.Body != op.Body || !slices.Equal(cp.Tools, op.Tools) || ta.defs.sel != "operator-copy" {
+	if !ok || cp.Builtin || cp.Body != op.Body || !slices.Equal(cp.Tools, op.Tools) || !chosen(tt, "operator-copy") {
 		t.Fatalf("saved %+v, %v", cp, ok)
 	}
 	if again, _ := fp.defs.Get("operator"); !again.Builtin {
@@ -115,7 +112,7 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 	typeIn(t, tt, locales.SettingsDefsTools(), "phone_connect")
 	typeIn(t, tt, locales.SettingsDefsPrompt(), "Do the task.")
 	press(t, tt, locales.SettingsSave())
-	if !hasText(tt, "Couldn't save it: tools: Automan never gives phone_connect to a task") || !ta.defs.form.open {
+	if !tt.HasText("Couldn't save it: tools: Automan never gives phone_connect to a task") || !formOpen(tt) {
 		t.Fatalf("no refusal in %q", tt.Texts())
 	}
 	if _, ok := fp.defs.Get("mine"); ok {
@@ -125,21 +122,22 @@ func TestDefinitionRefusalBlocksSave(t *testing.T) {
 	typeIn(t, tt, locales.SettingsDefsTools(), "phone_*, finish")
 	typeIn(t, tt, locales.SettingsName(), "operator")
 	press(t, tt, locales.SettingsSave())
-	if !hasText(tt, `"operator" is built in`) {
+	if !tt.HasText(`"operator" is built in`) {
 		t.Errorf("a built-in's name: %q", tt.Texts())
 	}
 
 	typeIn(t, tt, locales.SettingsName(), "taken")
 	typeIn(t, tt, locales.SettingsDescription(), "Overwritten")
 	press(t, tt, locales.SettingsSave())
-	if after, _ := fp.defs.Get("taken"); after.Description != before.Description || !hasText(tt, "Couldn't save it: an agent of that name exists") {
+	if after, _ := fp.defs.Get("taken"); after.Description != before.Description || !tt.HasText("Couldn't save it: an agent of that name exists") {
 		t.Errorf("a name in use: %+v, %q", after, tt.Texts())
 	}
 
 	typeIn(t, tt, locales.SettingsName(), "mine")
 	press(t, tt, locales.SettingsSave())
-	if got, ok := fp.defs.Get("mine"); !ok || got.Description != "Overwritten" || ta.defs.form.open {
-		t.Errorf("after the fix: %+v, %v, open %v", got, ok, ta.defs.form.open)
+	settle(tt)
+	if got, ok := fp.defs.Get("mine"); !ok || got.Description != "Overwritten" || formOpen(tt) {
+		t.Errorf("after the fix: %+v, %v, open %v", got, ok, formOpen(tt))
 	}
 }
 
@@ -159,6 +157,7 @@ func TestDefinitionEditRenames(t *testing.T) {
 	typeIn(t, tt, locales.SettingsName(), "careful-two")
 	typeIn(t, tt, locales.SettingsDefsSteps(), "40")
 	press(t, tt, locales.SettingsSave())
+	settle(tt)
 	if _, ok := fp.defs.Get("careful"); ok {
 		t.Error("the old file is still there")
 	}
@@ -170,7 +169,7 @@ func TestDefinitionEditRenames(t *testing.T) {
 	press(t, tt, locales.SettingsEdit())
 	typeIn(t, tt, locales.SettingsDefsSteps(), "many")
 	press(t, tt, locales.SettingsSave())
-	if want := locales.SettingsErrSave(locales.SettingsDefsNotNumber(locales.SettingsDefsSteps())); !hasText(tt, want) {
+	if want := locales.SettingsErrSave(locales.SettingsDefsNotNumber(locales.SettingsDefsSteps())); !tt.HasText(want) {
 		t.Errorf("no %q in %q", want, tt.Texts())
 	}
 }
@@ -182,7 +181,7 @@ func tick(t *testing.T, tt *mg.Tester, label string) {
 	if !ok {
 		t.Fatalf("no checkbox %q in %q", label, tt.Texts())
 	}
-	tt.ClickAt(b.Bounds.X+b.Bounds.W/2, b.Bounds.Y+b.Bounds.H/2)
+	tt.ClickAt(b.Bounds.Center())
 	tt.Frame()
 }
 
@@ -197,8 +196,9 @@ func editSaved(t *testing.T, ta *testApp, fp *fakePilot, tt *mg.Tester, name str
 		fn()
 	}
 	press(t, tt, locales.SettingsSave())
+	settle(tt)
 	got, ok := fp.defs.Get(name)
-	if !ok || ta.defs.form.open {
+	if !ok || formOpen(tt) {
 		t.Fatalf("not saved: %v, %q", ok, tt.Texts())
 	}
 	return got
@@ -258,7 +258,7 @@ func TestDefinitionSkills(t *testing.T) {
 		t.Fatal(err)
 	}
 	got = editSaved(t, ta, fp, tt, "ghostly", func() {
-		if !hasText(tt, "ghost · "+locales.SettingsDefsSkillGone()) {
+		if !tt.HasText("ghost · " + locales.SettingsDefsSkillGone()) {
 			t.Errorf("a skill that is gone does not say so: %q", tt.Texts())
 		}
 		tick(t, tt, "ghost · "+locales.SettingsDefsSkillGone())
@@ -305,9 +305,8 @@ func TestDefinitionsPaneFits(t *testing.T) {
 			writeDef(t, fp, "careful", "Careful")
 			rereadDefs(ta, tt)
 			for _, w := range []int{1040, 1280} {
-				tt.SetSize(w, 820)
-				tt.Frame()
-				tt.Frame()
+				tt.Resize(float32(w), 820)
+				settle(tt)
 				for _, name := range []string{locales.SettingsDefsNew(), locales.SettingsDefsDuplicate()} {
 					b, ok := tt.AccessByRole(mg.RoleButton, name)
 					if !ok || b.Bounds.X < 0 || b.Bounds.X+b.Bounds.W > float32(w) || b.Bounds.H > 40 {

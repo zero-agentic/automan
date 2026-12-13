@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 	"rsc.io/qr"
 
@@ -23,8 +24,8 @@ import (
 // pairs with the address and code the phone shows. A phone that paired
 // but that Automan cannot find on the network gets a connect step, which
 // takes the address Wireless debugging shows (ConnectWiFi). Connect by IP
-// address (addAddress) is that form without a pairing, for a phone whose
-// adb already listens on the network.
+// address is that form without a pairing, for a phone whose adb already
+// listens on the network.
 
 // pairVia is how a phone was added on the Add phone page: what paired
 // says when it fails or succeeds depends on it.
@@ -41,72 +42,356 @@ const (
 // page says what may be wrong and offers the pairing code instead.
 const pairStuckAfter = 30 * time.Second
 
-// pairState is a pairing under way on the Add phone page.
-type pairState struct {
-	seq    int
-	cancel context.CancelFunc
-	state  string // "", "starting", "waiting", "failed"
-	text   string // what the QR code says
-	code   *qr.Code
-	err    string
+// qrState is a QR pairing: "" before it starts, "starting" while the
+// gateway makes the code, "waiting" while the code shows, "failed".
+type qrState struct {
+	state string
+	code  *qr.Code
+	err   string
 	// errCode: pairing with a code may get past what went wrong, so the
-	// failed QR pairing offers it.
-	errCode bool
-	// noNet: the adb server could not reach the network
-	// (driver.ErrPairNoNetwork), so the failed QR pairing offers Restart
-	// adb server… (serverRestartAt); formNoNet is the same for formErr.
-	noNet bool
-	since time.Time // when the code showed
-	// progress is the pairing's (driver.PairingReporter); nil when it
-	// reports none.
+	// failed pairing offers it. noNet: the adb server could not reach the
+	// network (driver.ErrPairNoNetwork), so it offers Restart adb server….
+	errCode, noNet bool
+	since          time.Time // when the code showed
+}
+
+// pairProgress is what a pairing reports (driver.PairingReporter), and
+// when the phone showed up on the network.
+type pairProgress struct {
+	driver.PairingProgress
+	foundAt time.Time
+}
+
+// pairing is a step that pairs or connects a phone over Wi-Fi: the QR
+// code, the pairing-code form and its connect step, or Connect by IP
+// address.
+type pairing struct {
+	v *addView
+	a *app
+	c *mg.Context
+
+	qr   *mg.Signal[qrState]
+	prog *mg.Signal[pairProgress]
+	// now ticks every second while the code shows: the progress has no
+	// events.
+	now      *mg.Signal[time.Time]
 	progress func() driver.PairingProgress
-	foundAt  time.Time // when the phone showed up on the network
+	cancel   context.CancelFunc
+	// seq counts the pairings, so that a stale one's answer is dropped.
+	seq int
 
-	// The pairing-code form, and its connect step.
-	form      bool
-	addr      string
-	pin       string
-	formBusy  bool
-	formErr   string
-	formNoNet bool
-	connect   bool   // the phone paired; the form asks where to connect to it
-	connAddr  string // the address typed in the connect step
+	// The pairing-code form, and its connect step: the address and code
+	// typed, the address typed in the connect step, and how it went.
+	form, connect, busy, noNet *mg.Signal[bool]
+	addr, pin, connAddr, err   *mg.Signal[string]
+	// direct is Connect by IP address, where nothing pairs.
+	direct bool
 }
 
-// prog returns the pairing's progress, the zero value when it reports
-// none, and notes when the phone showed up.
-func (st *pairState) prog() driver.PairingProgress {
-	if st.progress == nil {
-		return driver.PairingProgress{}
+func (v *addView) newPairing(direct bool) *pairing {
+	c := mg.Current()
+	p := &pairing{
+		v: v, a: v.a, c: c, direct: direct,
+		qr: mg.NewSignal(qrState{}), prog: mg.NewSignal(pairProgress{}), now: mg.NewSignal(c.Now()),
+		form: mg.NewSignal(direct), connect: mg.NewSignal(direct), busy: mg.NewSignal(false), noNet: mg.NewSignal(false),
+		addr: mg.NewSignal(""), pin: mg.NewSignal(""), connAddr: mg.NewSignal(""), err: mg.NewSignal(""),
 	}
-	pr := st.progress()
-	if pr.Found && st.foundAt.IsZero() {
-		st.foundAt = time.Now()
-	}
-	return pr
+	// A QR pairing lasts while its step shows.
+	mg.OnCleanup(p.halt)
+	// Once the adb server restarted, what it could not do may work.
+	v.a.afterServerRestart(func() {
+		if q := p.qr.Peek(); q.state == "failed" && q.noNet {
+			p.stop()
+		}
+		if p.noNet.Peek() {
+			p.err.Set("")
+			p.noNet.Set(false)
+		}
+	})
+	return p
 }
 
-// startPairing asks the gateway for a QR code and waits for the phone in
-// the background, until it pairs or the person leaves the step.
-func (a *app) startPairing() {
-	st := &a.add.pair
-	pr, ok := a.api.(pairer)
+// qr is Add phone › Android › Pair over Wi-Fi: the QR code, or the
+// pairing code, and the phone once it paired.
+func (v *addView) qr() {
+	if _, ok := v.a.api.(pairer); !ok {
+		heading(locales.PairingTitle(), locales.PairingUnsupported())
+		v.pairLinks(nil)
+		return
+	}
+	p := v.newPairing(false)
+	// The code is asked for as the QR code shows, and again after a
+	// pairing stopped, as after the adb server restarted.
+	mg.Watch(func() bool { return !p.form.Get() && p.qr.Get().state == "" }, func(start, _ bool) {
+		if start {
+			p.start()
+		}
+	})
+	mg.Watch(func() bool { return p.qr.Get().state == "waiting" }, func(on, _ bool) {
+		if on {
+			p.tick()
+		}
+	})
+	mg.DynamicOn(p.mode, func(m pairMode) {
+		switch m {
+		case pairConnect:
+			heading(locales.PairingConnectTitle(), locales.PairingConnectDetail())
+			p.connectForm("192.168.1.20:41234")
+		case pairCode:
+			heading(locales.PairingCodeTitle(), locales.PairingCodeDetail())
+			v.wirelessPath()
+			p.codeForm()
+		default:
+			heading(locales.PairingTitle(), locales.PairingQRDetail())
+			v.wirelessPath()
+			p.qrCode()
+			p.qrStatus()
+		}
+	})
+	stuck := p.stuck()
+	mg.Show(func() bool { return stuck.Get().title != "" }, func() { p.stuckCard(stuck) })
+	// found is the phone that turned up, once it is online.
+	type phone struct{ id, name string }
+	found := mg.NewMemo(func() phone {
+		if d := v.fresh(driver.Android); d != nil && d.Info.State == driver.StateOnline {
+			return phone{d.Info.ID, d.Info.Name}
+		}
+		return phone{}
+	})
+	mg.Show(func() bool { return found.Get().id != "" }, func() {
+		statusBox(func() {
+			dot(pal.green, still)
+			mg.Text(func() string { return locales.AddPhoneFound(found.Get().name) }).Style(s.FontWeight(fwSemibold))
+		})
+		mg.Row().Children(func() {
+			v.doneButton(func() string { return found.Peek().id })
+		})
+	}, func() {
+		v.pairLinks(func() {
+			// A stuck pairing offers the pairing code in its note, a
+			// failed one next to Try again.
+			mg.Show(func() bool {
+				q := p.qr.Get()
+				return p.form.Get() || stuck.Get().title == "" && !(q.state == "failed" && q.errCode)
+			}, func() {
+				mg.DynamicOn(p.form.Get, func(form bool) {
+					text := locales.PairingUseCode()
+					if form {
+						text = locales.PairingUseQR()
+					}
+					linkButton(text).OnClick(p.toggleForm)
+				})
+			})
+		})
+	})
+}
+
+// pairLinks are the ways to the other steps under a pairing: what other
+// makes, then Use a USB cable.
+func (v *addView) pairLinks(other func()) {
+	mg.Row().Style(s.Gap(16), s.Wrap(true)).Children(func() {
+		if other != nil {
+			other()
+		}
+		linkButton(locales.PairingUseUSB()).OnClick(func() { v.goTo(addAndroid) })
+	})
+}
+
+// pairMode is what the QR step shows: the code, the pairing-code form, or
+// the connect step of a phone that paired.
+type pairMode int
+
+const (
+	pairQR pairMode = iota
+	pairCode
+	pairConnect
+)
+
+func (p *pairing) mode() pairMode {
+	switch {
+	case p.form.Get() && p.connect.Get():
+		return pairConnect
+	case p.form.Get():
+		return pairCode
+	}
+	return pairQR
+}
+
+// toggleForm goes from the QR code to the pairing-code form, or back.
+func (p *pairing) toggleForm() {
+	if p.form.Peek() {
+		p.form.Set(false)
+		p.connect.Set(false)
+		p.err.Set("")
+		return
+	}
+	p.useCode()
+}
+
+// useCode stops the QR pairing for the pairing-code form.
+func (p *pairing) useCode() {
+	p.stop()
+	p.err.Set("")
+	p.form.Set(true)
+}
+
+// qrCode is the QR code on white, or what stands for it while it is made.
+func (p *pairing) qrCode() {
+	mg.Box().Style(qrFrame).Children(func() {
+		mg.DynamicOn(func() *qr.Code { return p.qr.Get().code }, func(code *qr.Code) {
+			if code != nil {
+				qrView(code, 208)
+				return
+			}
+			mg.Column().Style(s.Size(208), s.Align(s.Center), s.Justify(s.Center), s.Gap(8), s.Padding(16)).Children(func() {
+				mg.Show(func() bool { return p.qr.Get().state == "failed" }, func() {
+					mg.Icon(icAlert).Style(s.FontSize(iconHero), s.TextColor(s.Hex("#975800")))
+					mg.Text(locales.PairingNoCode()).Style(s.FontSize(fsSmall), s.TextColor(s.Hex("#5b5b64")))
+				}, func() { spinner() })
+			})
+		})
+	})
+}
+
+var qrFrame = s.Of(s.AlignSelf(s.Center), s.Padding(6), s.Radius(16), s.Background(pal.white), s.BorderWidth(1), s.BorderColor(pal.line))
+
+// qrStatus says how the QR pairing goes; once it failed, why, with what to
+// do next under it: the code where it may help, Restart adb server…
+// where the server could not reach the network (adbserver.go), and a new
+// QR code.
+func (p *pairing) qrStatus() {
+	mg.Show(func() bool { return p.qr.Get().state == "failed" }, func() {
+		mg.Column().Style(s.Gap(10), s.Padding(sp3, 14), s.Radius(rControl), s.Background(pal.bg2)).Role(mg.RoleStatus).Children(func() {
+			mg.Row().Style(s.Gap(10), s.Align(s.Start)).Children(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot), s.NoShrink(true))
+				statusText(func() string { return p.qr.Get().err })
+			})
+			mg.Row().Style(s.Gap(10), s.Justify(s.End), s.Wrap(true)).Children(func() {
+				mg.Show(func() bool { return p.qr.Get().noNet }, func() { p.a.serverRestartAt() })
+				mg.Show(func() bool { return p.qr.Get().errCode }, func() {
+					button(locales.PairingUseCode(), btnOpt{small: true}).OnClick(p.useCode)
+				})
+				button(locales.AddPhoneTryAgain(), btnOpt{small: true}).OnClick(p.start)
+			})
+		})
+	}, func() {
+		statusBox(func() {
+			spinner()
+			statusText(func() string {
+				if p.qr.Get().state != "waiting" {
+					return locales.PairingGettingCode()
+				}
+				switch pr := p.prog.Get(); {
+				case pr.Paired:
+					return locales.PairingConnecting()
+				case pr.Found:
+					return locales.PairingFound()
+				}
+				return locales.PairingWaiting()
+			})
+		})
+	})
+}
+
+// codeForm is Pair device with pairing code: the address and port, and the
+// six-digit code.
+func (p *pairing) codeForm() {
+	mg.Column().Style(s.Gap(12)).Children(func() {
+		formField(locales.PairingAddrField(), func() {
+			mg.TextInput(p.addr).Placeholder("192.168.1.20:37123").OnSubmit(p.pairWithCode).Label(locales.PairingAddrField()).AutoFocus()
+		})
+		formField(locales.PairingCodeField(), func() {
+			mg.OneTimeCodeInput(p.pin).OnSubmit(p.pairWithCode).Label(locales.PairingCodeField()).Style(s.AlignSelf(s.Start))
+		})
+		ready := func() bool { return !p.busy.Get() && len(p.pin.Get()) == 6 && p.addr.Get() != "" }
+		p.submitRow(locales.PairingPair(), locales.PairingBusy(), ready, p.pairWithCode)
+		p.formErr()
+	})
+}
+
+// connectForm is the form of the connect step, the address and port at
+// the top of Wireless debugging for a phone that paired but that Automan
+// could not find on the network, and of Connect by IP address.
+// placeholder is an address of the kind to type.
+func (p *pairing) connectForm(placeholder string) {
+	mg.Column().Style(s.Gap(12)).Children(func() {
+		formField(locales.PairingAddrField(), func() {
+			mg.TextInput(p.connAddr).Placeholder(placeholder).OnSubmit(p.connectWiFi).Label(locales.PairingAddrField()).AutoFocus()
+		})
+		ready := func() bool { return !p.busy.Get() && strings.TrimSpace(p.connAddr.Get()) != "" }
+		p.submitRow(locales.PairingConnect(), locales.PairingConnectBusy(), ready, p.connectWiFi)
+		p.formErr()
+	})
+}
+
+// formField is a field of a pairing form: its label over it.
+func formField(label string, fn func()) {
+	mg.Column().Style(s.Gap(6)).Children(func() {
+		mg.Text(label).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold))
+		fn()
+	})
+}
+
+// submitRow is a form's button, and what it is doing while it works.
+func (p *pairing) submitRow(label, busy string, ready func() bool, submit func()) {
+	mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+		button(label, btnOpt{kind: btnPrimary}).Disabled(func() bool { return !ready() }).OnClick(submit)
+		mg.Show(p.busy, func() {
+			spinner()
+			mg.Text(busy).Style(secondary)
+		})
+	})
+}
+
+// formErr is why the form's pairing or connection failed, with Restart adb
+// server… where the server could not reach the network.
+func (p *pairing) formErr() {
+	mg.Show(func() bool { return p.err.Get() != "" }, func() {
+		mg.Text(p.err).Style(s.FontSize(fsBody), s.TextColor(pal.red)).Role(mg.RoleStatus)
+		mg.Show(p.noNet, func() { p.a.serverRestartAt() })
+	})
+}
+
+// address is Connect by IP address: the connect step's form without a
+// pairing, for a phone whose adb already listens on the network. An
+// Android 10 phone has no Wireless debugging to pair with: after adb tcpip,
+// or Use Wi-Fi instead… in Automan on another computer, it listens at port
+// 5555, and a computer with no cable to it, such as a virtual machine,
+// reaches it only by its address. It also adds back a phone the person
+// removed, which adb connect in a terminal does not: that connects the adb
+// server, and Automan keeps a removed phone off its list whatever other
+// tools do with it (GitHub zero-agentic/automan#296).
+func (v *addView) address() {
+	heading(locales.AddAndroidAddressTitle(), locales.AddAndroidAddressDetail())
+	v.newPairing(true).connectForm("192.168.1.20:5555")
+}
+
+// wirelessPath shows where Wireless debugging is on the brand of phone the
+// Android steps show.
+func (v *addView) wirelessPath() {
+	b := brandByID(nonEmpty(v.brand.Peek(), "other"))
+	menuPath(b.dev()+" › "+locales.GuideWirelessDebugging(), "")
+}
+
+// start asks the gateway for a QR code and waits for the phone in the
+// background, until it pairs or the person leaves the step.
+func (p *pairing) start() {
+	pr, ok := p.a.api.(pairer)
 	if !ok {
 		return
 	}
-	a.stopPairing()
-	st.seq++
-	seq := st.seq
-	ctx, cancel := context.WithCancel(a.ctx)
-	st.cancel = cancel
-	st.state, st.err, st.text, st.code, st.noNet = "starting", "", "", nil, false
+	p.halt()
+	seq := p.seq
+	ctx, cancel := context.WithCancel(p.a.ctx)
+	p.cancel = cancel
+	p.a.link.pairing = true
+	p.qr.Set(qrState{state: "starting"})
 	go func() {
 		pg, err := pr.StartPairing(ctx)
 		if err != nil {
-			a.post(func() {
-				if st.seq == seq {
-					st.state, st.err, st.errCode = "failed", pairError(err, true), false
-					st.noNet = errors.Is(err, driver.ErrPairNoNetwork)
+			p.a.post(func() {
+				if p.seq == seq {
+					p.qr.Set(qrState{state: "failed", err: pairError(err, true), noNet: errors.Is(err, driver.ErrPairNoNetwork)})
 				}
 			})
 			return
@@ -114,19 +399,21 @@ func (a *app) startPairing() {
 		defer pg.Close()
 		text := pg.QR()
 		code, qerr := qr.Encode(text, qr.M)
-		a.post(func() {
-			if st.seq != seq {
+		var progress func() driver.PairingProgress
+		if r, ok := pg.(driver.PairingReporter); ok {
+			progress = r.Progress
+		}
+		p.a.post(func() {
+			if p.seq != seq {
 				return
 			}
 			if qerr != nil {
-				st.state, st.err = "failed", locales.PairingQRDrawError(qerr.Error())
+				p.qr.Set(qrState{state: "failed", err: locales.PairingQRDrawError(qerr.Error())})
 				return
 			}
-			st.state, st.text, st.code, st.since = "waiting", text, code, time.Now()
-			st.progress, st.foundAt = nil, time.Time{}
-			if r, ok := pg.(driver.PairingReporter); ok {
-				st.progress = r.Progress
-			}
+			p.progress = progress
+			p.prog.Set(pairProgress{})
+			p.qr.Set(qrState{state: "waiting", code: code, since: p.c.Now()})
 		})
 		if qerr != nil {
 			return
@@ -135,48 +422,80 @@ func (a *app) startPairing() {
 		if ctx.Err() != nil {
 			return // the person left
 		}
-		a.paired(seq, info, err, viaQR)
+		p.paired(seq, info, err, viaQR)
 	}()
 }
 
-// stopPairing ends a QR pairing the person walked away from.
-func (a *app) stopPairing() {
-	st := &a.add.pair
-	if st.cancel != nil {
-		st.cancel()
-		st.cancel = nil
+// tick reads the pairing's progress every second while its code shows.
+func (p *pairing) tick() {
+	var next func()
+	var read func()
+	read = func() {
+		if p.qr.Peek().state != "waiting" {
+			return
+		}
+		now := p.c.Now()
+		p.now.Set(now)
+		if p.progress != nil {
+			pr := pairProgress{PairingProgress: p.progress(), foundAt: p.prog.Peek().foundAt}
+			if pr.Found && pr.foundAt.IsZero() {
+				pr.foundAt = now
+			}
+			p.prog.Set(pr)
+		}
+		next = p.c.After(time.Second, read)
 	}
-	st.seq++
-	st.state, st.err, st.errCode, st.noNet = "", "", false, false
-	st.progress = nil
+	read()
+	mg.OnCleanup(func() {
+		if next != nil {
+			next()
+		}
+	})
+}
+
+// halt ends a QR pairing the person walked away from.
+func (p *pairing) halt() {
+	if p.cancel != nil {
+		p.cancel()
+		p.cancel = nil
+	}
+	p.seq++
+	p.progress = nil
+	p.a.link.pairing = false
+}
+
+// stop ends a QR pairing, and its step shows no code.
+func (p *pairing) stop() {
+	p.halt()
+	p.qr.Set(qrState{})
 }
 
 // pairWithCode pairs with the address and code the phone shows under Pair
 // device with pairing code.
-func (a *app) pairWithCode() {
-	st := &a.add.pair
-	pr, ok := a.api.(pairer)
-	if !ok || st.formBusy {
+func (p *pairing) pairWithCode() {
+	pr, ok := p.a.api.(pairer)
+	if !ok || p.busy.Peek() {
 		return
 	}
-	st.formNoNet = false
-	addr := strings.TrimSpace(st.addr)
+	p.noNet.Set(false)
+	addr := strings.TrimSpace(p.addr.Peek())
 	if msg := checkPairAddr(addr); msg != "" {
-		st.formErr = msg
+		p.err.Set(msg)
 		return
 	}
-	code := keepDigits(st.pin, 6)
+	code := p.pin.Peek()
 	if len(code) != 6 {
-		st.formErr = locales.PairingCodeIncomplete()
+		p.err.Set(locales.PairingCodeIncomplete())
 		return
 	}
-	st.formBusy, st.formErr = true, ""
-	seq := st.seq
+	p.busy.Set(true)
+	p.err.Set("")
+	seq := p.seq
 	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
+		ctx, cancel := context.WithTimeout(p.a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := pr.PairWithCode(ctx, addr, code)
-		a.paired(seq, info, err, viaCode)
+		p.paired(seq, info, err, viaCode)
 	}()
 }
 
@@ -184,35 +503,32 @@ func (a *app) pairWithCode() {
 // phone that paired but that Automan could not find on the network, or in
 // Connect by IP address, where an IP address without a port gets adb's
 // 5555, as adb connect gives it.
-func (a *app) connectWiFi() {
-	st := &a.add.pair
-	wc, ok := a.api.(wifiConnector)
-	if !ok || st.formBusy {
+func (p *pairing) connectWiFi() {
+	wc, ok := p.a.api.(wifiConnector)
+	if !ok || p.busy.Peek() {
 		return
 	}
-	st.formNoNet = false
+	p.noNet.Set(false)
 	via := viaConnect
-	if a.add.step == "address" {
-		via = viaAddress
-	}
-	addr := strings.TrimSpace(st.connAddr)
-	if via == viaAddress {
-		addr = withADBPort(addr)
+	addr := strings.TrimSpace(p.connAddr.Peek())
+	if p.direct {
+		via, addr = viaAddress, withADBPort(addr)
 	}
 	if msg := checkPairAddr(addr); msg != "" {
-		if via == viaAddress {
+		if p.direct {
 			msg = locales.AddAndroidAddressInvalid()
 		}
-		st.formErr = msg
+		p.err.Set(msg)
 		return
 	}
-	st.formBusy, st.formErr = true, ""
-	seq := st.seq
+	p.busy.Set(true)
+	p.err.Set("")
+	seq := p.seq
 	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
+		ctx, cancel := context.WithTimeout(p.a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := wc.ConnectWiFi(ctx, addr)
-		a.paired(seq, info, err, via)
+		p.paired(seq, info, err, via)
 	}()
 }
 
@@ -225,62 +541,66 @@ func withADBPort(addr string) string {
 }
 
 // paired finishes a pairing, or a connection by address: on success it
-// reads the devices again and shows the new phone. A phone that paired but
-// did not show up on the network gets the connect step.
-func (a *app) paired(seq int, info driver.Info, err error, via pairVia) {
+// reads the phones again and shows the new one, with its checkup, the
+// last step of adding a phone. A phone that paired but did not show up on
+// the network gets the connect step.
+func (p *pairing) paired(seq int, info driver.Info, err error, via pairVia) {
+	a := p.a
 	var devs []gateway.DeviceView
 	if err == nil {
 		devs = a.api.Devices()
 	}
 	form := via != viaQR
 	a.post(func() {
-		st := &a.add.pair
 		if form {
-			st.formBusy = false
+			p.busy.Set(false)
 		}
-		if errors.Is(err, driver.ErrPairedNotFound) && via != viaAddress && (form || st.seq == seq) {
+		if errors.Is(err, driver.ErrPairedNotFound) && via != viaAddress && (form || p.seq == seq) {
 			if _, ok := a.api.(wifiConnector); ok {
 				if !form {
-					a.stopPairing()
+					p.stop()
 				}
-				st.form, st.connect, st.formErr = true, true, ""
+				p.form.Set(true)
+				p.connect.Set(true)
+				p.err.Set("")
 				return
 			}
 		}
 		if err != nil {
 			noNet := errors.Is(err, driver.ErrPairNoNetwork)
+			msg := ""
 			switch {
 			case via == viaAddress:
-				st.formErr, st.formNoNet = connectError(err, true), noNet
+				msg = connectError(err, true)
 			case via == viaConnect:
-				st.formErr, st.formNoNet = connectError(err, false), noNet
+				msg = connectError(err, false)
 			case form:
-				st.formErr, st.formNoNet = pairError(err, false), noNet
-			case st.seq == seq:
-				st.state, st.err, st.errCode = "failed", pairError(err, true), pairCodeHelps(err)
-				st.noNet = noNet
+				msg = pairError(err, false)
+			case p.seq == seq:
+				p.qr.Set(qrState{state: "failed", err: pairError(err, true), errCode: pairCodeHelps(err), noNet: noNet})
+				return
+			default:
+				return
 			}
+			p.err.Set(msg)
+			p.noNet.Set(noNet)
 			return
 		}
-		a.devices = devs
+		a.load(devs, nil, nil, true, false, false)
 		id := info.ID
 		if a.device(id) == nil {
-			if d := a.add.fresh(a, driver.Android); d != nil {
+			if d := p.v.fresh(driver.Android); d != nil {
 				id = d.Info.ID
 			}
 		}
-		a.stopPairing()
-		st.form, st.addr, st.pin, st.connect, st.connAddr = false, "", "", false, ""
-		a.add.step = ""
-		a.selectPhone(id)
+		p.halt()
 		name := info.Name
+		a.selectPhone(id)
 		if d := a.device(id); d != nil {
 			name = d.Info.Name
-			// The last step of adding a phone: its checkup.
 			a.openCheckup(*d)
 		}
-		a.toasts = append(a.toasts, pairedToast(via, name))
-		a.afterRefresh(false)
+		a.toast(pairedToast(via, name))
 	})
 }
 
@@ -395,55 +715,60 @@ func connectError(err error, direct bool) string {
 // Network.
 const localNetworkSettings = "x-apple.systempreferences:com.apple.preference.security?Privacy_LocalNetwork"
 
-// pairStuck says, once a QR pairing has waited long, what may be wrong
-// and what to do next, with buttons for the pairing code and, on a Mac
-// that keeps Automan off the local network, its settings. It reports
-// whether it showed.
-func (a *app) pairStuck(c *mg.Context) bool {
-	p := pal(c)
-	st := &a.add.pair
-	if st.state != "waiting" || st.since.IsZero() {
-		return false
-	}
-	c.After(time.Second)
-	pr := st.prog()
-	var title, text string
-	settings := false
-	switch {
-	case pr.Paired:
-		return false // connecting ends by itself, in 30 s at most
-	case pr.Found:
-		if st.foundAt.IsZero() || time.Since(st.foundAt) < pairStuckAfter/2 {
-			return false
+// stuckWords are what the QR step says once its pairing has waited long:
+// what may be wrong, and whether a Mac's Local Network settings are the
+// fix. The zero stuckWords: it is not stuck.
+type stuckWords struct {
+	title, text string
+	settings    bool
+}
+
+// stuck follows whether the QR pairing has waited long, and why.
+func (p *pairing) stuck() *mg.Memo[stuckWords] {
+	return mg.NewMemo(func() stuckWords {
+		q, pr, now := p.qr.Get(), p.prog.Get(), p.now.Get()
+		if q.state != "waiting" || q.since.IsZero() || p.form.Get() {
+			return stuckWords{}
 		}
-		title, text = locales.PairingStuckPairingTitle(), locales.PairingStuckPairing()
-	case time.Since(st.since) < pairStuckAfter:
-		return false
-	case pr.NotAllowed:
-		title, text = locales.PairingStuckNotAllowedTitle(), locales.PairingStuckNotAllowed()
-		if runtime.GOOS == "darwin" {
-			text, settings = locales.PairingStuckNotAllowedMac(), true
+		switch {
+		case pr.Paired:
+			return stuckWords{} // connecting ends by itself, in 30 s at most
+		case pr.Found:
+			if pr.foundAt.IsZero() || now.Sub(pr.foundAt) < pairStuckAfter/2 {
+				return stuckWords{}
+			}
+			return stuckWords{title: locales.PairingStuckPairingTitle(), text: locales.PairingStuckPairing()}
+		case now.Sub(q.since) < pairStuckAfter:
+			return stuckWords{}
+		case pr.NotAllowed:
+			if runtime.GOOS == "darwin" {
+				return stuckWords{title: locales.PairingStuckNotAllowedTitle(), text: locales.PairingStuckNotAllowedMac(), settings: true}
+			}
+			return stuckWords{title: locales.PairingStuckNotAllowedTitle(), text: locales.PairingStuckNotAllowed()}
+		case pr.SearchErr != "":
+			return stuckWords{title: locales.PairingStuckNoSearchTitle(), text: locales.PairingStuckNoSearch(pr.SearchErr)}
 		}
-	case pr.SearchErr != "":
-		title, text = locales.PairingStuckNoSearchTitle(), locales.PairingStuckNoSearch(pr.SearchErr)
-	default:
-		title, text = locales.PairingStuckNotSeenTitle(), locales.PairingStuckNotSeen()
-	}
-	mg.Column(c).Padding(sp4, 18).Radius(rCard).Background(p.amberTint).Border(1, p.amberLine).Gap(10).Role(mg.RoleStatus).Children(func() {
-		mg.Text(c, title).FontSize(fsHeadline).FontWeight(fwSemibold)
-		mg.Text(c, text).FontSize(fsBody).LineHeight(1.45)
-		mg.Row(c).Gap(10).Wrap().Children(func() {
+		return stuckWords{title: locales.PairingStuckNotSeenTitle(), text: locales.PairingStuckNotSeen()}
+	})
+}
+
+// stuckCard says what may be wrong with a pairing that waited long, with
+// buttons for the pairing code and, on a Mac that keeps Automan off the
+// local network, its settings.
+func (p *pairing) stuckCard(stuck *mg.Memo[stuckWords]) {
+	c := p.c
+	mg.Column().Style(amberCardStyle).Role(mg.RoleStatus).Children(func() {
+		mg.Text(func() string { return stuck.Get().title }).Style(headline)
+		mg.Text(func() string { return stuck.Get().text }).Style(s.FontSize(fsBody), s.LineHeight(1.45))
+		mg.Row().Style(s.Gap(10), s.Wrap(true)).Children(func() {
 			// Allowing Automan is the fix there; the code goes around it.
-			if settings && button(c, locales.PairingOpenLocalNetwork(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				openURL(c, localNetworkSettings, func(error) {})
-			}
-			if button(c, locales.PairingUseCode(), btnOpt{small: true}).Clicked() {
-				a.stopPairing()
-				st.form, st.formErr = true, ""
-			}
+			mg.Show(func() bool { return stuck.Get().settings }, func() {
+				button(locales.PairingOpenLocalNetwork(), btnOpt{small: true, kind: btnPrimary}).
+					OnClick(func() { openURL(c, localNetworkSettings, func(error) {}) })
+			})
+			button(locales.PairingUseCode(), btnOpt{small: true}).OnClick(p.useCode)
 		})
 	})
-	return true
 }
 
 // qrGeometry places a QR code of size modules in r, with 4 modules of
@@ -466,15 +791,11 @@ func qrGeometry(r mg.Rect, s float32, size int) (ox, oy, cell float32) {
 
 // qrView draws a QR code with its quiet zone, its modules snapped to whole
 // pixels so the code stays sharp at any scale.
-func qrView(c *mg.Context, code *qr.Code, size float32) mg.Element {
-	box := mg.Box(c).Size(size, size).Radius(12).Background(hex("#ffffff")).Shrink(0).Role(mg.RoleImage).
-		Label(locales.PairingQRLabel())
-	box.Draw(func(pt *mg.Painter, r mg.Rect) {
-		if code == nil {
-			return
-		}
+func qrView(code *qr.Code, size float32) mg.Element {
+	black := s.Hex("#000000")
+	return mg.Box().Style(s.Size(size), s.Radius(12), s.Background(pal.white), s.NoShrink(true)).Role(mg.RoleImage).
+		Label(locales.PairingQRLabel()).Draw(func(pt *mg.Painter, r mg.Rect) {
 		ox, oy, cell := qrGeometry(r, pt.Scale(), code.Size)
-		black := hex("#000000")
 		for y := 0; y < code.Size; y++ {
 			// One rectangle per run of dark modules, so no seams show.
 			for x := 0; x < code.Size; {
@@ -490,5 +811,4 @@ func qrView(c *mg.Context, code *qr.Code, size float32) mg.Element {
 			}
 		}
 	})
-	return box
 }

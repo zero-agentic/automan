@@ -2,7 +2,7 @@ package ui
 
 import (
 	"errors"
-	"time"
+	"maps"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -18,9 +18,17 @@ import (
 
 // bgState is the background displays' part of the client.
 type bgState struct {
-	on    map[string]bool   // Background(id), read with the devices
-	busy  map[string]bool   // a SetBackground is under way
-	phone map[string]string // the task during which the person chose the phone's own screen, by phone
+	// on is Background(id), read with the devices, or what a change on
+	// its way sets; busy the phones whose change is on its way.
+	on   *mg.Signal[map[string]bool]
+	busy map[string]bool
+	// phone is the task during which the person chose the phone's own
+	// screen, by phone.
+	phone *mg.Signal[map[string]string]
+}
+
+func newBgState() bgState {
+	return bgState{on: mg.NewSignalFunc(map[string]bool{}, nil), busy: map[string]bool{}, phone: mg.NewSignalFunc(map[string]string{}, nil)}
 }
 
 // readBackground asks the gateway which phones work in the background, off
@@ -39,96 +47,134 @@ func (a *app) readBackground(devs []gateway.DeviceView) map[string]bool {
 	return out
 }
 
+// setBackgrounds takes what readBackground read, but for the phones whose
+// change is on its way.
+func (a *app) setBackgrounds(read map[string]bool) {
+	if read == nil {
+		return
+	}
+	bg := &a.phone.bg
+	all := maps.Clone(read)
+	for id := range bg.busy {
+		all[id] = bg.on.Peek()[id]
+	}
+	if !maps.Equal(all, bg.on.Peek()) {
+		bg.on.Set(all)
+	}
+}
+
 // setBackground turns background work on or off for a phone; it applies
 // from the next task.
 func (a *app) setBackground(d gateway.DeviceView, on bool) {
 	bs, ok := a.api.(backgroundSetter)
+	bg := &a.phone.bg
 	id, name := d.Info.ID, d.Info.Name
-	if !ok || a.bg.busy[id] {
+	if !ok || bg.busy[id] {
 		return
 	}
-	a.bg.on[id], a.bg.busy[id] = on, true
+	set := func(v bool) {
+		all := maps.Clone(bg.on.Peek())
+		all[id] = v
+		bg.on.Set(all)
+	}
+	set(on)
+	bg.busy[id] = true
 	go func() {
 		err := bs.SetBackground(id, on)
 		now := bs.Background(id) // what the gateway kept, after an error too
 		a.post(func() {
-			a.bg.busy[id], a.bg.on[id] = false, now
+			delete(bg.busy, id)
+			set(now)
 			if err != nil {
 				msg := locales.BackgroundChangeFailed(name, err.Error())
 				if errors.Is(err, driver.ErrUnsupported) {
 					msg = locales.BackgroundUnsupported(name)
 				}
-				a.toasts = append(a.toasts, msg)
+				a.toast(msg)
 			}
 		})
 	}()
 }
 
-// backgroundRow is the "Work in the background" switch with its words.
-func (a *app) backgroundRow(c *mg.Context, d gateway.DeviceView, last bool) {
-	on := a.bg.on[d.Info.ID]
-	if a.toggleRowFor(c, "bg-"+d.Info.ID, locales.BackgroundTitle(), locales.BackgroundDesc(), last, &on) {
-		a.setBackground(d, on)
+// backgroundSwitch is a phone's Work in the background, as a switch's
+// signal: on as the gateway says, and a flip of it sets it.
+func (a *app) backgroundSwitch(dev *mg.Memo[gateway.DeviceView]) (on *mg.Signal[bool], flipped func()) {
+	id := dev.Peek().Info.ID
+	gw := func() bool { return a.phone.bg.on.Get()[id] && dev.Get().Features.Background }
+	on = mg.NewSignal(mg.Untrack(gw))
+	mg.Watch(gw, func(v, _ bool) { on.Set(v) })
+	return on, func() {
+		if d := dev.Peek(); d.Features.Background {
+			a.setBackground(d, on.Peek())
+		}
 	}
+}
+
+// backgroundRow is the "Work in the background" switch with its words, in
+// Settings › Phones.
+func (a *app) backgroundRow(dev *mg.Memo[gateway.DeviceView], last bool) {
+	on, flipped := a.backgroundSwitch(dev)
+	toggleRow(locales.BackgroundTitle(), locales.BackgroundDesc(), last, on, flipped)
 }
 
 // backgroundTask reports whether an agent works on the phone's background
 // display now: a task runs, the phone works in the background, and the
-// gateway can show that display.
+// gateway can show that display; followed.
 func (a *app) backgroundTask(d gateway.DeviceView, t *gateway.TaskView) bool {
 	_, ok := a.api.(agentStreamer)
-	return ok && d.Features.Background && a.bg.on[d.Info.ID] && t != nil && running(t.State)
+	return ok && d.Features.Background && a.phone.bg.on.Get()[d.Info.ID] && t != nil && running(t.State)
 }
 
 // phoneChosen reports whether the person chose the phone's own screen
-// during this task.
+// during this task; followed.
 func (a *app) phoneChosen(id string, t *gateway.TaskView) bool {
-	return t != nil && a.bg.phone[id] == t.ID
+	return t != nil && a.phone.bg.phone.Get()[id] == t.ID
 }
 
-// agentMirrorFor returns the mirror of the display an agent works on
-// during the task. Until the display opens it asks again every few
-// seconds, but not while the task works on the phone's own screen: none
-// opens for it then.
-func (a *app) agentMirrorFor(id, task string) *mirror {
-	key := "agent:" + id
-	m := a.mirrors[key]
-	if m == nil {
-		m = &mirror{a: a, id: id, agent: true, task: task}
-		a.mirrors[key] = m
-		if a.unseen {
-			m.state = "still"
-		} else {
-			m.open()
-		}
+// choosePhone shows the phone's own screen during task, or the agent's
+// display for "".
+func (a *app) choosePhone(id, task string) {
+	all := maps.Clone(a.phone.bg.phone.Peek())
+	if task == "" {
+		delete(all, id)
+	} else {
+		all[id] = task
 	}
-	m.used = a.buildSeq
+	a.phone.bg.phone.Set(all)
+}
+
+// agentMirror returns the mirror of the display an agent works on during
+// the task. Until the display opens it asks again every few seconds, but
+// not while the task works on the phone's own screen: none opens for it
+// then (retryDue).
+func (a *app) agentMirror(id, task string) *mirror {
+	m := a.mirrorOf(id, true)
 	m.task = task
-	if a.unseen {
-		return m
-	}
-	own := errors.Is(m.err, gateway.ErrOwnScreen) && m.ownTask == task
-	if m.state == "failed" && !m.opening && !own && time.Now().After(m.retry) && a.videoErr == nil {
-		m.open()
-	}
 	return m
 }
 
-// screenFor picks the mirror a phone's page or tile shows: the agent's
-// display while it works in the background, unless the person chose the
-// phone's own screen for this task, holds the phone (took over, or the
-// agent handed it to them, which the person does on the phone's screen),
-// or the gateway has no such display open.
-func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) (m *mirror, bg bool) {
+// screenShown is which screen a phone's page or tile shows: the agent's
+// display while it works in the background (agent, during task), unless
+// the person chose the phone's own screen for this task (but on a tile),
+// or holds the phone (took over, or the agent handed it to them, which the
+// person does on the phone's screen). bg says an agent works in the
+// background either way. The page shows the phone's own screen while the
+// gateway has no such display open (agentMirror's missing).
+type screenShown struct {
+	agent bool
+	task  string
+	bg    bool
+}
+
+// screenFor is the screen a phone's page or tile shows; followed.
+func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) screenShown {
 	if !a.backgroundTask(d, t) {
-		return a.mirrorFor(d.Info.ID), false
+		return screenShown{}
 	}
 	_, handoff := a.handoffFor(d.Info.ID)
 	holds := d.Status == gateway.DeviceInControl || handoff || t.State == gateway.TaskPaused
 	if !holds && (!a.phoneChosen(d.Info.ID, t) || tile) {
-		if am := a.agentMirrorFor(d.Info.ID, t.ID); !am.missing() {
-			return am, true
-		}
+		return screenShown{agent: true, task: t.ID, bg: true}
 	}
-	return a.mirrorFor(d.Info.ID), true
+	return screenShown{bg: true}
 }
