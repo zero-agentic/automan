@@ -42,7 +42,7 @@ Claude Code, Codex, Cursor hoặc bất kỳ agent MCP nào điều khiển mộ
 | --- | --- |
 | **Mac** | macOS 13 trở lên |
 | **Windows** | Windows 10 hoặc 11, x64 |
-| **Linux** | x86-64 với glibc 2.29 trở lên (Ubuntu 20.04, Debian 11 hoặc mới hơn) và GTK 3 |
+| **Linux** | x86-64 với glibc 2.29 trở lên và GTK 4.14 trở lên (Ubuntu 24.04, Debian 13 hoặc mới hơn) |
 | **Điện thoại Android** | Android 10 đến 17 và một cáp USB. Automan mang theo adb của riêng nó. Không dùng được điện thoại Huawei chạy HarmonyOS 5 trở lên, vốn không chạy Android |
 | **iPhone hoặc iPad** | iOS 16 trở lên và một cáp USB ([iPhone](#iphone)) |
 | **Hoặc một điện thoại ảo** | Một iOS Simulator (máy Mac có Xcode) hoặc một trình giả lập Android (Android Studio) |

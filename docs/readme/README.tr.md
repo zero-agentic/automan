@@ -42,7 +42,7 @@ Claude Code, Codex, Cursor ya da herhangi bir MCP ajanı, Automan üzerinden ger
 | --- | --- |
 | **Mac** | macOS 13 ya da üstü |
 | **Windows** | Windows 10 ya da 11, x64 |
-| **Linux** | glibc 2.29 ya da üstüyle x86-64 (Ubuntu 20.04, Debian 11 ya da daha yenisi) ve GTK 3 |
+| **Linux** | glibc 2.29 ya da üstü ve GTK 4.14 ya da üstüyle x86-64 (Ubuntu 24.04, Debian 13 ya da daha yenisi) |
 | **Android telefon** | Android 10–17 ve bir USB kablosu. Automan kendi adb’sini getirir. Android çalıştırmayan, HarmonyOS 5 ya da sonrasındaki Huawei telefonlar olmaz |
 | **iPhone ya da iPad** | iOS 16 ya da üstü ve bir USB kablosu ([iPhone](#iphone)) |
 | **Ya da sanal bir telefon** | Bir iOS Simulator (Xcode yüklü bir Mac) ya da bir Android emülatörü (Android Studio) |
