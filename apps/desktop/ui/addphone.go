@@ -93,7 +93,7 @@ func newLinkState(api gateway.API) *linkState {
 		serviceRestarting: mg.NewSignal(false),
 		quiet:             mg.NewSignal(readQuiet(api)),
 
-		wifi:    mg.NewSignalFunc(map[string]phoneWiFi{}, nil),
+		wifi:    mg.NewSignalFunc(map[string]phoneWiFi{}, func(a, b map[string]phoneWiFi) bool { return reflect.DeepEqual(a, b) }),
 		wifiAsk: newAsked(),
 
 		tailnet:     mg.NewSignalFunc(tailnetRead{}, nil),

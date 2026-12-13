@@ -339,10 +339,10 @@ func (j needsJob) subOf(row int) operator.SubTask {
 
 // heldCard is a row held for the person's answer (D5): what it asked, the
 // time left, Deny and Allow.
-func (a *app) heldCard(j needsJob, r *mg.Store[subRow]) {
-	id, row := j.id, r.Peek().n
+func (a *app) heldCard(j needsJob, rowFn func() subRow) {
+	id, row := j.id, mg.Untrack(rowFn).n
 	held := func() operator.Held {
-		if h := r.Get().sub.Held; h != nil {
+		if h := rowFn().sub.Held; h != nil {
 			return *h
 		}
 		return operator.Held{}
@@ -357,7 +357,7 @@ func (a *app) heldCard(j needsJob, r *mg.Store[subRow]) {
 	mg.Column().Style(toneCards[toneAnswer], askBasis).Children(func() {
 		askHead(toneAnswer, locales.NeedsHeldEyebrow(), left, nil)
 		askWhat(func() string { h := held(); return cmp.Or(h.Title, h.Rule) },
-			func() string { x := r.Get(); return joinDot(rowLabel(x.n, x.sub), x.sub.DeviceName, held().App) })
+			func() string { x := rowFn(); return joinDot(rowLabel(x.n, x.sub), x.sub.DeviceName, held().App) })
 		answerRow(func() {
 			button(locales.NeedsDeny(), btnOpt{}).OnClick(func() { a.answerHeld(id, row, false) })
 			button(locales.NeedsAllow(), btnOpt{kind: btnPrimary}).OnClick(func() { a.answerHeld(id, row, true) })
@@ -411,7 +411,7 @@ func (a *app) jobNeedCards(j needsJob) {
 				mg.Column().Style(askBasis).Children(func() { a.needCard(n) })
 			}
 		})
-		mg.ForStore(func() []subRow { return k.Get().held }, subRowKey, func(r *mg.Store[subRow]) { a.heldCard(j, r) })
+		mg.ForStore(func() []subRow { return k.Get().held }, subRowKey, func(r *mg.Store[subRow]) { a.heldCard(j, r.Get) })
 		mg.ForStore(func() []subRow { return k.Get().review }, subRowKey, func(r *mg.Store[subRow]) { a.reviewCard(j, r) })
 	})
 }
@@ -539,6 +539,7 @@ func (a *app) needsPage() {
 		}
 		return ""
 	})
+	shownSel := mg.NewSelector(shown)
 	empty := func() bool { return len(groups.Get())+len(other.Get()) == 0 }
 	pageHeader(func() { pageTitle(locales.NeedsSection()) })
 	mg.Show(empty, func() {
@@ -549,31 +550,28 @@ func (a *app) needsPage() {
 		mg.Show(func() bool { return len(groups.Get())+min(1, len(other.Get())) > 1 }, func() {
 			mg.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center), s.Padding(sp3, sp6, 0, sp6), s.NoShrink(true)).Children(func() {
 				count := func() int { return len(a.needs.Get()) + a.heldCount(jobs.Get()) }
-				needsFilterChip(locales.WallAll(), count, func() bool { return shown.Get() == "" }, func() { a.needsShown.Set("") })
-				mg.For(groups, groupID, func(g needsGroup) {
-					count := func() int {
-						for _, x := range groups.Get() {
-							if x.id == g.id {
-								return x.count
-							}
-						}
-						return 0
-					}
-					needsFilterChip(g.title, count, func() bool { return shown.Get() == g.id }, func() { a.needsShown.Set(g.id) })
+				needsFilterChip(locales.WallAll(), count, func() bool { return shownSel.Is("") }, func() { a.needsShown.Set("") })
+				mg.ForStore(groups, groupID, func(g *mg.Store[needsGroup]) {
+					id := g.Peek().id
+					needsFilterChip(g.Select(func(x *needsGroup) string { return x.title }),
+						func() int { return g.Get().count },
+						func() bool { return shownSel.Is(id) },
+						func() { a.needsShown.Set(id) })
 				})
 				mg.Show(func() bool { return len(other.Get()) > 0 }, func() {
-					needsFilterChip(locales.NeedsOutsideTasks(), func() int { return len(other.Get()) }, func() bool { return shown.Get() == needsPhones },
+					needsFilterChip(locales.NeedsOutsideTasks(), func() int { return len(other.Get()) }, func() bool { return shownSel.Is(needsPhones) },
 						func() { a.needsShown.Set(needsPhones) })
 				})
 			})
 		})
 		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4, sp6, sp6, sp6), s.Gap(sp6)).Label(locales.NeedsSection()).Children(func() {
-			mg.For(groups, groupID, func(g needsGroup) {
-				mg.Show(func() bool { f := shown.Get(); return f == "" || f == g.id }, func() {
-					a.needsJobGroup(jobOf(g.id))
+			mg.ForStore(groups, groupID, func(g *mg.Store[needsGroup]) {
+				id := g.Peek().id
+				mg.Show(func() bool { return shownSel.Is("") || shownSel.Is(id) }, func() {
+					a.needsJobGroup(jobOf(id))
 				})
 			})
-			mg.Show(func() bool { f := shown.Get(); return len(other.Get()) > 0 && (f == "" || f == needsPhones) }, func() {
+			mg.Show(func() bool { return len(other.Get()) > 0 && (shownSel.Is("") || shownSel.Is(needsPhones)) }, func() {
 				mg.Column().Style(s.Gap(sp3)).Children(func() {
 					mg.Text(locales.NeedsOutsideTasks()).Style(headline).Role(mg.RoleHeading)
 					mg.Row().Style(s.Gap(sp3), s.Wrap(true), s.Align(s.Start)).Children(func() {
@@ -630,7 +628,7 @@ func sameNeeds(x, y []gateway.NeedView) bool {
 
 // needsFilterChip is a filter of a list in a pill, with how many it shows;
 // filled while on.
-func needsFilterChip(text string, count func() int, on func() bool, click func()) {
+func needsFilterChip[V mg.StringValue](text V, count func() int, on func() bool, click func()) {
 	mg.ButtonBase().Label(text).Style(filterBtn, s.When(on, filterOn)).OnClick(click).Children(func() {
 		mg.Text(text).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.SingleLine(true))
 		mg.Text(func() string { return strconv.Itoa(count()) }).Style(s.FontSize(fsCaption), s.FontWeight(fwSemibold), s.FontFeatures("tnum"))

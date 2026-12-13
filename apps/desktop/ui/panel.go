@@ -279,9 +279,18 @@ func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
 		}
 		return math.Max(0, math.Min(1, n.Deadline.Sub(now()).Seconds()/total.Seconds()))
 	}
-	mg.Box().Style(s.Height(3), s.Width(s.Fill), s.NoShrink(true), s.Background(pal.amberLine)).Children(func() {
-		mg.Box().Style(s.Height(s.Fill), s.Background(pal.amberDot), s.Width(func() s.Length { return s.Percent(float32(frac() * 100)) }))
+	bar := mg.Box().Style(s.Height(3), s.Width(s.Fill), s.NoShrink(true), s.Background(pal.amberLine)).Draw(func(pt *mg.Painter, r mg.Rect) {
+		f := float32(mg.Untrack(frac))
+		if f > 0 {
+			pt.Fill(mg.Rect{X: r.X, Y: r.Y, W: r.W * f, H: r.H}, pal.amberDot, 0)
+		}
 	})
+	if timed {
+		mg.Effect(func() {
+			frac()
+			bar.Repaint()
+		})
+	}
 	mg.ScrollView().Style(s.MinHeight(0), s.Padding(12, 16, 16, 16), s.Gap(2)).Children(func() {
 		mg.Row().Style(s.MinHeight(24), s.Gap(8), s.Align(s.Center)).Children(func() {
 			mg.Show(func() bool { return len(asks.Get()) > 1 }, func() {

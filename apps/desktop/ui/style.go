@@ -491,12 +491,15 @@ func menuText(ic *mg.SVG, name, desc string, ink s.Color) {
 // spinner is the prototype's .spin: a ring with an accent arc, turning.
 func spinner() mg.Element {
 	return mg.Box().Style(s.Size(14), s.NoShrink(true)).Draw(func(pt *mg.Painter, r mg.Rect) {
-		pt.AnimationFrame()
 		cx, cy, rad := r.X+7, r.Y+7, float32(6)
 		var ring mg.Path
 		ring.Circle(cx, cy, rad)
 		pt.StrokePath(&ring, 2, pal.accentTint)
-		from := float32(pt.Now().UnixMilli()%900) / 900
+		from := float32(0)
+		if !pt.ReduceMotion() {
+			pt.AnimationFrameRate(30)
+			from = float32(pt.Now().UnixMilli()%900) / 900
+		}
 		var arc mg.Path
 		arc.Circle(cx, cy, rad)
 		pt.StrokePath(arc.Trim(from, from+0.25), 2, pal.accent)

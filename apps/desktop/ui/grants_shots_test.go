@@ -41,7 +41,7 @@ func TestGrantScreenshots(t *testing.T) {
 				t.Fatal(err)
 			}
 
-			ta.phone.wall.sel.Set([]string{device})
+			ta.phone.wall.sel.Replace(device)
 			ta.openSend()
 			tt.Frame()
 			f := ta.compose

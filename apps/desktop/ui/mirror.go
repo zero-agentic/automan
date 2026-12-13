@@ -776,7 +776,7 @@ func (a *app) screenOver(m *mirror, dev *mg.Memo[gateway.DeviceView], o screenOp
 			return overOff
 		case tile && st == mirrorStill && m.pic.Get():
 			return overStill
-		case (st == mirrorConnecting || st == mirrorPlaying || st == mirrorStill) && !m.pic.Get():
+		case (st == mirrorConnecting || st == mirrorPlaying) && !m.pic.Get():
 			return overWait
 		case st == mirrorFailed:
 			return overFailed

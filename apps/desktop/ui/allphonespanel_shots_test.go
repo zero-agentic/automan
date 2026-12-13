@@ -27,7 +27,7 @@ func TestAssistantScreenshots(t *testing.T) {
 			ta, fp := assistantApp(t)
 			sel := []string{"pixel-8a", "iphone-16e", "east-05", "east-06"}
 			tt := shotTester(t, ta, lang, dark, 1440, 900)
-			ta.phone.wall.sel.Set(sel)
+			ta.phone.wall.sel.Replace(sel...)
 			dr := ta.draftOf(newDraft(allPhones))
 			dr.text.Set(w.ask)
 			dr.files.Set([]string{"/Users/kim/Documents/stores.xlsx"})
@@ -35,7 +35,7 @@ func TestAssistantScreenshots(t *testing.T) {
 			settle(tt)
 			shot(tt, name("new"))
 
-			ta.phone.wall.sel.Set(nil)
+			ta.phone.wall.sel.Clear()
 			dr.text.Set("")
 			dr.files.Set(nil)
 			assistantDemo(fp, ta.pilotConfig(), w, sel)

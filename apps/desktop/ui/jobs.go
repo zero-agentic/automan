@@ -438,14 +438,14 @@ func costWords(cfg operator.Config, cost float64, tokens int64) string {
 
 // jobElapsed is how long the job has run: to its end, or to now while it
 // lives; one a restart cut off counts to its last attempt's end.
-func jobElapsed(j operator.Job, now time.Time) time.Duration {
+func jobElapsed(j operator.Job, now func() time.Time) time.Duration {
 	if j.Started.IsZero() {
 		return 0
 	}
 	end := j.Ended
 	switch {
 	case end.IsZero() && j.State.Live():
-		end = now
+		end = now()
 	case end.IsZero():
 		for _, s := range j.Subs {
 			if s.Ended.After(end) {
@@ -458,7 +458,7 @@ func jobElapsed(j operator.Job, now time.Time) time.Duration {
 
 // usageJob is "12:40 · US$2.10 / US$10.00": how long the job ran and what it
 // cost, of its total when it has one.
-func usageJob(j operator.Job, now time.Time) string {
+func usageJob(j operator.Job, now func() time.Time) string {
 	cost := jobCost(j)
 	if j.Spec.Total > 0 && j.Config.Priced() {
 		cost += " / " + dollars(j.Spec.Total)
@@ -480,13 +480,13 @@ func rowCell(j operator.Job, n, i int) string {
 }
 
 // rowElapsed is how long a row's latest attempt ran.
-func rowElapsed(s operator.SubTask, now time.Time) string {
+func rowElapsed(s operator.SubTask, now func() time.Time) string {
 	if s.Started.IsZero() {
 		return "—"
 	}
 	end := s.Ended
 	if end.IsZero() {
-		end = now
+		end = now()
 	}
 	return clock(max(end.Sub(s.Started), 0))
 }
@@ -828,7 +828,7 @@ func (v *jobView) toolbar() {
 				}).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.TextColor(pal.ink), s.NoShrink(true))
 				mg.Text(func() string {
 					j := v.job.Get()
-					return jobMeta(j, len(v.rows.Get())) + " · " + usageJob(j, v.now.Get())
+					return jobMeta(j, len(v.rows.Get())) + " · " + usageJob(j, v.now.Get)
 				}).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
 			})
 		})
@@ -997,14 +997,16 @@ func (v *jobView) filters() {
 			segmented(v.view, locales.JobsViewScreens(), locales.JobsViewTable()).Label(locales.JobsViewTable())
 			mg.Box().Style(s.Width(sp2))
 		})
+		filterSel := mg.NewSelector(v.filter)
 		mg.Row().Style(s.Gap(6), s.Wrap(true)).Role(mg.RoleTabList).Label(locales.SidebarTasks()).Children(func() {
-			mg.For(chips, func(c chipCount) chipCount { return c }, func(c chipCount) {
-				on := func() bool { return v.filter.Get() == c.f }
-				count := strconv.Itoa(c.n)
-				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(c.f.label()+" "+count).
+			mg.ForStore(chips, func(c chipCount) jobFilter { return c.f }, func(c *mg.Store[chipCount]) {
+				f := c.Peek().f
+				on := func() bool { return filterSel.Is(f) }
+				count := c.Select(func(x *chipCount) string { return strconv.Itoa(x.n) })
+				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(func() string { return f.label() + " " + count.Get() }).
 					Style(filterChip, s.When(on, s.Background(pal.sel), s.Hover(s.Background(pal.sel)))).
-					OnClick(func() { v.filter.Set(c.f) }).Children(func() {
-					mg.Text(c.f.label()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.When(on, s.TextColor(pal.ink)))
+					OnClick(func() { v.filter.Set(f) }).Children(func() {
+					mg.Text(f.label()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.When(on, s.TextColor(pal.ink)))
 					mg.Text(count).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"), s.TextColor(pal.ink3))
 				})
 			})
@@ -1304,7 +1306,7 @@ func (v *jobView) makeTable(shown *mg.Memo[[]jobRow]) {
 		})
 	}
 	add(mg.TableColumn{Title: locales.JobsColTime(), ID: "time", Width: 64, Align: s.End}, func(r jobRow) {
-		mg.Text(func() string { return rowElapsed(r.sub, v.now.Get()) }).Style(secondary, s.FontFeatures("tnum"))
+		mg.Text(func() string { return rowElapsed(r.sub, v.now.Get) }).Style(secondary, s.FontFeatures("tnum"))
 	})
 	add(mg.TableColumn{Title: "", ID: "actions", Width: 110, Fixed: true, Align: s.End}, func(r jobRow) { v.rowActions(r) })
 	tcols := make([]mg.TableColumn, len(cols))
@@ -1425,11 +1427,7 @@ func (v *jobView) drawerOf(row *mg.Memo[jobRow]) {
 		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4), s.Gap(sp4)).Children(func() {
 			mg.Dynamic(func() { stateCell(row.Get()) })
 			mg.Show(func() bool { r := row.Get(); return r.kind == rowHeld && r.sub.Held != nil }, func() {
-				sr := mg.NewStore(subRow{n: row.Peek().n, sub: row.Peek().sub})
-				mg.WatchFunc(row.Get, func(r, _ jobRow) {
-					sr.Set(subRow{n: r.n, sub: r.sub})
-				}, func(a, b jobRow) bool { return a.n == b.n && reflect.DeepEqual(a.sub, b.sub) })
-				a.heldCard(needsJob{v.id, v.job.Get}, sr)
+				a.heldCard(needsJob{v.id, v.job.Get}, func() subRow { r := row.Get(); return subRow{n: r.n, sub: r.sub} })
 			})
 			mg.Show(func() bool { return len(v.job.Get().Columns) > 0 }, func() {
 				drawerSection(locales.JobsInputs(), func() {

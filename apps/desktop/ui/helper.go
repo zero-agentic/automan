@@ -272,15 +272,16 @@ func (a *app) helperInstall(id, name string, o helperOpt, byHand func()) {
 	mg.Show(shown, func() { a.helperInstallFor(id, name, o, run) }, byHand)
 }
 
+var (
+	helperWordsLeft   = s.Of(s.LineHeight(1.4))
+	helperWordsCenter = s.Of(s.LineHeight(1.4), s.TextAlign(s.Center))
+)
+
 // helperInstallFor is helperInstall where Automan can install the helper.
 func (a *app) helperInstallFor(id, name string, o helperOpt, run *mg.Memo[helperRun]) {
-	align := s.Start
+	align, words := s.Start, helperWordsLeft
 	if o.center {
-		align = s.Center
-	}
-	words := s.Of(s.LineHeight(1.4))
-	if o.center {
-		words = s.Of(words, s.TextAlign(s.Center))
+		align, words = s.Center, helperWordsCenter
 	}
 	col := mg.Column().Style(s.Gap(8), s.Align(align), s.Width(s.Fill))
 	if o.fit {

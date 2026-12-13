@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"math"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
@@ -46,11 +47,11 @@ const (
 // wallStatuses are the status filters in their order.
 var wallStatuses = []string{wallAll, wallIdle, wallRunning, wallNeeds, wallOffline}
 
-// Tile sizes.
+// Tile sizes, in the order of the header's segmented control.
 const (
-	sizeLarge = iota
+	sizeSmall = iota
 	sizeMedium
-	sizeSmall
+	sizeLarge
 )
 
 // tileSpec is a tile size: its width at least and at most, the room
@@ -59,9 +60,9 @@ const (
 type tileSpec struct{ minW, maxW, inset, pad, rim float32 }
 
 var tileSpecs = [...]tileSpec{
-	sizeLarge:  {tileMinWidth, tileMaxWidth, 6, 14, 5},
-	sizeMedium: {150, 176, 5, 12, 5},
 	sizeSmall:  {112, 132, 4, 10, 3},
+	sizeMedium: {150, 176, 5, 12, 5},
+	sizeLarge:  {tileMinWidth, tileMaxWidth, 6, 14, 5},
 }
 
 // slot is the size of the room for the phone in a tile width wide: as
@@ -78,7 +79,7 @@ func (sp tileSpec) slot(width float32) (w, h float32) {
 // (the composer, Send task, the sidebar): its selection, the group shown,
 // its filters and size, and the dialogs opened from the sidebar or header.
 type wallShared struct {
-	sel    *mg.Signal[[]string]
+	sel    *mg.Set[string]
 	anchor string
 	group  *mg.Signal[string]
 	status *mg.Signal[string]
@@ -97,7 +98,7 @@ type wallShared struct {
 
 func newWallShared() *wallShared {
 	return &wallShared{
-		sel:      mg.NewSignalFunc([]string(nil), slices.Equal),
+		sel:      mg.NewSet[string](),
 		group:    mg.NewSignal(""),
 		status:   mg.NewSignal(wallAll),
 		tag:      mg.NewSignal(""),
@@ -218,10 +219,13 @@ func selectAll(shown []gateway.DeviceView) []string {
 // wallSelection is the selection, without the phones that left or went
 // offline, in the gateway's order. Followed where read in a binding.
 func (a *app) wallSelection() []string {
-	sel := a.phone.wall.sel.Get()
+	s := a.phone.wall.sel
+	if s.Len() == 0 {
+		return nil
+	}
 	var out []string
 	for _, d := range a.devices.Get() {
-		if slices.Contains(sel, d.Info.ID) && selectable(d) {
+		if s.Has(d.Info.ID) && selectable(d) {
 			out = append(out, d.Info.ID)
 		}
 	}
@@ -235,7 +239,7 @@ func (a *app) wallSelectionPeek() []string {
 
 // clearWallSelection clears the wall's selected phones.
 func (a *app) clearWallSelection() {
-	a.phone.wall.sel.Set(nil)
+	a.phone.wall.sel.Clear()
 	a.phone.wall.anchor = ""
 }
 
@@ -329,7 +333,7 @@ func (a *app) wall() {
 		return wallShown(a.devices.Get(), w.group.Get(), w.status.Get(), w.tag.Get())
 	}, nil)
 	mg.Shortcut(mg.Cmd, mg.KeyA, func() {
-		w.sel.Set(selectAll(shown.Peek()))
+		w.sel.Replace(selectAll(shown.Peek())...)
 	})
 	mg.Shortcut(0, mg.KeyEscape, func() {
 		if len(a.wallSelectionPeek()) > 0 {
@@ -366,10 +370,7 @@ func (a *app) wallTools(groupView *mg.Memo[optGroup]) {
 			button(locales.NeedsView(), btnOpt{small: true}).OnClick(func() { a.openNeeds("") })
 		})
 	})
-	seg := mg.NewSignal(2 - w.size.Peek())
-	mg.Watch(w.size.Get, func(sz, _ int) { seg.Set(2 - sz) })
-	mg.Watch(seg.Get, func(v, _ int) { w.size.Set(2 - v) })
-	segmented(seg, locales.WallSizeSmall(), locales.WallSizeMedium(), locales.WallSizeLarge()).Label(locales.WallSize())
+	segmented(w.size, locales.WallSizeSmall(), locales.WallSizeMedium(), locales.WallSizeLarge()).Label(locales.WallSize())
 }
 
 // groupMenu renames or deletes a group.
@@ -409,6 +410,8 @@ func (a *app) wallFilters() {
 		a.devices.Get()
 		return a.groups()
 	}, nil)
+	statusSel := mg.NewSelector(w.status)
+	tagSel := mg.NewSelector(w.tag)
 	mg.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center), s.Padding(sp3, gridPad, 0, gridPad), s.NoShrink(true)).Children(func() {
 		for _, st := range wallStatuses {
 			st := st
@@ -421,13 +424,13 @@ func (a *app) wallFilters() {
 				}
 				return strconv.Itoa(n)
 			}
-			wallChip(wallStatusLabel(st), cnt, func() bool { return w.status.Get() == st }).
+			wallChip(wallStatusLabel(st), cnt, func() bool { return statusSel.Is(st) }).
 				OnClick(func() { w.status.Set(st) })
 		}
 		mg.Show(func() bool { return len(tags.Get()) > 0 }, func() {
 			mg.Box().Style(s.Width(1), s.Height(18), s.Background(pal.line2), s.Margin(0, sp1))
 			mg.For(tags.Get, func(t string) string { return t }, func(t string) {
-				wallChip(t, nil, func() bool { return w.tag.Get() == t }).OnClick(func() {
+				wallChip(t, nil, func() bool { return tagSel.Is(t) }).OnClick(func() {
 					if w.tag.Peek() == t {
 						w.tag.Set("")
 					} else {
@@ -464,7 +467,7 @@ func (a *app) wallFilters() {
 								sel = append(sel, d.Info.ID)
 							}
 						}
-						w.sel.Set(sel)
+						w.sel.Replace(sel...)
 						w.anchor = ""
 					})
 				}
@@ -565,7 +568,7 @@ func (a *app) wallGrid(shown *mg.Memo[[]gateway.DeviceView]) {
 							rects[id] = mg.Rect{X: b.X - origin.X, Y: b.Y - origin.Y, W: b.W, H: b.H}
 						}
 					}
-					w.sel.Set(marqueeSelect(m.base, shown.Peek(), rects, m.rect()))
+					w.sel.Replace(marqueeSelect(m.base, shown.Peek(), rects, m.rect())...)
 				}
 			case mg.PointerRelease, mg.PointerCancel:
 				if !m.on {
@@ -647,35 +650,18 @@ func (a *app) phoneTile(id string, width func() float32, shown *mg.Memo[[]gatewa
 		d := dev.Get()
 		return !offline() && d.Info.State != driver.StateOnline
 	}
-	on := func() bool { return slices.Contains(a.wallSelection(), id) }
+	on := func() bool { return w.sel.Has(id) && selectable(dev.Get()) }
 	spec := func() tileSpec { return tileSpecs[w.size.Get()] }
 
-	tileStyle := s.Dynamic(func() s.Attr {
-		var attrs []s.Attr
-		switch {
-		case on():
-			attrs = append(attrs, s.Background(pal.accentTint), s.BorderWidth(2), s.BorderColor(pal.accent))
-		case ask.Get().asks:
-			// A soft halo, not a heavy frame.
-			edge := pal.amberEdge
-			if ask.Get().tone == toneAct {
-				edge = pal.accent
-			}
-			attrs = append(attrs, s.BorderWidth(1), s.BorderColor(edge),
-				s.Shadow(s.BoxShadow{Spread: 3, Color: edge.Alpha(0.16)}))
-		case hovered.Get():
-			attrs = append(attrs, s.BorderWidth(1), s.BorderColor(pal.line2))
-		}
-		if offline() && !on() {
-			attrs = append(attrs, s.Background(pal.group))
-		}
-		return s.Of(attrs...)
-	})
-
-	tile := mg.Box().Style(card, tileStyle).OnHover(func(in bool) {
-		hovered.Set(in)
-		tileLook.hover(in)
-	}).ContextMenu(a.phoneMenu(id))
+	tile := mg.Box().Group().Style(card, tileCardHover,
+		s.When(func() bool { return offline() && !on() }, tileOfflineStyle),
+		s.When(func() bool { x := ask.Get(); return !on() && x.asks && x.tone != toneAct }, tileAskAmber),
+		s.When(func() bool { x := ask.Get(); return !on() && x.asks && x.tone == toneAct }, tileAskAccent),
+		s.When(on, tileSelectedStyle)).
+		OnHover(func(in bool) {
+			hovered.Set(in)
+			tileLook.hover(in)
+		}).ContextMenu(a.phoneMenu(id))
 
 	tile.Children(func() {
 		var pressMods mg.Modifiers
@@ -704,7 +690,7 @@ func (a *app) phoneTile(id string, width func() float32, shown *mg.Memo[[]gatewa
 					return
 				}
 				if selectable(dev.Peek()) {
-					w.sel.Set(clickSelect(a.wallSelectionPeek(), shown.Peek(), w.anchor, id, pressMods&mg.Shift != 0))
+					w.sel.Replace(clickSelect(a.wallSelectionPeek(), shown.Peek(), w.anchor, id, pressMods&mg.Shift != 0)...)
 					w.anchor = id
 				}
 				pressMods = 0
@@ -863,12 +849,20 @@ func (a *app) phoneTile(id string, width func() float32, shown *mg.Memo[[]gatewa
 			})
 		})
 
-		a.tileMore(dev, hovered)
+		a.tileMore(dev)
 	})
 	return tile
 }
 
 var (
+	tileCardHover    = s.Hover(s.BorderColor(pal.line2))
+	tileOfflineStyle = s.Background(pal.group)
+	tileAskAmber     = s.Of(s.BorderColor(pal.amberEdge), s.Shadow(s.BoxShadow{Spread: 3, Color: pal.amberEdge.Alpha(0.16)}))
+	tileAskAccent    = s.Of(s.BorderColor(pal.accent), s.Shadow(s.BoxShadow{Spread: 3, Color: pal.accent.Alpha(0.16)}))
+	// A 1px spread shadow draws the 2px selection ring at Repaint cost instead
+	// of mutating BorderWidth (which would trigger Layout on every tile click).
+	tileSelectedStyle = s.Of(s.Background(pal.accentTint), s.BorderColor(pal.accent),
+		s.Shadow(s.BoxShadow{Spread: 1, Color: pal.accent}))
 	tileSelStyle = s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Width(s.Fill),
 		s.Gap(sp2), s.Radius(rCard), s.Background(s.Transparent), s.TextColor(pal.ink))
 	tileAskPill = s.Of(s.FontSize(fsCaption), s.FontWeight(fwSemibold), s.TextColor(pal.white), s.Padding(4, 10),
@@ -880,27 +874,14 @@ var (
 )
 
 // tileMore is the ⋯ button on a tile's corner, which removes the phone.
-func (a *app) tileMore(dev *mg.Memo[gateway.DeviceView], hovered *mg.Signal[bool]) {
+func (a *app) tileMore(dev *mg.Memo[gateway.DeviceView]) {
 	if !a.canRemove() {
 		return
 	}
 	open := mg.NewSignal(false)
-	btnHover := mg.NewSignal(false)
-	btnFocus := mg.NewSignal(false)
-	show := func() bool { return hovered.Get() || open.Get() || btnHover.Get() || btnFocus.Get() }
 	label := func() string { return locales.RemovePhoneTileMore(dev.Get().Info.Name) }
-	b := mg.ButtonBase().Style(tileMoreStyle,
-		s.Opacity(func() float32 {
-			if show() {
-				return 1
-			}
-			return 0
-		}),
-		s.When(func() bool { return btnHover.Get() || open.Get() }, s.TextColor(pal.ink))).
-		PassThrough(func() bool { return !show() }).
+	b := mg.ButtonBase().Style(tileMoreStyle, s.When(open, tileMoreOpen)).
 		Label(label).Tooltip(label).
-		OnHover(func(in bool) { btnHover.Set(in) }).
-		OnFocus(func(in bool) { btnFocus.Set(in) }).
 		OnClick(func() { open.Set(!open.Peek()) })
 	b.Children(func() { mg.Icon(icMore).Style(s.FontSize(iconBody)) })
 	mg.Popover(b, open, func(panel mg.Element) {
@@ -912,9 +893,13 @@ func (a *app) tileMore(dev *mg.Memo[gateway.DeviceView], hovered *mg.Signal[bool
 	}, mg.Placement{Side: mg.SideBottom, Align: s.End})
 }
 
-var tileMoreStyle = s.Of(s.Position(s.Absolute), s.Top(8), s.Right(8), s.Size(30), s.Radius(9),
-	s.Align(s.Center), s.Justify(s.Center), s.Background(pal.panel), s.BorderWidth(1), s.BorderColor(pal.line2),
-	s.TextColor(pal.ink2), fade)
+var (
+	tileMoreStyle = s.Of(s.Position(s.Absolute), s.Top(8), s.Right(8), s.Size(30), s.Radius(9),
+		s.Align(s.Center), s.Justify(s.Center), s.Background(pal.panel), s.BorderWidth(1), s.BorderColor(pal.line2),
+		s.TextColor(pal.ink2), s.Opacity(0), fade,
+		s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)), s.Hover(s.Opacity(1), s.TextColor(pal.ink)))
+	tileMoreOpen = s.Of(s.Opacity(1), s.TextColor(pal.ink))
+)
 
 // deviceAsk is what a phone waits for the person for: an answer
 // (toneAnswer), or to act on it (toneAct), as a handoff, a lock or a step
@@ -1016,7 +1001,7 @@ func (a *app) wallToolbar(shown *mg.Memo[[]gateway.DeviceView]) {
 				capsuleButton(locales.WallInstallApp()).OnClick(a.installOnSelection)
 			}
 			mg.Show(func() bool { return len(selectAll(shown.Get())) > len(a.wallSelection()) }, func() {
-				capsuleButton(locales.WallSelectAll()).OnClick(func() { w.sel.Set(selectAll(shown.Peek())) })
+				capsuleButton(locales.WallSelectAll()).OnClick(func() { w.sel.Replace(selectAll(shown.Peek())...) })
 			})
 		}, a.clearWallSelection)
 	})
@@ -1331,8 +1316,14 @@ func (a *app) wallDialogs() {
 // groups, and New group.
 func (a *app) sidebarGroups() {
 	w := a.phone.wall
-	phones := func() bool { return a.page.Get() == pagePhones && a.sel.Get() == allPhones }
-	allOn := func() bool { return phones() && w.group.Get() == "" }
+	activeGroup := mg.NewMemo(func() string {
+		if a.page.Get() == pagePhones && a.sel.Get() == allPhones {
+			return "g:" + w.group.Get()
+		}
+		return ""
+	})
+	groupSel := mg.NewSelector(activeGroup)
+	allOn := func() bool { return groupSel.Is("g:") }
 	navRowBase(allOn).Style(s.MinHeight(32)).Label(locales.SidebarAllPhones()).OnClick(func() { a.showGroup("") }).Children(func() {
 		mg.DynamicOn(allOn, func(on bool) {
 			ic := icGrid
@@ -1348,20 +1339,14 @@ func (a *app) sidebarGroups() {
 	groups := mg.NewMemoFunc(func() []gateway.GroupView {
 		a.devices.Get()
 		return a.groups()
-	}, nil)
-	mg.For(groups.Get, func(g gateway.GroupView) string { return g.ID }, func(g gateway.GroupView) {
-		id := g.ID
-		on := func() bool { return phones() && w.group.Get() == id }
-		cur := func() gateway.GroupView {
-			for _, x := range groups.Get() {
-				if x.ID == id {
-					return x
-				}
-			}
-			return g
-		}
+	}, func(x, y []gateway.GroupView) bool { return reflect.DeepEqual(x, y) })
+	mg.ForStore(groups, func(g gateway.GroupView) string { return g.ID }, func(g *mg.Store[gateway.GroupView]) {
+		id := g.Peek().ID
+		on := func() bool { return groupSel.Is("g:" + id) }
+		name := g.Select(func(v *gateway.GroupView) string { return v.Name })
+		count := g.Select(func(v *gateway.GroupView) string { return strconv.Itoa(len(v.Members)) })
 		row := navRowBase(on).Style(s.MinHeight(32)).
-			Label(func() string { return cur().Name }).
+			Label(name).
 			OnClick(func() { a.showGroup(id) }).
 			ContextMenu(func(m *mg.Menu) {
 				if x, ok := a.groupNamed(id); ok {
@@ -1370,9 +1355,8 @@ func (a *app) sidebarGroups() {
 			})
 		row.Children(func() {
 			mg.Box().Style(s.Size(iconBody), s.NoShrink(true))
-			mg.Text(func() string { return cur().Name }).Style(s.FontSize(fsBody), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
-			mg.Text(func() string { return strconv.Itoa(len(cur().Members)) }).
-				Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.FontFeatures("tnum"))
+			mg.Text(name).Style(s.FontSize(fsBody), s.Grow(1), s.MinWidth(0), s.SingleLine(true))
+			mg.Text(count).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.FontFeatures("tnum"))
 		})
 	})
 	if _, ok := a.api.(grouper); ok {

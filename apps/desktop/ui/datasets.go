@@ -228,12 +228,13 @@ var (
 
 // list is the datasets, and the files that are not one.
 func (d *datasetsView) list() {
+	sel := mg.NewSelector(d.shown)
 	mg.ScrollView().Style(listStyle).Label(locales.SidebarDatasets()).Children(func() {
 		mg.Show(func() bool { return len(d.rows.Get()) == 0 }, func() {
 			mg.Column().Style(s.Padding(sp4)).Children(func() { emptyWell(icDatasets, locales.DatasetsEmpty(), nil) })
 		})
 		mg.For(d.rows, func(r datasetRow) string { return r.key }, func(r datasetRow) {
-			paneRow(func() bool { return d.shown.Get() == r.key }, r.last, r.name, func() { d.a.datasetShown.Set(r.key) },
+			paneRow(func() bool { return sel.Is(r.key) }, r.last, r.name, func() { d.a.datasetShown.Set(r.key) },
 				func() { paneWords(r.name, r.sub, "", false, r.bad, false) }, nil)
 		})
 	})

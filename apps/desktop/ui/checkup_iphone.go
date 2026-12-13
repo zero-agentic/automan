@@ -382,7 +382,7 @@ func (a *app) helperReminder(id string) {
 			}
 		}
 	})
-	a.followCanInstallHelper()
+	mg.Show(func() bool { return !exp.Get().IsZero() }, func() { a.followCanInstallHelper() })
 	text := mg.NewMemo(func() string {
 		d := ph.Get()
 		if exp.Get().IsZero() {

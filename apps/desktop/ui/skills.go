@@ -168,10 +168,12 @@ func (p *skillsPane) changed(err error) {
 
 // view is the list and the detail.
 func (p *skillsPane) view() {
+	shownKey := mg.NewMemo(func() string { return p.shown.Get().key })
+	sel := mg.NewSelector(shownKey)
 	panes(func() {
 		p.head()
 		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-			mg.For(p.rows, skillRowKey, p.row)
+			mg.For(p.rows, skillRowKey, func(r skillRow) { p.row(r, sel) })
 		})
 	}, func() {
 		mg.Dynamic(func() { p.detail(p.shown.Get()) })
@@ -202,7 +204,7 @@ func (p *skillsPane) head() {
 
 // row is one row of the list: the skill, a refused folder or a guide.
 // Only a skill has the switch.
-func (p *skillsPane) row(r skillRow) {
+func (p *skillsPane) row(r skillRow, sel *mg.Selector[string]) {
 	var trailing func()
 	if r.kind == rowSkill {
 		trailing = func() {
@@ -217,7 +219,7 @@ func (p *skillsPane) row(r skillRow) {
 		return len(rows) > 0 && rows[len(rows)-1].key == r.key
 	}
 	mg.DynamicOn(last, func(last bool) {
-		paneRow(func() bool { return p.shown.Get().key == r.key }, last, r.name, func() { p.sel.Set(r.key) },
+		paneRow(func() bool { return sel.Is(r.key) }, last, r.name, func() { p.sel.Set(r.key) },
 			func() { paneWords(r.name, r.sub, r.tag, false, r.kind == rowProblem, r.mono) }, trailing)
 	})
 }

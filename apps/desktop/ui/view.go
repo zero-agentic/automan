@@ -18,7 +18,9 @@ func iconPNG() []byte { return assets.Icon256 }
 func (a *app) view() {
 	useTheme()
 	c := mg.Current()
+	a.postMu.Lock()
 	a.mainCtx = c
+	a.postMu.Unlock()
 	a.followOneByOne()
 	a.followTray()
 	mg.Shortcut(mg.Cmd, mg.KeyW, func() {
@@ -176,15 +178,22 @@ func (a *app) sidebarPhones() {
 	// the view would clip, without moving the rows.
 	const ring = 3
 	mg.ScrollView().Style(s.MinHeight(0), s.Margin(-ring, -8), s.Padding(ring, 8), s.Gap(2)).Label(locales.SidebarPhones()).Children(func() {
+		selectedPhone := mg.NewMemo(func() string {
+			if phones() {
+				return a.sel.Get()
+			}
+			return ""
+		})
+		isSel := mg.NewSelector(selectedPhone)
 		mg.Show(a.fleetGroups, a.sidebarGroups, func() {
 			mg.Show(func() bool { return len(a.devices.Get()) > 0 }, func() {
-				on := func() bool { return phones() && a.sel.Get() == allPhones }
+				on := func() bool { return isSel.Is(allPhones) }
 				row := navRow(icGrid, icGridOn, locales.SidebarAllPhones(), nil, on, func() { a.selectPhone(allPhones) })
 				revealWhen(row, on)
 			})
 			mg.ForStore(a.devices, deviceKey, func(d *mg.Store[gateway.DeviceView]) {
 				id := d.Peek().Info.ID
-				on := func() bool { return phones() && a.sel.Get() == id }
+				on := func() bool { return isSel.Is(id) }
 				name := d.Select(func(v *gateway.DeviceView) string { return v.Info.Name })
 				line := d.Select(func(v *gateway.DeviceView) string { return sidebarLine(*v) })
 				offline := d.Select(func(v *gateway.DeviceView) bool { return v.Status == gateway.DeviceOffline })

@@ -592,6 +592,7 @@ func (a *app) recordingView(t gateway.TaskView, pl *recPlayer) {
 			})
 		mg.Column().Style(s.Basis(220), s.Grow(1), s.MinWidth(0), s.Gap(4)).Label(locales.RecordingStepsLabel()).Children(func() {
 			cur := mg.NewMemo(func() int { return pl.markAt(pl.posSig.Get()) })
+			curSel := mg.NewSelector(cur)
 			sectionLabel(locales.RecordingJumpHeading()).Style(s.MarginBottom(sp1))
 			for i, mk := range pl.rec.Marks {
 				i, mk := i, mk
@@ -599,13 +600,13 @@ func (a *app) recordingView(t gateway.TaskView, pl *recPlayer) {
 				if mk.Step >= 0 && mk.Step < len(t.Steps) {
 					text, _, _ = stepDisplay(t, mk.Step)
 				}
-				on := func() bool { return cur.Get() == i }
+				on := func() bool { return curSel.Is(i) }
 				mg.ButtonBase().Label(locales.RecordingJumpTo(clock(mk.At), text)).
 					Style(recMarkRow, s.When(on, s.Background(pal.bg3), s.Hover(s.Background(pal.bg3)))).
 					OnClick(func() { pl.seek(mk.At) }).
 					Children(func() {
 						mg.Text(clock(mk.At)).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.Width(40), s.NoShrink(true), s.FontFeatures("tnum"))
-						mg.Text(text).Style(s.FontSize(fsBody), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.When(on, s.FontWeight(fwSemibold)))
+						mg.Text(text).Style(s.FontSize(fsBody), s.SingleLine(true), s.Grow(1), s.MinWidth(0), s.When(on, s.TextColor(pal.accentInk)))
 					})
 			}
 			if len(pl.rec.Marks) == 0 {

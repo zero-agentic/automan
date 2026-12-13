@@ -71,8 +71,8 @@ func TestWallMarqueeBelowTiles(t *testing.T) {
 	}
 	tt.Release(mg.Point{X: x1, Y: y1})
 	tt.Frame()
-	if !slices.Equal(ta.phone.wall.sel.Peek(), []string{"pixel-9", "iphone-17"}) {
-		t.Errorf("a marquee from under the tiles took %v", ta.phone.wall.sel.Peek())
+	if !slices.Equal(ta.wallSelectionPeek(), []string{"pixel-9", "iphone-17"}) {
+		t.Errorf("a marquee from under the tiles took %v", ta.wallSelectionPeek())
 	}
 }
 
@@ -104,9 +104,9 @@ func TestWallNeeds(t *testing.T) {
 // how many, what they can do, Select all, and its end; Esc ends it too.
 func TestWallToolbar(t *testing.T) {
 	ta, _, tt := sendApp(t)
-	ta.phone.wall.sel.Set(selectAll(ta.devices.Peek()))
+	ta.phone.wall.sel.Replace(selectAll(ta.devices.Peek())...)
 	tt.Frame()
-	n := len(ta.phone.wall.sel.Peek())
+	n := ta.phone.wall.sel.PeekLen()
 	bar, ok := tt.AccessByRole(mg.RoleToolbar, locales.WallSelected(n))
 	wall, _ := tt.Find(locales.PhoneAllPhones())
 	if n == 0 || !ok || bar.Bounds.X < sidebarWidth || bar.Bounds.X+bar.Bounds.W > 1280-rightPanelWidth {
@@ -115,18 +115,18 @@ func TestWallToolbar(t *testing.T) {
 	mustHave(t, tt, locales.WallInstallApp())
 	press(t, tt, locales.WallClearSelection())
 	tt.Frame()
-	if len(ta.phone.wall.sel.Peek()) != 0 {
-		t.Errorf("after Deselect: %v", ta.phone.wall.sel.Peek())
+	if ta.phone.wall.sel.PeekLen() != 0 {
+		t.Errorf("after Deselect: %v", ta.phone.wall.sel.PeekKeys())
 	}
 	if _, ok := tt.AccessByRole(mg.RoleToolbar, locales.WallSelected(n)); ok {
 		t.Error("the toolbar stays")
 	}
-	ta.phone.wall.sel.Set(selectAll(ta.devices.Peek()))
+	ta.phone.wall.sel.Replace(selectAll(ta.devices.Peek())...)
 	tt.Frame()
 	tt.Key(0, mg.KeyEscape)
 	tt.Frame()
-	if len(ta.phone.wall.sel.Peek()) != 0 {
-		t.Errorf("after Esc: %v", ta.phone.wall.sel.Peek())
+	if ta.phone.wall.sel.PeekLen() != 0 {
+		t.Errorf("after Esc: %v", ta.phone.wall.sel.PeekKeys())
 	}
 }
 
@@ -148,8 +148,8 @@ func TestWallGroups(t *testing.T) {
 	}
 	press(t, tt, "East stores")
 	tt.Frame()
-	if ta.phone.wall.group.Peek() != "g-east" || len(ta.phone.wall.sel.Peek()) != 0 {
-		t.Fatalf("group %q, selection %v", ta.phone.wall.group.Peek(), ta.phone.wall.sel.Peek())
+	if ta.phone.wall.group.Peek() != "g-east" || ta.phone.wall.sel.PeekLen() != 0 {
+		t.Fatalf("group %q, selection %v", ta.phone.wall.group.Peek(), ta.phone.wall.sel.PeekKeys())
 	}
 	if !tt.HasText(locales.PhoneConnected(6)) {
 		t.Errorf("the header does not count the group's phones: %q", tt.Texts())
@@ -214,8 +214,8 @@ func TestWallSelectAndGroup(t *testing.T) {
 	}
 	tt.Key(0, mg.KeyEscape)
 	tt.Frame()
-	if len(ta.phone.wall.sel.Peek()) != 0 {
-		t.Errorf("Esc left %v", ta.phone.wall.sel.Peek())
+	if ta.phone.wall.sel.PeekLen() != 0 {
+		t.Errorf("Esc left %v", ta.phone.wall.sel.PeekKeys())
 	}
 	tt.Key(mg.Cmd, mg.KeyA)
 	tt.Frame()
@@ -225,8 +225,8 @@ func TestWallSelectAndGroup(t *testing.T) {
 			online++
 		}
 	}
-	if len(ta.phone.wall.sel.Peek()) != online {
-		t.Errorf("⌘A selected %v of %d online", ta.phone.wall.sel.Peek(), online)
+	if ta.phone.wall.sel.PeekLen() != online {
+		t.Errorf("⌘A selected %v of %d online", ta.phone.wall.sel.PeekKeys(), online)
 	}
 
 	press(t, tt, locales.WallAddToGroup())

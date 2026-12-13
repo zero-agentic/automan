@@ -354,12 +354,20 @@ func (a *app) runStateOf(th thread, it item) runState {
 }
 
 // runMeta is how much a run did and used: "12 steps · US$0.18 · 2 min".
-func runMeta(th thread, it item, now time.Time) string {
+// now is called only while the run is still active so finished runs do not
+// subscribe to the 1-second clock.
+func runMeta(th thread, it item, now func() time.Time) string {
 	if th.conv == nil {
 		if th.task == nil {
 			return ""
 		}
-		return locales.AskSteps(len(th.task.Steps)) + " · " + elapsed(taskDuration(*th.task, now))
+		var d time.Duration
+		if !th.task.Ended.IsZero() {
+			d = taskDuration(*th.task, th.task.Ended)
+		} else {
+			d = taskDuration(*th.task, now())
+		}
+		return locales.AskSteps(len(th.task.Steps)) + " · " + elapsed(d)
 	}
 	st := *it.Stretch
 	if it.Live {
@@ -374,7 +382,7 @@ func runMeta(th thread, it item, now time.Time) string {
 	}
 	end := st.Ended
 	if end.IsZero() {
-		end = now
+		end = now()
 	}
 	return strings.Join(append(parts, elapsed(end.Sub(st.Started))), " · ")
 }
@@ -407,7 +415,7 @@ func (a *app) runItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 		}
 		return "Automan"
 	})
-	meta := func() string { return runMeta(th.Get(), it.Get(), now()) }
+	meta := func() string { return runMeta(th.Get(), it.Get(), now) }
 	run := mg.NewMemoFunc(func() gateway.TaskView { return runTask(th.Get(), it.Get()) }, nil)
 	live := mg.NewMemo(func() liveNow { return a.liveAnswer(th.Get().conv) })
 	line := mg.NewMemo(func() liveLine {
@@ -499,7 +507,6 @@ func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 	run *mg.Memo[gateway.TaskView], agent *mg.Memo[string], live *mg.Memo[liveNow], key string) {
 	devMode := func() bool { return a.settings.Get().DeveloperMode }
 	tech := mg.NewSignal(pp.tech.PeekHas(key))
-	mg.Watch(tech.Get, func(on, _ bool) { pp.tech.Set(key, on) })
 	mg.Column().Style(runBodyStyle).Children(func() {
 		mg.Text(func() string {
 			meta := []string{agent.Get()}
@@ -532,7 +539,7 @@ func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Margin(6, 0, 0, 0), s.PaddingTop(6), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).
 				Children(func() {
 					mg.Text(locales.TasksDeveloperModeOn()).Style(caption, s.TextColor(pal.ink3), s.Grow(1), s.MinWidth(0))
-					toggle(tech, locales.TasksShowTechnicalDetails())
+					toggle(tech, locales.TasksShowTechnicalDetails()).OnChange(func() { pp.tech.Set(key, tech.Peek()) })
 				})
 		})
 	})
@@ -586,7 +593,7 @@ func (a *app) replyItem(th *mg.Memo[thread], it item, tkey string) {
 						}
 					})
 			})
-			meta := runMeta(th.Peek(), it, time.Now())
+			meta := runMeta(th.Peek(), it, time.Now)
 			if it.Stretch.Met != nil && conv.Scheduled != nil && conv.Scheduled.Condition != "" {
 				met := locales.SchedNotMet()
 				if *it.Stretch.Met {

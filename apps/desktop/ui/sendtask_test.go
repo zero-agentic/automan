@@ -229,7 +229,7 @@ func TestSendPastedRows(t *testing.T) {
 func TestSendTemplate(t *testing.T) {
 	ta, fp, tt := sendApp(t)
 	id := ta.devices.Peek()[0].Info.ID
-	ta.phone.wall.sel.Set([]string{id})
+	ta.phone.wall.sel.Replace(id)
 	ta.openSend()
 	f := ta.compose
 	f.text.Set("Check prices")
@@ -247,14 +247,14 @@ func TestSendTemplate(t *testing.T) {
 	}
 
 	f.reset()
-	ta.phone.wall.sel.Set(nil)
+	ta.phone.wall.sel.Clear()
 	tt.Frame()
 	press(t, tt, locales.JobsTemplatesTitle())
 	tt.Frame()
 	press(t, tt, list[0].Name)
 	tt.Frame()
-	if f.text.Peek() != "Check prices" || sendDists[f.dist.Peek()] != operator.DistEach || f.retry.Peek() != 2 || len(f.outputs.Peek()) != 1 || !slices.Equal(ta.phone.wall.sel.Peek(), []string{id}) {
-		t.Errorf("the form from the template: text %q, dist %v, retry %d, outputs %d, sel %v", f.text.Peek(), sendDists[f.dist.Peek()], f.retry.Peek(), len(f.outputs.Peek()), ta.phone.wall.sel.Peek())
+	if f.text.Peek() != "Check prices" || sendDists[f.dist.Peek()] != operator.DistEach || f.retry.Peek() != 2 || len(f.outputs.Peek()) != 1 || !slices.Equal(ta.wallSelectionPeek(), []string{id}) {
+		t.Errorf("the form from the template: text %q, dist %v, retry %d, outputs %d, sel %v", f.text.Peek(), sendDists[f.dist.Peek()], f.retry.Peek(), len(f.outputs.Peek()), ta.wallSelectionPeek())
 	}
 }
 
