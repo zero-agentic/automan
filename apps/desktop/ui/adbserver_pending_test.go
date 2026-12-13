@@ -3,6 +3,7 @@ package ui
 import (
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
@@ -59,7 +60,7 @@ func TestServerCutOffPage(t *testing.T) {
 			ta.api.SetServerRestartError(err)
 			ta.api.CutOffServer(id)
 			ta.waitFor(t, "cut off again", func() bool { d := ta.device(id); return d != nil && serverCutOff(*d) })
-			settle(tt)
+			tt.Advance(time.Minute) // the previous restart's toast, at the bottom of the window, goes
 			confirmRestart(t, ta, tt, 1, func() int { return len(ta.api.ServerRestarts()) })
 			if want := locales.PhoneServerRestartFailed(errText(err)); !tt.HasText(want) {
 				t.Errorf("no notice %q: %q", want, tt.Texts())
