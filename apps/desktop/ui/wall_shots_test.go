@@ -53,7 +53,7 @@ func TestWallScreenshots(t *testing.T) {
 			ta.gw.Update(func(v *gwView) { v.Needs = nil })
 			ta.phone.wall.size.Set(sizeLarge)
 
-			ta.phone.wall.sel.Set([]string{"pixel-8a", "iphone-16e", "east-05", "east-06"})
+			ta.phone.wall.sel.Replace("pixel-8a", "iphone-16e", "east-05", "east-06")
 			settle(tt)
 			shot(tt, name("selected"))
 

@@ -386,7 +386,8 @@ func (a *app) shutdown() {
 }
 
 // post runs fn on the main thread, where it may write the signals the
-// windows show.
+// windows show. Prefer Context.Post once the main view is mounted so a
+// callback that changes no signal wakes no frame.
 func (a *app) post(fn func()) {
 	if a.postHook != nil {
 		a.postHook(fn) // tests, which have no window
@@ -395,13 +396,17 @@ func (a *app) post(fn func()) {
 	// A goroutine may finish before the main window exists (a stream that
 	// fails at once): keep its update until ready has the window.
 	a.postMu.Lock()
-	w := a.postWin
-	if w == nil {
+	ctx, w := a.mainCtx, a.postWin
+	if ctx == nil && w == nil {
 		a.early = append(a.early, fn)
 		a.postMu.Unlock()
 		return
 	}
 	a.postMu.Unlock()
+	if ctx != nil {
+		ctx.Post(fn)
+		return
+	}
 	w.Update(fn)
 }
 
@@ -975,19 +980,28 @@ const listRefresh = 2 * time.Second
 func readWhileShown(read func()) { everyWhileShown(listRefresh, read) }
 
 // everyWhileShown runs fn now and every d while the component making it
-// shows.
+// shows and its window is visible.
 func everyWhileShown(d time.Duration, fn func()) {
 	c := mg.Current()
 	n := mg.NewSignal(0)
-	mg.Watch(n.Get, func(i, _ int) {
+	mg.Watch(func() int {
+		if c.WindowHidden().Get() {
+			return -1
+		}
+		return n.Get()
+	}, func(i, _ int) {
+		if i < 0 {
+			return
+		}
 		fn()
 		mg.OnCleanup(c.After(d, func() { n.Set(i + 1) }))
 	})
 }
 
-// poll reads off the main thread while the component making it shows: now,
-// and again every after each answer, which got takes on the main thread.
-// again reads at once, dropping an answer still on its way.
+// poll reads off the main thread while the component making it shows and
+// its window is visible: now, and again every after each answer, which got
+// takes on the main thread. again reads at once, dropping an answer still
+// on its way.
 func poll[T any](a *app, every time.Duration, read func(ctx context.Context) T, got func(T)) (again func()) {
 	c := mg.Current()
 	ctx, end := context.WithCancel(a.ctx)
@@ -1004,15 +1018,24 @@ func poll[T any](a *app, every time.Duration, read func(ctx context.Context) T, 
 					return
 				}
 				got(v)
-				next = c.After(every, again)
+				if !c.WindowHidden().Peek() {
+					next = c.After(every, again)
+				}
 			})
 		}()
 	}
+	mg.Watch(c.WindowHidden().Get, func(hidden, _ bool) {
+		if hidden {
+			next()
+			next = func() {}
+			return
+		}
+		again()
+	})
 	mg.OnCleanup(func() {
 		end()
 		next()
 	})
-	again()
 	return again
 }
 

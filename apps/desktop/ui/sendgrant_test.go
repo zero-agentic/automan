@@ -25,7 +25,7 @@ func newAccountsForm(t *testing.T) (*testApp, *fakePilot, *mg.Tester) {
 	ta, fp, _ := newAskApp(t, true, true)
 	tt := newTester(t, ta.view, 1280, 1800)
 	info := saveDataset(t, fp, "Accounts", accountsCSV)
-	ta.phone.wall.sel.Set([]string{ta.devices.Peek()[0].Info.ID})
+	ta.phone.wall.sel.Replace(ta.devices.Peek()[0].Info.ID)
 	ta.openSend()
 	tt.Frame()
 	typeIn(t, tt, locales.SendInstruction(), "Sign in as {{Email}}")

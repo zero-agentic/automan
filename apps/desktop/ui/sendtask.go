@@ -169,8 +169,17 @@ func (a *app) openSend() {
 // target is the phones the form's task goes to now.
 func (a *app) target() operator.Target {
 	f, w := a.compose, a.phone.wall
-	sel, group := w.sel.Get(), w.group.Get()
-	if f.tpl != nil && slices.Equal(sel, f.tplSel) && group == f.tplGroup {
+	group := w.group.Get()
+	sameSel := w.sel.Len() == len(f.tplSel)
+	if sameSel {
+		for _, id := range f.tplSel {
+			if !w.sel.Has(id) {
+				sameSel = false
+				break
+			}
+		}
+	}
+	if f.tpl != nil && sameSel && group == f.tplGroup {
 		return operator.Target{Phones: slices.Clone(f.tpl.Phones), Group: f.tpl.Group}
 	}
 	return a.opt.Pilot.TargetOf(a.wallSelection(), group)
@@ -1139,7 +1148,7 @@ func (a *app) useTemplate(tp operator.Template) {
 			}
 		}
 	}
-	a.phone.wall.sel.Set(sel)
+	a.phone.wall.sel.Replace(sel...)
 	a.phone.wall.anchor = ""
 	a.phone.wall.group.Set(group)
 	if len(sp.Target.Phones) > 0 || sp.Target.Group != "" {

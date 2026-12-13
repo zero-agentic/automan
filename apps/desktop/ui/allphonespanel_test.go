@@ -97,7 +97,7 @@ func TestAssistantStartsAConversation(t *testing.T) {
 	ta, fp := assistantApp(t)
 	tt := newTester(t, ta.view, 1440, 900)
 	sel := []string{"pixel-8a", "iphone-16e"}
-	ta.phone.wall.sel.Set(sel)
+	ta.phone.wall.sel.Replace(sel...)
 	ta.sync()
 	settle(tt)
 	mustHave(t, tt, locales.WallSelected(2), locales.AssistantEmpty())

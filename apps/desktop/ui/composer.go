@@ -438,7 +438,8 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 				}
 				return false
 			})
-		a.composerSize(area)
+		dragH := mg.NewSignal(float32(-1))
+		a.composerSize(area, dragH)
 		area.Label(func() string { return words.Get().label }).Disabled(blocked).Style(composerText)
 		var stopFocus func()
 		mg.OnCleanup(func() {
@@ -498,7 +499,7 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 				})
 			})
 		})
-		a.composerGrip(area)
+		a.composerGrip(area, dragH)
 	})
 }
 
@@ -1158,33 +1159,46 @@ func composerFit(h, wh float32) float32 {
 }
 
 // composerSize gives the box's words the height the person dragged them
-// to, else grows them with the text from two lines to six.
-func (a *app) composerSize(area *mg.TextAreaElement) {
+// to, else grows them with the text from two lines to six. While dragging,
+// dragH overrides ComposerHeight without mutating global settings on every
+// PointerMove.
+func (a *app) composerSize(area *mg.TextAreaElement, dragH *mg.Signal[float32]) {
 	size := mg.Current().Size()
 	area.Lines(2, 6)
-	area.Style(s.Dynamic(func() s.Attr {
-		if h := a.settings.Get().ComposerHeight; h > 0 {
-			fit := composerFit(h, size.Get().Height)
-			return s.Of(s.Height(fit), s.MinHeight(fit), s.MaxHeight(fit))
+	fit := mg.NewMemo(func() float32 {
+		h := dragH.Get()
+		if h < 0 {
+			h = a.settings.Get().ComposerHeight
 		}
-		return s.Of()
-	}))
+		if h <= 0 {
+			return 0
+		}
+		return composerFit(h, size.Get().Height)
+	})
+	area.Style(
+		s.Height(func() s.Length {
+			if h := fit.Get(); h > 0 {
+				return s.Px(h)
+			}
+			return s.Auto
+		}),
+		s.MinHeight(func() float32 { return fit.Get() }),
+		s.MaxHeight(func() float32 { return fit.Get() }),
+	)
 }
 
 // composerGrip is the box's top edge, which the pointer drags to make its
 // words taller or shorter; a grip shows on it under the pointer, and a
 // double click gives the words back their own height.
-func (a *app) composerGrip(area *mg.TextAreaElement) {
+func (a *app) composerGrip(area *mg.TextAreaElement, dragH *mg.Signal[float32]) {
 	size := mg.Current().Size()
 	var from, start float32
 	dragging := mg.NewSignal(false)
-	set := func(h float32) {
-		a.settings.Update(func(st *Settings) { st.ComposerHeight = h })
-	}
 	mg.Box().Group().Style(gripEdge).Tooltip(locales.ComposerResize()).OnPointer(func(ev mg.PointerEvent) {
 		switch ev.Kind {
 		case mg.PointerPress:
 			if ev.Clicks == 2 {
+				dragH.Set(-1)
 				a.changeSettings(func(st *Settings) { st.ComposerHeight = 0 })
 				return
 			}
@@ -1195,11 +1209,14 @@ func (a *app) composerGrip(area *mg.TextAreaElement) {
 			dragging.Set(true)
 		case mg.PointerMove:
 			if dragging.Peek() {
-				set(composerFit(start-(ev.Window.Y-from), size.Peek().Height))
+				dragH.Set(composerFit(start-(ev.Window.Y-from), size.Peek().Height))
 			}
 		case mg.PointerRelease, mg.PointerCancel:
 			if dragging.Peek() {
-				a.changeSettings(func(*Settings) {}) // keeps the height
+				if h := dragH.Peek(); h >= 0 {
+					a.changeSettings(func(st *Settings) { st.ComposerHeight = h })
+				}
+				dragH.Set(-1)
 			}
 			dragging.Set(false)
 		}

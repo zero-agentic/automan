@@ -248,7 +248,7 @@ func (a *app) jobListRow(j operator.Job, now *mg.Signal[time.Time]) {
 		cell := func(text func() string, w float32) {
 			mg.Text(text).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"), s.TextAlign(s.End), s.Width(w), s.NoShrink(true), s.SingleLine(true))
 		}
-		cell(func() string { return clock(jobElapsed(j, now.Get())) }, listTimeW)
+		cell(func() string { return clock(jobElapsed(j, now.Get)) }, listTimeW)
 		cell(func() string { return jobCost(j) }, listCostW)
 		cell(func() string { return startedLabel(j.Started, now.Get()) }, listStartedW)
 	})

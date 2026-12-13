@@ -216,7 +216,7 @@ func (v *settingsView) proxyForm(pending *mg.Signal[bool]) {
 			a.changeSettings(func(s *Settings) { s.ProxyMode, s.ProxyURL = string(egress.Custom), m.url })
 		}
 	})
-	field := s.Of(s.Width(260), s.Shrink(1), s.MinWidth(0))
+	field := proxyFieldStyle
 	proxyLine(locales.ProxyProtocol(), func() {
 		segmented(scheme, proxySchemeLabels...).Label(locales.ProxyProtocol())
 	})
@@ -260,3 +260,5 @@ func (v *settingsView) proxyForm(pending *mg.Signal[bool]) {
 			Role(mg.RoleStatus)
 	})
 }
+
+var proxyFieldStyle = s.Of(s.Width(260), s.Shrink(1), s.MinWidth(0))

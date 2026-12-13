@@ -28,7 +28,7 @@ func (v *jobView) totals() {
 	tile := func(label string, value func() string, ink func() s.Color) {
 		mg.Column().Style(card, s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(sp3, sp4), s.Gap(sp1)).Children(func() {
 			mg.Text(label).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true))
-			mg.Text(value).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.SingleLine(true), s.Dynamic(func() s.Attr { return s.TextColor(ink()) }))
+			mg.Text(value).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.SingleLine(true), s.TextColor(ink))
 		})
 	}
 	failed := func() int {
@@ -42,7 +42,7 @@ func (v *jobView) totals() {
 		mg.Show(func() bool { return counts.Get()[rowUnattended] > 0 }, func() {
 			tile(locales.JobsStateUnattended(), func() string { return strconv.Itoa(counts.Get()[rowUnattended]) }, ink(pal.amber))
 		})
-		tile(locales.JobsColTime(), func() string { return clock(jobElapsed(v.job.Get(), v.now.Get())) }, ink(pal.ink))
+		tile(locales.JobsColTime(), func() string { return clock(jobElapsed(v.job.Get(), v.now.Get)) }, ink(pal.ink))
 		tile(locales.JobsColCost(), func() string { return jobCost(v.job.Get()) }, ink(pal.ink))
 	})
 }
@@ -112,20 +112,23 @@ func (v *jobView) reasons() {
 		}
 	})
 	mg.Show(func() bool { return len(list.Get()) > 0 }, func() {
+		reasonSel := mg.NewSelector(v.reason)
 		mg.Row().Style(s.Gap(6), s.Wrap(true), s.NoShrink(true)).Role(mg.RoleTabList).Label(locales.ActivityOutcomeFailed()).Children(func() {
-			mg.For(list, func(x reasonCount) reasonCount { return x }, func(x reasonCount) {
-				on := func() bool { return v.reason.Get() == x.reason }
-				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(x.reason).
+			mg.ForStore(list, func(x reasonCount) string { return x.reason }, func(x *mg.Store[reasonCount]) {
+				why := x.Peek().reason
+				on := func() bool { return reasonSel.Is(why) }
+				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(why).
 					Style(reasonChip, s.When(on, s.Background(pal.redTint), s.BorderColor(pal.redLine), s.Hover(s.Background(pal.redTint)))).
 					OnClick(func() {
-						if on() {
+						if v.reason.Peek() == why {
 							v.reason.Set("")
 						} else {
-							v.reason.Set(x.reason)
+							v.reason.Set(why)
 						}
 					}).Children(func() {
-					mg.Text(x.reason).Style(caption, s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.When(on, s.TextColor(pal.red)))
-					mg.Text(strconv.Itoa(x.n)).Style(caption, s.FontFeatures("tnum"), s.TextColor(pal.ink3), s.NoShrink(true))
+					mg.Text(why).Style(caption, s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.When(on, s.TextColor(pal.red)))
+					mg.Text(x.Select(func(c *reasonCount) string { return strconv.Itoa(c.n) })).
+						Style(caption, s.FontFeatures("tnum"), s.TextColor(pal.ink3), s.NoShrink(true))
 				})
 			})
 		})

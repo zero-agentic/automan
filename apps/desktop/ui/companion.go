@@ -74,7 +74,7 @@ func newCompanionState(updates *update.Updater) *companionState {
 		maps.Copy(byHand, updates.State().CompanionByHand)
 	}
 	return &companionState{
-		state:      mg.NewSignalFunc(map[string]driver.CompanionState{}, nil),
+		state:      mg.NewSignalFunc(map[string]driver.CompanionState{}, maps.Equal),
 		installing: mg.NewSignalFunc(map[string]time.Time{}, nil),
 		err:        mg.NewSignalFunc(map[string]string{}, nil), failure: map[string]string{},
 		later: mg.NewSet[string](), confirm: mg.NewSignal(""), confirmOpen: mg.NewSignal(false),

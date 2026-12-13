@@ -203,6 +203,7 @@ func (v *activityView) list() {
 				})
 			})
 		}, func() {
+			sel := mg.NewSelector(v.sel)
 			mg.List(items, actKey, func(it actItem, r mg.ListRow) {
 				if it.task == nil {
 					pad := float32(sp4)
@@ -212,7 +213,7 @@ func (v *activityView) list() {
 					mg.Text(it.day).Style(eyebrow, s.Padding(pad, rowInset, 6, rowInset), s.Background(pal.bg), s.Width(s.Fill))
 					return
 				}
-				v.row(*it.task)
+				v.row(*it.task, sel)
 			}).Header(func(it actItem) bool { return it.task == nil }).
 				Label(locales.ActivityTasksLabel()).Style(s.Grow(1), s.Padding(sp3, sp3)).RowStyle(s.PaddingBottom(2))
 		})
@@ -221,9 +222,9 @@ func (v *activityView) list() {
 
 // row is a task in the list: its app, title, agent, phone and time, and
 // how it ended.
-func (v *activityView) row(t gateway.TaskView) {
+func (v *activityView) row(t gateway.TaskView, sel *mg.Selector[string]) {
 	a := v.a
-	on := func() bool { return v.sel.Get() == t.ID }
+	on := func() bool { return sel.Is(t.ID) }
 	app := appOf(t)
 	mg.ButtonBase().Label(t.Title).Style(actRow, s.When(on, s.Background(pal.bg3), s.Hover(s.Background(pal.bg3)))).OnClick(func() {
 		v.sel.Set(t.ID)
@@ -236,7 +237,7 @@ func (v *activityView) row(t gateway.TaskView) {
 				mg.Text(t.Title).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 				job := func() string { return a.jobs.byTask.Get()[t.ID] }
 				mg.Show(func() bool { return job() != "" }, func() {
-					mg.Dynamic(func() { chipShrinking(job(), icTasks, false, 8) })
+					chipShrinking(job, icTasks, false, 8)
 				})
 			})
 			mg.Text(strings.Join(nonBlank(t.Agent, t.DeviceName, t.Started.Format("15:04")), " · ")).Style(caption, s.SingleLine(true))
@@ -565,21 +566,22 @@ func (v *activityView) replayView(task *mg.Memo[gateway.TaskView]) {
 	n := len(t.Steps)
 	at := mg.NewSignal(0)
 	playing := mg.NewSignal(false)
-	mg.Watch(func() bool { return playing.Get() && at.Get() >= 0 }, func(on, _ bool) {
-		if !on {
+	mg.Watch(func() int {
+		if !playing.Get() {
+			return -1
+		}
+		return at.Get()
+	}, func(i, _ int) {
+		if i < 0 {
 			return
 		}
-		var next func()
-		next = func() {
+		mg.OnCleanup(v.c.After(replayStep, func() {
 			if at.Peek() >= n-1 {
 				playing.Set(false)
 				return
 			}
 			at.Set(at.Peek() + 1)
-			mg.Untrack(func() bool { return true })
-		}
-		stop := v.c.After(replayStep, next)
-		mg.OnCleanup(stop)
+		}))
 	})
 	mg.Column().Style(replayPanel).Role(mg.RoleDialog).Label(locales.ReplayPanelLabel()).Children(func() {
 		mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
@@ -590,12 +592,14 @@ func (v *activityView) replayView(task *mg.Memo[gateway.TaskView]) {
 			mg.Text(locales.ReplayNoSteps()).Style(s.FontSize(fsBody), s.TextColor(pal.ink2))
 			return
 		}
-		mg.DynamicOn(at.Get, func(i int) {
-			st := t.Steps[i]
-			text, sub, _ := stepDisplay(t, i)
-			mg.Row().Style(s.Gap(sp5), s.Align(s.Start), s.Wrap(true)).Children(func() {
-				a.shotView(t.DeviceID, st, 420, locales.ShotLabel(t.DeviceName), appColor(nonEmpty(appOf(t), t.Title)))
-				mg.Column().Style(s.Basis(200), s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+		mg.Row().Style(s.Gap(sp5), s.Align(s.Start), s.Wrap(true)).Children(func() {
+			mg.DynamicOn(at.Get, func(i int) {
+				a.shotView(t.DeviceID, t.Steps[i], 420, locales.ShotLabel(t.DeviceName), appColor(nonEmpty(appOf(t), t.Title)))
+			})
+			mg.Column().Style(s.Basis(200), s.Grow(1), s.MinWidth(0), s.Gap(6)).Children(func() {
+				mg.DynamicOn(at.Get, func(i int) {
+					st := t.Steps[i]
+					text, sub, _ := stepDisplay(t, i)
 					mg.Text(locales.ReplayStepOf(i+1, n)).Style(caption, s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
 					for _, q := range st.Quotes {
 						quoteText(q, fsBody, 0)
@@ -607,32 +611,38 @@ func (v *activityView) replayView(task *mg.Memo[gateway.TaskView]) {
 					if !st.At.IsZero() {
 						mg.Text(st.At.Format("15:04:05")).Style(secondary, s.TextColor(pal.ink3))
 					}
-					mg.Row().Style(s.Gap(sp2), s.MarginTop(sp3)).Children(func() {
-						button("", btnOpt{icon: icChevL, label: locales.ReplayPrevious()}).Style(s.Width(34), s.Padding(0)).Disabled(i == 0).
-							OnClick(func() {
-								playing.Set(false)
+				})
+				mg.Row().Style(s.Gap(sp2), s.MarginTop(sp3)).Children(func() {
+					button("", btnOpt{icon: icChevL, label: locales.ReplayPrevious()}).Style(s.Width(34), s.Padding(0)).
+						Disabled(func() bool { return at.Get() == 0 }).
+						OnClick(func() {
+							playing.Set(false)
+							if i := at.Peek(); i > 0 {
 								at.Set(i - 1)
-							})
-						play := func() string { return pickWord(playing.Get(), locales.ReplayPause(), locales.ReplayPlay()) }
-						mg.ButtonBase().Style(buttonStyles[btnPrimary][0][0]).Label(play).OnClick(func() {
-							if playing.Peek() {
-								playing.Set(false)
-								return
 							}
-							if at.Peek() >= n-1 {
-								at.Set(0)
-							}
-							playing.Set(true)
-						}).Children(func() {
-							mg.Icon(func() *mg.SVG { return pick(playing.Get(), icPause, icPlay) }).Style(s.FontSize(iconBody))
-							mg.Text(play).Style(s.NoWrap(true))
 						})
-						button("", btnOpt{icon: icChevR, label: locales.ReplayNext()}).Style(s.Width(34), s.Padding(0)).Disabled(i >= n-1).
-							OnClick(func() {
-								playing.Set(false)
-								at.Set(i + 1)
-							})
+					play := func() string { return pickWord(playing.Get(), locales.ReplayPause(), locales.ReplayPlay()) }
+					mg.ButtonBase().Style(buttonStyles[btnPrimary][0][0]).Label(play).OnClick(func() {
+						if playing.Peek() {
+							playing.Set(false)
+							return
+						}
+						if at.Peek() >= n-1 {
+							at.Set(0)
+						}
+						playing.Set(true)
+					}).Children(func() {
+						mg.Icon(func() *mg.SVG { return pick(playing.Get(), icPause, icPlay) }).Style(s.FontSize(iconBody))
+						mg.Text(play).Style(s.NoWrap(true))
 					})
+					button("", btnOpt{icon: icChevR, label: locales.ReplayNext()}).Style(s.Width(34), s.Padding(0)).
+						Disabled(func() bool { return at.Get() >= n-1 }).
+						OnClick(func() {
+							playing.Set(false)
+							if i := at.Peek(); i < n-1 {
+								at.Set(i + 1)
+							}
+						})
 				})
 			})
 		})

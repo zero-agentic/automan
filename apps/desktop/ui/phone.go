@@ -51,7 +51,7 @@ func newPhoneShared(a *app) *phoneShared {
 		mirrors: map[string]*mirror{}, wins: map[string]*phoneWin{}, winTop: map[string]bool{},
 		unlocks: mg.NewSignalFunc(map[string]bool{}, maps.Equal),
 		pins:    newPinState(), uw: newUWState(), bg: newBgState(), comp: newCompanionState(a.opt.Updates), rot: newRotateState(),
-		vitals:    mg.NewSignalFunc(map[string]gateway.PhoneVitals{}, nil),
+		vitals:    mg.NewSignalFunc(map[string]gateway.PhoneVitals{}, func(a, b map[string]gateway.PhoneVitals) bool { return reflect.DeepEqual(a, b) }),
 		remove:    newRemoveAsk(),
 		tasksSeen: mg.NewSignal(a.opt.Updates != nil && a.opt.Updates.State().PhoneTasksSeen),
 		wall:      newWallShared(),

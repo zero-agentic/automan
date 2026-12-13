@@ -183,7 +183,7 @@ func chip(text string, ic *mg.SVG, mono bool) mg.Element { return chipShrinking(
 
 // chipShrinking is a chip that gives way, its text cut short, before the
 // words beside it do: shrink is how fast, against theirs.
-func chipShrinking(text string, ic *mg.SVG, mono bool, shrink float32) mg.Element {
+func chipShrinking[V mg.StringValue](text V, ic *mg.SVG, mono bool, shrink float32) mg.Element {
 	return mg.Row().Style(chipStyle, s.Shrink(shrink)).Children(func() {
 		if ic != nil {
 			mg.Icon(ic).Style(s.FontSize(iconMicro))

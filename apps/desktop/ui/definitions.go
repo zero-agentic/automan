@@ -113,9 +113,11 @@ func (a *app) newDefsPane() *defsPane {
 
 // view is the list and the detail.
 func (p *defsPane) view() {
+	shownKey := mg.NewMemo(func() string { return p.shown.Get().key })
+	sel := mg.NewSelector(shownKey)
 	panes(func() {
 		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
-			mg.For(p.rows, defRowKey, p.row)
+			mg.For(p.rows, defRowKey, func(r defRow) { p.row(r, sel) })
 		})
 	}, func() {
 		mg.Dynamic(func() { p.detail(p.shown.Get()) })
@@ -140,7 +142,7 @@ func (p *defsPane) delete(name string) {
 	a.readDefs()
 }
 
-func (p *defsPane) row(r defRow) {
+func (p *defsPane) row(r defRow, sel *mg.Selector[string]) {
 	last := func() bool {
 		rows := p.rows.Get()
 		return len(rows) > 0 && rows[len(rows)-1].key == r.key
@@ -158,7 +160,7 @@ func (p *defsPane) row(r defRow) {
 		}
 	}
 	mg.DynamicOn(last, func(last bool) {
-		paneRow(func() bool { return p.shown.Get().key == r.key }, last, r.name, func() { p.sel.Set(r.key) }, words, trailing)
+		paneRow(func() bool { return sel.Is(r.key) }, last, r.name, func() { p.sel.Set(r.key) }, words, trailing)
 	})
 }
 

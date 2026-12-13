@@ -866,6 +866,7 @@ func (a *app) providerList(adding *mg.Signal[bool]) {
 			mg.Show(func() bool { r := rows.Get(); return len(r.on)+len(r.off) == 0 }, func() {
 				mg.Text(locales.ProvidersNoMatch()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.TextAlign(s.Center), s.Padding(sp5, sp3))
 			})
+			provSel := mg.NewSelector(a.prov.shown)
 			for _, sec := range []struct {
 				title string
 				list  func() []models.Provider
@@ -876,7 +877,7 @@ func (a *app) providerList(adding *mg.Signal[bool]) {
 				mg.Show(func() bool { return len(sec.list()) > 0 }, func() {
 					mg.Text(sec.title).Style(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(pal.ink3), s.Padding(sp3, sp2, sp1, sp2))
 				})
-				mg.For(sec.list, func(pr models.Provider) string { return pr.ID }, a.providerItem)
+				mg.For(sec.list, func(pr models.Provider) string { return pr.ID }, func(pr models.Provider) { a.providerItem(pr, provSel) })
 			}
 		})
 		mg.Row().Style(s.Justify(s.Center), s.Padding(10), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).Children(func() {
@@ -897,8 +898,8 @@ var (
 
 // providerItem is a provider's row of the list; it is made anew as the
 // provider changes.
-func (a *app) providerItem(pr models.Provider) {
-	on := func() bool { return a.prov.shown.Get() == pr.ID }
+func (a *app) providerItem(pr models.Provider, provSel *mg.Selector[string]) {
+	on := func() bool { return provSel.Is(pr.ID) }
 	used := func() bool { return pr.On && a.inUse(pr, "") }
 	line := func() string {
 		label, _ := a.provStatus(pr)
