@@ -2,32 +2,17 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"net"
 	"net/url"
 	"strconv"
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/egress"
 )
-
-// proxyState is Settings › Advanced › Network proxy's.
-type proxyState struct {
-	form proxyForm // the custom proxy being edited
-	// loaded is the ProxyURL form was filled from.
-	loaded string
-	gen    int // renews the fields when form is filled anew
-	// host is the host field as last drawn: more than a key's worth more
-	// is a paste, which split takes apart.
-	host string
-	// pending is Custom chosen before it has a proxy: the mode changes
-	// once the form holds one.
-	pending bool
-	err     string
-}
 
 // proxyModes are the choices of Network proxy, in their order.
 var proxyModes = []egress.Mode{egress.System, egress.Off, egress.Custom}
@@ -148,57 +133,41 @@ func proxyDesc(m egress.Mode) string {
 	return locales.ProxySystemDesc()
 }
 
-// fill puts the saved proxy in the form.
-func (r *proxyState) fill(saved string) {
-	r.form, r.loaded, r.err = proxyFormOf(saved), saved, ""
-	r.gen++
-}
-
-// settingsProxy is the Network proxy part of Settings › Advanced.
-func (a *app) settingsProxy(c *mg.Context) {
-	st := &a.settings
-	r := &a.proxy
-	if r.loaded != st.ProxyURL {
-		r.fill(st.ProxyURL)
+// proxy is the Network proxy part of Settings › Advanced.
+func (v *settingsView) proxy() {
+	a := v.a
+	// pending is Custom chosen before it has a proxy: the mode changes once
+	// the form holds one.
+	pending := mg.NewSignal(false)
+	mode := a.settings.Select(func(s *Settings) egress.Mode {
+		switch m := egress.Mode(s.ProxyMode); m {
+		case egress.Off, egress.Custom:
+			return m
+		}
+		return egress.System
+	})
+	shown := func() egress.Mode {
+		if pending.Get() {
+			return egress.Custom
+		}
+		return mode.Get()
 	}
-	mode := egress.Mode(st.ProxyMode)
-	if mode != egress.Off && mode != egress.Custom {
-		mode = egress.System
-	}
-	shown := mode
-	if r.pending {
-		shown = egress.Custom
-	}
-	labels := make([]string, len(proxyModes))
-	for i, m := range proxyModes {
-		labels[i] = proxyLabel(m)
-	}
-	cur := proxyLabel(shown)
-	mg.Column(c).Gap(10).Label(locales.ProxyTitle()).Children(func() {
-		settingsHeading(c, locales.ProxyTitle(), locales.ProxyIntro())
-		group(c).Children(func() {
-			settingRow(c, locales.ProxyMode(), proxyDesc(shown), shown != egress.Custom, func() {
-				if !mg.Select(c.Key("proxy-mode"), &cur, labels).Label(locales.ProxyMode()).Changed() {
-					return
+	mg.Column().Style(s.Gap(10)).Label(locales.ProxyTitle()).Children(func() {
+		settingsHeading(locales.ProxyTitle(), locales.ProxyIntro())
+		group().Children(func() {
+			mg.DynamicOn(shown, func(m egress.Mode) {
+				settingRow(locales.ProxyMode(), proxyDesc(m), m != egress.Custom, func() {
+					choiceSelect(locales.ProxyMode(), proxyModes, proxyLabel, shown, func(m egress.Mode) {
+						saved := a.settings.Peek()
+						pending.Set(m == egress.Custom && saved.ProxyURL == "")
+						if !pending.Peek() && string(m) != saved.ProxyMode {
+							a.changeSettings(func(s *Settings) { s.ProxyMode = string(m) })
+						}
+					})
+				})
+				if m == egress.Custom {
+					groupRow(mg.Column().Style(s.Gap(sp3)), true).Children(func() { v.proxyForm(pending) })
 				}
-				for i, l := range labels {
-					if l != cur {
-						continue
-					}
-					m := proxyModes[i]
-					r.fill(st.ProxyURL)
-					r.pending = m == egress.Custom && st.ProxyURL == ""
-					if !r.pending && string(m) != st.ProxyMode {
-						st.ProxyMode = string(m)
-						a.changed()
-					}
-				}
-			})
-			if shown != egress.Custom {
-				return
-			}
-			groupRow(c, mg.Column(c).Gap(sp3), true).Children(func() {
-				a.proxyForm(c)
 			})
 		})
 	})
@@ -208,71 +177,86 @@ func (a *app) settingsProxy(c *mg.Context) {
 const proxyLabelWidth = 96
 
 // proxyLine is a labelled line of the custom proxy's form.
-func proxyLine(c *mg.Context, label string, fn func()) {
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-		mg.Text(c, label).FontSize(fsSmall).TextColor(pal(c).ink2).Width(proxyLabelWidth).Shrink(0)
+func proxyLine(label string, fn func()) {
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+		mg.Text(label).Style(secondary, s.Width(proxyLabelWidth), s.NoShrink(true))
 		fn()
 	})
 }
 
 // proxyForm is the custom proxy's protocol, host, port, user name and
-// password, saved as they change once they make a proxy.
-func (a *app) proxyForm(c *mg.Context) {
-	p := pal(c)
-	r := &a.proxy
-	f := &r.form
-	key := func(name string) *mg.Context { return c.Key(fmt.Sprintf("proxy-%s-%d", name, r.gen)) }
-	field := func(in mg.Element) mg.Element { return in.Width(260).Shrink(1).MinWidth(0) }
-	proxyLine(c, locales.ProxyProtocol(), func() {
-		segmented(key("scheme"), &f.scheme, proxySchemeLabels...).Label(locales.ProxyProtocol())
-	})
-	proxyLine(c, locales.ProxyHost(), func() {
-		host := field(mg.TextInput(key("host"), &f.host).Label(locales.ProxyHost()).Placeholder("127.0.0.1"))
-		if r.pending {
-			host.AutoFocus()
+// password, from the saved proxy, saved as they change once they make a
+// proxy. A form without a host keeps the saved proxy and says nothing:
+// its host is being typed.
+func (v *settingsView) proxyForm(pending *mg.Signal[bool]) {
+	a := v.a
+	f := proxyFormOf(a.settings.Peek().ProxyURL)
+	scheme := mg.NewSignal(f.scheme)
+	host, port, user, pass := mg.NewSignal(f.host), mg.NewSignal(f.port), mg.NewSignal(f.user), mg.NewSignal(f.pass)
+	form := func() proxyForm { return proxyForm{scheme.Get(), host.Get(), port.Get(), user.Get(), pass.Get()} }
+	type made struct{ url, err string }
+	proxy := mg.NewMemo(func() made {
+		f := form()
+		if strings.TrimSpace(f.host) == "" {
+			return made{}
 		}
-		if host.Changed() && len(f.host) > len(r.host)+1 {
-			g := *f
-			if g.split(); g != *f {
-				*f = g
-				r.gen++
+		u, err := f.url()
+		switch {
+		case errors.Is(err, errProxyPort):
+			return made{err: locales.ProxyErrPort()}
+		case err != nil:
+			return made{err: locales.ProxyErrHost()}
+		}
+		return made{url: u}
+	})
+	mg.Watch(proxy.Get, func(m, _ made) {
+		saved := a.settings.Peek()
+		if m.url != "" && (m.url != saved.ProxyURL || saved.ProxyMode != string(egress.Custom)) {
+			pending.Set(false)
+			a.changeSettings(func(s *Settings) { s.ProxyMode, s.ProxyURL = string(egress.Custom), m.url })
+		}
+	})
+	field := s.Of(s.Width(260), s.Shrink(1), s.MinWidth(0))
+	proxyLine(locales.ProxyProtocol(), func() {
+		segmented(scheme, proxySchemeLabels...).Label(locales.ProxyProtocol())
+	})
+	proxyLine(locales.ProxyHost(), func() {
+		// More than a key's worth more is a paste, which split takes apart.
+		typed := host.Peek()
+		in := mg.TextInput(host).Placeholder("127.0.0.1")
+		in.OnChange(func() {
+			was := typed
+			typed = host.Peek()
+			if len(typed) <= len(was)+1 {
+				return
 			}
+			f := proxyForm{scheme.Peek(), host.Peek(), port.Peek(), user.Peek(), pass.Peek()}
+			g := f
+			if g.split(); g != f {
+				scheme.Set(g.scheme)
+				host.Set(g.host)
+				port.Set(g.port)
+				user.Set(g.user)
+				pass.Set(g.pass)
+				typed = g.host
+			}
+		})
+		if pending.Peek() {
+			in.AutoFocus()
 		}
-		r.host = f.host
-		mg.Text(c, locales.ProxyPort()).FontSize(fsSmall).TextColor(p.ink2).Shrink(0)
-		mg.TextInput(key("port"), &f.port).Label(locales.ProxyPort()).Placeholder(proxyDefaultPorts[f.scheme]).Width(80).Shrink(0)
+		in.Label(locales.ProxyHost()).Style(field)
+		mg.Text(locales.ProxyPort()).Style(secondary, s.NoShrink(true))
+		mg.TextInput(port).Placeholder(func() string { return proxyDefaultPorts[scheme.Get()] }).
+			Label(locales.ProxyPort()).Style(s.Width(80), s.NoShrink(true))
 	})
-	proxyLine(c, locales.ProxyUser(), func() {
-		field(mg.TextInput(key("user"), &f.user).Label(locales.ProxyUser()).Placeholder(locales.ProxyOptional()))
+	proxyLine(locales.ProxyUser(), func() {
+		mg.TextInput(user).Placeholder(locales.ProxyOptional()).Label(locales.ProxyUser()).Style(field)
 	})
-	proxyLine(c, locales.ProxyPassword(), func() {
-		field(mg.TextInput(key("pass"), &f.pass).Label(locales.ProxyPassword()).Placeholder(locales.ProxyOptional()).Password())
+	proxyLine(locales.ProxyPassword(), func() {
+		mg.TextInput(pass).Placeholder(locales.ProxyOptional()).Password(true).Label(locales.ProxyPassword()).Style(field)
 	})
-	a.saveProxy()
-	if r.err != "" {
-		mg.Text(c, r.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, 0, 0, proxyLabelWidth+sp3)
-	}
-}
-
-// saveProxy makes the form the custom proxy, and Custom the mode, when it
-// holds a proxy other than the saved one. A form without a host keeps the
-// saved proxy and says nothing: its host is being typed.
-func (a *app) saveProxy() {
-	st := &a.settings
-	r := &a.proxy
-	r.err = ""
-	if strings.TrimSpace(r.form.host) == "" {
-		return
-	}
-	u, err := r.form.url()
-	switch {
-	case errors.Is(err, errProxyPort):
-		r.err = locales.ProxyErrPort()
-	case err != nil:
-		r.err = locales.ProxyErrHost()
-	case u != st.ProxyURL || st.ProxyMode != string(egress.Custom):
-		st.ProxyMode, st.ProxyURL = string(egress.Custom), u
-		r.loaded, r.pending = u, false
-		a.changed()
-	}
+	mg.Show(func() bool { return proxy.Get().err != "" }, func() {
+		mg.Text(func() string { return proxy.Get().err }).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.MarginLeft(proxyLabelWidth+sp3)).
+			Role(mg.RoleStatus)
+	})
 }

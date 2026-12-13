@@ -5,6 +5,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -24,15 +25,12 @@ type virtualLauncher interface {
 	StopVirtual(ctx context.Context, platform driver.Platform, id string) error
 }
 
-// virtState is the Virtual phone step's.
-type virtState struct {
+// virtList is the virtual phones as last listed.
+type virtList struct {
 	list   []driver.VirtualPhones
 	err    string    // why the last listing failed
 	at     time.Time // when the listing shown began
-	busy   bool
 	loaded bool
-	acts   map[string]*virtAct      // by virtKey
-	all    map[driver.Platform]bool // Show all
 }
 
 // virtAct is a Start or Shut down the person clicked.
@@ -50,6 +48,9 @@ const virtualRows = 6
 // while it runs but Automan does not use it yet, as an emulator booting.
 const virtualBoot = 3 * time.Minute
 
+// virtualEvery is how often the virtual phones are listed while they show.
+const virtualEvery = 2 * time.Second
+
 func virtKey(pf driver.Platform, id string) string { return string(pf) + "/" + id }
 
 // launcher returns the gateway's virtual phones, nil when it has none.
@@ -58,109 +59,143 @@ func (a *app) launcher() virtualLauncher {
 	return l
 }
 
-// pollVirtual lists the virtual phones off the UI thread, every 2 s while
-// the step shows.
-func (a *app) pollVirtual(c *mg.Context, l virtualLauncher) {
-	st := &a.virt
-	if !st.busy && time.Since(st.at) >= 2*time.Second {
-		st.busy = true
-		asked := time.Now()
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
-			list, err := l.VirtualPhones(ctx)
-			cancel()
-			a.post(func() {
-				st.busy, st.at, st.loaded = false, asked, true
-				if err != nil {
-					st.err = err.Error()
-					return
-				}
-				st.list, st.err = list, ""
-			})
-		}()
+// pollVirtual lists the virtual phones off the main thread every
+// virtualEvery while the component making it shows, and at once after a
+// Start or Shut down.
+func (a *app) pollVirtual(l virtualLauncher) {
+	type answer struct {
+		list  []driver.VirtualPhones
+		err   error
+		asked time.Time
 	}
-	c.After(2 * time.Second)
+	again := poll(a, virtualEvery, func(ctx context.Context) answer {
+		asked := time.Now()
+		ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+		defer cancel()
+		list, err := l.VirtualPhones(ctx)
+		return answer{list, err, asked}
+	}, func(r answer) {
+		v := a.link.virt.Peek()
+		v.at, v.loaded = r.asked, true
+		if r.err != nil {
+			v.err = r.err.Error()
+		} else {
+			v.list, v.err = r.list, ""
+		}
+		a.link.virt.Set(v)
+	})
+	onChange(a.link.virtKick.Get, again)
 }
 
-func (a *app) addVirtual(c *mg.Context) {
-	p := pal(c)
-	st := &a.virt
+func (v *addView) virtual() {
+	a := v.a
 	detail := locales.AddVirtualDetailPC()
 	if guideOS == "darwin" {
 		detail = locales.AddVirtualDetailMac()
 	}
-	heading(c, locales.AddVirtualTitle(), detail)
+	heading(locales.AddVirtualTitle(), detail)
 	l := a.launcher()
 	if l == nil {
 		return
 	}
-	a.pollVirtual(c, l)
-	switch {
-	case !st.loaded:
-		statusBox(c, func() {
-			spinner(c)
-			mg.Text(c, locales.AddVirtualLooking())
-		})
-		return
-	case len(st.list) == 0 && st.err != "":
-		statusBox(c, func() {
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot).Shrink(0)
-			mg.Text(c, locales.AddVirtualListFailed(st.err)).Grow(1).MinWidth(0)
-		})
-		return
-	}
-	list := slices.Clone(st.list)
-	slices.SortStableFunc(list, func(x, y driver.VirtualPhones) int {
-		if (x.Platform == driver.IOS) != (y.Platform == driver.IOS) {
-			if x.Platform == driver.IOS {
-				return -1
-			}
+	a.pollVirtual(l)
+	mg.DynamicOn(func() int {
+		switch st := a.link.virt.Get(); {
+		case !st.loaded:
+			return 0
+		case len(st.list) == 0 && st.err != "":
 			return 1
 		}
-		return 0
+		return 2
+	}, func(k int) {
+		switch k {
+		case 0:
+			statusBox(func() {
+				spinner()
+				mg.Text(locales.AddVirtualLooking())
+			})
+		case 1:
+			statusBox(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot), s.NoShrink(true))
+				statusText(func() string { return locales.AddVirtualListFailed(a.link.virt.Get().err) })
+			})
+		default:
+			// iOS first.
+			platforms := mg.NewMemoFunc(func() []driver.Platform {
+				var out []driver.Platform
+				for _, vp := range a.link.virt.Get().list {
+					out = append(out, vp.Platform)
+				}
+				slices.SortStableFunc(out, func(x, y driver.Platform) int {
+					switch {
+					case x == y || x != driver.IOS && y != driver.IOS:
+						return 0
+					case x == driver.IOS:
+						return -1
+					}
+					return 1
+				})
+				return out
+			}, slices.Equal)
+			mg.For(platforms, func(pf driver.Platform) driver.Platform { return pf }, a.virtualSection)
+		}
 	})
-	for _, vp := range list {
-		a.virtualSection(c.Key("virt-"+string(vp.Platform)), vp)
-	}
 }
 
 // virtualSection is one platform's virtual phones, or what the computer
 // lacks for them.
-func (a *app) virtualSection(c *mg.Context, vp driver.VirtualPhones) {
-	p := pal(c)
-	st := &a.virt
+func (a *app) virtualSection(pf driver.Platform) {
+	section := mg.NewMemoFunc(func() driver.VirtualPhones {
+		for _, vp := range a.link.virt.Get().list {
+			if vp.Platform == pf {
+				return vp
+			}
+		}
+		return driver.VirtualPhones{Platform: pf}
+	}, func(x, y driver.VirtualPhones) bool {
+		return x.Missing == y.Missing && x.Detail == y.Detail && x.Where == y.Where && slices.Equal(x.Phones, y.Phones)
+	})
+	all := mg.NewSignal(false)
+	phones := mg.NewMemoFunc(func() []driver.VirtualPhone {
+		ps := section.Get().Phones
+		if len(ps) > virtualRows && !all.Get() {
+			ps = ps[:virtualRows]
+		}
+		return ps
+	}, slices.Equal)
 	title := locales.AddVirtualAndroid()
-	if vp.Platform == driver.IOS {
+	if pf == driver.IOS {
 		title = locales.AddVirtualIOS()
 	}
-	mg.Column(c).Gap(8).Label(title).Children(func() {
-		sectionLabel(c, title).Margin(0)
-		if msg := virtualMissing(vp); msg != "" {
-			mg.Row(c).Gap(10).Padding(sp3, 14).Radius(rControl).Background(p.bg2).AlignItems(mg.Start).Role(mg.RoleStatus).Children(func() {
-				mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amberDot).Shrink(0).Margin(1, 0, 0, 0)
-				mg.Text(c, msg).FontSize(fsBody).Grow(1).MinWidth(0)
+	mg.Column().Style(s.Gap(8)).Label(title).Children(func() {
+		mg.Text(title).Style(eyebrow)
+		mg.Show(func() bool { return virtualMissing(section.Get()) != "" }, func() {
+			mg.Row().Style(statusStyle, s.Align(s.Start)).Role(mg.RoleStatus).Children(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot), s.NoShrink(true), s.MarginTop(1))
+				statusText(func() string { return virtualMissing(section.Get()) }).Style(s.FontSize(fsBody))
 			})
-			return
-		}
-		phones := vp.Phones
-		more := len(phones) > virtualRows && !st.all[vp.Platform]
-		if more {
-			phones = phones[:virtualRows]
-		}
-		mg.Column(c).Radius(rCard).Background(p.group).Border(1, p.line).Clip().Children(func() {
-			for i, v := range phones {
-				a.virtualRow(c.Key(v.ID), vp.Platform, v, i == 0)
+		}, func() {
+			first := mg.NewMemo(func() string {
+				if ps := phones.Get(); len(ps) > 0 {
+					return ps[0].ID
+				}
+				return ""
+			})
+			group().Children(func() {
+				// A phone's row is made anew as the listing changes it.
+				mg.For(phones, func(v driver.VirtualPhone) driver.VirtualPhone { return v }, func(v driver.VirtualPhone) {
+					a.virtualRow(pf, v, first)
+				})
+			})
+			mg.Show(func() bool { return len(section.Get().Phones) > virtualRows && !all.Get() }, func() {
+				mg.Row().Children(func() {
+					linkButton(locales.AddVirtualShowAll(len(section.Peek().Phones))).OnClick(func() { all.Set(true) })
+				})
+			})
+			if pf == driver.IOS {
+				mg.Text(locales.AddVirtualHelperNote()).Style(secondary)
 			}
 		})
-		if more && linkButton(c, locales.AddVirtualShowAll(len(vp.Phones))).Clicked() {
-			if st.all == nil {
-				st.all = map[driver.Platform]bool{}
-			}
-			st.all[vp.Platform] = true
-		}
-		if vp.Platform == driver.IOS {
-			mg.Text(c, locales.AddVirtualHelperNote()).FontSize(fsSmall).TextColor(p.ink2)
-		}
 	})
 }
 
@@ -190,83 +225,114 @@ func virtualMissing(vp driver.VirtualPhones) string {
 	}
 }
 
+// virtState is where a virtual phone's row stands: what the person did to
+// it, and what Automan makes of it.
+type virtState struct {
+	act                           virtAct
+	acted                         bool
+	inAutoman, starting, stopping bool
+}
+
+// virtStateOf follows where a virtual phone stands. An act waits until a
+// listing that began after the gateway answered shows what it did.
+func (a *app) virtStateOf(pf driver.Platform, v driver.VirtualPhone) *mg.Memo[virtState] {
+	return mg.NewMemo(func() virtState {
+		act, acted := a.link.virtActs.Get()[virtKey(pf, v.ID)]
+		at := a.link.virt.Get().at
+		st := virtState{act: act, acted: acted}
+		if v.DeviceID != "" {
+			for _, d := range a.devices.Get() {
+				if d.Info.ID == v.DeviceID && d.Info.State != driver.StateOffline {
+					st.inAutoman = true
+				}
+			}
+		}
+		waiting := acted && act.err == "" && (act.done.IsZero() || !at.After(act.done))
+		started := acted && act.op == "start" && act.err == ""
+		st.starting = v.Starting || started && waiting ||
+			started && v.Running && !st.inAutoman && time.Since(act.done) < virtualBoot
+		st.stopping = acted && act.op == "stop" && waiting
+		return st
+	})
+}
+
 // virtualRow is one virtual phone: its name, what it is, and Start, Use,
 // Open or Shut down.
-func (a *app) virtualRow(c *mg.Context, pf driver.Platform, v driver.VirtualPhone, first bool) {
-	p := pal(c)
-	st := &a.virt
-	act := st.acts[virtKey(pf, v.ID)]
-	inAutoman := false
-	if v.DeviceID != "" {
-		if d := a.device(v.DeviceID); d != nil && d.Info.State != driver.StateOffline {
-			inAutoman = true
+func (a *app) virtualRow(pf driver.Platform, v driver.VirtualPhone, first *mg.Memo[string]) {
+	st := a.virtStateOf(pf, v)
+	row := mg.Row().Style(s.Gap(sp3), s.Padding(10, sp4), s.MinHeight(52), s.Align(s.Center)).Role(mg.RoleListItem).Label(v.Name)
+	// The line between rows is inset from both sides, as a group's.
+	row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
+		if first.Peek() != v.ID {
+			pt.Fill(mg.Rect{X: r.X + sp4, Y: r.Y, W: r.W - 2*sp4, H: 1}, pal.line, 0)
 		}
-	}
-	// An act waits until a listing that began after the gateway answered
-	// shows what it did.
-	waiting := act != nil && act.err == "" && (act.done.IsZero() || !st.at.After(act.done))
-	started := act != nil && act.op == "start" && act.err == ""
-	starting := v.Starting || started && waiting ||
-		started && v.Running && !inAutoman && time.Since(act.done) < virtualBoot
-	stopping := act != nil && act.op == "stop" && waiting
-
-	row := mg.Row(c).Gap(sp3).Padding(10, sp4).MinHeight(52).AlignItems(mg.Center).Role(mg.RoleListItem).Label(v.Name)
-	if !first {
-		// The line between rows is inset from both sides, as a group's.
-		row.DrawOver(func(pt *mg.Painter, r mg.Rect) {
-			pt.Fill(mg.Rect{X: r.X + sp4, Y: r.Y, W: r.W - 2*sp4, H: 1}, p.line, 0)
-		})
-	}
+	})
+	mg.Effect(func() {
+		first.Get()
+		row.Repaint()
+	})
 	row.Children(func() {
 		ic := icAndroid
 		if pf == driver.IOS {
 			ic = icIphone
 		}
-		mg.Icon(c, ic).FontSize(iconLarge).TextColor(p.ink2).Shrink(0)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, v.Name).FontWeight(fwSemibold)
-			mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconLarge), s.TextColor(pal.ink2), s.NoShrink(true))
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(v.Name).Style(s.FontWeight(fwSemibold))
+			mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 				if v.Running {
-					dot(c, p.green, false)
+					dot(pal.green, still)
 				}
-				mg.Text(c, virtualLine(pf, v)).FontSize(fsSmall).TextColor(p.ink2)
+				mg.Text(virtualLine(pf, v)).Style(secondary)
 			})
-			switch {
-			case v.Unavailable != "" && !v.Running:
-				mg.Text(c, locales.AddVirtualCantStart(v.Unavailable)).FontSize(fsSmall).TextColor(p.amber)
-			case act != nil && act.err != "":
-				mg.Text(c, act.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			case v.Failed != "" && !starting:
-				mg.Text(c, locales.AddVirtualStartFailed(v.Name, v.Failed)).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			}
+			mg.Dynamic(func() {
+				x := st.Get()
+				switch {
+				case v.Unavailable != "" && !v.Running:
+					mg.Text(locales.AddVirtualCantStart(v.Unavailable)).Style(s.FontSize(fsSmall), s.TextColor(pal.amber))
+				case x.act.err != "":
+					mg.Text(x.act.err).Style(s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				case v.Failed != "" && !x.starting:
+					mg.Text(locales.AddVirtualStartFailed(v.Name, v.Failed)).Style(s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				}
+			})
 		})
-		mg.Row(c).Gap(10).AlignItems(mg.Center).Shrink(0).Children(func() {
-			switch {
-			case stopping:
-				spinner(c)
-			case starting:
-				spinner(c)
-				mg.Text(c, locales.AddVirtualStarting()).FontSize(fsSmall).TextColor(p.ink2)
-			case inAutoman:
-				if quietButton(c, locales.AddVirtualShutDown()).Clicked() {
-					a.virtualAct(pf, v, "stop")
+		mg.Row().Style(s.Gap(10), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			mg.DynamicOn(func() int {
+				x := st.Get()
+				switch {
+				case x.stopping:
+					return 1
+				case x.starting:
+					return 2
+				case x.inAutoman:
+					return 3
+				case v.Running:
+					return 4
+				case v.Unavailable == "":
+					return 5
 				}
-				if button(c, locales.AddVirtualOpen(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-					a.selectPhone(v.DeviceID)
-					a.add.step = ""
+				return 0
+			}, func(k int) {
+				stop := func() {
+					quietButton(locales.AddVirtualShutDown()).OnClick(func() { a.virtualAct(pf, v, "stop") })
 				}
-			case v.Running:
-				if quietButton(c, locales.AddVirtualShutDown()).Clicked() {
-					a.virtualAct(pf, v, "stop")
+				switch k {
+				case 1:
+					spinner()
+				case 2:
+					spinner()
+					mg.Text(locales.AddVirtualStarting()).Style(secondary)
+				case 3:
+					stop()
+					button(locales.AddVirtualOpen(), btnOpt{kind: btnPrimary, small: true}).OnClick(func() { a.selectPhone(v.DeviceID) })
+				case 4:
+					stop()
+					button(locales.AddVirtualUse(), btnOpt{kind: btnPrimary, small: true}).OnClick(func() { a.virtualAct(pf, v, "start") })
+				case 5:
+					button(locales.AddVirtualStart(), btnOpt{small: true}).OnClick(func() { a.virtualAct(pf, v, "start") })
 				}
-				if button(c, locales.AddVirtualUse(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-					a.virtualAct(pf, v, "start")
-				}
-			case v.Unavailable == "":
-				if button(c, locales.AddVirtualStart(), btnOpt{small: true}).Clicked() {
-					a.virtualAct(pf, v, "start")
-				}
-			}
+			})
 		})
 	})
 }
@@ -294,19 +360,25 @@ func virtualLine(pf driver.Platform, v driver.VirtualPhone) string {
 	return s
 }
 
-// virtualAct starts (or uses) or shuts down a virtual phone off the UI
+// setVirtAct keeps what the person did to a virtual phone.
+func (a *app) setVirtAct(key string, act virtAct) {
+	acts := make(map[string]virtAct, len(a.link.virtActs.Peek())+1)
+	for k, v := range a.link.virtActs.Peek() {
+		acts[k] = v
+	}
+	acts[key] = act
+	a.link.virtActs.Set(acts)
+}
+
+// virtualAct starts (or uses) or shuts down a virtual phone off the main
 // thread, with what failed under its row.
 func (a *app) virtualAct(pf driver.Platform, v driver.VirtualPhone, op string) {
 	l := a.launcher()
 	if l == nil {
 		return
 	}
-	st := &a.virt
-	if st.acts == nil {
-		st.acts = map[string]*virtAct{}
-	}
-	act := &virtAct{op: op}
-	st.acts[virtKey(pf, v.ID)] = act
+	key := virtKey(pf, v.ID)
+	a.setVirtAct(key, virtAct{op: op})
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		var err error
@@ -317,8 +389,7 @@ func (a *app) virtualAct(pf driver.Platform, v driver.VirtualPhone, op string) {
 		}
 		cancel()
 		a.post(func() {
-			act.done = time.Now()
-			st.at = time.Time{} // list them again now
+			act := virtAct{op: op, done: time.Now()}
 			switch {
 			case err == nil:
 			case op == "stop":
@@ -326,6 +397,8 @@ func (a *app) virtualAct(pf driver.Platform, v driver.VirtualPhone, op string) {
 			default:
 				act.err = locales.AddVirtualStartFailed(v.Name, err.Error())
 			}
+			a.setVirtAct(key, act)
+			bump(a.link.virtKick) // list them again now
 		})
 	}()
 }
@@ -336,58 +409,69 @@ func (a *app) canStartVirtual(d gateway.DeviceView) bool {
 	return d.Info.Virtual && a.launcher() != nil && (d.Info.VirtualID != "" || d.Info.Platform == driver.IOS)
 }
 
+// virtualID is the id a virtual phone's page starts it by: its VirtualID,
+// or a Simulator's UDID.
+func virtualID(d gateway.DeviceView) string { return nonEmpty(d.Info.VirtualID, d.Info.ID) }
+
 // startVirtualPhone starts the virtual phone a phone's page shows, or has
 // a booted Simulator's helper built again.
 func (a *app) startVirtualPhone(d gateway.DeviceView) {
-	id := d.Info.VirtualID
-	if id == "" {
-		id = d.Info.ID // a Simulator's UDID
-	}
-	a.virtualAct(d.Info.Platform, driver.VirtualPhone{ID: id, Name: d.Info.Name}, "start")
+	a.virtualAct(d.Info.Platform, driver.VirtualPhone{ID: virtualID(d), Name: d.Info.Name}, "start")
 }
 
 // startVirtualButton is Start on the page of a virtual phone that is not
 // running, then Starting… until it runs, virtualBoot passes or a listing
 // says it quit while it started.
-func (a *app) startVirtualButton(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	id := d.Info.VirtualID
-	if id == "" {
-		id = d.Info.ID
+func (a *app) startVirtualButton(d gateway.DeviceView) {
+	c := mg.Current()
+	key := virtKey(d.Info.Platform, virtualID(d))
+	type state struct {
+		starting bool
+		err      string
 	}
-	act := a.virt.acts[virtKey(d.Info.Platform, id)]
-	starting := act != nil && act.op == "start" && act.err == "" && (act.done.IsZero() || time.Since(act.done) < virtualBoot)
-	failed := ""
-	if v, ok := a.listedVirtual(d.Info.Platform, id); ok && act != nil && !act.done.IsZero() && a.virt.at.After(act.done) && !v.Starting && !v.Running {
-		starting, failed = false, v.Failed
-	}
-	mg.Column(c).AlignItems(mg.Center).Gap(8).Children(func() {
-		if starting {
-			mg.Row(c).Gap(8).AlignItems(mg.Center).Role(mg.RoleStatus).Children(func() {
-				spinner(c)
-				mg.Text(c, locales.AddVirtualStarting()).FontSize(fsSmall).TextColor(p.ink2)
-			})
-			if l := a.launcher(); l != nil {
-				a.pollVirtual(c, l)
-			}
-			c.After(time.Second)
-			return
-		}
-		if button(c, locales.AddVirtualStart(), btnOpt{kind: btnPrimary}).Clicked() {
-			a.startVirtualPhone(d)
+	// now moves on as a start's time to boot runs out.
+	now := mg.NewSignal(time.Now())
+	st := mg.NewMemo(func() state {
+		act, acted := a.link.virtActs.Get()[key]
+		list := a.link.virt.Get()
+		starting := acted && act.op == "start" && act.err == "" && (act.done.IsZero() || now.Get().Sub(act.done) < virtualBoot)
+		failed := ""
+		if v, ok := listedVirtual(list.list, d.Info.Platform, virtualID(d)); ok && acted && !act.done.IsZero() && list.at.After(act.done) && !v.Starting && !v.Running {
+			starting, failed = false, v.Failed
 		}
 		switch {
-		case act != nil && act.err != "":
-			mg.Text(c, act.err).FontSize(fsSmall).TextColor(p.red).TextAlign(mg.Center).Role(mg.RoleStatus)
+		case acted && act.err != "":
+			return state{starting: starting, err: act.err}
 		case failed != "":
-			mg.Text(c, locales.AddVirtualStartFailed(d.Info.Name, failed)).FontSize(fsSmall).TextColor(p.red).TextAlign(mg.Center).Role(mg.RoleStatus)
+			return state{starting: starting, err: locales.AddVirtualStartFailed(d.Info.Name, failed)}
 		}
+		return state{starting: starting}
+	})
+	mg.Column().Style(s.Align(s.Center), s.Gap(8)).Children(func() {
+		mg.DynamicOn(func() bool { return st.Get().starting }, func(starting bool) {
+			if !starting {
+				button(locales.AddVirtualStart(), btnOpt{kind: btnPrimary}).OnClick(func() { a.startVirtualPhone(d) })
+				mg.Show(func() bool { return st.Get().err != "" }, func() {
+					mg.Text(func() string { return st.Get().err }).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.TextAlign(s.Center)).
+						Role(mg.RoleStatus)
+				})
+				return
+			}
+			mg.Row().Style(s.Gap(8), s.Align(s.Center)).Role(mg.RoleStatus).Children(func() {
+				spinner()
+				mg.Text(locales.AddVirtualStarting()).Style(secondary)
+			})
+			if l := a.launcher(); l != nil {
+				a.pollVirtual(l)
+			}
+			mg.OnCleanup(c.After(virtualBoot, func() { now.Set(time.Now()) }))
+		})
 	})
 }
 
-// listedVirtual is the virtual phone as the last listing has it.
-func (a *app) listedVirtual(pf driver.Platform, id string) (driver.VirtualPhone, bool) {
-	for _, vp := range a.virt.list {
+// listedVirtual is the virtual phone as a listing has it.
+func listedVirtual(list []driver.VirtualPhones, pf driver.Platform, id string) (driver.VirtualPhone, bool) {
+	for _, vp := range list {
 		if vp.Platform != pf {
 			continue
 		}

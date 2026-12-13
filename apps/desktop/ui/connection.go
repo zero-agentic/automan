@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -16,68 +17,9 @@ import (
 // or through the WebDriverAgent helper. The gateway saves the choice per
 // phone and reconnects it at once.
 
-// connState is the connection choices' part of the client.
-type connState struct {
-	got     map[string]driver.Connections // by phone, as last read
-	at      map[string]time.Time          // when it was read
-	loading map[string]bool
-	busy    map[string]bool   // a SetConnection is under way
-	chosen  map[string]string // what the radio shows while busy
-}
-
 // connRefresh is how often Settings › Phones reads a phone's connections
 // again while it shows: the helper may have been installed meanwhile.
 const connRefresh = 15 * time.Second
-
-// loadConnections reads a phone's connections off the main thread.
-func (a *app) loadConnections(id string) {
-	cc, ok := a.api.(connectionChooser)
-	s := &a.conn
-	if !ok || s.loading[id] {
-		return
-	}
-	if s.got == nil {
-		s.got, s.at, s.loading = map[string]driver.Connections{}, map[string]time.Time{}, map[string]bool{}
-		s.busy, s.chosen = map[string]bool{}, map[string]string{}
-	}
-	s.loading[id] = true
-	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
-		defer cancel()
-		got, err := cc.Connections(ctx, id)
-		a.post(func() {
-			s.loading[id], s.at[id] = false, time.Now()
-			if err == nil {
-				s.got[id] = got
-			} else {
-				delete(s.got, id)
-			}
-		})
-	}()
-}
-
-// setConnection chooses how a phone is connected; the gateway reconnects it.
-func (a *app) setConnection(d gateway.DeviceView, way string) {
-	cc, ok := a.api.(connectionChooser)
-	id, name := d.Info.ID, d.Info.Name
-	s := &a.conn
-	if !ok || s.busy[id] {
-		return
-	}
-	s.busy[id], s.chosen[id] = true, way
-	go func() {
-		err := cc.SetConnection(id, way)
-		a.post(func() {
-			s.busy[id] = false
-			s.at[id] = time.Time{} // read it again
-			if err != nil {
-				a.toasts = append(a.toasts, locales.ConnectionChangeFailed(name, err.Error()))
-			} else {
-				a.toasts = append(a.toasts, locales.ConnectionReconnecting(name))
-			}
-		})
-	}()
-}
 
 // connectionTitle names a way.
 func connectionTitle(way string) string {
@@ -131,63 +73,95 @@ func connectionReason(w driver.Connection, d gateway.DeviceView) string {
 	return w.Detail
 }
 
-// connectionRows is the phone's connection choice.
-func (a *app) connectionRows(c *mg.Context, d gateway.DeviceView) {
-	if _, ok := a.api.(connectionChooser); !ok || d.Info.Platform != driver.IOS {
+// connectionRows is an iPhone's connection choice, read off the main
+// thread every connRefresh while it shows, and again after a change.
+func (a *app) connectionRows(id string) {
+	cc, ok := a.api.(connectionChooser)
+	ph := a.phoneOf(id)
+	if !ok || ph.Peek().Info.Platform != driver.IOS {
 		return
 	}
-	id := d.Info.ID
-	s := &a.conn
-	if s.got == nil || (!s.loading[id] && !s.busy[id] && time.Since(s.at[id]) > connRefresh) {
-		a.loadConnections(id)
+	type read struct {
+		got  driver.Connections
+		have bool
 	}
-	got, ok := s.got[id]
-	if !ok {
-		return
-	}
-	p := pal(c)
-	chosen := got.Chosen
-	if s.busy[id] {
-		chosen = s.chosen[id]
-	}
-	groupRow(c, mg.Column(c.Key("conn-"+id)).Gap(sp2), false).Children(func() {
-		mg.Text(c, locales.ConnectionTitle()).FontWeight(fwMedium)
-		mg.Column(c).Gap(sp2).Role(mg.RoleRadioGroup).Label(locales.ConnectionTitle()).Children(func() {
-			for _, w := range got.Ways {
-				w := w
-				pick := chosen
-				opt := mg.RadioBase(c.Key("conn-"+id+"-"+w.ID), &pick, w.ID).Gap(sp3).Padding(10, 14).Radius(rControl + 2).AlignItems(mg.Start).FillWidth().Label(connectionTitle(w.ID))
-				on := chosen == w.ID
-				border := p.line
-				if on {
-					border = p.accent
-					opt.Shadow(0, 0, 0, 1, p.accent)
-				} else if opt.Hovered() {
-					border = p.line2
+	got := mg.NewSignalFunc(read{}, nil)
+	busy := mg.NewSignal(false)
+	// pick is the way the radio shows: the one chosen, or the one on its
+	// way to the gateway.
+	pick := mg.NewSignal("")
+	again := poll(a, connRefresh, func(ctx context.Context) read {
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		c, err := cc.Connections(ctx, id)
+		return read{c, err == nil}
+	}, func(r read) {
+		got.Set(r)
+		if !busy.Peek() {
+			pick.Set(r.got.Chosen)
+		}
+	})
+	choose := func() {
+		way := pick.Peek()
+		if busy.Peek() || way == got.Peek().got.Chosen {
+			return
+		}
+		busy.Set(true)
+		name := ph.Peek().Info.Name
+		go func() {
+			err := cc.SetConnection(id, way)
+			a.post(func() {
+				busy.Set(false)
+				if err != nil {
+					again()
+					pick.Set(got.Peek().got.Chosen)
+					a.toast(locales.ConnectionChangeFailed(name, err.Error()))
+					return
 				}
-				if opt.Changed() && pick != chosen && !s.busy[id] {
-					a.setConnection(d, pick)
-				}
-				opt.Border(1, border).Background(p.panel).Children(func() {
-					rb := mg.Box(c).Size(16, 16).Radius(8).Margin(2, 0, 0, 0).Shrink(0).Background(p.panel)
-					if on {
-						rb.Border(5, p.accentBtn)
-					} else {
-						rb.Border(1.5, p.line2)
-					}
-					mg.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-						title := connectionTitle(w.ID)
-						if now := connectionShort(got.Current); w.ID == driver.ConnectionAuto && now != "" && got.Chosen == driver.ConnectionAuto {
-							title = locales.ConnectionAutoNow(now)
-						}
-						mg.Text(c, title).FontWeight(fwMedium)
-						mg.Text(c, connectionDesc(w.ID)).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-						if !w.Available {
-							mg.Text(c, connectionReason(w, d)).FontSize(fsSmall).LineHeight(1.4).TextColor(p.amber)
-						}
+				r := got.Peek()
+				r.got.Chosen = way
+				got.Set(r)
+				again()
+				a.toast(locales.ConnectionReconnecting(name))
+			})
+		}()
+	}
+	mg.Show(func() bool { return got.Get().have }, func() {
+		groupRow(mg.Column().Style(s.Gap(sp2)), false).Children(func() {
+			mg.Text(locales.ConnectionTitle()).Style(s.FontWeight(fwMedium))
+			mg.RadioGroup(func() {
+				ways := mg.NewMemoFunc(func() []driver.Connection { return got.Get().got.Ways }, nil)
+				mg.For(ways, func(w driver.Connection) driver.Connection { return w }, func(w driver.Connection) {
+					on := func() bool { return pick.Get() == w.ID }
+					mg.RadioBase(pick, w.ID).Label(connectionTitle(w.ID)).Disabled(busy).DimDisabled(false).Style(connChoice).
+						OnChange(choose).Children(func() {
+						mg.Box().Style(radioDot, s.When(on, radioDotOn))
+						mg.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+							mg.Text(func() string {
+								c := got.Get().got
+								if now := connectionShort(c.Current); w.ID == driver.ConnectionAuto && now != "" && c.Chosen == driver.ConnectionAuto {
+									return locales.ConnectionAutoNow(now)
+								}
+								return connectionTitle(w.ID)
+							}).Style(s.FontWeight(fwMedium))
+							mg.Text(connectionDesc(w.ID)).Style(secondary, s.LineHeight(1.4))
+							if !w.Available {
+								mg.Text(func() string { return connectionReason(w, ph.Get()) }).
+									Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.TextColor(pal.amber))
+							}
+						})
 					})
 				})
-			}
+			}).Style(s.Gap(sp2)).Label(locales.ConnectionTitle())
 		})
 	})
 }
+
+var (
+	connChoice = s.Of(s.Gap(sp3), s.Padding(10, 14), s.Radius(rControl+2), s.Align(s.Start), s.Width(s.Fill),
+		s.BorderWidth(1), s.BorderColor(pal.line), s.Background(pal.panel), fade,
+		s.Hover(s.BorderColor(pal.line2)),
+		s.Checked(s.BorderColor(pal.accent), s.Shadow(s.BoxShadow{Spread: 1, Color: pal.accent})))
+	radioDot   = s.Of(s.Size(16), s.Radius(8), s.MarginTop(2), s.NoShrink(true), s.Background(pal.panel), s.BorderWidth(1.5), s.BorderColor(pal.line2))
+	radioDotOn = s.Of(s.BorderWidth(5), s.BorderColor(pal.accentBtn))
+)

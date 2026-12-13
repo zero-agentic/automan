@@ -4,10 +4,10 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -39,46 +39,37 @@ func TestGatewayRules(t *testing.T) {
 	g := ga.w.Gateway
 	late := &lateRules{Gateway: g}
 	ga.app.api = late
-	ga.page, ga.set.sec = pageSettings, secSafety
-	tt := mg.NewTester(ga.view, 1280, 2600)
-	ga.waitFor(t, "the rules", func() bool { tt.Frame(); return ga.rules.loaded })
-	tt.Frame()
+	ga.openSettings(secSafety)
+	tt := newTester(t, ga.view, 1280, 2600)
+	ga.waitFor(t, "the rules", func() bool { tt.Frame(); return tt.HasText("Password managers") })
 	for _, want := range []string{"Rules", "Your rules", "Finance apps", "Password managers", "Built in", "Payments",
 		"Blocked by you", "Passwords and codes"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in Settings › Safety: %q", want, tt.Texts())
 		}
 	}
 	// The default asks before payments only; Add common rule adds a
 	// template, once.
-	if hasText(tt, "Installing apps, Opening links") {
+	if tt.HasText("Installing apps, Opening links") {
 		t.Errorf("the templates show with the default: %q", tt.Texts())
 	}
 	base := g.Policy().FileRules()
-	if err := tt.Click("Add common rule"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Installs and links"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Add common rule")
+	press(t, tt, "Installs and links")
 	ga.waitFor(t, "the template", func() bool {
 		tt.Frame()
-		return !ga.rules.saving && hasText(tt, "Installing apps, Opening links") && g.Policy().AskRules() == 1
+		return tt.HasText("Installing apps, Opening links") && g.Policy().AskRules() == 1
 	})
-	if err := tt.Click("Add common rule"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if b, ok := tt.AccessByRole(mg.RoleButton, "Installs and links"); !ok || !b.Disabled {
+	ga.waitFor(t, "the rules to settle", func() bool { tt.Frame(); return len(g.Rules().File) == 3 })
+	press(t, tt, "Add common rule")
+	if b, ok := tt.AccessByRole(mg.RoleMenuItemCheckBox, "Installs and links"); !ok || !b.Disabled || !b.Checked {
 		t.Errorf("a template the rules have is offered again: %+v", b)
 	}
-	ga.rules.common = false
+	tt.Key(0, mg.KeyEscape)
 	if err := g.Policy().SetFileRules(g.Policy().FileRules(), base); err != nil {
 		t.Fatal(err)
 	}
-	ga.rules.lastLoad = time.Time{}
-	ga.waitFor(t, "the template to go", func() bool { tt.Frame(); return !hasText(tt, "Installing apps, Opening links") })
+	ga.waitFor(t, "the template to go", func() bool { tt.Advance(listRefresh); return !tt.HasText("Installing apps, Opening links") })
 	file := func() []string {
 		var out []string
 		for _, r := range g.Rules().File {
@@ -91,59 +82,55 @@ func TestGatewayRules(t *testing.T) {
 			Target: &screen.Element{Role: screen.RoleButton, Label: "Delete chat", Bounds: screen.Rect{W: 100, H: 50}}})
 	}
 	chatter := screen.App{Name: "Chatter", ID: demo.Chatter}
+	formOpen := func() bool { return tt.HasText(locales.SettingsRulesHowItMatches()) }
 	// saved waits until the gateway has the rules and the client has its
 	// answer: the gateway changes before the client's goroutine reports
 	// back, which a loaded machine may run late.
 	saved := func(what string, rules func() bool) {
 		t.Helper()
-		ga.waitFor(t, what, func() bool { tt.Frame(); return !ga.rules.saving && !ga.rules.editing && rules() })
+		ga.waitFor(t, what, func() bool { tt.Frame(); return !formOpen() && rules() })
 	}
 
 	// The form says what is missing.
-	if err := tt.Click("Add rule"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
+	press(t, tt, "Add rule")
 	save := func() {
 		t.Helper()
-		if err := tt.Click("Save"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
+		press(t, tt, "Save")
 	}
+	name := locales.SettingsRulesName()
 	tt.Type("Finance apps") // into the name, which has the focus
 	save()
-	if !hasText(tt, "A rule is already called “Finance apps”.") {
+	if !tt.HasText("A rule is already called “Finance apps”.") {
 		t.Fatalf("a name taken: %q", tt.Texts())
 	}
-	ga.rules.form.name = " "
+	typeIn(t, tt, name, " ")
 	save()
-	if !hasText(tt, "Give the rule a name.") {
+	if !tt.HasText("Give the rule a name.") {
 		t.Fatalf("no name: %q", tt.Texts())
 	}
-	ga.rules.form.name = "Payments"
+	typeIn(t, tt, name, "Payments")
 	save()
-	if !hasText(tt, "A rule is already called “Payments”.") {
+	if !tt.HasText("A rule is already called “Payments”.") {
 		t.Fatalf("a built-in name: %q", tt.Texts())
 	}
-	ga.rules.form.name = "No deleting in Chatter"
+	typeIn(t, tt, name, "No deleting in Chatter")
 	save()
-	if !hasText(tt, "Fill in at least one of apps, categories, actions or button text.") {
+	if !tt.HasText("Fill in at least one of apps, categories, actions or button text.") {
 		t.Fatalf("no match: %q", tt.Texts())
 	}
 
 	// A rule that blocks deleting in Chatter. The gateway's answer reaches
 	// the client late: until it does, the form stays open and saving.
-	ga.rules.form.apps, ga.rules.form.labels, ga.rules.form.decision = "Chatter", "delete", "deny"
-	if err := tt.Click("Commits"); err != nil { // a check box of the form
-		t.Fatal(err)
-	}
+	typeIn(t, tt, locales.SettingsRulesApps(), "Chatter")
+	typeIn(t, tt, locales.SettingsRulesLabels(), "delete")
+	chooseDecision(t, tt, locales.SettingsRulesDeny())
+	press(t, tt, "Commits") // a check box of the form
 	release := late.hold()
 	save()
 	ga.waitFor(t, "the gateway to have the rule", func() bool { return len(file()) == 3 })
 	tt.Frame()
-	if !ga.rules.saving || !ga.rules.editing {
-		t.Fatalf("the form closed before the gateway answered: saving %v, editing %v", ga.rules.saving, ga.rules.editing)
+	if !formOpen() {
+		t.Fatal("the form closed before the gateway answered")
 	}
 	release()
 	saved("the new rule", func() bool { return len(file()) == 3 })
@@ -155,19 +142,15 @@ func TestGatewayRules(t *testing.T) {
 	if v := deleteIn(chatter); v.Decision != policy.Deny || v.Rule != "No deleting in Chatter" {
 		t.Fatalf("delete in Chatter: %+v", v)
 	}
-	tt.Frame()
-	if ga.rules.editing || !hasText(tt, "Chatter · Commits · text “delete”") {
+	if !tt.HasText("Chatter · Commits · text “delete”") {
 		t.Fatalf("the list after adding: %q", tt.Texts())
 	}
 
 	// Changing a rule that blocks asks first.
-	if err := tt.Click("Change No deleting in Chatter"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	ga.rules.form.decision = "ask"
+	press(t, tt, "Change No deleting in Chatter")
+	chooseDecision(t, tt, locales.SettingsRulesAsk())
 	save()
-	if !ga.rules.confirm || !hasText(tt, "Change “No deleting in Chatter”?") {
+	if !tt.HasText("Change “No deleting in Chatter”?") {
 		t.Fatalf("no confirmation: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEnter) // the dialog's Change
@@ -177,34 +160,36 @@ func TestGatewayRules(t *testing.T) {
 	}
 
 	// Moved up.
-	if err := tt.Click("Move No deleting in Chatter up"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Move No deleting in Chatter up")
 	saved("the move", func() bool {
 		return slices.Equal(file(), []string{"Finance apps", "No deleting in Chatter", "Password managers"})
 	})
 
 	// Removing a rule that blocks asks first; Escape keeps it.
-	if err := tt.Click("Remove Finance apps"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if !hasText(tt, "Remove “Finance apps”?") {
+	ga.waitFor(t, "the rules to settle", func() bool { tt.Frame(); return tt.HasText("Remove Finance apps") })
+	press(t, tt, "Remove Finance apps")
+	if !tt.HasText("Remove “Finance apps”?") {
 		t.Fatalf("no confirmation: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEscape)
-	tt.Frame()
-	if ga.rules.confirm || len(file()) != 3 {
+	settle(tt)
+	if tt.HasText("Remove “Finance apps”?") || len(file()) != 3 {
 		t.Fatalf("Escape removed it: %v", file())
 	}
 	// One that asks goes at once.
-	if err := tt.Click("Remove No deleting in Chatter"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Remove No deleting in Chatter")
 	saved("the removal", func() bool { return slices.Equal(file(), []string{"Finance apps", "Password managers"}) })
 	if v := deleteIn(chatter); v.Rule == "No deleting in Chatter" || slices.Contains(v.Asks, "No deleting in Chatter") {
 		t.Fatalf("the removed rule still decides: %+v", v)
 	}
+}
+
+// chooseDecision picks what the rule in the form does.
+func chooseDecision(t *testing.T, tt *mg.Tester, decision string) {
+	t.Helper()
+	press(t, tt, locales.SettingsRulesDecision())
+	press(t, tt, decision)
+	settle(tt)
 }
 
 // lateRules is the gateway with its answers to SetRules held back, while

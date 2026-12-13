@@ -8,6 +8,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -25,87 +26,88 @@ func TestDeleteTask(t *testing.T) {
 	ta.app.opt.Pilot = fp
 	fp.status["pixel-9"] = operator.Status{ID: "c-lunch", Device: "pixel-9", Task: "Reorder last week's lunch", TaskID: "h-lunch",
 		Started: time.Now().Add(-time.Hour), Ended: time.Now().Add(-time.Hour), End: runtime.Done}
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	i := slices.IndexFunc(ta.act.tasks, func(x gateway.TaskView) bool { return x.ID == "h-lunch" })
-	if i < 0 || i == len(ta.act.tasks)-1 {
-		t.Fatalf("Activity's tasks: %+v", ta.act.tasks)
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	hist := ta.history.Peek()
+	i := slices.IndexFunc(hist, func(x gateway.TaskView) bool { return x.ID == "h-lunch" })
+	if i < 0 || i == len(hist)-1 {
+		t.Fatalf("Activity's tasks: %+v", hist)
 	}
-	next := ta.act.tasks[i+1].ID
-	ta.act.sel = "h-lunch"
+	next := hist[i+1]
+	press(t, tt, "Reorder last week's lunch")
 	tt.Frame()
 
 	choose := func() {
 		t.Helper()
-		if err := tt.Click("More actions"); err != nil {
-			t.Fatal(err)
-		}
+		press(t, tt, locales.ActivityMoreActions())
 		tt.Frame()
-		if err := tt.Click("Delete"); err != nil {
-			t.Fatal(err)
-		}
+		press(t, tt, locales.ActivityDelete())
 		tt.Frame()
 	}
 	choose()
-	mustHave(t, tt, "Delete “Reorder last week's lunch”?", "screen recording are removed from this computer")
-	if err := tt.Click("Cancel"); err != nil {
-		t.Fatal(err)
+	for _, want := range []string{"Delete “Reorder last week's lunch”?", "screen recording are removed from this computer"} {
+		if !tt.HasText(want) {
+			t.Fatalf("no %q in %q", want, tt.Texts())
+		}
 	}
+	press(t, tt, locales.ActivityDeleteCancel())
 	tt.Frame()
-	if ta.act.asking || len(ta.api.Deleted()) != 0 {
-		t.Fatalf("Cancel: asking %v, deleted %v", ta.act.asking, ta.api.Deleted())
+	if tt.HasText("Delete “Reorder last week's lunch”?") || len(ta.api.Deleted()) != 0 {
+		t.Fatalf("Cancel: deleted %v, texts %q", ta.api.Deleted(), tt.Texts())
 	}
 
 	choose()
-	tt.Key(0, mg.KeyEnter) // the alert's Delete
+	clickRole(t, tt, mg.RoleButton, locales.ActivityDelete())
 	tt.Frame()
-	ta.waitFor(t, "the delete", func() bool { tt.Frame(); return ta.act.deleting == "" && len(ta.api.Deleted()) == 1 })
-	if d := ta.api.Deleted(); d[0] != "h-lunch" {
+	ta.waitFor(t, "Activity read again", func() bool {
+		tt.Frame()
+		return !slices.ContainsFunc(ta.history.Peek(), func(x gateway.TaskView) bool { return x.ID == "h-lunch" })
+	})
+	if d := ta.api.Deleted(); len(d) != 1 || d[0] != "h-lunch" {
 		t.Fatalf("deleted %v", d)
 	}
 	if _, ok := fp.Conversation("c-lunch"); ok {
 		t.Error("the task's conversation was kept")
 	}
-	ta.waitFor(t, "Activity read again", func() bool {
-		tt.Frame()
-		return !slices.ContainsFunc(ta.act.tasks, func(x gateway.TaskView) bool { return x.ID == "h-lunch" })
-	})
-	if ta.act.sel != next {
-		t.Errorf("shows %q after the delete, want the next task %q", ta.act.sel, next)
+	frameUntil(t, ta, tt, "Deleted “Reorder last week's lunch”")
+	if !tt.HasText(next.Title) {
+		t.Errorf("next task %q not shown: %q", next.Title, tt.Texts())
 	}
-	tt.Frame()
 	if slices.Contains(tt.Texts(), "Reorder last week's lunch") {
 		t.Errorf("the deleted task still shows: %q", tt.Texts())
 	}
-	mustHave(t, tt, "Deleted “Reorder last week's lunch”")
 
 	// A running task, and a gateway that cannot delete: Delete asks nothing.
-	ta.act.sel = next
-	tasks := ta.tasks
-	ta.tasks = append(slices.Clone(tasks), gateway.TaskView{ID: next, State: gateway.TaskWorking})
 	tryDelete := func(what string) {
 		t.Helper()
 		tt.Frame()
-		if err := tt.Click("More actions"); err != nil {
-			t.Fatal(err)
-		}
+		press(t, tt, locales.ActivityMoreActions())
 		tt.Frame()
-		tt.Click("Delete") // disabled: an error, or nothing
+		_ = tt.Click(locales.ActivityDelete()) // disabled: an error, or nothing
 		tt.Frame()
-		if ta.act.asking {
+		if tt.HasText(locales.ActivityDeleteTitle(next.Title)) {
 			t.Errorf("Delete asked for %s", what)
-			ta.act.asking = false
+			press(t, tt, locales.ActivityDeleteCancel())
 		}
 		tt.Key(0, mg.KeyEscape) // the menu
 		tt.Frame()
 	}
+	ta.gw.Update(func(v *gwView) {
+		v.Tasks = append(slices.Clone(v.Tasks), gateway.TaskView{ID: next.ID, State: gateway.TaskWorking})
+	})
 	tryDelete("a running task")
-	ta.tasks = tasks
+	ta.gw.Update(func(v *gwView) {
+		v.Tasks = slices.DeleteFunc(slices.Clone(v.Tasks), func(x gateway.TaskView) bool { return x.ID == next.ID })
+	})
 	// Continued: its conversation runs before the gateway runs it again.
-	fp.status["pixel-9"] = operator.Status{ID: "c-next", Device: "pixel-9", TaskID: next, Started: time.Now()}
+	fp.mu.Lock()
+	fp.status["pixel-9"] = operator.Status{ID: "c-next", Device: "pixel-9", TaskID: next.ID, Started: time.Now()}
+	fp.mu.Unlock()
 	tryDelete("a task whose conversation runs")
+	fp.mu.Lock()
 	delete(fp.status, "pixel-9")
+	fp.mu.Unlock()
 	ta.app.api = struct{ gateway.API }{ta.api}
 	tryDelete("a gateway that cannot delete")
 }
@@ -113,19 +115,19 @@ func TestDeleteTask(t *testing.T) {
 // TestDeleteTaskFails shows the gateway's error and keeps the task.
 func TestDeleteTaskFails(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
 	ta.app.api = refusingDelete{ta.api}
-	task := ta.act.tasks[0]
-	ta.act.sel = task.ID
-	ta.deleteTask(task)
-	ta.waitFor(t, "the refusal", func() bool { return ta.act.deleting == "" })
-	if !slices.Contains(ta.toasts, "Couldn't delete the task: the task is still running") {
-		t.Errorf("toasts %q", ta.toasts)
-	}
-	if ta.act.sel != task.ID || !slices.ContainsFunc(ta.act.tasks, func(x gateway.TaskView) bool { return x.ID == task.ID }) {
-		t.Errorf("a failed delete left the task: sel %q", ta.act.sel)
+	task := ta.history.Peek()[0]
+	press(t, tt, locales.ActivityMoreActions())
+	tt.Frame()
+	press(t, tt, locales.ActivityDelete())
+	tt.Frame()
+	clickRole(t, tt, mg.RoleButton, locales.ActivityDelete())
+	frameUntil(t, ta, tt, "Couldn't delete the task: the task is still running")
+	if !slices.ContainsFunc(ta.history.Peek(), func(x gateway.TaskView) bool { return x.ID == task.ID }) {
+		t.Errorf("a failed delete dropped the task")
 	}
 }
 
@@ -141,7 +143,7 @@ func (refusingDelete) DeleteTasks(context.Context, []string) error {
 // outside agent's as the task.
 func TestActivityOpensConversation(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	now := testNow()
 	task := func(tid, title string, ago time.Duration) gateway.TaskView {
 		return gateway.TaskView{ID: tid, DeviceID: id, DeviceName: "Pixel 9", Agent: "Automan", Title: title, State: gateway.TaskFailed,
@@ -153,28 +155,34 @@ func TestActivityOpensConversation(t *testing.T) {
 	fp.status[id] = operator.Status{ID: "c-new", Device: id, Task: latest.Title, Config: ta.pilotConfig(), Started: latest.Started,
 		Ended: latest.Ended, End: runtime.Interrupted, Continuable: true, TaskID: latest.ID}
 	fp.mu.Unlock()
-	ta.page = pageActivity
+	ta.page.Set(pageActivity)
 	frameUntil(t, ta, tt, "Activity")
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.tasks = append([]gateway.TaskView{latest, older}, ta.act.tasks...)
-	ta.act.lastRun = time.Now().Add(time.Hour) // no reading of the history again
-
-	ta.act.sel = latest.ID
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	ta.history.Set(append([]gateway.TaskView{latest, older}, ta.history.Peek()...))
 	tt.Frame()
-	if n := slices.Index(tt.Texts(), "Interrupted"); n < 0 {
+
+	press(t, tt, latest.Title)
+	tt.Frame()
+	if !tt.HasText("Interrupted") {
 		t.Errorf("no Interrupted: %q", tt.Texts())
 	}
 	press(t, tt, "Open conversation")
 	frameUntil(t, ta, tt, "Next message for Automan")
-	if ta.page != pagePhones || ta.sel != id || ta.threadOf(id).ref != (threadRef{Conv: "c-new"}) {
-		t.Errorf("Open conversation shows page %v, phone %q, thread %+v", ta.page, ta.sel, ta.threadOf(id).ref)
+	if ta.page.Peek() != pagePhones || ta.sel.Peek() != id || ta.threadOf(id).ref != (threadRef{Conv: "c-new"}) {
+		t.Errorf("Open conversation shows page %v, phone %q, thread %+v", ta.page.Peek(), ta.sel.Peek(), ta.threadOf(id).ref)
 	}
 
-	ta.page = pageActivity
-	ta.act.sel = older.ID
+	ta.page.Set(pageActivity)
+	ta.waitFor(t, "Activity reloaded", func() bool { tt.Frame(); return tt.HasText("Activity") && len(ta.history.Peek()) > 0 })
+	// Wait for the fresh history load to finish before replacing it.
+	ta.waitFor(t, "Activity loaded", func() bool { tt.Frame(); return tt.HasText("Reorder last week's lunch") })
+	ta.history.Set(append([]gateway.TaskView{latest, older}, ta.history.Peek()...))
+	tt.Frame()
+	press(t, tt, older.Title)
 	tt.Frame()
 	press(t, tt, "Open conversation")
-	if ta.page != pagePhones || ta.threadOf(id).ref != (threadRef{Task: older.ID}) {
-		t.Errorf("an outside agent's task shows page %v, thread %+v", ta.page, ta.threadOf(id).ref)
+	tt.Frame()
+	if ta.page.Peek() != pagePhones || ta.threadOf(id).ref != (threadRef{Task: older.ID}) {
+		t.Errorf("an outside agent's task shows page %v, thread %+v", ta.page.Peek(), ta.threadOf(id).ref)
 	}
 }

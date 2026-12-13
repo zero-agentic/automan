@@ -4,8 +4,6 @@ import (
 	"testing"
 	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -38,18 +36,18 @@ func TestSeenPhonePage(t *testing.T) {
 	first.Close()
 
 	ga := newStepsAppIn(t, dir, &stepsProvider{platform: driver.Android})
-	ga.waitFor(t, "the Pixel's card", func() bool { return ga.device(id).Status == gateway.DeviceOffline })
+	ga.waitFor(t, "the Pixel's card", func() bool { d := ga.device(id); return d != nil && d.Status == gateway.DeviceOffline })
 	seen := ga.device(id).LastSeen
 	if seen.IsZero() {
 		t.Fatalf("the Pixel's card says nothing of when Automan last had it: %+v", ga.device(id))
 	}
 	for _, lang := range testLanguages() {
-		tt := mg.NewTester(ga.view, 1280, 820)
-		inLanguage(t, lang, tt)
+		inLanguage(t, lang)
 		ga.selectPhone(id)
-		tt.Frame()
-		tt.Frame()
-		if !hasText(tt, locales.PhoneOffline(name)) || !hasText(tt, locales.PhoneLastConnected(seen)) || hasText(tt, locales.PhoneNotConnected()) {
+		tt := newTester(t, ga.view, 1280, 820)
+		inLanguage(t, lang, tt)
+		settle(tt)
+		if !tt.HasText(locales.PhoneOffline(name)) || !tt.HasText(locales.PhoneLastConnected(seen)) || tt.HasText(locales.PhoneNotConnected()) {
 			t.Errorf("%s: the Pixel's page: %q", lang, tt.Texts())
 		}
 		if _, ok := tt.Find(locales.SidebarPhoneRow(name, locales.GwStatusOffline())); !ok {

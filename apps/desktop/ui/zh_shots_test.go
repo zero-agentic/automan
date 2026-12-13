@@ -3,7 +3,6 @@ package ui
 import (
 	"bytes"
 	"context"
-	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -13,6 +12,7 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -36,10 +36,14 @@ func TestChineseScreenshots(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	still := func(ta *testApp, key, id string, img image.Image, agent bool) {
+	still := func(ta *testApp, id string, img image.Image, agent bool) {
 		b := img.Bounds()
-		ta.mirrors[key] = &mirror{a: ta.app, id: id, agent: agent, state: "playing", bitmap: mg.NewBitmap(img),
-			picW: b.Dx(), picH: b.Dy(), used: ta.buildSeq, retry: time.Now().Add(time.Hour)}
+		m := ta.mirrorOf(id, agent)
+		m.bitmap = mg.NewBitmap(img)
+		m.shape.Set(picShape{w: b.Dx(), h: b.Dy()})
+		m.pic.Set(true)
+		m.state.Set(mirrorPlaying)
+		m.retry = time.Now().Add(time.Hour)
 	}
 	source := func(ta *testApp, id string) image.Image {
 		path, err := ta.api.MediaPath(context.Background(), "shot-"+id)
@@ -74,16 +78,14 @@ func TestChineseScreenshots(t *testing.T) {
 		}
 		f.Close()
 	}
-	// shoot draws view at w × h; before runs before each frame, to put the
-	// stills back that a build swept.
-	shoot := func(ta *testApp, name string, view func(*mg.Context), w, h int, before func()) {
+	shoot := func(ta *testApp, name string, view func(), w, h float32, before func(), after func(*mg.Tester)) {
 		t.Helper()
 		for _, dark := range themes {
 			ta.sync()
 			if before != nil {
 				before()
 			}
-			tt := mg.NewTester(view, w, h)
+			tt := newTester(t, view, w, h)
 			inLanguage(t, "zh-Hans", tt)
 			tt.SetScale(2)
 			tt.SetDark(dark)
@@ -91,151 +93,161 @@ func TestChineseScreenshots(t *testing.T) {
 			if before != nil {
 				before()
 			}
-			tt.Frame()
+			if after != nil {
+				after(tt)
+			}
+			settle(tt)
 			write(name, dark, tt.Image())
 		}
 	}
 	main := func(ta *testApp, name string, before func()) {
 		t.Helper()
-		shoot(ta, name, ta.view, 1280, 820, before)
+		shoot(ta, name, ta.view, 1280, 820, before, nil)
 	}
-	// The floating panel at the size it takes for what it shows.
-	pw, ph := panelW, func(ta *testApp) int { _, h := ta.panelSize(); return h }
+	mainAfter := func(ta *testApp, name string, before func(), after func(*mg.Tester)) {
+		t.Helper()
+		shoot(ta, name, ta.view, 1280, 820, before, after)
+	}
 	pixel := func(ta *testApp) func() {
 		img := source(ta, "pixel-9")
-		return func() { still(ta, "pixel-9", "pixel-9", img, false) }
+		return func() { still(ta, "pixel-9", img, false) }
 	}
 
 	// One phone, the payment waiting.
 	ta := newTestAppTimeout(t, fakeapi.OnePhone, 10*time.Minute)
 	ta.waitFor(t, "the approval", func() bool { _, ok := ta.approval(); return ok })
 	main(ta, "phone-one", pixel(ta))
-	ta.more["pixel-9"] = true
-	main(ta, "phone-more", pixel(ta))
-	ta.more["pixel-9"] = false
-	ta.backDraft("pixel-9", ta.controlAt(*ta.device("pixel-9"))).text = "换成到店自取"
+	mainAfter(ta, "phone-more", pixel(ta), func(tt *mg.Tester) { press(t, tt, locales.PhoneMoreControls()) })
+	ta.backDraft("pixel-9", mg.Untrack(func() control { return ta.controlAt(*ta.device("pixel-9")) })).text.Set("换成到店自取")
 	main(ta, "phone-note", pixel(ta))
-	shoot(ta, "panel-one", ta.panelView, pw, ph(ta), nil)
+	shoot(ta, "panel-one", ta.panelView, panelW, 500, nil, nil)
 
 	// Three phones, and All phones.
 	ta = newTestAppTimeout(t, fakeapi.ThreePhones, 10*time.Minute)
-	ta.waitFor(t, "two approvals", func() bool { return len(ta.approvals()) == 2 })
+	ta.waitFor(t, "two approvals", func() bool { return len(panelNeeds(ta.needs.Peek())) == 2 })
 	main(ta, "phone-three", pixel(ta))
-	ta.sel = allPhones
+	ta.sel.Set(allPhones)
 	main(ta, "all-phones", nil)
-	shoot(ta, "panel-three", ta.panelView, pw, ph(ta), nil)
-	shoot(ta, "flyout", ta.flyoutView, 320, ta.flyoutHeight(), nil)
-	ta.remember(ta.approvals()[0], "allow_once", "")
-	shoot(ta, "panel-allowed", ta.panelView, pw, ph(ta), nil)
+	shoot(ta, "panel-three", ta.panelView, panelW, 500, nil, nil)
+	shoot(ta, "flyout", ta.flyoutView, flyoutW, 380, nil, nil)
+	ta.remember(panelNeeds(ta.needs.Peek())[0], "allow_once", "")
+	shoot(ta, "panel-allowed", ta.panelView, panelW, 500, nil, nil)
 
 	// The person in control, a handoff, a new agent.
 	ta = newTestAppTimeout(t, fakeapi.Takeover, 10*time.Minute)
-	ta.waitFor(t, "the takeover", func() bool { return len(ta.devices) > 0 && ta.devices[0].Status == "in_control" })
+	ta.waitFor(t, "the takeover", func() bool { ds := ta.devices.Peek(); return len(ds) > 0 && ds[0].Status == "in_control" })
 	main(ta, "takeover", pixel(ta))
 	ta = newTestAppTimeout(t, fakeapi.Handoff, 10*time.Minute)
-	ta.waitFor(t, "the handoff", func() bool { return len(ta.needs) > 0 })
+	ta.waitFor(t, "the handoff", func() bool { return len(ta.needs.Peek()) > 0 })
 	main(ta, "handoff", pixel(ta))
-	shoot(ta, "panel-handoff", ta.panelView, pw, ph(ta), nil)
+	shoot(ta, "panel-handoff", ta.panelView, panelW, 420, nil, nil)
 	ta = newTestAppTimeout(t, fakeapi.NewAgent, 10*time.Minute)
-	ta.waitFor(t, "the new agent", func() bool { return len(ta.needs) > 0 })
+	ta.waitFor(t, "the new agent", func() bool { return len(ta.needs.Peek()) > 0 })
 	main(ta, "new-agent", pixel(ta))
-	ta.page, ta.set.sec = pageSettings, secAgents
+	ta.openSettings(secAgents)
 	main(ta, "settings-agents-request", nil)
 
 	// A locked phone: the PIN form, then Touch ID.
 	ta = newTestApp(t, fakeapi.Locked)
-	ta.waitFor(t, "the unlock card", func() bool { return len(ta.needs) == 1 && ta.pinsKnown() })
+	ta.waitFor(t, "the unlock card", func() bool {
+		_, known := ta.phone.pins.saved.Peek()["pixel-9"]
+		return len(ta.needs.Peek()) == 1 && known
+	})
 	main(ta, "locked", pixel(ta))
-	ta.pin.editing, ta.pin.where, ta.pin.value = "pixel-9", "card", "2468"
+	ta.phone.pins.editing.Set(pinEdit{id: "pixel-9", where: pinCard})
 	main(ta, "unlock-pin", pixel(ta))
-	ta.pin.editing, ta.pin.value = "", ""
+	ta.phone.pins.editing.Set(pinEdit{})
 	ta.opt.PINs.Save("pixel-9", "2468")
-	ta.pin.saved["pixel-9"] = true
+	ta.setSaved("pixel-9", true)
 	main(ta, "unlock-touch-id", pixel(ta))
 
 	// Settings, every section, with an Always allow answer kept.
 	ta.api.AlwaysAllow(gateway.Exemption{Rule: "Payments", With: []string{"Commits"}, AppID: "com.dinely.app", AppName: "Dinely"})
-	ta.always.list, ta.always.loaded, ta.always.lastLoad = ta.api.Exemptions(), true, time.Now()
 	for _, s := range []struct {
 		sec  settingsSection
 		name string
 	}{{secSafety, "settings-safety"}, {secPhones, "settings-phones"}, {secAgents, "settings-agents"},
 		{secPrivacy, "settings-privacy"}, {secAdvanced, "settings-advanced"}} {
-		ta.page, ta.set.sec = pageSettings, s.sec
+		ta.openSettings(s.sec)
 		main(ta, s.name, nil)
 	}
 	ta.opt.AgentToken = "demo-0f3c9a7e51b24d6c8e2a"
-	ta.settings.RemoteAgents = true
-	ta.page, ta.set.sec = pageSettings, secAgents
+	ta.settings.Update(func(s *Settings) { s.RemoteAgents = true })
+	ta.openSettings(secAgents)
 	main(ta, "settings-remote", nil)
 
 	// The companion app, the agent's screen.
 	ta = newTestApp(t, fakeapi.Companion)
 	ta.sync()
 	img := source(ta, "pixel-9")
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] != "" })
-	main(ta, "companion", func() { still(ta, "pixel-9", "pixel-9", img, false) })
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.phone.comp.state.Peek()["pixel-9"] != "" })
+	main(ta, "companion", func() { still(ta, "pixel-9", img, false) })
 	ta = newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.Background, Speed: 0.5, ApprovalTimeout: time.Minute})
-	ta.waitFor(t, "the task", func() bool { return ta.anyRunning() && len(ta.tasks[0].Steps) >= 2 })
-	main(ta, "background", func() { still(ta, "agent:pixel-9", "pixel-9", drawn, true) })
+	ta.waitFor(t, "the task", func() bool { ts := ta.tasks.Peek(); return ta.anyRunning() && len(ts) > 0 && len(ts[0].Steps) >= 2 })
+	main(ta, "background", func() { still(ta, "pixel-9", drawn, true) })
 
 	// Add phone: the choice, Android, pairing.
 	ta = newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 1, PairDelay: -1})
 	ta.sync()
-	ta.page = pageAddPhone
-	ta.add.reset(ta.app)
+	ta.addPhone(addChoose, "")
 	main(ta, "add-phone", nil)
-	ta.add.step = "android"
+	ta.addPhone(addAndroid, "")
 	main(ta, "add-android", nil)
-	ta.add.step = "iphone"
+	ta.addPhone(addIPhone, "")
 	main(ta, "add-iphone", nil)
-	ta.add.step = "qr"
-	tt = mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return ta.add.pair.code != nil })
-	main(ta, "pair-qr", nil)
-	ta.stopPairing()
-	ta.add.pair.form, ta.add.pair.addr, ta.add.pair.pin = true, "192.168.1.20:37123", "000000"
-	ta.add.pair.formErr = pairError(fmt.Errorf("android: pairing with 192.168.1.20:37123 failed: %w", driver.ErrPairRejected), false)
-	main(ta, "pair-code", nil)
-	// A QR pairing that waited 30 s for the phone, one the Mac keeps
-	// off the local network, and the connect step of a phone that paired
-	// but did not show up.
-	ta.add.pair.form, ta.add.pair.formErr = false, ""
-	ta.startPairing()
-	ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return ta.add.pair.code != nil })
-	ta.add.pair.since = time.Now().Add(-31 * time.Second)
-	main(ta, "pair-stuck", nil)
+	ta.addPhone(addQR, "")
+	mainAfter(ta, "pair-qr", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return tt.HasText(locales.PairingWaiting()) })
+	})
+	mainAfter(ta, "pair-code", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return tt.HasText(locales.PairingUseCode()) })
+		press(t, tt, locales.PairingUseCode())
+		tt.Frame()
+		typeIn(t, tt, locales.PairingAddrField(), "192.168.1.20:37123")
+	})
 	ta.api.SetPairingProgress(driver.PairingProgress{NotAllowed: true, SearchErr: "mdns: not allowed to use the local network"})
-	main(ta, "pair-not-allowed", nil)
+	mainAfter(ta, "pair-not-allowed", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "the QR code", func() bool { tt.Frame(); return tt.HasText(locales.PairingWaiting()) })
+		tt.Advance(pairStuckAfter + 2*time.Second)
+		tt.Frame()
+		if !tt.HasText(locales.PairingStuckNotAllowedTitle()) {
+			t.Fatalf("no not-allowed note: %q", tt.Texts())
+		}
+	})
 	ta.api.SetPairingProgress(driver.PairingProgress{})
-	ta.stopPairing()
-	ta.add.pair.form, ta.add.pair.connect, ta.add.pair.connAddr = true, true, "192.168.1.20:41234"
-	main(ta, "pair-connect", nil)
-	ta.add.pair.form, ta.add.pair.connect, ta.add.pair.connAddr = false, false, ""
-	// Connect by IP address, where nothing answered at the address.
-	step := ta.add.step
-	ta.add.step, ta.add.pair.connAddr = "address", "192.168.1.20:5555"
-	ta.add.pair.formErr = connectError(fmt.Errorf("adb: connect 192.168.1.20:5555: failed to connect to '192.168.1.20:5555': Connection refused"), true)
-	main(ta, "pair-address", nil)
-	ta.add.step, ta.add.pair.connAddr, ta.add.pair.formErr = step, "", ""
+	ta.addPhone(addAddress, "")
+	mainAfter(ta, "pair-address", nil, func(tt *mg.Tester) {
+		typeIn(t, tt, locales.PairingAddrField(), "192.168.1.20:5555")
+	})
 
 	// Activity, a task, its recording.
 	ta = newTestApp(t, fakeapi.OnePhone)
-	ta.page = pageActivity
-	tt = mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	main(ta, "activity", nil)
-	ta.act.sel = "h-lunch"
-	main(ta, "activity-task", nil)
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return len(ta.recordingsOf("h-lunch")) > 0 })
-	rec := ta.recordingsOf("h-lunch")[0]
-	ta.act.replay = true
-	pl := &recPlayer{a: ta.app, task: "h-lunch", rec: rec, state: "paused", pos: rec.Marks[4].At + time.Second}
-	b := drawn.Bounds()
-	pl.bitmap, pl.picW, pl.picH = mg.NewBitmap(drawn), b.Dx(), b.Dy()
-	ta.rec.pl = pl
-	main(ta, "recording", nil)
+	ta.page.Set(pageActivity)
+	mainAfter(ta, "activity", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	})
+	mainAfter(ta, "activity-task", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+		press(t, tt, "Reorder last week's lunch")
+	})
+	mainAfter(ta, "recording", nil, func(tt *mg.Tester) {
+		ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+		press(t, tt, "Reorder last week's lunch")
+		ta.waitFor(t, "Watch recording", func() bool { tt.Frame(); return tt.HasText(locales.RecordingWatch()) })
+		press(t, tt, locales.RecordingWatch())
+		tt.Frame()
+		if pl := ta.recPlaying; pl != nil {
+			b := drawn.Bounds()
+			pl.bitmap, pl.picW, pl.picH = mg.NewBitmap(drawn), b.Dx(), b.Dy()
+			pl.hasPic.Set(true)
+			pl.setState("paused")
+			if len(pl.rec.Marks) > 4 {
+				pl.setPos(pl.rec.Marks[4].At + time.Second)
+			}
+			pl.bump()
+		}
+	})
 }
 
 // TestChineseUpdateScreenshots draws the update screens in Simplified
@@ -252,11 +264,10 @@ func TestChineseUpdateScreenshots(t *testing.T) {
 	ut.check(t)
 	shot := func(name string) {
 		t.Helper()
-		tt := mg.NewTester(ut.view, 1280, 820)
+		tt := newTester(t, ut.view, 1280, 820)
 		inLanguage(t, "zh-Hans", tt)
 		tt.SetScale(2)
-		tt.Frame()
-		tt.Frame()
+		settle(tt)
 		f, err := os.Create(filepath.Join(dir, name+"-zh-light.png"))
 		if err != nil {
 			t.Fatal(err)
@@ -267,34 +278,41 @@ func TestChineseUpdateScreenshots(t *testing.T) {
 		}
 	}
 	shot("update-card")
-	ut.upd.notesOpen = true
+	ut.upd.notesOpen.Set(true)
 	shot("update-notes")
-	ut.upd.notesOpen = false
-	ut.upd.confirm = true
+	ut.upd.notesOpen.Set(false)
+	ut.upd.confirm.Set(true)
 	shot("update-confirm")
-	ut.upd.confirm = false
-	ut.upd.phase, ut.upd.done, ut.upd.total = updDownloading, 18<<20, 41<<20
+	ut.upd.confirm.Set(false)
+	ut.upd.phase.Set(updDownloading)
+	ut.upd.prog.Set(updProgress{done: 18 << 20, total: 41 << 20})
 	shot("update-downloading")
-	ut.upd.phase, ut.upd.err = updFailed, updateError(update.ErrStalled)
+	ut.upd.phase.Set(updFailed)
+	ut.upd.err.Set(updateError(update.ErrStalled))
 	shot("update-failed")
-	ut.upd.phase, ut.upd.err = updIdle, ""
-	ut.page, ut.set.sec = pageSettings, secAdvanced
+	ut.upd.phase.Set(updIdle)
+	ut.upd.err.Set("")
+	ut.openSettings(secAdvanced)
 	shot("settings-updates")
-	ut.page = pagePhones
-	ut.comp.state["pixel-9"], ut.comp.checked["pixel-9"] = driver.CompanionOutdated, time.Now()
+	ut.page.Set(pagePhones)
+	ut.phone.comp.state.Set(map[string]driver.CompanionState{"pixel-9": driver.CompanionOutdated})
+	ut.phone.comp.checked["pixel-9"] = time.Now()
 	shot("companion-outdated")
 	ut.upd.comp = map[string]*compAuto{"pixel-9": {running: true}}
+	ut.upd.compVer.Set(ut.upd.compVer.Peek() + 1)
 	shot("companion-updating")
-	ut.upd.comp = nil
-	ut.comp.state["pixel-9"] = driver.CompanionOn
-	ut.upd.rel = nil
+	ut.upd.comp = map[string]*compAuto{}
+	ut.upd.compVer.Set(ut.upd.compVer.Peek() + 1)
+	ut.phone.comp.state.Set(map[string]driver.CompanionState{"pixel-9": driver.CompanionOn})
+	ut.upd.rel.Set(nil)
 	ut.u.Version, ut.opt.Version, ut.opt.Changelog = "2026.1107.2", "2026.1107.2", testChangelog
 	ut.u.Change(func(s *update.State) { s.Launched("2026.1107.1"); s.Launched("2026.1107.2") })
 	ut.u.Change(func(s *update.State) {
 		s.Changes = []update.Change{{Kind: "companion", Device: "Pixel 9", From: "0.1.0 (75)", To: "0.1.0 (130)", At: time.Now()}}
 	})
+	ut.upd.state.Set(ut.upd.state.Peek() + 1)
 	shot("whats-new-card")
-	ut.upd.newsOpen = true
+	ut.upd.newsOpen.Set(true)
 	shot("whats-new")
 }
 
@@ -309,16 +327,16 @@ func TestChineseTelemetryScreenshots(t *testing.T) {
 	ta := newTelApp(t, &reports{})
 	ta.tel.Count("runs.started")
 	ta.tel.Count("tools.phone_tap")
-	shoot := func(name string, setup func()) {
+	shoot := func(name string, setup func(*mg.Tester)) {
 		t.Helper()
-		tt := mg.NewTester(ta.view, 1280, 820)
+		tt := newTester(t, ta.view, 1280, 820)
 		inLanguage(t, "zh-Hans", tt)
 		tt.SetScale(2)
 		if setup != nil {
-			setup()
+			setup(tt)
 		}
-		ta.eventually(t, tt, "posted work", func() bool { return !ta.t.fb.reading })
-		tt.Frame()
+		ta.waitFor(t, "posted work", func() bool { tt.Frame(); return !ta.fb.reading.Peek() })
+		settle(tt)
 		f, err := os.Create(filepath.Join(dir, name+"-zh-light.png"))
 		if err != nil {
 			t.Fatal(err)
@@ -328,16 +346,16 @@ func TestChineseTelemetryScreenshots(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	shoot("feedback", func() {
-		if !ta.t.fb.open {
+	shoot("feedback", func(*mg.Tester) {
+		if !ta.fb.open.Peek() {
 			ta.openFeedback()
-			ta.t.fb.title = "Mirror froze"
-			ta.t.fb.message = "The mirror froze after I unlocked the phone from the computer."
-			ta.t.fb.review = true
+			ta.fb.title.Set("Mirror froze")
+			ta.fb.message.Set("The mirror froze after I unlocked the phone from the computer.")
+			ta.fb.review.Set(true)
 		}
 	})
-	ta.t.fb.open = false
-	ta.page, ta.set.sec = pageSettings, secPrivacy
+	ta.fb.open.Set(false)
+	ta.openSettings(secPrivacy)
 	shoot("settings-privacy-usage", nil)
-	shoot("whats-shared", func() { ta.openShared() })
+	shoot("whats-shared", func(tt *mg.Tester) { press(t, tt, locales.TelShowLabel()) })
 }

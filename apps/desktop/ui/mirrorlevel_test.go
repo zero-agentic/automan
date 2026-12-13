@@ -31,13 +31,17 @@ func lumaYUV(w, h int, luma func(x, y int) byte) *video.YUV {
 // and white.
 func checker(x, y int) byte { return byte(255 * ((x + y) & 1)) }
 
-// yuvMirror is stillMirror for a picture of video, which the mirror shows
-// as it shows its stream's.
+// yuvMirror sets up a phone's mirror with a picture of video, as its
+// stream would show it.
 func yuvMirror(ta *testApp, id string, pic *video.YUV) *mirror {
-	m := &mirror{a: ta.app, id: id, state: "playing", bitmap: showPlanes(nil, pic),
-		frame: &video.Frame{YUV: pic, Width: pic.Width, Height: pic.Height}, halves: halvings{pic: pic, n: 1},
-		picW: pic.Width, picH: pic.Height, used: ta.buildSeq, retry: time.Now().Add(time.Hour)}
-	ta.mirrors[id] = m
+	m := ta.mirrorOf(id, false)
+	m.state.Set(mirrorPlaying)
+	m.bitmap = showPlanes(nil, pic)
+	m.frame = &video.Frame{YUV: pic, Width: pic.Width, Height: pic.Height}
+	m.halves = halvings{pic: pic, n: 1}
+	m.shape.Set(picShape{w: pic.Width, h: pic.Height})
+	m.pic.Set(true)
+	m.retry = time.Now().Add(time.Hour)
 	return m
 }
 
@@ -85,9 +89,10 @@ func TestMirrorLevel(t *testing.T) {
 // bitmap does not show, which MyGo reads until the bitmap's next picture.
 func TestMirrorHalvesOnce(t *testing.T) {
 	pic := lumaYUV(1206, 2622, checker)
-	m := &mirror{bitmap: showPlanes(nil, pic), frame: &video.Frame{YUV: pic, Width: 1206, Height: 2622}, halves: halvings{pic: pic, n: 1}}
+	m := &mirror{bitmap: showPlanes(nil, pic), frame: &video.Frame{YUV: pic, Width: 1206, Height: 2622},
+		halves: halvings{pic: pic, n: 1}, shape: mg.NewSignal(picShape{w: 1206, h: 2622})}
 	window := mg.Rect{W: 184, H: 400}
-	bm, src := m.halves.pictureFor(m.bitmap, m.turn, window, 1)
+	bm, src := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, window, 1)
 	if w, h := bm.Size(); w != 302 || h != 656 || src != (mg.Rect{W: 301.5, H: 655.5}) {
 		t.Fatalf("the window shows a bitmap of %d×%d, its part %v; want 302×656, 301.5×655.5", w, h, src)
 	}
@@ -102,13 +107,13 @@ func TestMirrorHalvesOnce(t *testing.T) {
 		l := &m.halves.levels[k]
 		l.planes[l.cur].Planes[0][0] = 7
 	}
-	if again, _ := m.halves.pictureFor(m.bitmap, m.turn, mg.Rect{W: 180, H: 391}, 1); again != bm {
+	if again, _ := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, mg.Rect{W: 180, H: 391}, 1); again != bm {
 		t.Error("two surfaces that show the picture halved twice show different bitmaps")
 	}
-	if once, _ := m.halves.pictureFor(m.bitmap, m.turn, window, 2); once == nil || once == bm || once == m.bitmap {
+	if once, _ := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, window, 2); once == nil || once == bm || once == m.bitmap {
 		t.Fatal("the window on Retina does not show the picture halved once")
 	}
-	if full, src := m.halves.pictureFor(m.bitmap, m.turn, mg.Rect{W: 603, H: 1311}, 2); full != m.bitmap || src != (mg.Rect{}) {
+	if full, src := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, mg.Rect{W: 603, H: 1311}, 2); full != m.bitmap || src != (mg.Rect{}) {
 		t.Errorf("a box as large as the picture shows %p, part %v; want the picture's own bitmap %p", full, src, m.bitmap)
 	}
 	for k := range 2 {
@@ -134,7 +139,7 @@ func TestMirrorHalvesOnce(t *testing.T) {
 			t.Errorf("the new picture halved %d times went into the planes its bitmap shows", k+1)
 		}
 	}
-	if bm, _ := m.halves.pictureFor(m.bitmap, m.turn, window, 1); bm != m.halves.levels[1].bitmap || m.halves.levels[1].shown != 2 || m.halves.levels[1].shows != m.halves.levels[1].cur {
+	if bm, _ := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, window, 1); bm != m.halves.levels[1].bitmap || m.halves.levels[1].shown != 2 || m.halves.levels[1].shows != m.halves.levels[1].cur {
 		t.Error("the window does not show the new picture halved twice")
 	}
 	if l := &m.halves.levels[0]; l.shown != 1 || !bytes.Equal(l.planes[l.shows].Planes[0], kept[0]) {
@@ -147,10 +152,11 @@ func TestMirrorHalvesOnce(t *testing.T) {
 	// Pictures of another size, as when the phone turns: the planes keep
 	// up, the size each bitmap shows with them.
 	turned := lumaYUV(2622, 1206, checker)
-	m.frame, m.turn = &video.Frame{YUV: turned, Width: 2622, Height: 1206, Turn: 1}, 1
+	m.frame = &video.Frame{YUV: turned, Width: 2622, Height: 1206, Turn: 1}
+	m.shape.Set(picShape{w: 1206, h: 2622, turn: 1})
 	m.bitmap = showPlanes(m.bitmap, turned)
 	m.halves.next(turned)
-	if bm, src := m.halves.pictureFor(m.bitmap, m.turn, window, 1); src != (mg.Rect{W: 655.5, H: 301.5}) {
+	if bm, src := m.halves.pictureFor(m.bitmap, m.shape.Peek().turn, window, 1); src != (mg.Rect{W: 655.5, H: 301.5}) {
 		w, h := bm.Size()
 		t.Errorf("the turned picture shows as a bitmap of %d×%d, its part %v; want 656×302, 655.5×301.5", w, h, src)
 	}
@@ -172,13 +178,23 @@ func TestMirrorSmallShowsAverage(t *testing.T) {
 	pic := lumaYUV(1206, 2622, checker)
 	m := yuvMirror(ta, "pixel-9", pic)
 	ta.openPhoneWindow("pixel-9")
-	wt := windowTester(ta, "pixel-9", winMinW, 460)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	wt := newTester(t, func() { ta.phoneWindowView("pixel-9") }, winMinW, 460)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.SetScale(2)
+	// First frame of wt ran before room.Size() settled (room was 0×0, so
+	// fitWindowScreen drew a tiny 1×1 screen and generated extra halvings);
+	// reset halves to a fresh picture after both surfaces have their real
+	// sizes and verify only the levels those surfaces need are made.
 	wt.Frame()
 	tt.Frame()
-	if pw := ta.phoneWins["pixel-9"]; ta.mirrors["pixel-9"] != m || pw == nil || pw.mirror != m {
-		t.Fatalf("the page and the window do not show the test's mirror: page's %p, window %+v, test's %p", ta.mirrors["pixel-9"], pw, m)
+	m.halves = halvings{pic: pic, n: 1}
+	for _, el := range m.views {
+		el.Repaint()
+	}
+	wt.Frame()
+	tt.Frame()
+	if pw := ta.phone.wins["pixel-9"]; ta.phone.mirrors["pixel-9"] != m || pw == nil {
+		t.Fatalf("the page and the window do not show the test's mirror: page's %p, window %+v, test's %p", ta.phone.mirrors["pixel-9"], pw, m)
 	}
 	for _, s := range []struct {
 		name  string

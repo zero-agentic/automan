@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -27,55 +28,49 @@ type agentRemover interface {
 	RemoveAgent(ctx context.Context, name string) error
 }
 
-// agentRemoval is Remove's state: the agent the alert asks about, and the
-// agents being removed.
+// agentRemoval is Remove while Settings › Agents shows: the agent the
+// alert asks about, and the agents being removed.
 type agentRemoval struct {
-	asking bool
-	name   string
-	busy   map[string]bool
+	asking *mg.Signal[bool]
+	name   *mg.Signal[string]
+	busy   *mg.Set[string]
+	// gone runs once an agent is removed.
+	gone func(name string)
+}
+
+func newAgentRemoval(gone func(name string)) agentRemoval {
+	return agentRemoval{asking: mg.NewSignal(false), name: mg.NewSignal(""), busy: mg.NewSet[string](), gone: gone}
 }
 
 // removeAgentButton is Remove on the row of an agent the person allowed.
-func (a *app) removeAgentButton(c *mg.Context, name string) {
+func (a *app) removeAgentButton(rm agentRemoval, name string) {
 	if _, ok := a.api.(agentRemover); !ok || name == gateway.BuiltinAgent {
 		return
 	}
-	rm := &a.agents.rm
-	busy := rm.busy[name]
-	if button(c.Key("remove-agent-"+name), locales.SettingsAgentsRemove(), btnOpt{small: true}).
-		Label(locales.SettingsAgentsRemoveLabel(name)).Disabled(busy).Clicked() && !busy {
-		rm.asking, rm.name = true, name
-	}
+	button(locales.SettingsAgentsRemove(), btnOpt{small: true}).Label(locales.SettingsAgentsRemoveLabel(name)).
+		Disabled(func() bool { return rm.busy.Has(name) }).OnClick(func() {
+		rm.name.Set(name)
+		rm.asking.Set(true)
+	}).Style(s.NoShrink(true))
 }
 
 // removeAgentDialog asks before removing the agent whose Remove was
 // clicked. Cancel is the default: Remove is destructive.
-func (a *app) removeAgentDialog(c *mg.Context) {
-	rm := &a.agents.rm
-	if !rm.asking {
-		return
-	}
-	name := rm.name
-	if mg.AlertDialogWith(c.Key("remove-agent"), &rm.asking, locales.SettingsAgentsRemoveTitle(name),
-		locales.SettingsAgentsRemoveMessage(name),
+func (a *app) removeAgentDialog(rm agentRemoval) {
+	mg.AlertDialog(rm.asking, func() string { return locales.SettingsAgentsRemoveTitle(rm.name.Get()) },
+		func() string { return locales.SettingsAgentsRemoveMessage(rm.name.Get()) },
 		mg.AlertButton{Label: locales.SettingsCancel()},
-		mg.AlertButton{Label: locales.SettingsAgentsRemove(), Destructive: true}) == 1 {
-		a.removeAgent(name)
-	}
+		mg.AlertButton{Label: locales.SettingsAgentsRemove(), Destructive: true, OnClick: func() { a.removeAgent(rm, rm.name.Peek()) }})
 }
 
 // removeAgent removes an agent, then reads the list again. An agent the
 // gateway no longer knows went meanwhile, which is what the person wanted.
-func (a *app) removeAgent(name string) {
+func (a *app) removeAgent(rm agentRemoval, name string) {
 	r, ok := a.api.(agentRemover)
-	st := &a.agents
-	if !ok || st.rm.busy[name] {
+	if !ok || rm.busy.PeekHas(name) {
 		return
 	}
-	if st.rm.busy == nil {
-		st.rm.busy = map[string]bool{}
-	}
-	st.rm.busy[name] = true
+	rm.busy.Add(name)
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
@@ -84,21 +79,22 @@ func (a *app) removeAgent(name string) {
 			err = nil
 		}
 		a.post(func() {
-			delete(st.rm.busy, name)
+			rm.busy.Delete(name)
 			if err != nil {
 				logf("automan: remove agent %s: %v", name, err)
-				a.toasts = append(a.toasts, locales.SettingsAgentsRemoveFailed(name, err.Error()))
+				a.toast(locales.SettingsAgentsRemoveFailed(name, err.Error()))
 				return
 			}
 			// It leaves the list at once, and what was being chosen for
 			// it goes: should it come back, it starts afresh.
-			st.list = slices.DeleteFunc(st.list, func(ag gateway.AgentView) bool { return ag.Name == name })
-			if st.editing == name {
-				st.editing = ""
+			l := a.agents.gw.Peek()
+			l.List = slices.DeleteFunc(slices.Clone(l.List), func(ag gateway.AgentView) bool { return ag.Name == name })
+			a.agents.gw.Set(l)
+			if rm.gone != nil {
+				rm.gone(name)
 			}
-			st.forget(name)
-			a.toasts = append(a.toasts, locales.SettingsAgentsRemoveDone(name))
-			st.load(a)
+			a.toast(locales.SettingsAgentsRemoveDone(name))
+			a.agents.readGateway()
 		})
 	}()
 }

@@ -3,6 +3,7 @@ package ui
 import (
 	"testing"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
@@ -19,12 +20,19 @@ import (
 func TestMirrorPinch(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
-	d := ta.devices[0]
+	d := ta.devices.Peek()[0]
 	if !d.Features.Pinch {
 		t.Fatal("the fake phone does not pinch")
 	}
-	m := &mirror{a: ta.app, id: d.Info.ID, picW: 1080, picH: 2400, boxW: 270, boxH: 600}
-	in := func(d gateway.DeviceView, ev mg.InputEvent) bool { return ta.mirrorInput(m, d, ev) }
+	m := ta.mirrorOf(d.Info.ID, false)
+	m.shape.Set(picShape{w: 1080, h: 2400})
+	tt := newTester(t, func() {
+		dev := ta.phoneMemo(d.Info.ID)
+		mg.Box().Style(s.Width(270), s.Height(600)).Children(func() {
+			ta.mirrorView(m, dev, screenOpt{where: onPage, radius: func() float32 { return 0 }})
+		})
+	}, 270, 600)
+	tt.Frame()
 	pinches := func(from int) []fakeapi.Input {
 		var out []fakeapi.Input
 		for _, in := range ta.api.Inputs()[from:] {
@@ -40,14 +48,12 @@ func TestMirrorPinch(t *testing.T) {
 	// A touchpad's pinch at the middle: the fingers go down along the
 	// screen's length, around the pointer, and apart by its scale.
 	for range 3 {
-		if !in(d, mg.InputEvent{Kind: mg.InputZoom, X: 135, Y: 300, Scale: 1.25}) {
-			t.Fatal("zoom not taken")
-		}
+		tt.Pinch(mg.Point{X: 135, Y: 300}, 1.25)
 	}
 	if m.pinch == nil {
 		t.Fatal("no fingers down")
 	}
-	in(d, mg.InputEvent{Kind: mg.InputScroll, X: 135, Y: 300, DY: 40, Precise: true}) // no scrolling while pinching
+	tt.Wheel(mg.Point{X: 135, Y: 300}, 0, 40, true, 0) // no scrolling while pinching
 	var got []fakeapi.Input
 	ta.waitFor(t, "the fingers to lift", func() bool { got = ta.api.Inputs(); return len(got) >= 5 })
 	got = pinches(0)
@@ -71,7 +77,7 @@ func TestMirrorPinch(t *testing.T) {
 	// A long pinch out lifts the fingers where they meet and starts again.
 	n := len(ta.api.Inputs())
 	for range 12 {
-		in(d, mg.InputEvent{Kind: mg.InputZoom, X: 135, Y: 300, Scale: 0.8})
+		tt.Pinch(mg.Point{X: 135, Y: 300}, 0.8)
 	}
 	ta.waitFor(t, "the fingers to lift", func() bool {
 		ins := ta.api.Inputs()
@@ -96,9 +102,9 @@ func TestMirrorPinch(t *testing.T) {
 
 	// Option-drag: the second finger mirrors the pointer across the centre.
 	n = len(ta.api.Inputs())
-	in(d, mg.InputEvent{Kind: mg.InputPointerDown, X: 67.5, Y: 150, Mods: mg.Alt})
-	in(d, mg.InputEvent{Kind: mg.InputPointerMove, X: 30, Y: 60})
-	in(d, mg.InputEvent{Kind: mg.InputPointerUp, X: 30, Y: 60})
+	tt.Press(mg.Point{X: 67.5, Y: 150}, mg.Alt)
+	tt.MoveTo(mg.Point{X: 30, Y: 60})
+	tt.Release(mg.Point{X: 30, Y: 60})
 	ta.waitFor(t, "the drag", func() bool { return len(ta.api.Inputs()) >= n+3 })
 	want := []fakeapi.Input{
 		{Device: "pixel-9", Kind: "touch2", Action: driver.TouchDown, Point: screen.Point{X: 270, Y: 600}, Point2: screen.Point{X: 809, Y: 1799}},
@@ -113,13 +119,17 @@ func TestMirrorPinch(t *testing.T) {
 
 	// A phone that cannot pinch: the touchpad's pinch is not taken, and
 	// Option-drag is a plain drag.
-	d.Features.Pinch = false
-	if in(d, mg.InputEvent{Kind: mg.InputZoom, X: 135, Y: 300, Scale: 1.25}) {
+	ta.gw.Update(func(v *gwView) {
+		v.Devices[0].Features.Pinch = false
+	})
+	tt.Frame()
+	n = len(ta.api.Inputs())
+	tt.Pinch(mg.Point{X: 135, Y: 300}, 1.25)
+	if m.pinch != nil {
 		t.Error("zoom taken by a phone that cannot pinch")
 	}
-	n = len(ta.api.Inputs())
-	in(d, mg.InputEvent{Kind: mg.InputPointerDown, X: 67.5, Y: 150, Mods: mg.Alt})
-	in(d, mg.InputEvent{Kind: mg.InputPointerUp, X: 67.5, Y: 150})
+	tt.Press(mg.Point{X: 67.5, Y: 150}, mg.Alt)
+	tt.Release(mg.Point{X: 67.5, Y: 150})
 	ta.waitFor(t, "the touch", func() bool { return len(ta.api.Inputs()) >= n+2 })
 	if got := ta.api.Inputs()[n]; got.Kind != "touch" || got.Point != (screen.Point{X: 270, Y: 600}) {
 		t.Errorf("Option-click on a phone that cannot pinch: %+v", got)

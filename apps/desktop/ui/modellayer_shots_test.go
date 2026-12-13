@@ -5,6 +5,8 @@ import (
 	"testing"
 	"time"
 
+	mg "github.com/egoist/mygo/ui"
+
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/agent"
 	"github.com/zero-agentic/automan/harness/ai"
@@ -43,21 +45,20 @@ func TestModelScreenshots(t *testing.T) {
 		ta, fp, id := panelApp(t)
 		ta.newThread(id)
 		threeProviders(t, ta)
-		ta.ask.model = true
-		ps.take(ta, "models", false, false)
-		ta.ask.model = false
+		ps.takeAfter(ta, "models", false, false, func(tt *mg.Tester) {
+			press(t, tt, ta.modelName(ta.pilotConfig().Provider, ta.pilotConfig().Model))
+		})
 
 		// The reasoning menu: Opus 5.5 has no Off; Sonnet 5.5 has every
 		// level; DeepSeek Flash has Off, Low, High and Max; a model that
 		// does not reason has none.
-		ta.ask.reason = true
-		ps.take(ta, "reason-menu", false, false)
+		ps.takeAfter(ta, "reason-menu", false, false, func(tt *mg.Tester) { press(t, tt, locales.ComposerReasoning()) })
 		useModel(ta, providers.Anthropic, "claude-sonnet-5-5")
-		ps.take(ta, "reason-menu-sonnet", false, false)
+		ps.takeAfter(ta, "reason-menu-sonnet", false, false, func(tt *mg.Tester) { press(t, tt, locales.ComposerReasoning()) })
 		useModel(ta, "deepseek", "deepseek-flash")
-		ps.take(ta, "reason-menu-deepseek", false, false)
-		ta.ask.reason = false
+		ps.takeAfter(ta, "reason-menu-deepseek", false, false, func(tt *mg.Tester) { press(t, tt, locales.ComposerReasoning()) })
 		saveTestKey(t, ta, "openrouter")
+		ta.addModel("openrouter", "acme/plain")
 		useModel(ta, "openrouter", "acme/plain")
 		ps.take(ta, "reason-none", false, false)
 		useModel(ta, providers.Anthropic, providers.DefaultModel)
@@ -75,16 +76,14 @@ func TestModelScreenshots(t *testing.T) {
 		showConv(ta, fp, done, convSteps(w, done.Started, "", ""))
 		ps.take(ta, "context-full", false, false)
 		ps.hover(ta, "context-tip", locales.ComposerContext())
-		ta.ask.meter = true
-		ps.take(ta, "context-open", false, false)
-		ta.ask.meter = false
+		ps.takeAfter(ta, "context-open", false, false, func(tt *mg.Tester) { press(t, tt, locales.ComposerContext()) })
 		fp.mu.Lock()
 		fp.modelErr = operator.ErrTooLong
 		fp.mu.Unlock()
-		oa := ta.prov.list[ta.prov.find("openai")]
+		oa, _ := ta.prov.list.Peek().Find("openai")
 		sol, _ := oa.Model("gpt-6.1-sol")
-		ta.switchModel(done.ID, oa, sol)
-		ta.waitFor(t, "the refusal", func() bool { ta.drain(); return ta.draftOf(done.ID).err != "" })
+		ta.switchModel(done.ID, ta.draftOf(done.ID), oa, sol)
+		ta.waitFor(t, "the refusal", func() bool { ta.drain(); return ta.draftOf(done.ID).err.Peek() != "" })
 		ps.take(ta, "too-long", false, false)
 		ta.newThread(id)
 		ps.take(ta, "context-new", false, false)
@@ -99,26 +98,28 @@ func TestModelScreenshots(t *testing.T) {
 		fp.mu.Lock()
 		fp.streaming = map[string]ai.AssistantMessage{run.ID: {Content: []ai.Content{ai.ThinkingContent{Thinking: sw[0]}, ai.TextContent{Text: sw[1]}}}}
 		fp.mu.Unlock()
+		ta.pilotChanged()
 		ps.take(ta, "streaming", false, false)
 		key := threadRef{Conv: run.ID}.key() + "/run:0"
-		ta.right.phone(id).open[key] = true
+		ta.right.phone(id).open.Add(key)
 		ps.take(ta, "streaming-open", false, false)
-		ta.right.phone(id).open[key+"/thinking"] = true
+		ta.right.phone(id).open.Add(key + "/thinking")
 		ps.take(ta, "thinking-open", false, false)
 		fp.mu.Lock()
 		fp.streaming = nil
 		fp.mu.Unlock()
+		ta.pilotChanged()
 
 		// The earlier steps summarized: while it runs, open; then the line
 		// in the thread, the context about what is left; and a summary that
 		// failed.
-		ta.right.phone(id).open[key] = false
+		ta.right.phone(id).open.Delete(key)
 		run.Version, run.Compacting = 2, &runtime.Compacting{Reason: agent.CompactThreshold, Started: now}
 		showConv(ta, fp, run, convSteps(w, run.Started, "", ""))
 		ps.take(ta, "summarizing", false, false)
-		ta.right.phone(id).open[key] = true
+		ta.right.phone(id).open.Add(key)
 		ps.take(ta, "summarizing-open", false, false)
-		ta.right.phone(id).open[key] = false
+		ta.right.phone(id).open.Delete(key)
 		run.Version, run.Compacting = 3, nil
 		run.Compactions = []runtime.Compaction{{At: now.Add(-5 * time.Second), Reason: agent.CompactThreshold, TokensBefore: 182_400, Cost: 0.021}}
 		run.Context = runtime.Context{Tokens: 31_200, Window: 200_000, Estimated: true}
@@ -140,30 +141,34 @@ func TestModelScreenshots(t *testing.T) {
 		}
 		showConv(ta, fp, done, steps)
 		thinkKey := threadRef{Conv: done.ID}.key() + "/run:0"
-		ta.right.phone(id).open[thinkKey] = true
+		ta.right.phone(id).open.Add(thinkKey)
 		ps.take(ta, "step-thinking", false, false)
-		ta.previews[thinkKey+"/2/thinking"] = true
+		ta.right.previews.Add(thinkKey + "/2/thinking")
 		ps.take(ta, "step-thinking-open", false, false)
 
 		// Settings › Providers: a model's capabilities, and its prices
 		// with the cache's.
 		ta.openProvider(providers.Anthropic)
-		pr := ta.prov.list[ta.prov.find(providers.Anthropic)]
+		pr, _ := ta.prov.list.Peek().Find(providers.Anthropic)
 		sonnet, _ := pr.Model("claude-sonnet-5-5")
-		ta.toggleGear(pr, sonnet)
-		ps.take(ta, "providers-prices", false, true)
-		ta.toggleGear(pr, sonnet)
+		ps.takeAfter(ta, "providers-prices", false, true, func(tt *mg.Tester) {
+			clickIn(t, tt, sonnet.Name, locales.ProvidersModelSettings())
+		})
 
 		// A model typed in, which reasons at some levels and reads pictures.
 		ta.openProvider("openrouter")
 		ta.addModel("openrouter", "acme/reasoner")
-		or := ta.prov.list[ta.prov.find("openrouter")]
+		or, _ := ta.prov.list.Peek().Find("openrouter")
 		typed, _ := or.Model("acme/reasoner")
-		ta.toggleGear(or, typed)
-		ta.prov.caps.reasoning, ta.prov.caps.images, ta.prov.caps.window = true, true, "128000"
-		ta.prov.caps.levels[ai.ThinkingOff] = false
-		ta.setModelCaps("openrouter", "acme/reasoner")
-		ps.take(ta, "providers-caps", false, true)
-		ta.page = pagePhones
+		cv := capsOf(or, typed)
+		cv.reasoning, cv.images, cv.imagesSaid, cv.window = true, true, true, "128000"
+		cv.levels[ai.ThinkingOff] = false
+		if err := ta.setModelCaps("openrouter", "acme/reasoner", cv); err != "" {
+			t.Fatal(err)
+		}
+		ps.takeAfter(ta, "providers-caps", false, true, func(tt *mg.Tester) {
+			clickIn(t, tt, "acme/reasoner", locales.ProvidersModelSettings())
+		})
+		ta.page.Set(pagePhones)
 	}
 }

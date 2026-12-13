@@ -3,8 +3,10 @@ package ui
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -24,17 +26,23 @@ type phoneRemover interface {
 	RemoveDevice(ctx context.Context, deviceID string, opt gateway.RemoveOptions) error
 }
 
-// removeState is the remove dialog's: which phone it asks about, as it was
-// when the dialog opened, should it go meanwhile.
-type removeState struct {
-	open     bool
-	id       string
-	name     string
+// removeAsk is the remove dialog's: whether it shows, the phone it asks
+// about as it was when it opened, should it go meanwhile, and whether the
+// gateway removes it now.
+type removeAsk struct {
+	open  *mg.Signal[bool]
+	phone *mg.Signal[removing]
+	busy  *mg.Signal[bool]
+}
+
+// removing is the phone the dialog asks about.
+type removing struct {
+	id, name string
 	platform driver.Platform
-	history  bool // delete its history too
-	busy     bool
-	notes    []string // the notes while busy, as they were when Remove was clicked
-	err      string
+}
+
+func newRemoveAsk() removeAsk {
+	return removeAsk{open: mg.NewSignal(false), phone: mg.NewSignal(removing{}), busy: mg.NewSignal(false)}
 }
 
 // canRemove reports whether the gateway removes phones.
@@ -45,29 +53,31 @@ func (a *app) canRemove() bool {
 
 // askRemove opens the dialog about a phone.
 func (a *app) askRemove(d gateway.DeviceView) {
-	if !a.canRemove() || a.rm.busy {
+	rm := a.phone.remove
+	if !a.canRemove() || rm.busy.Peek() {
 		return
 	}
-	a.rm = removeState{open: true, id: d.Info.ID, name: d.Info.Name, platform: d.Info.Platform}
+	rm.phone.Set(removing{d.Info.ID, d.Info.Name, d.Info.Platform})
+	rm.open.Set(true)
 }
 
 // removeMenuItem adds Remove this phone… to a phone's context menu, which
 // is given only when canRemove.
-func (a *app) removeMenuItem(m *mg.Menu, d gateway.DeviceView) {
-	if m.Item(locales.RemovePhoneMenu()).Chosen() {
-		a.askRemove(d)
-	}
+func (a *app) removeMenuItem(m *mg.Menu, id string) {
+	m.Item(locales.RemovePhoneMenu()).OnClick(func() {
+		if d := a.device(id); d != nil {
+			a.askRemove(*d)
+		}
+	})
 }
 
 // removeLink is Remove this phone on the page of a phone that is offline or
 // needs setup, where there is no ⋯ menu.
-func (a *app) removeLink(c *mg.Context, d gateway.DeviceView) {
+func (a *app) removeLink(dev *mg.Memo[gateway.DeviceView]) {
 	if !a.canRemove() {
 		return
 	}
-	if quietButton(c.Key("remove-link-"+d.Info.ID), locales.RemovePhoneLink()).Clicked() {
-		a.askRemove(d)
-	}
+	quietButton(locales.RemovePhoneLink()).OnClick(func() { a.askRemove(dev.Peek()) })
 }
 
 // removeNotes say what removing the phone does that depends on how it is
@@ -94,113 +104,127 @@ func removeNotes(d *gateway.DeviceView, platform driver.Platform) []string {
 	return append(notes, locales.RemovePhoneTrust())
 }
 
-// removeDialog asks before removing a phone.
-func (a *app) removeDialog(c *mg.Context) {
-	st := &a.rm
-	if !st.open {
-		return
-	}
-	d := a.device(st.id)
-	if d == nil && !st.busy {
-		*st = removeState{} // it went meanwhile
-		return
-	}
-	p := pal(c)
-	title := locales.RemovePhoneTitle(st.name)
-	sheet(c.Key("remove-phone"), &st.open, func() {
-		mg.Column(c).Width(480).Gap(14).Label(title).Children(func() {
-			mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Column(c).Gap(6).Children(func() {
-				bullet := func(text string) {
-					mg.Row(c).Gap(8).AlignItems(mg.Start).Children(func() {
-						mg.Text(c, "•").FontSize(fsSmall).TextColor(p.ink3)
-						mg.Text(c, text).FontSize(fsSmall).TextColor(p.ink2).Grow(1).MinWidth(0)
+// removeDialog asks before removing a phone. It stays while the gateway
+// removes it, and closes should the phone go meanwhile.
+func (a *app) removeDialog() {
+	rm := a.phone.remove
+	mg.Watch(func() bool {
+		ph := rm.phone.Get()
+		gone := true
+		for _, d := range a.devices.Get() {
+			gone = gone && d.Info.ID != ph.id
+		}
+		return rm.open.Get() && gone && !rm.busy.Get()
+	}, func(gone, _ bool) {
+		if gone {
+			rm.open.Set(false)
+		}
+	})
+	mg.Watch(rm.open.Get, func(open, _ bool) {
+		if !open && rm.busy.Peek() {
+			rm.open.Set(true) // it closes when the gateway answers
+		}
+	})
+	sheet(rm.open, func() {
+		ph := rm.phone.Peek()
+		history := mg.NewSignal(false)
+		failed := mg.NewSignal("")
+		// The notes while busy are as they were when Remove was clicked:
+		// the phone leaves the list before the gateway answers.
+		kept := mg.NewSignalFunc([]string(nil), nil)
+		title := locales.RemovePhoneTitle(ph.name)
+		mg.Column().Style(s.Width(480), s.Gap(14)).Label(title).Children(func() {
+			mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+			mg.Column().Style(s.Gap(6)).Children(func() {
+				bullet := func(text func() string) {
+					mg.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+						mg.Text("•").Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+						mg.Text(text).Style(secondary, s.Grow(1), s.MinWidth(0))
 					})
 				}
-				bullet(locales.RemovePhoneGoesList())
-				bullet(locales.RemovePhoneGoesSettings())
-				if t := a.taskOf(st.id); t != nil && running(t.State) {
-					bullet(locales.RemovePhoneGoesTask(agentOrTheAgent(t), t.Title))
+				bullet(locales.RemovePhoneGoesList)
+				bullet(locales.RemovePhoneGoesSettings)
+				task := func() *gateway.TaskView {
+					if t := taskOf(a.tasks.Get(), ph.id); t != nil && running(t.State) {
+						return t
+					}
+					return nil
 				}
+				mg.Show(func() bool { return task() != nil }, func() {
+					bullet(func() string { t := task(); return locales.RemovePhoneGoesTask(agentOrTheAgent(t), t.Title) })
+				})
 			})
-			mg.Column(c).Gap(4).Children(func() {
-				mg.Checkbox(c.Key("remove-history"), &st.history, locales.RemovePhoneHistory()).Disabled(st.busy)
-				if !st.history {
-					mg.Text(c, locales.RemovePhoneHistoryStays()).FontSize(fsCaption).TextColor(p.ink3).Padding(0, 0, 0, 26)
-				}
+			mg.Column().Style(s.Gap(4)).Children(func() {
+				mg.Checkbox(history, locales.RemovePhoneHistory()).Disabled(rm.busy)
+				mg.Show(func() bool { return !history.Get() }, func() {
+					mg.Text(locales.RemovePhoneHistoryStays()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.PaddingLeft(26))
+				})
 			})
-			notes := st.notes
-			if !st.busy {
-				notes = removeNotes(d, st.platform)
-			}
-			mg.Column(c).Gap(6).Padding(10, 12).Radius(8).Background(p.bg2).Border(1, p.line).Children(func() {
-				for _, note := range notes {
-					mg.Text(c, note).FontSize(fsSmall).TextColor(p.ink2)
+			notes := mg.NewMemoFunc(func() []string {
+				if k := kept.Get(); k != nil {
+					return k
 				}
+				return removeNotes(a.deviceOf(ph.id), ph.platform)
+			}, nil)
+			mg.Column().Style(s.Gap(6), s.Padding(10, 12), s.Radius(8), s.Background(pal.bg2), s.BorderWidth(1), s.BorderColor(pal.line)).Children(func() {
+				mg.For(notes, func(n string) string { return n }, func(n string) {
+					mg.Text(n).Style(secondary)
+				})
 			})
-			if st.err != "" {
-				mg.Text(c, st.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			}
-			mg.Row(c).Gap(8).Justify(mg.End).AlignItems(mg.Center).Children(func() {
-				if st.busy {
-					spinner(c)
+			redText(failed)
+			mg.Row().Style(s.Gap(8), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+				mg.Show(rm.busy.Get, func() { spinner() })
+				button(locales.RemovePhoneCancel(), btnOpt{}).Disabled(rm.busy).OnClick(func() { rm.open.Set(false) })
+				label := func() string {
+					if rm.busy.Get() {
+						return locales.RemovePhoneBusy()
+					}
+					return locales.RemovePhoneConfirm()
 				}
-				if button(c, locales.RemovePhoneCancel(), btnOpt{}).Disabled(st.busy).Clicked() && !st.busy {
-					st.open = false
-				}
-				label := locales.RemovePhoneConfirm()
-				if st.busy {
-					label = locales.RemovePhoneBusy()
-				}
-				if button(c, label, btnOpt{kind: btnRed}).Disabled(st.busy).Clicked() && !st.busy {
-					a.removePhone()
-				}
+				mg.ButtonBase().Style(buttonStyles[btnRed][0][0]).Label(label).Disabled(rm.busy).OnClick(func() {
+					kept.Set(removeNotes(a.device(ph.id), ph.platform))
+					failed.Set("")
+					a.removePhone(ph, history.Peek(), failed)
+				}).Children(func() { mg.Text(label).Style(s.NoWrap(true)) })
 			})
 		})
 	})
-	if st.busy {
-		st.open = true // it closes when the gateway answers
-	}
 }
 
 // removePhone removes the phone the dialog asks about: the gateway forgets
-// it, then the client its PIN.
-func (a *app) removePhone() {
-	st := &a.rm
+// it, then the client its PIN. Why it failed goes in failed.
+func (a *app) removePhone(ph removing, history bool, failed *mg.Signal[string]) {
+	rm := a.phone.remove
 	r, ok := a.api.(phoneRemover)
-	if !ok || st.busy {
+	if !ok || rm.busy.Peek() {
 		return
 	}
-	st.busy, st.err = true, ""
-	st.notes = removeNotes(a.device(st.id), st.platform) // the phone leaves the list before the gateway answers
-	id, name, history := st.id, st.name, st.history
+	rm.busy.Set(true)
 	store := a.opt.PINs
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		defer cancel()
-		err := r.RemoveDevice(ctx, id, gateway.RemoveOptions{History: history})
+		err := r.RemoveDevice(ctx, ph.id, gateway.RemoveOptions{History: history})
 		removed := err == nil || errors.Is(err, gateway.ErrUnknownDevice) || errors.Is(err, gateway.ErrHistoryNotDeleted)
 		var pinErr error
 		if removed {
-			if perr := store.Delete(id); perr != nil {
-				pinErr = perr
-			}
+			pinErr = store.Delete(ph.id)
 		}
 		a.post(func() {
-			st.busy = false
+			rm.busy.Set(false)
 			if !removed {
-				st.err = locales.RemovePhoneFailed(name, err.Error())
+				failed.Set(locales.RemovePhoneFailed(ph.name, err.Error()))
 				return
 			}
-			*st = removeState{}
-			a.forgetPhone(id, history)
+			rm.open.Set(false)
+			a.forgetPhone(ph.id, history)
 			switch {
 			case errors.Is(err, gateway.ErrHistoryNotDeleted):
-				a.toasts = append(a.toasts, locales.RemovePhoneHistoryFailed(name, err.Error()))
+				a.toast(locales.RemovePhoneHistoryFailed(ph.name, err.Error()))
 			case pinErr != nil:
-				a.toasts = append(a.toasts, locales.RemovePhonePINFailed(name, pinErr.Error()))
+				a.toast(locales.RemovePhonePINFailed(ph.name, pinErr.Error()))
 			default:
-				a.toasts = append(a.toasts, locales.RemovePhoneDone(name))
+				a.toast(locales.RemovePhoneDone(ph.name))
 			}
 		})
 	}()
@@ -209,52 +233,23 @@ func (a *app) removePhone() {
 // forgetPhone drops what the client keeps about a removed phone, so it
 // starts afresh should it come back.
 func (a *app) forgetPhone(id string, history bool) {
-	pin := &a.pin
-	for _, m := range []map[string]bool{pin.saved, pin.asked, pin.unlocking, pin.later, pin.wrong} {
-		delete(m, id)
+	a.forgetPIN(id)
+	a.forgetWindow(id)
+	bg := &a.phone.bg
+	delete(bg.busy, id)
+	if _, ok := bg.on.Peek()[id]; ok {
+		bg.on.Set(without(bg.on.Peek(), id))
 	}
-	if pin.editing == id {
-		pin.editing, pin.value, pin.err = "", "", ""
-		pin.gen++
+	if _, ok := bg.phone.Peek()[id]; ok {
+		bg.phone.Set(without(bg.phone.Peek(), id))
 	}
-	// Its unlock window, which the gateway ended with the phone.
-	delete(a.uw.busy, id)
-	delete(a.uw.want, id)
-	delete(a.uw.refused, id)
-	if a.uw.choosing == id {
-		a.uw.choosing = ""
+	if _, ok := a.phone.rot.got.Peek()[id]; ok {
+		a.phone.rot.setGot(id, "")
 	}
-	delete(a.bg.on, id)
-	delete(a.bg.busy, id)
-	delete(a.bg.phone, id)
-	a.forgetTraffic(id)
-	comp := &a.comp
-	delete(comp.state, id)
-	delete(comp.checked, id)
-	delete(comp.loading, id)
-	delete(comp.installing, id)
-	delete(comp.err, id)
-	delete(comp.failure, id)
-	delete(comp.later, id)
-	a.forgetRefused(id)
-	conn := &a.conn // Settings › Phones' connection choice, read again should it come back
-	delete(conn.got, id)
-	delete(conn.at, id)
-	delete(conn.loading, id)
-	delete(conn.busy, id)
-	delete(conn.chosen, id)
-	delete(a.chk.runs, id) // its checkup, which shows in place of the mirror
-	delete(a.chk.family, id)
-	if a.chk.showing == id {
-		a.chk.showing = ""
-	}
-	delete(a.droid.waiting, id) // Add phone's wait for the phone to allow this computer
-	if a.droid.auto == id {
-		a.droid.auto, a.droid.autoBrand = "", ""
-	}
-	delete(a.more, id)
-	delete(a.more, "tile:"+id)
-	if history && a.act.loaded {
-		a.act.load(a)
+	delete(a.phone.winTop, id)
+	a.forgetCompanion(id)
+	a.forgetLinks(id)
+	if history {
+		a.history.Set(slices.DeleteFunc(slices.Clone(a.history.Peek()), func(t gateway.TaskView) bool { return t.DeviceID == id }))
 	}
 }

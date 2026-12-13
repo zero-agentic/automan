@@ -1,9 +1,11 @@
 package ui
 
 import (
+	"context"
 	"runtime"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -16,243 +18,219 @@ import (
 // phone's checkup. Before USB debugging is on, adb cannot see the phone at
 // all, so the first steps show until it turns up.
 
-// droidState is the Android steps'.
-type droidState struct {
-	brand string // the maker whose steps show; "" for stock Android's until one is picked
-	// auto is the phone whose checkup picked brand, and autoBrand what it
-	// picked; the note says so while the person keeps it.
-	auto, autoBrand string
-	// waiting is when each phone began to wait for the person to allow
-	// this computer, to say what to try when no prompt shows.
-	waiting map[string]time.Time
-	// host is what the computer lacks for Android phones (the bundled
-	// adb's HostCheck), asked every 2 s while the steps show. hostSeq
-	// counts the adb server's restarts from Add phone
-	// (afterServerRestart), so that an answer asked for before one is
-	// dropped.
-	host     driver.HostCheck
-	hostAt   time.Time
-	hostBusy bool
-	hostSeq  int
-}
-
 // hostCheckLister is a gateway that says what the computer lacks for each
 // platform's phones (gateway.HostChecks).
 type hostCheckLister interface {
 	HostChecks() map[driver.Platform]driver.HostCheck
 }
 
-// androidHost returns what the computer lacks for Android phones, asking
-// the gateway off the UI thread every 2 s. An answer to a question asked
-// before the adb server restarted from Add phone is dropped, and the next
-// frame asks again (afterServerRestart).
-func (a *app) androidHost(c *mg.Context) driver.HostCheck {
-	st := &a.droid
+// hostEvery is how often the steps ask what the computer lacks.
+const hostEvery = 2 * time.Second
+
+// hostCheck follows what the computer lacks for a platform's phones,
+// asking the gateway off the main thread every hostEvery while the
+// component making it shows; again asks at once.
+func (a *app) hostCheck(pf driver.Platform) (host *mg.Signal[driver.HostCheck], again func()) {
+	host = mg.NewSignal(driver.HostCheck{})
 	hc, ok := a.api.(hostCheckLister)
 	if !ok {
-		return driver.HostCheck{}
+		return host, func() {}
 	}
-	if !st.hostBusy && time.Since(st.hostAt) >= 2*time.Second {
-		st.hostBusy = true
-		seq := st.hostSeq
-		go func() {
-			h := hc.HostChecks()[driver.Android]
-			a.post(func() {
-				st.hostBusy = false
-				if st.hostSeq == seq {
-					st.host, st.hostAt = h, time.Now()
-				}
-			})
-		}()
-	}
-	c.After(2 * time.Second)
-	return st.host
+	again = poll(a, hostEvery, func(context.Context) driver.HostCheck { return hc.HostChecks()[pf] }, host.Set)
+	return host, again
 }
 
 // noPromptAfter is how long a phone waits for Allow before the steps say
 // what to do when the phone shows no prompt.
 const noPromptAfter = 12 * time.Second
 
-// androidBeingAdded returns the Android phone the steps follow: one that
-// turned up since the step began, else one still waiting to be allowed.
-func (a *app) androidBeingAdded() *gateway.DeviceView {
-	if d := a.add.fresh(a, driver.Android); d != nil {
-		return d
+// beingAdded is the Android phone the steps follow: one that turned up
+// since the step began, else one still waiting to be allowed; the zero
+// DeviceView for none.
+func (v *addView) beingAdded() gateway.DeviceView {
+	if d := v.fresh(driver.Android); d != nil {
+		return *d
 	}
-	for i := range a.devices {
-		d := &a.devices[i]
+	for _, d := range v.a.devices.Get() {
 		if d.Info.Platform == driver.Android && (d.Info.State == driver.StateUnauthorized || d.Info.State == driver.StateNeedsSetup) {
 			return d
 		}
 	}
-	return nil
+	return gateway.DeviceView{}
 }
 
 // recognize switches the steps to the maker of the phone, once its
 // checkup read it.
-func (a *app) recognize(d gateway.DeviceView, run *checkupRun) {
-	st := &a.droid
-	if run == nil || !run.have || st.auto == d.Info.ID || run.view.Family+run.view.System == "" {
-		return
-	}
-	st.brand = brandOfFamily(run.view.Family)
-	st.auto, st.autoBrand = d.Info.ID, st.brand
+func (v *addView) recognize(id string) {
+	run := v.a.checkupOf(id)
+	mg.Watch(func() string {
+		r := run.Get()
+		if !r.have || r.view.Family+r.view.System == "" {
+			return ""
+		}
+		return brandOfFamily(r.view.Family)
+	}, func(b, _ string) {
+		if b != "" && v.auto.Peek().id != id {
+			v.brand.Set(b)
+			v.auto.Set(autoPick{id: id, brand: b})
+		}
+	})
 }
 
-func (a *app) addAndroid(c *mg.Context) {
-	s := &a.add
-	st := &a.droid
-	heading(c, locales.AddAndroidTitle(), locales.AddAndroidDetail())
-	d := a.androidBeingAdded()
-	online := d != nil && d.Info.State == driver.StateOnline
-	var run *checkupRun
-	if online {
-		run = a.keepChecked(*d)
-		a.recognize(*d, run)
-	}
-	a.brandPicker(c, d)
+func (v *addView) android() {
+	a := v.a
+	heading(locales.AddAndroidTitle(), locales.AddAndroidDetail())
+	ph := mg.NewMemoFunc(v.beingAdded, samePhone)
+	online := mg.NewMemo(func() string {
+		if d := ph.Get(); d.Info.State == driver.StateOnline {
+			return d.Info.ID
+		}
+		return ""
+	})
+	// The phone's checkup, which recognizes its maker.
+	mg.DynamicOn(online.Get, func(id string) {
+		if id != "" {
+			a.keepChecked(id)
+			v.recognize(id)
+		}
+	})
+	v.brandPicker()
 	// adb that does not work keeps any phone from showing up: say so first,
 	// with Restart adb server… under an adb server that cannot reach the
 	// network (adbserver.go).
-	if h := a.androidHost(c); h.Missing != "" {
-		if words := hostWords(h.Missing, h.Detail); words != "" {
-			guideProblem(c, words, h.Detail)
-			if h.Missing == "adb_no_network" {
-				a.serverRestartAt(c, "host")
-			}
+	host, again := a.hostCheck(driver.Android)
+	a.afterServerRestart(func() {
+		if host.Peek().Missing == "adb_no_network" {
+			host.Set(driver.HostCheck{})
 		}
-	}
-	b := brandByID(nonEmpty(st.brand, "other"))
-	seen, before := d != nil, guideNow
-	if seen {
-		before = guideDone
-	}
-	plug, check := guideNow, guideLater
-	if online {
-		plug, check = guideDone, guideNow
-	}
-	mg.Column(c).Gap(14).Role(mg.RoleList).Label(locales.AddAndroidStepsLabel()).Children(func() {
-		guideRow(c, 1, locales.AddAndroidStepDev(), before, func() {
-			menuPath(c, b.about(), b.tap())
-			guideText(c, locales.AddAndroidStepDevTap(b.tap()))
-			if n := b.aboutNote(); n != "" {
-				guideNote(c, n)
+		again()
+	})
+	mg.Show(func() bool { h := host.Get(); return hostWords(h.Missing, h.Detail) != "" }, func() {
+		mg.DynamicOn(host.Get, func(h driver.HostCheck) {
+			guideProblem(hostWords(h.Missing, h.Detail), h.Detail)
+			if h.Missing == "adb_no_network" {
+				a.serverRestartAt()
 			}
-		})
-		guideRow(c, 2, locales.AddAndroidStepUSB(), before, func() {
-			menuPath(c, b.dev(), "")
-			switchList(c, b.switches())
-			if n := b.note(); n != "" {
-				guideNote(c, n)
-			}
-		})
-		guideRow(c, 3, locales.AddAndroidStepPlug(), plug, func() {
-			always, allow := b.prompt()
-			guideText(c, locales.AddAndroidStepPlugDetail(allow))
-			allowSketch(c, always, allow)
-			a.plugStatus(c, d)
-		})
-		guideRow(c, 4, locales.AddAndroidStepCheck(), check, func() {
-			guideText(c, locales.AddAndroidStepCheckDetail())
-			// Done comes first: the items can be long, and none of them
-			// keeps the phone from being added.
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.AddPhoneDone(), btnOpt{kind: btnPrimary}).Clicked() {
-					a.selectPhone(d.Info.ID)
-					s.step = ""
-				}
-				again := button(c, locales.CheckupAgain(), btnOpt{}).Disabled(run != nil && run.running)
-				if again.Clicked() {
-					a.runCheckup(*d)
-				}
-			})
-			a.checkupList(c, *d, run, true)
-			a.addAndroidWiFi(c, *d)
 		})
 	})
-	if online {
-		return
-	}
-	mg.Row(c).Gap(18).Wrap().Children(func() {
-		if linkButton(c, locales.AddPhoneOrWiFi()).Clicked() {
-			s.step = "qr"
-			s.snapshot(a)
+	waiting := map[string]time.Time{}
+	mg.Dynamic(func() {
+		d, b := ph.Get(), brandByID(v.brand.Get())
+		seen, on := d.Info.ID != "", d.Info.State == driver.StateOnline
+		before, plug, check := guideNow, guideNow, guideLater
+		if seen {
+			before = guideDone
 		}
-		// An Android 10 phone cannot pair over Wi-Fi: one switched to Wi-Fi
-		// elsewhere is reached by its address (addAddress).
-		if _, ok := a.api.(wifiConnector); ok && linkButton(c, locales.AddAndroidAddress()).Clicked() {
-			s.step = "address"
-			s.pair.formErr = ""
-			s.snapshot(a)
+		if on {
+			plug, check = guideDone, guideNow
 		}
-		if _, ok := a.api.(tailnetter); ok && linkButton(c, locales.AddAndroidTailnet()).Clicked() {
-			s.step = "tailnet"
-			s.snapshot(a)
-		}
+		guideSteps(locales.AddAndroidStepsLabel(), func() {
+			guideRow(1, locales.AddAndroidStepDev(), before, func() {
+				menuPath(b.about(), b.tap())
+				guideText(locales.AddAndroidStepDevTap(b.tap()))
+				if n := b.aboutNote(); n != "" {
+					guideNote(n)
+				}
+			})
+			guideRow(2, locales.AddAndroidStepUSB(), before, func() {
+				menuPath(b.dev(), "")
+				switchList(b.switches())
+				if n := b.note(); n != "" {
+					guideNote(n)
+				}
+			})
+			guideRow(3, locales.AddAndroidStepPlug(), plug, func() {
+				always, allow := b.prompt()
+				guideText(locales.AddAndroidStepPlugDetail(allow))
+				allowSketch(always, allow)
+				v.plugStatus(d, waiting)
+			})
+			guideRow(4, locales.AddAndroidStepCheck(), check, func() {
+				guideText(locales.AddAndroidStepCheckDetail())
+				// Done comes first: the items can be long, and none of them
+				// keeps the phone from being added.
+				run := a.checkupOf(d.Info.ID)
+				mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+					v.doneButton(func() string { return d.Info.ID })
+					button(locales.CheckupAgain(), btnOpt{}).Disabled(func() bool { return run.Get().running }).
+						OnClick(func() { a.runCheckup(ph.Peek()) })
+				})
+				a.checkupList(d.Info.ID, true)
+				a.addAndroidWiFi(d.Info.ID)
+			})
+		})
+	})
+	mg.Show(func() bool { return online.Get() == "" }, func() {
+		mg.Row().Style(s.Gap(18), s.Wrap(true)).Children(func() {
+			linkButton(locales.AddPhoneOrWiFi()).OnClick(func() { v.goTo(addQR) })
+			// An Android 10 phone cannot pair over Wi-Fi: one switched to
+			// Wi-Fi elsewhere is reached by its address.
+			if _, ok := a.api.(wifiConnector); ok {
+				linkButton(locales.AddAndroidAddress()).OnClick(func() { v.goTo(addAddress) })
+			}
+			if _, ok := a.api.(tailnetter); ok {
+				linkButton(locales.AddAndroidTailnet()).OnClick(func() { v.goTo(addTailnet) })
+			}
+		})
 	})
 }
 
 // brandPicker asks which phone it is: the makers, as a row of choices.
-func (a *app) brandPicker(c *mg.Context, d *gateway.DeviceView) {
-	p := pal(c)
-	st := &a.droid
-	mg.Column(c).Gap(8).Children(func() {
-		mg.Text(c, locales.AddAndroidBrandQuestion()).FontSize(fsSmall).FontWeight(fwSemibold)
-		mg.Row(c).Gap(6).Wrap().Role(mg.RoleRadioGroup).Label(locales.AddAndroidBrandQuestion()).Children(func() {
+func (v *addView) brandPicker() {
+	question := locales.AddAndroidBrandQuestion()
+	mg.Column().Style(s.Gap(8)).Children(func() {
+		mg.Text(question).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold))
+		mg.RadioGroup(func() {
 			for _, b := range brands() {
-				opt := mg.RadioBase(c.Key(b.id), &st.brand, b.id).Padding(5, 11).Radius(14).AlignItems(mg.Center).Label(b.name())
-				on := st.brand == b.id || (st.brand == "" && b.id == "other")
-				border, bg, ink := p.line2, p.panel, p.ink
-				switch {
-				case on:
-					border, bg, ink = p.accent, p.accentTint, p.accentInk
-				case opt.Hovered():
-					border = p.ink3
-				}
-				opt.Border(1, border).Background(bg).Children(func() {
-					mg.Text(c, b.name()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(ink)
+				mg.RadioBase(v.brand, b.id).Label(b.name()).Style(brandChoice).Children(func() {
+					mg.Text(b.name()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium))
 				})
 			}
+		}).Style(s.Direction(s.Horizontal), s.Gap(6), s.Wrap(true)).Label(question)
+		mg.Show(func() bool { p := v.auto.Get(); return p.id != "" && v.brand.Get() == p.brand }, func() {
+			id := v.auto.Peek().id
+			run := v.a.checkupOf(id)
+			mg.Row().Style(s.Gap(6), s.Align(s.Start)).Children(func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconSmall), s.TextColor(pal.green), s.MarginTop(2))
+				mg.Text(func() string {
+					name := v.a.phoneName(id)
+					if sys := run.Get().view.System; sys != "" {
+						return locales.AddAndroidRecognized(name, sys)
+					}
+					return locales.AddAndroidRecognizedPhone(name)
+				}).Style(secondary, s.Grow(1), s.MinWidth(0))
+			})
 		})
-		if st.auto != "" && st.brand == st.autoBrand {
-			if rd := a.device(st.auto); rd != nil {
-				msg := locales.AddAndroidRecognizedPhone(rd.Info.Name)
-				if run := a.checkupOf(st.auto); run != nil && run.view.System != "" {
-					msg = locales.AddAndroidRecognized(rd.Info.Name, run.view.System)
-				}
-				mg.Row(c).Gap(6).AlignItems(mg.Start).Children(func() {
-					mg.Icon(c, icCheck).FontSize(iconSmall).TextColor(p.green).Margin(2, 0, 0, 0)
-					mg.Text(c, msg).FontSize(fsSmall).TextColor(p.ink2).Grow(1).MinWidth(0)
-				})
-			}
-		}
-		mg.Text(c, locales.AddAndroidNamesDiffer()).FontSize(fsCaption).TextColor(p.ink3)
+		mg.Text(locales.AddAndroidNamesDiffer()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
 	})
 }
 
+var brandChoice = s.Of(s.Padding(5, 11), s.Radius(14), s.Align(s.Center), s.BorderWidth(1), s.BorderColor(pal.line2),
+	s.Background(pal.panel), s.TextColor(pal.ink), fade, s.Hover(s.BorderColor(pal.ink3)),
+	s.Checked(s.BorderColor(pal.accent), s.Background(pal.accentTint), s.TextColor(pal.accentInk)))
+
 // switchList is what to turn on in Developer options, one switch a line.
-func switchList(c *mg.Context, sw []brandSwitch) {
-	p := pal(c)
-	mg.Column(c).Gap(6).Role(mg.RoleList).Children(func() {
-		for i, w := range sw {
-			mg.Row(c.Key(i)).Gap(8).AlignItems(mg.Start).Role(mg.RoleListItem).Children(func() {
+func switchList(sw []brandSwitch) {
+	mg.Column().Style(s.Gap(6)).Role(mg.RoleList).Children(func() {
+		for _, w := range sw {
+			mg.Row().Style(s.Gap(8), s.Align(s.Start)).Role(mg.RoleListItem).Children(func() {
 				// A small drawn switch, on or off as the step wants it.
-				track := mg.Row(c).Size(26, 15).Radius(8).Padding(2).Margin(2, 0, 0, 0).Shrink(0).Background(p.accent).Justify(mg.End)
+				track := mg.Row().Style(miniTrack)
 				if w.off {
-					track.Background(p.line2).Justify(mg.Start)
+					track.Style(s.Background(pal.line2), s.Justify(s.Start))
 				}
-				track.Children(func() { mg.Box(c).Size(11, 11).Radius(6).Background(p.white) })
-				mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
+				track.Children(func() { mg.Box().Style(s.Size(11), s.Radius(6), s.Background(pal.white)) })
+				mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 					name := locales.AddAndroidTurnOn(w.name)
 					if w.off {
 						name = locales.AddAndroidTurnOff(w.name)
 					}
-					mg.Text(c, name).FontSize(fsBody).FontWeight(fwSemibold)
+					mg.Text(name).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold))
 					if w.path != "" {
-						menuPath(c, w.path, "")
+						menuPath(w.path, "")
 					}
 					if w.why != "" {
-						mg.Text(c, w.why).FontSize(fsSmall).TextColor(p.ink2).LineHeight(1.4)
+						mg.Text(w.why).Style(secondary, s.LineHeight(1.4))
 					}
 				})
 			})
@@ -260,39 +238,41 @@ func switchList(c *mg.Context, sw []brandSwitch) {
 	})
 }
 
+var miniTrack = s.Of(s.Width(26), s.Height(15), s.Radius(8), s.Padding(2), s.MarginTop(2), s.NoShrink(true),
+	s.Background(pal.accent), s.Justify(s.End))
+
 // plugStatus says what step 3 waits for, and what is wrong when the phone
-// turned up but cannot be used.
-func (a *app) plugStatus(c *mg.Context, d *gateway.DeviceView) {
-	st := &a.droid
-	if st.waiting == nil {
-		st.waiting = map[string]time.Time{}
-	}
+// turned up but cannot be used. waiting keeps when each phone began to
+// wait for the person to allow this computer, to say what to try when no
+// prompt shows.
+func (v *addView) plugStatus(d gateway.DeviceView, waiting map[string]time.Time) {
 	switch {
-	case d == nil:
-		guideWaiting(c, locales.AddPhoneLooking())
-		guideNote(c, locales.AddAndroidNotSeen())
+	case d.Info.ID == "":
+		guideWaiting(locales.AddPhoneLooking())
+		guideNote(locales.AddAndroidNotSeen())
 	case d.Info.State == driver.StateUnauthorized:
-		since, ok := st.waiting[d.Info.ID]
+		c := mg.Current()
+		since, ok := waiting[d.Info.ID]
 		if !ok {
-			since = time.Now()
-			st.waiting[d.Info.ID] = since
+			since = c.Now()
+			waiting[d.Info.ID] = since
 		}
-		guideWaiting(c, locales.AddAndroidFoundAllow(d.Info.Name))
-		if time.Since(since) > noPromptAfter {
-			guideProblem(c, locales.AddAndroidNoPrompt(), "")
-		} else {
-			c.After(time.Second)
+		guideWaiting(locales.AddAndroidFoundAllow(d.Info.Name))
+		late := mg.NewSignal(c.Now().Sub(since) > noPromptAfter)
+		if !late.Peek() {
+			mg.OnCleanup(c.After(noPromptAfter-c.Now().Sub(since)+time.Millisecond, func() { late.Set(true) }))
 		}
+		mg.Show(late, func() { guideProblem(locales.AddAndroidNoPrompt(), "") })
 	case d.Info.State == driver.StateNeedsSetup &&
 		(d.Info.Setup == driver.SetupUSBPermission || (d.Info.Setup == "" && runtime.GOOS == "linux")):
-		guideProblem(c, locales.CheckUSBPermission(), d.Info.Detail)
-		guideNote(c, locales.CheckUSBPermissionNote())
+		guideProblem(locales.CheckUSBPermission(), d.Info.Detail)
+		guideNote(locales.CheckUSBPermissionNote())
 	case d.Info.State == driver.StateNeedsSetup:
 		// Windows lists a phone whose USB debugging has no driver
 		// (SetupUSBDriver); the driver says which to install.
-		guideProblem(c, locales.CheckUSBNotReady(), d.Info.Detail)
+		guideProblem(locales.CheckUSBNotReady(), d.Info.Detail)
 	case d.Info.State == driver.StateOffline:
-		guideProblem(c, locales.AddAndroidOffline(d.Info.Name), d.Info.Detail)
+		guideProblem(locales.AddAndroidOffline(d.Info.Name), d.Info.Detail)
 	}
 }
 
@@ -311,33 +291,27 @@ func (b brand) prompt() (always, allow string) {
 
 // allowSketch draws the prompt the phone shows, so the person knows it
 // when it comes: a drawing, not a screenshot.
-func allowSketch(c *mg.Context, always, allow string) {
-	p := pal(c)
-	mg.Column(c).Width(268).Padding(14, 16, 10, 16).Radius(16).Background(p.panel).Border(1, p.line2).Gap(8).Margin(2, 0, 2, 0).
-		Role(mg.RoleImage).Label(locales.AddAndroidSketchLabel()).Children(func() {
-		mg.Text(c, locales.AddAndroidSketchTitle()).FontSize(fsBody).FontWeight(fwSemibold)
-		mg.Column(c).Gap(4).Children(func() {
-			mg.Box(c).Height(6).Width(212).Radius(3).Background(p.bg3)
-			mg.Box(c).Height(6).Width(150).Radius(3).Background(p.bg3)
+func allowSketch(always, allow string) {
+	mg.Column().Style(sketchCard).Role(mg.RoleImage).Label(locales.AddAndroidSketchLabel()).Children(func() {
+		mg.Text(locales.AddAndroidSketchTitle()).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold))
+		mg.Column().Style(s.Gap(4)).Children(func() {
+			mg.Box().Style(s.Height(6), s.Width(212), s.Radius(3), s.Background(pal.bg3))
+			mg.Box().Style(s.Height(6), s.Width(150), s.Radius(3), s.Background(pal.bg3))
 		})
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Box(c).Size(15, 15).Radius(4).Background(p.accent).Center().Shrink(0).Children(func() {
-				mg.Icon(c, icCheck).FontSize(iconMicro).TextColor(p.white)
+		mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+			mg.Box().Style(s.Size(15), s.Radius(4), s.Background(pal.accent), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true)).Children(func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconMicro), s.TextColor(pal.white))
 			})
-			mg.Text(c, always).FontSize(fsSmall).Grow(1).MinWidth(0)
+			mg.Text(always).Style(s.FontSize(fsSmall), s.Grow(1), s.MinWidth(0))
 		})
-		mg.Row(c).Gap(18).Justify(mg.End).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, locales.AddAndroidSketchCancel()).FontSize(fsSmall).TextColor(p.ink3)
-			mg.Box(c).Padding(3, 10).Radius(8).Border(2, p.brand).Children(func() {
-				mg.Text(c, allow).FontSize(fsSmall).FontWeight(fwBold).TextColor(p.accentInk)
+		mg.Row().Style(s.Gap(18), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+			mg.Text(locales.AddAndroidSketchCancel()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+			mg.Box().Style(s.Padding(3, 10), s.Radius(8), s.BorderWidth(2), s.BorderColor(pal.brand)).Children(func() {
+				mg.Text(allow).Style(s.FontSize(fsSmall), s.FontWeight(fwBold), s.TextColor(pal.accentInk))
 			})
 		})
 	})
 }
 
-// wirelessPath shows where Wireless debugging is on the brand of phone the
-// Android steps show, for pairing over Wi-Fi.
-func (a *app) wirelessPath(c *mg.Context) {
-	b := brandByID(nonEmpty(a.droid.brand, "other"))
-	menuPath(c, b.dev()+" › "+locales.GuideWirelessDebugging(), "")
-}
+var sketchCard = s.Of(s.Width(268), s.Padding(14, 16, 10, 16), s.Radius(16), s.Background(pal.panel), s.BorderWidth(1),
+	s.BorderColor(pal.line2), s.Gap(8), s.Margin(2, 0))

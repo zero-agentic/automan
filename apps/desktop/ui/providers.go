@@ -1,9 +1,9 @@
 package ui
 
 import (
-	"cmp"
 	"context"
 	"errors"
+	"maps"
 	"math"
 	"reflect"
 	"slices"
@@ -11,15 +11,22 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
+	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
 )
+
+// Settings › Providers: the model services Ask Automan's models come from,
+// a list beside the one shown, with its key, its address and its models.
+// The list, the checks and which keys are saved are app.prov, which Ask
+// Automan's box reads too.
 
 // PilotModels is a Pilot that can ask a provider which models it offers,
 // as operator.Runner.ListModels does. ListModels blocks; the client calls it
@@ -28,90 +35,154 @@ type PilotModels interface {
 	ListModels(ctx context.Context, cfg operator.Config) ([]string, error)
 }
 
-// provState is Settings › Providers, and the model picker of Ask Automan.
-type provState struct {
-	store *models.Store
-	list  models.List
-	gen   int // bumped on each save
-
-	sel string // the provider shown
-	q   string // the list's search
-	mq  string // the search of the models shown
-
-	// The API key being typed, shown or not, and why it was not saved.
-	keyEdit bool
-	key     string
-	keyShow bool
-	keyBusy bool
-	keyErr  string
-	keyGen  int
-
-	url    string // the address being typed, of the provider urlFor
-	urlFor string
-	urlErr string
-
-	adding   bool   // the field that adds a model shows
-	newModel string // what is typed in it
-	fetching map[string]bool
-
-	gear     string    // the model whose prices show
-	prices   [4]string // and what is typed in them (rateList)
-	priceErr string
-	caps     capsForm // and, for a model typed in, what it can do
-
-	// confirm is the question shown: confirmKey, confirmOff, confirmRemove,
-	// or confirmModel and a model's ID.
-	confirm string
-
-	// The checks: the last of each provider, of each model by
-	// provider and model, and the model being checked of each provider.
-	checks   map[string]provCheck
-	mchecks  map[string]ai.CheckResult
-	checkRun map[string]string
-
-	testOpen bool   // the menu that checks one model
-	tq       string // its search
-	more     bool   // the ⋯ menu of a provider the person added
-
-	add    addProvForm
-	rename renameForm
-
-	// The model picker of Ask Automan.
-	pickOpen bool
-	pq       string
+// provShared is what Settings › Providers keeps for the other screens too.
+type provShared struct {
+	a *app
+	// list is the providers as Settings keeps them, which save writes to
+	// app.providers off the main thread; gen counts the saves.
+	list *mg.Signal[models.List]
+	gen  int
+	// shown is the provider Settings › Providers shows.
+	shown *mg.Signal[string]
+	// checks are the last check of each provider, mchecks of each model
+	// (checkKey), and checkRun the model being checked of each provider.
+	checks   *mg.Signal[map[string]provCheck]
+	mchecks  *mg.Signal[map[string]ai.CheckResult]
+	checkRun *mg.Signal[map[string]string]
+	// fetching are the providers whose models are being listed.
+	fetching *mg.Signal[map[string]bool]
+	// keys says which services have an API key saved, by the name it is
+	// saved under (operator.Config.KeyName), once looked up off the main
+	// thread; looking are those being looked up.
+	keys    *mg.Signal[map[string]bool]
+	looking map[string]bool
+	// pilotModel is the model Ask Automan picked (Settings.PilotModel).
+	pilotModel *mg.Memo[string]
+	// usage is what the models used in the last 30 days (PilotUsage), read
+	// off the main thread at usageAt.
+	usage     *mg.Signal[[]hrt.UsageRow]
+	usageAt   time.Time
+	usageBusy bool
+	// scrollAsk brings Ask Automan's settings into view as they show.
+	scrollAsk *mg.Signal[bool]
 }
 
 // provCheck is how a provider's last check went, and with which model.
 type provCheck struct {
 	res   ai.CheckResult
 	model string
-	at    time.Time
 }
 
-// addProvForm is Add Provider.
-type addProvForm struct {
-	open           bool
-	name, url, key string
-	api            int // of models.APIs
-	show           bool
-	err            string
-	gen            int
+func (p *provShared) init(a *app) {
+	p.a = a
+	l := a.providers.List()
+	p.list = mg.NewSignalFunc(l, nil)
+	sel := ""
+	if len(l) > 0 {
+		sel = l[0].ID
+		if e := l.Enabled(); len(e) > 0 {
+			sel = e[0].ID
+		}
+	}
+	p.shown = mg.NewSignal(sel)
+	p.checks = mg.NewSignalFunc(map[string]provCheck{}, nil)
+	p.mchecks = mg.NewSignalFunc(map[string]ai.CheckResult{}, nil)
+	p.checkRun = mg.NewSignalFunc(map[string]string{}, nil)
+	p.fetching = mg.NewSignalFunc(map[string]bool{}, nil)
+	p.keys = mg.NewSignalFunc(map[string]bool{}, nil)
+	p.looking = map[string]bool{}
+	p.pilotModel = a.settings.Select(func(s *Settings) string { return s.PilotModel })
+	p.usage = mg.NewSignalFunc[[]hrt.UsageRow](nil, slices.Equal)
+	p.scrollAsk = mg.NewSignal(false)
 }
 
-// renameForm renames a provider the person added.
-type renameForm struct {
-	open bool
-	id   string
-	name string
-	gen  int
+// setIn and dropIn change a map a signal holds, as a new map.
+func setIn[K comparable, V any](sig *mg.Signal[map[K]V], k K, v V) {
+	m := maps.Clone(sig.Peek())
+	m[k] = v
+	sig.Set(m)
 }
 
-const (
-	confirmKey    = "key"
-	confirmOff    = "off"
-	confirmRemove = "remove"
-	confirmModel  = "model:"
-)
+func dropIn[K comparable, V any](sig *mg.Signal[map[K]V], k K) {
+	if _, ok := sig.Peek()[k]; ok {
+		m := maps.Clone(sig.Peek())
+		delete(m, k)
+		sig.Set(m)
+	}
+}
+
+// checkKey is a model's key in mchecks.
+func checkKey(provider, model string) string { return provider + "\n" + model }
+
+// edit changes the provider of that id, and saves the list; false when it
+// is gone.
+func (p *provShared) edit(id string, fn func(pr *models.Provider)) bool {
+	l := p.list.Peek().Clone()
+	i := slices.IndexFunc(l, func(pr models.Provider) bool { return pr.ID == id })
+	if i < 0 {
+		return false
+	}
+	fn(&l[i])
+	p.save(l)
+	return true
+}
+
+// save keeps the list, writing it off the main thread.
+func (p *provShared) save(l models.List) {
+	p.list.Set(l)
+	p.gen++
+	gen, out, store, a := p.gen, l.Clone(), p.a.providers, p.a
+	go func() {
+		if err := store.Save(gen, out); err != nil {
+			a.post(func() { a.toast(locales.SettingsErrSave(err.Error())) })
+		}
+	}()
+}
+
+// askKey reports whether an API key is saved under a name
+// (operator.Config.KeyName), and whether that is known yet, followed:
+// auth.json is read once, off the main thread.
+func (a *app) askKey(name string) (has, known bool) {
+	if has, ok := a.prov.keys.Get()[name]; ok {
+		return has, true
+	}
+	a.lookUpKey(name)
+	return false, false
+}
+
+// lookUpKey reads whether a key is saved, off the main thread, unless it
+// is known or being read.
+func (a *app) lookUpKey(name string) {
+	p := &a.prov
+	if _, ok := p.keys.Peek()[name]; ok || p.looking[name] {
+		return
+	}
+	p.looking[name] = true
+	store := a.opt.Auth
+	go func() {
+		has := store.Has(name)
+		a.post(func() {
+			delete(p.looking, name)
+			setIn(p.keys, name, has)
+		})
+	}()
+}
+
+// forgetKey has the key looked up again, as after the API refused the
+// key or found none.
+func (a *app) forgetKey(name string) {
+	if !a.prov.looking[name] {
+		dropIn(a.prov.keys, name)
+	}
+}
+
+// keyState is whether a key is saved, and whether that is known yet.
+type keyState struct{ has, known bool }
+
+// modelConfig is the operator.Config of a model, without limits.
+func modelConfig(m ai.Model) operator.Config {
+	return operator.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
+}
 
 // apiNames are the names of models.APIs, as the services name them.
 var apiNames = map[ai.API]string{
@@ -120,41 +191,7 @@ var apiNames = map[ai.API]string{
 	ai.APIAnthropicMessages: "Anthropic Messages",
 }
 
-func (st *provState) init(store *models.Store) {
-	if store == nil {
-		store, _ = models.Open("", nil)
-	}
-	st.store, st.list = store, store.List()
-	st.fetching, st.checks, st.mchecks, st.checkRun = map[string]bool{}, map[string]provCheck{}, map[string]ai.CheckResult{}, map[string]string{}
-	if len(st.list) > 0 {
-		st.sel = st.list[0].ID
-		if e := st.list.Enabled(); len(e) > 0 {
-			st.sel = e[0].ID
-		}
-	}
-}
-
-// find is the index of a provider in the list, -1 when it is gone.
-func (st *provState) find(id string) int {
-	return slices.IndexFunc(st.list, func(p models.Provider) bool { return p.ID == id })
-}
-
-// saveProviders keeps the list, writing it off the main thread.
-func (a *app) saveProviders() {
-	st := &a.prov
-	st.gen++
-	gen, l := st.gen, st.list.Clone()
-	go func() {
-		if err := st.store.Save(gen, l); err != nil {
-			a.post(func() { a.toasts = append(a.toasts, locales.SettingsErrSave(err.Error())) })
-		}
-	}()
-}
-
-// modelConfig is the operator.Config of a model, without limits.
-func modelConfig(m ai.Model) operator.Config {
-	return operator.Config{Provider: m.Provider, API: m.API, Model: m.ID, BaseURL: m.BaseURL, Price: m.Cost}
-}
+func apiName(api ai.API) string { return apiNames[api] }
 
 // provName is a provider as Settings names it.
 func provName(p models.Provider) string {
@@ -179,21 +216,21 @@ func provShortName(p models.Provider) string {
 
 // provIcon is a provider's logo on a tile, or bare beside a line of
 // text, and the letter of its name when it has no logo.
-func provIcon(c *mg.Context, pr models.Provider, size, radius, font float32) mg.Element {
+func provIcon(pr models.Provider, size, radius, font float32) mg.Element {
 	logo := providerLogos[pr.ID]
 	if logo == nil {
-		return appIcon(c, provShortName(pr), size, radius, font, "")
+		return appIcon(provShortName(pr), size, radius, font, "")
 	}
-	p := pal(c)
 	if size < 24 {
-		return mg.Image(c, logo).Size(size, size).TextColor(p.ink).Shrink(0)
+		return mg.Image(logo).Style(s.Size(size), s.TextColor(pal.ink), s.NoShrink(true))
 	}
-	b := mg.Box(c).Size(size, size).Radius(radius).Background(p.card).Border(1, p.line).Center().Shrink(0)
-	b.TextColor(p.ink).Children(func() {
-		mg.Image(c, logo).Size(size*0.6, size*0.6)
+	return mg.Box().Style(logoTile, s.Size(size), s.Radius(radius)).Children(func() {
+		mg.Image(logo).Style(s.Size(size * 0.6))
 	})
-	return b
 }
+
+var logoTile = s.Of(s.Background(pal.card), s.BorderWidth(1), s.BorderColor(pal.line), s.Align(s.Center), s.Justify(s.Center),
+	s.NoShrink(true), s.TextColor(pal.ink))
 
 // provRegion is the tag of a provider with one entry for mainland China and
 // one for elsewhere.
@@ -227,7 +264,7 @@ func (a *app) provKey(p models.Provider) (has, known bool) {
 // has its key and did not fail its last check.
 func (a *app) provUsable(p models.Provider) bool {
 	has, known := a.provKey(p)
-	ck, checked := a.prov.checks[p.ID]
+	ck, checked := a.prov.checks.Get()[p.ID]
 	return p.On && (has || !known) && !(checked && !ck.res.OK)
 }
 
@@ -242,7 +279,7 @@ const (
 	provRunning
 )
 
-// provStatus is a provider's state, in words and in kind.
+// provStatus is a provider's state, in words and in kind, followed.
 func (a *app) provStatus(p models.Provider) (string, provStateKind) {
 	has, known := a.provKey(p)
 	switch {
@@ -252,10 +289,10 @@ func (a *app) provStatus(p models.Provider) (string, provStateKind) {
 		return locales.ProvidersStateNotSet(), provOff
 	case known && !has:
 		return locales.ProvidersStateNoKey(), provWarn
-	case a.prov.checkRun[p.ID] != "":
+	case a.prov.checkRun.Get()[p.ID] != "":
 		return locales.ProvidersStateChecking(), provRunning
 	}
-	if ck, ok := a.prov.checks[p.ID]; ok && !ck.res.OK {
+	if ck, ok := a.prov.checks.Get()[p.ID]; ok && !ck.res.OK {
 		return locales.ProvidersStateFailed(), provBad
 	}
 	if !slices.ContainsFunc(p.Models, func(m models.Model) bool { return m.On }) {
@@ -264,32 +301,33 @@ func (a *app) provStatus(p models.Provider) (string, provStateKind) {
 	return locales.ProvidersStateReady(), provOK
 }
 
-// pilotRef is the model Ask Automan picked.
-func (a *app) pilotRef() models.Ref { return models.ParseRef(a.settings.PilotModel) }
+// pilotRef is the model Ask Automan picked, followed.
+func (a *app) pilotRef() models.Ref { return models.ParseRef(a.prov.pilotModel.Get()) }
 
 // inUse reports whether Ask Automan uses the provider, and the model when
-// one is given.
+// one is given, followed.
 func (a *app) inUse(p models.Provider, model string) bool {
 	r := a.pilotRef()
 	return r.Provider == p.ID && r.Model != "" && (model == "" || r.Model == model)
 }
 
-// pickOK reports whether Ask Automan's model can be used: it resolves, and
-// its provider is usable.
+// pickOK reports, followed, whether Ask Automan's model can be used: it
+// resolves, and its provider is usable.
 func (a *app) pickOK() bool {
 	r := a.pilotRef()
-	if _, ok := a.prov.list.Resolve(r); !ok {
+	l := a.prov.list.Get()
+	if _, ok := l.Resolve(r); !ok {
 		return false
 	}
-	i := a.prov.find(r.Provider)
-	return i >= 0 && a.provUsable(a.prov.list[i])
+	p, ok := l.Find(r.Provider)
+	return ok && a.provUsable(p)
 }
 
 // pickable are the providers whose models may be picked, with only those
-// models.
+// models, followed.
 func (a *app) pickable() []models.Provider {
 	var out []models.Provider
-	for _, p := range a.prov.list.Enabled() {
+	for _, p := range a.prov.list.Get().Enabled() {
 		if a.provUsable(p) {
 			out = append(out, p)
 		}
@@ -342,22 +380,25 @@ func priceText(p models.Provider, m models.Model) string {
 
 func usd(v float64) string { return locales.AskDollars(strconv.FormatFloat(v, 'f', -1, 64)) }
 
-// openProvider shows a provider in Settings › Providers.
-func (a *app) openProvider(id string) {
-	a.page, a.set.sec = pageSettings, secProviders
-	a.selectProvider(id)
+// modelCaps are, on the line under a model's name, whether it reads
+// pictures and reasons, and its context window; capsText says them.
+func modelCaps(info ai.Model, size float32) {
+	if readsPictures(info) {
+		mg.Icon(icPicture).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3), s.NoShrink(true))
+	}
+	if info.Reasoning {
+		mg.Icon(icBulb).Style(s.FontSize(iconMicro), s.TextColor(pal.ink3), s.NoShrink(true))
+	}
+	if info.ContextWindow > 0 {
+		mg.Text(tokenCount(int64(info.ContextWindow))).Style(s.FontSize(size), s.TextColor(pal.ink3), s.FontFeatures("tnum"),
+			s.SingleLine(true), s.NoShrink(true))
+	}
 }
 
-// selectProvider shows a provider, leaving what was typed for another.
-func (a *app) selectProvider(id string) {
-	st := &a.prov
-	if st.sel == id {
-		return
-	}
-	st.sel = id
-	st.mq, st.keyEdit, st.key, st.keyShow, st.keyErr = "", false, "", false, ""
-	st.urlFor, st.urlErr, st.adding, st.newModel, st.gear, st.priceErr = "", "", false, "", "", ""
-	st.confirm, st.testOpen, st.more = "", false, false
+// openProvider shows a provider in Settings › Providers.
+func (a *app) openProvider(id string) {
+	a.prov.shown.Set(id)
+	a.openSettings(secProviders)
 }
 
 // runProviderCheck checks a model of a provider off the main thread
@@ -365,44 +406,43 @@ func (a *app) selectProvider(id string) {
 // the first.
 func (a *app) runProviderCheck(id, model string) {
 	ck, ok := a.opt.Pilot.(PilotChecker)
-	st := &a.prov
-	i := st.find(id)
-	if !ok || i < 0 {
+	p := &a.prov
+	pr, found := p.list.Peek().Find(id)
+	if !ok || !found {
 		return
 	}
-	p := st.list[i]
 	if model == "" {
-		r := a.pilotRef()
-		for _, m := range p.Models {
+		r := models.ParseRef(p.pilotModel.Peek())
+		for _, m := range pr.Models {
 			if model == "" && m.On || r.Provider == id && r.Model == m.ID && m.On {
 				model = m.ID
 			}
 		}
-		if model == "" && len(p.Models) > 0 {
-			model = p.Models[0].ID
+		if model == "" && len(pr.Models) > 0 {
+			model = pr.Models[0].ID
 		}
 	}
-	m, ok := p.Model(model)
+	m, ok := pr.Model(model)
 	if !ok {
 		return
 	}
-	cfg := modelConfig(p.LLM(m))
-	st.checkRun[id] = model
+	cfg := modelConfig(pr.LLM(m))
+	setIn(p.checkRun, id, model)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
 		defer cancel()
 		r := ck.Check(ctx, cfg)
 		a.post(func() {
-			if st.checkRun[id] != model {
+			if p.checkRun.Peek()[id] != model {
 				return // another check started since
 			}
-			delete(st.checkRun, id)
-			st.checks[id] = provCheck{res: r, model: model, at: time.Now()}
-			st.mchecks[id+"\n"+model] = r
+			dropIn(p.checkRun, id)
+			setIn(p.checks, id, provCheck{res: r, model: model})
+			setIn(p.mchecks, checkKey(id, model), r)
 			if r.Problem == ai.CheckNoKey || r.Problem == ai.CheckBadKey {
 				a.forgetKey(cfg.KeyName())
 			}
-			a.ask.usageAt = time.Time{} // the check used a few tokens
+			a.readUsage() // the check used a few tokens
 		})
 	}()
 }
@@ -411,39 +451,33 @@ func (a *app) runProviderCheck(id, model string) {
 // for a provider just added (all), which is then checked.
 func (a *app) fetchModels(id string, all bool) {
 	pm, ok := a.opt.Pilot.(PilotModels)
-	st := &a.prov
-	i := st.find(id)
-	if !ok || i < 0 || st.fetching[id] {
+	p := &a.prov
+	pr, found := p.list.Peek().Find(id)
+	if !ok || !found || p.fetching.Peek()[id] {
 		return
 	}
-	cfg := modelConfig(st.list[i].LLM(models.Model{ID: "-"}))
-	st.fetching[id] = true
+	cfg := modelConfig(pr.LLM(models.Model{ID: "-"}))
+	setIn(p.fetching, id, true)
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
 		defer cancel()
 		ids, err := pm.ListModels(ctx, cfg)
 		a.post(func() {
-			delete(st.fetching, id)
-			i := st.find(id)
-			if i < 0 {
-				return
-			}
+			dropIn(p.fetching, id)
 			if err != nil {
-				a.toasts = append(a.toasts, locales.ProvidersFetchFailed(err.Error()))
+				a.toast(locales.ProvidersFetchFailed(err.Error()))
 				return
 			}
-			p := &st.list[i]
 			n := 0
-			for _, mid := range ids {
-				if _, ok := p.Model(mid); !ok {
-					p.Models = append(p.Models, models.Model{ID: mid, On: all})
-					n++
+			p.edit(id, func(pr *models.Provider) {
+				for _, mid := range ids {
+					if _, ok := pr.Model(mid); !ok {
+						pr.Models = append(pr.Models, models.Model{ID: mid, On: all})
+						n++
+					}
 				}
-			}
-			a.toasts = append(a.toasts, locales.ProvidersFetched(n))
-			if n > 0 {
-				a.saveProviders()
-			}
+			})
+			a.toast(locales.ProvidersFetched(n))
 			if all && n > 0 {
 				a.runProviderCheck(id, "")
 			}
@@ -452,71 +486,69 @@ func (a *app) fetchModels(id string, all bool) {
 }
 
 // saveProviderKey saves a provider's API key in auth.json off the main
-// thread, turns the provider on, and checks it. The key leaves the
-// client's state at once and is never read back.
-func (a *app) saveProviderKey(id, key string) {
-	st := &a.prov
-	i := st.find(id)
+// thread, turns the provider on, and checks it; done gets how it went, on
+// the main thread. The key is never read back.
+func (a *app) saveProviderKey(id, key string, done func(error)) {
+	p := &a.prov
+	pr, ok := p.list.Peek().Find(id)
 	key = strings.TrimSpace(key)
-	if i < 0 || key == "" {
+	if !ok || key == "" {
 		return
 	}
-	name := st.list[i].KeyName()
-	st.key, st.keyErr, st.keyBusy, st.keyShow = "", "", true, false
-	st.keyGen++
+	name := pr.KeyName()
 	store := a.opt.Auth
 	go func() {
 		err := store.Save(name, key)
 		a.post(func() {
-			st.keyBusy = false
+			done(err)
 			if err != nil {
-				st.keyErr = locales.SettingsAskKeyErrSave(err.Error())
 				return
 			}
-			a.askKey(name) // makes the map
-			a.ask.keys[name], st.keyEdit = true, false
-			i := st.find(id)
-			if i < 0 {
+			setIn(p.keys, name, true)
+			pr, ok := p.list.Peek().Find(id)
+			if !ok {
 				return
 			}
-			p := &st.list[i]
-			if p.On {
-				a.toasts = append(a.toasts, locales.SettingsAskKeySavedToast())
+			if pr.On {
+				a.toast(locales.SettingsAskKeySavedToast())
 			} else {
-				p.On = true
-				firstOn(p)
-				a.toasts = append(a.toasts, locales.ProvidersKeySavedOn(provName(*p)))
-				a.saveProviders()
+				p.edit(id, func(pr *models.Provider) {
+					pr.On = true
+					firstOn(pr)
+				})
+				a.toast(locales.ProvidersKeySavedOn(provName(pr)))
 			}
 			a.runProviderCheck(id, "")
 		})
 	}()
 }
 
-// removeProviderKey removes a provider's API key, which turns it off.
-func (a *app) removeProviderKey(id string) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
+// removeProviderKey removes a provider's API key, which turns it off; done
+// gets how it went, on the main thread.
+func (a *app) removeProviderKey(id string, done func(error)) {
+	p := &a.prov
+	pr, ok := p.list.Peek().Find(id)
+	if !ok {
 		return
 	}
-	name := st.list[i].KeyName()
+	name := pr.KeyName()
 	store := a.opt.Auth
 	go func() {
 		err := store.Delete(name)
+		if errors.Is(err, secret.ErrNotFound) {
+			err = nil
+		}
 		a.post(func() {
-			if err != nil && !errors.Is(err, secret.ErrNotFound) {
-				st.keyErr = locales.SettingsAskKeyErrRemove(err.Error())
+			done(err)
+			if err != nil {
 				return
 			}
-			a.askKey(name)
-			a.ask.keys[name], st.keyErr = false, ""
-			delete(st.checks, id)
-			if i := st.find(id); i >= 0 && st.list[i].On && !st.list[i].KeyOptional() {
-				st.list[i].On = false
-				a.saveProviders()
+			setIn(p.keys, name, false)
+			dropIn(p.checks, id)
+			if pr, ok := p.list.Peek().Find(id); ok && pr.On && !pr.KeyOptional() {
+				p.edit(id, func(pr *models.Provider) { pr.On = false })
 			}
-			a.toasts = append(a.toasts, locales.SettingsAskKeyRemovedToast())
+			a.toast(locales.SettingsAskKeyRemovedToast())
 		})
 	}()
 }
@@ -528,832 +560,99 @@ func firstOn(p *models.Provider) {
 	}
 }
 
-// setProviderOn turns a provider on or off: on, only with the key it needs,
-// and then checked; off, after asking when Ask Automan uses it.
-func (a *app) setProviderOn(id string, on, confirmed bool) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
-		return
-	}
-	p := &st.list[i]
-	if on {
-		if has, known := a.provKey(*p); known && !has {
-			st.keyEdit = true
-			a.toasts = append(a.toasts, locales.ProvidersKeyFirst())
-			return
-		}
-		p.On = true
-		firstOn(p)
-		a.saveProviders()
-		a.runProviderCheck(id, "")
-		return
-	}
-	if a.inUse(*p, "") && !confirmed {
-		st.confirm = confirmOff
-		return
-	}
-	p.On, st.confirm = false, ""
-	a.saveProviders()
-	a.toasts = append(a.toasts, locales.ProvidersTurnedOff(provName(*p)))
-}
-
-// setModelOn turns a model of the provider shown on or off, after asking
-// when Ask Automan uses it.
-func (a *app) setModelOn(id, model string, on, confirmed bool) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
-		return
-	}
-	p := &st.list[i]
-	j := slices.IndexFunc(p.Models, func(m models.Model) bool { return m.ID == model })
-	if j < 0 {
-		return
-	}
-	if !on && a.inUse(*p, model) && !confirmed {
-		st.confirm = confirmModel + model
-		return
-	}
-	p.Models[j].On, st.confirm = on, ""
-	a.saveProviders()
-}
-
-// settingsProviders is Settings › Providers: the list on the left, the
-// provider chosen on the right.
-func (a *app) settingsProviders(c *mg.Context) {
-	st := &a.prov
-	mg.Row(c.Key("providers")).Grow(1).MinWidth(0).MinHeight(0).Padding(sp6, sp5).Gap(sp4).AlignItems(mg.Stretch).Children(func() {
-		a.providerList(c)
-		i := st.find(st.sel)
-		mg.Scroll(c.Key("prov-detail-" + st.sel)).Grow(1).MinWidth(0).Children(func() {
-			mg.Column(c).Gap(sp3).MaxWidth(880).Padding(0, sp1, sp4, 0).Children(func() {
-				if i >= 0 {
-					a.providerDetail(c, st.list[i])
-				}
-			})
-		})
-	})
-	a.addProviderSheet(c)
-	a.renameProviderSheet(c)
-}
-
-// providerList is the providers, on and off, with a search and Add Provider.
-func (a *app) providerList(c *mg.Context) {
-	p := pal(c)
-	st := &a.prov
-	q := strings.ToLower(strings.TrimSpace(st.q))
-	match := func(pr models.Provider) bool {
-		return q == "" || strings.Contains(strings.ToLower(provName(pr)), q) ||
-			slices.ContainsFunc(pr.Models, func(m models.Model) bool { return strings.Contains(strings.ToLower(m.ID), q) })
-	}
-	var on, off []models.Provider
-	for _, pr := range st.list {
-		if !match(pr) {
-			continue
-		}
-		if pr.On {
-			on = append(on, pr)
-		} else {
-			off = append(off, pr)
-		}
-	}
-	enabled := 0
-	for _, pr := range st.list {
-		if pr.On {
-			enabled++
-		}
-	}
-	mg.Column(c).Width(268).Shrink(0).Background(p.group).Border(1, p.line).Radius(rCard).Clip().Label(locales.SettingsSectionProviders()).Children(func() {
-		mg.Row(c).Padding(sp3+2, sp4, sp2, sp4).AlignItems(mg.Baseline).Children(func() {
-			mg.Text(c, locales.SettingsSectionProviders()).FontSize(fsHeadline).FontWeight(fwSemibold).Role(mg.RoleHeading).Grow(1)
-			mg.Text(c, locales.ProvidersEnabledCount(enabled, len(st.list))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
-		})
-		mg.TextInput(c.Key("prov-q"), &st.q).Placeholder(locales.ProvidersSearch()).Label(locales.ProvidersSearch()).Search().Margin(0, sp3, sp1, sp3)
-		mg.Scroll(c.Key("prov-list")).Grow(1).MinHeight(0).Padding(0, sp3, sp2, sp3).Children(func() {
-			if len(on)+len(off) == 0 {
-				mg.Text(c, locales.ProvidersNoMatch()).FontSize(fsSmall).TextColor(p.ink3).TextAlign(mg.Center).Padding(sp5, sp3)
-			}
-			for _, sec := range []struct {
-				title string
-				list  []models.Provider
-			}{{locales.ProvidersSectionOn(), on}, {locales.ProvidersSectionOff(), off}} {
-				if len(sec.list) == 0 {
-					continue
-				}
-				mg.Text(c, sec.title).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink3).Padding(sp3, sp2, sp1, sp2)
-				for _, pr := range sec.list {
-					a.providerItem(c, pr)
-				}
-			}
-		})
-		mg.Row(c).Justify(mg.Center).Padding(10).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-			if linkButton(c, "+ "+locales.ProvidersAdd()).Clicked() {
-				a.openAddProvider()
-			}
-		})
-	})
-}
-
-// providerItem is a provider's row of the list.
-func (a *app) providerItem(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	on := st.sel == pr.ID
-	b := mg.ButtonBase(c.Key("prov-"+pr.ID)).Padding(7, sp2).Radius(rControl).Gap(10).AlignItems(mg.Center).Justify(mg.Start).
-		Margin(1, 0, 0, 0).Selected(on).Label(provName(pr))
-	// Every row has the border, clear unless selected, so that selecting
-	// one moves nothing: a border takes room inside the row.
-	b.Border(1, p.line2.Alpha(0))
-	switch {
-	case on:
-		b.Background(p.panel).Border(1, p.line2)
-	case b.Hovered():
-		b.Background(p.bg3.Alpha(0.6))
-	}
-	if b.Clicked() {
-		a.selectProvider(pr.ID)
-	}
-	label, kind := a.provStatus(pr)
-	b.TextColor(p.ink).Children(func() {
-		provIcon(c, pr, 30, rControl, 13)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(1).Children(func() {
-			mg.Row(c).Gap(5).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, provShortName(pr)).FontWeight(fwMedium).SingleLine().Shrink(1).MinWidth(0)
-				provTags(c, pr)
-			})
-			line := ""
-			switch {
-			case a.inUse(pr, "") && pr.On:
-				r := a.pilotRef()
-				m, _ := pr.Model(r.Model)
-				line = locales.ProvidersInUseLine(m.Label())
-			case label == locales.ProvidersStateNotSet():
-				line = label
-			case len(pr.Models) == 0:
-				line = locales.ProvidersNoModels()
-			default:
-				n := 0
-				for _, m := range pr.Models {
-					if m.On {
-						n++
-					}
-				}
-				line = locales.ProvidersModelCount(n, len(pr.Models))
-			}
-			t := mg.Text(c, line).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
-			if a.inUse(pr, "") && pr.On {
-				t.TextColor(p.accentInk)
-			}
-		})
-		provDot(c, kind).Tooltip(label)
-	})
-}
-
-// provTags are a provider's tags: its region, local or custom.
-func provTags(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	tag := func(s string) {
-		mg.Text(c, s).FontSize(10.5).TextColor(p.ink2).Padding(0, 4).Radius(4).Border(1, p.line2).Shrink(0)
-	}
-	if r := provRegion(pr); r != "" {
-		tag(r)
-	}
-	if provLocal(pr) {
-		tag(locales.ProvidersTagLocal())
-	}
-	if pr.Custom() {
-		tag(locales.ProvidersTagCustom())
-	}
-}
-
-// provDot is a provider's state as a dot.
-func provDot(c *mg.Context, kind provStateKind) mg.Element {
-	p := pal(c)
-	switch kind {
-	case provOK:
-		return dot(c, p.green, false)
-	case provWarn:
-		return dot(c, p.amberDot, false)
-	case provBad:
-		return dot(c, p.red, false)
-	case provRunning:
-		return dot(c, p.accent, true)
-	}
-	return dot(c, p.line2, false)
-}
-
-// provBadge is a provider's state as a badge.
-func provBadge(c *mg.Context, label string, kind provStateKind) {
-	p := pal(c)
-	bg, fg := p.bg3, p.ink2
-	switch kind {
-	case provOK:
-		bg, fg = p.green.Alpha(0.14), p.green
-	case provWarn:
-		bg, fg = p.amberTint, p.amber
-	case provBad:
-		bg, fg = p.redTint, p.red
-	}
-	mg.Text(c, label).FontSize(fsCaption).FontWeight(fwMedium).TextColor(fg).Background(bg).Padding(1, sp2).Radius(999).Shrink(0)
-}
-
-// providerDetail is a provider: its header, its check, key, address and
-// models.
-func (a *app) providerDetail(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	label, kind := a.provStatus(pr)
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-		provIcon(c, pr, 40, 10, 17)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, provName(pr)).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading).SingleLine().Shrink(1).MinWidth(0)
-				provBadge(c, label, kind)
-			})
-			mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, pr.ID).FontSize(fsCaption).Font("monospace").TextColor(p.ink3).Selectable()
-				mg.Text(c, "· "+apiNames[pr.APIOf()]).FontSize(fsCaption).TextColor(p.ink3)
-			})
-		})
-		a.providerCheckButton(c, pr)
-		if pr.Custom() {
-			a.providerMore(c, pr)
-		}
-		on := pr.On
-		has, known := a.provKey(pr)
-		sw := toggle(c.Key("prov-on-"+pr.ID), &on, provName(pr))
-		if known && !has && !pr.On {
-			sw.Tooltip(locales.ProvidersKeyFirst())
-		}
-		if sw.Changed() {
-			a.setProviderOn(pr.ID, on, false)
-		}
-	})
-	if st.confirm == confirmOff {
-		a.provConfirm(c, locales.ProvidersOffInUse(provName(pr)), locales.ProvidersTurnOff(), func() { a.setProviderOn(pr.ID, false, true) })
-	}
-	a.providerCheckStrip(c, pr)
-	if !provLocal(pr) {
-		a.providerKeyCard(c, pr)
-	}
-	a.providerURLCard(c, pr)
-	a.providerModelsCard(c, pr)
-	if st.confirm == confirmRemove {
-		a.provConfirm(c, locales.ProvidersRemoveConfirm(provName(pr)), locales.SettingsAskKeyRemove(), func() { a.removeProvider(pr.ID) })
-	}
-}
-
-// provConfirm is a question in amber with Cancel and a red button.
-func (a *app) provConfirm(c *mg.Context, text, label string, do func()) {
-	p := pal(c)
-	mg.Row(c.Key("prov-confirm")).Gap(sp2).AlignItems(mg.Center).Padding(sp2, sp3).Radius(rControl).Background(p.amberTint).Role(mg.RoleAlert).Children(func() {
-		mg.Text(c, text).FontSize(fsSmall).TextColor(p.amber).Grow(1).MinWidth(0)
-		if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-			a.prov.confirm = ""
-		}
-		if button(c, label, btnOpt{small: true, kind: btnRed}).Clicked() {
-			do()
-		}
-	})
-}
-
-// providerCheckButton is Check, which checks the model in use or the first
-// on, and the menu beside it that checks any model.
-func (a *app) providerCheckButton(c *mg.Context, pr models.Provider) {
-	if _, ok := a.opt.Pilot.(PilotChecker); !ok {
-		return
-	}
-	p := pal(c)
-	st := &a.prov
-	has, _ := a.provKey(pr)
-	off := !has || len(pr.Models) == 0
-	mg.Row(c).Gap(0).Shrink(0).Children(func() {
-		if button(c, locales.SettingsAskCheckNow(), btnOpt{small: true}).Disabled(off || st.checkRun[pr.ID] != "").Clicked() {
-			a.runProviderCheck(pr.ID, "")
-		}
-		chev := mg.ButtonBase(c.Key("prov-test-"+pr.ID)).Size(24, smallButtonHeight).Center().Radius(7).Margin(0, 0, 0, 4).
-			Border(1, p.line2).Background(p.panel).Label(locales.ProvidersCheckModel()).Tooltip(locales.ProvidersCheckModel()).Disabled(off)
-		if chev.Hovered() {
-			chev.Background(p.bg3)
-		}
-		if chev.Clicked() {
-			st.testOpen, st.tq = !st.testOpen, ""
-		}
-		chev.Children(func() { mg.Icon(c, icChevD).FontSize(iconSmall).TextColor(p.ink2) })
-		mg.PopoverBase(c, chev, &st.testOpen, func(panel mg.Element) {
-			menuPanel(c, panel).Width(300).Margin(sp1, 0, 0, 0)
-			mg.TextInput(c.Key("prov-tq"), &st.tq).Placeholder(locales.ProvidersCheckModel()).Label(locales.ProvidersCheckModel()).Search().AutoFocus().Margin(0, 0, sp1, 0)
-			q := strings.ToLower(strings.TrimSpace(st.tq))
-			mg.Scroll(c).MaxHeight(280).Children(func() {
-				n := 0
-				for _, m := range pr.Models {
-					if q != "" && !strings.Contains(strings.ToLower(m.Label()), q) && !strings.Contains(strings.ToLower(m.ID), q) {
-						continue
-					}
-					n++
-					if menuItem(c, icCheck, m.Label(), mg.Color{}).Clicked() {
-						st.testOpen = false
-						a.runProviderCheck(pr.ID, m.ID)
-					}
-				}
-				if n == 0 {
-					mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsSmall).TextColor(p.ink3).Padding(sp3)
-				}
-			})
-		})
-	})
-}
-
-// providerMore is the ⋯ menu of a provider the person added: Rename and
-// Remove.
-func (a *app) providerMore(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	b := mg.ButtonBase(c.Key("prov-more-"+pr.ID)).Size(smallButtonHeight, smallButtonHeight).Center().Radius(7).
-		Border(1, p.line2).Background(p.panel).Label(locales.ProvidersMore()).Tooltip(locales.ProvidersMore())
-	if b.Hovered() {
-		b.Background(p.bg3)
-	}
-	if b.Clicked() {
-		st.more = !st.more
-	}
-	b.Children(func() { mg.Icon(c, icMore).FontSize(iconBody).TextColor(p.ink2) })
-	mg.PopoverBase(c, b, &st.more, func(panel mg.Element) {
-		menuPanel(c, panel).Width(200).Margin(sp1, 0, 0, 0)
-		if menuItem(c, icSettings, locales.ProvidersRename(), mg.Color{}).Clicked() {
-			st.more = false
-			st.rename = renameForm{open: true, id: pr.ID, name: pr.Name, gen: st.rename.gen + 1}
-		}
-		if menuItem(c, icDelete, locales.ProvidersRemove(), p.red).Clicked() {
-			st.more, st.confirm = false, confirmRemove
-		}
-	})
-}
-
-// providerCheckStrip says how the provider's last check went.
-func (a *app) providerCheckStrip(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	row := func(bg, fg mg.Color, fn func()) {
-		mg.Row(c.Key("prov-check")).Gap(sp2).AlignItems(mg.Center).Padding(sp2, sp3).Radius(rControl).Background(bg).TextColor(fg).Role(mg.RoleStatus).Children(fn)
-	}
-	if model := st.checkRun[pr.ID]; model != "" {
-		m, _ := pr.Model(model)
-		row(p.bg3, p.ink2, func() {
-			spinner(c)
-			mg.Text(c, locales.ProvidersChecking(m.Label())).FontSize(fsSmall).Grow(1).MinWidth(0)
-		})
-		return
-	}
-	ck, ok := st.checks[pr.ID]
+// setProviderOn turns a provider on, checking it, or off.
+func (a *app) setProviderOn(id string, on bool) {
+	pr, ok := a.prov.list.Peek().Find(id)
 	if !ok {
 		return
 	}
-	m, _ := pr.Model(ck.model)
-	if ck.res.OK {
-		row(p.green.Alpha(0.12), p.green, func() {
-			mg.Icon(c, icCheck).FontSize(iconSmall)
-			mg.Text(c, locales.ProvidersCheckOK(m.Label(), strconv.FormatFloat(float64(ck.res.Millis)/1000, 'f', 1, 64))).FontSize(fsSmall).Grow(1).MinWidth(0)
-		})
+	a.prov.edit(id, func(pr *models.Provider) {
+		pr.On = on
+		if on {
+			firstOn(pr)
+		}
+	})
+	if on {
+		a.runProviderCheck(id, "")
 		return
 	}
-	mg.Column(c.Key("prov-check")).Gap(2).Padding(sp2, sp3).Radius(rControl).Background(p.redTint).Role(mg.RoleStatus).Children(func() {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icAlert).FontSize(iconSmall).TextColor(p.red)
-			mg.Text(c, checkText(ck.res)).FontSize(fsSmall).TextColor(p.red).Grow(1).MinWidth(0)
-		})
-		if d := checkDetail(ck.res); d != "" {
-			mg.Text(c, locales.SettingsAskCheckDetail(d)).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2).Selectable().Margin(0, 0, 0, iconSmall+sp2)
+	a.toast(locales.ProvidersTurnedOff(provName(pr)))
+}
+
+// setModelOn turns a model of a provider on or off.
+func (a *app) setModelOn(id, model string, on bool) {
+	a.prov.edit(id, func(pr *models.Provider) {
+		if j := slices.IndexFunc(pr.Models, func(m models.Model) bool { return m.ID == model }); j >= 0 {
+			pr.Models[j].On = on
 		}
 	})
 }
 
-// provCard is a card of the provider shown, with its title and what goes
-// at the title's end.
-func provCard(c *mg.Context, key, title, aside string, end func(), fn func()) {
-	p := pal(c)
-	mg.Column(c.Key(key)).Gap(sp2).Padding(14, sp4).Radius(rCard).Background(p.group).Border(1, p.line).Label(title).Children(func() {
-		mg.Row(c).Gap(10).AlignItems(mg.Center).MinHeight(22).Children(func() {
-			mg.Text(c, title).FontWeight(fwMedium)
-			if aside != "" {
-				mg.Text(c, aside).FontSize(fsSmall).TextColor(p.ink3).SingleLine().Shrink(1).MinWidth(0)
-			}
-			mg.Spacer(c)
-			if end != nil {
-				mg.Row(c).Gap(sp3).AlignItems(mg.Center).Shrink(0).Children(end)
-			}
-		})
-		fn()
-	})
-}
-
-// providerKeyCard is the provider's API key: saved, with Change and
-// Remove, or a field to type it in.
-func (a *app) providerKeyCard(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	aside := locales.SettingsAskKeyKept()
-	if pr.KeyOptional() {
-		aside = locales.ProvidersKeyOptionalDesc()
+// setProviderURL saves a provider's address and checks it again, and
+// returns the address as kept: empty, or the service's own address, is the
+// service's own, which the field shows only as its placeholder. false is
+// an address that is not one.
+func (a *app) setProviderURL(id, v string) (string, bool) {
+	pr, ok := a.prov.list.Peek().Find(id)
+	if !ok {
+		return v, true
 	}
-	has, known := a.provKey(pr)
-	if pr.KeyOptional() {
-		has, known = a.askKey(pr.KeyName())
-	}
-	provCard(c, "prov-key", locales.SettingsAskKey(), aside, nil, func() {
-		if !known {
-			return
-		}
-		if has && !st.keyEdit {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Grow(1).Children(func() {
-					mg.Icon(c, icLock).FontSize(iconSmall).TextColor(p.ink2)
-					mg.Text(c, locales.SettingsAskKeySaved()).FontSize(fsSmall).TextColor(p.ink2)
-				})
-				if button(c, locales.SettingsChange(), btnOpt{small: true}).Clicked() {
-					st.keyEdit, st.key, st.keyErr = true, "", ""
-				}
-				if button(c, locales.SettingsAskKeyRemove(), btnOpt{small: true, kind: btnRed}).Clicked() {
-					st.confirm = confirmKey
-				}
-			})
-			if st.confirm == confirmKey {
-				a.provConfirm(c, locales.ProvidersKeyRemoveConfirm(provName(pr)), locales.SettingsAskKeyRemove(), func() {
-					st.confirm = ""
-					a.removeProviderKey(pr.ID)
-				})
-			}
-		} else {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				in := a.keyField(c, "prov-key-"+pr.ID, &st.key, &st.keyShow, st.keyGen, has && st.keyEdit)
-				empty := strings.TrimSpace(st.key) == ""
-				if has && button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-					st.keyEdit, st.key, st.keyErr = false, "", ""
-				}
-				ok := button(c, locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(empty || st.keyBusy)
-				if (ok.Clicked() || in.Submitted()) && !empty && !st.keyBusy {
-					a.saveProviderKey(pr.ID, st.key)
-				}
-				if st.keyBusy {
-					spinner(c)
-				}
-			})
-		}
-		redText(c, st.keyErr)
-	})
-}
-
-// keyField is a password field with an eye that shows what is typed.
-func (a *app) keyField(c *mg.Context, key string, value *string, show *bool, gen int, focus bool) mg.Element {
-	p := pal(c)
-	var in mg.Element
-	mg.Row(c).Grow(1).MinWidth(0).AlignItems(mg.Center).Children(func() {
-		in = mg.TextInput(c.Key(key+"-"+strconv.Itoa(gen)), value).Label(locales.SettingsAskKey()).
-			Placeholder(locales.SettingsAskKeyPlaceholder()).Font("monospace").Grow(1).MinWidth(0).PaddingEnd(32)
-		if !*show {
-			in.Password()
-		}
-		if focus {
-			in.AutoFocus()
-		}
-		label := locales.ProvidersShowKey()
-		ic := icEyeOff
-		if *show {
-			label, ic = locales.ProvidersHideKey(), icEye
-		}
-		eye := mg.ButtonBase(c.Key(key+"-eye")).Size(26, 26).Center().Radius(rSmall).Margin(0, 4, 0, -30).Label(label).Tooltip(label)
-		if eye.Clicked() {
-			*show = !*show
-		}
-		eye.Children(func() { mg.Icon(c, ic).FontSize(iconSmall).TextColor(p.ink3) })
-	})
-	return in
-}
-
-// providerURLCard is the provider's address, saved when the field loses
-// the focus or on Return, and for one the person added, its API.
-func (a *app) providerURLCard(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	if st.urlFor != pr.ID {
-		st.urlFor, st.url, st.urlErr = pr.ID, pr.BaseURL, ""
-	}
-	changed := !pr.Custom() && pr.BaseURL != "" && pr.BaseURL != pr.DefaultURL()
-	title := locales.SettingsAskURL()
-	if pr.Custom() {
-		title = locales.ProvidersConnection()
-	}
-	provCard(c, "prov-url", title, "", func() {
-		if changed && linkButton(c, locales.ProvidersURLRestore()).Clicked() {
-			a.setProviderURL(pr.ID, pr.DefaultURL())
-		}
-	}, func() {
-		urlField := func() {
-			in := mg.TextInput(c.Key("prov-url-"+pr.ID), &st.url).Label(locales.SettingsAskURL()).Font("monospace").
-				Placeholder(pr.DefaultURL()).Grow(1).MinWidth(0)
-			if st.urlErr != "" {
-				in.Invalid(true)
-			}
-			if in.Submitted() || in.FocusLeft() {
-				a.setProviderURL(pr.ID, st.url)
-			}
-		}
-		if !pr.Custom() {
-			mg.Row(c).Children(urlField)
-		} else {
-			row := func(label string, fn func()) {
-				mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-					mg.Text(c, label).FontSize(fsSmall).TextColor(p.ink2).Width(92).Shrink(0)
-					fn()
-				})
-			}
-			row(locales.SettingsAskURL(), urlField)
-			row(locales.ProvidersAPIType(), func() {
-				labels := make([]string, len(models.APIs))
-				for i, api := range models.APIs {
-					labels[i] = apiNames[api]
-				}
-				cur := apiNames[pr.APIOf()]
-				if mg.Select(c.Key("prov-api-"+pr.ID), &cur, labels).Label(locales.ProvidersAPIType()).Grow(1).Changed() {
-					for i, l := range labels {
-						if l == cur {
-							a.setProviderAPI(pr.ID, models.APIs[i])
-						}
-					}
-				}
-			})
-		}
-		switch {
-		case st.urlErr != "":
-			redText(c, st.urlErr)
-		case changed:
-			mg.Text(c, locales.ProvidersURLDefault(pr.DefaultURL())).FontSize(fsCaption).TextColor(p.ink3).Selectable()
-		}
-	})
-}
-
-// setProviderURL saves a provider's address and checks it again. Empty,
-// or the service's own address, is the service's own, which the field
-// shows only as its placeholder.
-func (a *app) setProviderURL(id, v string) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
-		return
-	}
-	pr := &st.list[i]
 	v = strings.TrimRight(strings.TrimSpace(v), "/")
 	if !pr.Custom() && v == pr.DefaultURL() {
 		v = ""
 	}
 	if (v != "" || pr.Custom()) && !strings.HasPrefix(v, "https://") && !strings.HasPrefix(v, "http://") {
-		st.urlErr = locales.SettingsAskURLErr()
-		return
+		return v, false
 	}
-	st.urlErr, st.url = "", v
 	if v == pr.BaseURL {
-		return
+		return v, true
 	}
-	pr.BaseURL = v
-	a.saveProviders()
-	a.toasts = append(a.toasts, locales.ProvidersURLSaved())
-	if has, _ := a.provKey(*pr); has && pr.On {
+	a.prov.edit(id, func(pr *models.Provider) { pr.BaseURL = v })
+	a.toast(locales.ProvidersURLSaved())
+	if has, _ := a.provKey(pr); has && pr.On {
 		a.runProviderCheck(id, "")
 	}
+	return v, true
 }
 
 // setProviderAPI changes the API a provider the person added speaks, and
 // checks it again.
 func (a *app) setProviderAPI(id string, api ai.API) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 || st.list[i].API == api {
+	pr, ok := a.prov.list.Peek().Find(id)
+	if !ok || pr.API == api {
 		return
 	}
-	st.list[i].API = api
-	a.saveProviders()
-	a.toasts = append(a.toasts, locales.ProvidersAPIChanged(apiNames[api]))
-	if st.list[i].On {
+	a.prov.edit(id, func(pr *models.Provider) { pr.API = api })
+	a.toast(locales.ProvidersAPIChanged(apiName(api)))
+	if pr.On {
 		a.runProviderCheck(id, "")
 	}
 }
 
-// providerModelsCard is the provider's models: each with its prices, its
-// last check and its switch; Fetch List and Add Model.
-func (a *app) providerModelsCard(c *mg.Context, pr models.Provider) {
-	p := pal(c)
-	st := &a.prov
-	on := 0
-	for _, m := range pr.Models {
-		if m.On {
-			on++
-		}
-	}
-	_, canList := a.opt.Pilot.(PilotModels)
-	has, _ := a.provKey(pr)
-	provCard(c, "prov-models", locales.ProvidersModels(), strconv.Itoa(on)+" / "+strconv.Itoa(len(pr.Models)), func() {
-		if canList {
-			if st.fetching[pr.ID] {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-					spinner(c)
-					mg.Text(c, locales.ProvidersFetching()).FontSize(fsSmall).TextColor(p.ink2)
-				})
-			} else if linkButton(c, locales.ProvidersFetch()).Disabled(!has).Clicked() {
-				a.fetchModels(pr.ID, false)
-			}
-		}
-		if linkButton(c, "+ "+locales.ProvidersAddModel()).Clicked() {
-			st.adding, st.newModel = true, ""
-		}
-	}, func() {
-		if len(pr.Models) > 6 {
-			mg.TextInput(c.Key("prov-mq-"+pr.ID), &st.mq).Placeholder(locales.ProvidersModelFilter(len(pr.Models))).
-				Label(locales.ProvidersModelFilter(len(pr.Models))).Search()
-		}
-		if st.adding {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				in := mg.TextInput(c.Key("prov-new-model"), &st.newModel).Placeholder(locales.ProvidersModelID()).Label(locales.ProvidersModelID()).
-					Font("monospace").AutoFocus().Grow(1).MinWidth(0)
-				if button(c, locales.SettingsCancel(), btnOpt{small: true}).Clicked() {
-					st.adding = false
-				}
-				empty := strings.TrimSpace(st.newModel) == ""
-				if (button(c, locales.SettingsAskKeyAdd(), btnOpt{small: true, kind: btnPrimary}).Disabled(empty).Clicked() || in.Submitted()) && !empty {
-					a.addModel(pr.ID, st.newModel)
-				}
-			})
-		}
-		if len(pr.Models) == 0 && !st.adding {
-			mg.Text(c, locales.ProvidersNoModelsYet()).FontSize(fsSmall).TextColor(p.ink3).TextAlign(mg.Center).Padding(sp4)
-		}
-		q := strings.ToLower(strings.TrimSpace(st.mq))
-		n := 0
-		for _, m := range pr.Models {
-			if q != "" && !strings.Contains(strings.ToLower(m.Label()), q) && !strings.Contains(strings.ToLower(m.ID), q) {
-				continue
-			}
-			n++
-			a.providerModelRow(c, pr, m)
-		}
-		if q != "" && n == 0 {
-			mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsSmall).TextColor(p.ink3).TextAlign(mg.Center).Padding(sp4)
-		}
-	})
-}
-
-// addModel adds a model typed in, on.
-func (a *app) addModel(id, model string) {
-	st := &a.prov
-	i := st.find(id)
+// addModel adds a model typed in, on; false when the provider has it.
+func (a *app) addModel(id, model string) bool {
+	pr, ok := a.prov.list.Peek().Find(id)
 	model = strings.TrimSpace(model)
-	if i < 0 || model == "" {
-		return
+	if !ok || model == "" {
+		return false
 	}
-	pr := &st.list[i]
 	if _, ok := pr.Model(model); ok {
-		a.toasts = append(a.toasts, locales.ProvidersModelExists(model))
-		return
+		a.toast(locales.ProvidersModelExists(model))
+		return false
 	}
-	pr.Models = append([]models.Model{{ID: model, On: true, Hand: true}}, pr.Models...)
-	st.adding, st.newModel = false, ""
-	a.saveProviders()
-	a.toasts = append(a.toasts, locales.ProvidersModelAdded(model))
+	a.prov.edit(id, func(pr *models.Provider) {
+		pr.Models = append([]models.Model{{ID: model, On: true, Hand: true}}, pr.Models...)
+	})
+	a.toast(locales.ProvidersModelAdded(model))
+	return true
 }
 
-// removeModel removes a model added by hand, after asking when Ask
-// Automan uses it.
+// removeModel removes a model added by hand.
 func (a *app) removeModel(id, model string) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
-		return
-	}
-	pr := &st.list[i]
-	if a.inUse(*pr, model) {
-		st.confirm = confirmModel + model
-		return
-	}
-	pr.Models = slices.DeleteFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
-	if st.gear == model {
-		st.gear = ""
-	}
-	a.saveProviders()
-	a.toasts = append(a.toasts, locales.ProvidersModelRemoved(model))
-}
-
-// providerModelRow is a model of the provider shown.
-func (a *app) providerModelRow(c *mg.Context, pr models.Provider, m models.Model) {
-	p := pal(c)
-	st := &a.prov
-	bg := p.panel
-	if !m.On {
-		bg = mg.Color{}
-	}
-	mg.Column(c.Key("prov-model-"+m.ID)).Radius(9).Background(bg).Border(1, p.line).Label(m.Label()).Description(capsText(modelInfo(pr, m))).Children(func() {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(9, 10, 9, sp3).Children(func() {
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-					t := mg.Text(c, m.Label()).FontWeight(fwMedium).SingleLine().Shrink(1).MinWidth(0).Selectable()
-					if m.Name == "" {
-						t.Font("monospace").FontSize(fsSmall)
-					}
-					if !m.On {
-						t.TextColor(p.ink2)
-					}
-					if a.inUse(pr, m.ID) {
-						mg.Text(c, locales.ProvidersInUse()).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.accentInk).
-							Background(p.accentTint).Padding(1, sp2).Radius(999).Shrink(0)
-					}
-					if m.Hand {
-						chip(c, locales.ProvidersModelHand(), nil, false)
-					}
-					a.modelCheckMark(c, pr, m)
-				})
-				mg.Row(c).Gap(6).AlignItems(mg.Center).MinWidth(0).Children(func() {
-					modelCaps(c, modelInfo(pr, m), fsCaption)
-					if s := priceText(pr, m); s != "" {
-						t := mg.Text(c, s).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().MinWidth(0)
-						if m.Price != nil {
-							t.TextColor(p.accentInk)
-						}
-					}
-				})
-			})
-			if m.Hand {
-				rm := mg.ButtonBase(c.Key("rm-"+m.ID)).Size(26, 26).Center().Radius(7).Label(locales.ProvidersModelRemove(m.ID)).Tooltip(locales.ProvidersModelRemove(m.ID))
-				if rm.Hovered() {
-					rm.Background(p.bg3)
-				}
-				if rm.Clicked() {
-					a.removeModel(pr.ID, m.ID)
-				}
-				rm.Children(func() { mg.Icon(c, icX).FontSize(iconSmall).TextColor(p.ink3) })
-			}
-			g := mg.ButtonBase(c.Key("gear-"+m.ID)).Size(26, 26).Center().Radius(7).Label(locales.ProvidersModelSettings()).Tooltip(locales.ProvidersModelSettings()).
-				Expanded(st.gear == m.ID)
-			if g.Hovered() || st.gear == m.ID {
-				g.Background(p.bg3)
-			}
-			if g.Clicked() {
-				a.toggleGear(pr, m)
-			}
-			g.Children(func() { mg.Icon(c, icSettings).FontSize(iconSmall).TextColor(p.ink3) })
-			on := m.On
-			if toggle(c.Key("model-on-"+m.ID), &on, m.Label()).Changed() {
-				a.setModelOn(pr.ID, m.ID, on, false)
-			}
-		})
-		if st.gear == m.ID {
-			a.modelGear(c, pr, m)
-		}
-		if st.confirm == confirmModel+m.ID {
-			mg.Column(c).Padding(0, sp2, sp2, sp2).Children(func() {
-				a.provConfirm(c, locales.ProvidersModelOffInUse(), locales.ProvidersTurnOff(), func() { a.setModelOn(pr.ID, m.ID, false, true) })
-			})
-		}
+	a.prov.edit(id, func(pr *models.Provider) {
+		pr.Models = slices.DeleteFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
 	})
-}
-
-// modelCheckMark is how a model's last check went, beside its name.
-func (a *app) modelCheckMark(c *mg.Context, pr models.Provider, m models.Model) {
-	p := pal(c)
-	st := &a.prov
-	if st.checkRun[pr.ID] == m.ID {
-		spinner(c)
-		return
-	}
-	r, ok := st.mchecks[pr.ID+"\n"+m.ID]
-	if !ok {
-		return
-	}
-	if r.OK {
-		mg.Row(c).Gap(3).AlignItems(mg.Center).Shrink(0).TextColor(p.green).Children(func() {
-			mg.Icon(c, icCheck).FontSize(iconMicro)
-			mg.Text(c, locales.ProvidersSeconds(strconv.FormatFloat(float64(r.Millis)/1000, 'f', 1, 64))).FontSize(fsCaption)
-		})
-		return
-	}
-	mg.Box(c).Shrink(0).Tooltip(checkText(r)).Children(func() {
-		mg.Icon(c, icAlert).FontSize(iconSmall).TextColor(p.red).Label(checkText(r))
-	})
-}
-
-// toggleGear shows or hides a model's prices, starting their fields from
-// what the person gave.
-func (a *app) toggleGear(pr models.Provider, m models.Model) {
-	st := &a.prov
-	if st.gear == m.ID {
-		st.gear = ""
-		return
-	}
-	st.gear, st.prices, st.priceErr = m.ID, [4]string{}, ""
-	st.caps = capsFormOf(pr, m)
-	if m.Price != nil {
-		for i, v := range rateList(m.Price.ModelCostRates) {
-			st.prices[i] = strconv.FormatFloat(v, 'f', -1, 64)
-		}
-	}
+	a.toast(locales.ProvidersModelRemoved(model))
 }
 
 // rateList are the rates in the order of the gear's fields: input, output,
@@ -1362,341 +661,111 @@ func rateList(r ai.ModelCostRates) [4]float64 {
 	return [4]float64{r.Input, r.Output, r.CacheRead, r.CacheWrite}
 }
 
-// modelGear is a model's prices, in and out, then the cache's, Automan's
-// own as the fields' placeholders, saved as they lose the focus; above
-// them, what a model typed in can do.
-func (a *app) modelGear(c *mg.Context, pr models.Provider, m models.Model) {
-	p := pal(c)
-	st := &a.prov
-	def, known := defaultRates(pr.LLM(m))
-	defs := rateList(def)
-	labels := [4]string{locales.ProvidersPriceIn(), locales.ProvidersPriceOut(), locales.ProvidersPriceCacheRead(), locales.ProvidersPriceCacheWrite()}
-	field := func(i int) {
-		ph := locales.ProvidersPriceUnknown()
-		if known {
-			ph = strconv.FormatFloat(defs[i], 'f', -1, 64)
-		}
-		if gearField(c, "price-"+strconv.Itoa(i)+"-"+m.ID, labels[i], &st.prices[i], ph, locales.ProvidersPriceUnit()) {
-			a.setModelPrice(pr.ID, m.ID)
-		}
-	}
-	mg.Column(c).Gap(10).Padding(sp3).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-		if m.Hand {
-			a.modelCapsGear(c, pr, m)
-		}
-		for _, pair := range [][2]int{{0, 1}, {2, 3}} {
-			mg.Row(c).Gap(14).Children(func() {
-				field(pair[0])
-				field(pair[1])
-			})
-		}
-		mg.Row(c).AlignItems(mg.Center).Children(func() {
-			if err := cmp.Or(st.caps.err, st.priceErr); err != "" {
-				redText(c, err)
-			}
-			mg.Spacer(c)
-			if (m.Price != nil || m.Capabilities != nil) && linkButton(c, locales.ProvidersPriceReset()).Clicked() {
-				st.prices = [4]string{}
-				a.setModelPrice(pr.ID, m.ID)
-				a.resetModelCaps(pr.ID, m.ID)
-			}
-		})
-	})
-}
-
 // setModelPrice saves the prices typed for a model: none when every field
 // is empty; an empty one is Automan's rate, or nothing when it has none.
-func (a *app) setModelPrice(id, model string) {
-	st := &a.prov
-	i := st.find(id)
-	if i < 0 {
-		return
+// false is a price that is not one.
+func (a *app) setModelPrice(id, model string, prices [4]string) bool {
+	pr, ok := a.prov.list.Peek().Find(id)
+	m, found := pr.Model(model)
+	if !ok || !found {
+		return true
 	}
-	pr := &st.list[i]
-	j := slices.IndexFunc(pr.Models, func(m models.Model) bool { return m.ID == model })
-	if j < 0 {
-		return
-	}
-	def, _ := defaultRates(pr.LLM(pr.Models[j]))
+	def, _ := defaultRates(pr.LLM(m))
 	vals, typed := rateList(def), false
-	for k, s := range st.prices {
-		s = strings.TrimSpace(s)
-		if s == "" {
+	for k, v := range prices {
+		v = strings.TrimSpace(v)
+		if v == "" {
 			continue
 		}
-		v, err := strconv.ParseFloat(s, 64)
-		if err != nil || v < 0 || math.IsInf(v, 0) || math.IsNaN(v) {
-			st.priceErr = locales.ProvidersPriceBad()
-			return
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil || f < 0 || math.IsInf(f, 0) || math.IsNaN(f) {
+			return false
 		}
-		vals[k], typed = v, true
+		vals[k], typed = f, true
 	}
-	st.priceErr = ""
 	var price *ai.ModelCost
 	if typed {
 		price = &ai.ModelCost{ModelCostRates: ai.ModelCostRates{Input: vals[0], Output: vals[1], CacheRead: vals[2], CacheWrite: vals[3]}}
 	}
-	if reflect.DeepEqual(pr.Models[j].Price, price) {
-		return
-	}
-	pr.Models[j].Price = price
-	a.saveProviders()
-}
-
-// openAddProvider opens Add Provider afresh.
-func (a *app) openAddProvider() {
-	g := a.prov.add.gen + 1
-	a.prov.add = addProvForm{open: true, gen: g}
-}
-
-// addProviderSheet is Add Provider: a name, an address, an API and a key
-// if it needs one. Adding fetches its models, on, and checks it.
-func (a *app) addProviderSheet(c *mg.Context) {
-	st := &a.prov
-	f := &st.add
-	if !f.open {
-		return
-	}
-	p := pal(c)
-	key := func(k string) *mg.Context { return c.Key("add-prov-" + k + "-" + strconv.Itoa(f.gen)) }
-	label := func(text string, required bool) {
-		mg.Row(c).Gap(2).Children(func() {
-			mg.Text(c, text).FontSize(fsSmall).FontWeight(fwMedium)
-			if required {
-				mg.Text(c, "*").FontSize(fsSmall).TextColor(p.red)
+	if !reflect.DeepEqual(m.Price, price) {
+		a.prov.edit(id, func(pr *models.Provider) {
+			if j := slices.IndexFunc(pr.Models, func(m models.Model) bool { return m.ID == model }); j >= 0 {
+				pr.Models[j].Price = price
 			}
 		})
 	}
-	url := strings.TrimSpace(f.url)
-	badURL := url != "" && !strings.HasPrefix(url, "https://") && !strings.HasPrefix(url, "http://")
-	ready := strings.TrimSpace(f.name) != "" && url != "" && !badURL
-	sheet(c.Key("add-prov"), &f.open, func() {
-		mg.Row(c).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, locales.ProvidersAdd()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading).Grow(1)
-			x := mg.ButtonBase(c.Key("add-prov-x")).Size(26, 26).Center().Radius(7).Label(locales.SettingsClose())
-			if x.Hovered() {
-				x.Background(p.bg3)
-			}
-			if x.Clicked() {
-				f.open = false
-			}
-			x.Children(func() { mg.Icon(c, icX).FontSize(iconSmall).TextColor(p.ink3) })
-		})
-		submitted := false
-		mg.Column(c).Width(420).Gap(14).Children(func() {
-			mg.Column(c).Gap(6).Children(func() {
-				label(locales.ProvidersName(), true)
-				submitted = mg.TextInput(key("name"), &f.name).Label(locales.ProvidersName()).Placeholder(locales.ProvidersNamePlaceholder()).AutoFocus().Submitted() || submitted
-			})
-			mg.Column(c).Gap(6).Children(func() {
-				label(locales.SettingsAskURL(), true)
-				ph := "https://gateway.example.com/v1"
-				if models.APIs[f.api] == ai.APIAnthropicMessages {
-					ph = "https://gateway.example.com"
-				}
-				in := mg.TextInput(key("url"), &f.url).Label(locales.SettingsAskURL()).Placeholder(ph).Font("monospace").Invalid(badURL)
-				submitted = in.Submitted() || submitted
-				if badURL {
-					redText(c, locales.SettingsAskURLErr())
-				}
-			})
-			mg.Column(c).Gap(6).Children(func() {
-				label(locales.ProvidersAPIType(), false)
-				labels := make([]string, len(models.APIs))
-				for i, api := range models.APIs {
-					labels[i] = apiNames[api]
-				}
-				cur := labels[f.api]
-				if mg.Select(key("api"), &cur, labels).Label(locales.ProvidersAPIType()).Changed() {
-					f.api = slices.Index(labels, cur)
-				}
-			})
-			mg.Column(c).Gap(6).Children(func() {
-				label(locales.ProvidersKeyOptionalLabel(), false)
-				submitted = a.keyField(c, "add-prov-key-"+strconv.Itoa(f.gen), &f.key, &f.show, 0, false).Submitted() || submitted
-			})
-		})
-		mg.Row(c).Justify(mg.End).Margin(sp1, 0, 0, 0).Children(func() {
-			if (button(c, locales.ProvidersAdd(), btnOpt{kind: btnPrimary}).Disabled(!ready).Clicked() || submitted) && ready {
-				a.addProvider()
-			}
-		})
-	})
+	return true
 }
 
-// addProvider adds the provider of Add Provider, on, with its key if one was
-// typed, then fetches its models.
-func (a *app) addProvider() {
-	st := &a.prov
-	f := st.add
-	pr := models.Provider{ID: models.NewID(st.list), Name: strings.TrimSpace(f.name), API: models.APIs[f.api],
-		BaseURL: strings.TrimRight(strings.TrimSpace(f.url), "/"), On: true}
-	st.list = append(st.list, pr)
-	st.add = addProvForm{gen: f.gen}
-	a.saveProviders()
-	a.selectProvider(pr.ID)
-	a.toasts = append(a.toasts, locales.ProvidersAdded(pr.Name))
-	if k := strings.TrimSpace(f.key); k != "" {
-		name := pr.KeyName()
-		store := a.opt.Auth
-		go func() {
-			err := store.Save(name, k)
-			a.post(func() {
-				if err != nil {
-					st.keyErr = locales.SettingsAskKeyErrSave(err.Error())
-					return
-				}
-				a.askKey(name)
-				a.ask.keys[name] = true
-				a.fetchModels(pr.ID, true)
-			})
-		}()
-		return
+// addProvider adds a provider of the person's, on, with its key when one
+// was typed, then fetches its models; it returns its id.
+func (a *app) addProvider(name, url string, api ai.API, key string) string {
+	p := &a.prov
+	l := p.list.Peek().Clone()
+	pr := models.Provider{ID: models.NewID(l), Name: strings.TrimSpace(name), API: api,
+		BaseURL: strings.TrimRight(strings.TrimSpace(url), "/"), On: true}
+	p.save(append(l, pr))
+	p.shown.Set(pr.ID)
+	a.toast(locales.ProvidersAdded(pr.Name))
+	k := strings.TrimSpace(key)
+	if k == "" {
+		a.fetchModels(pr.ID, true)
+		return pr.ID
 	}
-	a.fetchModels(pr.ID, true)
+	kn, store := pr.KeyName(), a.opt.Auth
+	go func() {
+		err := store.Save(kn, k)
+		a.post(func() {
+			if err != nil {
+				a.toast(locales.SettingsAskKeyErrSave(err.Error()))
+				return
+			}
+			setIn(p.keys, kn, true)
+			a.fetchModels(pr.ID, true)
+		})
+	}()
+	return pr.ID
 }
 
-// renameProviderSheet renames a provider the person added.
-func (a *app) renameProviderSheet(c *mg.Context) {
-	st := &a.prov
-	f := &st.rename
-	if !f.open {
-		return
+// renameProvider renames a provider the person added.
+func (a *app) renameProvider(id, name string) {
+	if name = strings.TrimSpace(name); name != "" {
+		a.prov.edit(id, func(pr *models.Provider) { pr.Name = name })
 	}
-	i := st.find(f.id)
-	if i < 0 {
-		f.open = false
-		return
-	}
-	sheet(c.Key("rename-prov"), &f.open, func() {
-		mg.Text(c, locales.ProvidersRenameTitle(st.list[i].Name)).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		in := mg.TextInput(c.Key("rename-prov-"+strconv.Itoa(f.gen)), &f.name).Label(locales.ProvidersName()).AutoFocus().Width(360)
-		empty := strings.TrimSpace(f.name) == ""
-		if (sheetActions(c, &f.open, locales.SettingsSave(), empty) || in.Submitted()) && !empty {
-			st.list[i].Name, f.open = strings.TrimSpace(f.name), false
-			a.saveProviders()
-		}
-	})
 }
 
-// removeProvider removes a provider the person added, and its key.
+// removeProvider removes a provider the person added, and its key, and
+// shows the first.
 func (a *app) removeProvider(id string) {
-	st := &a.prov
-	i := st.find(id)
+	p := &a.prov
+	l := p.list.Peek().Clone()
+	i := slices.IndexFunc(l, func(pr models.Provider) bool { return pr.ID == id })
 	if i < 0 {
 		return
 	}
-	pr := st.list[i]
-	st.list = slices.Delete(st.list, i, i+1)
-	st.confirm = ""
-	delete(st.checks, id)
-	a.saveProviders()
-	name := pr.KeyName()
-	store := a.opt.Auth
+	pr := l[i]
+	l = slices.Delete(l, i, i+1)
+	p.save(l)
+	dropIn(p.checks, id)
+	name, store := pr.KeyName(), a.opt.Auth
 	go func() {
 		if err := store.Delete(name); err != nil && !errors.Is(err, secret.ErrNotFound) {
-			a.post(func() { a.toasts = append(a.toasts, locales.SettingsAskKeyErrRemove(err.Error())) })
+			a.post(func() { a.toast(locales.SettingsAskKeyErrRemove(err.Error())) })
 		}
 	}()
-	a.toasts = append(a.toasts, locales.ProvidersRemoved(provName(pr)))
-	if len(st.list) > 0 {
-		a.selectProvider(st.list[0].ID)
+	a.toast(locales.ProvidersRemoved(provName(pr)))
+	if len(l) > 0 {
+		p.shown.Set(l[0].ID)
 	}
 }
 
-// pilotModelRow is Ask Automan's model: a picker of the models of the
-// providers that are on, and what is wrong with the one picked.
-func (a *app) pilotModelRow(c *mg.Context) {
-	p := pal(c)
-	st := &a.prov
-	groups := a.pickable()
-	r := a.pilotRef()
-	var cur models.Provider
-	var curM models.Model
-	found := false
-	if i := st.find(r.Provider); i >= 0 {
-		cur = st.list[i]
-		curM, found = cur.Model(r.Model)
+// pickModel makes a provider's model Ask Automan's.
+func (a *app) pickModel(g models.Provider, m models.Model) {
+	ref := models.Ref{Provider: g.ID, Model: m.ID}.String()
+	if ref != a.settings.Peek().PilotModel {
+		a.changeSettings(func(s *Settings) { s.PilotModel = ref })
+		a.toast(locales.ProvidersSwitched(m.Label()))
 	}
-	ok := a.pickOK()
-	var desc string
-	var warn bool
-	switch {
-	case ok:
-		desc = provName(cur)
-		if s := priceText(cur, curM); s != "" {
-			desc += " · " + s
-		}
-	case found:
-		desc, warn = locales.ProvidersPickOff(), true
-	case len(groups) > 0:
-		desc, warn = locales.ProvidersPickNeeded(), true
-	default:
-		desc = locales.ProvidersNoUsableDesc()
-	}
-	groupRow(c, mg.Row(c.Key("ask-model")).Gap(sp4).AlignItems(mg.Center), false).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, locales.SettingsAskModel()).FontWeight(fwMedium)
-			t := mg.Text(c, desc).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-			if warn {
-				t.TextColor(p.amber)
-			}
-		})
-		if len(groups) == 0 && !found {
-			if button(c, locales.ProvidersAdd(), btnOpt{small: true, kind: btnPrimary}).Clicked() {
-				a.page, a.set.sec = pageSettings, secProviders
-			}
-		}
-		b := mg.ButtonBase(c.Key("ask-model-pick")).Width(250).Height(smallButtonHeight+2).Padding(0, 10).Radius(7).Gap(sp2).
-			AlignItems(mg.Center).Border(1, p.line2).Background(p.panel).Label(locales.ProvidersPickModel()).Disabled(len(groups) == 0 && !found).Expanded(st.pickOpen)
-		if warn {
-			b.Border(1, p.amberEdge)
-		}
-		if b.Clicked() {
-			st.pickOpen, st.pq = !st.pickOpen, ""
-		}
-		b.Children(func() {
-			switch {
-			case found:
-				provIcon(c, cur, 18, 5, 10)
-				t := mg.Text(c, curM.Label()).SingleLine().Shrink(1).MinWidth(0)
-				if !ok {
-					t.Strikethrough().TextColor(p.ink3)
-				}
-			case len(groups) == 0:
-				mg.Text(c, locales.ProvidersNoUsable()).TextColor(p.ink2).SingleLine().Shrink(1).MinWidth(0)
-			default:
-				mg.Text(c, locales.ProvidersPickModel()).TextColor(p.ink2).SingleLine().Shrink(1).MinWidth(0)
-			}
-			mg.Spacer(c)
-			mg.Icon(c, icChevD).FontSize(iconSmall).TextColor(p.ink2)
-		})
-		mg.PopoverBase(c, b, &st.pickOpen, func(panel mg.Element) {
-			menuPanel(c, panel).Width(320).Margin(sp1, 0, 0, 0)
-			mg.TextInput(c.Key("ask-model-q"), &st.pq).Placeholder(locales.ProvidersSearchModels()).Label(locales.ProvidersSearchModels()).Search().AutoFocus().Margin(0, 0, sp1, 0)
-			mg.Scroll(c).MaxHeight(300).Children(func() {
-				n := 0
-				for _, g := range modelsMatching(groups, st.pq) {
-					mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(sp2, sp2, 3, sp2).Children(func() {
-						provIcon(c, g, 16, 4, 9)
-						mg.Text(c, provName(g)).FontSize(fsCaption).TextColor(p.ink3)
-					})
-					for _, m := range g.Models {
-						n++
-						a.pickItem(c, g, m, g.ID == r.Provider && m.ID == r.Model)
-					}
-				}
-				if n == 0 {
-					mg.Text(c, locales.ProvidersNoMatchModels()).FontSize(fsSmall).TextColor(p.ink3).Padding(sp3)
-				}
-			})
-			mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-			if menuItem(c, icSettings, locales.ProvidersManage(), mg.Color{}).Clicked() {
-				st.pickOpen = false
-				a.page, a.set.sec = pageSettings, secProviders
-			}
-		})
-	})
 }
 
 // modelsMatching are the providers with those of their models whose
@@ -1720,47 +789,1132 @@ func modelsMatching(groups []models.Provider, q string) []models.Provider {
 	return out
 }
 
-// pickModel makes a provider's model Ask Automan's.
-func (a *app) pickModel(g models.Provider, m models.Model) {
-	ref := models.Ref{Provider: g.ID, Model: m.ID}.String()
-	if ref != a.settings.PilotModel {
-		a.settings.PilotModel = ref
-		a.changed()
-		a.toasts = append(a.toasts, locales.ProvidersSwitched(m.Label()))
+// modelHolds reports whether a model's name or ID holds q, lower case.
+func modelHolds(m models.Model, q string) bool {
+	return q == "" || strings.Contains(strings.ToLower(m.Label()), q) || strings.Contains(strings.ToLower(m.ID), q)
+}
+
+// --- the page ---
+
+// The questions a provider's page asks before it does something to what
+// Ask Automan uses: turn the provider off, remove its key, remove it, or
+// turn off one of its models (confirmModel and the model's ID).
+const (
+	confirmKey    = "key"
+	confirmOff    = "off"
+	confirmRemove = "remove"
+	confirmModel  = "model:"
+)
+
+// settingsProviders is Settings › Providers: the list on the left, the
+// provider shown on the right.
+func (a *app) settingsProviders() {
+	adding := mg.NewSignal(false)
+	rename := newNameForm()
+	mg.Row().Style(providersPage).Children(func() {
+		a.providerList(adding)
+		mg.DynamicOn(a.prov.shown.Get, func(id string) {
+			mg.ScrollView().Style(s.Grow(1), s.MinWidth(0), swapIn).Children(func() {
+				mg.Column().Style(s.Gap(sp3), s.MaxWidth(880), s.Padding(0, sp1, sp4, 0)).Children(func() {
+					mg.Show(func() bool { _, ok := a.prov.list.Get().Find(id); return ok }, func() {
+						a.providerDetail(id, rename)
+					})
+				})
+			})
+		})
+	})
+	a.addProviderSheet(adding)
+	a.nameSheet(rename)
+}
+
+var providersPage = s.Of(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(sp6, sp5), s.Gap(sp4), s.Align(s.Stretch))
+
+// provRows are the providers the list shows, on and off, that q matches.
+type provRows struct{ on, off []models.Provider }
+
+// providerList is the providers, on and off, with a search and Add
+// Provider.
+func (a *app) providerList(adding *mg.Signal[bool]) {
+	q := mg.NewSignal("")
+	rows := mg.NewMemoFunc(func() provRows {
+		query := strings.ToLower(strings.TrimSpace(q.Get()))
+		var r provRows
+		for _, pr := range a.prov.list.Get() {
+			if query != "" && !strings.Contains(strings.ToLower(provName(pr)), query) &&
+				!slices.ContainsFunc(pr.Models, func(m models.Model) bool { return strings.Contains(strings.ToLower(m.ID), query) }) {
+				continue
+			}
+			if pr.On {
+				r.on = append(r.on, pr)
+			} else {
+				r.off = append(r.off, pr)
+			}
+		}
+		return r
+	}, func(x, y provRows) bool { return reflect.DeepEqual(x, y) })
+	count := func() string {
+		l := a.prov.list.Get()
+		return locales.ProvidersEnabledCount(len(l.Enabled()), len(l))
+	}
+	mg.Column().Style(provListBox).Label(locales.SettingsSectionProviders()).Children(func() {
+		mg.Row().Style(s.Padding(sp3+2, sp4, sp2, sp4), s.Align(s.Baseline)).Children(func() {
+			mg.Text(locales.SettingsSectionProviders()).Style(headline, s.Grow(1)).Role(mg.RoleHeading)
+			mg.Text(count).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.FontFeatures("tnum"))
+		})
+		mg.TextInput(q).Placeholder(locales.ProvidersSearch()).Search().Label(locales.ProvidersSearch()).Style(s.Margin(0, sp3, sp1, sp3))
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(0, sp3, sp2, sp3)).Children(func() {
+			mg.Show(func() bool { r := rows.Get(); return len(r.on)+len(r.off) == 0 }, func() {
+				mg.Text(locales.ProvidersNoMatch()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.TextAlign(s.Center), s.Padding(sp5, sp3))
+			})
+			for _, sec := range []struct {
+				title string
+				list  func() []models.Provider
+			}{
+				{locales.ProvidersSectionOn(), func() []models.Provider { return rows.Get().on }},
+				{locales.ProvidersSectionOff(), func() []models.Provider { return rows.Get().off }},
+			} {
+				mg.Show(func() bool { return len(sec.list()) > 0 }, func() {
+					mg.Text(sec.title).Style(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(pal.ink3), s.Padding(sp3, sp2, sp1, sp2))
+				})
+				mg.For(sec.list, func(pr models.Provider) string { return pr.ID }, a.providerItem)
+			}
+		})
+		mg.Row().Style(s.Justify(s.Center), s.Padding(10), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).Children(func() {
+			linkButton("+ " + locales.ProvidersAdd()).OnClick(func() { adding.Set(true) })
+		})
+	})
+}
+
+var (
+	provListBox = s.Of(s.Width(268), s.NoShrink(true), s.Background(pal.group), s.BorderWidth(1), s.BorderColor(pal.line), s.Radius(rCard),
+		s.Overflow(s.Clip))
+	// Every row has the border, clear unless selected, so that selecting
+	// one moves nothing: a border takes room inside the row.
+	provItem = s.Of(s.Padding(7, sp2), s.Radius(rControl), s.Gap(10), s.Align(s.Center), s.Justify(s.Start), s.MarginTop(1),
+		s.BorderWidth(1), s.BorderColor(s.Transparent), s.TextColor(pal.ink), fade, s.Hover(s.Background(pal.bg3.Alpha(0.6))))
+	provItemOn = s.Of(s.Background(pal.panel), s.BorderColor(pal.line2), s.Hover(s.Background(pal.panel)))
+)
+
+// providerItem is a provider's row of the list; it is made anew as the
+// provider changes.
+func (a *app) providerItem(pr models.Provider) {
+	on := func() bool { return a.prov.shown.Get() == pr.ID }
+	used := func() bool { return pr.On && a.inUse(pr, "") }
+	line := func() string {
+		label, _ := a.provStatus(pr)
+		switch {
+		case used():
+			m, _ := pr.Model(a.pilotRef().Model)
+			return locales.ProvidersInUseLine(m.Label())
+		case label == locales.ProvidersStateNotSet():
+			return label
+		case len(pr.Models) == 0:
+			return locales.ProvidersNoModels()
+		}
+		n := 0
+		for _, m := range pr.Models {
+			if m.On {
+				n++
+			}
+		}
+		return locales.ProvidersModelCount(n, len(pr.Models))
+	}
+	mg.ButtonBase().Style(provItem, s.When(on, provItemOn)).AccessSelected(on).Label(provName(pr)).
+		OnClick(func() { a.prov.shown.Set(pr.ID) }).Children(func() {
+		provIcon(pr, 30, rControl, 13)
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(1)).Children(func() {
+			mg.Row().Style(s.Gap(5), s.Align(s.Center)).Children(func() {
+				mg.Text(provShortName(pr)).Style(s.FontWeight(fwMedium), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				provTags(pr)
+			})
+			mg.Text(line).Style(s.FontSize(fsCaption), s.TextColor(pal.ink2), s.SingleLine(true), s.When(used, s.TextColor(pal.accentInk)))
+		})
+		mg.DynamicOn(func() provStateKind { _, k := a.provStatus(pr); return k }, func(k provStateKind) {
+			provDot(k).Tooltip(func() string { label, _ := a.provStatus(pr); return label })
+		})
+	})
+}
+
+// provTags are a provider's tags: its region, local or custom.
+func provTags(pr models.Provider) {
+	tag := func(text string) { mg.Text(text).Style(provTag) }
+	if r := provRegion(pr); r != "" {
+		tag(r)
+	}
+	if provLocal(pr) {
+		tag(locales.ProvidersTagLocal())
+	}
+	if pr.Custom() {
+		tag(locales.ProvidersTagCustom())
 	}
 }
 
-// pickItem is a model of the picker.
-func (a *app) pickItem(c *mg.Context, g models.Provider, m models.Model, chosen bool) {
-	p := pal(c)
-	st := &a.prov
-	b := mg.ButtonBase(c.Key("pick-"+g.ID+"/"+m.ID)).MinHeight(30).Padding(5, sp2).Radius(rSmall).Gap(sp2).AlignItems(mg.Center).
-		Justify(mg.Start).Label(m.Label()).Selected(chosen)
-	fg, fg2 := p.ink, p.ink3
-	switch {
-	case b.Hovered() || b.Focused():
-		b.Background(p.accentBtn)
-		fg, fg2 = p.white, p.white.Alpha(0.8)
-	case chosen:
-		b.Background(p.sel)
+var provTag = s.Of(s.FontSize(10.5), s.TextColor(pal.ink2), s.Padding(0, 4), s.Radius(4), s.BorderWidth(1), s.BorderColor(pal.line2),
+	s.NoShrink(true))
+
+// provDot is a provider's state as a dot.
+func provDot(kind provStateKind) mg.Element {
+	switch kind {
+	case provOK:
+		return dot(pal.green, still)
+	case provWarn:
+		return dot(pal.amberDot, still)
+	case provBad:
+		return dot(pal.red, still)
+	case provRunning:
+		return dot(pal.accent, func() bool { return true })
 	}
-	if b.Clicked() {
-		st.pickOpen = false
-		a.pickModel(g, m)
+	return dot(pal.line2, still)
+}
+
+// provBadge is a provider's state as a badge.
+func (a *app) provBadge(pr func() models.Provider) {
+	mg.DynamicOn(func() provStateKind { _, k := a.provStatus(pr()); return k }, func(kind provStateKind) {
+		bg, fg := pal.bg3, pal.ink2
+		switch kind {
+		case provOK:
+			bg, fg = pal.green.Alpha(0.14), pal.green
+		case provWarn:
+			bg, fg = pal.amberTint, pal.amber
+		case provBad:
+			bg, fg = pal.redTint, pal.red
+		}
+		mg.Text(func() string { label, _ := a.provStatus(pr()); return label }).
+			Style(provBadgeStyle, s.TextColor(fg), s.Background(bg))
+	})
+}
+
+var provBadgeStyle = s.Of(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.Padding(1, sp2), s.Radius(999), s.NoShrink(true))
+
+// providerPage is what the page of a provider keeps while it shows: the
+// question asked, and the model whose prices show with what is typed in
+// them.
+type providerPage struct {
+	a       *app
+	id      string
+	pr      *mg.Memo[models.Provider]
+	confirm *mg.Signal[string]
+	// gear is the model whose prices and capabilities show, prices what
+	// is typed in them, and priceErr why they were not kept.
+	gear     *mg.Signal[string]
+	prices   [4]*mg.Signal[string]
+	priceErr *mg.Signal[string]
+	caps     *capsForm
+}
+
+// providerDetail is a provider: its header, its check, key, address and
+// models.
+func (a *app) providerDetail(id string, rename *nameForm) {
+	pg := &providerPage{a: a, id: id, confirm: mg.NewSignal(""), gear: mg.NewSignal(""), priceErr: mg.NewSignal(""), caps: newCapsForm()}
+	for i := range pg.prices {
+		pg.prices[i] = mg.NewSignal("")
 	}
-	b.TextColor(fg).Children(func() {
-		mg.Box(c).Width(14).Shrink(0).Children(func() {
-			if chosen {
-				mg.Icon(c, icCheck).FontSize(iconMicro)
+	pg.pr = mg.NewMemoFunc(func() models.Provider {
+		pr, _ := a.prov.list.Get().Find(id)
+		return pr
+	}, func(x, y models.Provider) bool { return reflect.DeepEqual(x, y) })
+	pr := pg.pr.Get
+	first := pg.pr.Peek()
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+		mg.DynamicOn(func() string { return provShortName(pr()) }, func(string) { provIcon(pg.pr.Peek(), 40, 10, 17) })
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				mg.Text(func() string { return provName(pr()) }).
+					Style(titleText, s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Role(mg.RoleHeading)
+				a.provBadge(pr)
+			})
+			mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+				mg.Text(id).Style(s.FontSize(fsCaption), s.Font("monospace"), s.TextColor(pal.ink3)).Selectable()
+				mg.Text(func() string { return "· " + apiName(pr().APIOf()) }).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+			})
+		})
+		pg.checkButton()
+		if first.Custom() {
+			button("", btnOpt{icon: icMore, small: true, label: locales.ProvidersMore()}).Tooltip(locales.ProvidersMore()).
+				Style(s.Width(smallButtonHeight), s.Padding(0)).
+				PopoverMenuButton(func(m *mg.Menu) {
+					m.Item(locales.ProvidersRename()).OnClick(func() {
+						p := pg.pr.Peek()
+						rename.start(locales.ProvidersRenameTitle(p.Name), locales.ProvidersName(), p.Name, func(name string, done func(error)) {
+							if strings.TrimSpace(name) != "" {
+								a.renameProvider(id, name)
+								done(nil)
+							}
+						})
+					})
+					m.Item(locales.ProvidersRemove()).Danger().OnClick(func() { pg.confirm.Set(confirmRemove) })
+				}, mg.PopoverMenuButtonOptions{Placement: mg.Placement{Align: s.End}})
+		}
+		pg.onSwitch()
+	})
+	pg.ask(confirmOff, func() string { return locales.ProvidersOffInUse(provName(pr())) }, locales.ProvidersTurnOff(),
+		func() { a.setProviderOn(id, false) })
+	pg.checkStrip()
+	if !provLocal(first) {
+		pg.keyCard()
+	}
+	pg.urlCard()
+	pg.modelsCard()
+	pg.ask(confirmRemove, func() string { return locales.ProvidersRemoveConfirm(provName(pr())) }, locales.SettingsAskKeyRemove(),
+		func() { a.removeProvider(id) })
+}
+
+// onSwitch turns the provider on, only with the key it needs, or off,
+// asking first when Ask Automan uses it.
+func (pg *providerPage) onSwitch() {
+	a := pg.a
+	on := mg.NewSignal(pg.pr.Peek().On)
+	mg.Watch(func() bool { return pg.pr.Get().On }, func(v, _ bool) { on.Set(v) })
+	noKey := func() bool {
+		pr := pg.pr.Get()
+		has, known := a.provKey(pr)
+		return known && !has && !pr.On
+	}
+	toggle(on, provName(pg.pr.Peek())).
+		Tooltip(func() string {
+			if noKey() {
+				return locales.ProvidersKeyFirst()
+			}
+			return ""
+		}).
+		OnChange(func() {
+			pr := pg.pr.Peek()
+			switch want := on.Peek(); {
+			case want:
+				if has, known := a.provKey(pr); known && !has {
+					on.Set(false)
+					pg.confirm.Set("")
+					pg.wantKey()
+					return
+				}
+				a.setProviderOn(pg.id, true)
+			case a.inUse(pr, ""):
+				on.Set(true)
+				pg.confirm.Set(confirmOff)
+			default:
+				a.setProviderOn(pg.id, false)
 			}
 		})
-		t := mg.Text(c, m.Label()).FontSize(fsBody).SingleLine().Shrink(1).MinWidth(0)
+}
+
+// wantKey says the provider needs its key first, and opens its field.
+func (pg *providerPage) wantKey() {
+	pg.a.toast(locales.ProvidersKeyFirst())
+	pg.confirm.Set("key-first")
+}
+
+// ask is the question of a confirm, while it is asked: in amber, with
+// Cancel and a red button that does do.
+func (pg *providerPage) ask(confirm string, text func() string, label string, do func()) {
+	mg.Show(func() bool { return pg.confirm.Get() == confirm }, func() {
+		provConfirm(text, label, func() { pg.confirm.Set("") }, func() {
+			pg.confirm.Set("")
+			do()
+		})
+	})
+}
+
+// provConfirm is a question in amber with Cancel and a red button.
+func provConfirm[V mg.StringValue](text V, label string, cancel, do func()) {
+	mg.Row().Style(confirmRow).Role(mg.RoleAlert).Children(func() {
+		mg.Text(text).Style(s.FontSize(fsSmall), s.TextColor(pal.amber), s.Grow(1), s.MinWidth(0))
+		button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(cancel)
+		button(label, btnOpt{small: true, kind: btnRed}).OnClick(do)
+	})
+}
+
+var confirmRow = s.Of(s.Gap(sp2), s.Align(s.Center), s.Padding(sp2, sp3), s.Radius(rControl), s.Background(pal.amberTint))
+
+// checkButton is Check, which checks the model in use or the first on,
+// and the menu beside it that checks any model.
+func (pg *providerPage) checkButton() {
+	a := pg.a
+	if _, ok := a.opt.Pilot.(PilotChecker); !ok {
+		return
+	}
+	off := func() bool {
+		pr := pg.pr.Get()
+		has, _ := a.provKey(pr)
+		return !has || len(pr.Models) == 0
+	}
+	open := mg.NewSignal(false)
+	mg.Row().Style(s.NoShrink(true)).Children(func() {
+		button(locales.SettingsAskCheckNow(), btnOpt{small: true}).
+			Disabled(func() bool { return off() || a.prov.checkRun.Get()[pg.id] != "" }).
+			OnClick(func() { a.runProviderCheck(pg.id, "") })
+		chev := mg.ButtonBase().Style(chevButton).Label(locales.ProvidersCheckModel()).Tooltip(locales.ProvidersCheckModel()).
+			Disabled(off).Expanded(open).OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+			mg.Icon(icChevD).Style(s.FontSize(iconSmall), s.TextColor(pal.ink2))
+		})
+		mg.PopoverBase(chev, open, func(panel mg.Element) {
+			panel.Style(popPanel, s.Width(300))
+			tq := mg.NewSignal("")
+			mg.TextInput(tq).Placeholder(locales.ProvidersCheckModel()).Search().AutoFocus().
+				Label(locales.ProvidersCheckModel()).Style(s.MarginBottom(sp1))
+			list := mg.NewMemoFunc(func() []models.Model {
+				q := strings.ToLower(strings.TrimSpace(tq.Get()))
+				return slices.DeleteFunc(slices.Clone(pg.pr.Get().Models), func(m models.Model) bool { return !modelHolds(m, q) })
+			}, slices.Equal)
+			mg.ScrollView().Style(s.MaxHeight(280)).Children(func() {
+				mg.For(list, func(m models.Model) string { return m.ID }, func(m models.Model) {
+					menuItem(icCheck, m.Label(), s.Color{}).OnClick(func() {
+						open.Set(false)
+						a.runProviderCheck(pg.id, m.ID)
+					})
+				})
+				mg.Show(func() bool { return len(list.Get()) == 0 }, func() {
+					mg.Text(locales.ProvidersNoMatchModels()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.Padding(sp3))
+				})
+			})
+		})
+	})
+}
+
+var chevButton = s.Of(s.Width(24), s.Height(smallButtonHeight), s.Align(s.Center), s.Justify(s.Center), s.Radius(7), s.MarginLeft(4),
+	s.BorderWidth(1), s.BorderColor(pal.line2), s.Background(pal.panel), fade, s.Hover(s.Background(pal.bg3)))
+
+// stripState is what the strip of a provider's check says.
+type stripState struct {
+	running bool
+	model   string // the model checked, or being checked
+	checked bool
+	ok      bool
+	text    string // the check's words, or how long it took
+	detail  string
+}
+
+// checkStrip says how the provider's last check went.
+func (pg *providerPage) checkStrip() {
+	a := pg.a
+	state := func() stripState {
+		pr := pg.pr.Get()
+		if model := a.prov.checkRun.Get()[pg.id]; model != "" {
+			m, _ := pr.Model(model)
+			return stripState{running: true, model: m.Label()}
+		}
+		ck, ok := a.prov.checks.Get()[pg.id]
+		if !ok {
+			return stripState{}
+		}
+		m, _ := pr.Model(ck.model)
+		if ck.res.OK {
+			return stripState{model: m.Label(), checked: true, ok: true, text: strconv.FormatFloat(float64(ck.res.Millis)/1000, 'f', 1, 64)}
+		}
+		return stripState{model: m.Label(), checked: true, text: checkText(ck.res), detail: checkDetail(ck.res)}
+	}
+	mg.DynamicOn(state, func(st stripState) {
+		switch {
+		case st.running:
+			mg.Row().Style(stripRow, s.Background(pal.bg3), s.TextColor(pal.ink2)).Role(mg.RoleStatus).Children(func() {
+				spinner()
+				mg.Text(locales.ProvidersChecking(st.model)).Style(s.FontSize(fsSmall), s.Grow(1), s.MinWidth(0))
+			})
+		case !st.checked:
+		case st.ok:
+			mg.Row().Style(stripRow, s.Background(pal.green.Alpha(0.12)), s.TextColor(pal.green)).Role(mg.RoleStatus).Children(func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconSmall))
+				mg.Text(locales.ProvidersCheckOK(st.model, st.text)).Style(s.FontSize(fsSmall), s.Grow(1), s.MinWidth(0))
+			})
+		default:
+			mg.Column().Style(stripRow, s.Gap(2), s.Background(pal.redTint)).Role(mg.RoleStatus).Children(func() {
+				mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+					mg.Icon(icAlert).Style(s.FontSize(iconSmall), s.TextColor(pal.red))
+					mg.Text(st.text).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.Grow(1), s.MinWidth(0))
+				})
+				if st.detail != "" {
+					mg.Text(locales.SettingsAskCheckDetail(st.detail)).
+						Style(s.FontSize(fsCaption), s.LineHeight(1.4), s.TextColor(pal.ink2), s.MarginLeft(iconSmall+sp2)).Selectable()
+				}
+			})
+		}
+	})
+}
+
+var stripRow = s.Of(s.Gap(sp2), s.Align(s.Center), s.Padding(sp2, sp3), s.Radius(rControl))
+
+// provCard is a card of the provider shown, with its title, what goes
+// beside it, and what end makes at the title's end.
+func provCard[V mg.StringValue](title string, aside V, end func(), fn func()) {
+	get := textOf(aside)
+	mg.Column().Style(provCardStyle).Label(title).Children(func() {
+		mg.Row().Style(s.Gap(10), s.Align(s.Center), s.MinHeight(22)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwMedium))
+			mg.Show(func() bool { return get() != "" }, func() {
+				mg.Text(aside).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+			})
+			mg.Spacer()
+			if end != nil {
+				mg.Row().Style(s.Gap(sp3), s.Align(s.Center), s.NoShrink(true)).Children(end)
+			}
+		})
+		fn()
+	})
+}
+
+var provCardStyle = s.Of(s.Gap(sp2), s.Padding(14, sp4), s.Radius(rCard), s.Background(pal.group), s.BorderWidth(1), s.BorderColor(pal.line))
+
+// keyCard is the provider's API key: saved, with Change and Remove, or a
+// field to type it in.
+func (pg *providerPage) keyCard() {
+	a := pg.a
+	first := pg.pr.Peek()
+	aside := locales.SettingsAskKeyKept()
+	if first.KeyOptional() {
+		aside = locales.ProvidersKeyOptionalDesc()
+	}
+	key := func() keyState {
+		pr := pg.pr.Get()
+		if pr.KeyOptional() {
+			has, known := a.askKey(pr.KeyName())
+			return keyState{has, known}
+		}
+		has, known := a.provKey(pr)
+		return keyState{has, known}
+	}
+	editing := mg.NewSignal(false)
+	keyErr := mg.NewSignal("")
+	// Turning the provider on without its key opens the field.
+	mg.Watch(func() bool { return pg.confirm.Get() == "key-first" }, func(v, _ bool) {
+		if v {
+			editing.Set(true)
+			pg.confirm.Set("")
+		}
+	})
+	provCard(locales.SettingsAskKey(), aside, nil, func() {
+		mg.DynamicOn(func() keyState {
+			k := key()
+			if !k.known {
+				return keyState{}
+			}
+			return keyState{has: k.has && !editing.Get(), known: true}
+		}, func(k keyState) {
+			switch {
+			case !k.known:
+			case k.has:
+				mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+					mg.Row().Style(s.Gap(6), s.Align(s.Center), s.Grow(1)).Children(func() {
+						mg.Icon(icLock).Style(s.FontSize(iconSmall), s.TextColor(pal.ink2))
+						mg.Text(locales.SettingsAskKeySaved()).Style(secondary)
+					})
+					button(locales.SettingsChange(), btnOpt{small: true}).OnClick(func() {
+						keyErr.Set("")
+						editing.Set(true)
+					})
+					button(locales.SettingsAskKeyRemove(), btnOpt{small: true, kind: btnRed}).OnClick(func() { pg.confirm.Set(confirmKey) })
+				})
+				pg.ask(confirmKey, func() string { return locales.ProvidersKeyRemoveConfirm(provName(pg.pr.Get())) }, locales.SettingsAskKeyRemove(),
+					func() {
+						a.removeProviderKey(pg.id, func(err error) {
+							if err != nil {
+								keyErr.Set(locales.SettingsAskKeyErrRemove(err.Error()))
+								return
+							}
+							keyErr.Set("")
+						})
+					})
+			default:
+				pg.keyEntry(editing, keyErr)
+			}
+		})
+		redText(keyErr)
+	})
+}
+
+// keyEntry is the field the key is typed in, with Save, and Cancel while
+// a key is saved already.
+func (pg *providerPage) keyEntry(editing *mg.Signal[bool], keyErr *mg.Signal[string]) {
+	a := pg.a
+	typed, show, busy := mg.NewSignal(""), mg.NewSignal(false), mg.NewSignal(false)
+	has := mg.Untrack(func() bool { has, _ := a.provKey(pg.pr.Peek()); return has })
+	empty := func() bool { return strings.TrimSpace(typed.Get()) == "" }
+	save := func() {
+		if busy.Peek() || strings.TrimSpace(typed.Peek()) == "" {
+			return
+		}
+		busy.Set(true)
+		keyErr.Set("")
+		key := typed.Peek()
+		typed.Set("")
+		show.Set(false)
+		a.saveProviderKey(pg.id, key, func(err error) {
+			busy.Set(false)
+			if err != nil {
+				keyErr.Set(locales.SettingsAskKeyErrSave(err.Error()))
+				return
+			}
+			editing.Set(false)
+		})
+	}
+	mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+		keyField(typed, show, editing.Peek()).OnSubmit(save)
+		if has {
+			button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(func() {
+				keyErr.Set("")
+				editing.Set(false)
+			})
+		}
+		button(locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).
+			Disabled(func() bool { return empty() || busy.Get() }).OnClick(save)
+		mg.Show(busy, func() { spinner() })
+	})
+}
+
+// keyField is a password field with an eye that shows what is typed.
+func keyField(value *mg.Signal[string], show *mg.Signal[bool], focus bool) *mg.TextInputElement {
+	var in *mg.TextInputElement
+	mg.Row().Style(s.Grow(1), s.MinWidth(0), s.Align(s.Center)).Children(func() {
+		in = mg.TextInput(value).Placeholder(locales.SettingsAskKeyPlaceholder()).Password(func() bool { return !show.Get() })
+		if focus {
+			in.AutoFocus()
+		}
+		in.Label(locales.SettingsAskKey()).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0), s.PaddingRight(32))
+		label := func() string { return pickText(show.Get(), locales.ProvidersHideKey(), locales.ProvidersShowKey()) }
+		mg.ButtonBase().Style(eyeButton).Label(label).Tooltip(label).OnClick(func() { show.Set(!show.Peek()) }).Children(func() {
+			mg.Icon(func() *mg.SVG { return pick(show.Get(), icEye, icEyeOff) }).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
+		})
+	})
+	return in
+}
+
+var eyeButton = s.Of(s.Size(26), s.Align(s.Center), s.Justify(s.Center), s.Radius(rSmall), s.Margin(0, 4, 0, -30), fade,
+	s.Hover(s.Background(pal.bg3)))
+
+// pickText is a if on, else b.
+func pickText(on bool, a, b string) string {
+	if on {
+		return a
+	}
+	return b
+}
+
+// urlCard is the provider's address, saved when the field loses the
+// focus or on Return, and for one the person added, its API.
+func (pg *providerPage) urlCard() {
+	a := pg.a
+	first := pg.pr.Peek()
+	url, urlErr := mg.NewSignal(first.BaseURL), mg.NewSignal("")
+	set := func(v string) {
+		kept, ok := a.setProviderURL(pg.id, v)
+		if !ok {
+			urlErr.Set(locales.SettingsAskURLErr())
+			return
+		}
+		urlErr.Set("")
+		url.Set(kept)
+	}
+	changed := func() bool {
+		pr := pg.pr.Get()
+		return !pr.Custom() && pr.BaseURL != "" && pr.BaseURL != pr.DefaultURL()
+	}
+	title := locales.SettingsAskURL()
+	if first.Custom() {
+		title = locales.ProvidersConnection()
+	}
+	urlField := func() {
+		in := mg.TextInput(url).Placeholder(first.DefaultURL()).OnSubmit(func() { set(url.Peek()) })
+		in.OnFocus(func(on bool) {
+			if !on {
+				set(url.Peek())
+			}
+		})
+		in.Label(locales.SettingsAskURL()).Invalid(func() bool { return urlErr.Get() != "" }).
+			Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0))
+	}
+	provCard(title, "", func() {
+		mg.Show(changed, func() {
+			linkButton(locales.ProvidersURLRestore()).OnClick(func() { set(pg.pr.Peek().DefaultURL()) })
+		})
+	}, func() {
+		if !first.Custom() {
+			mg.Row().Children(urlField)
+		} else {
+			row := func(label string, fn func()) {
+				mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+					mg.Text(label).Style(secondary, s.Width(92), s.NoShrink(true))
+					fn()
+				})
+			}
+			row(locales.SettingsAskURL(), urlField)
+			row(locales.ProvidersAPIType(), func() {
+				choiceSelect(locales.ProvidersAPIType(), models.APIs, apiName, func() ai.API { return pg.pr.Get().APIOf() },
+					func(api ai.API) { a.setProviderAPI(pg.id, api) }).Style(s.Grow(1))
+			})
+		}
+		mg.Show(func() bool { return urlErr.Get() != "" }, func() { redText(urlErr) }, func() {
+			mg.Show(changed, func() {
+				mg.Text(locales.ProvidersURLDefault(first.DefaultURL())).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3)).Selectable()
+			})
+		})
+	})
+}
+
+// modelsCard is the provider's models: each with its prices, its last
+// check and its switch; Fetch List and Add Model.
+func (pg *providerPage) modelsCard() {
+	a := pg.a
+	_, canList := a.opt.Pilot.(PilotModels)
+	adding, newModel, mq := mg.NewSignal(false), mg.NewSignal(""), mg.NewSignal("")
+	count := func() string {
+		on := 0
+		ms := pg.pr.Get().Models
+		for _, m := range ms {
+			if m.On {
+				on++
+			}
+		}
+		return strconv.Itoa(on) + " / " + strconv.Itoa(len(ms))
+	}
+	shown := mg.NewMemoFunc(func() []models.Model {
+		q := strings.ToLower(strings.TrimSpace(mq.Get()))
+		return slices.DeleteFunc(slices.Clone(pg.pr.Get().Models), func(m models.Model) bool { return !modelHolds(m, q) })
+	}, func(x, y []models.Model) bool { return reflect.DeepEqual(x, y) })
+	add := func() {
+		if a.addModel(pg.id, newModel.Peek()) {
+			adding.Set(false)
+			newModel.Set("")
+		}
+	}
+	provCard(locales.ProvidersModels(), count, func() {
+		if canList {
+			mg.Show(func() bool { return a.prov.fetching.Get()[pg.id] }, func() {
+				mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					spinner()
+					mg.Text(locales.ProvidersFetching()).Style(secondary)
+				})
+			}, func() {
+				linkButton(locales.ProvidersFetch()).
+					Disabled(func() bool { has, _ := a.provKey(pg.pr.Get()); return !has }).
+					OnClick(func() { a.fetchModels(pg.id, false) })
+			})
+		}
+		linkButton("+ " + locales.ProvidersAddModel()).OnClick(func() {
+			newModel.Set("")
+			adding.Set(true)
+		})
+	}, func() {
+		many := func() bool { return len(pg.pr.Get().Models) > 6 }
+		mg.Show(many, func() {
+			label := func() string { return locales.ProvidersModelFilter(len(pg.pr.Get().Models)) }
+			mg.TextInput(mq).Placeholder(label).Search().Label(label)
+		})
+		mg.Show(adding, func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				mg.TextInput(newModel).Placeholder(locales.ProvidersModelID()).OnSubmit(add).AutoFocus().
+					Label(locales.ProvidersModelID()).Style(s.Font("monospace"), s.Grow(1), s.MinWidth(0))
+				button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(func() { adding.Set(false) })
+				button(locales.SettingsAskKeyAdd(), btnOpt{small: true, kind: btnPrimary}).
+					Disabled(func() bool { return strings.TrimSpace(newModel.Get()) == "" }).OnClick(add)
+			})
+		})
+		mg.Show(func() bool { return len(pg.pr.Get().Models) == 0 && !adding.Get() }, func() {
+			mg.Text(locales.ProvidersNoModelsYet()).Style(emptyLine)
+		})
+		mg.For(shown, func(m models.Model) string { return m.ID }, pg.modelRow)
+		mg.Show(func() bool { return strings.TrimSpace(mq.Get()) != "" && len(shown.Get()) == 0 }, func() {
+			mg.Text(locales.ProvidersNoMatchModels()).Style(emptyLine)
+		})
+	})
+}
+
+var emptyLine = s.Of(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.TextAlign(s.Center), s.Padding(sp4))
+
+// modelRow is a model of the provider shown; it is made anew as the
+// model changes.
+func (pg *providerPage) modelRow(m models.Model) {
+	a := pg.a
+	pr := pg.pr.Peek()
+	info := modelInfo(pr, m)
+	inUse := func() bool { return a.inUse(pg.pr.Get(), m.ID) }
+	row := mg.Column().Style(modelRowStyle).Label(m.Label()).Description(capsText(info))
+	if m.On {
+		row.Style(s.Background(pal.panel))
+	}
+	row.Children(func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Padding(9, 10, 9, sp3)).Children(func() {
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					name := mg.Text(m.Label()).Style(s.FontWeight(fwMedium), s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Selectable()
+					if m.Name == "" {
+						name.Style(s.Font("monospace"), s.FontSize(fsSmall))
+					}
+					if !m.On {
+						name.Style(s.TextColor(pal.ink2))
+					}
+					mg.Show(inUse, func() { mg.Text(locales.ProvidersInUse()).Style(inUsePill) })
+					if m.Hand {
+						chip(locales.ProvidersModelHand(), nil, false)
+					}
+					pg.checkMark(m.ID)
+				})
+				mg.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
+					modelCaps(info, fsCaption)
+					if p := priceText(pr, m); p != "" {
+						t := mg.Text(p).Style(s.FontSize(fsCaption), s.TextColor(pal.ink2), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
+						if m.Price != nil {
+							t.Style(s.TextColor(pal.accentInk))
+						}
+					}
+				})
+			})
+			if m.Hand {
+				iconButton(icX, locales.ProvidersModelRemove(m.ID), locales.ProvidersModelRemove(m.ID), false).OnClick(func() {
+					if inUse() {
+						pg.confirm.Set(confirmModel + m.ID)
+						return
+					}
+					if pg.gear.Peek() == m.ID {
+						pg.gear.Set("")
+					}
+					a.removeModel(pg.id, m.ID)
+				})
+			}
+			open := func() bool { return pg.gear.Get() == m.ID }
+			iconButton(icSettings, locales.ProvidersModelSettings(), locales.ProvidersModelSettings(), false).
+				Expanded(open).Style(s.When(open, s.Background(pal.bg3))).OnClick(func() { pg.toggleGear(m.ID) })
+			on := mg.NewSignal(m.On)
+			toggle(on, m.Label()).OnChange(func() {
+				if !on.Peek() && inUse() {
+					on.Set(true)
+					pg.confirm.Set(confirmModel + m.ID)
+					return
+				}
+				a.setModelOn(pg.id, m.ID, on.Peek())
+			})
+		})
+		mg.Show(func() bool { return pg.gear.Get() == m.ID }, func() { pg.modelGear(m) })
+		mg.Show(func() bool { return pg.confirm.Get() == confirmModel+m.ID }, func() {
+			mg.Column().Style(s.Padding(0, sp2, sp2, sp2)).Children(func() {
+				provConfirm(locales.ProvidersModelOffInUse, locales.ProvidersTurnOff(), func() { pg.confirm.Set("") }, func() {
+					pg.confirm.Set("")
+					a.setModelOn(pg.id, m.ID, false)
+				})
+			})
+		})
+	})
+}
+
+var (
+	modelRowStyle = s.Of(s.Radius(9), s.BorderWidth(1), s.BorderColor(pal.line))
+	inUsePill     = s.Of(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(pal.accentInk), s.Background(pal.accentTint),
+		s.Padding(1, sp2), s.Radius(999), s.NoShrink(true))
+)
+
+// checkMark is how a model's last check went, beside its name.
+func (pg *providerPage) checkMark(model string) {
+	a := pg.a
+	type mark struct {
+		running, checked, ok bool
+		text                 string
+	}
+	state := func() mark {
+		if a.prov.checkRun.Get()[pg.id] == model {
+			return mark{running: true}
+		}
+		r, ok := a.prov.mchecks.Get()[checkKey(pg.id, model)]
+		switch {
+		case !ok:
+			return mark{}
+		case r.OK:
+			return mark{checked: true, ok: true, text: locales.ProvidersSeconds(strconv.FormatFloat(float64(r.Millis)/1000, 'f', 1, 64))}
+		}
+		return mark{checked: true, text: checkText(r)}
+	}
+	mg.DynamicOn(state, func(st mark) {
+		switch {
+		case st.running:
+			spinner()
+		case !st.checked:
+		case st.ok:
+			mg.Row().Style(s.Gap(3), s.Align(s.Center), s.NoShrink(true), s.TextColor(pal.green)).Children(func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconMicro))
+				mg.Text(st.text).Style(s.FontSize(fsCaption))
+			})
+		default:
+			mg.Icon(icAlert).Style(s.FontSize(iconSmall), s.TextColor(pal.red), s.NoShrink(true)).Label(st.text).Tooltip(st.text)
+		}
+	})
+}
+
+// toggleGear shows or hides a model's prices, starting their fields from
+// what the person gave.
+func (pg *providerPage) toggleGear(model string) {
+	if pg.gear.Peek() == model {
+		pg.gear.Set("")
+		return
+	}
+	pr := pg.pr.Peek()
+	m, _ := pr.Model(model)
+	var vals [4]string
+	if m.Price != nil {
+		for i, v := range rateList(m.Price.ModelCostRates) {
+			vals[i] = strconv.FormatFloat(v, 'f', -1, 64)
+		}
+	}
+	for i, v := range vals {
+		pg.prices[i].Set(v)
+	}
+	pg.priceErr.Set("")
+	pg.caps.load(pr, m)
+	pg.gear.Set(model)
+}
+
+// savePrices keeps what is typed in a model's prices.
+func (pg *providerPage) savePrices(model string) {
+	var vals [4]string
+	for i, p := range pg.prices {
+		vals[i] = p.Peek()
+	}
+	if !pg.a.setModelPrice(pg.id, model, vals) {
+		pg.priceErr.Set(locales.ProvidersPriceBad())
+		return
+	}
+	pg.priceErr.Set("")
+}
+
+// modelGear is a model's prices, in and out, then the cache's, Automan's
+// own as the fields' placeholders, saved as they lose the focus; above
+// them, what a model typed in can do.
+func (pg *providerPage) modelGear(m models.Model) {
+	a := pg.a
+	pr := pg.pr.Peek()
+	def, known := defaultRates(pr.LLM(m))
+	defs := rateList(def)
+	labels := [4]string{locales.ProvidersPriceIn(), locales.ProvidersPriceOut(), locales.ProvidersPriceCacheRead(), locales.ProvidersPriceCacheWrite()}
+	field := func(i int) {
+		ph := locales.ProvidersPriceUnknown()
+		if known {
+			ph = strconv.FormatFloat(defs[i], 'f', -1, 64)
+		}
+		gearField(labels[i], pg.prices[i], ph, locales.ProvidersPriceUnit(), func() { pg.savePrices(m.ID) })
+	}
+	mg.Column().Style(s.Gap(10), s.Padding(sp3), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).Children(func() {
+		if m.Hand {
+			pg.capsGear(m)
+		}
+		for _, pair := range [][2]int{{0, 1}, {2, 3}} {
+			mg.Row().Style(s.Gap(14)).Children(func() {
+				field(pair[0])
+				field(pair[1])
+			})
+		}
+		mg.Row().Style(s.Align(s.Center)).Children(func() {
+			redText(func() string {
+				if e := pg.caps.err.Get(); e != "" {
+					return e
+				}
+				return pg.priceErr.Get()
+			})
+			mg.Spacer()
+			if m.Price != nil || m.Capabilities != nil {
+				linkButton(locales.ProvidersPriceReset()).OnClick(func() {
+					for _, p := range pg.prices {
+						p.Set("")
+					}
+					pg.savePrices(m.ID)
+					a.resetModelCaps(pg.id, m.ID)
+					if pr, ok := a.prov.list.Peek().Find(pg.id); ok {
+						if m, ok := pr.Model(m.ID); ok {
+							pg.caps.load(pr, m)
+						}
+					}
+				})
+			}
+		})
+	})
+}
+
+// --- Ask Automan's model ---
+
+// pilotModelRow is Ask Automan's model: a picker of the models of the
+// providers that are on, and what is wrong with the one picked.
+func (a *app) pilotModelRow() {
+	type pick struct {
+		cur   models.Provider
+		model models.Model
+		found bool
+	}
+	current := mg.NewMemoFunc(func() pick {
+		r := a.pilotRef()
+		cur, ok := a.prov.list.Get().Find(r.Provider)
+		if !ok {
+			return pick{}
+		}
+		m, found := cur.Model(r.Model)
+		return pick{cur, m, found}
+	}, func(x, y pick) bool { return reflect.DeepEqual(x, y) })
+	groups := mg.NewMemoFunc(a.pickable, func(x, y []models.Provider) bool { return reflect.DeepEqual(x, y) })
+	type said struct {
+		desc string
+		warn bool
+	}
+	desc := mg.NewMemo(func() said {
+		p := current.Get()
+		switch {
+		case a.pickOK():
+			d := provName(p.cur)
+			if t := priceText(p.cur, p.model); t != "" {
+				d += " · " + t
+			}
+			return said{desc: d}
+		case p.found:
+			return said{locales.ProvidersPickOff(), true}
+		case len(groups.Get()) > 0:
+			return said{locales.ProvidersPickNeeded(), true}
+		}
+		return said{desc: locales.ProvidersNoUsableDesc()}
+	})
+	none := func() bool { return len(groups.Get()) == 0 && !current.Get().found }
+	open := mg.NewSignal(false)
+	groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), false).Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(locales.SettingsAskModel()).Style(s.FontWeight(fwMedium))
+			mg.Text(func() string { return desc.Get().desc }).
+				Style(secondary, s.LineHeight(1.4), s.When(func() bool { return desc.Get().warn }, s.TextColor(pal.amber)))
+		})
+		mg.Show(none, func() {
+			button(locales.ProvidersAdd(), btnOpt{small: true, kind: btnPrimary}).OnClick(func() { a.openSettings(secProviders) })
+		})
+		b := mg.ButtonBase().Style(pickerButton, s.When(func() bool { return desc.Get().warn }, s.BorderColor(pal.amberEdge))).
+			Label(locales.ProvidersPickModel()).Disabled(none).Expanded(open).OnClick(func() { open.Set(!open.Peek()) })
+		b.Children(func() {
+			mg.DynamicOn(func() string { p := current.Get(); return p.cur.ID + "/" + p.model.ID + pickText(p.found, "+", "") }, func(string) {
+				p := current.Peek()
+				switch {
+				case p.found:
+					provIcon(p.cur, 18, 5, 10)
+					mg.Text(p.model.Label()).Style(s.SingleLine(true), s.Shrink(1), s.MinWidth(0),
+						s.When(func() bool { return !a.pickOK() }, s.Strikethrough(true), s.TextColor(pal.ink3)))
+				default:
+					mg.Text(func() string {
+						return pickText(len(groups.Get()) == 0, locales.ProvidersNoUsable(), locales.ProvidersPickModel())
+					}).Style(s.TextColor(pal.ink2), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+				}
+			})
+			mg.Spacer()
+			mg.Icon(icChevD).Style(s.FontSize(iconSmall), s.TextColor(pal.ink2))
+		})
+		mg.PopoverBase(b, open, func(panel mg.Element) {
+			panel.Style(popPanel, s.Width(320))
+			pq := mg.NewSignal("")
+			mg.TextInput(pq).Placeholder(locales.ProvidersSearchModels()).Search().AutoFocus().
+				Label(locales.ProvidersSearchModels()).Style(s.MarginBottom(sp1))
+			matching := mg.NewMemoFunc(func() []models.Provider { return modelsMatching(groups.Get(), pq.Get()) },
+				func(x, y []models.Provider) bool { return reflect.DeepEqual(x, y) })
+			mg.ScrollView().Style(s.MaxHeight(300)).Children(func() {
+				mg.For(matching, func(g models.Provider) string { return g.ID }, func(g models.Provider) {
+					mg.Row().Style(s.Gap(6), s.Align(s.Center), s.Padding(sp2, sp2, 3, sp2)).Children(func() {
+						provIcon(g, 16, 4, 9)
+						mg.Text(provName(g)).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+					})
+					for _, m := range g.Models {
+						a.pickItem(g, m, func() { open.Set(false) })
+					}
+				})
+				mg.Show(func() bool { return len(matching.Get()) == 0 }, func() {
+					mg.Text(locales.ProvidersNoMatchModels()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.Padding(sp3))
+				})
+			})
+			mg.Box().Style(s.Height(1), s.Background(pal.line), s.Margin(6, 4))
+			menuItem(icSettings, locales.ProvidersManage(), s.Color{}).OnClick(func() {
+				open.Set(false)
+				a.openSettings(secProviders)
+			})
+		})
+	})
+}
+
+var pickerButton = s.Of(s.Width(250), s.Height(smallButtonHeight+2), s.Padding(0, 10), s.Radius(7), s.Gap(sp2), s.Align(s.Center),
+	s.BorderWidth(1), s.BorderColor(pal.line2), s.Background(pal.panel), fade, s.Hover(s.Background(pal.bg3)))
+
+// pickItem is a model of the picker; chosen picks it, then runs picked.
+func (a *app) pickItem(g models.Provider, m models.Model, picked func()) {
+	chosen := func() bool { r := a.pilotRef(); return g.ID == r.Provider && m.ID == r.Model }
+	mg.ButtonBase().Style(pickRow, s.When(chosen, s.Background(pal.sel))).Group().Label(m.Label()).AccessSelected(chosen).
+		OnClick(func() {
+			picked()
+			a.pickModel(g, m)
+		}).Children(func() {
+		mg.Box().Style(s.Width(14), s.NoShrink(true)).Children(func() {
+			mg.Show(chosen, func() { mg.Icon(icCheck).Style(s.FontSize(iconMicro)) })
+		})
+		t := mg.Text(m.Label()).Style(s.FontSize(fsBody), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		if m.Name == "" {
-			t.Font("monospace").FontSize(fsSmall)
+			t.Style(s.Font("monospace"), s.FontSize(fsSmall))
 		}
-		mg.Spacer(c)
+		mg.Spacer()
 		if r, ok := modelRates(g, m); ok {
-			mg.Text(c, usd(r.Input)+" / "+usd(r.Output)).FontSize(fsCaption).TextColor(fg2).FontFeatures("tnum").Shrink(0)
+			mg.Text(usd(r.Input) + " / " + usd(r.Output)).Style(pickPrice)
 		}
+	})
+}
+
+var (
+	pickRow = s.Of(s.MinHeight(30), s.Padding(5, sp2), s.Radius(rSmall), s.Gap(sp2), s.Align(s.Center), s.Justify(s.Start), s.TextColor(pal.ink),
+		s.Hover(s.Background(pal.accentBtn), s.TextColor(pal.white)), s.Focused(s.Background(pal.accentBtn), s.TextColor(pal.white)))
+	pickPrice = s.Of(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.NoShrink(true),
+		s.GroupHover(s.TextColor(pal.white.Alpha(0.8))))
+)
+
+// --- Add Provider ---
+
+// addProviderSheet is Add Provider: a name, an address, an API and a key
+// if it needs one. Adding fetches its models, on, and checks it.
+func (a *app) addProviderSheet(open *mg.Signal[bool]) {
+	sheet(open, func() {
+		name, url, key := mg.NewSignal(""), mg.NewSignal(""), mg.NewSignal("")
+		api, show := mg.NewSignal(models.APIs[0]), mg.NewSignal(false)
+		badURL := func() bool {
+			u := strings.TrimSpace(url.Get())
+			return u != "" && !strings.HasPrefix(u, "https://") && !strings.HasPrefix(u, "http://")
+		}
+		ready := func() bool {
+			return strings.TrimSpace(name.Get()) != "" && strings.TrimSpace(url.Get()) != "" && !badURL()
+		}
+		add := func() {
+			if mg.Untrack(ready) {
+				open.Set(false)
+				a.addProvider(name.Peek(), url.Peek(), api.Peek(), key.Peek())
+			}
+		}
+		label := func(text string, required bool) {
+			mg.Row().Style(s.Gap(2)).Children(func() {
+				mg.Text(text).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium))
+				if required {
+					mg.Text("*").Style(s.FontSize(fsSmall), s.TextColor(pal.red))
+				}
+			})
+		}
+		mg.Row().Style(s.Align(s.Center)).Children(func() {
+			mg.Text(locales.ProvidersAdd()).Style(titleText, s.Grow(1)).Role(mg.RoleHeading)
+			iconButton(icX, locales.SettingsClose(), locales.SettingsClose(), false).OnClick(func() { open.Set(false) })
+		})
+		mg.Column().Style(s.Width(420), s.Gap(14)).Children(func() {
+			mg.Column().Style(s.Gap(6)).Children(func() {
+				label(locales.ProvidersName(), true)
+				mg.TextInput(name).Placeholder(locales.ProvidersNamePlaceholder()).OnSubmit(add).AutoFocus().Label(locales.ProvidersName())
+			})
+			mg.Column().Style(s.Gap(6)).Children(func() {
+				label(locales.SettingsAskURL(), true)
+				ph := func() string {
+					if api.Get() == ai.APIAnthropicMessages {
+						return "https://gateway.example.com"
+					}
+					return "https://gateway.example.com/v1"
+				}
+				mg.TextInput(url).Placeholder(ph).OnSubmit(add).Label(locales.SettingsAskURL()).Invalid(badURL).Style(s.Font("monospace"))
+				redText(func() string { return pickText(badURL(), locales.SettingsAskURLErr(), "") })
+			})
+			mg.Column().Style(s.Gap(6)).Children(func() {
+				label(locales.ProvidersAPIType(), false)
+				choiceSelect(locales.ProvidersAPIType(), models.APIs, apiName, api.Get, api.Set)
+			})
+			mg.Column().Style(s.Gap(6)).Children(func() {
+				label(locales.ProvidersKeyOptionalLabel(), false)
+				keyField(key, show, false).OnSubmit(add)
+			})
+		})
+		mg.Row().Style(s.Justify(s.End), s.MarginTop(sp1)).Children(func() {
+			button(locales.ProvidersAdd(), btnOpt{kind: btnPrimary}).Disabled(func() bool { return !ready() }).OnClick(add)
+		})
 	})
 }

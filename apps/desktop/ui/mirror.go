@@ -6,13 +6,14 @@ import (
 	"fmt"
 	"image"
 	"math"
+	"reflect"
 	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -22,84 +23,129 @@ import (
 	"github.com/zero-agentic/automan/internal/video"
 )
 
-// mirror is a phone's live screen: its stream, decoded on a goroutine of
-// its own by a video.Player, and the person's input on it. One per phone,
-// shown by the Phone screen or a tile of All phones. Its fields are used
-// on the main thread.
+// A mirror is a phone's live screen: its stream, decoded on a goroutine of
+// its own by a video.Player, and the person's input on it. There is one per
+// phone (and one per agent's background display), kept in a.phone.mirrors
+// and shown by the Phone screen, a tile of All phones and the phone's own
+// window, each a screen that draws its bitmap.
+//
+// Each picture reaches the screens without running a binding: the player
+// tells of it on its goroutine (onFrame), the main thread takes it into the
+// bitmap (take), and the screens showing the mirror paint again (Repaint).
+// Only what changes the layout or the words over the screen, the first
+// picture and a new shape, goes through signals.
+//
+// Whether the stream is open follows what the screens want (useMirror):
+// live, the last picture held (a still), or nothing, as while their window
+// is hidden, minimized or covered. A mirror no screen wants holds its
+// picture, so that it shows again at once, or closes when it has none, its
+// phone went, or it is an agent's display.
 type mirror struct {
-	a       *app
-	id      string
-	agent   bool   // the display an agent works on in the background, which takes no input
-	task    string // an agent's display: the task it belongs to
-	ownTask string // an agent's display: a task on the phone's own screen (gateway.ErrOwnScreen), not asked for again
+	a     *app
+	id    string
+	key   string // its key in a.phone.mirrors
+	agent bool   // the display an agent works on in the background, which takes no input
+	// task is an agent's display's task, and ownTask a task found working
+	// on the phone's own screen (gateway.ErrOwnScreen): not asked for
+	// again during it.
+	task, ownTask string
+
 	gen     int
 	cancel  context.CancelFunc
 	player  *video.Player
-	bitmap  *mg.Bitmap   // the picture at its own size
-	frame   *video.Frame // the picture the bitmap shows
-	state   string       // "connecting", "playing", "failed", "still" (held: no stream, the last picture kept)
-	opening bool         // a try to open the stream is under way
+	queued  atomic.Bool // a take is posted for the pictures that came
+	opening bool        // a try to open the stream is under way
+	closed  bool
 	err     error
 	retry   time.Time
-	used    int
-	closed  bool
+	// recheck cancels the timer that looks again at what the screens want
+	// once a still may hold its picture.
+	recheck func()
 
-	// halves are the picture halved, once and more, for the surfaces that
-	// show it at half its size or less (mirrorLevel), made as they draw.
+	bitmap *mg.Bitmap   // the picture at its own size
+	frame  *video.Frame // the picture the bitmap shows
+	// halves are the picture halved, once and more, for the screens that
+	// show it at half its size or less (mirrorLevel), made as they paint.
 	halves halvings
 
-	// A mirror paints again while pictures come and stops a moment after
-	// the last (mirrorPaintFor): a still screen costs no frames. asleep
-	// then has the player's next picture wake the windows (wake). The
-	// player hands over no picture the same as the one before, so the
-	// pictures a phone goes on sending after its screen stops wake nothing.
-	shownAt  time.Time // the frame that took the last new picture (Painter.Now)
 	openedAt time.Time // when the stream was last opened
 	firstAt  time.Time // when this stream's first picture came, zero before it
-	holdDue  bool      // a build is asked for once the picture may be held (stillFor)
-	asleep   atomic.Bool
-	// stalls counts the times the mirror's decoder gave no picture for
-	// what came (video.ErrStalled); from the second on, or after one that
-	// hung (video.ErrHung), it decodes in software. lateAt is when a late
-	// picture was last logged.
+	lateAt   time.Time // when a late picture was last logged
+	// stalls counts the times the decoder gave no picture for what came
+	// (video.ErrStalled); from the second on, or after one that hung
+	// (video.ErrHung), it decodes in software.
 	stalls int
-	lateAt time.Time
 
-	degraded   string // driver.DegradedStream's reason
-	bannerShut string // the degraded reason the person closed the banner at
-	usbBusy    bool   // USB screen capture is turning on or off
-	usbErr     error  // why it last failed to
-	rechecking bool   // the live video is being tried again
-	stillHeld  bool   // the last try found it still held back
-	sourceOpen bool   // the header's picture source menu is open
+	// views are the screens that draw the mirror, which paint again with
+	// each picture, and wants what each user wants of it.
+	views map[int]mg.Element
+	wants map[int]mirrorWant
+	users int // counts the users and the views, which it keys
 
-	picW, picH int     // the stream's picture size the right way up: the device's pixels
-	turn       int     // quarter turns clockwise that put the picture upright (driver.Packet.Turn)
-	boxW, boxH float32 // the screen's size where the person's input comes from, in DIPs (toDevice)
-	// boxes are the screen's size on each surface that shows it: the
-	// phone's page or tile, and the phone's own window (phonewindow.go),
-	// which may show it at the same time, at another size. An event takes
-	// its surface's size into boxW and boxH.
-	boxes   [surfaces][2]float32
-	inputOn surface // where the person's last input came from, which shows compose
+	state *mg.Signal[mirrorState]
+	// failure says why the stream failed, while state is mirrorFailed.
+	failure *mg.Signal[string]
+	// shape is the picture's size the right way up, in the device's
+	// pixels, and the turn that puts it so; zero before the first.
+	shape *mg.Signal[picShape]
+	// pic says the mirror has a picture to show.
+	pic *mg.Signal[bool]
 
-	down      bool         // a touch is down
-	lastMove  time.Time    // throttles moves
-	scrolling bool         // a wheel or touchpad gesture is underway
-	scrollAt  screen.Point // where its finger started
-	scrollPos [2]float64   // where its finger is
-	scrollSeq int
-	wheel     *wheelGlide  // a mouse wheel's notches gliding the finger (mirrorwheel.go)
-	wheelSent [2]float64   // how far the finger has moved along wheel
-	wheelTick bool         // wheel's finger is gliding, a tick to come
-	pinch     *mirrorPinch // two fingers are down (mirrorpinch.go)
-	compose   string       // an input method's composition
+	// degraded is driver.DegradedStream's reason, and bannerShut the reason
+	// the person closed the held-back banner at.
+	degraded, bannerShut *mg.Signal[string]
+	usbBusy              *mg.Signal[bool]   // USB screen capture is turning on or off
+	usbErr               *mg.Signal[string] // why it last failed to, in the person's words
+	rechecking           *mg.Signal[bool]   // the live video is being tried again
+	stillHeld            *mg.Signal[bool]   // the last try found it still held back
 
-	// pointerOn and lookedAt track recent pointer/input activity on the
-	// phone's page so a locked iPhone stays live while in use (pageStill).
-	pointerOn bool
-	lookedAt  time.Time
-	lookDue   bool // timer pending to recheck pageStill after pageLookFor
+	// compose is what an input method composes on one of the screens.
+	compose *mg.Signal[composing]
+
+	// The person's input, in the device's pixels: the screen's size where
+	// it comes from, a touch down, a wheel or touchpad scroll, a pinch.
+	boxW, boxH float32
+	down       bool
+	lastMove   time.Time
+	scrolling  bool
+	scrollAt   screen.Point
+	scrollPos  [2]float64
+	scrollSeq  int
+	wheel      *wheelGlide
+	wheelSent  [2]float64
+	wheelTick  bool
+	pinch      *mirrorPinch
+	// fingers says a pinch's fingers show, which the screens draw.
+	fingers *mg.Signal[int]
+}
+
+// mirrorState is where a mirror's stream is.
+type mirrorState uint8
+
+const (
+	mirrorStill      mirrorState = iota // no stream: the last picture held, or none
+	mirrorConnecting                    // the stream opens
+	mirrorPlaying                       // pictures come
+	mirrorFailed                        // it failed; a try again comes
+)
+
+// mirrorWant is what a screen wants of a mirror.
+type mirrorWant uint8
+
+const (
+	wantNone  mirrorWant = iota // nothing: its window does not show
+	wantStill                   // the phone's last picture (tileStill)
+	wantLive                    // the live screen
+)
+
+// picShape is a picture's size the right way up, and the quarter turns
+// clockwise that put it so (driver.Packet.Turn).
+type picShape struct{ w, h, turn int }
+
+// composing is what an input method composes, and on which screen.
+type composing struct {
+	text  string
+	where surface
 }
 
 // surface is where a mirror shows. One mirror, and its one stream, may show
@@ -110,126 +156,153 @@ const (
 	onPage   surface = iota // the phone's page in the main window
 	onTile                  // a tile of All phones, which takes no input
 	onWindow                // the phone's own window (phonewindow.go)
-	surfaces
 )
 
-// mirrorFor returns the phone's mirror, opening its stream if needed: a
-// still opens it again, showing its picture until the stream's first. A
-// build of a window that shows nothing (unseen) opens none.
-func (a *app) mirrorFor(id string) *mirror {
-	m := a.mirrors[id]
-	if m == nil {
-		m = &mirror{a: a, id: id}
-		a.mirrors[id] = m
-		if a.unseen {
-			m.state = "still"
-		} else {
-			m.open()
-		}
+// mirrorOf returns the mirror of a phone, or of the display an agent works
+// on in the background (agent), made the first time with no stream: the
+// screens that show it open it (useMirror).
+func (a *app) mirrorOf(id string, agent bool) *mirror {
+	key := id
+	if agent {
+		key = "agent:" + id
 	}
-	m.used = a.buildSeq
-	if a.unseen {
+	if m := a.phone.mirrors[key]; m != nil {
 		return m
 	}
-	if m.state == "still" {
-		m.open()
-	}
-	if m.state == "failed" && !m.opening && time.Now().After(m.retry) && a.videoErr == nil {
-		m.open()
-	}
+	m := &mirror{a: a, id: id, key: key, agent: agent, views: map[int]mg.Element{}, wants: map[int]mirrorWant{},
+		state: mg.NewSignal(mirrorStill), failure: mg.NewSignal(""), shape: mg.NewSignal(picShape{}), pic: mg.NewSignal(false),
+		degraded: mg.NewSignal(""), bannerShut: mg.NewSignal(""), usbBusy: mg.NewSignal(false), usbErr: mg.NewSignal(""),
+		rechecking: mg.NewSignal(false), stillHeld: mg.NewSignal(false), compose: mg.NewSignal(composing{}), fingers: mg.NewSignal(0)}
+	a.phone.mirrors[key] = m
 	return m
 }
 
-// stillAfter is how long a tile that shows a still waits after its
+// useMirror has the component making it show m as want says, while its
+// window shows: the mirror's stream is open while one of its screens
+// wants it live.
+func (a *app) useMirror(m *mirror, want func() mirrorWant) {
+	hidden := mg.Current().WindowHidden()
+	m.users++
+	u := m.users
+	mg.Watch(func() mirrorWant {
+		if hidden.Get() {
+			return wantNone
+		}
+		return want()
+	}, func(w, _ mirrorWant) { m.setWant(u, w) })
+	mg.OnCleanup(func() {
+		delete(m.wants, u)
+		m.reconcile()
+	})
+}
+
+func (m *mirror) setWant(u int, w mirrorWant) {
+	m.wants[u] = w
+	m.reconcile()
+}
+
+// want is what the mirror's screens want of it, the most of them.
+func (m *mirror) want() mirrorWant {
+	w := wantNone
+	for _, x := range m.wants {
+		w = max(w, x)
+	}
+	return w
+}
+
+// stillAfter is how long a screen that shows a still waits after its
 // stream's first picture before it lets the stream go: a screen that was
 // changing as the stream opened settles meanwhile.
 const stillAfter = time.Second
 
-// stillGiveUp is how long a tile that holds a picture waits for its
+// stillGiveUp is how long a screen that holds a picture waits for its
 // reopened stream's first before it keeps the picture it has.
 const stillGiveUp = 10 * time.Second
 
-// stillFor returns the phone's mirror for a tile that shows the phone's
-// last picture rather than its live screen (tileStill): a mirror that
-// already has a picture holds it and lets its stream go; one without opens
-// its stream for a picture first. A stream nobody watches lets an iPhone
-// stop its display stream, and with it screen sharing, and lock.
-func (a *app) stillFor(id string) *mirror {
-	if m := a.mirrors[id]; m != nil && m.state == "still" {
-		m.used = a.buildSeq
-		return m
+// reconcile opens or lets go of the stream as the screens want: open while
+// one wants it live; for a still, open until a picture came and then held;
+// for none, held, or closed and forgotten when nothing shows the mirror and
+// its picture could not show again.
+func (m *mirror) reconcile() {
+	if m.closed {
+		return
 	}
-	m := a.mirrorFor(id)
-	if m.bitmap == nil {
-		return m
+	if m.recheck != nil {
+		m.recheck()
+		m.recheck = nil
 	}
-	// A still opened again (its page, a task) whose stream fails or sends
-	// no new picture keeps the one it has.
-	since, wait := m.firstAt, stillAfter
-	if since.IsZero() {
-		since, wait = m.openedAt, stillGiveUp
-	}
-	if wait -= time.Since(since); wait > 0 && m.state != "failed" {
-		if !m.holdDue {
-			m.holdDue = true
+	st := m.state.Peek()
+	switch m.want() {
+	case wantLive:
+		if st == mirrorStill || m.retryDue() {
+			m.open()
+		}
+	case wantStill:
+		if st == mirrorStill && m.bitmap != nil {
+			return
+		}
+		if m.bitmap == nil {
+			if st == mirrorStill || m.retryDue() {
+				m.open()
+			}
+			return
+		}
+		// A still opened again (its page, a task) whose stream fails or
+		// sends no new picture keeps the one it has.
+		since, wait := m.firstAt, stillAfter
+		if since.IsZero() {
+			since, wait = m.openedAt, stillGiveUp
+		}
+		if wait -= time.Since(since); wait > 0 && st != mirrorFailed {
 			gen := m.gen
-			time.AfterFunc(wait, func() {
-				a.post(func() {
+			t := time.AfterFunc(wait, func() {
+				m.a.post(func() {
 					if m.gen == gen {
-						m.holdDue = false
+						m.reconcile()
 					}
 				})
 			})
+			m.recheck = func() { t.Stop() }
+			return
 		}
-		return m
-	}
-	m.hold()
-	return m
-}
-
-// sweepMirrors lets go of the mirrors this build did not show, and of
-// all of them while nothing of the main window shows on screen (unseen). A phone's
-// own mirror that has a picture holds it, so that All phones shows it
-// again without opening the stream for it; agents' displays, and phones
-// gone or offline, close.
-func (a *app) sweepMirrors() {
-	for id, m := range a.mirrors {
-		if (m.used == a.buildSeq && !a.unseen) || a.inWindow(m) {
-			continue
+		m.hold()
+	default:
+		if len(m.wants) == 0 && !m.keeps() {
+			m.close()
+			return
 		}
-		if d := a.device(m.id); !m.agent && m.bitmap != nil && d != nil && d.Info.State == driver.StateOnline && d.Status != gateway.DeviceOffline {
-			if m.state != "still" {
-				m.hold()
-			}
-			continue
+		if st != mirrorStill {
+			m.hold()
 		}
-		m.close()
-		delete(a.mirrors, id)
 	}
 }
 
-// hideSettle is how long the main window stays marked unseen after hiding
-// or minimizing: macOS updates WindowHidden ~0.3 s later, so without this
-// window an intervening build would reopen the streams.
-const hideSettle = time.Second
-
-// mainHid closes mirrors when the main window hides or minimizes, and
-// keeps builds from reopening them for hideSettle while WindowHidden catches up.
-func (a *app) mainHid() {
-	a.hidAt = time.Now()
-	a.closeMirrors()
-	time.AfterFunc(hideSettle, func() { a.post(func() {}) })
+// retryDue reports whether a failed stream may be tried again now: not
+// before its retry, not for a missing decoder, and not for an agent's
+// display during a task that works on the phone's own screen.
+func (m *mirror) retryDue() bool {
+	own := m.agent && errors.Is(m.err, gateway.ErrOwnScreen) && m.ownTask == m.task
+	return m.state.Peek() == mirrorFailed && !m.opening && !own && m.a.videoErr == nil && time.Now().After(m.retry)
 }
 
-// closeMirrors closes the mirrors as the main window hides or minimizes,
-// but those the phones' own windows show.
-func (a *app) closeMirrors() {
-	for id, m := range a.mirrors {
-		if a.inWindow(m) {
-			continue
+// keeps reports whether a mirror nothing shows keeps its picture, for All
+// phones or the page to show again without opening the stream for it:
+// a phone's own, with a picture, while the phone is online.
+func (m *mirror) keeps() bool {
+	if m.agent || m.bitmap == nil {
+		return false
+	}
+	d := m.a.device(m.id)
+	return d != nil && d.Info.State == driver.StateOnline && d.Status != gateway.DeviceOffline
+}
+
+// dropMirrors forgets the mirrors nothing shows whose phone went or went
+// offline: their pictures would not show again.
+func (a *app) dropMirrors() {
+	for _, m := range a.phone.mirrors {
+		if len(m.wants) == 0 && !m.keeps() {
+			m.close()
 		}
-		m.close()
-		delete(a.mirrors, id)
 	}
 }
 
@@ -237,28 +310,28 @@ func (m *mirror) open() {
 	if m.cancel != nil {
 		m.cancel()
 	}
-	if m.player != nil {
-		p := m.player
+	if p := m.player; p != nil {
 		go p.Close()
 		m.player = nil
 	}
-	if m.a.videoErr != nil {
-		m.state, m.err = "failed", m.a.videoErr
+	a := m.a
+	if a.videoErr != nil {
+		m.fail(a.videoErr)
 		return
 	}
 	m.gen++
 	gen := m.gen
-	ctx, cancel := context.WithCancel(m.a.ctx)
+	ctx, cancel := context.WithCancel(a.ctx)
 	m.cancel = cancel
 	// A retry keeps showing why the last try failed until this one is
 	// done, rather than a spinner every few seconds for a phone that has
 	// no picture.
-	if m.state != "failed" {
-		m.state, m.err = "connecting", nil
+	if m.state.Peek() != mirrorFailed {
+		m.state.Set(mirrorConnecting)
 	}
 	m.opening = true
-	m.openedAt, m.firstAt, m.holdDue = time.Now(), time.Time{}, false
-	a, task, software := m.a, m.task, m.stalls > 1
+	m.openedAt, m.firstAt = time.Now(), time.Time{}
+	task, software := m.task, m.stalls > 1
 	go func() {
 		logf("automan: mirror %s: opening the stream (gen %d, agent %v)", m.id, gen, m.agent)
 		if m.agent {
@@ -266,27 +339,27 @@ func (m *mirror) open() {
 		} else {
 			a.logInfo(fmt.Sprintf("automan: mirror %s: opening the stream", m.id))
 		}
-		var s driver.Stream
+		var st driver.Stream
 		var err error
 		if m.agent {
 			if as, ok := a.api.(agentStreamer); ok {
-				s, err = as.AgentStream(ctx, m.id, driver.StreamOptions{})
+				st, err = as.AgentStream(ctx, m.id, driver.StreamOptions{})
 			} else {
 				err = fmt.Errorf("agent displays: %w", driver.ErrNotFound)
 			}
 		} else {
-			s, err = a.api.Stream(ctx, m.id, driver.StreamOptions{})
+			st, err = a.api.Stream(ctx, m.id, driver.StreamOptions{})
 		}
 		var p *video.Player
 		degraded := ""
-		if ds, ok := s.(driver.DegradedStream); ok && err == nil {
+		if ds, ok := st.(driver.DegradedStream); ok && err == nil {
 			degraded = ds.Degraded()
 		}
 		if err == nil {
-			p, err = video.NewPlayer(s, video.PlayerOptions{YUV: true, SkipRepeats: true, OnFrame: m.wake,
-				OnWaiting: m.nudge, StallAfter: mirrorStallAfter, Decoder: video.DecoderOptions{Software: software}})
+			p, err = video.NewPlayer(st, video.PlayerOptions{YUV: true, SkipRepeats: true, OnFrame: m.onFrame,
+				StallAfter: mirrorStallAfter, Decoder: video.DecoderOptions{Software: software}})
 			if err != nil {
-				s.Close()
+				st.Close()
 			}
 		}
 		if err != nil {
@@ -297,7 +370,6 @@ func (m *mirror) open() {
 			a.logInfo(fmt.Sprintf("automan: mirror %s: stream opened", m.id))
 		}
 		a.post(func() {
-			logf("automan: mirror %s: posted (gen %d, closed %v, current gen %d)", m.id, gen, m.closed, m.gen)
 			if m.closed || m.gen != gen {
 				if p != nil {
 					go p.Close()
@@ -306,26 +378,15 @@ func (m *mirror) open() {
 			}
 			m.opening = false
 			if err != nil {
-				const wait = 3 * time.Second
-				m.state, m.err = "failed", err
-				m.retry = time.Now().Add(wait)
-				if errors.Is(err, video.ErrNotFound) {
-					a.videoErr = err
-					m.logFailed(err, 0) // no retry: the decoder is missing
-					return
-				}
-				if m.agent && errors.Is(err, gateway.ErrOwnScreen) {
-					m.ownTask = task
-					m.logFailed(err, 0) // no retry during this task (agentMirrorFor)
-					return
-				}
-				m.retryLater()
-				m.logFailed(err, wait)
+				m.openFailed(err, task)
 				return
 			}
-			m.player, m.state, m.degraded = p, "playing", degraded
+			m.player = p
+			m.state.Set(mirrorPlaying)
+			m.degraded.Set(degraded)
 			if degraded == "" {
-				m.bannerShut, m.stillHeld = "", false
+				m.bannerShut.Set("")
+				m.stillHeld.Set(false)
 			}
 			go func() {
 				<-p.Done()
@@ -339,13 +400,40 @@ func (m *mirror) open() {
 	}()
 }
 
+// openFailed takes a stream that would not open: the mirror tries again in
+// a few seconds, but for a missing decoder and an agent's display that
+// works on the phone's own screen during the task.
+func (m *mirror) openFailed(err error, task string) {
+	const wait = 3 * time.Second
+	m.fail(err)
+	m.retry = time.Now().Add(wait)
+	switch {
+	case errors.Is(err, video.ErrNotFound):
+		m.a.videoErr = err
+		m.logFailed(err, 0) // no retry: the decoder is missing
+	case m.agent && errors.Is(err, gateway.ErrOwnScreen):
+		m.ownTask = task
+		m.logFailed(err, 0) // no retry during this task (agentMirror)
+	default:
+		m.retryLater()
+		m.logFailed(err, wait)
+	}
+}
+
+// fail shows why the stream failed.
+func (m *mirror) fail(err error) {
+	m.err = err
+	m.failure.Set(mirrorError(err))
+	m.state.Set(mirrorFailed)
+}
+
 // mirrorStallAfter is how long a mirror's decoder may take the stream's
 // packets without giving a picture before the mirror opens the stream again
 // (video.PlayerOptions.StallAfter).
 const mirrorStallAfter = 3 * time.Second
 
-// mirrorLate is how long a picture may wait to be painted before the mirror
-// logs it: the windows stopped painting the mirror while pictures came.
+// mirrorLate is how long a picture may wait to be taken before the mirror
+// logs it: the main thread did not get to the pictures as they came.
 const mirrorLate = 2 * time.Second
 
 // ended records that the mirror's stream ended after it played, and writes
@@ -367,7 +455,8 @@ func (m *mirror) ended(err error) {
 		return
 	}
 	const wait = 2 * time.Second
-	m.state, m.err = "failed", err
+	m.player = nil
+	m.fail(err)
 	m.retry = time.Now().Add(wait)
 	m.logFailed(err, wait)
 	m.retryLater()
@@ -385,14 +474,13 @@ func (m *mirror) logFailed(err error, wait time.Duration) {
 	m.a.logInfo(fmt.Sprintf("automan: mirror %s: stream failed", m.id), args...)
 }
 
-// retryLater opens the stream again once its retry is due, whether or not
-// the view is built meanwhile: an idle window, or one on a locked screen,
-// builds nothing.
+// retryLater opens the stream again once its retry is due, while a screen
+// still wants it.
 func (m *mirror) retryLater() {
 	gen := m.gen
 	time.AfterFunc(max(time.Until(m.retry), 0), func() {
 		m.a.post(func() {
-			if !m.closed && m.gen == gen && m.state == "failed" && !m.opening && m.a.videoErr == nil {
+			if !m.closed && m.gen == gen && m.state.Peek() == mirrorFailed && !m.opening && m.a.videoErr == nil && m.want() != wantNone {
 				m.open()
 			}
 		})
@@ -402,50 +490,20 @@ func (m *mirror) retryLater() {
 // missing reports an agent's display that the gateway says is not open,
 // as before a background task starts it.
 func (m *mirror) missing() bool {
-	return m.state == "failed" && errors.Is(m.err, driver.ErrNotFound)
+	return m.state.Get() == mirrorFailed && m.failure.Get() != "" && errors.Is(m.err, driver.ErrNotFound)
 }
 
-// mirrorPaintFor is how long a mirror goes on painting after its last
-// picture: longer than the gaps between the pictures of a moving screen,
-// even at 15 a second, so that it does not stop and wake between them.
-const mirrorPaintFor = 250 * time.Millisecond
-
-// sleep stops painting on a still screen, unless a picture came
-// meanwhile, and reports whether it did.
-func (m *mirror) sleep(pl *video.Player) bool {
-	m.asleep.Store(true)
-	if pl.Pending() {
-		// It came before asleep was set, so it woke nothing.
-		m.asleep.Store(false)
-		return false
-	}
-	return true
-}
-
-// wake has the windows paint the mirror's new picture once it stopped
-// painting on a still screen. The player calls it, on its goroutine,
-// after each picture.
-func (m *mirror) wake() {
-	if m.asleep.CompareAndSwap(true, false) {
-		m.a.post(func() {})
-	}
-}
-
-// nudge has the windows paint the mirror again: pictures have waited for
-// over a second while new ones came, so painting stopped though the mirror
-// was not asleep, and wake, which posts only for a sleeping mirror, would
-// never start it again. The player calls it, on its goroutine, at most
-// once a second.
-func (m *mirror) nudge() {
-	m.asleep.Store(false)
-	m.a.post(func() {})
-}
-
-// hold lets the mirror's stream go and keeps its picture: a still, until
-// mirrorFor opens the stream again. A stream still opening is dropped.
+// hold lets the mirror's stream go and keeps its picture: a still, until a
+// screen wants it live again. A stream still opening is dropped.
 func (m *mirror) hold() {
 	logf("automan: mirror %s: holding its picture", m.id)
 	m.a.logInfo(fmt.Sprintf("automan: mirror %s: holding its picture", m.id))
+	m.stop()
+	m.state.Set(mirrorStill)
+}
+
+// stop ends the stream, or the try to open it.
+func (m *mirror) stop() {
 	m.gen++
 	if m.cancel != nil {
 		m.cancel()
@@ -455,29 +513,82 @@ func (m *mirror) hold() {
 		m.player = nil
 		go p.Close()
 	}
-	m.state, m.err, m.opening, m.holdDue = "still", nil, false, false
-	m.asleep.Store(false)
+	m.opening = false
 }
 
+// close ends the stream and forgets the mirror.
 func (m *mirror) close() {
 	logf("automan: mirror %s: closed", m.id)
 	m.a.logInfo(fmt.Sprintf("automan: mirror %s: closed", m.id))
+	m.stop()
 	m.closed = true
-	if m.cancel != nil {
-		m.cancel()
+	if m.recheck != nil {
+		m.recheck()
+		m.recheck = nil
 	}
-	if p := m.player; p != nil {
-		m.player = nil
-		go p.Close()
+	if m.a.phone.mirrors[m.key] == m {
+		delete(m.a.phone.mirrors, m.key)
+	}
+}
+
+// onFrame is the player's OnFrame, on its goroutine: the main thread takes
+// the newest picture, once for all that came meanwhile.
+func (m *mirror) onFrame() {
+	if m.queued.CompareAndSwap(false, true) {
+		m.a.post(m.take)
+	}
+}
+
+// take shows the player's newest picture.
+func (m *mirror) take() {
+	m.queued.Store(false)
+	if m.player == nil {
+		return
+	}
+	if f := m.player.Take(); f != nil {
+		m.show(f)
+	}
+}
+
+// show puts a picture in the mirror's bitmap, whose planes it shows: those
+// of the one before go back to the player, which writes them again. The
+// screens showing the mirror paint it again; the halvings are made as they
+// paint (halvings). Only the first picture, and one of another shape, run
+// bindings.
+func (m *mirror) show(f *video.Frame) {
+	if late := time.Since(f.Ready); !f.Ready.IsZero() && late >= mirrorLate && time.Since(m.lateAt) >= time.Minute {
+		m.lateAt = time.Now()
+		m.a.logInfo(fmt.Sprintf("automan: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
+	}
+	m.bitmap = showPlanes(m.bitmap, f.YUV)
+	m.frame = f
+	m.halves.next(f.YUV)
+	w, h := f.Width, f.Height
+	if f.Turn%2 == 1 {
+		w, h = h, w
+	}
+	if sh := (picShape{w, h, f.Turn}); sh != m.shape.Peek() {
+		m.shape.Set(sh)
+	}
+	if !m.pic.Peek() {
+		m.pic.Set(true)
+	}
+	if m.firstAt.IsZero() {
+		// A screen waiting to hold its picture waits from now.
+		m.firstAt = time.Now()
+		m.reconcile()
+	}
+	for _, el := range m.views {
+		el.Repaint()
 	}
 }
 
 // aspect is the screen's width over its height the right way up, from the
 // stream once it plays (landscape when the phone is turned), else the
-// phone's usual portrait (bezel.go).
+// phone's usual portrait (bezel.go); followed.
 func (m *mirror) aspect(d gateway.DeviceView) float32 {
-	if m.picW > 0 && m.picH > 0 {
-		return float32(m.picW) / float32(m.picH)
+	if sh := m.shape.Get(); sh.w > 0 && sh.h > 0 {
+		return float32(sh.w) / float32(sh.h)
 	}
 	return bezelOf(d).defaultAspect()
 }
@@ -488,158 +599,14 @@ func (m *mirror) lastPicture() (pic *video.YUV, turn int) {
 	if m.frame == nil || m.frame.YUV == nil {
 		return nil, 0
 	}
-	return m.frame.YUV.Clone(), m.turn
-}
-
-// drawTurned draws a picture into r, as large as it fits, turned turn
-// quarter turns clockwise, which puts a phone's picture the right way up
-// when the phone sends its display as mounted (an iPhone or iPad on iOS
-// 27; driver.Packet.Turn). src is the part of bm that holds the picture,
-// in bm's pixels, or empty for all of it: the picture halved (halvings)
-// takes up the last row or column of an odd size only in part.
-func drawTurned(pt *mg.Painter, bm *mg.Bitmap, src, r mg.Rect, turn int) {
-	turn &= 3
-	if turn == 0 {
-		drawContained(pt, bm, src, r)
-		return
-	}
-	cx, cy := r.X+r.W/2, r.Y+r.H/2
-	in := r
-	if turn%2 == 1 {
-		// Drawn sideways into the box turned the other way, then turned.
-		in = mg.Rect{X: cx - r.H/2, Y: cy - r.W/2, W: r.H, H: r.W}
-	}
-	pt.Transform(mg.Rotation(float32(90*turn)), cx, cy, func() { drawContained(pt, bm, src, in) })
-}
-
-// drawContained draws the part src of bm, or all of it when src is empty,
-// as large as it fits in box, in the middle, as Painter.Image does with
-// Contain.
-func drawContained(pt *mg.Painter, bm *mg.Bitmap, src, box mg.Rect) {
-	if src.W <= 0 || src.H <= 0 {
-		pt.Image(bm, box, mg.Contain)
-		return
-	}
-	s := min(box.W/src.W, box.H/src.H)
-	w, h := src.W*s, src.H*s
-	// On the screen's pixels, as Image places a bitmap, which ImageRegion
-	// leaves to a transform.
-	scale := pt.Scale()
-	snap := func(v float32) float32 { return float32(math.Round(float64(v*scale))) / scale }
-	x0, y0 := snap(box.X+(box.W-w)/2), snap(box.Y+(box.H-h)/2)
-	x1, y1 := snap(box.X+(box.W+w)/2), snap(box.Y+(box.H+h)/2)
-	pt.ImageRegion(bm, src, mg.Rect{X: x0, Y: y0, W: x1 - x0, H: y1 - y0}, mg.ImageOptions{})
-}
-
-// mirrorHalvings is the most times a mirror, or the recording player,
-// halves its picture: 32 times smaller, as a 4K screen in a tile of All
-// phones.
-const mirrorHalvings = 5
-
-// mirrorLevel returns how many times to halve a w×h picture, which turn
-// quarter turns put the right way up, for a surface that shows it in a box
-// of bw×bh DIPs, as large as it fits, at scale pixels a DIP. MyGo's
-// renderers take one sample of a picture of video for each pixel they
-// draw, so a picture at half its size or less shows only some of its
-// pixels, and fine lines and text break up (#233). As MyGo halves a bitmap
-// it shows smaller: the most halvings that leave the picture no smaller
-// than it shows, whose pixels each average the 2×2 under them.
-func mirrorLevel(w, h, turn int, bw, bh, scale float32) int {
-	if turn&1 == 1 {
-		w, h = h, w
-	}
-	if w <= 0 || h <= 0 || bw <= 0 || bh <= 0 || scale <= 0 {
-		return 0
-	}
-	// The picture's pixels to one of the screen's.
-	shrink := 1 / (min(bw/float32(w), bh/float32(h)) * scale)
-	if shrink < 2 {
-		return 0
-	}
-	return min(int(math.Log2(float64(shrink))), mirrorHalvings)
-}
-
-// halvings are a picture of video halved once and more, for the surfaces
-// that show it at half its size or less (mirrorLevel): a mirror's, which
-// its surfaces share, and the recording player's. A level is made as the
-// first surface that shows it draws after a new picture, from the level
-// above: once a picture, none that no surface shows, and nothing between
-// pictures, however often the surfaces draw.
-type halvings struct {
-	pic    *video.YUV // the picture, as its own bitmap shows it; nil for none
-	n      uint64     // counts the pictures: pic is picture n
-	levels [mirrorHalvings]pictureHalf
-}
-
-// pictureHalf is the picture halved some times, and the bitmap that shows
-// it. A new picture is halved into the planes the bitmap does not show, as
-// MyGo reads those it shows until the bitmap's next picture; the two keep
-// their memory from one picture to the next.
-type pictureHalf struct {
-	planes [2]video.YUV
-	cur    int    // the planes of picture pic
-	pic    uint64 // the picture (halvings.n) planes[cur] holds, 0 for none
-	bitmap *mg.Bitmap
-	shows  int    // the planes the bitmap shows
-	shown  uint64 // the picture it shows, 0 for none
-}
-
-// next takes pic as the picture, a new one, which its own bitmap shows
-// from now on. Its planes must hold it until the next, as the bitmap's do:
-// the levels are made from them as the surfaces draw.
-func (h *halvings) next(pic *video.YUV) {
-	h.pic = pic
-	h.n++
-}
-
-// pictureFor returns the bitmap that shows the picture, which turn quarter
-// turns put the right way up, in a box of r's size at scale pixels a DIP,
-// and the part of it that holds the picture, in its pixels (empty for all
-// of it): full, the picture's own bitmap, or the picture halved as often
-// as the box's pixels need (mirrorLevel). The surfaces that show it at the
-// same level share its bitmap.
-func (h *halvings) pictureFor(full *mg.Bitmap, turn int, r mg.Rect, scale float32) (*mg.Bitmap, mg.Rect) {
-	pic := h.pic
-	if pic == nil {
-		return full, mg.Rect{}
-	}
-	k := mirrorLevel(pic.Width, pic.Height, turn, r.W, r.H, scale)
-	if k == 0 {
-		return full, mg.Rect{}
-	}
-	l := &h.levels[k-1]
-	if l.shown != h.n {
-		l.bitmap = showPlanes(l.bitmap, h.halved(k))
-		l.shows, l.shown = l.cur, h.n
-	}
-	n := float32(int(1) << k)
-	return l.bitmap, mg.Rect{W: float32(pic.Width) / n, H: float32(pic.Height) / n}
-}
-
-// halved returns the picture halved k times, made from the picture halved
-// k-1 times unless it is made already: once a picture for each level a
-// surface shows, and for those above it.
-func (h *halvings) halved(k int) *video.YUV {
-	if k == 0 {
-		return h.pic
-	}
-	l := &h.levels[k-1]
-	if l.pic != h.n {
-		src := h.halved(k - 1)
-		into := 0
-		if l.bitmap != nil {
-			into = 1 - l.shows
-		}
-		video.Halve(&l.planes[into], src)
-		l.cur, l.pic = into, h.n
-	}
-	return &l.planes[l.cur]
+	return m.frame.YUV.Clone(), m.frame.Turn
 }
 
 // toPicture turns a point of the upright picture back into the picture as
 // the stream sends it, where the phone takes touches.
 func (m *mirror) toPicture(p screen.Point) screen.Point {
-	return turnPoint(p, m.picW, m.picH, (4-m.turn&3)&3)
+	sh := m.shape.Peek()
+	return turnPoint(p, sh.w, sh.h, (4-sh.turn&3)&3)
 }
 
 // turnPoint returns where the pixel at p of a w×h picture lands when the
@@ -656,28 +623,6 @@ func turnPoint(p screen.Point, w, h, q int) screen.Point {
 	return p
 }
 
-// showPlanes shows a picture's planes in bm, made for the first one, and
-// returns it. MyGo's renderers convert and scale the planes as they draw
-// them, so a picture costs the CPU no more than the decoder's copy.
-func showPlanes(bm *mg.Bitmap, pic *video.YUV) *mg.Bitmap {
-	img := mg.YUVImage{Format: mg.I420, Width: pic.Width, Height: pic.Height,
-		Planes: pic.Planes, Strides: pic.Strides, Matrix: mg.BT601, FullRange: pic.FullRange}
-	if pic.NV12 {
-		img.Format = mg.NV12
-	}
-	switch pic.Matrix {
-	case video.BT709:
-		img.Matrix = mg.BT709
-	case video.BT2020:
-		img.Matrix = mg.BT2020
-	}
-	if bm == nil {
-		bm = mg.NewBitmap(image.NewRGBA(image.Rect(0, 0, 1, 1)))
-	}
-	bm.UpdateYUV(&img)
-	return bm
-}
-
 // overlayStep is the step whose target the mirror outlines: the one in
 // progress or waiting for the person.
 func overlayStep(t *gateway.TaskView) (gateway.StepView, stepKind, bool) {
@@ -685,12 +630,12 @@ func overlayStep(t *gateway.TaskView) (gateway.StepView, stepKind, bool) {
 		return gateway.StepView{}, 0, false
 	}
 	i := len(t.Steps) - 1
-	s := t.Steps[i]
+	st := t.Steps[i]
 	k := kindOf(*t, i)
-	if (k != stepNow && k != stepWait) || (s.Target.Empty() && s.Point == (screen.Point{})) {
+	if (k != stepNow && k != stepWait) || (st.Target.Empty() && st.Point == (screen.Point{})) {
 		return gateway.StepView{}, 0, false
 	}
-	return s, k, true
+	return st, k, true
 }
 
 // agentOrTheAgent names a task's agent, for labels.
@@ -701,269 +646,309 @@ func agentOrTheAgent(t *gateway.TaskView) string {
 	return locales.AgentGenericStart()
 }
 
-// mirrorView draws the screen inside a phone's bezel, or in the phone's own
-// window: the video, the agent's overlay, the lock, and takes the person's
-// input unless it is a tile.
-func (a *app) mirrorView(c *mg.Context, m *mirror, d gateway.DeviceView, t *gateway.TaskView, radius float32, where surface) {
-	p := pal(c)
-	tile := where == onTile
-	box := m.boxes[where]
-	// The agent's own display is never locked and takes no input: the
-	// person uses the phone's screen.
-	locked := a.isLocked(d) && !m.agent
-	step, kind, outline := overlayStep(t)
-	var way shotMarks
-	if outline && kind == stepWait {
-		way = a.waitingWay(t, step)
+// overlay is what the mirror draws over the picture for the step in
+// progress or waiting: its target, where the agent touches, and the way a
+// finger would move for a step that waits to be allowed.
+type overlay struct {
+	on   bool
+	step gateway.StepView
+	kind stepKind
+	way  shotMarks
+}
+
+// screenOpt says how a mirror's screen shows: where, with what corners,
+// the task whose step it outlines (nil for none), and what the pointer and
+// the person's input on it tell (nil for nothing).
+type screenOpt struct {
+	where  surface
+	radius func() float32
+	task   func() *gateway.TaskView
+	looked func()
+	hover  func(in bool)
+}
+
+// mirrorView is a mirror's screen, in a phone's bezel or in the phone's own
+// window: the picture, the agent's overlay and the lock, and the person's
+// input but on a tile.
+func (a *app) mirrorView(m *mirror, dev *mg.Memo[gateway.DeviceView], o screenOpt) {
+	tile := o.where == onTile
+	locked := func() bool { return !m.agent && a.isLocked(dev.Get()) }
+	screenOff := func() bool { return !m.agent && dev.Get().ScreenOff }
+	ov := mg.NewMemoFunc(func() overlay {
+		var t *gateway.TaskView
+		if o.task != nil {
+			t = o.task()
+		}
+		st, kind, on := overlayStep(t)
+		if !on {
+			return overlay{}
+		}
+		x := overlay{on: true, step: st, kind: kind}
+		if kind == stepWait {
+			x.way = waitingWay(a.needs.Get(), t, st)
+		}
+		return x
+	}, func(x, y overlay) bool { return reflect.DeepEqual(x, y) })
+	var scr mg.Element
+	mg.Box().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+		scr = mg.Box().Style(screenStyle, s.Radius(o.radius)).Group().Children(func() {
+			a.screenOver(m, dev, o, locked, screenOff)
+		})
+		// The banner is outside the screen, whose input would take its clicks.
+		if !tile && !m.agent {
+			mg.Show(func() bool { return m.held() && m.pic.Get() && m.bannerShown() && !locked() && !screenOff() }, func() {
+				a.heldBackBanner(m, dev)
+			})
+		}
+	})
+	switch {
+	case m.agent:
+		scr.Label(func() string {
+			var t *gateway.TaskView
+			if o.task != nil {
+				t = o.task()
+			}
+			return locales.MirrorAgentScreenLabel(agentOrTheAgent(t), dev.Get().Info.Name)
+		})
+	case !tile:
+		scr.Focusable().FocusRing(false).Style(s.Cursor(s.CursorPointer)).
+			Label(func() string { return locales.MirrorScreenLabel(dev.Get().Info.Name) })
+		a.mirrorInput(scr, m, dev, o)
 	}
-	// The banner is outside scr, whose input handler would take its clicks.
-	var banner bool
-	mg.Box(c).Fill().Children(func() {
-		scr := mg.Box(c).Fill().Radius(radius).Clip().Background(hex("#000000"))
-		if where == onPage && !m.agent {
-			// Keep a locked iPhone live while hovered and briefly after (pageStill).
-			// pageStill ran earlier in this build, so rebuild when hover changes.
-			on := scr.Hovered()
-			if on || m.pointerOn {
-				m.lookedAt = time.Now()
-			}
-			if on != m.pointerOn {
-				a.post(func() {})
-			}
-			m.pointerOn = on
+	scr.Draw(func(pt *mg.Painter, r mg.Rect) {
+		radius := o.radius()
+		sh := m.shape.Peek()
+		if m.bitmap != nil && m.state.Peek() != mirrorFailed {
+			// A still, or a still opening its stream again, shows the
+			// picture it holds: halved as often as this screen's pixels
+			// need.
+			bm, src := m.halves.pictureFor(m.bitmap, sh.turn, r, pt.Scale())
+			pt.Clip(r, radius, func() { drawTurned(pt, bm, src, r, sh.turn) })
 		}
-		switch {
-		case m.agent:
-			scr.Label(locales.MirrorAgentScreenLabel(agentOrTheAgent(t), d.Info.Name))
-		case !tile:
-			scr.Focusable().FocusRing(false).Cursor(mg.CursorPointer).Label(locales.MirrorScreenLabel(d.Info.Name)).
-				HandleInput(func(ev mg.InputEvent) bool {
-					m.lookedAt = time.Now()
-					// The event's position is on this surface, at its size.
-					m.boxW, m.boxH = m.boxes[where][0], m.boxes[where][1]
-					m.inputOn = where
-					return a.mirrorInput(m, d, ev)
-				})
-			scr.TextCaret(mg.Rect{X: box[0]/2 - 1, Y: box[1] * 0.8, W: 2, H: 20})
+		if x := ov.Peek(); x.on && sh.w > 0 && !mg.Untrack(locked) {
+			// Clipped to the screen: targets are in screen pixels, which on
+			// an iPhone differ from the picture's by about 1%, so an
+			// outline at the edge may reach a little past it.
+			pt.Clip(r, radius, func() { drawOverlay(pt, r, x, float32(sh.w), float32(sh.h), tile) })
 		}
-		scr.Draw(func(pt *mg.Painter, r mg.Rect) {
-			m.boxes[where] = [2]float32{r.W, r.H}
-			if !tile {
-				m.boxW, m.boxH = r.W, r.H
-			}
-			if pl := m.player; pl != nil {
-				if f := pl.Take(); f != nil {
-					if m.bitmap == nil {
-						// The view was built before the first picture, with
-						// the Connecting overlay; painting does not build it
-						// again, and a still screen sends nothing else.
-						a.post(func() {})
-					}
-					if late := time.Since(f.Ready); late >= mirrorLate && time.Since(m.lateAt) >= time.Minute {
-						// The windows stopped painting the mirror while pictures
-						// came (nudge): say so, as it looks like a frozen phone.
-						m.lateAt = time.Now()
-						a.logInfo(fmt.Sprintf("automan: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
-					}
-					if m.firstAt.IsZero() {
-						// A tile waiting to hold its picture (stillFor) waits
-						// from now.
-						m.firstAt, m.holdDue = time.Now(), false
-						a.post(func() {})
-					}
-					// The bitmap of the picture's own size follows the
-					// player's pictures, whose planes it shows: those of the
-					// one before go back to the player, which writes them
-					// again. Showing NV12's costs nothing, nor does a bitmap
-					// no surface draws cost the GPU an upload. The halvings
-					// are made as surfaces draw them (halvings).
-					m.bitmap = showPlanes(m.bitmap, f.YUV)
-					m.frame = f
-					m.halves.next(f.YUV)
-					w, h := f.Width, f.Height
-					if f.Turn%2 == 1 {
-						w, h = h, w
-					}
-					if m.picW > 0 && (w != m.picW || h != m.picH) {
-						// The phone turned: lay the mirror out again for the
-						// picture's new shape.
-						a.post(func() {})
-					}
-					m.picW, m.picH, m.turn = w, h, f.Turn
-					m.shownAt = pt.Now()
-				}
-				// Paint again at up to 60 frames a second, without building
-				// the view, to pick up the next picture, until the screen
-				// stays still.
-				if pt.Now().Sub(m.shownAt) < mirrorPaintFor || !m.sleep(pl) {
-					pt.AnimationFrameRate(60)
-				}
-			}
-			// A still, or a still opening its stream again, shows the picture
-			// it holds: halved as often as this surface's pixels need.
-			if m.bitmap != nil && (m.state == "playing" || m.state == "still" || m.state == "connecting") {
-				bm, src := m.halves.pictureFor(m.bitmap, m.turn, r, pt.Scale())
-				pt.Clip(r, radius, func() { drawTurned(pt, bm, src, r, m.turn) })
-			}
-			if outline && !locked && m.picW > 0 {
-				// Clipped to the screen: targets are in screen pixels, which on
-				// an iPhone differ from the picture's by about 1%, so an
-				// outline at the edge may reach a little past it.
-				pt.Clip(r, radius, func() {
-					drawOverlay(pt, r, p, step, kind, way, float32(m.picW), float32(m.picH), tile)
-				})
-			}
-			if !tile {
-				drawFingers(pt, r, m)
-			}
-		})
-		scr.Children(func() {
-			switch {
-			case locked:
-				// The lock: the screen dimmed, and a pill naming it. On the
-				// Phone screen both give way while the pointer is on the
-				// mirror, which then shows the lock screen as it is, for the
-				// person to unlock by hand: the pill sits where the PIN pad
-				// comes up. Clicks go through them either way.
-				shown := float32(1)
-				if !tile {
-					shown = scr.Animate("lock", b2f(!scr.Hovered()), 150*time.Millisecond)
-				}
-				mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(mg.RGBA(10, 12, 18, 0.62)).Opacity(shown).PassThrough()
-				// The pill sits a little below the middle, as on the prototype's lock screen.
-				pill := mg.Row(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1]*0.04).Gap(8).AlignItems(mg.Center).
-					Padding(9, 14).Radius(999).Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).
-					TextColor(hex("#ffffff")).Opacity(shown).PassThrough()
-				if tile {
-					pill.Padding(6, 10).Gap(6)
-				}
-				pill.Children(func() {
-					mg.Icon(c, icLock).FontSize(iconBody)
-					label := locales.MirrorLocked(d.Info.Name)
-					if tile {
-						label = locales.MirrorLockedTile()
-					}
-					mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
-				})
-			case d.ScreenOff && !m.agent:
-				// The phone's own screen is off without a lock screen (an
-				// Android TV in standby): it sends no picture until it wakes,
-				// so the mirror says so instead of seeming to connect. A click
-				// or a key on the mirror wakes it (mirrorInput).
-				mg.Box(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Background(mg.RGBA(10, 12, 18, 0.62)).PassThrough()
-				mg.Column(c).Attach(mg.AnchorCenter, mg.AnchorCenter).Top(box[1] * 0.04).Gap(8).AlignItems(mg.Center).PassThrough().Children(func() {
-					pill := mg.Row(c).Gap(8).AlignItems(mg.Center).Padding(9, 14).Radius(999).
-						Background(mg.RGBA(255, 255, 255, 0.14)).Border(1, mg.RGBA(255, 255, 255, 0.22)).TextColor(hex("#ffffff")).PassThrough()
-					if tile {
-						pill.Padding(6, 10).Gap(6)
-					}
-					pill.Children(func() {
-						mg.Icon(c, icMoon).FontSize(iconBody)
-						label := locales.MirrorScreenOff(d.Info.Name)
-						if tile {
-							label = locales.MirrorScreenOffTile()
-						}
-						mg.Text(c, label).FontSize(fsBody).FontWeight(fwSemibold).NoWrap()
-					})
-					if _, canWake := a.api.(screenWaker); canWake && !tile {
-						mg.Text(c, locales.MirrorScreenOffWake()).FontSize(fsSmall).TextColor(hex("#d0d0d8")).PassThrough()
-					}
-				})
-			case !tile && m.held() && m.bitmap != nil && m.bannerShown():
-				banner = true
-			case tile && m.state == "still" && m.bitmap != nil:
-				// An idle iPhone's tile holds its last picture (stillFor): say so,
-				// or the phone seems to have frozen while it goes on changing.
-				mg.Text(c, locales.MirrorNotLiveTile()).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(10).Padding(3, 8).Radius(999).
-					Background(mg.RGBA(20, 20, 24, 0.72)).TextColor(hex("#ffffff")).FontSize(fsSmall).NoWrap().PassThrough()
-			case (m.state == "connecting" || m.state == "playing") && m.bitmap == nil:
-				mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(10).PassThrough().Children(func() {
-					spinner(c)
-					if !tile {
-						mg.Text(c, locales.MirrorConnecting()).FontSize(fsSmall).TextColor(hex("#a3a3ad"))
-					}
-				})
-			case m.state == "failed":
-				mg.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Center().Gap(8).Padding(20).PassThrough().Children(func() {
-					mg.Icon(c, icAlert).FontSize(iconBig).TextColor(hex("#f7a74e"))
-					if !tile {
-						mg.Text(c, mirrorError(m.err)).FontSize(fsSmall).TextColor(hex("#d0d0d8")).TextAlign(mg.Center).MaxWidth(240)
-					}
-				})
-			}
-			if m.compose != "" && !tile && m.inputOn == where {
-				mg.Text(c, m.compose).Attach(mg.AnchorBottom, mg.AnchorBottom).Bottom(28).MaxWidth(box[0]-32).Padding(6, 10).Radius(8).
-					Background(mg.RGBA(20, 20, 24, 0.9)).TextColor(hex("#ffffff")).FontSize(14).Underline().PassThrough()
-			}
-		})
-		if banner {
-			a.heldBackBanner(c, m, d, box[0])
+		if !tile {
+			drawFingers(pt, r, m)
 		}
+	})
+	// The screen is drawn anew with each picture (mirror.show), and as what
+	// it draws besides changes.
+	m.users++
+	n := m.users
+	m.views[n] = scr
+	mg.OnCleanup(func() { delete(m.views, n) })
+	mg.Effect(func() {
+		m.state.Get()
+		m.shape.Get()
+		m.fingers.Get()
+		ov.Get()
+		locked()
+		scr.Repaint()
 	})
 }
 
+var screenStyle = s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Overflow(s.Clip), s.Background(s.Hex("#000000")))
+
+// screenOver is what shows over a mirror's picture: the lock, the screen
+// off, Connecting, why it failed, a tile's still, and what an input method
+// composes.
+func (a *app) screenOver(m *mirror, dev *mg.Memo[gateway.DeviceView], o screenOpt, locked, screenOff func() bool) {
+	tile := o.where == onTile
+	type over int
+	const (
+		overNone over = iota
+		overLock
+		overOff
+		overStill
+		overWait
+		overFailed
+	)
+	which := func() over {
+		st := m.state.Get()
+		switch {
+		case locked():
+			return overLock
+		case screenOff():
+			return overOff
+		case tile && st == mirrorStill && m.pic.Get():
+			return overStill
+		case (st == mirrorConnecting || st == mirrorPlaying || st == mirrorStill) && !m.pic.Get():
+			return overWait
+		case st == mirrorFailed:
+			return overFailed
+		}
+		return overNone
+	}
+	mg.DynamicOn(which, func(w over) {
+		switch w {
+		case overLock:
+			// The lock: the screen dimmed, and a pill naming it. On the
+			// Phone screen both give way while the pointer is on the
+			// mirror, which then shows the lock screen as it is, for the
+			// person to unlock by hand: the pill sits where the PIN pad
+			// comes up. Clicks go through them either way.
+			mg.Box().Style(dimStyle, s.When(func() bool { return !tile }, lockAway)).PassThrough(true)
+			pillOver(icLock, func() string {
+				if tile {
+					return locales.MirrorLockedTile()
+				}
+				return locales.MirrorLocked(dev.Get().Info.Name)
+			}, tile, "").Style(s.When(func() bool { return !tile }, lockAway))
+		case overOff:
+			// The phone's own screen is off without a lock screen (an
+			// Android TV in standby): it sends no picture until it wakes,
+			// so the mirror says so instead of seeming to connect. A click
+			// or a key on the mirror wakes it (mirrorInput).
+			mg.Box().Style(dimStyle).PassThrough(true)
+			hint := ""
+			if _, canWake := a.api.(screenWaker); canWake && !tile {
+				hint = locales.MirrorScreenOffWake()
+			}
+			pillOver(icMoon, func() string {
+				if tile {
+					return locales.MirrorScreenOffTile()
+				}
+				return locales.MirrorScreenOff(dev.Get().Info.Name)
+			}, tile, hint)
+		case overStill:
+			// An idle iPhone's tile holds its last picture (tileStill): say
+			// so, or the phone seems to have frozen while it goes on
+			// changing.
+			mg.Row().Style(fullOver, s.Align(s.End), s.Justify(s.Center), s.PaddingBottom(10)).PassThrough(true).Children(func() {
+				mg.Text(locales.MirrorNotLiveTile()).Style(stillTag).PassThrough(true)
+			})
+		case overWait:
+			mg.Column().Style(fullOver, s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).PassThrough(true).Children(func() {
+				spinner()
+				if !tile {
+					mg.Text(locales.MirrorConnecting()).Style(s.FontSize(fsSmall), s.TextColor(s.Hex("#a3a3ad")))
+				}
+			})
+		case overFailed:
+			mg.Column().Style(fullOver, s.Align(s.Center), s.Justify(s.Center), s.Gap(sp2), s.Padding(sp5)).PassThrough(true).Children(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBig), s.TextColor(s.Hex("#f7a74e")))
+				if !tile {
+					mg.Text(m.failure).Style(s.FontSize(fsSmall), s.TextColor(s.Hex("#d0d0d8")), s.TextAlign(s.Center), s.MaxWidth(240))
+				}
+			})
+		}
+	})
+	if !tile {
+		mg.Show(func() bool { c := m.compose.Get(); return c.text != "" && c.where == o.where }, func() {
+			mg.Row().Style(fullOver, s.Align(s.End), s.Justify(s.Center), s.PaddingBottom(28), s.PaddingX(sp4)).PassThrough(true).Children(func() {
+				mg.Text(func() string { return m.compose.Get().text }).Style(composeTag).PassThrough(true)
+			})
+		})
+	}
+}
+
+// pillOver is the pill in the middle of the screen, a little below it as
+// on the prototype's lock screen, with a hint under it.
+func pillOver[V mg.StringValue](ic *mg.SVG, text V, tile bool, hint string) mg.Element {
+	col := mg.Column().Style(fullOver, s.Align(s.Center), s.Justify(s.Center), s.Gap(sp2), s.PaddingTop(sp8)).PassThrough(true)
+	col.Children(func() {
+		mg.Row().Style(pillStyle, s.When(func() bool { return tile }, pillSmall)).PassThrough(true).Children(func() {
+			mg.Icon(ic).Style(s.FontSize(iconBody))
+			mg.Text(text).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.NoWrap(true))
+		})
+		if hint != "" {
+			mg.Text(hint).Style(s.FontSize(fsSmall), s.TextColor(s.Hex("#d0d0d8"))).PassThrough(true)
+		}
+	})
+	return col
+}
+
+var (
+	fullOver = s.Of(s.Position(s.Absolute), s.Top(0), s.Left(0), s.Right(0), s.Bottom(0))
+	dimStyle = s.Of(fullOver, s.Background(s.RGBA(10, 12, 18, 0.62)))
+	// lockAway is the lock giving way while the pointer is on the screen.
+	lockAway = s.Of(mg.Animate(&mg.Transition{Opacity: true, Animation: mg.Animation{Duration: 150 * time.Millisecond}}),
+		s.GroupHover(s.Opacity(0)))
+	pillStyle = s.Of(s.Gap(sp2), s.Align(s.Center), s.Padding(9, 14), s.Radius(999), s.Background(s.RGBA(255, 255, 255, 0.14)),
+		s.BorderWidth(1), s.BorderColor(s.RGBA(255, 255, 255, 0.22)), s.TextColor(s.Hex("#ffffff")))
+	pillSmall = s.Of(s.Padding(6, 10), s.Gap(6))
+	stillTag  = s.Of(s.Padding(3, 8), s.Radius(999), s.Background(s.RGBA(20, 20, 24, 0.72)), s.TextColor(s.Hex("#ffffff")),
+		s.FontSize(fsSmall), s.NoWrap(true))
+	composeTag = s.Of(s.Padding(6, 10), s.Radius(8), s.Background(s.RGBA(20, 20, 24, 0.9)), s.TextColor(s.Hex("#ffffff")),
+		s.FontSize(fsBody), s.Underline(true))
+)
+
 // held reports whether the picture is not the phone's live video
-// (driver.DegradedStream).
-func (m *mirror) held() bool { return m.state == "playing" && m.degraded != "" }
+// (driver.DegradedStream); followed.
+func (m *mirror) held() bool { return m.state.Get() == mirrorPlaying && m.degraded.Get() != "" }
 
 // bannerShown reports whether the held-back banner shows: until the person
-// closes it, and again for a failure that came after.
+// closes it, and again for a failure that came after; followed.
 func (m *mirror) bannerShown() bool {
-	failed := m.degraded == driver.DegradedUSBCaptureFailed
-	return m.bannerShut == "" || (failed && m.bannerShut != m.degraded) || m.usbErr != nil
+	deg, shut := m.degraded.Get(), m.bannerShut.Get()
+	failed := deg == driver.DegradedUSBCaptureFailed
+	return shut == "" || (failed && shut != deg) || m.usbErr.Get() != ""
 }
 
 // heldBackBanner says why the picture is not the phone's live video, and
-// offers USB screen capture on a Mac with the phone on a cable.
-func (a *app) heldBackBanner(c *mg.Context, m *mirror, d gateway.DeviceView, width float32) {
-	can := a.canUSBCapture(m, d)
-	usb := m.degraded == driver.DegradedUSBCapture
-	offer := can && !usb
-	// Clicks but the buttons' go to the phone.
-	mg.Column(c).Attach(mg.AnchorTop, mg.AnchorTop).Top(10).MaxWidth(width-24).Gap(8).Padding(8, 8, 8, 12).Radius(10).
-		AlignItems(mg.Start).Background(mg.RGBA(20, 20, 24, 0.86)).TextColor(hex("#ffffff")).PassThrough().Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Start).PassThrough().Children(func() {
-			mg.Icon(c, icAlert).FontSize(iconBody).TextColor(hex("#f7a74e")).Margin(1, 0, 0, 0).PassThrough()
-			text := locales.MirrorVideoHeldBack()
-			if usb {
-				text = locales.MirrorUSBCaptureOn()
-			}
-			mg.Text(c, text).FontSize(fsSmall).Grow(1).Shrink(1).PassThrough()
-			x := mg.ButtonBase(c).Size(20, 20).Radius(rSmall).Center().Shrink(0).Label(locales.MirrorHeldBackClose()).Tooltip(locales.MirrorHeldBackClose())
-			ink := hex("#a3a3ad")
-			if x.Hovered() {
-				x.Background(mg.RGBA(255, 255, 255, 0.14))
-				ink = hex("#ffffff")
-			}
-			x.TextColor(ink).Children(func() { mg.Icon(c, icX).FontSize(iconSmall) })
-			if x.Clicked() {
-				m.bannerShut, m.usbErr = m.degraded, nil
-			}
+// offers USB screen capture on a Mac with the phone on a cable. Clicks but
+// the buttons' go to the phone.
+func (a *app) heldBackBanner(m *mirror, dev *mg.Memo[gateway.DeviceView]) {
+	can := func() bool { return a.canUSBCapture(m, dev.Get()) }
+	usb := func() bool { return m.degraded.Get() == driver.DegradedUSBCapture }
+	mg.Row().Style(fullOver, s.Justify(s.Center), s.PaddingTop(10), s.PaddingX(sp3)).PassThrough(true).Children(func() {
+		mg.Column().Style(bannerStyle).PassThrough(true).Children(func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Start), s.Width(s.Fill)).PassThrough(true).Children(func() {
+				mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(s.Hex("#f7a74e")), s.MarginTop(1)).PassThrough(true)
+				mg.Text(func() string {
+					if usb() {
+						return locales.MirrorUSBCaptureOn()
+					}
+					return locales.MirrorVideoHeldBack()
+				}).Style(s.FontSize(fsSmall), s.Grow(1), s.Shrink(1), s.MinWidth(0)).PassThrough(true)
+				mg.ButtonBase().Label(locales.MirrorHeldBackClose()).Tooltip(locales.MirrorHeldBackClose()).Style(bannerX).
+					OnClick(func() {
+						m.bannerShut.Set(m.degraded.Peek())
+						m.usbErr.Set("")
+					}).Children(func() { mg.Icon(icX).Style(s.FontSize(iconSmall)) })
+			})
+			mg.Show(func() bool { return can() && !usb() }, func() {
+				mg.Text(locales.MirrorUSBCaptureHint()).Style(s.FontSize(fsSmall), s.TextColor(s.Hex("#d0d0d8"))).PassThrough(true)
+			})
+			mg.Show(func() bool { return m.degraded.Get() == driver.DegradedUSBCaptureFailed }, func() {
+				mg.Text(locales.MirrorUSBCaptureDidNotStart()).Style(bannerErr).PassThrough(true)
+			})
+			mg.Show(func() bool { return m.usbErr.Get() != "" }, func() {
+				mg.Text(m.usbErr).Style(bannerErr).PassThrough(true)
+			})
+			mg.Show(can, func() {
+				mg.DynamicOn(usb, func(on bool) {
+					label, kind := locales.MirrorUSBCaptureStart, btnPrimary
+					if on {
+						label, kind = locales.MirrorUSBCaptureStop, btnDefault
+					}
+					text := func() string {
+						if m.usbBusy.Get() {
+							return locales.MirrorUSBCaptureSwitching()
+						}
+						return label()
+					}
+					mg.ButtonBase().Style(buttonStyles[kind][1][0]).Label(text).Disabled(m.usbBusy).
+						OnClick(func() { a.setUSBCapture(m, !on) }).Children(func() {
+						mg.Text(text).Style(s.NoWrap(true))
+					})
+				})
+			})
 		})
-		if offer {
-			mg.Text(c, locales.MirrorUSBCaptureHint()).FontSize(fsSmall).TextColor(hex("#d0d0d8")).PassThrough()
-		}
-		if m.degraded == driver.DegradedUSBCaptureFailed {
-			mg.Text(c, locales.MirrorUSBCaptureDidNotStart()).FontSize(fsSmall).TextColor(hex("#ffb4a8")).PassThrough()
-		}
-		if m.usbErr != nil {
-			mg.Text(c, usbCaptureError(m.usbErr)).FontSize(fsSmall).TextColor(hex("#ffb4a8")).PassThrough()
-		}
-		if !can {
-			return
-		}
-		label, kind := locales.MirrorUSBCaptureStart(), btnPrimary
-		if usb {
-			label, kind = locales.MirrorUSBCaptureStop(), btnDefault
-		}
-		if m.usbBusy {
-			label = locales.MirrorUSBCaptureSwitching()
-		}
-		if button(c, label, btnOpt{small: true, kind: kind}).Clicked() && !m.usbBusy {
-			a.setUSBCapture(m, !usb)
-		}
 	})
 }
+
+var (
+	bannerStyle = s.Of(s.MaxWidth(s.Percent(100)), s.Gap(sp2), s.Padding(sp2, sp2, sp2, sp3), s.Radius(10), s.Align(s.Start),
+		s.Background(s.RGBA(20, 20, 24, 0.86)), s.TextColor(s.Hex("#ffffff")))
+	bannerX = s.Of(s.Size(20), s.Radius(rSmall), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.TextColor(s.Hex("#a3a3ad")), fade,
+		s.Hover(s.Background(s.RGBA(255, 255, 255, 0.14)), s.TextColor(s.Hex("#ffffff"))))
+	bannerErr = s.Of(s.FontSize(fsSmall), s.TextColor(s.Hex("#ffb4a8")))
+)
 
 // canUSBCapture reports whether the person can show the phone over USB
 // screen capture: on a Mac, with the phone on a cable.
@@ -975,88 +960,84 @@ func (a *app) canUSBCapture(m *mirror, d gateway.DeviceView) bool {
 // pictureSource is the header's word for where a held-back phone's picture
 // comes from, and its menu: USB screen capture, screenshots, and the live
 // video tried again.
-func (a *app) pictureSource(c *mg.Context, d gateway.DeviceView, m *mirror) {
-	p := pal(c)
-	usb := m.degraded == driver.DegradedUSBCapture
-	label := locales.PhonePictureScreenshots()
-	if usb {
-		label = locales.PhonePictureUSB()
+func (a *app) pictureSource(m *mirror, dev *mg.Memo[gateway.DeviceView]) {
+	open := mg.NewSignal(false)
+	usb := func() bool { return m.degraded.Get() == driver.DegradedUSBCapture }
+	label := func() string {
+		if usb() {
+			return locales.PhonePictureUSB()
+		}
+		return locales.PhonePictureScreenshots()
 	}
-	b := mg.ButtonBase(c.Key("source-"+m.id)).Row().Gap(2).AlignItems(mg.Center).Padding(4, 6).Margin(-4, -6).
-		Radius(rSmall).Label(locales.PhonePictureSourceLabel(label))
-	ink := p.ink2
-	if b.Hovered() || m.sourceOpen {
-		b.Background(p.bg3)
-		ink = p.ink
-	}
-	if b.Clicked() {
-		m.sourceOpen = !m.sourceOpen
-	}
-	b.TextColor(ink).Children(func() {
-		mg.Text(c, label).FontSize(fsSmall)
-		mg.Icon(c, icChevD).FontSize(iconSmall)
+	b := mg.ButtonBase().Label(func() string { return locales.PhonePictureSourceLabel(label()) }).
+		Style(sourceBtn, s.When(open.Get, s.Background(pal.bg3), s.TextColor(pal.ink))).
+		OnClick(func() { open.Set(!open.Peek()) }).Children(func() {
+		mg.Text(label).Style(s.FontSize(fsSmall))
+		mg.Icon(icChevD).Style(s.FontSize(iconSmall))
 	})
-	mg.PopoverBase(c, b, &m.sourceOpen, func(panel mg.Element) {
-		menuPanel(c, panel).Width(280).Margin(sp2, 0, 0, 0)
-		choice := func(name, desc string, on bool, pick func()) {
-			row := mg.ButtonBase(c).Label(name).Padding(sp2, 10).Radius(rSmall).Gap(menuGap).AlignItems(mg.Start)
-			if row.Hovered() || row.Focused() {
-				row.Background(p.bg3)
-			}
-			fillFade(row)
-			row.Children(func() {
-				ic := mg.Icon(c, icCheck).FontSize(iconBody).TextColor(p.accent).Margin(1, 0, 0, 0)
-				if !on {
-					ic.Opacity(0)
+	mg.PopoverBase(b, open, func(panel mg.Element) {
+		panel.Style(popPanel, s.Width(280))
+		choice := func(name string, desc func() string, on func() bool, pick func()) {
+			mg.ButtonBase().Label(name).Style(sourceRow).OnClick(func() {
+				if !on() && !m.usbBusy.Peek() {
+					open.Set(false)
+					pick()
 				}
-				mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					mg.Text(c, name).FontSize(fsBody).TextColor(p.ink)
-					mg.Text(c, desc).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink2)
+			}).Children(func() {
+				mg.Icon(icCheck).Style(s.FontSize(iconBody), s.TextColor(pal.accent), s.MarginTop(1), s.When(func() bool { return !on() }, s.Opacity(0)))
+				mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					mg.Text(name).Style(s.FontSize(fsBody), s.TextColor(pal.ink))
+					mg.Text(desc).Style(s.FontSize(fsCaption), s.LineHeight(1.4), s.TextColor(pal.ink2))
 				})
 			})
-			if row.Clicked() && !on && !m.usbBusy {
-				pick()
-			}
 		}
-		if a.canUSBCapture(m, d) || usb {
-			usbDesc := locales.PhonePictureUSBDesc()
-			if m.usbBusy {
-				usbDesc = locales.MirrorUSBCaptureSwitching()
-			}
-			choice(locales.PhonePictureUSBItem(), usbDesc, usb, func() { a.setUSBCapture(m, true) })
-		}
-		choice(locales.PhonePictureScreenshotsItem(), locales.PhonePictureScreenshotsDesc(), !usb, func() { a.setUSBCapture(m, false) })
+		mg.Show(func() bool { return a.canUSBCapture(m, dev.Get()) || usb() }, func() {
+			choice(locales.PhonePictureUSBItem(), func() string {
+				if m.usbBusy.Get() {
+					return locales.MirrorUSBCaptureSwitching()
+				}
+				return locales.PhonePictureUSBDesc()
+			}, usb, func() { a.setUSBCapture(m, true) })
+		})
+		choice(locales.PhonePictureScreenshotsItem(), locales.PhonePictureScreenshotsDesc, func() bool { return !usb() },
+			func() { a.setUSBCapture(m, false) })
 		if _, ok := a.api.(videoRechecker); !ok {
 			return
 		}
-		mg.Box(c).Height(1).Background(p.line).Margin(6, 4)
-		desc := locales.PhonePictureRecheckDesc()
-		switch {
-		case m.rechecking:
-			desc = locales.PhonePictureRechecking()
-		case m.stillHeld:
-			desc = locales.PhonePictureStillHeld()
-		}
-		row := mg.ButtonBase(c).Label(locales.PhonePictureRecheck()).Padding(sp2, 10).Radius(rSmall).AlignItems(mg.Start)
-		if (row.Hovered() || row.Focused()) && !m.rechecking {
-			row.Background(p.bg3)
-		}
-		fillFade(row)
-		row.Children(func() { menuText(c, icRetry, locales.PhonePictureRecheck(), desc, p.ink) })
-		if row.Clicked() {
-			a.recheckVideo(m)
-		}
-	})
+		mg.Box().Style(menuLine)
+		mg.ButtonBase().Label(locales.PhonePictureRecheck()).Style(sourceRow).Disabled(m.rechecking).DimDisabled(false).
+			OnClick(func() { a.recheckVideo(m) }).Children(func() {
+			mg.Dynamic(func() {
+				desc := locales.PhonePictureRecheckDesc()
+				switch {
+				case m.rechecking.Get():
+					desc = locales.PhonePictureRechecking()
+				case m.stillHeld.Get():
+					desc = locales.PhonePictureStillHeld()
+				}
+				menuText(icRetry, locales.PhonePictureRecheck(), desc, pal.ink)
+			})
+		})
+	}, mg.Placement{Align: s.Start, Offset: sp2})
 }
+
+var (
+	sourceBtn = s.Of(s.Gap(2), s.Align(s.Center), s.Padding(4, 6), s.Margin(-4, -6), s.Radius(rSmall), s.TextColor(pal.ink2), fade,
+		s.Hover(s.Background(pal.bg3), s.TextColor(pal.ink)))
+	sourceRow = s.Of(s.Padding(sp2, 10), s.Radius(rSmall), s.Gap(menuGap), s.Align(s.Start), s.Justify(s.Start), fade,
+		s.Hover(s.Background(pal.bg3)), s.Focused(s.Background(pal.bg3)))
+	menuLine = s.Of(s.Height(1), s.Background(pal.line), s.Margin(6, 4))
+)
 
 // recheckVideo tries the phone's live video again (driver.VideoRechecker);
 // once it is back, the mirror's stream opens again on it.
 func (a *app) recheckVideo(m *mirror) {
 	vr, ok := a.api.(videoRechecker)
-	if !ok || m.rechecking {
+	if !ok || m.rechecking.Peek() {
 		return
 	}
-	m.rechecking, m.stillHeld = true, false
+	m.rechecking.Set(true)
+	m.stillHeld.Set(false)
 	id := m.id
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
@@ -1065,7 +1046,10 @@ func (a *app) recheckVideo(m *mirror) {
 		if err != nil && !errors.Is(err, driver.ErrVideoHeldBack) {
 			a.logInfo(fmt.Sprintf("automan: mirror %s: trying the live video again", id), "err", err)
 		}
-		a.post(func() { m.rechecking, m.stillHeld = false, err != nil })
+		a.post(func() {
+			m.rechecking.Set(false)
+			m.stillHeld.Set(err != nil)
+		})
 	}()
 }
 
@@ -1073,10 +1057,11 @@ func (a *app) recheckVideo(m *mirror) {
 // for macOS's camera prompt.
 func (a *app) setUSBCapture(m *mirror, on bool) {
 	uc, ok := a.api.(usbCapturer)
-	if !ok {
+	if !ok || m.usbBusy.Peek() {
 		return
 	}
-	m.usbBusy, m.usbErr = true, nil
+	m.usbBusy.Set(true)
+	m.usbErr.Set("")
 	id := m.id
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
@@ -1085,13 +1070,17 @@ func (a *app) setUSBCapture(m *mirror, on bool) {
 		if err != nil {
 			a.logInfo(fmt.Sprintf("automan: mirror %s: USB screen capture", id), "on", on, "err", err)
 		}
-		a.post(func() { m.usbBusy, m.usbErr = false, err })
+		a.post(func() {
+			m.usbBusy.Set(false)
+			if err != nil {
+				m.usbErr.Set(usbCaptureError(err))
+			}
+		})
 	}()
 }
 
 func usbCaptureError(err error) string {
-	switch {
-	case errors.Is(err, driver.ErrUSBCaptureDenied):
+	if errors.Is(err, driver.ErrUSBCaptureDenied) {
 		return locales.MirrorUSBCaptureDenied()
 	}
 	return locales.MirrorUSBCaptureFailed(err.Error())
@@ -1125,15 +1114,15 @@ func mirrorError(err error) string {
 
 // waitingWay is how the finger of the step that waits for the person
 // would move (a swipe's, a drag's or a pinch's way), from the step's
-// approval: the step itself keeps only its target and first point. It is
-// empty for other steps.
-func (a *app) waitingWay(t *gateway.TaskView, s gateway.StepView) shotMarks {
-	for _, n := range a.needs {
-		if n.Kind != gateway.NeedApproval || n.TaskID != t.ID || !(n.Created.Equal(s.At) || n.Target == s.Target) {
+// approval among needs: the step itself keeps only its target and first
+// point. It is empty for other steps.
+func waitingWay(needs []gateway.NeedView, t *gateway.TaskView, st gateway.StepView) shotMarks {
+	for _, n := range needs {
+		if n.Kind != gateway.NeedApproval || n.TaskID != t.ID || !(n.Created.Equal(st.At) || n.Target == st.Target) {
 			continue
 		}
-		if m := marksOf(n); m.swipe() {
-			return m
+		if mk := marksOf(n); mk.swipe() {
+			return mk
 		}
 	}
 	return shotMarks{}
@@ -1142,36 +1131,37 @@ func (a *app) waitingWay(t *gateway.TaskView, s gateway.StepView) shotMarks {
 // drawOverlay outlines the step's target and, while the agent touches,
 // draws the touch with two ripples, as the prototype does. A step that
 // waits for the person to allow a swipe, a drag or a pinch also shows the
-// finger's way (way), as its approval card does.
-func drawOverlay(pt *mg.Painter, r mg.Rect, p *palette, s gateway.StepView, kind stepKind, way shotMarks, pw, ph float32, tile bool) {
+// finger's way, as its approval card does.
+func drawOverlay(pt *mg.Painter, r mg.Rect, x overlay, pw, ph float32, tile bool) {
 	sx, sy := r.W/pw, r.H/ph
-	if !s.Target.Empty() {
+	st := x.step
+	if !st.Target.Empty() {
 		box := mg.Rect{
-			X: r.X + float32(s.Target.X)*sx - 5, Y: r.Y + float32(s.Target.Y)*sy - 5,
-			W: float32(s.Target.W)*sx + 10, H: float32(s.Target.H)*sy + 10,
+			X: r.X + float32(st.Target.X)*sx - 5, Y: r.Y + float32(st.Target.Y)*sy - 5,
+			W: float32(st.Target.W)*sx + 10, H: float32(st.Target.H)*sy + 10,
 		}
 		width := float32(2)
 		if tile {
 			width = 1.5
 		}
-		pt.Stroke(box, p.ovl, min(16, box.H/2), width)
+		pt.Border(box, pal.ovl, width, min(16, box.H/2))
 	}
-	if way.swipe() {
+	if x.way.swipe() {
 		at := func(q screen.Point) mg.Point { return mg.Point{X: r.X + float32(q.X)*sx, Y: r.Y + float32(q.Y)*sy} }
 		var route []mg.Point
-		for _, q := range way.route() {
+		for _, q := range x.way.route() {
 			route = append(route, at(q))
 		}
-		halo := mg.RGBA(255, 255, 255, 0.92)
-		drawArrow(pt, route, tile, p.ovl, halo)
-		if way.pinch() {
-			drawArrow(pt, []mg.Point{at(way.point2), at(way.to2)}, tile, p.ovl, halo)
+		halo := s.RGBA(255, 255, 255, 0.92)
+		drawArrow(pt, route, tile, pal.ovl, halo)
+		if x.way.pinch() {
+			drawArrow(pt, []mg.Point{at(x.way.point2), at(x.way.to2)}, tile, pal.ovl, halo)
 		}
 	}
-	if kind != stepNow || s.Point == (screen.Point{}) {
+	if x.kind != stepNow || st.Point == (screen.Point{}) {
 		return
 	}
-	cx, cy := r.X+float32(s.Point.X)*sx, r.Y+float32(s.Point.Y)*sy
+	cx, cy := r.X+float32(st.Point.X)*sx, r.Y+float32(st.Point.Y)*sy
 	size := min(r.W*0.2, 56)
 	if tile {
 		size = 36
@@ -1184,46 +1174,108 @@ func drawOverlay(pt *mg.Painter, r mg.Rect, p *palette, s gateway.StepView, kind
 		alpha := 0.7 * (1 - ease)
 		var ring mg.Path
 		ring.Circle(cx, cy, radius)
-		pt.StrokePath(&ring, 2, p.ovl.Alpha(alpha))
+		pt.StrokePath(&ring, 2, pal.ovl.Alpha(alpha))
 	}
 	if !tile {
 		var halo, center mg.Path
 		halo.Circle(cx, cy, 9)
-		pt.FillPath(&halo, mg.RGBA(255, 255, 255, 0.9))
+		pt.FillPath(&halo, s.RGBA(255, 255, 255, 0.9))
 		center.Circle(cx, cy, 6)
-		pt.FillPath(&center, p.ovl)
+		pt.FillPath(&center, pal.ovl)
 	}
-	pt.AnimationFrame()
+	if !pt.ReduceMotion() {
+		pt.AnimationFrame()
+	}
+}
+
+// mirrorClient is a mirror's screen's text client: what the person types
+// on it goes to the phone, and what an input method composes shows over
+// it.
+type mirrorClient struct {
+	c     *mg.Context
+	a     *app
+	m     *mirror
+	id    func() string
+	where surface
+	scr   *mg.Element
+}
+
+func (c *mirrorClient) InsertText(text string, _ bool, _, _ int) {
+	text = strings.Map(func(r rune) rune {
+		if r < 0x20 || r == 0x7f {
+			return -1
+		}
+		return r
+	}, text)
+	c.m.compose.Set(composing{})
+	if text == "" {
+		return
+	}
+	id := c.id()
+	c.a.call(id, locales.MirrorCallType(), func() error { return c.a.api.Text(id, text) })
+}
+
+func (c *mirrorClient) Compose(text string, _ int, _ bool, _, _ int) {
+	c.m.compose.Set(composing{text: text, where: c.where})
+}
+
+func (c *mirrorClient) EndComposition() { c.m.compose.Set(composing{}) }
+
+func (c *mirrorClient) TextInputState() mg.TextInputState {
+	b := c.scr.Bounds()
+	return mg.TextInputState{Caret: mg.Rect{X: b.X + b.W/2 - 1, Y: b.Y + b.H*0.8, W: 2, H: 20}}
+}
+
+// Command takes the Edit menu's Paste: the clipboard's text is typed on
+// the phone.
+func (c *mirrorClient) Command(name string, run bool) bool {
+	if name != "paste" {
+		return false
+	}
+	if run {
+		if text := c.c.Clipboard().Text(); text != "" {
+			id := c.id()
+			c.a.call(id, locales.MirrorCallPaste(), func() error { return c.a.api.Text(id, text) })
+		}
+	}
+	return true
 }
 
 // mirrorInput turns the person's pointer, wheel, pinches and keys on the
-// mirror into touches, keys and text in device pixels. The gateway pauses
-// the agent on any of them.
-func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) bool {
-	if d.ScreenOff && !m.agent && (ev.Kind == mg.InputPointerDown || ev.Kind == mg.InputKeyDown) {
-		// A phone whose screen is off sends no picture and takes no
-		// touches: the click or key turns its screen on instead.
+// screen scr into touches, keys and text in device pixels. The gateway
+// pauses the agent on any of them.
+func (a *app) mirrorInput(scr mg.Element, m *mirror, dev *mg.Memo[gateway.DeviceView], o screenOpt) {
+	id := func() string { return dev.Peek().Info.ID }
+	looked := func() {
+		if o.looked != nil {
+			o.looked()
+		}
+	}
+	// The event's position is on this screen, at its size.
+	at := func() {
+		b := scr.Bounds()
+		m.boxW, m.boxH = b.W, b.H
+	}
+	// woke: a phone whose screen is off sends no picture and takes no
+	// touches: a click or a key turns its screen on instead.
+	woke := func() bool {
+		d := dev.Peek()
+		if !d.ScreenOff {
+			return false
+		}
 		if w, ok := a.api.(screenWaker); ok {
-			id := d.Info.ID
-			a.call(id, locales.MirrorCallWake(), func() error { return w.Wake(id) })
+			did := d.Info.ID
+			a.call(did, locales.MirrorCallWake(), func() error { return w.Wake(did) })
 		}
 		return true
 	}
-	if m.picW == 0 || m.boxW == 0 || d.Status == gateway.DeviceOffline {
-		return false
+	ready := func() bool {
+		return m.shape.Peek().w > 0 && m.boxW > 0 && dev.Peek().Status != gateway.DeviceOffline
 	}
-	id := d.Info.ID
-	toDevice := m.toDevice
 	touch := func(act driver.TouchAction, pt screen.Point) {
+		did := id()
 		pt = m.toPicture(pt)
-		a.call(id, locales.MirrorCallTouch(), func() error { return a.api.Touch(id, act, pt) })
-	}
-	key := func(k driver.Key) {
-		name := string(k)
-		if translated() {
-			name = keyName(name)
-		}
-		a.call(id, locales.MirrorCallKey(name), func() error { return a.api.Key(id, k) })
+		a.call(did, locales.MirrorCallTouch(), func() error { return a.api.Touch(did, act, pt) })
 	}
 	liftScroll := func() {
 		if m.scrolling {
@@ -1232,109 +1284,117 @@ func (a *app) mirrorInput(m *mirror, d gateway.DeviceView, ev mg.InputEvent) boo
 			touch(driver.TouchUp, m.scrollPoint())
 		}
 	}
-	switch ev.Kind {
-	case mg.InputPointerDown:
-		switch ev.Button {
-		case 0:
-			a.endPinch(m, id)
-			if ev.Mods&mg.Alt != 0 && a.canPinch(d) {
-				liftScroll()
-				a.mirrorDrag(m, id, driver.TouchDown, toDevice(ev.X, ev.Y))
-				return true
-			}
-			m.down = true
-			touch(driver.TouchDown, toDevice(ev.X, ev.Y))
-		case 1:
-			key(driver.KeyBack) // right click is Back
-		case 2:
-			key(driver.KeyHome) // middle click is Home
+	scr.TextClient(&mirrorClient{c: mg.Current(), a: a, m: m, id: id, where: o.where, scr: &scr})
+	scr.OnHover(func(in bool) {
+		if o.hover != nil {
+			o.hover(in)
 		}
-		return true
-	case mg.InputPointerMove:
-		if p := m.pinch; p != nil && p.drag && ev.Button == 0 {
-			if time.Since(m.lastMove) >= 8*time.Millisecond {
+	})
+	scr.OnPointer(func(ev mg.PointerEvent) {
+		looked()
+		at()
+		if ev.Kind == mg.PointerPress && woke() {
+			return
+		}
+		if !ready() {
+			return
+		}
+		did := id()
+		switch ev.Kind {
+		case mg.PointerPress:
+			switch ev.Button {
+			case 0:
+				a.endPinch(m, did)
+				if ev.Mods&mg.Alt != 0 && a.canPinch(dev.Peek()) {
+					liftScroll()
+					a.mirrorDrag(m, did, driver.TouchDown, m.toDevice(ev.X, ev.Y))
+					return
+				}
+				m.down = true
+				touch(driver.TouchDown, m.toDevice(ev.X, ev.Y))
+			case 1:
+				a.mirrorKey(did, driver.KeyBack) // right click is Back
+			case 2:
+				a.mirrorKey(did, driver.KeyHome) // middle click is Home
+			}
+		case mg.PointerMove:
+			if p := m.pinch; p != nil && p.drag && ev.Button == 0 {
+				if time.Since(m.lastMove) >= 8*time.Millisecond {
+					m.lastMove = time.Now()
+					a.mirrorDrag(m, did, driver.TouchMove, m.toDevice(ev.X, ev.Y))
+				}
+				return
+			}
+			if m.down && ev.Button == 0 && time.Since(m.lastMove) >= 8*time.Millisecond {
 				m.lastMove = time.Now()
-				a.mirrorDrag(m, id, driver.TouchMove, toDevice(ev.X, ev.Y))
+				touch(driver.TouchMove, m.toDevice(ev.X, ev.Y))
 			}
-			return true
-		}
-		if m.down && ev.Button == 0 {
-			if time.Since(m.lastMove) >= 8*time.Millisecond {
-				m.lastMove = time.Now()
-				touch(driver.TouchMove, toDevice(ev.X, ev.Y))
+		case mg.PointerRelease, mg.PointerCancel:
+			if p := m.pinch; p != nil && p.drag && ev.Button == 0 {
+				a.mirrorDrag(m, did, driver.TouchUp, m.toDevice(ev.X, ev.Y))
+				return
 			}
-			return true
+			if ev.Button == 0 && m.down {
+				m.down = false
+				touch(driver.TouchUp, m.toDevice(ev.X, ev.Y))
+			}
 		}
-		return false
-	case mg.InputPointerUp:
-		if p := m.pinch; p != nil && p.drag && ev.Button == 0 {
-			a.mirrorDrag(m, id, driver.TouchUp, toDevice(ev.X, ev.Y))
-			return true
-		}
-		if ev.Button == 0 && m.down {
-			m.down = false
-			touch(driver.TouchUp, toDevice(ev.X, ev.Y))
-		}
-		return true
-	case mg.InputScroll:
-		if m.pinch == nil {
-			a.mirrorScroll(m, id, ev, toDevice, touch)
-		}
-		return true
-	case mg.InputZoom:
-		if !a.canPinch(d) {
+	})
+	scr.OnScroll(func(ev mg.ScrollEvent) bool {
+		looked()
+		at()
+		if !ready() {
 			return false
 		}
-		if m.down || (m.pinch != nil && m.pinch.drag) {
-			return true // a finger is down already
+		if m.pinch == nil {
+			a.mirrorScroll(m, id(), ev, touch)
+		}
+		return true
+	})
+	scr.OnPinch(func(p mg.Pinch) {
+		looked()
+		at()
+		if !ready() || !a.canPinch(dev.Peek()) || m.down || (m.pinch != nil && m.pinch.drag) {
+			return // a finger is down already
 		}
 		liftScroll()
-		a.mirrorZoom(m, id, ev)
-		return true
-	case mg.InputKeyDown:
-		if ev.Mods&mg.Cmd != 0 && ev.Key == mg.KeyV {
-			if text := mygo.Clipboard.ReadText(); text != "" {
-				a.call(id, locales.MirrorCallPaste(), func() error { return a.api.Text(id, text) })
-			}
+		a.mirrorZoom(m, id(), p)
+	})
+	scr.OnKey(func(ev mg.KeyEvent) bool {
+		looked()
+		if woke() {
 			return true
 		}
 		if ev.Mods&(mg.Cmd|mg.Ctrl|mg.Alt) != 0 && ev.Mods&mg.Shift == 0 && ev.Key != mg.KeyBackspace {
 			return false // leave shortcuts to the app
 		}
+		if dev.Peek().Status == gateway.DeviceOffline {
+			return false
+		}
 		if k, ok := driverKey(ev.Key); ok {
-			key(k)
+			a.mirrorKey(id(), k)
 			return true
 		}
 		return false
-	case mg.InputText:
-		text := strings.Map(func(r rune) rune {
-			if r < 0x20 || r == 0x7f {
-				return -1
-			}
-			return r
-		}, ev.Text)
-		m.compose = ""
-		if text != "" {
-			a.call(id, locales.MirrorCallType(), func() error { return a.api.Text(id, text) })
-		}
-		return true
-	case mg.InputCompose:
-		m.compose = ev.Text
-		if a.main != nil {
-			a.main.Invalidate()
-		}
-		a.invalidate() // the phone's own window
-		return true
+	})
+}
+
+// mirrorKey presses a key of the phone.
+func (a *app) mirrorKey(id string, k driver.Key) {
+	name := string(k)
+	if translated() {
+		name = keyName(name)
 	}
-	return false
+	a.call(id, locales.MirrorCallKey(name), func() error { return a.api.Key(id, k) })
 }
 
 // toDevice maps a point on the mirror, in DIPs from its corner, to the
 // device's pixels.
 func (m *mirror) toDevice(x, y float32) screen.Point {
-	px := int(float64(x) / float64(m.boxW) * float64(m.picW))
-	py := int(float64(y) / float64(m.boxH) * float64(m.picH))
-	return screen.Point{X: clampInt(px, 0, m.picW-1), Y: clampInt(py, 0, m.picH-1)}
+	sh := m.shape.Peek()
+	px := int(float64(x) / float64(m.boxW) * float64(sh.w))
+	py := int(float64(y) / float64(m.boxH) * float64(sh.h))
+	return screen.Point{X: clampInt(px, 0, sh.w-1), Y: clampInt(py, 0, sh.h-1)}
 }
 
 // mirrorScroll turns a wheel or touchpad scroll into a finger dragging the
@@ -1342,13 +1402,14 @@ func (m *mirror) toDevice(x, y float32) screen.Point {
 // once the scrolling stops. A touchpad's scroll moves the finger as it
 // comes, and its momentum keeps it moving; a mouse wheel's notches glide
 // it (mirrorWheel).
-func (a *app) mirrorScroll(m *mirror, id string, ev mg.InputEvent, toDevice func(x, y float32) screen.Point, touch func(driver.TouchAction, screen.Point)) {
+func (a *app) mirrorScroll(m *mirror, id string, ev mg.ScrollEvent, touch func(driver.TouchAction, screen.Point)) {
 	if !ev.Precise {
-		a.mirrorWheel(m, ev, toDevice, touch)
+		a.mirrorWheel(m, ev, touch)
 		return
 	}
-	sx := float64(m.picW) / float64(m.boxW)
-	sy := float64(m.picH) / float64(m.boxH)
+	sh := m.shape.Peek()
+	sx := float64(sh.w) / float64(m.boxW)
+	sy := float64(sh.h) / float64(m.boxH)
 	if m.wheel != nil {
 		// A touchpad after a wheel: the finger goes on from where the
 		// wheel's notches put it.
@@ -1356,7 +1417,7 @@ func (a *app) mirrorScroll(m *mirror, id string, ev mg.InputEvent, toDevice func
 		m.wheelMove(off, touch)
 		m.wheel, m.wheelTick = nil, false
 	}
-	m.scrollStart(toDevice(ev.X, ev.Y), touch)
+	m.scrollStart(m.toDevice(ev.X, ev.Y), touch)
 	pos := m.scrollBy(-float64(ev.DX)*sx, -float64(ev.DY)*sy, touch)
 	m.scrollSeq++
 	seq := m.scrollSeq
@@ -1374,14 +1435,15 @@ func (a *app) mirrorScroll(m *mirror, id string, ev mg.InputEvent, toDevice func
 // (mirrorwheel.go): a move every wheelTick while they move it, then up, at
 // once when the wheel was spinning so that the phone flings, or after
 // wheelHold at rest.
-func (a *app) mirrorWheel(m *mirror, ev mg.InputEvent, toDevice func(x, y float32) screen.Point, touch func(driver.TouchAction, screen.Point)) {
+func (a *app) mirrorWheel(m *mirror, ev mg.ScrollEvent, touch func(driver.TouchAction, screen.Point)) {
+	sh := m.shape.Peek()
 	d := float64(m.boxH) * wheelNotch
-	dx := -wheelNotches(ev.DX, runtime.GOOS) * d * float64(m.picW) / float64(m.boxW)
-	dy := -wheelNotches(ev.DY, runtime.GOOS) * d * float64(m.picH) / float64(m.boxH)
+	dx := -wheelNotches(ev.DX, runtime.GOOS) * d * float64(sh.w) / float64(m.boxW)
+	dy := -wheelNotches(ev.DY, runtime.GOOS) * d * float64(sh.h) / float64(m.boxH)
 	if dx == 0 && dy == 0 {
 		return
 	}
-	m.scrollStart(toDevice(ev.X, ev.Y), touch)
+	m.scrollStart(m.toDevice(ev.X, ev.Y), touch)
 	if m.wheel == nil {
 		m.wheel = &wheelGlide{}
 		m.wheelSent = [2]float64{}
@@ -1451,8 +1513,9 @@ func (m *mirror) scrollStart(p screen.Point, touch func(driver.TouchAction, scre
 // scrollBy moves the scrolling finger by dx, dy device pixels and returns
 // where it is.
 func (m *mirror) scrollBy(dx, dy float64, touch func(driver.TouchAction, screen.Point)) screen.Point {
+	sh := m.shape.Peek()
 	nx, ny := m.scrollPos[0]+dx, m.scrollPos[1]+dy
-	if nx < 0 || ny < 0 || nx >= float64(m.picW) || ny >= float64(m.picH) {
+	if nx < 0 || ny < 0 || nx >= float64(sh.w) || ny >= float64(sh.h) {
 		// The finger reached the edge: lift it and start again.
 		touch(driver.TouchUp, m.scrollPoint())
 		touch(driver.TouchDown, m.scrollAt)
@@ -1466,7 +1529,8 @@ func (m *mirror) scrollBy(dx, dy float64, touch func(driver.TouchAction, screen.
 
 // scrollPoint is where the scrolling finger is, on the screen.
 func (m *mirror) scrollPoint() screen.Point {
-	return screen.Point{X: clampInt(int(m.scrollPos[0]), 0, m.picW-1), Y: clampInt(int(m.scrollPos[1]), 0, m.picH-1)}
+	sh := m.shape.Peek()
+	return screen.Point{X: clampInt(int(m.scrollPos[0]), 0, sh.w-1), Y: clampInt(int(m.scrollPos[1]), 0, sh.h-1)}
 }
 
 // driverKey maps the keys that type no text.
@@ -1510,21 +1574,21 @@ func videoLine(a *app) string { return videoLineIn(locales.In(i18n.Locale()), a)
 
 // videoLineIn is videoLine in the language of m; feedback's diagnostics
 // are English.
-func videoLineIn(m locales.Messages, a *app) string {
+func videoLineIn(msgs locales.Messages, a *app) string {
 	if a.videoErr != nil {
 		return a.videoErr.Error()
 	}
 	line := video.Version()
-	for _, mr := range a.mirrors {
+	for _, mr := range a.phone.mirrors {
 		if mr.player == nil {
 			continue
 		}
 		st := mr.player.Stats()
-		dec := m.MirrorDecoderSoftware()
+		dec := msgs.MirrorDecoderSoftware()
 		if st.Hardware != "" {
 			dec = st.Hardware
 		}
-		line = m.MirrorDecoderStats(line, mr.id, dec, fmt.Sprintf("%.0f", st.FPS), st.Latency.Round(100*time.Microsecond).String())
+		line = msgs.MirrorDecoderStats(line, mr.id, dec, fmt.Sprintf("%.0f", st.FPS), st.Latency.Round(100*time.Microsecond).String())
 	}
 	return line
 }

@@ -95,6 +95,7 @@ var (
 	icNumber   = mingcute("hashtag_line")
 	icText     = mingcute("text_line")
 	icBool     = mingcute("checkbox_line")
+	icSparkle  = mingcute("sparkles_line")
 
 	icVideo     = mingcute("video_line")
 	icPrivacy   = icEyeOff

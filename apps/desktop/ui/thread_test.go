@@ -213,7 +213,7 @@ func openRuns(a *app, device string) {
 	th := a.threadOf(device)
 	for _, it := range buildThread(threadInput{Conv: th.conv, Task: th.task, Now: time.Now()}) {
 		if it.Kind == itemRun {
-			a.right.phone(device).open[th.ref.key()+"/"+it.ID] = true
+			a.right.phone(device).open.Add(th.ref.key() + "/" + it.ID)
 		}
 	}
 }

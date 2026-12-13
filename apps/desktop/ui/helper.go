@@ -3,9 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
+	"maps"
+	"reflect"
 	"strconv"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -25,20 +28,12 @@ import (
 // and for its passcode.
 const helperTimeout = 20 * time.Minute
 
-// helperState is the installs from the window, by phone: the one under
-// way, and how the last one ended when it did not work. "" is a phone
-// Add phone found no entry for, which Xcode finds by itself.
-type helperState struct {
-	runs map[string]*helperRun
-	// liteOpen shows the dialog on what to do on the phone named liteName
-	// after Automan installed its lite app there (liteDialog).
-	liteOpen bool
-	liteName string
-}
-
+// helperRun is an install from the window on a phone: the one under way,
+// or how the last one ended when it did not work. "" is a phone Add phone
+// found no entry for, which Xcode finds by itself. The zero helperRun is
+// none.
 type helperRun struct {
 	running bool
-	cancel  context.CancelFunc
 	step    driver.HelperStep
 	name    string // the phone's name in the messages
 	// lite is the app being installed being the lite build, which needs
@@ -50,9 +45,13 @@ type helperRun struct {
 	// teams are the teams this Mac can sign for, when it can for several
 	// and the person picks one.
 	teams []driver.HelperTeam
+	// n tells this install from the one before on the phone, and cancel
+	// stops it.
+	n      int
+	cancel context.CancelFunc
 }
 
-// helperOpt says how helperInstall draws.
+// helperOpt says how helperInstall shows.
 type helperOpt struct {
 	again  bool   // Install again: the helper's signature runs out or ran out
 	small  bool   // small buttons, as in the checkup's items
@@ -60,27 +59,50 @@ type helperOpt struct {
 	note   bool   // the note on what the install does, under the button
 	done   func() // after the helper is installed
 	// fit: on a page that does not scroll, the teams to choose from scroll
-	// in the room it leaves them, with Cancel under them (helperInstall).
+	// in the room it leaves them, with Cancel under them.
 	fit bool
 }
 
-// canInstallHelper reports whether Automan can install the iPhone helper
-// from the window: on a Mac with Xcode.
-func (a *app) canInstallHelper() bool {
-	hi, ok := a.api.(helperInstaller)
+// helperEvery is how often what offers the helper's install asks whether
+// this computer can install it: Xcode may turn up meanwhile.
+const helperEvery = 2 * time.Second
+
+func readCanHelper(api gateway.API) bool {
+	hi, ok := api.(helperInstaller)
 	return ok && hi.CanInstallHelper()
 }
 
-// helperRunning reports whether Automan installs the helper on the phone id.
-func (a *app) helperRunning(id string) bool {
-	r := a.helper.runs[id]
-	return r != nil && r.running
+// canInstallHelper reports whether Automan can install the iPhone helper
+// from the window, on a Mac with Xcode, as last asked; followed where it
+// is read in a binding.
+func (a *app) canInstallHelper() bool { return a.link.canHelper.Get() }
+
+// followCanInstallHelper asks every helperEvery, while the component making
+// it shows, whether Automan can install the helper from the window.
+func (a *app) followCanInstallHelper() {
+	hi, ok := a.api.(helperInstaller)
+	if !ok {
+		return
+	}
+	poll(a, helperEvery, func(context.Context) bool { return hi.CanInstallHelper() }, a.link.canHelper.Set)
 }
+
+// helperRunOf follows the install on the phone id.
+func (a *app) helperRunOf(id string) *mg.Memo[helperRun] {
+	return mg.NewMemoFunc(func() helperRun { return a.link.helpers.Get()[id] }, func(x, y helperRun) bool {
+		x.cancel, y.cancel = nil, nil
+		return reflect.DeepEqual(x, y)
+	})
+}
+
+// helperRunning reports whether Automan installs the helper on the phone
+// id; followed where it is read in a binding.
+func (a *app) helperRunning(id string) bool { return a.link.helpers.Get()[id].running }
 
 // helperBusy reports whether Automan installs the helper on any phone:
 // Xcode installs on one at a time.
 func (a *app) helperBusy() bool {
-	for _, r := range a.helper.runs {
+	for _, r := range a.link.helpers.Get() {
 		if r.running {
 			return true
 		}
@@ -88,57 +110,80 @@ func (a *app) helperBusy() bool {
 	return false
 }
 
+// setHelperRun keeps the install on a phone; the zero helperRun drops it.
+func (a *app) setHelperRun(id string, r helperRun) {
+	runs := maps.Clone(a.link.helpers.Peek())
+	if r.n == 0 {
+		delete(runs, id)
+	} else {
+		runs[id] = r
+	}
+	a.link.helpers.Set(runs)
+}
+
+// dropHelperRun forgets how the last install on a phone ended, or the
+// teams it offered.
+func (a *app) dropHelperRun(id string) { a.setHelperRun(id, helperRun{}) }
+
 // startHelperInstall installs the helper on the phone id, named name in
 // the messages, signed with team ("" lets Automan choose), in the
 // background; done runs once it is installed.
 func (a *app) startHelperInstall(id, name, team string, done func()) {
 	hi, ok := a.api.(helperInstaller)
-	if !ok || a.helperRunning(id) {
+	if !ok || a.link.helpers.Peek()[id].running {
 		return
 	}
-	if a.helper.runs == nil {
-		a.helper.runs = map[string]*helperRun{}
-	}
 	ctx, cancel := context.WithTimeout(a.ctx, helperTimeout)
-	r := &helperRun{running: true, cancel: cancel, step: driver.HelperPreparing, name: name}
-	a.helper.runs[id] = r
+	n := a.link.helpers.Peek()[id].n + 1
+	a.setHelperRun(id, helperRun{running: true, step: driver.HelperPreparing, name: name, n: n, cancel: cancel})
+	// mine changes the install as it stands, unless another took its place.
+	mine := func(fn func(r *helperRun)) {
+		r, ok := a.link.helpers.Peek()[id]
+		if ok && r.n == n {
+			fn(&r)
+			a.setHelperRun(id, r)
+		}
+	}
 	go func() {
 		defer cancel()
-		err := hi.InstallHelper(ctx, id, team, func(s driver.HelperStep) {
+		err := hi.InstallHelper(ctx, id, team, func(st driver.HelperStep) {
 			a.post(func() {
-				if s == driver.HelperLite {
-					r.lite = true // news, not a step: the step before it goes on
-					return
-				}
-				r.step = s
+				mine(func(r *helperRun) {
+					if st == driver.HelperLite {
+						r.lite = true // news, not a step: the step before it goes on
+						return
+					}
+					r.step = st
+				})
 			})
 		})
 		stopped := errors.Is(err, context.Canceled)
 		a.post(func() {
-			r.running, r.cancel = false, nil
-			if a.helper.runs[id] != r {
-				return
-			}
-			switch {
-			case err == nil:
-				delete(a.helper.runs, id)
-				a.toasts = append(a.toasts, locales.HelperInstalledToast(name))
-				if r.lite {
-					a.helper.liteOpen, a.helper.liteName = true, name
+			mine(func(r *helperRun) {
+				r.running, r.cancel = false, nil
+				switch {
+				case err == nil:
+					lite := r.lite
+					*r = helperRun{}
+					a.toast(locales.HelperInstalledToast(name))
+					if lite {
+						a.link.liteName = name
+						a.link.liteOpen.Set(true)
+					}
+					if done != nil {
+						done()
+					}
+				case stopped:
+					*r = helperRun{}
+				default:
+					var teams *driver.HelperTeamsError
+					if errors.As(err, &teams) && len(teams.Teams) > 0 {
+						r.teams = teams.Teams
+						return
+					}
+					r.err, r.detail, r.log = helperErrorWords(err, name)
 				}
-				if done != nil {
-					done()
-				}
-			case stopped:
-				delete(a.helper.runs, id)
-			default:
-				var teams *driver.HelperTeamsError
-				if errors.As(err, &teams) && len(teams.Teams) > 0 {
-					r.teams = teams.Teams
-					return
-				}
-				r.err, r.detail, r.log = helperErrorWords(err, name)
-			}
+			})
 		})
 	}()
 }
@@ -210,128 +255,121 @@ func helperTeamLabel(t driver.HelperTeam) string {
 // helperTeamsBar is the width of the scroll bar beside teams that scroll
 // (helperOpt.fit), and of the padding at either end of their list, which
 // keeps the bar off the ends of their buttons and the buttons centered.
-// It is less than the stage's padding (stagePad), which the list reaches
-// into.
 const helperTeamsBar = sp2
 
-// helperInstall draws the button that installs the helper on the phone
-// id (name in the messages), or the install under way with its step, the
-// teams to choose from, and why the last install failed. It draws nothing
-// and returns false where Automan cannot install it from the window, so the
-// caller says how to install it by hand.
-func (a *app) helperInstall(c *mg.Context, id, name string, o helperOpt) bool {
-	r := a.helper.runs[id]
-	running := r != nil && r.running
-	if !running && !a.canInstallHelper() {
-		return false
+// helperInstall is the button that installs the helper on the phone id
+// (name in the messages), or the install under way with its step, the
+// teams to choose from, and why the last install failed. Where Automan
+// cannot install it from the window, byHand says how to install it by
+// hand (nil for nothing); it follows Xcode turning up or going.
+func (a *app) helperInstall(id, name string, o helperOpt, byHand func()) {
+	a.followCanInstallHelper()
+	run := a.helperRunOf(id)
+	shown := func() bool { return a.canInstallHelper() || run.Get().running }
+	if byHand == nil {
+		byHand = func() {}
 	}
-	p := pal(c)
-	align := mg.Start
+	mg.Show(shown, func() { a.helperInstallFor(id, name, o, run) }, byHand)
+}
+
+// helperInstallFor is helperInstall where Automan can install the helper.
+func (a *app) helperInstallFor(id, name string, o helperOpt, run *mg.Memo[helperRun]) {
+	align := s.Start
 	if o.center {
-		align = mg.Center
+		align = s.Center
 	}
-	textAlign := func(t mg.Element) mg.Element {
-		if o.center {
-			t.TextAlign(mg.Center)
-		}
-		return t
+	words := s.Of(s.LineHeight(1.4))
+	if o.center {
+		words = s.Of(words, s.TextAlign(s.Center))
 	}
-	col := mg.Column(c.Key("helper-install-" + id)).Gap(8).AlignItems(align).FillWidth()
-	if o.fit && !running && r != nil && len(r.teams) > 0 {
+	col := mg.Column().Style(s.Gap(8), s.Align(align), s.Width(s.Fill))
+	if o.fit {
 		// Lower than the teams take where the page has less room: their
-		// list gives it up (below).
-		col.MinHeight(0)
+		// list gives it up.
+		col.Style(s.MinHeight(0))
 	}
 	col.Children(func() {
-		switch {
-		case running:
-			text, waits := helperStepWords(r.step, name)
-			mg.Progress(c, -1).FillWidth().Label(text)
-			t := mg.Text(c, text).LineHeight(1.4).Role(mg.RoleStatus)
-			if waits {
-				t.FontSize(fsBody).FontWeight(fwSemibold)
-			} else {
-				t.FontSize(fsSmall).TextColor(p.ink2)
-			}
-			textAlign(t)
-			if r.cancel != nil && quietButton(c, locales.HelperCancel()).Clicked() {
-				r.cancel()
-			}
-		case r != nil && len(r.teams) > 0:
-			textAlign(mg.Text(c, locales.HelperChooseTeam()).FontSize(fsSmall).LineHeight(1.4))
-			cancel := func() {
-				if quietButton(c, locales.HelperCancel()).Clicked() {
-					delete(a.helper.runs, id)
+		mg.Dynamic(func() {
+			r := run.Get()
+			switch {
+			case r.running:
+				text, waits := helperStepWords(r.step, name)
+				mg.ProgressBar(-1).Style(s.Width(s.Fill)).Label(text)
+				t := mg.Text(text).Style(words).Role(mg.RoleStatus)
+				if waits {
+					t.Style(s.FontSize(fsBody), s.FontWeight(fwSemibold))
+				} else {
+					t.Style(s.FontSize(fsSmall), s.TextColor(pal.ink2))
 				}
-			}
-			teams := func(then func()) {
-				mg.Row(c).Gap(8).Wrap().AlignItems(mg.Center).Justify(align).FillWidth().Children(func() {
-					for _, t := range r.teams {
-						// No wider than the page: a name wider is cut.
-						b := button(c, helperTeamLabel(t), btnOpt{small: o.small, shrink: true})
-						if o.fit {
-							// The list they scroll in clips what is around them.
-							ringInside(c, b)
+				if r.cancel != nil {
+					quietButton(locales.HelperCancel()).OnClick(r.cancel)
+				}
+			case len(r.teams) > 0:
+				mg.Text(locales.HelperChooseTeam()).Style(words, s.FontSize(fsSmall))
+				teams := func() mg.Element {
+					return mg.Row().Style(s.Gap(8), s.Wrap(true), s.Align(s.Center), s.Justify(align), s.Width(s.Fill)).Children(func() {
+						for _, t := range r.teams {
+							// No wider than the page: a name wider is cut.
+							b := button(helperTeamLabel(t), btnOpt{small: o.small, shrink: true}).
+								OnClick(func() { a.startHelperInstall(id, name, t.ID, o.done) })
+							if o.fit {
+								// The list they scroll in clips what is around them.
+								ringInside(b)
+							}
 						}
-						if b.Clicked() {
-							a.startHelperInstall(id, name, t.ID, o.done)
-						}
+					})
+				}
+				if o.fit {
+					// More teams than the page has room for scroll, and
+					// Cancel stays in view under them. The list reaches past
+					// the page's sides, for its bar.
+					mg.ScrollView().Style(s.AlignSelf(s.Stretch), s.MinHeight(0), s.Margin(0, -helperTeamsBar)).KeepScrollbars(true).
+						ScrollbarStyle(mg.ScrollbarStyle{TrackWidth: helperTeamsBar}).Children(func() {
+						teams().Style(s.Padding(0, helperTeamsBar))
+					})
+				} else {
+					teams()
+				}
+				quietButton(locales.HelperCancel()).OnClick(func() { a.dropHelperRun(id) })
+			default:
+				if r.err != "" {
+					mg.Text(r.err).Style(words, s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+					if r.detail != "" {
+						mg.Text(clipDetail(r.detail)).Style(words, s.FontSize(fsCaption), s.TextColor(pal.ink3))
 					}
-					then()
+				}
+				mg.Row().Style(s.Gap(14), s.Wrap(true), s.Align(s.Center), s.Justify(align)).Children(func() {
+					label := locales.HelperInstall()
+					if o.again {
+						label = locales.HelperInstallAgain()
+					}
+					kind := btnPrimary
+					if o.small {
+						kind = btnDefault
+					}
+					button(label, btnOpt{kind: kind, small: o.small}).Disabled(a.helperBusy).
+						OnClick(func() { a.startHelperInstall(id, name, "", o.done) })
+					if r.log != "" {
+						log := r.log
+						linkButton(locales.HelperShowLog()).Tooltip(tildePath(log)).OnClick(func() { a.reveal(log) })
+					}
 				})
-			}
-			if !o.fit {
-				teams(cancel)
-				break
-			}
-			// More teams than the page has room for scroll, and Cancel stays
-			// in view under them. The list reaches past the page's sides
-			// into the stage's padding, for its bar, which keeps showing
-			// that they scroll: over the ends of the buttons it would take
-			// the presses there.
-			mg.Scroll(c).AlignSelf(mg.Stretch).Margin(0, -helperTeamsBar).Padding(0, helperTeamsBar).KeepScrollbars(true).
-				ScrollbarStyle(mg.ScrollbarStyle{TrackWidth: helperTeamsBar}).Children(func() { teams(func() {}) })
-			cancel()
-		default:
-			if r != nil && r.err != "" {
-				textAlign(mg.Text(c, r.err).FontSize(fsSmall).LineHeight(1.4).TextColor(p.red).Role(mg.RoleStatus))
-				if r.detail != "" {
-					textAlign(mg.Text(c, clipDetail(r.detail)).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3))
+				if o.note {
+					mg.Text(locales.HelperInstallNote()).Style(words, s.FontSize(fsCaption), s.TextColor(pal.ink3))
 				}
 			}
-			mg.Row(c).Gap(14).Wrap().AlignItems(mg.Center).Justify(align).Children(func() {
-				label := locales.HelperInstall()
-				if o.again {
-					label = locales.HelperInstallAgain()
-				}
-				kind := btnPrimary
-				if o.small {
-					kind = btnDefault
-				}
-				if button(c, label, btnOpt{kind: kind, small: o.small}).Disabled(a.helperBusy()).Clicked() && !a.helperBusy() {
-					a.startHelperInstall(id, name, "", o.done)
-				}
-				if r != nil && r.log != "" && linkButton(c, locales.HelperShowLog()).Tooltip(tildePath(r.log)).Clicked() {
-					a.reveal(r.log)
-				}
-			})
-			if o.note {
-				textAlign(mg.Text(c, locales.HelperInstallNote()).FontSize(fsCaption).LineHeight(1.4).TextColor(p.ink3))
-			}
-		}
+		})
 	})
-	return true
 }
 
 // helperInstallingPage is the Phone screen's middle while Automan installs
 // the helper on the phone: the phone is let go of meanwhile, and looked
 // for again after.
-func (a *app) helperInstallingPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	mg.Column(c).AlignItems(mg.Center).Gap(sp2).Width(420).MaxWidth(420).Children(func() {
-		mg.Icon(c, icIphone).FontSize(iconHero).TextColor(p.ink2)
-		stateTitle(c, locales.CheckHelperTitle())
-		a.helperInstall(c, d.Info.ID, d.Info.Name, helperOpt{center: true})
+func (a *app) helperInstallingPage(d gateway.DeviceView) {
+	mg.Column().Style(s.Align(s.Center), s.Gap(sp2), s.Width(420), s.MaxWidth(420)).Children(func() {
+		mg.Icon(icIphone).Style(s.FontSize(iconHero), s.TextColor(pal.ink2))
+		stateTitle(locales.CheckHelperTitle())
+		a.helperInstall(d.Info.ID, d.Info.Name, helperOpt{center: true}, nil)
 	})
 }
 
@@ -349,36 +387,30 @@ const (
 // app there (driver.HelperLite): install LocalDevVPN from the App Store,
 // give it Automan's addresses and connect it. Automan on this computer needs
 // none of it; Automan on the iPhone needs it to run tasks by itself.
-func (a *app) liteDialog(c *mg.Context) {
-	st := &a.helper
-	if !st.liteOpen {
-		return
-	}
-	p := pal(c)
-	title := locales.HelperLiteTitle(st.liteName)
-	sheet(c.Key("helper-lite"), &st.liteOpen, func() {
-		mg.Column(c).Width(500).Gap(14).Label(title).Children(func() {
-			mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Text(c, locales.HelperLiteIntro(st.liteName)).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
-			mg.Column(c).Gap(8).Children(func() {
+func (a *app) liteDialog() {
+	open := a.link.liteOpen
+	sheet(open, func() {
+		c := mg.Current()
+		name := a.link.liteName
+		title := locales.HelperLiteTitle(name)
+		mg.Column().Style(s.Width(500), s.Gap(14)).Label(title).Children(func() {
+			mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+			mg.Text(locales.HelperLiteIntro(name)).Style(secondary, s.LineHeight(1.4))
+			mg.Column().Style(s.Gap(8)).Children(func() {
 				for i, step := range []string{
 					locales.HelperLiteStepInstall(),
 					locales.HelperLiteStepAddresses(localDevVPNTunnelIP, localDevVPNDeviceIP),
 					locales.HelperLiteStepConnect(),
 				} {
-					mg.Row(c).Gap(8).AlignItems(mg.Start).Children(func() {
-						mg.Text(c, strconv.Itoa(i+1)+".").FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink3)
-						mg.Text(c, step).FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0).Selectable()
+					mg.Row().Style(s.Gap(8), s.Align(s.Start)).Children(func() {
+						mg.Text(strconv.Itoa(i+1)+".").Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
+						mg.Text(step).Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.Grow(1), s.MinWidth(0)).Selectable()
 					})
 				}
 			})
-			mg.Row(c).Gap(14).Justify(mg.End).AlignItems(mg.Center).Children(func() {
-				if linkButton(c, locales.HelperLiteStore()).Tooltip(localDevVPNStore).Clicked() {
-					openURL(c, localDevVPNStore, func(error) {})
-				}
-				if button(c, locales.HelperLiteDone(), btnOpt{kind: btnPrimary}).Clicked() {
-					st.liteOpen = false
-				}
+			mg.Row().Style(s.Gap(14), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+				linkButton(locales.HelperLiteStore()).Tooltip(localDevVPNStore).OnClick(func() { openURL(c, localDevVPNStore, func(error) {}) })
+				button(locales.HelperLiteDone(), btnOpt{kind: btnPrimary}).OnClick(func() { open.Set(false) })
 			})
 		})
 	})

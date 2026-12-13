@@ -3,6 +3,7 @@ package ui
 import (
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -64,24 +65,32 @@ func (a *app) touch2(m *mirror, id string, act driver.TouchAction, p, q screen.P
 // endPinch lifts the fingers of a pinch under way.
 func (a *app) endPinch(m *mirror, id string) {
 	if p := m.pinch; p != nil {
-		m.pinch = nil
+		m.setPinch(nil)
 		a.touch2(m, id, driver.TouchUp, p.a, p.b)
 	}
+}
+
+// setPinch sets the pinch under way, whose fingers the screens draw.
+func (m *mirror) setPinch(p *mirrorPinch) {
+	m.pinch = p
+	m.fingers.Set(m.fingers.Peek() + 1)
 }
 
 // mirrorDrag moves the fingers of an Option-drag: one at the pointer, the
 // other opposite it across the screen's centre.
 func (a *app) mirrorDrag(m *mirror, id string, act driver.TouchAction, pt screen.Point) {
-	q := screen.Point{X: m.picW - 1 - pt.X, Y: m.picH - 1 - pt.Y}
+	sh := m.shape.Peek()
+	q := screen.Point{X: sh.w - 1 - pt.X, Y: sh.h - 1 - pt.Y}
 	switch act {
 	case driver.TouchDown:
 		m.pinch = &mirrorPinch{drag: true}
 	case driver.TouchUp:
-		m.pinch = nil
+		m.setPinch(nil)
 		a.touch2(m, id, act, pt, q)
 		return
 	}
 	m.pinch.a, m.pinch.b = pt, q
+	m.setPinch(m.pinch)
 	a.touch2(m, id, act, pt, q)
 }
 
@@ -89,7 +98,7 @@ func (a *app) mirrorDrag(m *mirror, id string, act driver.TouchAction, pt screen
 // down when the pinch starts, apart or together by its scale, and up once
 // it stops. Where they come as far apart or as close as they go, they lift
 // and start again, so a long pinch keeps zooming.
-func (a *app) mirrorZoom(m *mirror, id string, ev mg.InputEvent) {
+func (a *app) mirrorZoom(m *mirror, id string, ev mg.Pinch) {
 	p := m.pinch
 	if p == nil {
 		p = m.zoomAt(m.toDevice(ev.X, ev.Y))
@@ -98,7 +107,6 @@ func (a *app) mirrorZoom(m *mirror, id string, ev mg.InputEvent) {
 			p.span = p.hi
 		}
 		p.place()
-		m.pinch = p
 		a.touch2(m, id, driver.TouchDown, p.a, p.b)
 	}
 	span := p.span * float64(ev.Scale)
@@ -121,6 +129,7 @@ func (a *app) mirrorZoom(m *mirror, id string, ev mg.InputEvent) {
 		p.place()
 		a.touch2(m, id, driver.TouchMove, p.a, p.b)
 	}
+	m.setPinch(p)
 	p.seq++
 	seq := p.seq
 	time.AfterFunc(pinchLift, func() {
@@ -136,7 +145,8 @@ func (a *app) mirrorZoom(m *mirror, id string, ev mg.InputEvent) {
 // with more room, as far apart as the margins allow at most and a quarter
 // of that at least. A point too near an edge moves in a little.
 func (m *mirror) zoomAt(pt screen.Point) *mirrorPinch {
-	w, h := float64(m.picW), float64(m.picH)
+	sh := m.shape.Peek()
+	w, h := float64(sh.w), float64(sh.h)
 	lo := [2]float64{w * pinchMarginX, h * pinchMarginY}
 	hi := [2]float64{w * (1 - pinchMarginX), h * (1 - pinchMarginY)}
 	c := [2]float64{min(max(float64(pt.X), lo[0]), hi[0]), min(max(float64(pt.Y), lo[1]), hi[1])}
@@ -170,15 +180,16 @@ func (p *mirrorPinch) place() {
 // Simulator does.
 func drawFingers(pt *mg.Painter, r mg.Rect, m *mirror) {
 	p := m.pinch
-	if p == nil || m.picW == 0 || m.picH == 0 {
+	sh := m.shape.Peek()
+	if p == nil || sh.w == 0 || sh.h == 0 {
 		return
 	}
-	sx, sy := r.W/float32(m.picW), r.H/float32(m.picH)
+	sx, sy := r.W/float32(sh.w), r.H/float32(sh.h)
 	for _, f := range []screen.Point{p.a, p.b} {
 		x, y := r.X+float32(f.X)*sx, r.Y+float32(f.Y)*sy
 		var dot mg.Path
 		dot.Circle(x, y, 13)
-		pt.FillPath(&dot, mg.RGBA(255, 255, 255, 0.35))
-		pt.StrokePath(&dot, 1.5, mg.RGBA(255, 255, 255, 0.85))
+		pt.FillPath(&dot, s.RGBA(255, 255, 255, 0.35))
+		pt.StrokePath(&dot, 1.5, s.RGBA(255, 255, 255, 0.85))
 	}
 }

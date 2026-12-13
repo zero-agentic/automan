@@ -5,8 +5,6 @@ import (
 	"testing"
 	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -24,44 +22,32 @@ func TestCompanionManual(t *testing.T) {
 		{ID: driver.CheckCompanion},
 	}})
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionManual })
-	tt.Frame()
-	for _, want := range []string{locales.CompanionManualTitle(), locales.CompanionManualBody(),
-		locales.CheckCompanionManualOther(), locales.CompanionNotNow()} {
-		if !hasText(tt, want) {
-			t.Errorf("the card lacks %q: %q", want, tt.Texts())
-		}
-	}
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { settle(tt); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionManual })
+	settle(tt)
+	textsLack(t, tt, "the card", locales.CompanionManualTitle(), locales.CompanionManualBody(),
+		locales.CheckCompanionManualOther(), locales.CompanionNotNow())
 	if slices.Contains(tt.Texts(), locales.CompanionTurnOn()) || tt.Click(locales.CompanionTurnOnLabel("Pixel 9")) == nil {
 		t.Errorf("the card offers Turn on: %q", tt.Texts())
 	}
 
 	// The checkup says the same, with the way to the switch on vivo's
 	// phones, and the card then has it too.
-	if err := tt.Click("More phone controls"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Checkup"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have })
-	for _, want := range []string{locales.CheckCompanionManual(), locales.CheckCompanionManualVivo()} {
-		if !hasText(tt, want) {
-			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
-		}
-	}
+	press(t, tt, "More phone controls")
+	settle(tt)
+	press(t, tt, "Checkup")
+	checkedUp(t, ta, tt, "pixel-9")
+	textsLack(t, tt, "the checkup", locales.CheckCompanionManual(), locales.CheckCompanionManualVivo())
 	if slices.Contains(tt.Texts(), locales.CompanionTurnOn()) {
 		t.Errorf("the checkup offers Turn on: %q", tt.Texts())
 	}
-	if got := companionManualWhere(ta.chk.family["pixel-9"]); got != locales.CheckCompanionManualVivo() {
+	if got := companionManualWhere(ta.link.checkups.Peek().family["pixel-9"]); got != locales.CheckCompanionManualVivo() {
 		t.Errorf("the card's way to the switch after the checkup = %q", got)
 	}
 
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt.Frame()
-	if !hasText(tt, locales.CompanionLineManual()) {
+	ta.openSettings(secPhones)
+	settle(tt)
+	if !tt.HasText(locales.CompanionLineManual()) {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }
@@ -74,27 +60,28 @@ func TestCompanionInstallOnAPhoneThatIgnoresTheChange(t *testing.T) {
 	ta.api.SetInstallError("pixel-9", &driver.CompanionStartError{Reason: driver.CompanionStartSettingIgnored,
 		Detail: "the phone took the change to enabled_accessibility_services without an error but did not keep Automan's entry in it"})
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the card", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionMissing })
-	tt.Frame()
-	if err := tt.Click("Install Automan on Pixel 9"); err != nil {
-		t.Fatal(err)
-	}
-	ta.waitFor(t, "the install to fail", func() bool { tt.Frame(); return ta.comp.err["pixel-9"] != "" })
-	if got := ta.comp.err["pixel-9"]; got != locales.CompanionErrSettingIgnored() {
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the card", func() bool { settle(tt); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionMissing })
+	settle(tt)
+	press(t, tt, "Install Automan on Pixel 9")
+	ta.waitFor(t, "the install to fail", func() bool { settle(tt); return ta.phone.comp.err.Peek()["pixel-9"] != "" })
+	if got := ta.phone.comp.err.Peek()["pixel-9"]; got != locales.CompanionErrSettingIgnored() {
 		t.Errorf("the install error = %q", got)
 	}
-	tt.Frame()
-	if !hasText(tt, locales.CompanionErrSettingIgnored()) {
+	settle(tt)
+	if !tt.HasText(locales.CompanionErrSettingIgnored()) {
 		t.Errorf("the card does not say why: %q", tt.Texts())
 	}
 
 	// The driver remembers the phone (the fake only once told).
 	ta.api.SetCompanion("pixel-9", driver.CompanionManual)
-	ta.comp.checked["pixel-9"] = time.Time{}
-	ta.waitFor(t, "the manual state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionManual })
-	tt.Frame()
-	if !hasText(tt, locales.CompanionManualBody()) || hasText(tt, locales.CompanionErrSettingIgnored()) {
+	ta.phone.comp.checked["pixel-9"] = time.Time{}
+	ta.waitFor(t, "the manual state", func() bool {
+		tt.Advance(companionEvery)
+		return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionManual
+	})
+	settle(tt)
+	if !tt.HasText(locales.CompanionManualBody()) || tt.HasText(locales.CompanionErrSettingIgnored()) {
 		t.Errorf("the card: %q", tt.Texts())
 	}
 }
@@ -111,30 +98,26 @@ func TestCompanionManualOn(t *testing.T) {
 		{ID: driver.CheckCompanion},
 	}})
 	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { tt.Frame(); return ta.comp.state["pixel-9"] == driver.CompanionManualOn })
-	tt.Frame()
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the companion state", func() bool { settle(tt); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionManualOn })
+	settle(tt)
 	for _, unwanted := range []string{locales.CompanionManualTitle(), locales.CompanionTurnOn(), locales.CompanionNotNow()} {
-		if hasText(tt, unwanted) {
+		if tt.HasText(unwanted) {
 			t.Errorf("the card shows %q: %q", unwanted, tt.Texts())
 		}
 	}
 
-	if err := tt.Click("More phone controls"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if err := tt.Click("Checkup"); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf("pixel-9"); return r != nil && r.have })
-	if !hasText(tt, locales.CheckCompanionManualOn()) || hasText(tt, locales.CheckCompanionPass()) {
+	press(t, tt, "More phone controls")
+	settle(tt)
+	press(t, tt, "Checkup")
+	checkedUp(t, ta, tt, "pixel-9")
+	if !tt.HasText(locales.CheckCompanionManualOn()) || tt.HasText(locales.CheckCompanionPass()) {
 		t.Errorf("the checkup: %q", tt.Texts())
 	}
 
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt.Frame()
-	if !hasText(tt, locales.CompanionLineManualOn()) {
+	ta.openSettings(secPhones)
+	settle(tt)
+	if !tt.HasText(locales.CompanionLineManualOn()) {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
 	}
 }

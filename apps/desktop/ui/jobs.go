@@ -3,16 +3,17 @@ package ui
 import (
 	"cmp"
 	"encoding/csv"
-	"fmt"
+	"maps"
 	"os"
-	"path"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -23,159 +24,116 @@ import (
 )
 
 // A task's page: a task sent to phones (operator.Job) while it runs and once
-// it ended. Running, it has a strip of what it needs of the person, its
+// it ended. Running, it has a line of what it needs of the person, its
 // phones' screens or its rows as a table, and a drawer for a row; the header
 // changes the instruction, how many phones work at once, the mode, and
-// pauses or stops it. The runner holds the jobs; the client reads them again
-// every second (jobsRefresh) and does what the person asks off the main
-// thread.
+// pauses or stops it. The runner holds the jobs; the client reads them as it
+// tells a change, and again every second while one lives (jobsRefresh).
 
-// jobsRefresh is how often the client reads the jobs again.
-const jobsRefresh = time.Second
+// jobsRefresh is how often the jobs are read again while one lives, and
+// jobsIdle while none does.
+const (
+	jobsRefresh = time.Second
+	jobsIdle    = 5 * time.Second
+)
 
-// jobsState is Tasks: the jobs as last read, and the page of one.
-type jobsState struct {
-	list   []operator.Job
-	grants []operator.Grant // the authorizations that answer now
-	read   time.Time
-	query  string
-	open   string // the job whose page shows; "" is the list
-	// byTask names the job of a gateway task, for Activity and the phone's
-	// card: its title by the task's id.
-	byTask map[string]string
-
-	// view is what the pages read of the tasks and the phones, once per frame.
-	view jobsView
-
-	filter  jobFilter
-	reason  string // the reason of the failed rows shown; "" for all
-	grid    mg.ListState
-	pick    int  // the row of the table chosen, by its place in the table
-	table   bool // the rows as a table rather than the phones' screens
-	stopAsk bool
-	del     deleteAsk
-	busy    bool // an authorization waits for the person
-
-	// row is the row whose drawer shows, from 1; 0 for none. accept holds
-	// the values the person gives a row in review, by field.
-	row       int
-	accept    map[string]string
-	acceptFor int
-	acceptErr string
-
-	edit    instrEdit
-	add     rowsAdd
-	wb      writeBack
-	tplName nameForm // Save as template of a task that ended
-
-	// Tasks' tab, and its templates' sheets.
-	tab      tasksTab
-	tplEd    tplEdit
-	tplDel   deleteAsk
-	tplDelID string
-
-	// plans are what the proposed batches ask the person to authorize, by
-	// job.
-	plans map[string]jobPlan
+// jobsShared is what the batch tasks keep for every screen: the runner's
+// jobs as last read, newest first; the task whose page Tasks shows ("" for
+// its list) and the row whose drawer shows there (from 1, 0 for none); and
+// whether an authorization waits for the person.
+type jobsShared struct {
+	list   *mg.Store[[]operator.Job]
+	readAt time.Time
+	open   *mg.Signal[string]
+	row    *mg.Signal[int]
+	busy   *mg.Signal[bool]
+	// byTask is the title of the task each gateway task ran for, and at
+	// what Automan's conversation on each phone with a row at work is.
+	byTask *mg.Memo[map[string]string]
+	at     *mg.Memo[map[string]rowAt]
 }
 
-// instrEdit is the sheet that gives a task a new version of its instruction
-// (D10): the words, and whether the rows that ended run again.
-type instrEdit struct {
-	open  bool
-	job   string
-	text  string
-	rerun int // 0: the rows not started; 1: the ended ones too
-	err   string
-	gen   int
-	busy  bool
+// rowAt is the row a phone's conversation runs, and whether it waits for
+// the person.
+type rowAt struct {
+	job     string
+	row     int
+	waiting bool
 }
 
-// rowsAdd is the sheet that adds rows to a task split by data: pasted lines,
-// their cells in the order of the task's columns.
-type rowsAdd struct {
-	open bool
-	job  string
-	text string
-	err  string
-	gen  int
-	busy bool
-}
+func jobKey(j operator.Job) string { return j.ID }
 
-// jobsView is what the pages of jobs read of the gateway's tasks and of the
-// phones' tasks, for the frame it was made in (seq): the pages ask for it
-// once, not for each job and row.
-type jobsView struct {
-	seq    int
-	tasks  map[string]*gateway.TaskView
-	status map[string]operator.Status // by phone, of those with a row at work
-}
-
-// jobsView is the view of this frame.
-func (a *app) jobsView() *jobsView {
-	st := &a.jobs
-	if v := &st.view; v.seq == a.buildSeq && v.tasks != nil {
-		return v
-	}
-	v := jobsView{seq: a.buildSeq, tasks: map[string]*gateway.TaskView{}, status: map[string]operator.Status{}}
-	for i := range a.tasks {
-		v.tasks[a.tasks[i].ID] = &a.tasks[i]
-	}
-	if a.opt.Pilot != nil {
-		for _, j := range st.list {
-			for _, s := range j.Subs {
-				if _, seen := v.status[s.Device]; s.State == operator.SubRunning && !seen {
-					if status, ok := a.opt.Pilot.Active(s.Device); ok {
-						v.status[s.Device] = status
+func (s *jobsShared) init(a *app) {
+	*s = jobsShared{list: mg.NewStore[[]operator.Job](nil), open: mg.NewSignal(""), row: mg.NewSignal(0), busy: mg.NewSignal(false)}
+	s.byTask = mg.NewMemoFunc(func() map[string]string {
+		out := map[string]string{}
+		for _, j := range s.list.Get() {
+			for _, sub := range j.Subs {
+				if sub.TaskID != "" {
+					out[sub.TaskID] = j.Spec.Heading()
+				}
+			}
+		}
+		return out
+	}, maps.Equal)
+	s.at = mg.NewMemoFunc(func() map[string]rowAt {
+		a.pilot.Get()
+		out := map[string]rowAt{}
+		if a.opt.Pilot == nil {
+			return out
+		}
+		seen := map[string]bool{}
+		for _, j := range s.list.Get() {
+			for _, sub := range j.Subs {
+				if sub.State == operator.SubRunning && !seen[sub.Device] {
+					seen[sub.Device] = true
+					if st, ok := a.opt.Pilot.Active(sub.Device); ok {
+						out[sub.Device] = rowAt{st.Job, st.Row, st.Waiting != ""}
 					}
 				}
 			}
 		}
-	}
-	st.view = v
-	return &st.view
+		return out
+	}, maps.Equal)
 }
 
-// readJobs reads the jobs again when they are older than jobsRefresh.
+// readJobs reads the jobs again.
 func (a *app) readJobs() {
-	st := &a.jobs
-	if a.opt.Pilot == nil || !st.read.IsZero() && time.Since(st.read) < jobsRefresh {
+	if a.opt.Pilot == nil {
 		return
 	}
-	st.list, st.grants, st.read = a.opt.Pilot.Jobs(), a.opt.Pilot.Grants(), time.Now()
-	st.byTask = map[string]string{}
-	for id := range st.plans {
-		if j, ok := st.job(id); !ok || j.State != operator.JobProposed {
-			delete(st.plans, id)
-		}
-	}
-	for _, j := range st.list {
-		for _, s := range j.Subs {
-			if s.TaskID != "" {
-				st.byTask[s.TaskID] = j.Spec.Heading()
+	jobs := a.opt.Pilot.Jobs()
+	a.jobs.readAt = time.Now()
+	a.jobs.list.Update(func(v *[]operator.Job) { mg.Reconcile(v, jobs, jobKey) })
+}
+
+// followJobs reads the jobs while the component making it shows: as the
+// runner tells a change, at most every jobsRefresh, and again every
+// jobsRefresh while one lives, else every jobsIdle.
+func (a *app) followJobs() {
+	c := mg.Current()
+	tick := mg.NewSignal(0)
+	type told struct{ pilot, tick int }
+	mg.Watch(func() told { return told{a.pilot.Get(), tick.Get()} }, func(v, prev told) {
+		wait := jobsRefresh - time.Since(a.jobs.readAt)
+		if v.tick != prev.tick || wait <= 0 {
+			a.readJobs()
+			wait = jobsIdle
+			if slices.ContainsFunc(a.jobs.list.Peek(), func(j operator.Job) bool { return j.State.Live() }) {
+				wait = jobsRefresh
 			}
 		}
-	}
+		mg.OnCleanup(c.After(wait, func() { tick.Set(tick.Peek() + 1) }))
+	})
 }
 
-// job returns the job as last read.
-func (st *jobsState) job(id string) (operator.Job, bool) {
-	for _, j := range st.list {
-		if j.ID == id {
-			return j, true
-		}
+// job is a job as last read.
+func (s *jobsShared) job(id string) (operator.Job, bool) {
+	i := slices.IndexFunc(s.list.Peek(), func(j operator.Job) bool { return j.ID == id })
+	if i < 0 {
+		return operator.Job{}, false
 	}
-	return operator.Job{}, false
-}
-
-// jobTitleOf is the title of the job a gateway task ran for, when it did.
-func (a *app) jobTitleOf(task string) (string, bool) {
-	if a.opt.Pilot == nil {
-		return "", false
-	}
-	a.readJobs()
-	title, ok := a.jobs.byTask[task]
-	return title, ok
+	return s.list.Peek()[i], true
 }
 
 // runningJobs are the titles of the jobs that run, which keep an update from
@@ -186,23 +144,12 @@ func (a *app) runningJobs() []string {
 	}
 	a.readJobs()
 	var titles []string
-	for _, j := range a.jobs.list {
+	for _, j := range a.jobs.list.Peek() {
 		if j.State == operator.JobRunning {
 			titles = append(titles, j.Spec.Heading())
 		}
 	}
 	return titles
-}
-
-// jobsAfter reads the jobs again soon: sooner while one runs.
-func (a *app) jobsAfter(c *mg.Context) {
-	for _, j := range a.jobs.list {
-		if j.State.Live() {
-			c.After(jobsRefresh)
-			return
-		}
-	}
-	c.After(5 * jobsRefresh)
 }
 
 // --- how a row stands ---
@@ -236,6 +183,10 @@ type jobRow struct {
 	// replaces: the page strikes them through.
 	prev map[string]operator.Value
 }
+
+func rowKey(r jobRow) int { return r.n }
+
+func sameRows(x, y []jobRow) bool { return reflect.DeepEqual(x, y) }
 
 // jobFilter is the filter chip chosen over the rows.
 type jobFilter int
@@ -363,22 +314,6 @@ func kindOfSub(s operator.SubTask, waiting bool) rowKind {
 	return rowQueued
 }
 
-// latestSubs is the latest attempt of each row, by row, from 1; a row with
-// none is the zero SubTask.
-func latestSubs(j operator.Job) []operator.SubTask {
-	n := len(j.Rows)
-	for _, s := range j.Subs {
-		n = max(n, s.Row)
-	}
-	out := make([]operator.SubTask, n)
-	for _, s := range j.Subs {
-		if s.Row >= 1 {
-			out[s.Row-1] = s
-		}
-	}
-	return out
-}
-
 // earlierValues are, by row, the values of the newest attempt before the
 // latest that brought some back.
 func earlierValues(j operator.Job, latest []operator.SubTask) map[int]map[string]operator.Value {
@@ -401,38 +336,31 @@ func rowName(n int, s operator.SubTask) string {
 }
 
 // rowTitle is a row's number and name, or "Row N" when it has none.
-func rowTitle(r jobRow) string {
-	if r.sub.Name == "" {
-		return locales.DatasetsRowLabel(r.n)
-	}
-	return locales.JobsRowNamed(r.n, r.sub.Name)
-}
+func rowTitle(r jobRow) string { return rowLabel(r.n, r.sub) }
 
 // instrVersion is the version of the task's current instruction, from 1.
 func instrVersion(j operator.Job) int { return max(1, j.Spec.Current().Version) }
 
-// waiting reports whether the row at work on the sub's phone waits for the
-// person: its task is Automan's, and an approval or a handoff is open.
-func (v *jobsView) waiting(j operator.Job, s operator.SubTask) bool {
-	if s.State != operator.SubRunning {
-		return false
-	}
-	st, ok := v.status[s.Device]
-	return ok && st.Job == j.ID && st.Row == s.Row && st.Waiting != ""
-}
-
 // jobRows are the job's rows as the page shows them, with the step each is
 // at: the last step of the task of a row at work, how an ended row ended.
+// Read in a binding or a memo, they follow the phones' conversations and
+// the gateway's tasks.
 func (a *app) jobRows(j operator.Job) []jobRow {
-	v := a.jobsView()
+	at := a.jobs.at.Get()
 	latest := latestSubs(j)
 	prev := earlierValues(j, latest)
+	var tasks map[string]gateway.TaskView
 	rows := make([]jobRow, 0, len(latest))
 	for i, s := range latest {
-		r := jobRow{n: i + 1, name: rowName(i+1, s), sub: s, kind: kindOfSub(s, v.waiting(j, s)), prev: prev[i+1]}
+		pa, ok := at[s.Device]
+		waiting := s.State == operator.SubRunning && ok && pa.job == j.ID && pa.row == s.Row && pa.waiting
+		r := jobRow{n: i + 1, name: rowName(i+1, s), sub: s, kind: kindOfSub(s, waiting), prev: prev[i+1]}
 		switch r.kind {
 		case rowRunning, rowNeeds:
-			if t := v.tasks[s.TaskID]; t != nil && len(t.Steps) > 0 {
+			if tasks == nil {
+				tasks = tasksByID(a.tasks.Get())
+			}
+			if t, ok := tasks[s.TaskID]; ok && len(t.Steps) > 0 {
 				first, _ := splitStep(t.Steps[len(t.Steps)-1].Text)
 				r.step = stepText(first)
 			}
@@ -448,6 +376,15 @@ func (a *app) jobRows(j operator.Job) []jobRow {
 		rows = append(rows, r)
 	}
 	return rows
+}
+
+// tasksByID are the gateway's tasks by id.
+func tasksByID(tasks []gateway.TaskView) map[string]gateway.TaskView {
+	out := make(map[string]gateway.TaskView, len(tasks))
+	for _, t := range tasks {
+		out[t.ID] = t
+	}
+	return out
 }
 
 // kindCounts counts the rows by how they stand.
@@ -472,7 +409,8 @@ func countsLine(rows []jobRow) string {
 	return strings.Join(parts, " · ")
 }
 
-// jobCost is what the job's attempts cost, in the words the job's model is priced in: dollars, or tokens.
+// jobCost is what the job's attempts cost, in the words the job's model is
+// priced in: dollars, or tokens.
 func jobCost(j operator.Job) string {
 	cost, tokens := jobSpent(j, time.Time{})
 	return costWords(j.Config, cost, tokens)
@@ -510,45 +448,76 @@ func jobElapsed(j operator.Job, now time.Time) time.Duration {
 		end = now
 	case end.IsZero():
 		for _, s := range j.Subs {
-			end = laterOf(end, s.Ended)
+			if s.Ended.After(end) {
+				end = s.Ended
+			}
 		}
 	}
 	return max(end.Sub(j.Started), 0)
 }
 
-func laterOf(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
+// usageJob is "12:40 · US$2.10 / US$10.00": how long the job ran and what it
+// cost, of its total when it has one.
+func usageJob(j operator.Job, now time.Time) string {
+	cost := jobCost(j)
+	if j.Spec.Total > 0 && j.Config.Priced() {
+		cost += " / " + dollars(j.Spec.Total)
 	}
-	return a
+	return clock(jobElapsed(j, now)) + " · " + cost
+}
+
+// jobMeta is over how many phones a job runs, and how many rows.
+func jobMeta(j operator.Job, rows int) string {
+	return locales.JobsMeta(len(j.Spec.Target.Phones), rows)
+}
+
+// rowCell is a row's cell of the data's column i.
+func rowCell(j operator.Job, n, i int) string {
+	if n < 1 || n > len(j.Rows) || i >= len(j.Rows[n-1]) {
+		return ""
+	}
+	return j.Rows[n-1][i]
+}
+
+// rowElapsed is how long a row's latest attempt ran.
+func rowElapsed(s operator.SubTask, now time.Time) string {
+	if s.Started.IsZero() {
+		return "—"
+	}
+	end := s.Ended
+	if end.IsZero() {
+		end = now
+	}
+	return clock(max(end.Sub(s.Started), 0))
 }
 
 // --- colors ---
 
 // kindColor is the color of a row's cell in a bar and of its dot.
-func kindColor(p *palette, k rowKind) mg.Color {
+func kindColor(k rowKind) s.Color {
 	switch k {
 	case rowDone:
-		return p.green
+		return pal.green
 	case rowRunning:
-		return p.green.Alpha(0.45)
+		return pal.green.Alpha(0.45)
 	case rowNeeds, rowHeld, rowUnattended:
-		return p.amberDot
+		return pal.amberDot
 	case rowReview:
-		return p.accent
+		return pal.accent
 	case rowFailed:
-		return p.red
+		return pal.red
 	case rowStopped, rowSkipped, rowInterrupted:
-		return p.ink3
+		return pal.ink3
 	}
-	return p.line2
+	return pal.line2
 }
 
 // rowBar draws a cell for each row, colored by how the row stands.
-func rowBar(c *mg.Context, key string, kinds []rowKind, height float32) mg.Element {
-	p := pal(c)
-	return mg.Box(c.Key(key)).Height(height).FillWidth().Draw(func(pt *mg.Painter, r mg.Rect) {
-		n := len(kinds)
+func rowBar(kinds func() []rowKind, height float32) mg.Element {
+	b := mg.Box().Style(s.Height(height), s.Width(s.Fill))
+	b.Draw(func(pt *mg.Painter, r mg.Rect) {
+		ks := kinds()
+		n := len(ks)
 		if n == 0 {
 			return
 		}
@@ -557,23 +526,37 @@ func rowBar(c *mg.Context, key string, kinds []rowKind, height float32) mg.Eleme
 			gap = 0
 		}
 		w := (r.W - gap*float32(n-1)) / float32(n)
-		for i, k := range kinds {
-			pt.Fill(mg.Rect{X: r.X + float32(i)*(w+gap), Y: r.Y, W: w, H: r.H}, kindColor(p, k), min(height/2, 2))
+		for i, k := range ks {
+			pt.Fill(mg.Rect{X: r.X + float32(i)*(w+gap), Y: r.Y, W: w, H: r.H}, kindColor(k), min(height/2, 2))
 		}
 	})
+	mg.Effect(func() {
+		kinds()
+		b.Repaint()
+	})
+	return b
+}
+
+// rowKinds are how the rows stand, for their bar.
+func rowKinds(rows []jobRow) []rowKind {
+	out := make([]rowKind, len(rows))
+	for i, r := range rows {
+		out[i] = r.kind
+	}
+	return out
 }
 
 // stateTone is the word's color and the fill under it, for a state chip.
-func stateTone(p *palette, state operator.JobState) (ink, fill mg.Color) {
+func stateTone(state operator.JobState) (ink, fill s.Color) {
 	switch state {
 	case operator.JobRunning:
-		return p.green, p.green.Alpha(0.12)
+		return pal.green, pal.green.Alpha(0.12)
 	case operator.JobPaused, operator.JobInterrupted, operator.JobProposed:
-		return p.amber, p.amberTint
+		return pal.amber, pal.amberTint
 	case operator.JobFailed:
-		return p.red, p.redTint
+		return pal.red, pal.redTint
 	}
-	return p.ink2, p.bg3
+	return pal.ink2, pal.bg3
 }
 
 func jobStateLabel(s operator.JobState) string {
@@ -594,335 +577,377 @@ func jobStateLabel(s operator.JobState) string {
 	return locales.ActivityOutcomeStopped()
 }
 
-// jobStateChip is a job's state in a pill.
-func jobStateChip(c *mg.Context, state operator.JobState) {
-	p := pal(c)
-	ink, fill := stateTone(p, state)
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Padding(3, 9).Radius(999).Background(fill).Shrink(0).Children(func() {
-		dot(c, ink, state == operator.JobRunning)
-		mg.Text(c, jobStateLabel(state)).FontSize(fsCaption).FontWeight(fwMedium).TextColor(ink).SingleLine()
+// jobStateChip is a job's state in a pill, following state.
+func jobStateChip(state func() operator.JobState) {
+	mg.DynamicOn(state, func(st operator.JobState) {
+		ink, fill := stateTone(st)
+		mg.Row().Style(jobStateChipStyle, s.Background(fill)).Children(func() {
+			dot(ink, func() bool { return st == operator.JobRunning })
+			mg.Text(jobStateLabel(st)).Style(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(ink), s.SingleLine(true))
+		})
 	})
 }
 
+var jobStateChipStyle = s.Of(s.Gap(6), s.Align(s.Center), s.Padding(3, 9), s.Radius(999), s.NoShrink(true))
+
 // pill is a small chip of words, in ink on fill.
-func pill(c *mg.Context, text string, ink, fill mg.Color) mg.Element {
-	return mg.Text(c, text).FontSize(fsCaption).FontWeight(fwMedium).TextColor(ink).Padding(2, 8).Radius(999).Background(fill).SingleLine().Shrink(0)
+func pill[V mg.StringValue](text V, ink, fill s.Color) mg.Element {
+	return mg.Text(text).Style(s.FontSize(fsCaption), s.FontWeight(fwMedium), s.TextColor(ink), s.Padding(2, 8), s.Radius(999),
+		s.Background(fill), s.SingleLine(true), s.NoShrink(true))
 }
 
-// --- the page ---
+// --- opening ---
 
-// openJob shows the page of a job.
+// openJob shows the page of a job in Tasks, read first when it is new.
 func (a *app) openJob(id string) {
-	st := &a.jobs
-	st.open, st.filter, st.row, st.pick = id, showAll, 0, -1
-	st.grid, st.reason = mg.ListState{}, ""
+	if _, ok := a.jobs.job(id); !ok {
+		a.readJobs()
+	}
+	a.jobs.row.Set(0)
+	a.jobs.open.Set(id)
+}
+
+// showJob shows Tasks at the page of a job.
+func (a *app) showJob(id string) {
+	a.page.Set(pageTasks)
+	a.openJob(id)
 }
 
 // openRow shows a job's page with the drawer of a row.
 func (a *app) openRow(job string, row int) {
-	a.page = pageTasks
-	if a.jobs.open != job {
+	a.page.Set(pageTasks)
+	if a.jobs.open.Peek() != job {
 		a.openJob(job)
 	}
-	a.jobs.row = row
+	a.jobs.row.Set(row)
 }
 
 // --- a job's page ---
 
+// jobView is the page of a job while it shows.
+type jobView struct {
+	a  *app
+	id string
+	c  *mg.Context
+	// job is the job as last read, rows its rows, and now the time,
+	// told again every second.
+	job  *mg.Memo[operator.Job]
+	rows *mg.Memo[[]jobRow]
+	now  *mg.Signal[time.Time]
+	// filter and reason choose the rows shown; view shows them as a table
+	// (1) while the job runs, rather than the phones' screens (0).
+	filter *mg.Signal[jobFilter]
+	reason *mg.Signal[string]
+	view   *mg.Signal[int]
+
+	stopAsk *mg.Signal[bool]
+	del     deleteAsk
+	edit    *mg.Signal[bool]
+	add     *mg.Signal[bool]
+	tplName *nameForm
+}
+
+// clockEvery is the time, told again every d while the component making it
+// shows.
+func clockEvery(d time.Duration) *mg.Signal[time.Time] {
+	c := mg.Current()
+	now := mg.NewSignal(c.Now())
+	everyWhileShown(d, func() { now.Set(c.Now()) })
+	return now
+}
+
 // jobDrawerW is the width of a row's drawer.
 const jobDrawerW = 380
 
-func (a *app) jobPage(c *mg.Context, j operator.Job) {
-	st := &a.jobs
-	rows := a.jobRows(j)
-	now := c.Now()
-	counts := kindCounts(rows)
-	title := j.Spec.Heading()
-	a.jobHeader(c, j, rows)
-	mg.Column(c).Grow(1).MinHeight(0).Padding(sp4, sp6, 0, sp6).Gap(sp3).Children(func() {
-		a.jobToolbar(c, j, rows, counts, now)
-		switch {
-		case j.State == operator.JobProposed:
-			a.proposedCard(c, j)
-		case j.State.Live() || j.State == operator.JobInterrupted:
-			a.jobNeedsLine(c, j, rows)
-			a.trialCard(c, j, rows)
-		default:
-			a.jobTotals(c, j, counts, now)
-			a.writeBackBanner(c, j)
-		}
-		a.rowFilters(c, j, counts, len(rows))
-		a.failureReasons(c, j, rows)
-		if st.table || !j.State.Live() {
-			a.rowsTable(c, j, rows)
-		} else {
-			a.phoneScreens(c, j, rows)
-		}
-	})
-	a.rowDrawer(c, j, rows)
-	a.jobSheets(c, j, rows)
-	if st.stopAsk {
-		if mg.AlertDialog(c.Key("job-stop"), &st.stopAsk, locales.JobsStopTitle(title), "", locales.SettingsCancel(), locales.TasksStop()) == 1 {
-			a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(j.ID); return nil })
-		}
-	}
-	if st.del.answered(c) {
-		st.open = ""
-		a.jobDo(locales.JobsCallDelete(), func() error { return a.opt.Pilot.DeleteJob(j.ID) })
-	}
-}
-
-// proposedPlan is what the person would authorize for a proposed batch,
-// read once.
-func (a *app) proposedPlan(j operator.Job) (operator.Plan, error) {
-	st := &a.jobs
-	if pl, ok := st.plans[j.ID]; ok {
-		return pl.plan, pl.err
-	}
-	plan, err := a.opt.Pilot.PlanJob(j.Spec)
-	if st.plans == nil {
-		st.plans = map[string]jobPlan{}
-	}
-	st.plans[j.ID] = jobPlan{plan: plan, err: err}
-	return plan, err
-}
-
-// proposedCard is a proposed batch: what it is, what it asks the person to
-// authorize, and Start or Discard.
-func (a *app) proposedCard(c *mg.Context, j operator.Job) {
-	p := pal(c)
-	st := &a.jobs
-	plan, err := a.proposedPlan(j)
-	needed := err == nil && plan.Needed()
-	card(c, mg.Column(c.Key("proposed-"+j.ID)).Shrink(0)).Padding(sp4).Gap(sp3).Children(func() {
-		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-			mg.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, j.Spec.Heading()).FontWeight(fwSemibold).SingleLine()
-				mg.Text(c, jobMeta(j, len(j.Rows))).FontSize(fsCaption).TextColor(p.ink2).SingleLine()
-			})
-			if button(c, locales.JobsDiscard(), btnOpt{small: true}).Clicked() {
-				a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(j.ID); return nil })
+// jobPage is the page of the job with that id.
+func (a *app) jobPage(id string) {
+	v := &jobView{a: a, id: id, c: mg.Current(),
+		filter: mg.NewSignal(showAll), reason: mg.NewSignal(""), view: mg.NewSignal(0),
+		stopAsk: mg.NewSignal(false), del: newDeleteAsk(), edit: mg.NewSignal(false), add: mg.NewSignal(false), tplName: newNameForm()}
+	v.job = mg.NewMemoFunc(func() operator.Job {
+		for _, j := range a.jobs.list.Get() {
+			if j.ID == id {
+				return j
 			}
-			label, opt := locales.AskStart(), btnOpt{small: true, kind: btnPrimary}
-			if needed {
-				label, opt.icon = locales.JobsAuthorize(), icShield
-			}
-			if button(c, label, opt).Disabled(st.busy).Clicked() {
-				a.confirmJob(j.ID)
+		}
+		return operator.Job{ID: id}
+	}, func(x, y operator.Job) bool { return reflect.DeepEqual(x, y) })
+	v.rows = mg.NewMemoFunc(func() []jobRow { return a.jobRows(v.job.Get()) }, sameRows)
+	v.now = clockEvery(time.Second)
+	state := func() operator.JobState { return v.job.Get().State }
+
+	v.header()
+	mg.Column().Style(jobBody).Children(func() {
+		v.toolbar()
+		mg.DynamicOn(func() jobStage { return stageOf(state()) }, func(st jobStage) {
+			switch st {
+			case stageProposed:
+				v.proposedCard()
+			case stageLive:
+				a.jobNeedsLine(needsJob{v.id, v.job.Get})
+				v.trialCard()
+			default:
+				v.totals()
+				v.writeBackBanner()
 			}
 		})
-		if needed {
-			a.grantCard(c, plan)
-		}
-		if err != nil {
-			redText(c, a.errorText(err))
-		}
+		v.filters()
+		v.reasons()
+		mg.DynamicOn(func() bool { return v.view.Get() == 1 || !state().Live() }, func(table bool) {
+			if table {
+				v.rowsTable()
+			} else {
+				v.screens()
+			}
+		})
+	})
+	v.drawer()
+	v.instructionSheet()
+	v.addRowsSheet()
+	a.nameSheet(v.tplName)
+	mg.AlertDialog(v.stopAsk, func() string { return locales.JobsStopTitle(v.job.Get().Spec.Heading()) }, "",
+		mg.AlertButton{Label: locales.SettingsCancel()},
+		mg.AlertButton{Label: locales.TasksStop(), Destructive: true, OnClick: func() {
+			a.jobDo(locales.JobsCallStop(), func() error { a.opt.Pilot.StopJob(id); return nil })
+		}})
+	v.del.dialog(func(string) {
+		a.jobs.open.Set("")
+		a.jobDo(locales.JobsCallDelete(), func() error { return a.opt.Pilot.DeleteJob(id) })
 	})
 }
 
-// jobHeader is a job's header: its title, state and instruction's version,
+var jobBody = s.Of(s.Grow(1), s.MinHeight(0), s.Padding(sp4, sp6, 0, sp6), s.Gap(sp3))
+
+// jobStage is what the middle of a job's page shows.
+type jobStage int
+
+const (
+	stageProposed jobStage = iota
+	stageLive
+	stageEnded
+)
+
+func stageOf(st operator.JobState) jobStage {
+	switch {
+	case st == operator.JobProposed:
+		return stageProposed
+	case st.Live() || st == operator.JobInterrupted:
+		return stageLive
+	}
+	return stageEnded
+}
+
+// header is a job's header: its title, state and instruction's version,
 // and what the person may do with it as it stands.
-func (a *app) jobHeader(c *mg.Context, j operator.Job, rows []jobRow) {
-	p := pal(c)
-	st := &a.jobs
-	pageHeader(c, func() {
-		if linkButton(c, locales.SidebarTasks()).Clicked() {
-			st.open = ""
-		}
-		mg.Icon(c, icChevR).FontSize(iconSmall).TextColor(p.ink3)
-		pageTitle(c, j.Spec.Heading()).SingleLine().Shrink(1).MinWidth(0)
-		jobStateChip(c, j.State)
-		if v := instrVersion(j); v > 1 {
-			pill(c, locales.JobsVersion(v), p.accentInk, p.accentTint)
-		}
-		mg.Spacer(c)
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
-			a.jobButtons(c, j, rows)
+func (v *jobView) header() {
+	a := v.a
+	pageHeader(func() {
+		linkButton(locales.SidebarTasks()).OnClick(func() { a.jobs.open.Set("") })
+		mg.Icon(icChevR).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
+		mg.Text(func() string { return v.job.Get().Spec.Heading() }).Style(titleText, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+		jobStateChip(func() operator.JobState { return v.job.Get().State })
+		version := func() int { return instrVersion(v.job.Get()) }
+		mg.Show(func() bool { return version() > 1 }, func() {
+			pill(func() string { return locales.JobsVersion(version()) }, pal.accentInk, pal.accentTint)
+		})
+		mg.Spacer()
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			mg.DynamicOn(func() operator.JobState { return v.job.Get().State }, v.buttons)
 		})
 	})
 }
 
-// jobButtons are the buttons at the end of a job's header.
-func (a *app) jobButtons(c *mg.Context, j operator.Job, rows []jobRow) {
-	st := &a.jobs
-	live := j.State.Live()
-	if live && j.State != operator.JobProposed {
-		if button(c, locales.JobsEditInstruction(), btnOpt{small: true}).Clicked() {
-			a.editInstruction(j)
-		}
+// buttons are the buttons at the end of a job's header, as it stands.
+func (v *jobView) buttons(state operator.JobState) {
+	a, id := v.a, v.id
+	live := state.Live()
+	if live && state != operator.JobProposed {
+		button(locales.JobsEditInstruction(), btnOpt{small: true}).OnClick(func() { v.edit.Set(true) })
 	}
-	if live || j.State == operator.JobInterrupted {
-		a.jobModeButton(c, j)
+	if live || state == operator.JobInterrupted {
+		v.modeButton()
 	}
-	switch j.State {
+	switch state {
 	case operator.JobRunning:
-		if button(c, locales.JobsPause(), btnOpt{small: true, icon: icPause}).Clicked() {
-			a.jobDo(locales.JobsCallPause(), func() error { return a.opt.Pilot.PauseJob(j.ID) })
-		}
+		button(locales.JobsPause(), btnOpt{small: true, icon: icPause}).OnClick(func() {
+			a.jobDo(locales.JobsCallPause(), func() error { return a.opt.Pilot.PauseJob(id) })
+		})
 	case operator.JobPaused, operator.JobInterrupted:
 		ic := icPlay
-		if j.NeedsGrant {
+		if v.job.Peek().NeedsGrant {
 			ic = icShield
 		}
-		if button(c, locales.JobsResume(), btnOpt{small: true, kind: btnPrimary, icon: ic}).Disabled(st.busy).Clicked() {
-			a.resumeJob(j.ID)
-		}
+		button(locales.JobsResume(), btnOpt{small: true, kind: btnPrimary, icon: ic}).Disabled(a.jobs.busy).OnClick(func() { a.resumeJob(id) })
 	}
-	if live && j.State != operator.JobInterrupted {
-		if button(c, locales.TasksStop(), btnOpt{small: true, kind: btnRed, icon: icStop}).Clicked() {
-			st.stopAsk = true
-		}
+	if live && state != operator.JobInterrupted {
+		button(locales.TasksStop(), btnOpt{small: true, kind: btnRed, icon: icStop}).OnClick(func() { v.stopAsk.Set(true) })
 	}
-	if !live && j.State != operator.JobProposed {
-		a.resultButtons(c, j, rows)
+	if !live && state != operator.JobProposed {
+		v.resultButtons(state)
 	}
 }
 
-// jobModeButton is the mode of the task's next rows, which a menu of the
+// modeButton is the mode of the task's next rows, which a menu of the
 // four changes; a row that runs keeps its own.
-func (a *app) jobModeButton(c *mg.Context, j operator.Job) {
-	cur := j.Spec.Mode
-	shown := cur
-	if shown == "" {
-		shown, _ = a.followedMode("")
+func (v *jobView) modeButton() {
+	a := v.a
+	shown := func() policy.Mode {
+		if m := v.job.Get().Spec.Mode; m != "" {
+			return m
+		}
+		m, _ := a.followedMode("")
+		return m
 	}
-	b := button(c, modeLabel(shown), btnOpt{small: true, icon: modeIcon(shown)}).Tooltip(locales.ComposerMode())
+	b := mg.ButtonBase().Style(buttonStyles[btnDefault][1][0]).Label(locales.ComposerMode()).Tooltip(locales.ComposerMode()).Children(func() {
+		mg.Icon(func() *mg.SVG { return modeIcon(shown()) }).Style(s.FontSize(iconBody))
+		mg.Text(func() string { return modeLabel(shown()) }).Style(s.NoWrap(true))
+	})
 	b.PopoverMenuButton(func(m *mg.Menu) {
+		cur, now := v.job.Peek().Spec.Mode, mg.Untrack(shown)
 		for _, mode := range policy.Modes {
-			if m.Item(modeLabel(mode)).Checked(mode == shown).Chosen() && mode != cur {
-				a.setJobMode(j.ID, mode)
-			}
+			m.Item(modeLabel(mode)).Checked(mode == now).OnClick(func() {
+				if mode != cur {
+					a.setJobMode(v.id, mode)
+				}
+			})
 		}
 	})
 }
 
-// jobToolbar is the line under the header: the bar of the rows, how many
-// are done, the phones, rows and cost, how many phones work at once, and
-// Add phones and Add rows.
-func (a *app) jobToolbar(c *mg.Context, j operator.Job, rows []jobRow, counts map[rowKind]int, now time.Time) {
-	p := pal(c)
-	kinds := make([]rowKind, len(rows))
-	for i, r := range rows {
-		kinds[i] = r.kind
-	}
-	editable := j.State.Live() || j.State == operator.JobInterrupted
-	mg.Row(c).Gap(sp3).AlignItems(mg.Center).Shrink(0).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
-			rowBar(c, "bar", kinds, 8).Label(countsLine(rows))
-			mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, fmt.Sprintf("%d / %d", counts[rowDone], len(rows))).FontSize(fsSmall).FontWeight(fwSemibold).FontFeatures("tnum").TextColor(p.ink).Shrink(0)
-				mg.Text(c, jobMeta(j, len(rows))+" · "+usageJob(j, now)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
+// toolbar is the line under the header: the bar of the rows, how many are
+// done, the phones, rows and cost, how many phones work at once, and Add
+// phones and Add rows.
+func (v *jobView) toolbar() {
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(5)).Children(func() {
+			rowBar(func() []rowKind { return rowKinds(v.rows.Get()) }, 8).Label(func() string { return countsLine(v.rows.Get()) })
+			mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+				mg.Text(func() string {
+					rows := v.rows.Get()
+					return strconv.Itoa(kindCounts(rows)[rowDone]) + " / " + strconv.Itoa(len(rows))
+				}).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.TextColor(pal.ink), s.NoShrink(true))
+				mg.Text(func() string {
+					j := v.job.Get()
+					return jobMeta(j, len(v.rows.Get())) + " · " + usageJob(j, v.now.Get())
+				}).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
 			})
 		})
-		if !editable {
-			return
-		}
-		a.concurrencyStepper(c, j)
-		a.addPhonesButton(c, j)
-		if j.Spec.Dist == operator.DistRows && (j.Spec.Source.Kind == operator.SourceRows || j.Spec.Source.Kind == operator.SourceDataset) {
-			if button(c, locales.JobsAddRows(), btnOpt{small: true, icon: icPlus}).Disabled(j.NeedsGrant).Clicked() {
-				a.jobs.add = rowsAdd{open: true, job: j.ID, gen: a.jobs.add.gen + 1}
-			}
-		}
+		editable := func() bool { st := v.job.Get().State; return st.Live() || st == operator.JobInterrupted }
+		mg.Show(editable, func() {
+			v.concurrencyStepper()
+			v.addPhonesButton()
+			mg.Show(func() bool {
+				sp := v.job.Get().Spec
+				return sp.Dist == operator.DistRows && (sp.Source.Kind == operator.SourceRows || sp.Source.Kind == operator.SourceDataset)
+			}, func() {
+				button(locales.JobsAddRows(), btnOpt{small: true, icon: icPlus}).Disabled(func() bool { return v.job.Get().NeedsGrant }).
+					OnClick(func() { v.add.Set(true) })
+			})
+		})
 	})
 }
 
 // concurrencyStepper is how many phones work at once: − and + around the
 // number, which applies as phones start their next rows.
-func (a *app) concurrencyStepper(c *mg.Context, j operator.Job) {
-	p := pal(c)
-	total := len(j.Spec.Target.Phones)
-	n := j.Spec.Concurrency
-	if n == 0 || n > total {
-		n = total
-	}
-	mg.Row(c).Gap(2).AlignItems(mg.Center).Height(smallButtonHeight).Padding(0, 2).Radius(7).Border(1, p.line2).Background(p.panel).
-		Role(mg.RoleGroup).Label(locales.JobsAtOnce()).Tooltip(locales.JobsAtOnce()).Shrink(0).Children(func() {
-		step := func(key, text string, to int, off bool) {
-			b := mg.ButtonBase(c.Key(key)).Size(24, 22).Radius(rSmall).Center().Label(text + " " + locales.JobsAtOnce())
-			if b.Hovered() && !off {
-				b.Background(p.bg3)
-			}
-			if b.Disabled(off).Clicked() {
-				a.setConcurrency(j, to)
-			}
-			b.Children(func() { mg.Text(c, text).FontSize(fsBody).FontWeight(fwMedium).TextColor(p.ink2) })
+func (v *jobView) concurrencyStepper() {
+	a := v.a
+	total := func() int { return len(v.job.Get().Spec.Target.Phones) }
+	n := func() int {
+		n := v.job.Get().Spec.Concurrency
+		if n == 0 || n > total() {
+			n = total()
 		}
-		step("fewer", "−", n-1, n <= 1)
-		mg.Text(c, strconv.Itoa(n)).FontSize(fsSmall).FontWeight(fwSemibold).FontFeatures("tnum").MinWidth(18).TextAlign(mg.Center)
-		step("more", "+", n+1, n >= total)
+		return n
+	}
+	step := func(text string, by int, off func() bool) {
+		mg.ButtonBase().Label(text + " " + locales.JobsAtOnce()).Disabled(off).Style(stepperButton).OnClick(func() {
+			a.setConcurrency(v.job.Peek(), mg.Untrack(n)+by)
+		}).Children(func() {
+			mg.Text(text).Style(s.FontSize(fsBody), s.FontWeight(fwMedium), s.TextColor(pal.ink2))
+		})
+	}
+	mg.Row().Style(stepper).Role(mg.RoleGroup).Label(locales.JobsAtOnce()).Tooltip(locales.JobsAtOnce()).Children(func() {
+		step("−", -1, func() bool { return n() <= 1 })
+		mg.Text(func() string { return strconv.Itoa(n()) }).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.FontFeatures("tnum"),
+			s.MinWidth(18), s.TextAlign(s.Center))
+		step("+", 1, func() bool { return n() >= total() })
 	})
 }
 
+var (
+	stepper = s.Of(s.Gap(2), s.Align(s.Center), s.Height(smallButtonHeight), s.Padding(0, 2), s.Radius(7), s.BorderWidth(1),
+		s.BorderColor(pal.line2), s.Background(pal.panel), s.NoShrink(true))
+	stepperButton = s.Of(s.Width(24), s.Height(22), s.Radius(rSmall), s.Align(s.Center), s.Justify(s.Center), fade,
+		s.Hover(s.Background(pal.bg3)), s.Disabled(s.Background(s.Transparent), s.Opacity(0.4)))
+)
+
 // addPhonesButton is Add phones: a menu of the phones not in the task.
-func (a *app) addPhonesButton(c *mg.Context, j operator.Job) {
-	var free []gateway.DeviceView
-	for _, d := range a.devices {
-		if !slices.Contains(j.Spec.Target.Phones, d.Info.ID) {
-			free = append(free, d)
-		}
-	}
-	b := button(c, locales.JobsAddPhones(), btnOpt{small: true, icon: icPlus}).Disabled(len(free) == 0)
-	b.PopoverMenuButton(func(m *mg.Menu) {
-		for _, d := range free {
-			if m.Item(d.Info.Name).Chosen() {
-				id := d.Info.ID
-				a.askingJob(locales.JobsCallAddPhones(), func() error { return a.opt.Pilot.AddPhones(j.ID, []string{id}) })
+func (v *jobView) addPhonesButton() {
+	a := v.a
+	free := func() []gateway.DeviceView {
+		var out []gateway.DeviceView
+		for _, d := range a.devices.Get() {
+			if !slices.Contains(v.job.Get().Spec.Target.Phones, d.Info.ID) {
+				out = append(out, d)
 			}
 		}
-	})
+		return out
+	}
+	button(locales.JobsAddPhones(), btnOpt{small: true, icon: icPlus}).Disabled(func() bool { return len(free()) == 0 }).
+		PopoverMenuButton(func(m *mg.Menu) {
+			for _, d := range mg.Untrack(free) {
+				id := d.Info.ID
+				m.Item(d.Info.Name).OnClick(func() {
+					a.askingJob(locales.JobsCallAddPhones(), func() error { return a.opt.Pilot.AddPhones(v.id, []string{id}) })
+				})
+			}
+		})
 }
 
 // trialCard is a trial's row, and Continue once the person saw it.
-func (a *app) trialCard(c *mg.Context, j operator.Job, rows []jobRow) {
-	if !j.Spec.Trial || j.Continued || !j.State.Live() {
-		return
-	}
-	p := pal(c)
-	var first jobRow
-	for _, r := range rows {
-		if r.kind != rowQueued && r.kind != rowWaiting {
-			first = r
-			break
-		}
-	}
-	card(c, mg.Row(c.Key("trial")).Shrink(0)).Padding(sp3, sp4).Gap(sp3).AlignItems(mg.Center).Children(func() {
-		pill(c, locales.JobsTrial(), p.accentInk, p.accentTint)
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			if first.n == 0 {
-				mg.Text(c, locales.JobsStateQueued()).FontWeight(fwSemibold)
-				return
+func (v *jobView) trialCard() {
+	a := v.a
+	first := mg.NewMemoFunc(func() jobRow {
+		for _, r := range v.rows.Get() {
+			if r.kind != rowQueued && r.kind != rowWaiting {
+				return r
 			}
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				dot(c, kindColor(p, first.kind), first.kind.live())
-				mg.Text(c, joinDot(rowTitle(first), first.sub.DeviceName, first.kind.label())).FontWeight(fwSemibold).SingleLine().MinWidth(0)
+		}
+		return jobRow{}
+	}, func(x, y jobRow) bool { return reflect.DeepEqual(x, y) })
+	mg.Show(func() bool { j := v.job.Get(); return j.Spec.Trial && !j.Continued && j.State.Live() }, func() {
+		mg.Row().Style(card, s.NoShrink(true), s.Padding(sp3, sp4), s.Gap(sp3), s.Align(s.Center)).Children(func() {
+			pill(locales.JobsTrial(), pal.accentInk, pal.accentTint)
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				mg.Dynamic(func() {
+					r := first.Get()
+					if r.n == 0 {
+						mg.Text(locales.JobsStateQueued()).Style(s.FontWeight(fwSemibold))
+						return
+					}
+					mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+						dot(kindColor(r.kind), func() bool { return r.kind.live() })
+						mg.Text(joinDot(rowTitle(r), r.sub.DeviceName, r.kind.label())).Style(s.FontWeight(fwSemibold), s.SingleLine(true), s.MinWidth(0))
+					})
+					if r.step != "" {
+						mg.Text(r.step).Style(secondary, s.SingleLine(true))
+					}
+				})
 			})
-			if first.step != "" {
-				mg.Text(c, first.step).FontSize(fsSmall).TextColor(p.ink2).SingleLine()
-			}
+			mg.Show(func() bool { return first.Get().n > 0 }, func() {
+				button(locales.JobsOpen(), btnOpt{small: true}).OnClick(func() { a.jobs.row.Set(first.Peek().n) })
+			})
+			mg.DynamicOn(func() bool { k := first.Get().kind; return k == rowDone || k == rowReview }, func(ended bool) {
+				kind := btnDefault
+				if ended {
+					kind = btnPrimary
+				}
+				button(locales.JobsContinue(max(len(v.rows.Peek())-1, 0)), btnOpt{small: true, kind: kind, icon: icPlay}).OnClick(func() {
+					a.jobDo(locales.JobsCallContinue(), func() error { return a.opt.Pilot.ContinueJob(v.id) })
+				})
+			})
 		})
-		if first.n > 0 && button(c, locales.JobsOpen(), btnOpt{small: true}).Clicked() {
-			a.jobs.row = first.n
-		}
-		ended := first.kind == rowDone || first.kind == rowReview
-		kind := btnDefault
-		if ended {
-			kind = btnPrimary
-		}
-		if button(c, locales.JobsContinue(max(len(rows)-1, 0)), btnOpt{small: true, kind: kind, icon: icPlay}).Clicked() {
-			a.jobDo(locales.JobsCallContinue(), func() error { return a.opt.Pilot.ContinueJob(j.ID) })
-		}
 	})
-}
-
-// usageJob is "12:40 · US$2.10 / US$10.00": how long the job ran and what it
-// cost, of its total when it has one.
-func usageJob(j operator.Job, now time.Time) string {
-	cost := jobCost(j)
-	if j.Spec.Total > 0 && j.Config.Priced() {
-		cost += " / " + dollars(j.Spec.Total)
-	}
-	return clock(jobElapsed(j, now)) + " · " + cost
 }
 
 // jobPhoneName is a phone's name for the job: as the gateway knows it, or as
@@ -939,68 +964,66 @@ func (a *app) jobPhoneName(j operator.Job, id string) string {
 	return id
 }
 
-// rowFilters are the chips that choose which rows show, each with how many
-// it would, after Screens and Table while the job runs.
-func (a *app) rowFilters(c *mg.Context, j operator.Job, counts map[rowKind]int, total int) {
-	p := pal(c)
-	st := &a.jobs
-	mg.Row(c).Gap(6).Wrap().AlignItems(mg.Center).Shrink(0).Children(func() {
-		if j.State.Live() {
-			view := 0
-			if st.table {
-				view = 1
+// filters are the chips that choose which rows show, each with how many it
+// would, after Screens and Table while the job runs.
+func (v *jobView) filters() {
+	type chipCount struct {
+		f jobFilter
+		n int
+	}
+	chips := mg.NewMemoFunc(func() []chipCount {
+		rows := v.rows.Get()
+		counts := kindCounts(rows)
+		var out []chipCount
+		for _, f := range jobFilters {
+			n := len(rows)
+			if f != showAll {
+				n = 0
+				for k, c := range counts {
+					if f.has(k) {
+						n += c
+					}
+				}
+				if n == 0 && v.filter.Get() != f {
+					continue
+				}
 			}
-			if segmented(c.Key("job-view"), &view, locales.JobsViewScreens(), locales.JobsViewTable()).Label(locales.JobsViewTable()).Changed() {
-				st.table = view == 1
-			}
-			mg.Box(c).Width(sp2)
+			out = append(out, chipCount{f, n})
 		}
-		mg.Row(c).Gap(6).Wrap().Role(mg.RoleTabList).Label(locales.SidebarTasks()).Children(func() {
-			for _, f := range jobFilters {
-				n := total
-				if f != showAll {
-					n = 0
-					for k, v := range counts {
-						if f.has(k) {
-							n += v
-						}
-					}
-					if n == 0 && st.filter != f {
-						continue
-					}
-				}
-				on := st.filter == f
-				b := mg.ButtonBase(c.Key(fmt.Sprintf("filter-%d", f))).Padding(5, 12).Radius(14).Gap(6).AlignItems(mg.Center).
-					Role(mg.RoleTab).AccessSelected(on).Label(f.label() + " " + strconv.Itoa(n))
-				switch {
-				case on:
-					b.Background(p.sel)
-				case b.Hovered():
-					b.Background(p.bg3)
-				}
-				if b.Clicked() {
-					st.filter = f
-					st.grid, st.pick = mg.ListState{}, -1
-				}
-				b.Children(func() {
-					mg.Text(c, f.label()).FontSize(fsSmall).FontWeight(fwMedium).TextColor(pickInk(on, p.ink, p.ink2))
-					mg.Text(c, strconv.Itoa(n)).FontSize(fsSmall).FontFeatures("tnum").TextColor(p.ink3)
+		return out
+	}, slices.Equal)
+	mg.Row().Style(s.Gap(6), s.Wrap(true), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+		mg.Show(func() bool { return v.job.Get().State.Live() }, func() {
+			segmented(v.view, locales.JobsViewScreens(), locales.JobsViewTable()).Label(locales.JobsViewTable())
+			mg.Box().Style(s.Width(sp2))
+		})
+		mg.Row().Style(s.Gap(6), s.Wrap(true)).Role(mg.RoleTabList).Label(locales.SidebarTasks()).Children(func() {
+			mg.For(chips, func(c chipCount) chipCount { return c }, func(c chipCount) {
+				on := func() bool { return v.filter.Get() == c.f }
+				count := strconv.Itoa(c.n)
+				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(c.f.label()+" "+count).
+					Style(filterChip, s.When(on, s.Background(pal.sel), s.Hover(s.Background(pal.sel)))).
+					OnClick(func() { v.filter.Set(c.f) }).Children(func() {
+					mg.Text(c.f.label()).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink2), s.When(on, s.TextColor(pal.ink)))
+					mg.Text(count).Style(s.FontSize(fsSmall), s.FontFeatures("tnum"), s.TextColor(pal.ink3))
 				})
-			}
+			})
 		})
 	})
 }
 
-// shownRows are the rows the chosen filter shows.
-func (a *app) shownRows(j operator.Job, rows []jobRow) []jobRow {
-	st := &a.jobs
-	var shown []jobRow
-	for _, r := range rows {
-		if st.filter.has(r.kind) && a.reasonShows(j, r) {
-			shown = append(shown, r)
+var filterChip = s.Of(s.Padding(5, 12), s.Radius(14), s.Gap(6), s.Align(s.Center), fade, s.Hover(s.Background(pal.bg3)))
+
+// shown are the rows the filter and the reason chosen show.
+func (v *jobView) shown() []jobRow {
+	j, f, why := v.job.Get(), v.filter.Get(), v.reason.Get()
+	var out []jobRow
+	for _, r := range v.rows.Get() {
+		if f.has(r.kind) && (why == "" || failReason(j, r) == why) {
+			out = append(out, r)
 		}
 	}
-	return shown
+	return out
 }
 
 // --- the phones' screens ---
@@ -1010,465 +1033,513 @@ const (
 	runTileMin  = 168
 	runTileMax  = 240
 	runTileSlot = 240
+	runTileGap  = 16
 )
 
-// phoneScreens are the task's phones, each with its live screen, the row it
-// runs and its step, the rows queued for it, and how it stands: away, or
-// taken out of the task with Rejoin.
-func (a *app) phoneScreens(c *mg.Context, j operator.Job, rows []jobRow) {
-	w, _ := c.Size()
-	room := w - sidebarWidth - 2*sp6
-	n := max(1, min(int((room+tileGap)/(runTileMin+tileGap)), len(j.Spec.Target.Phones)))
-	width := max(min((room-float32(n-1)*tileGap)/float32(n), runTileMax), runTileMin)
-	tracks := make([]mg.Track, n)
-	for i := range tracks {
-		tracks[i] = mg.Fixed(width)
-	}
-	mg.Scroll(c.Key("screens")).Grow(1).MinHeight(0).Padding(0, 0, sp4, 0).Label(locales.JobsViewScreens()).Children(func() {
-		mg.Grid(c).ColumnTracks(tracks...).Gap(tileGap).Children(func() {
-			for _, id := range j.Spec.Target.Phones {
-				a.runTile(c, j, rows, id, width)
-			}
+// screens are the task's phones, each with the row it runs and its step,
+// the rows queued for it, and how it stands: away, or taken out of the task
+// with Rejoin.
+func (v *jobView) screens() {
+	phones := mg.NewMemoFunc(func() []string { return v.job.Get().Spec.Target.Phones }, slices.Equal)
+	mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.PaddingBottom(sp4)).Label(locales.JobsViewScreens()).Children(func() {
+		mg.Box().Style(s.Columns(s.RepeatAutoFill(s.Fr(1).Min(runTileMin).Max(runTileMax))), s.Gap(runTileGap)).Children(func() {
+			mg.For(phones, func(id string) string { return id }, v.runTile)
 		})
 	})
+}
+
+// tileOf is how a phone of the task stands on its tile.
+type tileOf struct {
+	at     jobRow
+	has    bool
+	queued int
+	out    bool
+	away   bool
+	name   string
+	status gateway.DeviceStatus
 }
 
 // runTile is a phone of the task on its screens' view.
-func (a *app) runTile(c *mg.Context, j operator.Job, rows []jobRow, id string, width float32) {
-	p := pal(c)
-	at, has := jobRow{}, false
-	queued := 0
-	for _, r := range rows {
-		switch {
-		case r.sub.Device == id && r.kind.live():
-			at, has = r, true
-		case (r.kind == rowQueued || r.kind == rowWaiting) && r.n <= len(j.Bound) && j.Bound[r.n-1] == id:
-			queued++
-		}
-	}
-	out := slices.Contains(j.Out, id)
-	d := a.device(id)
-	away := d == nil || d.Status == gateway.DeviceOffline
-	tile := card(c, mg.Column(c.Key("run-"+id)))
-	switch {
-	case has && at.kind == rowNeeds:
-		tile.Border(1, p.amberEdge)
-	case tile.Hovered():
-		tile.Border(1, p.line2)
-	}
-	if out || away {
-		tile.Background(p.group)
-	}
-	tile.ContextMenu(func(m *mg.Menu) {
-		if out {
-			if m.Item(locales.JobsRejoin()).Chosen() {
-				a.jobDo(locales.JobsCallRejoin(), func() error { return a.opt.Pilot.Rejoin(j.ID, id) })
+func (v *jobView) runTile(id string) {
+	a := v.a
+	st := mg.NewMemoFunc(func() tileOf {
+		j := v.job.Get()
+		var t tileOf
+		for _, r := range v.rows.Get() {
+			switch {
+			case r.sub.Device == id && r.kind.live():
+				t.at, t.has = r, true
+			case (r.kind == rowQueued || r.kind == rowWaiting) && r.n <= len(j.Bound) && j.Bound[r.n-1] == id:
+				t.queued++
 			}
+		}
+		t.out = slices.Contains(j.Out, id)
+		t.away = true
+		for _, d := range a.devices.Get() {
+			if d.Info.ID == id {
+				t.status, t.away = d.Status, d.Status == gateway.DeviceOffline
+			}
+		}
+		t.name = a.jobPhoneName(j, id)
+		return t
+	}, func(x, y tileOf) bool { return reflect.DeepEqual(x, y) })
+	rejoin := func() { a.jobDo(locales.JobsCallRejoin(), func() error { return a.opt.Pilot.Rejoin(v.id, id) }) }
+	tileLook := newLook()
+	tile := mg.Column().Style(card, s.MaxWidth(runTileMax), s.Hover(s.BorderColor(pal.line2)),
+		s.When(func() bool { t := st.Get(); return t.has && t.at.kind == rowNeeds }, s.BorderColor(pal.amberEdge), s.Hover(s.BorderColor(pal.amberEdge))),
+		s.When(func() bool { t := st.Get(); return t.out || t.away }, s.Background(pal.group))).
+		OnHover(tileLook.hover)
+	tile.ContextMenu(func(m *mg.Menu) {
+		if st.Peek().out {
+			m.Item(locales.JobsRejoin()).OnClick(rejoin)
 			return
 		}
-		if m.Item(locales.JobsRemovePhone()).Danger().Chosen() {
-			a.jobDo(locales.JobsCallRemove(), func() error { return a.opt.Pilot.RemovePhone(j.ID, id) })
-		}
+		m.Item(locales.JobsRemovePhone()).Danger().OnClick(func() {
+			a.jobDo(locales.JobsCallRemove(), func() error { return a.opt.Pilot.RemovePhone(v.id, id) })
+		})
 	})
 	tile.Children(func() {
-		b := mg.ButtonBase(c).Column().AlignItems(mg.Stretch).Justify(mg.Start).FillWidth().Padding(10).Gap(sp2).Radius(rCard).
-			Label(a.jobPhoneName(j, id))
-		if b.Clicked() && has {
-			a.jobs.row = at.n
-		}
-		b.Children(func() {
-			slotW := width - 20
-			slot := mg.Box(c).Size(slotW, runTileSlot).Shrink(0).Center()
-			if d == nil || away || out || d.Info.State != "online" {
-				slot.Children(func() {
-					mg.Box(c).Size(slotW*0.55, runTileSlot-8).Radius(rCard).Border(2, p.line2).Background(p.bg3).Center().Children(func() {
-						ic := icWifiOff
-						if out {
-							ic = icX
-						}
-						mg.Icon(c, ic).FontSize(iconBig).TextColor(p.ink3)
-					})
-				})
-			} else {
-				dv := *d
-				t := a.taskOf(id)
-				var m *mirror
-				if a.tileStill(dv, t) && !a.tileLooked(c, id, tile.Hovered()) {
-					m = a.stillFor(id)
-				} else {
-					m, _ = a.screenFor(dv, t, true)
-				}
-				pw, ph, sw, sh := fitBezel(m.aspect(dv), slotW, runTileSlot, 4)
-				radius, inner := bezelRadius(bezelOf(dv), sw, sh, 4)
-				slot.Children(func() {
-					mg.Box(c.Key("mini-"+id)).Size(pw, ph).Shrink(0).Radius(radius).Background(p.phone).Padding(4).Children(func() {
-						a.mirrorView(c, m, dv, t, inner, onTile)
-					})
-				})
+		mg.ButtonBase().Label(func() string { return st.Get().name }).Style(tileButton).OnClick(func() {
+			if t := st.Peek(); t.has {
+				a.jobs.row.Set(t.at.n)
 			}
-			mg.Column(c).Gap(2).Children(func() {
-				mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-					if d != nil {
-						statusDot(c, *d)
-					} else {
-						hollowDot(c)
-					}
-					mg.Text(c, a.jobPhoneName(j, id)).FontSize(fsSmall).FontWeight(fwSemibold).SingleLine().Grow(1).MinWidth(0)
-					if queued > 0 {
-						mg.Text(c, locales.JobsQueuedOn(queued)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().Shrink(0)
-					}
+		}).Children(func() {
+			slot := mg.Box().Style(s.Height(runTileSlot), s.Width(s.Fill), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+			slotSize := slot.Size()
+			live := func() bool {
+				t := st.Get()
+				return !t.out && !t.away
+			}
+			slot.Children(func() {
+				mg.Show(live, func() {
+					dev := a.phoneMemo(id)
+					task := a.taskMemo(id)
+					sc := mg.NewMemo(func() screenShown { return a.screenFor(dev.Get(), task.Get(), true) })
+					a.keepAgentScreen(id, sc)
+					agentShown := mg.NewMemo(func() bool { x := sc.Get(); return x.agent && !a.agentMirror(id, x.task).missing() })
+					still := mg.NewMemo(func() bool { return a.tileStill(dev.Get(), task.Get()) && !tileLook.looking() })
+					mg.DynamicOn(agentShown.Get, func(agent bool) {
+						m := a.mirrorOf(id, false)
+						if agent {
+							m = a.agentMirror(id, sc.Peek().task)
+						}
+						a.useMirror(m, func() mirrorWant {
+							if !agent && still.Get() {
+								return wantStill
+							}
+							return wantLive
+						})
+						type miniFit struct{ pw, ph, outer, inner float32 }
+						mf := mg.NewMemo(func() miniFit {
+							d := dev.Get()
+							sw := slotSize.Get().Width
+							if sw <= 0 {
+								sw = runTileMax - 20
+							}
+							pw, ph, bw, bh := fitBezel(m.aspect(d), sw, runTileSlot, 4)
+							outer, inner := bezelRadius(bezelOf(d), bw, bh, 4)
+							return miniFit{pw, ph, outer, inner}
+						})
+						mg.Box().Style(
+							s.Width(func() float32 { return mf.Get().pw }),
+							s.Height(func() float32 { return mf.Get().ph }),
+							s.NoShrink(true),
+							s.Radius(func() float32 { return mf.Get().outer }),
+							s.Background(pal.phone), s.Padding(4),
+						).Children(func() {
+							a.mirrorView(m, dev, screenOpt{
+								where:  onTile,
+								radius: func() float32 { return mf.Get().inner },
+								task:   task.Get,
+							})
+						})
+					})
+				}, func() {
+					mg.Box().Style(tileSlot).Children(func() {
+						mg.Icon(func() *mg.SVG { return pick(st.Get().out, icX, icWifiOff) }).Style(s.FontSize(iconBig), s.TextColor(pal.ink3))
+					})
 				})
-				line, step, ink := "", "", p.ink2
-				switch {
-				case out:
-					line = locales.JobsRemoved()
-				case away:
-					line = locales.JobsAway()
-				case has:
-					line, step = rowTitle(at), at.step
-					if at.kind == rowNeeds {
-						ink = p.amber
+			})
+			mg.Column().Style(s.Gap(2)).Children(func() {
+				mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+					mg.Show(func() bool { return st.Get().away }, func() { hollowDot() }, func() {
+						dot(func() s.Color {
+							switch st.Get().status {
+							case gateway.DeviceWorking:
+								return pal.green
+							case gateway.DeviceNeedsYou, gateway.DeviceNeedsSetup, gateway.DeviceLocked:
+								return pal.amberDot
+							}
+							return pal.ink3
+						}, func() bool { return st.Get().status == gateway.DeviceWorking })
+					})
+					mg.Text(func() string { return st.Get().name }).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+					mg.Show(func() bool { return st.Get().queued > 0 }, func() {
+						mg.Text(func() string { return locales.JobsQueuedOn(st.Get().queued) }).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"),
+							s.SingleLine(true), s.NoShrink(true))
+					})
+				})
+				mg.Text(func() string {
+					switch t := st.Get(); {
+					case t.out:
+						return locales.JobsRemoved()
+					case t.away:
+						return locales.JobsAway()
+					case t.has:
+						return rowTitle(t.at)
 					}
-				default:
-					line = locales.JobsIdle()
+					return locales.JobsIdle()
+				}).Style(caption, s.FontWeight(fwMedium), s.SingleLine(true))
+				step := func() string {
+					if t := st.Get(); t.has && !t.out && !t.away {
+						return t.at.step
+					}
+					return ""
 				}
-				mg.Text(c, line).FontSize(fsCaption).FontWeight(fwMedium).TextColor(p.ink2).SingleLine()
-				if step != "" {
-					mg.Text(c, step).FontSize(fsCaption).TextColor(ink).SingleLine()
-				}
+				mg.Show(func() bool { return step() != "" }, func() {
+					mg.Text(step).Style(caption, s.SingleLine(true),
+						s.When(func() bool { return st.Get().at.kind == rowNeeds }, s.TextColor(pal.amber)))
+				})
 			})
 		})
-		if out {
-			mg.Row(c).Padding(0, 10, 10, 10).Children(func() {
-				if button(c, locales.JobsRejoin(), btnOpt{small: true}).Grow(1).Clicked() {
-					a.jobDo(locales.JobsCallRejoin(), func() error { return a.opt.Pilot.Rejoin(j.ID, id) })
-				}
+		mg.Show(func() bool { return st.Get().out }, func() {
+			mg.Row().Style(s.Padding(0, 10, 10, 10)).Children(func() {
+				button(locales.JobsRejoin(), btnOpt{small: true}).Style(s.Grow(1)).OnClick(rejoin)
 			})
-		}
+		})
 	})
 }
 
+var (
+	tileButton = s.Of(s.Direction(s.Vertical), s.Align(s.Stretch), s.Justify(s.Start), s.Width(s.Fill), s.Padding(10), s.Gap(sp2), s.Radius(rCard))
+	tileSlot   = s.Of(s.Width(s.Percent(55)), s.Height(runTileSlot-8), s.Radius(rCard), s.BorderWidth(2), s.BorderColor(pal.line2),
+		s.Background(pal.bg3), s.Align(s.Center), s.Justify(s.Center))
+)
+
 // --- the rows as a table ---
+
+// tableShape is what a job's table is made for: its columns change with it.
+type tableShape struct {
+	columns, outputs string
+	versions         bool
+}
 
 // rowsTable is the job's rows that the chosen filter shows: the data's
 // columns, the phone, the state, the instruction's version, the output
-// fields in the accent color, the time.
-func (a *app) rowsTable(c *mg.Context, j operator.Job, rows []jobRow) {
-	p := pal(c)
-	st := &a.jobs
-	shown := a.shownRows(j, rows)
-	if len(shown) == 0 {
-		mg.Text(c, locales.JobsNoRows()).FontSize(fsSmall).TextColor(p.ink3).Padding(sp4, 0)
-		return
-	}
+// fields in the accent color, the time. A click on a row opens its drawer.
+func (v *jobView) rowsTable() {
+	shown := mg.NewMemoFunc(v.shown, sameRows)
+	shape := mg.NewMemo(func() tableShape {
+		j := v.job.Get()
+		var outs []string
+		for _, f := range j.Spec.Outputs {
+			outs = append(outs, f.Name+"\x00"+string(f.Type))
+		}
+		return tableShape{strings.Join(j.Columns, "\x00"), strings.Join(outs, "\x01"), len(j.Spec.Instructions) > 1}
+	})
+	mg.Show(func() bool { return len(shown.Get()) == 0 }, func() {
+		mg.Text(locales.JobsNoRows()).Style(secondary, s.TextColor(pal.ink3), s.Padding(sp4, 0))
+	}, func() {
+		mg.Column().Style(rowsCard).Children(func() {
+			mg.DynamicOn(shape.Get, func(tableShape) { v.makeTable(shown) })
+		})
+	})
+}
+
+var rowsCard = s.Of(s.Grow(1), s.MinHeight(0), s.Radius(rCard), s.BorderWidth(1), s.BorderColor(pal.line), s.Background(pal.bg),
+	s.Overflow(s.Clip), s.MarginBottom(sp4))
+
+// makeTable makes the table of the job's columns as they are.
+func (v *jobView) makeTable(shown *mg.Memo[[]jobRow]) {
+	a, j := v.a, v.job.Peek()
 	type col struct {
 		mg.TableColumn
 		cell func(r jobRow)
 	}
 	var cols []col
 	add := func(tc mg.TableColumn, cell func(r jobRow)) { cols = append(cols, col{tc, cell}) }
-	add(mg.TableColumn{Title: "#", ID: "#", Width: 52, Fixed: true, Align: mg.End}, func(r jobRow) {
-		mg.Text(c, strconv.Itoa(r.n)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
+	add(mg.TableColumn{Title: "#", ID: "#", Width: 52, Fixed: true, Align: s.End}, func(r jobRow) {
+		mg.Text(strconv.Itoa(r.n)).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"))
 	})
 	if len(j.Columns) == 0 {
 		add(mg.TableColumn{Title: locales.SettingsName(), ID: "name", MinWidth: 140}, func(r jobRow) {
-			mg.Text(c, r.name).FontWeight(fwMedium).SingleLine()
+			mg.Text(r.name).Style(s.FontWeight(fwMedium), s.SingleLine(true))
 		})
 	}
 	for i, name := range j.Columns {
 		add(mg.TableColumn{Title: name, ID: "in:" + name, MinWidth: 110}, func(r jobRow) {
-			mg.Text(c, rowCell(j, r.n, i)).SingleLine()
+			mg.Text(func() string { return rowCell(v.job.Get(), r.n, i) }).Style(s.SingleLine(true))
 		})
 	}
 	add(mg.TableColumn{Title: locales.AskPhone(), ID: "phone", Width: 120}, func(r jobRow) {
-		mg.Text(c, cmp.Or(r.sub.DeviceName, "—")).FontSize(fsSmall).TextColor(p.ink2).SingleLine()
+		mg.Text(cmp.Or(r.sub.DeviceName, "—")).Style(secondary, s.SingleLine(true))
 	})
-	add(mg.TableColumn{Title: locales.JobsColState(), ID: "state", Width: 150}, func(r jobRow) { a.stateCell(c, r) })
+	add(mg.TableColumn{Title: locales.JobsColState(), ID: "state", Width: 150}, stateCell)
 	if len(j.Spec.Instructions) > 1 {
 		add(mg.TableColumn{Title: locales.JobsColVersion(), ID: "version", Width: 84}, func(r jobRow) {
-			v := r.sub.Version
-			if r.kind == rowQueued || r.kind == rowWaiting || v == 0 {
-				v = instrVersion(j)
+			current := instrVersion(v.job.Peek())
+			n := r.sub.Version
+			if r.kind == rowQueued || r.kind == rowWaiting || n == 0 {
+				n = current
 			}
-			mg.Text(c, locales.JobsVersion(v)).FontSize(fsSmall).TextColor(pickInk(v == instrVersion(j), p.ink2, p.ink3)).SingleLine()
+			mg.Text(locales.JobsVersion(n)).Style(secondary, s.SingleLine(true), s.When(n != current, s.TextColor(pal.ink3)))
 		})
 	}
 	outputs := len(cols)
 	for _, f := range j.Spec.Outputs {
-		add(mg.TableColumn{Title: f.Name, ID: "out:" + f.Name, MinWidth: 100}, func(r jobRow) { a.valueCell(c, f, r) })
+		add(mg.TableColumn{Title: f.Name, ID: "out:" + f.Name, MinWidth: 100}, func(r jobRow) { valueCell(f, r) })
 	}
 	if len(j.Spec.Outputs) == 0 {
 		add(mg.TableColumn{Title: locales.JobsColStep(), ID: "step", MinWidth: 160}, func(r jobRow) {
-			ink := p.ink
+			ink := pal.ink
 			switch {
 			case r.kind == rowFailed:
-				ink = p.red
+				ink = pal.red
 			case r.kind == rowNeeds || r.kind == rowHeld || r.kind == rowUnattended:
-				ink = p.amber
+				ink = pal.amber
 			case r.kind == rowQueued || r.kind == rowWaiting:
-				ink = p.ink3
+				ink = pal.ink3
 			}
-			mg.Text(c, cmp.Or(r.step, "—")).FontSize(fsSmall).TextColor(ink).SingleLine()
+			mg.Text(cmp.Or(r.step, "—")).Style(s.FontSize(fsSmall), s.TextColor(ink), s.SingleLine(true))
 		})
 	}
-	now := c.Now()
-	add(mg.TableColumn{Title: locales.JobsColTime(), ID: "time", Width: 64, Align: mg.End}, func(r jobRow) {
-		mg.Text(c, a.rowElapsed(r.sub, now)).FontSize(fsSmall).TextColor(p.ink2).FontFeatures("tnum")
+	add(mg.TableColumn{Title: locales.JobsColTime(), ID: "time", Width: 64, Align: s.End}, func(r jobRow) {
+		mg.Text(func() string { return rowElapsed(r.sub, v.now.Get()) }).Style(secondary, s.FontFeatures("tnum"))
 	})
-	add(mg.TableColumn{Title: "", ID: "actions", Width: 110, Fixed: true, Align: mg.End}, func(r jobRow) { a.rowActions(c, j, r) })
+	add(mg.TableColumn{Title: "", ID: "actions", Width: 110, Fixed: true, Align: s.End}, func(r jobRow) { v.rowActions(r) })
 	tcols := make([]mg.TableColumn, len(cols))
 	for i := range cols {
 		tcols[i] = cols[i].TableColumn
 	}
-	st.grid.RowHeight = 40
-	st.grid.Key = func(i int) any { return shown[i].n }
-	st.grid.Label = func(i int) string { return locales.DatasetsRowLabel(shown[i].n) }
-	st.grid.Selected = &st.pick
-	st.grid.HeaderCell = func(cell mg.Element, i int) {
-		if i >= outputs && i < outputs+len(j.Spec.Outputs) {
-			dot(c, p.accent, false).Margin(0, 0, 0, sp1) // a field the rows bring back
-		}
-	}
-	mg.Column(c.Key("rows")).Grow(1).MinHeight(0).Radius(rCard).Border(1, p.line).Background(p.bg).Clip().Margin(0, 0, sp4, 0).Children(func() {
-		t := mg.Table(c, &st.grid, tcols, len(shown), func(i, k int) { cols[k].cell(shown[i]) }).Grow(1).Label(locales.SidebarTasks())
-		if t.Changed() && st.pick >= 0 && st.pick < len(shown) {
-			st.row = shown[st.pick].n
-		}
-	})
-}
-
-// rowCell is a row's cell of the data's column i.
-func rowCell(j operator.Job, n, i int) string {
-	if n < 1 || n > len(j.Rows) || i >= len(j.Rows[n-1]) {
-		return ""
-	}
-	return j.Rows[n-1][i]
+	mg.Table(shown, rowKey, tcols, func(r jobRow, k int) { cols[k].cell(r) }).
+		Select(a.jobs.row).RowHeight(40).
+		RowLabel(func(r jobRow) string { return locales.DatasetsRowLabel(r.n) }).
+		HeaderCell(func(cell mg.Element, i int) {
+			if i >= outputs && i < outputs+len(j.Spec.Outputs) {
+				dot(pal.accent, still).Style(s.MarginLeft(sp1)) // a field the rows bring back
+			}
+		}).
+		Label(locales.SidebarTasks()).Style(s.Grow(1))
 }
 
 // stateCell is how a row stands, with its dot.
-func (a *app) stateCell(c *mg.Context, r jobRow) {
-	p := pal(c)
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
-		dot(c, kindColor(p, r.kind), r.kind.live())
-		text, ink := r.kind.label(), p.ink
+func stateCell(r jobRow) {
+	mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
+		dot(kindColor(r.kind), func() bool { return r.kind.live() })
+		text, ink := r.kind.label(), pal.ink
 		if r.kind.failed() && r.step != "" {
 			text = joinDot(text, r.step)
-			ink = pickInk(r.kind == rowUnattended, p.amber, p.red)
+			ink = pickInk(r.kind == rowUnattended, pal.amber, pal.red)
 		}
-		mg.Text(c, text).FontSize(fsSmall).TextColor(ink).SingleLine()
+		mg.Text(text).Style(s.FontSize(fsSmall), s.TextColor(ink), s.SingleLine(true))
 	})
-}
-
-// valueText is how an output value reads: a number, Yes or No, the image's
-// file, the text.
-func valueText(v operator.Value) string {
-	switch {
-	case v.Number != nil:
-		return dataset.FormatNumber(*v.Number)
-	case v.Bool != nil:
-		if *v.Bool {
-			return locales.JobsYes()
-		}
-		return locales.JobsNo()
-	case v.File != "":
-		return path.Base(v.File)
-	}
-	return v.Text
 }
 
 // valueCell is a row's value of an output field: in the accent color, amber
 // when the model was unsure, and the value an earlier attempt brought back
 // struck through when this one differs or has none yet.
-func (a *app) valueCell(c *mg.Context, f operator.OutputField, r jobRow) {
-	p := pal(c)
+func valueCell(f operator.OutputField, r jobRow) {
 	cur, has := r.sub.Values[f.Name]
 	old, had := r.prev[f.Name]
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Children(func() {
+	mg.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
 		if had && (!has || valueText(old) != valueText(cur)) {
-			mg.Text(c, valueText(old)).FontSize(fsSmall).TextColor(p.ink3).Strikethrough().SingleLine().Shrink(1).MinWidth(0)
+			mg.Text(valueText(old)).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3), s.Strikethrough(true), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		}
 		if !has {
 			if !had {
-				mg.Text(c, "—").FontSize(fsSmall).TextColor(p.ink3)
+				mg.Text("—").Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
 			}
 			return
 		}
-		ink := p.accentInk
-		if cur.Unsure {
-			ink = p.amber
-		}
+		ink := pickInk(cur.Unsure, pal.amber, pal.accentInk)
 		if f.Type == operator.FieldImage && cur.File != "" {
-			mg.Icon(c, icPicture).FontSize(iconSmall).TextColor(ink)
+			mg.Icon(icPicture).Style(s.FontSize(iconSmall), s.TextColor(ink))
 		}
-		t := mg.Text(c, valueText(cur)).FontSize(fsSmall).TextColor(ink).SingleLine().Shrink(1).MinWidth(0)
+		t := mg.Text(valueText(cur)).Style(s.FontSize(fsSmall), s.TextColor(ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		if cur.Unsure {
 			t.Tooltip(locales.JobsUnsure())
 		}
 	})
 }
 
-// rowElapsed is how long a row's latest attempt ran.
-func (a *app) rowElapsed(s operator.SubTask, now time.Time) string {
-	if s.Started.IsZero() {
-		return "—"
-	}
-	end := s.Ended
-	if end.IsZero() {
-		end = now
-	}
-	return clock(max(end.Sub(s.Started), 0))
-}
-
 // rowActions are the buttons at the end of a row: the files it saved, and
 // Retry for one that did not get done.
-func (a *app) rowActions(c *mg.Context, j operator.Job, r jobRow) {
-	mg.Row(c).Gap(sp1).AlignItems(mg.Center).Justify(mg.End).Children(func() {
+func (v *jobView) rowActions(r jobRow) {
+	a := v.a
+	mg.Row().Style(s.Gap(sp1), s.Align(s.Center), s.Justify(s.End)).Children(func() {
 		if len(r.sub.Files) > 0 {
-			if button(c, "", btnOpt{small: true, icon: icCamera, label: locales.JobsFiles()}).Width(28).Padding(0).Clicked() {
-				a.showRowFiles(r.sub)
-			}
+			button("", btnOpt{small: true, icon: icCamera, label: locales.JobsFiles()}).Style(s.Width(28), s.Padding(0)).
+				OnClick(func() { a.showRowFiles(r.sub) })
 		}
 		if r.kind.live() {
-			if button(c, locales.JobsOpen(), btnOpt{small: true}).Clicked() {
-				a.selectPhone(r.sub.Device)
-			}
+			button(locales.JobsOpen(), btnOpt{small: true}).OnClick(func() { a.selectPhone(r.sub.Device) })
 		}
-		if r.kind.retryable() && j.State != operator.JobInterrupted {
-			if button(c, locales.JobsRetry(), btnOpt{small: true, icon: icRetry}).Clicked() {
-				a.retryRows(j.ID, []int{r.n})
-			}
+		if r.kind.retryable() {
+			mg.Show(func() bool { return v.job.Get().State != operator.JobInterrupted }, func() {
+				button(locales.JobsRetry(), btnOpt{small: true, icon: icRetry}).OnClick(func() { a.retryRows(v.id, []int{r.n}) })
+			})
 		}
 	})
 }
 
 // --- a row's drawer ---
 
-// rowDrawer is the drawer of the row chosen, over the right of the page: how
+// drawer is the drawer of the row chosen, over the right of the page: how
 // it stands, its inputs, its outputs, its steps, and what can be done.
-func (a *app) rowDrawer(c *mg.Context, j operator.Job, rows []jobRow) {
-	st := &a.jobs
-	if st.row < 1 || st.row > len(rows) {
-		st.row = 0
-		return
-	}
-	r := rows[st.row-1]
-	p := pal(c)
-	if st.acceptFor != r.n || st.accept == nil {
-		st.accept, st.acceptFor, st.acceptErr = map[string]string{}, r.n, ""
-		for _, f := range j.Spec.Outputs {
-			if v, ok := r.sub.Values[f.Name]; ok {
-				st.accept[f.Name] = valueText(v)
-				if v.File != "" {
-					st.accept[f.Name] = v.File
-				}
-			}
+func (v *jobView) drawer() {
+	a := v.a
+	shown := func() int {
+		if n := a.jobs.row.Get(); n >= 1 && n <= len(v.rows.Get()) {
+			return n
 		}
+		return 0
 	}
-	if c.Shortcut(0, mg.KeyEscape) {
-		st.row = 0
-	}
-	panel := mg.Column(c.Key("drawer")).Absolute().Top(headerHeight).Right(0).Bottom(0).Width(jobDrawerW).
-		Background(p.panel).BorderWidth(0, 0, 0, 1).BorderColor(p.line).Shadow(-8, 0, 24, 0, p.shadowHi).Label(rowTitle(r))
-	panel.Children(func() {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Padding(sp3, sp3, sp3, sp4).BorderWidth(0, 0, 1, 0).BorderColor(p.line).Children(func() {
-			mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-				mg.Text(c, rowTitle(r)).FontSize(fsHeadline).FontWeight(fwSemibold).SingleLine()
-				mg.Text(c, cmp.Or(r.sub.DeviceName, "—")).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
+	mg.DynamicOn(shown, func(n int) {
+		if n == 0 {
+			return
+		}
+		row := mg.NewMemoFunc(func() jobRow {
+			if rows := v.rows.Get(); n <= len(rows) {
+				return rows[n-1]
+			}
+			return jobRow{n: n}
+		}, func(x, y jobRow) bool { return reflect.DeepEqual(x, y) })
+		v.drawerOf(row)
+	})
+}
+
+// drawerOf is the drawer of a row.
+func (v *jobView) drawerOf(row *mg.Memo[jobRow]) {
+	a := v.a
+	closeIt := func() { a.jobs.row.Set(0) }
+	mg.Shortcut(0, mg.KeyEscape, closeIt)
+	title := func() string { return rowTitle(row.Get()) }
+	mg.Column().Style(drawerPanel).Label(title).Children(func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Padding(sp3, sp3, sp3, sp4), s.BorderWidth(0, 0, 1, 0), s.BorderColor(pal.line)).Children(func() {
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+				mg.Text(title).Style(headline, s.SingleLine(true))
+				mg.Text(func() string { return cmp.Or(row.Get().sub.DeviceName, "—") }).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true))
 			})
-			if iconButton(c, icX, locales.ActivityPanelClose(), "", false).Clicked() {
-				st.row = 0
-			}
+			iconButton(icX, locales.ActivityPanelClose(), "", false).OnClick(closeIt)
 		})
-		mg.Scroll(c.Key("drawer-body")).Grow(1).MinHeight(0).Padding(sp4).Gap(sp4).Children(func() {
-			a.stateCell(c, r)
-			if r.kind == rowHeld {
-				a.heldCard(c, j, r)
-			}
-			if len(j.Columns) > 0 {
-				drawerSection(c, locales.JobsInputs(), func() {
-					for i, name := range j.Columns {
-						kv(c, name, rowCell(j, r.n, i), p.ink2)
-					}
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4), s.Gap(sp4)).Children(func() {
+			mg.Dynamic(func() { stateCell(row.Get()) })
+			mg.Show(func() bool { r := row.Get(); return r.kind == rowHeld && r.sub.Held != nil }, func() {
+				sr := mg.NewStore(subRow{n: row.Peek().n, sub: row.Peek().sub})
+				mg.WatchFunc(row.Get, func(r, _ jobRow) {
+					sr.Set(subRow{n: r.n, sub: r.sub})
+				}, func(a, b jobRow) bool { return a.n == b.n && reflect.DeepEqual(a.sub, b.sub) })
+				a.heldCard(needsJob{v.id, v.job.Get}, sr)
+			})
+			mg.Show(func() bool { return len(v.job.Get().Columns) > 0 }, func() {
+				drawerSection(locales.JobsInputs(), func() {
+					mg.For(func() []string { return v.job.Get().Columns }, func(name string) string { return name }, func(name string) {
+						kv(name, func() string {
+							j := v.job.Get()
+							return rowCell(j, row.Get().n, slices.Index(j.Columns, name))
+						}, pal.ink2)
+					})
 				})
-			}
-			if len(j.Spec.Outputs) > 0 {
-				drawerSection(c, locales.JobsOutputs(), func() { a.drawerOutputs(c, j, r) })
-			}
-			drawerSection(c, locales.JobsDrawerSteps(), func() { a.drawerSteps(c, r) })
+			})
+			mg.Show(func() bool { return len(v.job.Get().Spec.Outputs) > 0 }, func() {
+				drawerSection(locales.JobsOutputs(), func() {
+					mg.DynamicOn(func() bool { return row.Get().kind == rowReview }, func(review bool) {
+						if review {
+							v.acceptFields(row)
+						} else {
+							mg.Dynamic(func() {
+								r := row.Get()
+								for _, f := range v.job.Peek().Spec.Outputs {
+									mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+										mg.Text(f.Name).Style(s.FontSize(fsSmall), s.TextColor(pal.accentInk), s.Width(120), s.NoShrink(true), s.SingleLine(true))
+										mg.Row().Style(s.Grow(1), s.MinWidth(0)).Children(func() { valueCell(f, r) })
+									})
+								}
+							})
+						}
+					})
+				})
+			})
+			drawerSection(locales.JobsDrawerSteps(), func() { v.drawerSteps(row) })
 		})
-		mg.Row(c).Gap(sp2).Wrap().Padding(sp3, sp4).BorderWidth(1, 0, 0, 0).BorderColor(p.line).Children(func() {
-			if d := a.device(r.sub.Device); r.kind.live() && d != nil {
-				a.controlButtons(c, d.Info.ID, a.controlAt(*d), btnOpt{small: true}, false)
-			}
-			if r.sub.Device != "" && a.device(r.sub.Device) != nil {
-				if button(c, locales.JobsOpenPhone(), btnOpt{small: true}).Clicked() {
-					a.selectPhone(r.sub.Device)
+		mg.Row().Style(s.Gap(sp2), s.Wrap(true), s.Padding(sp3, sp4), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).Children(func() {
+			mg.Dynamic(func() {
+				r := row.Get()
+				if r.kind.live() && r.sub.Device != "" && a.device(r.sub.Device) != nil {
+					dev := a.phoneMemo(r.sub.Device)
+					a.controlButtons(r.sub.Device, a.controlMemo(dev), btnOpt{small: true}, false)
 				}
-			}
-			if len(r.sub.Files) > 0 {
-				if button(c, locales.JobsFiles(), btnOpt{small: true, icon: icCamera}).Clicked() {
-					a.showRowFiles(r.sub)
+				if r.sub.Device != "" && a.device(r.sub.Device) != nil {
+					button(locales.JobsOpenPhone(), btnOpt{small: true}).OnClick(func() { a.selectPhone(r.sub.Device) })
 				}
-			}
-			if r.kind.retryable() && j.State != operator.JobInterrupted {
-				if button(c, locales.JobsRetry(), btnOpt{small: true, kind: btnPrimary, icon: icRetry}).Clicked() {
-					a.retryRows(j.ID, []int{r.n})
+				if len(r.sub.Files) > 0 {
+					button(locales.JobsFiles(), btnOpt{small: true, icon: icCamera}).OnClick(func() { a.showRowFiles(r.sub) })
 				}
-			}
+				if r.kind.retryable() && v.job.Peek().State != operator.JobInterrupted {
+					button(locales.JobsRetry(), btnOpt{small: true, kind: btnPrimary, icon: icRetry}).OnClick(func() { a.retryRows(v.id, []int{r.n}) })
+				}
+			})
 		})
 	})
 }
 
+var drawerPanel = s.Of(s.Position(s.Absolute), s.Top(headerHeight), s.Right(0), s.Bottom(0), s.Width(jobDrawerW), cardIn,
+	s.Background(pal.panel), s.BorderWidth(0, 0, 0, 1), s.BorderColor(pal.line),
+	s.Shadow(s.BoxShadow{X: -8, Blur: 24, Color: pal.shadowHi}))
+
 // drawerSection is a part of the drawer under its label.
-func drawerSection(c *mg.Context, label string, fn func()) {
-	mg.Column(c).Gap(6).Children(func() {
-		sectionLabel(c, label)
+func drawerSection(label string, fn func()) {
+	mg.Column().Style(s.Gap(6)).Children(func() {
+		sectionLabel(label)
 		fn()
 	})
 }
 
 // kv is a name and its value on one line.
-func kv(c *mg.Context, name, value string, nameInk mg.Color) {
-	p := pal(c)
-	mg.Row(c).Gap(sp3).AlignItems(mg.Start).Children(func() {
-		mg.Text(c, name).FontSize(fsSmall).TextColor(nameInk).Width(120).Shrink(0).SingleLine()
-		mg.Text(c, cmp.Or(value, "—")).FontSize(fsSmall).TextColor(p.ink).Grow(1).MinWidth(0).Selectable()
+func kv[V mg.StringValue](name string, value V, nameInk s.Color) {
+	get := textOf(value)
+	mg.Row().Style(s.Gap(sp3), s.Align(s.Start)).Children(func() {
+		mg.Text(name).Style(s.FontSize(fsSmall), s.TextColor(nameInk), s.Width(120), s.NoShrink(true), s.SingleLine(true))
+		mg.Text(func() string { return cmp.Or(get(), "—") }).Style(s.FontSize(fsSmall), s.TextColor(pal.ink), s.Grow(1), s.MinWidth(0)).Selectable()
 	})
 }
 
-// drawerOutputs are the row's values. A row in review has a field for each,
-// and Accept.
-func (a *app) drawerOutputs(c *mg.Context, j operator.Job, r jobRow) {
-	p := pal(c)
-	st := &a.jobs
-	if r.kind != rowReview {
-		for _, f := range j.Spec.Outputs {
-			mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, f.Name).FontSize(fsSmall).TextColor(p.accentInk).Width(120).Shrink(0).SingleLine()
-				mg.Row(c).Grow(1).MinWidth(0).Children(func() { a.valueCell(c, f, r) })
-			})
+// acceptFields are a row in review's values, a field for each, and Accept.
+func (v *jobView) acceptFields(row *mg.Memo[jobRow]) {
+	a := v.a
+	r := row.Peek()
+	fields := v.job.Peek().Spec.Outputs
+	typed := map[string]*mg.Signal[string]{}
+	for _, f := range fields {
+		text := ""
+		if val, ok := r.sub.Values[f.Name]; ok {
+			text = cmp.Or(val.File, valueText(val))
 		}
-		return
+		typed[f.Name] = mg.NewSignal(text)
 	}
-	for _, f := range j.Spec.Outputs {
-		v := r.sub.Values[f.Name]
-		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, f.Name).FontSize(fsSmall).TextColor(pickInk(v.Unsure, p.amber, p.accentInk)).Width(120).Shrink(0).SingleLine()
-			text := st.accept[f.Name]
-			mg.TextInput(c.Key("accept-"+f.Name), &text).Label(f.Name).Grow(1).MinWidth(0)
-			st.accept[f.Name] = text
+	why := mg.NewSignal("")
+	for _, f := range fields {
+		unsure := r.sub.Values[f.Name].Unsure
+		mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+			mg.Text(f.Name).Style(s.FontSize(fsSmall), s.TextColor(pickInk(unsure, pal.amber, pal.accentInk)), s.Width(120), s.NoShrink(true), s.SingleLine(true))
+			mg.TextInput(typed[f.Name]).Label(f.Name).Style(s.Grow(1), s.MinWidth(0))
 		})
 	}
-	redText(c, st.acceptErr)
-	mg.Row(c).Justify(mg.End).Children(func() {
-		if button(c, locales.JobsAccept(), btnOpt{small: true, kind: btnPrimary, icon: icCheck}).Clicked() {
-			values, err := acceptedValues(j.Spec.Outputs, r.sub.Values, st.accept)
+	redText(why)
+	mg.Row().Style(s.Justify(s.End)).Children(func() {
+		button(locales.JobsAccept(), btnOpt{small: true, kind: btnPrimary, icon: icCheck}).OnClick(func() {
+			text := map[string]string{}
+			for name, sig := range typed {
+				text[name] = sig.Peek()
+			}
+			values, err := acceptedValues(fields, row.Peek().sub.Values, text)
 			if err != nil {
-				st.acceptErr = err.Error()
+				why.Set(err.Error())
 				return
 			}
-			a.acceptRow(j.ID, r.n, values)
-		}
+			why.Set("")
+			a.acceptRow(v.id, row.Peek().n, values)
+		})
 	})
 }
 
@@ -1533,90 +1604,113 @@ func parseYesNo(s string) (bool, bool) {
 
 // drawerSteps are the steps of the row's task while the gateway has them,
 // else how it ended.
-func (a *app) drawerSteps(c *mg.Context, r jobRow) {
-	p := pal(c)
-	if t := a.jobsView().tasks[r.sub.TaskID]; t != nil && len(t.Steps) > 0 {
-		for i, s := range t.Steps {
-			first, _ := splitStep(s.Text)
-			last := i == len(t.Steps)-1
-			ink := p.ink2
-			if last && r.kind == rowNeeds {
-				ink = p.amber
+func (v *jobView) drawerSteps(row *mg.Memo[jobRow]) {
+	a := v.a
+	type step struct {
+		text string
+		last bool
+	}
+	steps := mg.NewMemoFunc(func() []step {
+		id := row.Get().sub.TaskID
+		for _, t := range a.tasks.Get() {
+			if t.ID == id {
+				out := make([]step, len(t.Steps))
+				for i, st := range t.Steps {
+					first, _ := splitStep(st.Text)
+					out[i] = step{stepText(first), i == len(t.Steps)-1}
+				}
+				return out
 			}
-			mg.Row(c.Key(fmt.Sprintf("step-%d", i))).Gap(sp2).AlignItems(mg.Start).Children(func() {
-				mg.Text(c, strconv.Itoa(i+1)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").Width(18).Shrink(0).TextAlign(mg.End)
-				mg.Text(c, stepText(first)).FontSize(fsSmall).TextColor(ink).Grow(1).MinWidth(0)
-			})
 		}
-		return
+		return nil
+	}, slices.Equal)
+	mg.Show(func() bool { return len(steps.Get()) > 0 }, func() {
+		mg.Column().Style(s.Gap(6)).Children(func() {
+			mg.For(func() []int { return indexes(len(steps.Get())) }, func(i int) int { return i }, func(i int) {
+				st := func() step {
+					if l := steps.Get(); i < len(l) {
+						return l[i]
+					}
+					return step{}
+				}
+				mg.Row().Style(s.Gap(sp2), s.Align(s.Start)).Children(func() {
+					mg.Text(strconv.Itoa(i+1)).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.Width(18), s.NoShrink(true), s.TextAlign(s.End))
+					mg.Text(func() string { return st().text }).Style(secondary, s.Grow(1), s.MinWidth(0),
+						s.When(func() bool { return st().last && row.Get().kind == rowNeeds }, s.TextColor(pal.amber)))
+				})
+			})
+		})
+	}, func() {
+		mg.Text(func() string {
+			r := row.Get()
+			return cmp.Or(strings.TrimSpace(r.sub.Summary), r.kind.label())
+		}).Style(secondary, s.LineHeight(1.45)).Selectable()
+	})
+}
+
+// indexes are 0 to n-1.
+func indexes(n int) []int {
+	out := make([]int, n)
+	for i := range out {
+		out[i] = i
 	}
-	text := strings.TrimSpace(r.sub.Summary)
-	if text == "" {
-		text = r.kind.label()
-	}
-	mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink2).Selectable()
+	return out
 }
 
 // --- the sheets ---
 
-// jobSheets are the job page's sheets: Edit instruction, Add rows and Save
-// as template.
-func (a *app) jobSheets(c *mg.Context, j operator.Job, rows []jobRow) {
-	a.instructionSheet(c, j, rows)
-	a.addRowsSheet(c, j)
-	a.nameSheet(c, "job-template", &a.jobs.tplName)
-}
-
-// editInstruction opens Edit instruction on the current words.
-func (a *app) editInstruction(j operator.Job) {
-	e := &a.jobs.edit
-	*e = instrEdit{open: true, job: j.ID, text: j.Spec.Current().Text, gen: e.gen + 1}
-}
-
 // instructionSheet is Edit instruction (D10): the words, then one choice on
 // save: the rows not started (the default), or the ended rows too, which may
 // post or pay twice. Running rows finish on the version they started.
-func (a *app) instructionSheet(c *mg.Context, j operator.Job, rows []jobRow) {
-	e := &a.jobs.edit
-	if !e.open || e.job != j.ID {
-		return
-	}
-	p := pal(c)
-	var ended, running, left int
-	for _, r := range rows {
-		switch {
-		case r.kind.live() || r.kind == rowHeld:
-			running++
-		case r.kind == rowQueued || r.kind == rowWaiting:
-			left++
-		default:
-			ended++
+func (v *jobView) instructionSheet() {
+	a := v.a
+	sheet(v.edit, func() {
+		j, rows := v.job.Peek(), v.rows.Peek()
+		var ended, running, left int
+		for _, r := range rows {
+			switch {
+			case r.kind.live() || r.kind == rowHeld:
+				running++
+			case r.kind == rowQueued || r.kind == rowWaiting:
+				left++
+			default:
+				ended++
+			}
 		}
-	}
-	next := instrVersion(j) + 1
-	sheet(c.Key("job-edit"), &e.open, func() {
-		mg.Text(c, locales.JobsEditInstruction()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Column(c).Width(560).Gap(sp3).Children(func() {
-			mg.TextArea(c.Key(fmt.Sprintf("job-edit-%d", e.gen)), &e.text).Label(locales.JobsEditInstruction()).Lines(4, 10).AutoFocus()
-			mg.Text(c, locales.JobsEditCounts(ended, running, left)).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum")
-			mg.RadioGroup(c, func() {
-				choice := func(v int, label, note string, warn bool) {
-					opt := mg.RadioBase(c.Key(fmt.Sprintf("rerun-%d", v)), &e.rerun, v).Gap(sp3).Padding(10, sp3).Radius(rControl).
-						AlignItems(mg.Start).FillWidth().Label(label)
-					if e.rerun == v {
-						opt.Background(p.sel)
-					} else if opt.Hovered() {
-						opt.Background(p.bg3)
+		text := mg.NewSignal(j.Spec.Current().Text)
+		rerun := mg.NewSignal(0)
+		busy := mg.NewSignal(false)
+		why := mg.NewSignal("")
+		save := func() {
+			id, words, again := v.id, text.Peek(), rerun.Peek() == 1
+			busy.Set(true)
+			why.Set("")
+			go func() {
+				err := a.opt.Pilot.EditInstruction(id, words, again)
+				a.post(func() {
+					busy.Set(false)
+					if err != nil {
+						why.Set(a.errorText(err))
+						return
 					}
-					opt.Children(func() {
-						ring := mg.Box(c).Size(16, 16).Radius(8).Border(1, p.line2).Background(p.panel).Center().Shrink(0).Margin(1, 0, 0, 0)
-						if e.rerun == v {
-							ring.Border(5, p.accentBtn)
-						}
-						mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-							mg.Text(c, label).FontWeight(fwMedium)
+					v.edit.Set(false)
+					a.readJobs()
+				})
+			}()
+		}
+		mg.Text(locales.JobsEditInstruction()).Style(titleText).Role(mg.RoleHeading)
+		mg.Column().Style(s.Width(560), s.Gap(sp3)).Children(func() {
+			mg.TextArea(text).Lines(4, 10).Label(locales.JobsEditInstruction()).AutoFocus()
+			mg.Text(locales.JobsEditCounts(ended, running, left)).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"))
+			mg.RadioGroup(func() {
+				choice := func(n int, label, note string, warn bool) {
+					on := func() bool { return rerun.Get() == n }
+					mg.RadioBase(rerun, n).Label(label).Style(rerunChoice, s.When(on, s.Background(pal.sel), s.Hover(s.Background(pal.sel)))).Children(func() {
+						mg.Box().Style(radioRing, s.When(on, s.BorderWidth(5), s.BorderColor(pal.accentBtn)))
+						mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+							mg.Text(label).Style(s.FontWeight(fwMedium))
 							if note != "" {
-								mg.Text(c, note).FontSize(fsSmall).TextColor(pickInk(warn, p.amber, p.ink2))
+								mg.Text(note).Style(secondary, s.When(warn, s.TextColor(pal.amber)))
 							}
 						})
 					})
@@ -1625,59 +1719,73 @@ func (a *app) instructionSheet(c *mg.Context, j operator.Job, rows []jobRow) {
 				choice(1, locales.JobsEditRerun(ended), locales.JobsEditRerunWarn(), true)
 			})
 			if running > 0 {
-				mg.Text(c, locales.JobsEditRunning(running, instrVersion(j))).FontSize(fsCaption).TextColor(p.ink3)
+				mg.Text(locales.JobsEditRunning(running, instrVersion(j))).Style(caption, s.TextColor(pal.ink3))
 			}
 		})
-		redText(c, e.err)
-		if sheetActions(c, &e.open, locales.JobsEditSave(next), e.busy || strings.TrimSpace(e.text) == "") {
-			a.saveInstruction()
-		}
+		redText(why)
+		sheetActions(v.edit, locales.JobsEditSave(instrVersion(j)+1),
+			func() bool { return busy.Get() || strings.TrimSpace(text.Get()) == "" }, save)
 	})
 }
 
-// saveInstruction gives the task the words of the sheet as a new version,
-// with the person's choice for the rows that ended.
-func (a *app) saveInstruction() {
-	e := &a.jobs.edit
-	f := a.opt.Pilot
-	id, text, rerun := e.job, e.text, e.rerun == 1
-	e.busy, e.err = true, ""
-	go func() {
-		err := f.EditInstruction(id, text, rerun)
-		a.post(func() {
-			e.busy = false
-			if err != nil {
-				e.err = a.errorText(err)
-				return
-			}
-			e.open = false
-			a.jobs.read = time.Time{}
-		})
-	}()
-}
+var (
+	rerunChoice = s.Of(s.Gap(sp3), s.Padding(10, sp3), s.Radius(rControl), s.Align(s.Start), s.Width(s.Fill), s.Justify(s.Start), fade,
+		s.Hover(s.Background(pal.bg3)))
+	radioRing = s.Of(s.Size(16), s.Radius(8), s.BorderWidth(1), s.BorderColor(pal.line2), s.Background(pal.panel), s.NoShrink(true),
+		s.MarginTop(1))
+)
 
 // addRowsSheet is Add rows: lines pasted from a spreadsheet, their cells in
 // the order of the task's columns, shown over the field.
-func (a *app) addRowsSheet(c *mg.Context, j operator.Job) {
-	ad := &a.jobs.add
-	if !ad.open || ad.job != j.ID {
-		return
-	}
-	p := pal(c)
-	rows, perr := pastedRows(ad.text)
-	sheet(c.Key("job-add-rows"), &ad.open, func() {
-		mg.Text(c, locales.JobsAddRows()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Column(c).Width(560).Gap(sp2).Children(func() {
-			mg.Text(c, strings.Join(j.Columns, "\t")).Font("monospace").FontSize(fsCaption).TextColor(p.ink3).SingleLine()
-			mg.TextArea(c.Key(fmt.Sprintf("job-add-%d", ad.gen)), &ad.text).Label(locales.JobsAddRows()).Font("monospace").Lines(5, 10).AutoFocus()
+func (v *jobView) addRowsSheet() {
+	a := v.a
+	sheet(v.add, func() {
+		text := mg.NewSignal("")
+		busy := mg.NewSignal(false)
+		why := mg.NewSignal("")
+		type parsed struct {
+			rows [][]string
+			err  error
+		}
+		got := mg.NewMemoFunc(func() parsed {
+			rows, err := pastedRows(text.Get())
+			return parsed{rows, err}
+		}, func(x, y parsed) bool { return reflect.DeepEqual(x, y) })
+		mg.Text(locales.JobsAddRows()).Style(titleText).Role(mg.RoleHeading)
+		mg.Column().Style(s.Width(560), s.Gap(sp2)).Children(func() {
+			mg.Text(strings.Join(v.job.Peek().Columns, "\t")).Style(caption, s.Font("monospace"), s.TextColor(pal.ink3), s.SingleLine(true))
+			mg.TextArea(text).Lines(5, 10).Label(locales.JobsAddRows()).Style(s.Font("monospace")).AutoFocus()
 		})
-		redText(c, ad.err)
-		if perr != nil {
-			redText(c, a.errorText(perr))
-		}
-		if sheetActions(c, &ad.open, locales.JobsAddRowsCount(len(rows)), ad.busy || len(rows) == 0 || perr != nil) {
-			a.addRows(j.ID, rows)
-		}
+		redText(why)
+		redText(func() string {
+			if err := got.Get().err; err != nil {
+				return a.errorText(err)
+			}
+			return ""
+		})
+		label := mg.NewMemo(func() string { return locales.JobsAddRowsCount(len(got.Get().rows)) })
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Justify(s.End)).Children(func() {
+			button(locales.SettingsCancel(), btnOpt{small: true}).OnClick(func() { v.add.Set(false) })
+			mg.ButtonBase().Style(buttonStyles[btnPrimary][1][0]).Label(label).
+				Disabled(func() bool { p := got.Get(); return busy.Get() || len(p.rows) == 0 || p.err != nil }).
+				OnClick(func() {
+					rows := got.Peek().rows
+					busy.Set(true)
+					why.Set("")
+					go func() {
+						err := a.opt.Pilot.AddRows(v.id, rows)
+						a.post(func() {
+							busy.Set(false)
+							a.readJobs()
+							if err != nil {
+								why.Set(a.errorText(err))
+								return
+							}
+							v.add.Set(false)
+						})
+					}()
+				}).Children(func() { mg.Text(label).Style(s.NoWrap(true)) })
+		})
 	})
 }
 
@@ -1706,26 +1814,6 @@ func pastedRows(text string) ([][]string, error) {
 	return out, nil
 }
 
-// addRows appends the rows to the task, which may ask the person to
-// authorize it again.
-func (a *app) addRows(id string, rows [][]string) {
-	ad := &a.jobs.add
-	f := a.opt.Pilot
-	ad.busy, ad.err = true, ""
-	go func() {
-		err := f.AddRows(id, rows)
-		a.post(func() {
-			ad.busy = false
-			a.jobs.read = time.Time{}
-			if err != nil {
-				ad.err = a.errorText(err)
-				return
-			}
-			ad.open = false
-		})
-	}()
-}
-
 // --- what the person does ---
 
 // phoneFiler is a gateway that tells where a phone's files are on this
@@ -1749,12 +1837,12 @@ func (a *app) jobDo(what string, fn func() error) {
 	go func() {
 		err := fn()
 		a.post(func() {
-			a.jobs.read = time.Time{}
+			a.readJobs()
 			if err == nil {
 				return
 			}
 			if text := a.errorText(err); text != "" {
-				a.toasts = append(a.toasts, locales.ToastCouldNot(what, text))
+				a.toast(locales.ToastCouldNot(what, text))
 			}
 		})
 	}()
@@ -1764,11 +1852,10 @@ func (a *app) jobDo(what string, fn func() error) {
 // authorize it first and then waits: off the main thread, with the buttons
 // off until it answers.
 func (a *app) askingJob(what string, fn func() error) {
-	st := &a.jobs
-	st.busy = true
+	a.jobs.busy.Set(true)
 	a.jobDo(what, func() error {
 		err := fn()
-		a.post(func() { st.busy = false })
+		a.post(func() { a.jobs.busy.Set(false) })
 		return err
 	})
 }
@@ -1783,8 +1870,8 @@ func (a *app) confirmJob(id string) {
 	a.askingJob(locales.JobsCallStart(), func() error { return a.opt.Pilot.ConfirmJob(id) })
 }
 
-// retryRows runs rows of a job again, which may ask the person to authorize it
-// first (askingJob).
+// retryRows runs rows of a job again, which may ask the person to authorize
+// it first (askingJob).
 func (a *app) retryRows(id string, rows []int) {
 	a.askingJob(locales.JobsCallRetry(), func() error { return a.opt.Pilot.RetryRows(id, rows) })
 }
@@ -1811,7 +1898,6 @@ func (a *app) answerHeld(id string, row int, allow bool) {
 // acceptRow ends a row in review done, with the person's values for the
 // fields they gave.
 func (a *app) acceptRow(id string, row int, values map[string]operator.Value) {
-	a.jobs.acceptErr = ""
 	a.jobDo(locales.JobsCallAccept(), func() error { return a.opt.Pilot.AcceptRow(id, row, values) })
 }
 
@@ -1838,10 +1924,36 @@ func (a *app) exportJob(j operator.Job, format string) {
 		a.post(func() {
 			switch {
 			case err != nil:
-				a.toasts = append(a.toasts, locales.ExportFailed(err.Error()))
+				a.toast(locales.ExportFailed(err.Error()))
 			case path != "":
-				a.toasts = append(a.toasts, locales.DatasetsExported(filepath.Base(path), filepath.Base(filepath.Dir(path))))
+				a.toast(locales.DatasetsExported(filepath.Base(path), filepath.Base(filepath.Dir(path))))
 			}
 		})
 	}()
+}
+
+// runningCount is how many jobs run, followed: the count on the sidebar's
+// Tasks.
+func (a *app) runningCount() int {
+	n := 0
+	for _, j := range a.jobs.list.Get() {
+		if j.State == operator.JobRunning {
+			n++
+		}
+	}
+	return n
+}
+
+// needsCount is how many things wait for the person, followed: open
+// requests, and the tasks' held rows and rows in review.
+func (a *app) needsCount() int {
+	n := len(a.needs.Get())
+	for _, j := range a.jobs.list.Get() {
+		for _, s := range latestSubs(j) {
+			if s.State == operator.SubHeld || s.State == operator.SubReview {
+				n++
+			}
+		}
+	}
+	return n
 }

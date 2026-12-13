@@ -1,39 +1,15 @@
 package ui
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
 )
-
-// press clicks a button or a row by its name and lets the frame settle.
-func press(t *testing.T, tt *mg.Tester, name string) {
-	t.Helper()
-	if err := tt.Click(name); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-}
-
-// typeIn replaces the text of the field labelled label with text.
-func typeIn(t *testing.T, tt *mg.Tester, label, text string) {
-	t.Helper()
-	f, ok := tt.AccessByRole(mg.RoleTextField, label)
-	if !ok {
-		t.Fatalf("no field %q in %q", label, tt.Texts())
-	}
-	tt.ClickAt(f.Bounds.X+f.Bounds.W/2, f.Bounds.Y+f.Bounds.H/2)
-	tt.Command("selectAll")
-	tt.Type(text)
-	tt.Frame()
-}
 
 // Delete asks first for a skill, a definition and a file that was refused,
 // Escape leaves it, and Delete in the question removes it.
@@ -62,11 +38,12 @@ func TestDeleteAsks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			ta, fp, tt := newAgentsApp(t, c.tab)
 			c.setup(t, fp)
-			ta.skills.read, ta.defs.read = time.Time{}, time.Time{}
+			ta.readSkills()
+			ta.readDefs()
 			tt.Frame()
 			press(t, tt, c.row)
 			press(t, tt, locales.SettingsDelete())
-			if !hasText(tt, locales.SettingsDeleteTitle(c.title)) || c.count(fp) != 1 {
+			if !tt.HasText(locales.SettingsDeleteTitle(c.title)) || c.count(fp) != 1 {
 				t.Fatalf("the question is not asked, or it deleted before the answer: %q", tt.Texts())
 			}
 			tt.Key(0, mg.KeyEscape)
@@ -75,8 +52,8 @@ func TestDeleteAsks(t *testing.T) {
 				t.Fatal("Escape deleted it")
 			}
 			press(t, tt, locales.SettingsDelete())
-			tt.Key(0, mg.KeyEnter)
-			tt.Frame()
+			press(t, tt, locales.SettingsDelete()) // the question's
+			settle(tt)
 			if c.count(fp) != 0 {
 				t.Fatal("not deleted")
 			}
@@ -89,35 +66,24 @@ func TestFormsEscape(t *testing.T) {
 	for _, c := range []struct {
 		tab  int
 		open string
-		form func(ta *testApp) *bool
 		name string
 		kept func(fp *fakePilot) bool
 	}{
-		{tabSkills, locales.SettingsSkillsNew(), func(ta *testApp) *bool { return &ta.skills.form.open }, "demo",
+		{tabSkills, locales.SettingsSkillsNew(), "demo",
 			func(fp *fakePilot) bool { l, _ := fp.skills.List(); return len(l) > 0 }},
-		{tabDefs, locales.SettingsDefsNew(), func(ta *testApp) *bool { return &ta.defs.form.open }, "careful",
+		{tabDefs, locales.SettingsDefsNew(), "careful",
 			func(fp *fakePilot) bool { _, ok := fp.defs.Get("careful"); return ok }},
 	} {
-		ta, fp, tt := newAgentsApp(t, c.tab)
+		_, fp, tt := newAgentsApp(t, c.tab)
 		press(t, tt, c.open)
 		typeIn(t, tt, locales.SettingsName(), c.name)
-		if !*c.form(ta) {
+		if !formOpen(tt) {
 			t.Fatalf("%s did not open the form", c.open)
 		}
 		tt.Key(0, mg.KeyEscape)
-		tt.Frame()
-		if *c.form(ta) || c.kept(fp) {
-			t.Errorf("%s: Escape left the form open (%v) or wrote it", c.open, *c.form(ta))
+		settle(tt)
+		if formOpen(tt) || c.kept(fp) {
+			t.Errorf("%s: Escape left the form open (%v) or wrote it", c.open, formOpen(tt))
 		}
-	}
-}
-
-func writeFile(t *testing.T, path, text string) {
-	t.Helper()
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
-		t.Fatal(err)
 	}
 }

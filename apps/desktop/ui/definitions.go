@@ -2,12 +2,13 @@ package ui
 
 import (
 	"errors"
-	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -20,68 +21,23 @@ import (
 // which are written, edited and deleted here, or by hand in their folder.
 // The harness judges each one when it is saved.
 
-// defsState is the Definitions tab.
-type defsState struct {
-	list     []operator.Definition
-	problems []operator.DefProblem
-	read     time.Time
-	sel      string // the key of the row chosen
-	del      deleteAsk
-	form     defForm
-}
-
-// defForm is the form that writes a definition: a new one, or old edited.
-type defForm struct {
-	open                     bool
-	old                      string
-	name, desc, tools, model string
-	steps, minutes, cost     string
-	body                     string
-	all                      bool        // the agent has every skill
-	skills                   []skillPick // the skills it may have, when all is off
-	err                      string
-	gen                      int
-
-	// exts are the definition's extensions: those it names, with the
-	// capabilities the form ticks.
-	exts []string
-}
-
-// skillPick is a skill of a definition's list: ticked when the agent has it,
-// gone when the person no longer has the skill.
-type skillPick struct {
-	name     string
-	on, gone bool
-}
-
-func (st *defsState) reload(store *operator.Definitions) {
-	st.list, st.problems = store.List()
-	st.read = time.Now()
-}
-
-func (a *app) readDefs() {
-	if st := &a.defs; st.read.IsZero() || time.Since(st.read) > skillsRefresh {
-		st.reload(a.opt.Pilot.Definitions())
-	}
-}
-
 // defRow is a row of the list: a definition, or a file that was refused.
 type defRow struct {
-	key     string
-	name    string
-	def     *operator.Definition
-	problem *operator.DefProblem
+	key, name string
+	def       operator.Definition
+	problem   operator.DefProblem
+	bad       bool
 }
 
-func (st *defsState) rows() []defRow {
+func defRowKey(r defRow) string { return r.key }
+
+func defRows(l defList) []defRow {
 	var rows []defRow
-	for i := range st.list {
-		d := &st.list[i]
+	for _, d := range l.List {
 		rows = append(rows, defRow{key: d.Name, name: d.Name, def: d})
 	}
-	for i := range st.problems {
-		p := &st.problems[i]
-		rows = append(rows, defRow{key: "problem:" + p.File, name: p.File, problem: p})
+	for _, p := range l.Problems {
+		rows = append(rows, defRow{key: "problem:" + p.File, name: p.File, problem: p, bad: true})
 	}
 	return rows
 }
@@ -123,157 +79,209 @@ func defSkills(d operator.Definition) string {
 	return strings.Join(d.Skills, ", ")
 }
 
-// definitionsPane is the list and the detail.
-func (a *app) definitionsPane(c *mg.Context) {
-	store := a.opt.Pilot.Definitions()
-	st := &a.defs
-	a.readDefs()
-	c.After(skillsRefresh)
-	rows := st.rows()
-	cur := chosenRow(rows, st.sel, func(r defRow) string { return r.key })
-	panes(c, "defs", func() {
-		mg.Scroll(c.Key("rows")).Grow(1).MinHeight(0).Children(func() {
-			for i, r := range rows {
-				a.defRow(c, r, i == cur, i == len(rows)-1)
-			}
-		})
-	}, func() {
-		if cur >= 0 {
-			a.defDetail(c, rows[cur])
-		}
-	})
-	if st.del.answered(c) {
-		if err := store.Delete(st.del.name); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
-		} else if a.settings.PilotAgent == st.del.name {
-			a.settings.PilotAgent = ""
-			a.changed()
-		}
-		st.reload(store)
-	}
-	a.defFormSheet(c, store)
+// defsPane is the Definitions tab while Settings › Agents shows its parts.
+type defsPane struct {
+	a     *app
+	store *operator.Definitions
+
+	// sel is the key of the row chosen; shown, the row the detail shows.
+	sel   *mg.Signal[string]
+	rows  *mg.Memo[[]defRow]
+	shown *mg.Memo[defRow]
+	del   deleteAsk
+
+	// formOpen shows the form that writes a definition, from formDef, kept
+	// under formOld: "" for a new one.
+	formOpen *mg.Signal[bool]
+	formDef  operator.Definition
+	formOld  string
 }
 
-func (a *app) defRow(c *mg.Context, r defRow, on, last bool) {
-	p := pal(c)
-	var words, trailing func()
-	if r.def != nil {
-		words = paneWords(c, r.name, defModel(*r.def), "", r.def.Builtin, false, false)
+func (a *app) newDefsPane() *defsPane {
+	p := &defsPane{a: a, store: a.opt.Pilot.Definitions(), sel: mg.NewSignal(""), del: newDeleteAsk(), formOpen: mg.NewSignal(false)}
+	same := func(x, y []defRow) bool { return reflect.DeepEqual(x, y) }
+	p.rows = mg.NewMemoFunc(func() []defRow { return defRows(a.kit.defs.Get()) }, same)
+	p.shown = mg.NewMemoFunc(func() defRow {
+		rows := p.rows.Get()
+		if i := chosenRow(rows, p.sel.Get(), defRowKey); i >= 0 {
+			return rows[i]
+		}
+		return defRow{}
+	}, func(x, y defRow) bool { return reflect.DeepEqual(x, y) })
+	return p
+}
+
+// view is the list and the detail.
+func (p *defsPane) view() {
+	panes(func() {
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			mg.For(p.rows, defRowKey, p.row)
+		})
+	}, func() {
+		mg.Dynamic(func() { p.detail(p.shown.Get()) })
+	})
+}
+
+// sheets are the question before Delete and the form.
+func (p *defsPane) sheets() {
+	p.del.dialog(p.delete)
+	p.formSheet()
+}
+
+// delete deletes a definition; Ask Automan runs its own operator again when
+// it ran that one.
+func (p *defsPane) delete(name string) {
+	a := p.a
+	if err := p.store.Delete(name); err != nil {
+		a.toast(locales.SettingsErrChange(err.Error()))
+	} else if a.settings.Peek().PilotAgent == name {
+		a.changeSettings(func(s *Settings) { s.PilotAgent = "" })
+	}
+	a.readDefs()
+}
+
+func (p *defsPane) row(r defRow) {
+	last := func() bool {
+		rows := p.rows.Get()
+		return len(rows) > 0 && rows[len(rows)-1].key == r.key
+	}
+	words := func() { paneWords(r.name, locales.SettingsRefused(errText(r.problem.Err)), "", false, true, false) }
+	var trailing func()
+	if !r.bad {
+		words = func() { paneWords(r.name, defModel(r.def), "", r.def.Builtin, false, false) }
 		trailing = func() {
 			who := locales.SettingsSkillsYours()
 			if r.def.Builtin {
 				who = locales.SettingsSkillsBuiltIn()
 			}
-			mg.Text(c, who).FontSize(fsSmall).TextColor(p.ink2).Shrink(0)
+			mg.Text(who).Style(secondary, s.NoShrink(true))
 		}
-	} else {
-		words = paneWords(c, r.name, locales.SettingsRefused(r.problem.Err.Error()), "", false, true, false)
 	}
-	if paneRow(c, "def-"+r.key, on, last, r.name, words, trailing) {
-		a.defs.sel = r.key
-	}
+	mg.DynamicOn(last, func(last bool) {
+		paneRow(func() bool { return p.shown.Get().key == r.key }, last, r.name, func() { p.sel.Set(r.key) }, words, trailing)
+	})
 }
 
-// defDetail is the definition chosen: its fields and its prompt.
-func (a *app) defDetail(c *mg.Context, r defRow) {
-	st := &a.defs
-	if r.problem != nil {
-		paneHead(c, r.name, false, func() {
-			if r.problem.Name != "" && button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
-				st.del.ask(r.problem.Name)
+// detail is the definition shown: its fields and its prompt.
+func (p *defsPane) detail(r defRow) {
+	switch {
+	case r.key == "":
+		return
+	case r.bad:
+		paneHead(r.name, false, func() {
+			if r.problem.Name != "" {
+				button(locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).OnClick(func() { p.del.ask(r.problem.Name) })
 			}
 		})
-		redText(c, locales.SettingsRefused(r.problem.Err.Error()))
+		redText(locales.SettingsRefused(errText(r.problem.Err)))
 		return
 	}
-	d := *r.def
-	paneHead(c, d.Name, d.Builtin, func() {
+	d := r.def
+	paneHead(d.Name, d.Builtin, func() {
 		if d.Builtin {
-			if button(c, locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).Clicked() {
-				a.duplicateDefinition(d)
-			}
+			button(locales.SettingsDefsDuplicate(), btnOpt{small: true, icon: icCopy}).OnClick(func() {
+				c := d
+				c.Name += "-copy"
+				p.open(c, "")
+			})
 			return
 		}
-		if button(c, locales.SettingsEdit(), btnOpt{small: true}).Clicked() {
-			a.editDefinition(d)
-		}
-		if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
-			st.del.ask(d.Name)
-		}
+		button(locales.SettingsEdit(), btnOpt{small: true}).OnClick(func() { p.open(d, d.Name) })
+		button(locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).OnClick(func() { p.del.ask(d.Name) })
 	})
-	paneLabel(c, locales.SettingsDefsFields(), "")
+	paneLabel(locales.SettingsDefsFields(), "")
 	kv := [][2]string{{"name", d.Name}, {"description", d.Description}, {"extensions", strings.Join(d.Extensions, ", ")},
 		{"tools", strings.Join(d.Tools, ", ")}, {"model", defModel(d)}, {"limits", defLimits(d)}, {"skills", defSkills(d)}}
-	p := pal(c)
-	mg.Column(c).Gap(sp2).Shrink(0).Children(func() {
+	mg.Column().Style(s.Gap(sp2), s.NoShrink(true)).Children(func() {
 		for _, e := range kv {
-			mg.Row(c).Gap(sp3).AlignItems(mg.Start).Children(func() {
-				mg.Text(c, e[0]).FontSize(fsCaption).TextColor(p.ink3).Width(84).Shrink(0)
-				mg.Text(c, e[1]).Font("monospace").FontSize(fsCaption).LineHeight(1.5).Grow(1).MinWidth(0).Selectable()
+			mg.Row().Style(s.Gap(sp3), s.Align(s.Start)).Children(func() {
+				mg.Text(e[0]).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.Width(84), s.NoShrink(true))
+				mg.Text(e[1]).Style(s.Font("monospace"), s.FontSize(fsCaption), s.LineHeight(1.5), s.Grow(1), s.MinWidth(0)).Selectable()
 			})
 		}
 	})
-	paneLabel(c, locales.SettingsDefsPrompt(), locales.SettingsSkillsLines(strings.Count(d.Body, "\n")+1))
-	codeBox(c, "prompt", d.Body).Grow(1)
+	paneLabel(locales.SettingsDefsPrompt(), locales.SettingsSkillsLines(strings.Count(d.Body, "\n")+1))
+	codeBox(d.Body).Style(s.Grow(1))
 }
 
-func (a *app) newDefinition() { a.openDefForm(operator.Definition{}, "") }
+// create opens the form of a new definition.
+func (p *defsPane) create() { p.open(operator.Definition{}, "") }
 
-func (a *app) editDefinition(d operator.Definition) { a.openDefForm(d, d.Name) }
-
-// duplicateDefinition opens the form of a new definition that starts as d.
-func (a *app) duplicateDefinition(d operator.Definition) {
-	d.Name += "-copy"
-	a.openDefForm(d, "")
+// open opens the form with d's words; old is the name d is kept under, ""
+// for a new one.
+func (p *defsPane) open(d operator.Definition, old string) {
+	p.a.readSkills() // for the form's list of skills
+	p.formDef, p.formOld = d, old
+	p.formOpen.Set(true)
 }
 
-// openDefForm opens the form with d's words; old is the name d is kept
-// under, "" for a new one.
-func (a *app) openDefForm(d operator.Definition, old string) {
-	f := &a.defs.form
-	*f = defForm{open: true, old: old, name: d.Name, desc: d.Description, tools: strings.Join(d.Tools, ", "), model: d.Model,
-		body: d.Body, all: d.Skills == nil, exts: d.Extensions, gen: f.gen + 1}
-	if d.Extensions == nil {
+// skillPick is a skill of a definition's list: ticked when the agent has it,
+// gone when the person no longer has the skill.
+type skillPick struct {
+	name string
+	on   *mg.Signal[bool]
+	gone bool
+}
+
+// defForm is the form's fields as they are typed.
+type defForm struct {
+	name, desc, tools, model *mg.Signal[string]
+	steps, minutes, cost     *mg.Signal[string]
+	body                     *mg.Signal[string]
+	all                      *mg.Signal[bool] // the agent has every skill
+	skills                   []skillPick      // the skills it may have, when all is off
+	// exts are the definition's extensions: those it names, with the
+	// capabilities the form ticks.
+	exts []string
+}
+
+// newDefForm is the form of d. The skills d lists keep their order, those
+// gone too; the person's others follow, ticked when d has them all.
+func (p *defsPane) newDefForm(d operator.Definition) *defForm {
+	number := func(n int) string {
+		if n > 0 {
+			return strconv.Itoa(n)
+		}
+		return ""
+	}
+	cost := ""
+	if d.Cost > 0 {
+		cost = strconv.FormatFloat(d.Cost, 'f', -1, 64)
+	}
+	exts := d.Extensions
+	if exts == nil {
 		// A new definition names the extensions of Automan's operator.
-		if op, ok := a.opt.Pilot.Definitions().Get(""); ok {
-			f.exts = op.Extensions
+		if op, ok := p.store.Get(""); ok {
+			exts = op.Extensions
 		}
 	}
-	if d.Steps > 0 {
-		f.steps = strconv.Itoa(d.Steps)
-	}
-	if d.Minutes > 0 {
-		f.minutes = strconv.Itoa(d.Minutes)
-	}
-	if d.Cost > 0 {
-		f.cost = strconv.FormatFloat(d.Cost, 'f', -1, 64)
-	}
-	// The skills the definition lists keep their order, those gone too; the
-	// person's others follow, ticked when the definition has them all.
-	a.readSkills()
-	have := make([]string, len(a.skills.list))
-	for i, sk := range a.skills.list {
-		have[i] = sk.Name
+	f := &defForm{name: mg.NewSignal(d.Name), desc: mg.NewSignal(d.Description), tools: mg.NewSignal(strings.Join(d.Tools, ", ")),
+		model: mg.NewSignal(d.Model), steps: mg.NewSignal(number(d.Steps)), minutes: mg.NewSignal(number(d.Minutes)),
+		cost: mg.NewSignal(cost), body: mg.NewSignal(d.Body), all: mg.NewSignal(d.Skills == nil), exts: exts}
+	var have []string
+	for _, sk := range p.a.kit.skills.Peek().List {
+		have = append(have, sk.Name)
 	}
 	for _, n := range d.Skills {
-		f.skills = append(f.skills, skillPick{name: n, on: true, gone: !slices.Contains(have, n)})
+		f.skills = append(f.skills, skillPick{name: n, on: mg.NewSignal(true), gone: !slices.Contains(have, n)})
 	}
 	for _, n := range have {
 		if !slices.Contains(d.Skills, n) {
-			f.skills = append(f.skills, skillPick{name: n, on: d.Skills == nil})
+			f.skills = append(f.skills, skillPick{name: n, on: mg.NewSignal(d.Skills == nil)})
 		}
 	}
+	return f
 }
 
 // skillList is the skills the form leaves the agent: nil, all of them, or
 // those ticked.
 func (f *defForm) skillList() []string {
-	if f.all {
+	if f.all.Peek() {
 		return nil
 	}
 	out := []string{}
 	for _, p := range f.skills {
-		if p.on {
+		if p.on.Peek() {
 			out = append(out, p.name)
 		}
 	}
@@ -283,15 +291,15 @@ func (f *defForm) skillList() []string {
 // definition reads the form into a definition. A limit left empty is 0,
 // which keeps the person's own.
 func (f *defForm) definition() (operator.Definition, error) {
-	d := operator.Definition{Name: strings.TrimSpace(f.name), Description: f.desc,
-		Tools: idList(f.tools), Model: f.model, Body: f.body, Skills: f.skillList(), Extensions: f.exts}
+	d := operator.Definition{Name: strings.TrimSpace(f.name.Peek()), Description: f.desc.Peek(),
+		Tools: idList(f.tools.Peek()), Model: f.model.Peek(), Body: f.body.Peek(), Skills: f.skillList(), Extensions: f.exts}
 	for _, l := range []struct {
 		label, text string
 		set         func(string) error
 	}{
-		{locales.SettingsDefsSteps(), f.steps, func(s string) (err error) { d.Steps, err = strconv.Atoi(s); return }},
-		{locales.SettingsDefsMinutes(), f.minutes, func(s string) (err error) { d.Minutes, err = strconv.Atoi(s); return }},
-		{locales.SettingsDefsCost(), f.cost, func(s string) (err error) { d.Cost, err = strconv.ParseFloat(s, 64); return }},
+		{locales.SettingsDefsSteps(), f.steps.Peek(), func(s string) (err error) { d.Steps, err = strconv.Atoi(s); return }},
+		{locales.SettingsDefsMinutes(), f.minutes.Peek(), func(s string) (err error) { d.Minutes, err = strconv.Atoi(s); return }},
+		{locales.SettingsDefsCost(), f.cost.Peek(), func(s string) (err error) { d.Cost, err = strconv.ParseFloat(s, 64); return }},
 	} {
 		if s := strings.TrimSpace(l.text); s != "" && l.set(s) != nil {
 			return d, errors.New(locales.SettingsDefsNotNumber(l.label))
@@ -300,101 +308,107 @@ func (f *defForm) definition() (operator.Definition, error) {
 	return d, nil
 }
 
-// defModelSelect chooses a definition's model: Inherit, or a model of a
+// modelSelect chooses a definition's model: Inherit, or a model of a
 // provider that is on, as provider/model; one the definition names that is
 // not among them stays offered.
-func (a *app) defModelSelect(c *mg.Context, model *string) {
+func (p *defsPane) modelSelect(model *mg.Signal[string]) {
 	labels, refs := []string{locales.SettingsDefsInherit()}, []string{""}
-	for _, p := range a.prov.list.Enabled() {
-		for _, m := range p.Models {
-			labels = append(labels, provName(p)+" · "+m.Label())
-			refs = append(refs, models.Ref{Provider: p.ID, Model: m.ID}.String())
+	for _, pr := range p.a.prov.list.Peek().Enabled() {
+		for _, m := range pr.Models {
+			labels = append(labels, provName(pr)+" · "+m.Label())
+			refs = append(refs, models.Ref{Provider: pr.ID, Model: m.ID}.String())
 		}
 	}
-	if !slices.Contains(refs, *model) {
-		labels, refs = append(labels, *model), append(refs, *model)
+	if cur := model.Peek(); !slices.Contains(refs, cur) {
+		labels, refs = append(labels, cur), append(refs, cur)
 	}
-	cur := labels[slices.Index(refs, *model)]
-	if mg.Select(c, &cur, labels).Label(locales.SettingsAskModel()).Changed() {
-		*model = refs[slices.Index(labels, cur)]
-	}
+	name := func(ref string) string { return labels[slices.Index(refs, ref)] }
+	choiceSelect(locales.SettingsAskModel(), refs, name, model.Get, model.Set)
 }
 
-// defFormSheet is the form that writes a definition. The harness judges it
-// on Save, and a refusal shows under the fields.
-func (a *app) defFormSheet(c *mg.Context, store *operator.Definitions) {
-	f := &a.defs.form
-	if !f.open {
-		return
-	}
-	cfg := a.pilotConfig()
-	title := locales.SettingsDefsNew()
-	if f.old != "" {
-		title = locales.SettingsDefsEditTitle()
-	}
-	key := func(k string) *mg.Context { return c.Key(fmt.Sprintf("def-%s-%d", k, f.gen)) }
-	sheet(c.Key("def-form"), &f.open, func() {
-		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Scroll(c).Width(600).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
-			field(c, locales.SettingsName(), func() {
-				mg.TextInput(key("name"), &f.name).Label(locales.SettingsName()).Font("monospace").AutoFocus()
+// formSheet is the form that writes a definition. The harness judges it on
+// Save, and a refusal shows under the fields.
+func (p *defsPane) formSheet() {
+	sheet(p.formOpen, func() {
+		a := p.a
+		old := p.formOld
+		f := p.newDefForm(p.formDef)
+		failed := mg.NewSignal("")
+		cfg := a.pilotConfig()
+		title := locales.SettingsDefsNew()
+		if old != "" {
+			title = locales.SettingsDefsEditTitle()
+		}
+		save := func() {
+			d, err := f.definition()
+			if err == nil {
+				err = p.store.Write(old, d)
+			}
+			if err != nil {
+				failed.Set(locales.SettingsErrSave(err.Error()))
+				return
+			}
+			// A rename keeps the agent the person chose for Ask Automan.
+			if old != "" && old != d.Name && a.settings.Peek().PilotAgent == old {
+				a.changeSettings(func(s *Settings) { s.PilotAgent = d.Name })
+			}
+			p.formOpen.Set(false)
+			a.readDefs()
+			p.sel.Set(d.Name)
+		}
+		mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+		mg.ScrollView().Style(s.Width(600), s.Shrink(1), s.MinHeight(0), s.Gap(14)).Label(title).Children(func() {
+			field(locales.SettingsName(), func() {
+				mg.TextInput(f.name).Label(locales.SettingsName()).Style(s.Font("monospace")).AutoFocus()
 			})
-			field(c, locales.SettingsDescription(), func() {
-				mg.TextInput(key("desc"), &f.desc).Label(locales.SettingsDescription())
+			field(locales.SettingsDescription(), func() {
+				mg.TextInput(f.desc).Label(locales.SettingsDescription())
 			})
-			field(c, locales.SettingsDefsTools(), func() {
-				mg.TextArea(key("tools"), &f.tools).Label(locales.SettingsDefsTools()).Font("monospace").Lines(2, 3)
+			field(locales.SettingsDefsTools(), func() {
+				mg.TextArea(f.tools).Lines(2, 3).Label(locales.SettingsDefsTools()).Style(s.Font("monospace"))
 			})
-			field(c, locales.SettingsDefsCapabilities(), func() {
-				mg.Column(c).Gap(6).Children(func() {
+			field(locales.SettingsDefsCapabilities(), func() {
+				mg.Column().Style(s.Gap(6)).Children(func() {
 					for _, n := range operator.CapabilitiesFor(f.exts) {
-						on := slices.Contains(f.exts, n)
-						if mg.Checkbox(key("cap-"+n), &on, capabilityLabel(n)).Changed() {
-							f.exts = withExtension(f.exts, n, on)
-						}
+						on := mg.NewSignal(slices.Contains(f.exts, n))
+						mg.Checkbox(on, capabilityLabel(n)).OnChange(func() { f.exts = withExtension(f.exts, n, on.Peek()) })
 					}
 				})
 			})
-			field(c, locales.SettingsAskModel(), func() {
-				a.defModelSelect(key("model"), &f.model)
-			})
-			field(c, locales.SettingsDefsLimits(), func() {
-				mg.Row(c).Gap(sp3).Children(func() {
-					limit := func(k, label, hint string, v *string) {
-						mg.Column(c).Gap(4).Grow(1).MinWidth(0).Children(func() {
-							mg.Text(c, label).FontSize(fsCaption).TextColor(pal(c).ink3)
-							mg.TextInput(key(k), v).Label(label).Placeholder(hint)
+			field(locales.SettingsAskModel(), func() { p.modelSelect(f.model) })
+			field(locales.SettingsDefsLimits(), func() {
+				mg.Row().Style(s.Gap(sp3)).Children(func() {
+					limit := func(label, hint string, v *mg.Signal[string]) {
+						mg.Column().Style(s.Gap(4), s.Grow(1), s.MinWidth(0)).Children(func() {
+							mg.Text(label).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+							mg.TextInput(v).Placeholder(hint).Label(label)
 						})
 					}
-					limit("steps", locales.SettingsDefsSteps(), strconv.Itoa(cfg.MaxSteps), &f.steps)
-					limit("minutes", locales.SettingsDefsMinutes(), strconv.Itoa(int(cfg.MaxTime/time.Minute)), &f.minutes)
-					limit("cost", locales.SettingsDefsCost(), strconv.FormatFloat(cfg.MaxCost, 'f', -1, 64), &f.cost)
+					limit(locales.SettingsDefsSteps(), strconv.Itoa(cfg.MaxSteps), f.steps)
+					limit(locales.SettingsDefsMinutes(), strconv.Itoa(int(cfg.MaxTime/time.Minute)), f.minutes)
+					limit(locales.SettingsDefsCost(), strconv.FormatFloat(cfg.MaxCost, 'f', -1, 64), f.cost)
 				})
 			})
-			field(c, locales.SettingsAgentsTabSkills(), func() {
-				mg.Column(c).Gap(6).Children(func() {
-					mg.Checkbox(key("skills-all"), &f.all, locales.SettingsSkillsAll())
-					if f.all {
-						return
-					}
-					for i := range f.skills {
-						p := &f.skills[i]
-						label := p.name
-						if p.gone {
-							label += " · " + locales.SettingsDefsSkillGone()
+			field(locales.SettingsAgentsTabSkills(), func() {
+				mg.Column().Style(s.Gap(6)).Children(func() {
+					mg.Checkbox(f.all, locales.SettingsSkillsAll())
+					mg.Show(func() bool { return !f.all.Get() }, func() {
+						for _, pk := range f.skills {
+							label := pk.name
+							if pk.gone {
+								label += " · " + locales.SettingsDefsSkillGone()
+							}
+							mg.Checkbox(pk.on, label)
 						}
-						mg.Checkbox(key("skill-"+p.name), &p.on, label)
-					}
+					})
 				})
 			})
-			field(c, locales.SettingsDefsPrompt(), func() {
-				mg.TextArea(key("body"), &f.body).Label(locales.SettingsDefsPrompt()).Font("monospace").Lines(8, 14)
+			field(locales.SettingsDefsPrompt(), func() {
+				mg.TextArea(f.body).Lines(8, 14).Label(locales.SettingsDefsPrompt()).Style(s.Font("monospace"))
 			})
 		})
-		redText(c, f.err)
-		if sheetActions(c, &f.open, locales.SettingsSave(), false) {
-			a.saveDefinition(store)
-		}
+		redText(failed)
+		sheetActions(p.formOpen, locales.SettingsSave(), false, save)
 	})
 }
 
@@ -426,26 +440,4 @@ func withExtension(exts []string, name string, on bool) []string {
 		at = len(exts)
 	}
 	return slices.Insert(exts, at, name)
-}
-
-// saveDefinition writes the form's definition; a rename keeps the agent the
-// person chose for Ask Automan.
-func (a *app) saveDefinition(store *operator.Definitions) {
-	st := &a.defs
-	f := &st.form
-	d, err := f.definition()
-	if err == nil {
-		err = store.Write(f.old, d)
-	}
-	if err != nil {
-		f.err = locales.SettingsErrSave(err.Error())
-		return
-	}
-	if f.old != "" && f.old != d.Name && a.settings.PilotAgent == f.old {
-		a.settings.PilotAgent = d.Name
-		a.changed()
-	}
-	f.open = false
-	st.reload(store)
-	st.sel = d.Name
 }

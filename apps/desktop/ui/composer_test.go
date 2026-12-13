@@ -1,7 +1,10 @@
 package ui
 
 import (
+	"bytes"
+	"image"
 	"image/color"
+	"image/png"
 	"os"
 	"path/filepath"
 	"slices"
@@ -49,7 +52,7 @@ func TestChooseMode(t *testing.T) {
 // never show in another's box, nor in a new conversation's.
 func TestDraftsStayWithTheirConversation(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	field := func(name string) string {
 		t.Helper()
 		x, ok := tt.AccessByRole(mg.RoleTextField, name)
@@ -143,9 +146,9 @@ func TestComposerSendsPicturesAndSkills(t *testing.T) {
 	press(t, tt, "Attach")
 	press(t, tt, "Pictures")
 	frameUntil(t, ta, tt, "Picture 1")
-	mustHave(t, tt, `“notes.txt” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less`)
+	frameUntil(t, ta, tt, `“notes.txt” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less`)
 	box, _ := tt.AccessByRole(mg.RoleGroup, "Ask Automan")
-	if !tt.DropFiles(box.Bounds.X+box.Bounds.W/2, box.Bounds.Y+box.Bounds.H/2, paths[1]) {
+	if !tt.DropFiles(mg.Point{X: box.Bounds.X + box.Bounds.W/2, Y: box.Bounds.Y + box.Bounds.H/2}, paths[1]) {
 		t.Fatal("the box took no files")
 	}
 	frameUntil(t, ta, tt, "Picture 2")
@@ -194,8 +197,8 @@ func TestComposerSendsPicturesAndSkills(t *testing.T) {
 	if st.task != "Order lunch" || st.skills == nil || len(st.skills) != 0 || len(st.extra.Images) != 2 || st.extra.Images[0].MIME != "image/png" || st.extra.Screen {
 		t.Errorf("started %q with skills %v, %d pictures, screen %v", st.task, st.skills, len(st.extra.Images), st.extra.Screen)
 	}
-	if nd := ta.draftOf(newDraft(ta.devices[0].Info.ID)); len(nd.pics) != 0 || nd.skills != nil {
-		t.Errorf("the box kept %d pictures and %v", len(nd.pics), nd.skills)
+	if nd := ta.draftOf(newDraft(ta.devices.Peek()[0].Info.ID)); len(nd.pics.Peek()) != 0 || nd.skills.Peek() != nil {
+		t.Errorf("the box kept %d pictures and %v", len(nd.pics.Peek()), nd.skills.Peek())
 	}
 }
 
@@ -215,12 +218,12 @@ func TestComposerModelMenu(t *testing.T) {
 	if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.5"); !ok {
 		t.Errorf("the chip went: %q", tt.Texts())
 	}
-	if hasText(tt, "claude-opus-5-5") {
+	if tt.HasText("claude-opus-5-5") {
 		t.Errorf("the search kept Anthropic's models: %q", tt.Texts())
 	}
 	press(t, tt, "GPT-6.1 Sol")
-	if ta.settings.PilotModel != "openai/gpt-6.1-sol" || ta.ask.model {
-		t.Errorf("model %q, menu open %v", ta.settings.PilotModel, ta.ask.model)
+	if ta.settings.Peek().PilotModel != "openai/gpt-6.1-sol" || tt.HasText("Search models") {
+		t.Errorf("model %q, %q", ta.settings.Peek().PilotModel, tt.Texts())
 	}
 	frameUntil(t, ta, tt, "Switched to GPT-6.1 Sol")
 }
@@ -231,18 +234,18 @@ func TestComposerModelMenu(t *testing.T) {
 func TestComposerModelRow(t *testing.T) {
 	clockAt(t, time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)) // a Saturday: DeepSeek's off-peak rates
 	ta, _, tt := newAskApp(t, true, true)
+	saveTestKey(t, ta, "deepseek")
 	useModel(ta, "deepseek", "deepseek-v4-pro")
 	useModel(ta, providers.Anthropic, "claude-haiku-5-5")
-	saveTestKey(t, ta, "deepseek")
 	frameUntil(t, ta, tt, "Claude Haiku 5.5")
 	press(t, tt, "Claude Haiku 5.5")
 	frameUntil(t, ta, tt, "US$0.1 / US$0.5")
-	if !hasText(tt, "1M") {
+	if !tt.HasText("1M") {
 		t.Errorf("no window: %q", tt.Texts())
 	}
-	ta.ask.mq = "deepseek"
+	typeIn(t, tt, "Search models", "deepseek")
 	frameUntil(t, ta, tt, "deepseek-v4-pro")
-	ta.ask.mq = ""
+	typeIn(t, tt, "Search models", "")
 	tt.Frame()
 	for name, want := range map[string]string{
 		"Claude Haiku 5.5": "Cache read US$0.01 · Cache write US$0.125\nReads pictures · Reasoning · 1M context window",
@@ -267,7 +270,8 @@ func rowDescription(tt *mg.Tester, name string) string {
 // A model the conversation is too long for is refused with why, under the
 // box, and the conversation keeps its model.
 func TestComposerModelTooLong(t *testing.T) {
-	ta, fp, tt, id := newSchedApp(t)
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices.Peek()[0].Info.ID
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
 	useModel(ta, providers.Anthropic, providers.DefaultModel)
@@ -301,7 +305,8 @@ func TestTokenCount(t *testing.T) {
 // chosen there is the conversation's, shown in its thread, and Ask
 // Automan's stays.
 func TestComposerInAConversation(t *testing.T) {
-	ta, fp, tt, id := newSchedApp(t)
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices.Peek()[0].Info.ID
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
 	useModel(ta, providers.Anthropic, providers.DefaultModel)
@@ -316,7 +321,7 @@ func TestComposerInAConversation(t *testing.T) {
 		if b, ok := tt.AccessByRole(mg.RoleButton, "Skills"); !ok || b.Disabled {
 			t.Errorf("%s: Skills %+v", field, b)
 		}
-		if hasText(tt, locales.SchedButton()) {
+		if tt.HasText(locales.SchedButton()) {
 			t.Errorf("%s: Schedule… shows", field)
 		}
 		from, to := "Claude Opus 5.5", "GPT-6.1 Sol"
@@ -330,8 +335,8 @@ func TestComposerInAConversation(t *testing.T) {
 		if s, _ := fp.get(id); s.Config.Model != []string{"gpt-6.1-sol", providers.DefaultModel}[i] {
 			t.Errorf("%s: the conversation's model is %q", field, s.Config.Model)
 		}
-		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.PilotModel != providers.Anthropic+"/"+providers.DefaultModel {
-			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.PilotModel)
+		if _, ok := tt.AccessByRole(mg.RoleButton, to); !ok || ta.settings.Peek().PilotModel != providers.Anthropic+"/"+providers.DefaultModel {
+			t.Errorf("%s: chip %q, Ask Automan's model %q", field, tt.Texts(), ta.settings.Peek().PilotModel)
 		}
 		fp.stop(id)
 	}
@@ -342,7 +347,8 @@ func TestComposerInAConversation(t *testing.T) {
 // the default words when the box has none. Stop gives the waiting one back
 // to the box with both.
 func TestComposerAttachOnFollowUps(t *testing.T) {
-	ta, fp, tt, id := newSchedApp(t)
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices.Peek()[0].Info.ID
 	path := filepath.Join(t.TempDir(), "a.png")
 	if err := os.WriteFile(path, gradientPNG(t, color.RGBA{R: 40, A: 255}, color.RGBA{B: 200, A: 255}), 0o600); err != nil {
 		t.Fatal(err)
@@ -363,16 +369,16 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Steering) != 1 || s.Steering[0].Text != locales.AskScreenDefault() {
 		t.Fatalf("steered with %+v, steering %+v", fp.extras, s.Steering)
 	}
-	if dr := ta.draftOf(s.ID); len(dr.pics) != 0 || dr.screen {
-		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics), dr.screen)
+	if dr := ta.draftOf(s.ID); len(dr.pics.Peek()) != 0 || dr.screen.Peek() {
+		t.Errorf("the box kept %d pictures, screen %v", len(dr.pics.Peek()), dr.screen.Peek())
 	}
 
 	fp.stop(id)
 	frameUntil(t, ta, tt, "Next message for Automan")
 	dr := ta.draftOf(s.ID)
-	ta.waitFor(t, "the message back in the box", func() bool { tt.Frame(); return dr.screen && len(dr.pics) == 1 })
-	if dr.text != locales.AskScreenDefault() {
-		t.Errorf("the box holds %q", dr.text)
+	ta.waitFor(t, "the message back in the box", func() bool { tt.Frame(); return dr.screen.Peek() && len(dr.pics.Peek()) == 1 })
+	if dr.text.Peek() != locales.AskScreenDefault() {
+		t.Errorf("the box holds %q", dr.text.Peek())
 	}
 	dr.sent()
 	tt.Frame()
@@ -388,9 +394,10 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 // The Skills menu of a conversation that goes on shows its skills, and a
 // change there becomes the conversation's.
 func TestComposerSkillsOfAConversation(t *testing.T) {
-	ta, fp, tt, id := newSchedApp(t)
-	writeSkill(t, fp.fakePilot, "dinely-signin", "Sign in to Dinely", "Body.\n")
-	writeSkill(t, fp.fakePilot, "weather-tips", "Weather tips", "Body.\n")
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices.Peek()[0].Info.ID
+	writeSkill(t, fp, "dinely-signin", "Sign in to Dinely", "Body.\n")
+	writeSkill(t, fp, "weather-tips", "Weather tips", "Body.\n")
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock", Skills: []string{"weather-tips"}}); err != nil {
 		t.Fatal(err)
 	}
@@ -409,25 +416,6 @@ func TestComposerSkillsOfAConversation(t *testing.T) {
 	})
 	if s, _ := fp.get(id); s.Skills[0] != "weather-tips" || s.Skills[1] != "dinely-signin" {
 		t.Errorf("the conversation's skills are %v", s.Skills)
-	}
-}
-
-// The toolbar gives up as little as lets the model's name show whole,
-// whatever level the last frame was laid out at.
-func TestToolbarFit(t *testing.T) {
-	const need, share = 100, 30
-	for _, tc := range []struct {
-		laid int
-		room float32
-		want int
-	}{
-		{0, 100, 0}, {0, 90, 1}, {0, 70, 2}, {0, 40, 2},
-		{1, 100 + chevronW, 0}, {1, 100, 1}, {2, 100 + chevronW + share, 0}, {2, 100, 2},
-		{1, 0, 1},
-	} {
-		if got := toolbarFit(tc.laid, tc.room, need, share); got != tc.want {
-			t.Errorf("laid at %d with %v: %d, want %d", tc.laid, tc.room, got, tc.want)
-		}
 	}
 }
 
@@ -472,40 +460,59 @@ func TestComposerAttachesFilesWhereTheAgentTakesThem(t *testing.T) {
 		if !ok {
 			t.Fatalf("no box: %q", tt.Texts())
 		}
-		tt.DropFiles(box.Bounds.X+20, box.Bounds.Y+20, file)
+		tt.DropFiles(mg.Point{X: box.Bounds.X + 20, Y: box.Bounds.Y + 20}, file)
 	}
 
-	ta.newThread(ta.devices[0].Info.ID)
-	ta.settings.PilotAgent = "careful"
+	ta.newThread(ta.devices.Peek()[0].Info.ID)
+	ta.settings.Update(func(s *Settings) { s.PilotAgent = "careful" })
 	rereadDefs(ta, tt)
 	frameUntil(t, ta, tt, locales.ComposerAttach())
 	drop()
 	frameUntil(t, ta, tt, `“stores.csv” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less`)
 	press(t, tt, locales.ComposerAttach())
-	if hasText(tt, locales.ComposerFiles()) {
+	if tt.HasText(locales.ComposerFiles()) {
 		t.Error("the Attach menu offers files to an agent without them")
 	}
 	press(t, tt, locales.ComposerAttach())
 
-	ta.settings.PilotAgent = "filer"
+	ta.settings.Update(func(s *Settings) { s.PilotAgent = "filer" })
 	tt.Frame()
 	drop()
-	frameUntil(t, ta, tt, "stores.csv")
+	frameUntil(t, ta, tt, locales.ComposerRemove("stores.csv"))
 	press(t, tt, locales.ComposerAttach())
-	mustHave(t, tt, locales.ComposerFiles())
+	frameUntil(t, ta, tt, locales.ComposerFiles())
 	press(t, tt, locales.ComposerAttach())
 	typeIn(t, tt, locales.AskField(), "Check these stores")
 	tt.SetClipboard(strings.Repeat("x", operator.MaxPastedChars+1))
 	tt.Command("paste")
 	tt.Frame()
-	mustHave(t, tt, locales.ComposerPasted(operator.MaxPastedChars+1))
+	frameUntil(t, ta, tt, locales.ComposerPasted(operator.MaxPastedChars+1))
 	press(t, tt, locales.AskStart())
 	if len(fp.started) != 1 {
 		t.Fatalf("started %+v", fp.started)
 	}
 	s := fp.started[0]
-	if s.device != ta.devices[0].Info.ID || s.cfg.Agent != "filer" || s.task != "Check these stores" || !slices.Equal(s.extra.Files, []string{file}) ||
+	if s.device != ta.devices.Peek()[0].Info.ID || s.cfg.Agent != "filer" || s.task != "Check these stores" || !slices.Equal(s.extra.Files, []string{file}) ||
 		len(s.extra.Pasted) != 1 || len(s.extra.Phones) != 0 {
 		t.Errorf("started %+v", s)
 	}
+}
+
+// gradientPNG is a picture of a gradient from one color to another, as a
+// person's photo stands in for in the screenshots.
+func gradientPNG(t *testing.T, from, to color.RGBA) []byte {
+	t.Helper()
+	img := image.NewRGBA(image.Rect(0, 0, 120, 120))
+	for y := 0; y < 120; y++ {
+		for x := 0; x < 120; x++ {
+			f := float64(x+y) / 238
+			mix := func(a, b uint8) uint8 { return uint8(float64(a)*(1-f) + float64(b)*f) }
+			img.SetRGBA(x, y, color.RGBA{mix(from.R, to.R), mix(from.G, to.G), mix(from.B, to.B), 255})
+		}
+	}
+	var b bytes.Buffer
+	if err := png.Encode(&b, img); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
 }

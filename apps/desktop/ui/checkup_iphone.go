@@ -4,6 +4,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -312,7 +313,7 @@ func refusedOffersMirror(img *driver.DiskImage) bool {
 // is chosen (connectionRows), for a phone whose chosen connection does
 // not work with it (driver.SetupConnection).
 func (a *app) chooseConnection() {
-	a.page, a.set.sec = pageSettings, secPhones
+	a.openSettings(secPhones)
 }
 
 // needsHelper reports whether an iPhone waits for its helper to be
@@ -351,322 +352,134 @@ func helperWords(d gateway.DeviceView, now time.Time, here bool) (text string, r
 	return locales.CheckHelperSoon(d.Info.Name, exp.Local()), false
 }
 
-// helperReminder draws the Phone screen's reminder above the mirror that
-// the helper an iPhone is driven through stops working soon, width wide
-// and at most room high, and returns its height: 0 when it shows none. On
-// a Mac with Xcode it installs the helper again (helper.go), and says why
-// the last try failed or which teams to choose from; elsewhere it links
-// to how to install it again. Once the helper has stopped, the phone
-// needs setup and says so in its place.
-func (a *app) helperReminder(c *mg.Context, d gateway.DeviceView, width, room float32) float32 {
-	if d.Info.Platform != driver.IOS || d.Info.HelperExpires.IsZero() {
-		return 0
-	}
-	now := timeNow()
-	here := a.canInstallHelper()
-	text, _ := helperWords(d, now, here)
-	if text == "" {
-		// Draw it when the time comes.
-		c.After(min(d.Info.HelperExpires.Add(-driver.HelperReminder).Sub(now), time.Hour))
-		return 0
-	}
-	p := pal(c)
-	id, name := d.Info.ID, d.Info.Name
-	r := a.helper.runs[id]
-	// The buttons, and what each does, and the words of Cancel after them,
-	// where the reminder asks for a choice that can be left.
-	var labels []string
-	var acts []func()
-	var cancel string
-	switch {
-	case r != nil && r.running:
-		// Gone in a moment: Automan lets go of the phone while it installs.
-		text, _ = helperStepWords(r.step, name)
-	case !here:
-		labels, acts = []string{locales.CheckHelperHow()}, []func(){func() { openURL(c, helperAgainDocs, func(error) {}) }}
-	case r != nil && len(r.teams) > 0:
-		text = locales.HelperChooseTeam()
-		for _, t := range r.teams {
-			labels = append(labels, helperTeamLabel(t))
-			acts = append(acts, func() { a.startHelperInstall(id, name, t.ID, nil) })
+// helperReminder is the Phone screen's reminder, above the mirror, that the
+// helper an iPhone is driven through stops working soon, no wider than
+// reminderWidth; nothing until then. On a Mac with Xcode it installs the
+// helper again (helper.go), and says why the last try failed or which
+// teams to choose from; elsewhere it links to how to install it again.
+// Once the helper has stopped, the phone needs setup and says so in its
+// place. Its buttons go under its words where they have no room beside
+// them, and teams more than fit scroll.
+func (a *app) helperReminder(id string) {
+	c := mg.Current()
+	ph := a.phoneOf(id)
+	exp := mg.NewMemo(func() time.Time {
+		if d := ph.Get(); d.Info.Platform == driver.IOS {
+			return d.Info.HelperExpires
 		}
-		// The way back to Install again, as the needs-setup page's choice
-		// has.
-		cancel = locales.HelperCancel()
-	default:
-		if r != nil && r.err != "" {
-			text = r.err
+		return time.Time{}
+	})
+	// now moves on as the reminder's time comes, and as the helper stops.
+	now := mg.NewSignal(timeNow())
+	mg.Watch(exp.Get, func(e, _ time.Time) {
+		now.Set(timeNow())
+		if e.IsZero() {
+			return
 		}
-		labels, acts = []string{locales.HelperInstallAgain()}, []func(){func() { a.startHelperInstall(id, name, "", nil) }}
-	}
-	l := layoutReminder(c, text, labels, cancel, width, room)
-	words := func() {
-		// As layoutReminder measured them.
-		t := mg.RichText(c, reminderSpan(text)).Width(l.textW).Shrink(0)
-		if l.lines > 0 {
-			// The checkup has them whole too.
-			t.MaxLines(l.lines).Tooltip(text)
-		}
-	}
-	// The buttons from one to before another.
-	buttons := func(from, to int) {
-		for i := from; i < to; i++ {
-			o := btnOpt{small: true}
-			if l.buttons[i].cut {
-				o.maxW = l.buttons[i].w
-			}
-			b := button(c, labels[i], o).Disabled(here && a.helperBusy())
-			if l.buttons[i].cut {
-				b.Tooltip(labels[i])
-			}
-			if l.scrolls {
-				// The list they scroll in clips what is around them.
-				ringInside(c, b)
-			}
-			if b.Clicked() {
-				acts[i]()
+		for _, at := range []time.Time{e.Add(-driver.HelperReminder), e} {
+			if d := at.Sub(timeNow()); d > 0 {
+				mg.OnCleanup(c.After(d, func() { now.Set(timeNow()) }))
 			}
 		}
-	}
-	// Cancel, as high as the buttons and on a line as layoutReminder
-	// measured it, forgets the teams: the reminder offers Install again.
-	quit := func() {
-		if quietButton(c, cancel).Height(smallButtonHeight).Shrink(0).AlignItems(mg.Center).Clicked() {
-			delete(a.helper.runs, id)
+	})
+	a.followCanInstallHelper()
+	text := mg.NewMemo(func() string {
+		d := ph.Get()
+		if exp.Get().IsZero() {
+			return ""
 		}
-	}
-	// Keyed, a phone's reminder keeps its own state, as how far its teams
-	// have scrolled, apart from another phone's.
-	box := mg.Row(c.Key("helper-reminder-"+id)).Width(width).Height(l.height).Shrink(0).Padding(reminderPadY, reminderPadEnd, reminderPadY, reminderPadX).
-		Radius(rCard).Background(p.amberTint).Border(reminderBorder, p.amberLine).Gap(reminderGap).Role(mg.RoleStatus).Label(text)
-	if !l.below {
-		box.AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icAlert).FontSize(reminderIcon).TextColor(p.amberDot)
-			words()
-			buttons(0, len(labels))
-			if cancel != "" {
-				quit()
+		text, _ := helperWords(d, now.Get(), a.canInstallHelper())
+		return text
+	})
+	run := a.helperRunOf(id)
+	mg.Show(func() bool { return text.Get() != "" }, func() {
+		words := func() string {
+			r := run.Get()
+			switch {
+			case r.running:
+				// Gone in a moment: Automan lets go of the phone while it
+				// installs.
+				w, _ := helperStepWords(r.step, ph.Get().Info.Name)
+				return w
+			case a.canInstallHelper() && len(r.teams) > 0:
+				return locales.HelperChooseTeam()
+			case a.canInstallHelper() && r.err != "":
+				return r.err
 			}
-		})
-		return l.height
-	}
-	box.AlignItems(mg.Start).Children(func() {
-		// Beside the first line of the words.
-		mg.Icon(c, icAlert).FontSize(reminderIcon).TextColor(p.amberDot).Margin(max(0, (l.lineH-reminderIcon)/2), 0, 0, 0)
-		mg.Column(c).Width(l.textW).Shrink(0).Gap(reminderStack).Children(func() {
-			words()
-			// In the rows layoutReminder counted for the height: a row
-			// that wraps would work them out again by itself. Cancel, when
-			// they have it, ends the last one's or has its own after it.
-			rows := func(withCancel bool) {
-				for from := 0; from < len(labels); {
-					to := from + 1
-					for to < len(labels) && l.buttons[to].row == l.buttons[from].row {
-						to++
-					}
-					row := l.buttons[from].row
-					mg.Row(c).Gap(reminderStack).Children(func() {
-						buttons(from, to)
-						if withCancel && l.cancel.row == row {
-							quit()
-						}
-					})
-					from = to
-				}
-				if withCancel && (len(labels) == 0 || l.cancel.row > l.buttons[len(labels)-1].row) {
-					mg.Row(c).Children(quit)
-				}
-			}
-			if !l.scrolls {
-				mg.Column(c).Gap(reminderStack).Children(func() { rows(cancel != "") })
-				return
-			}
-			// More teams than the window has room for. The list reaches
-			// into the reminder's padding after its buttons, for its scroll
-			// bar, which over their ends would take the presses there.
-			// Cancel has a row of its own under it, in view.
-			listH := l.buttonsH
-			if cancel != "" {
-				listH -= reminderPitch
-			}
-			mg.Scroll(c).Width(l.textW+reminderPadEnd).Height(listH).Shrink(0).Margin(0, -reminderPadEnd, 0, 0).Padding(0, reminderPadEnd, 0, 0).
-				ScrollbarStyle(mg.ScrollbarStyle{TrackWidth: reminderPadEnd}).Gap(reminderStack).Children(func() { rows(false) })
-			if cancel != "" {
-				mg.Row(c).Children(quit)
-			}
+			return text.Get()
+		}
+		mg.Row().Style(reminderBox).Role(mg.RoleStatus).Label(words).Children(func() {
+			mg.Icon(icAlert).Style(s.FontSize(iconBody), s.TextColor(pal.amberDot), s.NoShrink(true), s.MarginTop(sp1))
+			mg.Row().Style(s.Grow(1), s.MinWidth(0), s.Gap(reminderGap), s.Wrap(true), s.Align(s.Center)).Children(func() {
+				mg.Text(words).Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.Grow(1), s.Basis(200), s.MinWidth(0))
+				a.reminderButtons(id, run)
+			})
 		})
 	})
-	return l.height
 }
 
-// The helper reminder's box: the most it is wide, its border, its padding
-// (above and below, after its buttons, before its icon), its icon, the gap
-// between its icon, words and buttons, and that between its words and the
-// buttons under them.
+// reminderButtons are the helper reminder's buttons: Install again, the
+// teams to sign it with and Cancel, or how to install it by hand.
+func (a *app) reminderButtons(id string, run *mg.Memo[helperRun]) {
+	c := mg.Current()
+	name := func() string { return a.phoneName(id) }
+	mg.DynamicOn(func() int {
+		switch r := run.Get(); {
+		case !a.canInstallHelper():
+			return 3
+		case r.running:
+			return 0
+		case len(r.teams) > 0:
+			return 1
+		}
+		return 2
+	}, func(mode int) {
+		switch mode {
+		case 1:
+			// The way back to Install again, as the needs-setup page's
+			// choice has.
+			mg.Column().Style(s.Gap(reminderGap), s.Width(s.Fill)).Children(func() {
+				mg.ScrollView().Style(s.MaxHeight(2.5*(smallButtonHeight+reminderGap)), s.Width(s.Fill)).Children(func() {
+					mg.Row().Style(s.Gap(reminderGap), s.Wrap(true)).Children(func() {
+						mg.For(func() []driver.HelperTeam { return run.Get().teams }, func(t driver.HelperTeam) string { return t.ID }, func(t driver.HelperTeam) {
+							ringInside(button(helperTeamLabel(t), btnOpt{small: true, shrink: true})).Disabled(a.helperBusy).
+								OnClick(func() { a.startHelperInstall(id, name(), t.ID, nil) })
+						})
+					})
+				})
+				quietButton(locales.HelperCancel()).Style(s.Height(smallButtonHeight), s.AlignSelf(s.Start)).
+					OnClick(func() { a.dropHelperRun(id) })
+			})
+		case 2:
+			button(locales.HelperInstallAgain(), btnOpt{small: true}).Disabled(a.helperBusy).
+				OnClick(func() { a.startHelperInstall(id, name(), "", nil) })
+		case 3:
+			button(locales.CheckHelperHow(), btnOpt{small: true}).OnClick(func() { openURL(c, helperAgainDocs, func(error) {}) })
+		}
+	})
+}
+
+// reminderWidth is the most the helper reminder is wide, and reminderGap
+// the room between its words and buttons.
 const (
-	reminderWidth  = 520
-	reminderBorder = 1
-	reminderPadY   = sp2
-	reminderPadEnd = sp2
-	reminderPadX   = 14
-	reminderIcon   = iconBody
-	reminderGap    = 10
-	reminderStack  = sp2
-	// reminderChrome is what its padding and border take of its height.
-	reminderChrome = 2 * (reminderPadY + reminderBorder)
-	// reminderPitch is a row of the buttons under the words, with the gap
-	// under it.
-	reminderPitch = smallButtonHeight + reminderStack
+	reminderWidth = 520
+	reminderGap   = sp2
 )
 
-// reminderInner returns the width a reminder width wide leaves its words
-// and buttons: what is within its border and padding, after its icon.
-func reminderInner(width float32) float32 {
-	return max(width-2*reminderBorder-reminderPadX-reminderPadEnd-reminderIcon-reminderGap, 1)
-}
+var reminderBox = s.Of(s.Width(s.Fill), s.MaxWidth(reminderWidth), s.NoShrink(true), s.Padding(sp2, sp2, sp2, 14), s.Radius(rCard),
+	s.Background(pal.amberTint), s.BorderWidth(1), s.BorderColor(pal.amberLine), s.Gap(10), s.Align(s.Start))
 
-// reminderSpan is the helper reminder's words as it draws and measures
-// them. A text of their size alone would have lower lines than
-// Context.MeasureText tells, which measures spans over the theme's text.
-func reminderSpan(text string) mg.Span { return mg.Span{Text: text, Size: fsSmall} }
-
-// reminderLayout is how the helper reminder lays out in the width and the
-// height it is given (layoutReminder).
-type reminderLayout struct {
-	below   bool    // the buttons under the words, not beside them
-	textW   float32 // the width the words wrap in
-	lineH   float32 // the height of a line of the words
-	lines   int     // the lines the words are cut to; 0 when they show whole
-	buttons []reminderButton
-	// cancel is Cancel, after the buttons, where the reminder offers it, as
-	// wide as its words (zero where it offers none): beside them, at the
-	// end of the last one's row under the words, or in a row of its own
-	// under them, as under buttons that scroll.
-	cancel reminderButton
-	// Under the words: the height the buttons take, Cancel's row too, and
-	// whether they scroll in it, for want of room: in all of it but
-	// Cancel's row.
-	buttonsH float32
-	scrolls  bool
-	height   float32 // the reminder's, with its padding and border
-}
-
-// reminderButton is a button of the helper reminder: its width, whether
-// that cuts its label, and its row of the buttons under the words.
-type reminderButton struct {
-	w   float32
-	cut bool
-	row int
-}
-
-// layoutReminder lays out the helper reminder, width wide, with its words,
-// its buttons' labels and the words of Cancel after them ("" where it
-// offers none): the buttons beside the words, as a window with room shows
-// them, or under the words where that makes the reminder lower, as in a
-// narrow window, where the words beside a button would wrap into a tall
-// column. The reminder is at most room high, which leaves the phone below
-// it its least height, down to a line of its words with its buttons: words
-// that would take more are cut to the lines there is room for, and more
-// rows of buttons than there is room for scroll, with Cancel under them.
-func layoutReminder(c *mg.Context, text string, labels []string, cancel string, width, room float32) reminderLayout {
-	span := reminderSpan(text)
-	inner := reminderInner(width)
-	_, lineH := c.MeasureText(0, span)
-	_, wordsH := c.MeasureText(inner, span)
-	l := reminderLayout{textW: inner, lineH: lineH}
-
-	// The buttons, and Cancel after them, in the rows they take under the
-	// words, and what they leave the words beside them.
-	beside, rows, x := inner, 1, float32(0)
-	place := func(w float32) reminderButton {
-		beside -= reminderGap + w
-		b := reminderButton{w: min(w, inner), cut: w > inner}
-		if x > 0 && x+reminderStack+b.w > inner {
-			rows, x = rows+1, 0
-		}
-		if x > 0 {
-			x += reminderStack
-		}
-		x += b.w
-		b.row = rows - 1
-		return b
-	}
-	for _, label := range labels {
-		l.buttons = append(l.buttons, place(buttonWidth(c, label, true)))
-	}
-	buttonRows := rows
-	// The least the buttons take under the words: a row, and Cancel's own
-	// under it where Cancel is not in it, as under buttons that scroll.
-	least := float32(smallButtonHeight)
-	if cancel != "" {
-		l.cancel = place(quietButtonWidth(c, cancel))
-		if l.cancel.row > 0 {
-			least += reminderPitch
-		}
-	}
-	buttonsH := float32(rows)*smallButtonHeight + float32(rows-1)*reminderStack
-	belowH := wordsH + reminderStack + buttonsH + reminderChrome
-	// Beside the words where that is no higher, and where there is no room
-	// for even a line of the words over the least the buttons take.
-	if beside >= 1 {
-		_, besideH := c.MeasureText(beside, span)
-		if max(besideH, smallButtonHeight)+reminderChrome <= belowH || lineH+reminderStack+least+reminderChrome > room {
-			l.textW = beside
-			l.lines, besideH = cutLines(besideH, lineH, room-reminderChrome)
-			l.height = max(besideH, smallButtonHeight) + reminderChrome
-			return l
-		}
-	}
-	// Under the words, which keep two lines. Rows of buttons that do not
-	// fit under them scroll, in the height of the rows that do and half of
-	// the next, which shows that there are more: of a row at least. Cancel
-	// then has a row of its own under them, in view.
-	l.below, l.buttonsH = true, buttonsH
-	left := room - reminderChrome - reminderStack
-	if most := left - min(wordsH, 2*lineH); buttonRows > 1 && buttonsH > most {
-		under, list := float32(0), float32(smallButtonHeight)
-		if cancel != "" {
-			under = reminderPitch
-		}
-		if whole := int((most - under - smallButtonHeight/2.0) / reminderPitch); whole > 0 {
-			list = float32(whole)*reminderPitch + smallButtonHeight/2.0
-		}
-		// Not where Cancel's row would take what the list gives up.
-		if list+under < buttonsH {
-			l.buttonsH, l.scrolls = list+under, true
-			if cancel != "" {
-				l.cancel.row = buttonRows
-			}
-		}
-	}
-	l.lines, wordsH = cutLines(wordsH, lineH, left-l.buttonsH)
-	l.height = wordsH + reminderStack + l.buttonsH + reminderChrome
-	return l
-}
-
-// cutLines cuts words h high, in lines at most lineH high, to the lines
-// that fit in room, one at least: it returns how many, 0 when they all
-// fit or are one line, and the height they take.
-func cutLines(h, lineH, room float32) (lines int, height float32) {
-	if h <= room || h <= lineH || lineH <= 0 {
-		return 0, h
-	}
-	lines = max(int(room/lineH), 1)
-	return lines, float32(lines) * lineH
-}
-
-// iphoneCheckAction draws what an iPhone's item offers to do, and reports
+// iphoneCheckAction makes what an iPhone's item offers to do, and reports
 // whether it did: the steps in Add phone for a setup step, how to install
 // the helper.
-func (a *app) iphoneCheckAction(c *mg.Context, d gateway.DeviceView, ck driver.Check) bool {
+func (a *app) iphoneCheckAction(d gateway.DeviceView, ck driver.Check) bool {
+	c := mg.Current()
 	if d.Info.Virtual {
 		// A Simulator has none of an iPhone's steps; its helper's build
 		// can be tried again.
 		if ck.Fix == driver.SetupSimulatorHelper {
-			mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-				if button(c, locales.CheckSimHelperRetry(), btnOpt{small: true}).Clicked() {
-					a.startVirtualPhone(d)
-				}
+			itemAction(func() {
+				button(locales.CheckSimHelperRetry(), btnOpt{small: true}).OnClick(func() { a.startVirtualPhone(d) })
 			})
 			return true
 		}
@@ -675,19 +488,13 @@ func (a *app) iphoneCheckAction(c *mg.Context, d gateway.DeviceView, ck driver.C
 	switch ck.Fix {
 	case driver.SetupTrust, driver.SetupTrustRecord, driver.SetupDeveloperMode, driver.SetupUnlock, driver.SetupPreparing,
 		driver.SetupNoDiskImage, driver.SetupDiskImage, driver.SetupDiskImageRefused:
-		mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-			if button(c, locales.PhoneSetUpIPhone(), btnOpt{small: true}).Clicked() {
-				a.page = pageAddPhone
-				a.add.reset(a)
-				a.add.step, a.add.focus = "iphone", d.Info.ID
-			}
+		itemAction(func() {
+			button(locales.PhoneSetUpIPhone(), btnOpt{small: true}).OnClick(func() { a.addPhone(addIPhone, d.Info.ID) })
 		})
 		return true
 	case driver.SetupWDAExternal:
-		mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-			if button(c, locales.CheckHelperHow(), btnOpt{small: true}).Clicked() {
-				openURL(c, legacyWDADocs, func(error) {})
-			}
+		itemAction(func() {
+			button(locales.CheckHelperHow(), btnOpt{small: true}).OnClick(func() { openURL(c, legacyWDADocs, func(error) {}) })
 		})
 		return true
 	case driver.FixInstallHelper:
@@ -696,19 +503,17 @@ func (a *app) iphoneCheckAction(c *mg.Context, d gateway.DeviceView, ck driver.C
 		if ck.ID == driver.CheckInput && a.canInstallHelper() {
 			return true
 		}
-		mg.Column(c).Margin(4, 0, 0, 0).Children(func() {
+		mg.Column().Style(s.MarginTop(4)).Children(func() {
 			again := !d.Info.HelperExpires.IsZero()
-			if !a.helperInstall(c, d.Info.ID, d.Info.Name, helperOpt{again: again, small: true}) &&
-				button(c, locales.CheckHelperHow(), btnOpt{small: true}).Clicked() {
-				openURL(c, helperLink(d), func(error) {})
-			}
+			a.helperInstall(d.Info.ID, d.Info.Name, helperOpt{again: again, small: true}, func() {
+				button(locales.CheckHelperHow(), btnOpt{small: true}).Style(s.AlignSelf(s.Start)).
+					OnClick(func() { openURL(c, helperLink(d), func(error) {}) })
+			})
 		})
 		return true
 	case driver.SetupConnection:
-		mg.Row(c).Margin(4, 0, 0, 0).Children(func() {
-			if button(c, locales.ConnectionChoose(), btnOpt{small: true}).Clicked() {
-				a.chooseConnection()
-			}
+		itemAction(func() {
+			button(locales.ConnectionChoose(), btnOpt{small: true}).OnClick(a.chooseConnection)
 		})
 		return true
 	}

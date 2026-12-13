@@ -19,6 +19,20 @@ import (
 	"github.com/zero-agentic/automan/internal/video"
 )
 
+// closeAllMirrors closes every mirror on ta, for test cleanups.
+func closeAllMirrors(ta *testApp) {
+	for _, m := range ta.phone.mirrors {
+		m.close()
+	}
+}
+
+// waitMirror builds frames and syncs until cond holds.
+func waitMirror(t *testing.T, ta *testApp, tt *mg.Tester, what string, cond func() bool) {
+	t.Helper()
+	ta.waitFor(t, what, func() bool { tt.Frame(); return cond() })
+	tt.Frame()
+}
+
 // streamAPI is the fake with the streams a test picks, one per time the
 // client opens one.
 type streamAPI struct {
@@ -114,13 +128,13 @@ func TestMirrorShowsPlanes(t *testing.T) {
 	}}
 	ta.app.api = sa
 	ta.app.videoErr = nil
-	t.Cleanup(ta.closeMirrors)
+	t.Cleanup(func() { closeAllMirrors(ta) })
 	ta.sync()
 	if err := ta.api.StopAll(); err != nil { // no step outlined on the mirror
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the task to stop", func() bool { return !ta.anyRunning() })
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	screenOf := func() image.Rectangle {
 		r, ok := tt.Find(locales.MirrorScreenLabel("Pixel 9"))
 		if !ok {
@@ -130,16 +144,20 @@ func TestMirrorShowsPlanes(t *testing.T) {
 	}
 	playing := func(w, h int) func() bool {
 		return func() bool {
-			m := ta.mirrors["pixel-9"]
-			return m != nil && m.state == "playing" && m.bitmap != nil && m.picW == w && m.picH == h
+			m := ta.phone.mirrors["pixel-9"]
+			if m == nil {
+				return false
+			}
+			sh := m.shape.Peek()
+			return m.state.Peek() == mirrorPlaying && m.bitmap != nil && sh.w == w && sh.h == h
 		}
 	}
 
-	ta.frameUntil(t, tt, "the USB stream's picture", playing(1080, 2400))
+	waitMirror(t, ta, tt, "the USB stream's picture", playing(1080, 2400))
 	if off := barsOff(tt.Image(), screenOf(), usb); off > 12 {
 		t.Errorf("the USB stream's bars show %d levels off", off)
 	}
-	m := ta.mirrors["pixel-9"]
+	m := ta.phone.mirrors["pixel-9"]
 	if f := m.frame; f == nil || f.YUV == nil || f.Image != nil {
 		t.Fatalf("the mirror shows %+v, not the decoder's planes", f)
 	}
@@ -149,9 +167,10 @@ func TestMirrorShowsPlanes(t *testing.T) {
 	sa.mu.Lock()
 	sa.open[0].Close()
 	sa.mu.Unlock()
-	ta.frameUntil(t, tt, "the stream's end", func() bool { return m.state == "failed" })
+	waitMirror(t, ta, tt, "the stream's end", func() bool { return m.state.Peek() == mirrorFailed })
 	m.retry = time.Now().Add(-time.Second)
-	ta.frameUntil(t, tt, "the slower stream's picture", playing(590, 1278))
+	m.reconcile()
+	waitMirror(t, ta, tt, "the slower stream's picture", playing(590, 1278))
 	r := screenOf()
 	if off := barsOff(tt.Image(), r, wifi); off > 12 {
 		t.Errorf("the slower stream's bars show %d levels off", off)

@@ -15,17 +15,17 @@ import (
 // a click keeps its details open.
 func TestContextMeter(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	frameUntil(t, ta, tt, "Ask Automan")
-	if b, ok := tt.AccessByRole(mg.RoleButton, "Context usage"); !ok || b.Description != "0 / 1,000,000 tokens" || !hasText(tt, "0%") {
+	if b, ok := tt.AccessByRole(mg.RoleButton, "Context usage"); !ok || b.Description != "0 / 1,000,000 tokens" || !tt.HasText("0%") {
 		t.Errorf("a new conversation's meter: %+v", b)
 	}
 	press(t, tt, "Context usage")
-	if !ta.ask.meter || !hasText(tt, "0 / 1,000,000 tokens") {
+	if !tt.HasText("0 / 1,000,000 tokens") {
 		t.Errorf("a click shows no details: %q", tt.Texts())
 	}
 	press(t, tt, "Context usage")
-	if ta.ask.meter || hasText(tt, "0 / 1,000,000 tokens") {
+	if tt.HasText("0 / 1,000,000 tokens") {
 		t.Errorf("a second click leaves the details: %q", tt.Texts())
 	}
 	if _, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"}); err != nil {
@@ -52,6 +52,7 @@ func TestContextMeter(t *testing.T) {
 		}
 		fp.status[id] = s
 		fp.mu.Unlock()
+		ta.sync()
 		tt.Frame()
 		b, ok := tt.AccessByRole(mg.RoleButton, "Context usage")
 		switch {
@@ -61,7 +62,7 @@ func TestContextMeter(t *testing.T) {
 			}
 		case !ok || b.Description != tc.desc:
 			t.Errorf("%+v: meter %+v, want %q", tc.ctx, b, tc.desc)
-		case !hasText(tt, tc.text):
+		case !tt.HasText(tc.text):
 			t.Errorf("%+v: no %q in %q", tc.ctx, tc.text, tt.Texts())
 		}
 	}

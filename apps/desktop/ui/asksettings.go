@@ -1,64 +1,35 @@
 package ui
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// askState is Ask Automan's: the box under the thread that gives Automan's
-// own agent a task (Options.Pilot, composer.go), and its part of Settings ›
-// Agents. What the person writes is in the drafts (drafts.go).
-type askState struct {
-	// keys says which services have an API key saved, by the name it is
-	// saved under (operator.Config.KeyName), once looked up off the main
-	// thread.
-	keys     map[string]bool
-	checking map[string]bool
-	// rechecked is when the last task that ended for want of a working
-	// key ended, so that its note has the key looked up once.
-	rechecked time.Time
+// Ask Automan's part of Settings › Agents: whether its box shows, its
+// model, agent and limits, and what the models used.
 
-	// scroll brings Ask Automan's settings into view, from the box's setup
-	// link.
-	scroll bool
-
-	// usage is what the model used in the last 30 days (PilotUsage), read
-	// off the main thread at usageAt.
-	usage     []hrt.UsageRow
-	usageAt   time.Time
-	usageBusy bool
-
-	// The box's menus: its model, its reasoning, its permission mode, its
-	// skills, what can go with the message and the context meter's
-	// details; mq and sq are the searches of the models and the skills.
-	model, reason, mode, skills, attach, meter bool
-	mq, sq                                     string
-	// fit is how much the toolbar gives up for the model's name to show
-	// whole (toolbarFit), and laid the level of the last frame.
-	fit, laid int
-	// picking says the system's picker of pictures shows; sendMenu that
-	// the send button's menu does. taking are the conversations whose
-	// returned messages are being taken into their boxes.
-	picking  bool
-	sendMenu bool
-	taking   map[string]bool
+// openAskSettings shows Ask Automan's part of Settings › Agents.
+func (a *app) openAskSettings() {
+	a.agentTab.Set(tabConnected)
+	a.prov.scrollAsk.Set(true)
+	a.openSettings(secAgents)
 }
 
 // modelName is a model as the person reads it: the name its provider
-// gives it, or its ID.
+// gives it, or its ID; followed.
 func (a *app) modelName(service, model string) string {
-	if i := a.prov.find(service); i >= 0 {
-		if m, ok := a.prov.list[i].Model(model); ok {
+	if p, ok := a.prov.list.Get().Find(service); ok {
+		if m, ok := p.Model(model); ok {
 			return m.Label()
 		}
 	}
@@ -82,62 +53,80 @@ func serviceLabel(s providers.Service) string {
 
 // askSettings is Ask Automan's part of Settings › Agents: whether the box
 // shows, its model, agent and limits, and what the model used.
-func (a *app) askSettings(c *mg.Context) {
+func (a *app) askSettings() {
 	if a.opt.Pilot == nil {
 		return
 	}
-	st := &a.ask
-	s := &a.settings
-	cfg := a.pilotConfig()
-	col := mg.Column(c.Key("ask-settings")).Gap(10).Label(locales.AskTitle())
-	if st.scroll {
-		st.scroll = false
-		col.ScrollIntoView()
-	}
-	col.Children(func() {
-		settingsHeading(c, locales.AskTitle(), locales.SettingsAskIntro())
-		group(c).Children(func() {
-			a.toggleRow(c, "ask-on", locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, &s.AskAutoman)
-			a.pilotModelRow(c)
-			a.askAgentRow(c)
-			a.askLimitRows(c, cfg)
-		})
-		a.askUsage(c)
+	col := mg.Column().Style(s.Gap(10)).Label(locales.AskTitle())
+	mg.Watch(a.prov.scrollAsk.Get, func(v, _ bool) {
+		if v {
+			col.ScrollIntoView(mg.ScrollIntoViewOptions{Align: s.Start})
+			a.prov.scrollAsk.Set(false)
+		}
 	})
+	col.Children(func() {
+		settingsHeading(locales.AskTitle(), locales.SettingsAskIntro())
+		group().Children(func() {
+			a.settingToggle(locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, func(s *Settings) *bool { return &s.AskAutoman }, nil)
+			a.pilotModelRow()
+			a.askAgentRow()
+			a.askLimitRows()
+		})
+		a.askUsage()
+	})
+	a.memorySettings()
 }
 
 // askAgentRow chooses the definition Ask Automan's tasks run. It shows once
 // the person has one of their own; one a task names that is gone shows too,
-// so that it can be changed.
-func (a *app) askAgentRow(c *mg.Context) {
-	if a.opt.Pilot == nil || a.opt.Pilot.Definitions() == nil {
+// so that it can be changed. The definitions are read while it shows.
+func (a *app) askAgentRow() {
+	store := a.opt.Pilot.Definitions()
+	if store == nil {
 		return
 	}
-	a.readDefs()
-	s := &a.settings
-	names, builtin, own := a.agentNames()
-	if !own && s.PilotAgent == "" {
-		return
+	defs := mg.NewSignalFunc[[]operator.Definition](nil, nil)
+	readWhileShown(func() {
+		list, _ := store.List()
+		defs.Set(list)
+	})
+	type agents struct {
+		names   string // the names, with a NUL between
+		builtin string
+		show    bool
 	}
-	cur := nonEmpty(s.PilotAgent, builtin)
-	if !slices.Contains(names, cur) {
-		names = append(names, cur)
-	}
-	settingRow(c, locales.SettingsAskAgent(), "", false, func() {
-		if mg.Select(c.Key("ask-agent"), &cur, names).Label(locales.SettingsAskAgent()).Changed() {
-			s.PilotAgent = cur
-			if cur == builtin {
-				s.PilotAgent = ""
-			}
-			a.changed()
+	chosen := a.settings.Select(func(s *Settings) string { return s.PilotAgent })
+	pick := mg.NewMemo(func() agents {
+		names, builtin, own := agentNames(defs.Get())
+		cur := chosen.Get()
+		if !own && cur == "" {
+			return agents{}
 		}
+		if cur != "" && !slices.Contains(names, cur) {
+			names = append(names, cur)
+		}
+		return agents{names: strings.Join(names, "\x00"), builtin: builtin, show: true}
+	})
+	mg.DynamicOn(pick.Get, func(ag agents) {
+		if !ag.show {
+			return
+		}
+		cur := func() string { return nonEmpty(chosen.Get(), ag.builtin) }
+		settingRow(locales.SettingsAskAgent(), "", false, func() {
+			choiceSelect(locales.SettingsAskAgent(), strings.Split(ag.names, "\x00"), func(n string) string { return n }, cur, func(name string) {
+				if name == ag.builtin {
+					name = ""
+				}
+				a.changeSettings(func(s *Settings) { s.PilotAgent = name })
+			})
+		})
 	})
 }
 
 // agentNames are the operators to choose from, the built-in one's name, and
 // whether the person has one of their own.
-func (a *app) agentNames() (names []string, builtin string, own bool) {
-	for _, d := range a.defs.list {
+func agentNames(defs []operator.Definition) (names []string, builtin string, own bool) {
+	for _, d := range defs {
 		if !d.HasPhone() {
 			continue
 		}
@@ -150,79 +139,39 @@ func (a *app) agentNames() (names []string, builtin string, own bool) {
 	return names, builtin, own
 }
 
-// checkWait bounds a check from Settings: the request, and reading the
-// key before it.
-const checkWait = 90 * time.Second
-
-// checkText says how a check went, in the language shown.
-func checkText(r ai.CheckResult) string {
-	switch r.Problem {
-	case "":
-		return locales.SettingsAskCheckOK(strconv.FormatFloat(float64(r.Millis)/1000, 'f', 1, 64))
-	case ai.CheckNoModel:
-		return locales.CheckNoModel()
-	case ai.CheckNoKey:
-		return locales.CheckNoKey()
-	case ai.CheckBadKey:
-		return locales.CheckBadKey()
-	case ai.CheckForbidden:
-		return locales.CheckForbidden()
-	case ai.CheckNoCredit:
-		return locales.CheckNoCredit()
-	case ai.CheckNotFound:
-		return locales.CheckNotFound()
-	case ai.CheckBusy:
-		return locales.CheckBusy()
-	case ai.CheckNoTools:
-		if r.Status != 0 {
-			// The service refused the request: the model never answered.
-			return locales.CheckToolsUnsupported()
-		}
-		return locales.CheckNoTools()
-	case ai.CheckToolsAPI:
-		return locales.CheckToolsAPI()
-	case ai.CheckUnreachable:
-		return locales.CheckUnreachable()
-	case ai.CheckBadAnswer:
-		return locales.CheckBadAnswer()
-	}
-	return locales.CheckRejected()
-}
-
-// checkDetail is what the service said of a failed check, with its HTTP
-// status; empty when it said nothing worth showing.
-func checkDetail(r ai.CheckResult) string {
-	if r.OK || r.Detail == "" || r.Problem == ai.CheckNoTools && r.Status == 0 {
-		return ""
-	}
-	if r.Status != 0 {
-		return fmt.Sprintf("HTTP %d · %s", r.Status, r.Detail)
-	}
-	return r.Detail
-}
-
-// usageRefresh is how often the client reads usage again.
+// usageRefresh is how often the client reads usage again while it shows.
 const usageRefresh = 10 * time.Second
 
-// usageRows are the rows of the last 30 days (PilotUsage), as last read;
-// it reads them again off the main thread when they are old.
-func (a *app) usageRows() ([]hrt.UsageRow, bool) {
+// readUsage reads the rows of the last 30 days (PilotUsage) off the main
+// thread, unless a read is under way.
+func (a *app) readUsage() {
 	pu, ok := a.opt.Pilot.(PilotUsage)
-	if !ok {
-		return nil, false
+	p := &a.prov
+	if !ok || p.usageBusy {
+		return
 	}
-	st := &a.ask
-	if !st.usageBusy && time.Since(st.usageAt) > usageRefresh {
-		st.usageBusy = true
-		since := time.Now().AddDate(0, 0, -29).Format(time.DateOnly)
-		go func() {
-			rows := pu.Usage(since)
-			a.post(func() {
-				st.usage, st.usageAt, st.usageBusy = rows, time.Now(), false
-			})
-		}()
-	}
-	return st.usage, true
+	p.usageBusy = true
+	since := time.Now().AddDate(0, 0, -29).Format(time.DateOnly)
+	go func() {
+		rows := pu.Usage(since)
+		a.post(func() {
+			p.usage.Set(rows)
+			p.usageAt, p.usageBusy = time.Now(), false
+		})
+	}()
+}
+
+// followUsage reads the usage as the component making it shows, when it
+// is old, and every usageRefresh while it shows.
+func (a *app) followUsage() {
+	c := mg.Current()
+	n := mg.NewSignal(0)
+	mg.Watch(n.Get, func(i, _ int) {
+		if time.Since(a.prov.usageAt) > usageRefresh || i > 0 {
+			a.readUsage()
+		}
+		mg.OnCleanup(c.After(usageRefresh, func() { n.Set(i + 1) }))
+	})
 }
 
 // usageSince sums the rows of the days from since on.
@@ -236,14 +185,13 @@ func usageSince(rows []hrt.UsageRow, since string) hrt.UsageTotal {
 	return hrt.Total(in)
 }
 
-// usageToday is what the model used today, for the box; false when
-// nothing.
+// usageToday is what the model used today, followed, for the box; false
+// when nothing.
 func (a *app) usageToday() (string, bool) {
-	rows, ok := a.usageRows()
-	if !ok {
+	if _, ok := a.opt.Pilot.(PilotUsage); !ok {
 		return "", false
 	}
-	t := usageSince(rows, time.Now().Format(time.DateOnly))
+	t := usageSince(a.prov.usage.Get(), time.Now().Format(time.DateOnly))
 	if t.Tokens == 0 {
 		return "", false
 	}
@@ -267,72 +215,84 @@ func amountText(tokens int64, cost float64, unpriced int64) string {
 // usageDays is how many days of rows Usage lists one by one.
 const usageDays = 7
 
+// usageDay is a day of Usage, as a row of its group.
+type usageDay struct {
+	day  string
+	last bool
+}
+
 // askUsage is what the model used: today, the last 7 and 30 days, and the
 // last days by service and model.
-func (a *app) askUsage(c *mg.Context) {
-	rows, ok := a.usageRows()
-	if !ok {
+func (a *app) askUsage() {
+	if _, ok := a.opt.Pilot.(PilotUsage); !ok {
 		return
 	}
-	p := pal(c)
-	now := time.Now()
-	subHeading(c, locales.SettingsAskUsage(), locales.SettingsAskUsageDesc())
-	group(c).Label(locales.SettingsAskUsage()).Children(func() {
+	a.followUsage()
+	rows := a.prov.usage
+	subHeading(locales.SettingsAskUsage(), locales.SettingsAskUsageDesc())
+	group().Label(locales.SettingsAskUsage()).Children(func() {
 		periods := []struct {
 			title string
 			days  int
 		}{{locales.DayToday(), 0}, {locales.SettingsAskUsageWeek(), 6}, {locales.SettingsAskUsageMonth(), 29}}
 		for i, pr := range periods {
-			t := usageSince(rows, now.AddDate(0, 0, -pr.days).Format(time.DateOnly))
-			v := locales.SettingsAskUsageNone()
-			if t.Tokens > 0 {
-				v = amountText(t.Tokens, t.Cost, t.Unpriced)
-			}
-			settingRow(c, pr.title, "", i == len(periods)-1, func() {
-				mg.Text(c, v).FontSize(fsSmall).TextColor(p.ink2).FontFeatures("tnum")
+			settingRow(pr.title, "", i == len(periods)-1, func() {
+				mg.Text(func() string {
+					t := usageSince(rows.Get(), time.Now().AddDate(0, 0, -pr.days).Format(time.DateOnly))
+					if t.Tokens == 0 {
+						return locales.SettingsAskUsageNone()
+					}
+					return amountText(t.Tokens, t.Cost, t.Unpriced)
+				}).Style(secondary, s.FontFeatures("tnum"))
 			})
 		}
 	})
-	var days []string
-	for _, r := range rows {
-		if len(days) == 0 || days[len(days)-1] != r.Day {
-			days = append(days, r.Day)
-		}
-	}
-	if len(days) > usageDays {
-		days = days[:usageDays]
-	}
-	if len(days) == 0 {
-		return
-	}
-	group(c).Children(func() {
-		for i, day := range days {
-			t, err := time.ParseInLocation(time.DateOnly, day, time.Local)
-			if err != nil {
-				continue
+	days := mg.NewMemoFunc(func() []usageDay {
+		var out []usageDay
+		for _, r := range rows.Get() {
+			if len(out) == 0 || out[len(out)-1].day != r.Day {
+				out = append(out, usageDay{day: r.Day})
 			}
-			groupRow(c, mg.Column(c).Gap(6), i == len(days)-1).Children(func() {
-				mg.Text(c, dayLabel(t, now)).FontWeight(fwMedium)
-				for _, r := range rows {
-					if r.Day != day {
-						continue
-					}
-					mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-						mg.Text(c, a.usageWho(r)).FontSize(fsSmall).TextColor(p.ink2).SingleLine().Grow(1).Shrink(1).MinWidth(0)
-						mg.Text(c, locales.SettingsAskUsageRequests(r.Requests)+" · "+amountText(r.Tokens(), r.Cost, r.Unpriced)).
-							FontSize(fsSmall).TextColor(p.ink2).FontFeatures("tnum").Shrink(0)
-					})
-				}
-			})
 		}
+		if len(out) > usageDays {
+			out = out[:usageDays]
+		}
+		if n := len(out); n > 0 {
+			out[n-1].last = true
+		}
+		return out
+	}, slices.Equal)
+	mg.Show(func() bool { return len(days.Get()) > 0 }, func() {
+		group().Children(func() {
+			mg.For(days, func(d usageDay) usageDay { return d }, func(d usageDay) {
+				t, err := time.ParseInLocation(time.DateOnly, d.day, time.Local)
+				if err != nil {
+					return
+				}
+				of := mg.NewMemoFunc(func() []hrt.UsageRow {
+					return slices.DeleteFunc(slices.Clone(rows.Get()), func(r hrt.UsageRow) bool { return r.Day != d.day })
+				}, slices.Equal)
+				groupRow(mg.Column().Style(s.Gap(6)), d.last).Children(func() {
+					mg.Text(dayLabel(t, time.Now())).Style(s.FontWeight(fwMedium))
+					mg.For(of, func(r hrt.UsageRow) string { return r.Provider + "\x00" + r.Host + "\x00" + r.Model }, func(r hrt.UsageRow) {
+						mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+							mg.Text(func() string { return a.usageWho(r) }).Style(secondary, s.SingleLine(true), s.Grow(1), s.Shrink(1), s.MinWidth(0))
+							mg.Text(locales.SettingsAskUsageRequests(r.Requests)+" · "+amountText(r.Tokens(), r.Cost, r.Unpriced)).
+								Style(secondary, s.FontFeatures("tnum"), s.NoShrink(true))
+						})
+					})
+				})
+			})
+		})
 	})
 }
 
-// usageWho is the provider and model of a row: "DeepSeek · deepseek-flash".
+// usageWho is the provider and model of a row, followed: "DeepSeek ·
+// deepseek-flash".
 func (a *app) usageWho(r hrt.UsageRow) string {
 	who := r.Host
-	if i := a.prov.find(r.Provider); i >= 0 {
-		who = provName(a.prov.list[i])
+	if p, ok := a.prov.list.Get().Find(r.Provider); ok {
+		who = provName(p)
 	} else if svc, ok := providers.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}
@@ -350,47 +310,38 @@ var (
 	costChoices   = []float64{0.5, 1, 2, 5, 10}
 )
 
-func (a *app) askLimitRows(c *mg.Context, cfg operator.Config) {
-	s := &a.settings
-	limitRow(c, "ask-steps", locales.SettingsAskSteps(), locales.SettingsAskStepsDesc(), false,
-		stepChoices, cfg.MaxSteps, func(v int) string { return locales.AskSteps(v) },
-		func(v int) { s.PilotMaxSteps = v; a.changed() })
-	limitRow(c, "ask-time", locales.SettingsAskTime(), locales.SettingsAskTimeDesc(), false,
-		minuteChoices, int(cfg.MaxTime/time.Minute), func(v int) string { return locales.AskMinutes(v) },
-		func(v int) { s.PilotMaxMinutes = v; a.changed() })
-	desc := locales.SettingsAskCostDesc()
-	if !cfg.Priced() {
-		desc = locales.SettingsAskCostDescTokens()
+// askLimitRows are the limits of each task: steps, minutes and dollars.
+func (a *app) askLimitRows() {
+	cfg := func() operator.Config { return a.settings.Get().PilotConfig(a.prov.list.Get()) }
+	now := a.settings.Peek().PilotConfig(a.prov.list.Peek())
+	limitRow(locales.SettingsAskSteps(), locales.SettingsAskStepsDesc, false,
+		stepChoices, now.MaxSteps, func() int { return cfg().MaxSteps }, func(v int) string { return locales.AskSteps(v) },
+		func(v int) { a.changeSettings(func(s *Settings) { s.PilotMaxSteps = v }) })
+	limitRow(locales.SettingsAskTime(), locales.SettingsAskTimeDesc, false,
+		minuteChoices, int(now.MaxTime/time.Minute), func() int { return int(cfg().MaxTime / time.Minute) },
+		func(v int) string { return locales.AskMinutes(v) },
+		func(v int) { a.changeSettings(func(s *Settings) { s.PilotMaxMinutes = v }) })
+	costDesc := func() string {
+		if !cfg().Priced() {
+			return locales.SettingsAskCostDescTokens()
+		}
+		return locales.SettingsAskCostDesc()
 	}
-	limitRow(c, "ask-cost", locales.SettingsAskCost(), desc, true,
-		costChoices, cfg.MaxCost, dollars,
-		func(v float64) { s.PilotMaxCost = v; a.changed() })
+	limitRow(locales.SettingsAskCost(), costDesc, true,
+		costChoices, now.MaxCost, func() float64 { return cfg().MaxCost }, dollars,
+		func(v float64) { a.changeSettings(func(s *Settings) { s.PilotMaxCost = v }) })
 }
 
-// limitRow is a limit chosen from choices.
-func limitRow[T comparable](c *mg.Context, key, title, desc string, last bool, choices []T, cur T, label func(T) string, set func(T)) {
-	settingRow(c, title, desc, last, func() {
-		if v, ok := limitSelect(c, key, title, choices, cur, label); ok {
-			set(v)
-		}
+// limitRow is a limit chosen from choices, with the one now among them.
+func limitRow[T comparable](title string, desc func() string, last bool, choices []T, now T, cur func() T, label func(T) string, set func(T)) {
+	if !slices.Contains(choices, now) {
+		choices = append([]T{now}, choices...)
+	}
+	groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), last).Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwMedium))
+			mg.Text(desc).Style(secondary, s.LineHeight(1.4))
+		})
+		choiceSelect(title, choices, label, cur, set)
 	})
-}
-
-// limitSelect is a select of choices, with cur among them, and the choice
-// when the person changed it.
-func limitSelect[T comparable](c *mg.Context, key, title string, choices []T, cur T, label func(T) string) (T, bool) {
-	if !slices.Contains(choices, cur) {
-		choices = append([]T{cur}, choices...)
-	}
-	labels := make([]string, len(choices))
-	for i, v := range choices {
-		labels[i] = label(v)
-	}
-	sel := label(cur)
-	if mg.Select(c.Key(key), &sel, labels).Label(title).Changed() {
-		if i := slices.Index(labels, sel); i >= 0 {
-			return choices[i], true
-		}
-	}
-	return cur, false
 }

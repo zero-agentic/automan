@@ -1,11 +1,12 @@
 package ui
 
 import (
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -20,6 +21,8 @@ type phoneRun struct {
 	rows    []int
 	running int
 }
+
+func runKey(r phoneRun) string { return r.job.ID }
 
 // phoneRuns are the live jobs with rows on the phone, newest first; not
 // those the phone was taken out of.
@@ -49,52 +52,47 @@ func phoneRuns(jobs []operator.Job, device string) []phoneRun {
 	return out
 }
 
-// runCards are, over the phone's thread, its cards of the tasks over several phones it has
-// rows in: the task, its rows here, its state, Open task and Stop this
-// phone.
-func (a *app) runCards(c *mg.Context, d gateway.DeviceView) {
+// runCards are, over the phone's thread, its cards of the tasks over several
+// phones it has rows in: the task, its rows here, its state, Open task and
+// Stop this phone.
+func (a *app) runCards(dev *mg.Memo[gateway.DeviceView]) {
 	if !a.batch() {
 		return
 	}
-	a.readJobs()
-	runs := phoneRuns(a.jobs.list, d.Info.ID)
-	if len(runs) == 0 {
-		return
-	}
-	mg.Column(c.Key("runs")).Shrink(0).Padding(sp3, sp4, 0, sp4).Gap(sp2).Children(func() { a.runList(c, d, runs) })
+	runs := mg.NewMemoFunc(func() []phoneRun { return phoneRuns(a.jobs.list.Get(), dev.Get().Info.ID) },
+		func(x, y []phoneRun) bool { return reflect.DeepEqual(x, y) })
+	mg.Show(func() bool { return len(runs.Get()) > 0 }, func() {
+		mg.Column().Style(s.NoShrink(true), s.Padding(sp3, sp4, 0, sp4), s.Gap(sp2)).Children(func() {
+			mg.For(runs, runKey, func(r phoneRun) { a.runCard(r, dev.Peek().Info.ID) })
+		})
+	})
 }
 
-func (a *app) runList(c *mg.Context, d gateway.DeviceView, runs []phoneRun) {
-	p := pal(c)
-	for _, r := range runs {
-		j := r.job
-		rows := make([]string, len(r.rows))
-		for i, n := range r.rows {
-			rows[i] = strconv.Itoa(n)
-		}
-		mg.Column(c.Key("run-"+j.ID)).Padding(12, 14).Radius(12).Background(p.bg2).Border(1, p.line).Gap(6).Role(mg.RoleGroup).
-			Label(j.Spec.Heading()).Children(func() {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Children(func() {
-				mg.Icon(c, icTasks).FontSize(iconBody).TextColor(p.ink2)
-				mg.Text(c, j.Spec.Heading()).FontWeight(fwSemibold).SingleLine().Grow(1).MinWidth(0)
-				jobStateChip(c, j.State)
-			})
-			line := locales.RunCardRows(strings.Join(rows, locales.ListSeparator()))
-			if r.running > 0 {
-				line += " · " + locales.RunCardRunning(r.running)
-			}
-			mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2).FontFeatures("tnum")
-			mg.Row(c).Gap(sp2).Children(func() {
-				if button(c, locales.RunCardOpen(), btnOpt{small: true}).Clicked() {
-					a.page = pageTasks
-					a.openJob(j.ID)
-					a.jobs.read = time.Time{}
-				}
-				if button(c, locales.RunCardStop(), btnOpt{small: true, kind: btnRed}).Clicked() {
-					id, device := j.ID, d.Info.ID
-					a.jobDo(locales.JobsCallRemove(), func() error { return a.opt.Pilot.RemovePhone(id, device) })
-				}
+// runCard is a job's card on a phone it has rows on.
+func (a *app) runCard(r phoneRun, device string) {
+	j := r.job
+	rows := make([]string, len(r.rows))
+	for i, n := range r.rows {
+		rows[i] = strconv.Itoa(n)
+	}
+	line := locales.RunCardRows(strings.Join(rows, locales.ListSeparator()))
+	if r.running > 0 {
+		line += " · " + locales.RunCardRunning(r.running)
+	}
+	mg.Column().Style(runCardStyle).Role(mg.RoleGroup).Label(j.Spec.Heading()).Children(func() {
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+			mg.Icon(icTasks).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
+			mg.Text(j.Spec.Heading()).Style(s.FontWeight(fwSemibold), s.SingleLine(true), s.Grow(1), s.MinWidth(0))
+			jobStateChip(func() operator.JobState { return j.State })
+		})
+		mg.Text(line).Style(secondary, s.FontFeatures("tnum"))
+		mg.Row().Style(s.Gap(sp2)).Children(func() {
+			button(locales.RunCardOpen(), btnOpt{small: true}).OnClick(func() { a.showJob(j.ID) })
+			button(locales.RunCardStop(), btnOpt{small: true, kind: btnRed}).OnClick(func() {
+				a.jobDo(locales.JobsCallRemove(), func() error { return a.opt.Pilot.RemovePhone(j.ID, device) })
 			})
 		})
-	}
+	})
 }
+
+var runCardStyle = s.Of(s.Padding(12, 14), s.Radius(12), s.Background(pal.bg2), s.BorderWidth(1), s.BorderColor(pal.line), s.Gap(6))

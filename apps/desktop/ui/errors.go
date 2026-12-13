@@ -20,6 +20,9 @@ import (
 // are about (errors_test.go fails for an exported error that is in neither
 // the table nor its list of those shown elsewhere).
 
+// errNoApps: "Only the apps I choose" is on and none is chosen.
+var errNoApps = errors.New("ui: no app chosen")
+
 // errPlace is the part of the batch task form a reason is shown under.
 type errPlace int
 

@@ -3,8 +3,10 @@ package ui
 import (
 	"context"
 	"errors"
+	"maps"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -25,11 +27,6 @@ import (
 // reset the phone or set it up again, or to plug the phone in.
 
 type (
-	// wifiSetter turns using iPhones and iPads over Wi-Fi on or off
-	// (gateway.SetWiFi).
-	wifiSetter interface {
-		SetWiFi(on bool)
-	}
 	// foundChooser answers a phone found on Wi-Fi (gateway.UseFoundPhone,
 	// IgnoreFoundPhone).
 	foundChooser interface {
@@ -55,28 +52,20 @@ type (
 	}
 )
 
-// foundState is the person's choices on their way to the gateway, by phone,
-// and the restart of the device service: asked about for which phone, and
-// whether it runs.
-type foundState struct {
-	busy       map[string]bool
-	asking     bool
-	askFor     string
-	restarting bool
-	// trustAsking: the dialog that asks before trusting trustFor.
-	trustAsking bool
-	trustFor    string
-	// quiet is whether the person allowed restarts without a password,
-	// and quietOK whether the gateway can do them at all, read once
-	// (quietKnown) and after each change, which quietBusy is on its way
-	// to the gateway (Settings › Phones).
-	quiet, quietOK, quietKnown, quietBusy bool
+// quietState is whether the gateway can restart the device service
+// without a password (ok), whether the person allowed it (on), and
+// whether a change is on its way to the gateway.
+type quietState struct {
+	ok, on, busy bool
 }
 
-// foundOnWiFi reports whether a phone waits for the person to say whether
-// it is theirs.
-func foundOnWiFi(d gateway.DeviceView) bool {
-	return d.Status != gateway.DeviceOffline && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupConfirmWiFi
+func readQuiet(api gateway.API) quietState {
+	r, ok := api.(quietRestarter)
+	if !ok {
+		return quietState{}
+	}
+	supported, allowed := r.QuietRestart()
+	return quietState{ok: supported, on: allowed}
 }
 
 // changedOnWiFi reports whether what answers for a phone over the network
@@ -85,49 +74,45 @@ func changedOnWiFi(d gateway.DeviceView) bool {
 	return d.Status != gateway.DeviceOffline && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupPhoneChanged
 }
 
-// lockedOnWiFi reports whether a phone waits to be unlocked on Wi-Fi: Automan
-// connects to it only once it is unlocked, so as not to wake its screen
-// (gateway: lockedOnWiFi). Without an agent waiting for it, the gateway
-// shows it at rest, offline, "Locked on Wi-Fi".
-func lockedOnWiFi(d gateway.DeviceView) bool {
-	return d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupUnlock && d.Info.Connection == "wifi"
-}
-
-// applyWiFi passes Settings › Phones' switch to the gateway.
-func (a *app) applyWiFi(on bool) {
-	if ws, ok := a.api.(wifiSetter); ok {
-		a.setq.push("wifi", func() { ws.SetWiFi(on) })
+// forgetLinks drops what adding and connecting phones keeps of a phone that
+// went, so it starts afresh should it come back.
+func (a *app) forgetLinks(id string) {
+	c := a.link.checkups.Peek()
+	if _, ok := c.runs[id]; ok || c.family[id] != "" {
+		runs, family := maps.Clone(c.runs), maps.Clone(c.family)
+		delete(runs, id)
+		delete(family, id)
+		a.link.checkups.Set(checkups{runs: runs, family: family})
 	}
-}
-
-func (a *app) foundBusy(id string) bool { return a.found.busy[id] }
-
-func (a *app) setFoundBusy(id string, on bool) {
-	if a.found.busy == nil {
-		a.found.busy = map[string]bool{}
+	if a.link.checkupShown.Peek() == id {
+		a.link.checkupShown.Set("")
 	}
-	if on {
-		a.found.busy[id] = true
-	} else {
-		delete(a.found.busy, id)
+	if _, ok := a.link.wifi.Peek()[id]; ok {
+		all := maps.Clone(a.link.wifi.Peek())
+		delete(all, id)
+		a.link.wifi.Set(all)
+	}
+	if _, ok := a.link.away.Peek()[id]; ok {
+		all := maps.Clone(a.link.away.Peek())
+		delete(all, id)
+		a.link.away.Set(all)
 	}
 }
 
 // useFound tells the gateway the phone is the person's: Automan sets it up
 // and connects to it.
-func (a *app) useFound(d gateway.DeviceView) {
+func (a *app) useFound(id, name string) {
 	fc, ok := a.api.(foundChooser)
-	id, name := d.Info.ID, d.Info.Name
-	if !ok || a.foundBusy(id) {
+	if !ok || a.link.foundBusy.PeekHas(id) {
 		return
 	}
-	a.setFoundBusy(id, true)
+	a.link.foundBusy.Add(id)
 	go func() {
 		err := fc.UseFoundPhone(id)
 		a.post(func() {
-			a.setFoundBusy(id, false)
+			a.link.foundBusy.Delete(id)
 			if err != nil {
-				a.toasts = append(a.toasts, locales.FoundUseFailed(name, err.Error()))
+				a.toast(locales.FoundUseFailed(name, err.Error()))
 			}
 		})
 	}()
@@ -135,65 +120,70 @@ func (a *app) useFound(d gateway.DeviceView) {
 
 // ignoreFound tells the gateway to leave the phone alone: it goes off the
 // list until it is plugged in.
-func (a *app) ignoreFound(d gateway.DeviceView) {
+func (a *app) ignoreFound(id, name string) {
 	fc, ok := a.api.(foundChooser)
-	id, name := d.Info.ID, d.Info.Name
-	if !ok || a.foundBusy(id) {
+	if !ok || a.link.foundBusy.PeekHas(id) {
 		return
 	}
-	a.setFoundBusy(id, true)
+	a.link.foundBusy.Add(id)
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := fc.IgnoreFoundPhone(ctx, id)
 		a.post(func() {
-			a.setFoundBusy(id, false)
+			a.link.foundBusy.Delete(id)
 			if err != nil && !errors.Is(err, gateway.ErrUnknownDevice) {
-				a.toasts = append(a.toasts, locales.FoundIgnoreFailed(name, err.Error()))
+				a.toast(locales.FoundIgnoreFailed(name, err.Error()))
 				return
 			}
-			a.forgetPhone(id, false)
-			a.toasts = append(a.toasts, locales.FoundIgnored(name))
+			a.forgetLinks(id)
+			a.toast(locales.FoundIgnored(name))
 		})
 	}()
 }
 
-// foundButtons draws Use and Ignore for a phone found on Wi-Fi.
-func (a *app) foundButtons(c *mg.Context, d gateway.DeviceView, small bool) {
-	busy := a.foundBusy(d.Info.ID)
+// foundButtons are Use and Ignore for a phone found on Wi-Fi.
+func (a *app) foundButtons(d gateway.DeviceView, small bool) {
+	id, name := d.Info.ID, d.Info.Name
 	_, can := a.api.(foundChooser)
-	mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-		use := button(c.Key("found-use-"+d.Info.ID), locales.FoundUse(), btnOpt{kind: btnPrimary, small: small}).
-			Label(locales.FoundUseLabel(d.Info.Name)).Disabled(busy || !can)
-		if use.Clicked() {
-			a.useFound(d)
-		}
-		ignore := button(c.Key("found-ignore-"+d.Info.ID), locales.FoundIgnore(), btnOpt{small: small}).
-			Label(locales.FoundIgnoreLabel(d.Info.Name)).Disabled(busy || !can)
-		if ignore.Clicked() {
-			a.ignoreFound(d)
-		}
-		if busy {
-			spinner(c)
-		}
+	off := func() bool { return a.link.foundBusy.Has(id) || !can }
+	mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		button(locales.FoundUse(), btnOpt{kind: btnPrimary, small: small}).Label(locales.FoundUseLabel(name)).Disabled(off).
+			OnClick(func() { a.useFound(id, name) })
+		button(locales.FoundIgnore(), btnOpt{small: small}).Label(locales.FoundIgnoreLabel(name)).Disabled(off).
+			OnClick(func() { a.ignoreFound(id, name) })
+		mg.Show(func() bool { return a.link.foundBusy.Has(id) }, func() { spinner() })
 	})
 }
 
+// stateIcon is the icon at the head of a Phone screen that shows a state
+// instead of the phone.
+func stateIcon(ic *mg.SVG, col s.Color) mg.Element {
+	return mg.Icon(ic).Style(s.FontSize(iconHero), s.TextColor(col))
+}
+
+// statePage is a Phone screen that shows a state instead of the phone:
+// what fn makes, centered.
+func statePage(fn func()) mg.Element {
+	return mg.Column().Style(s.Align(s.Center), s.Gap(10), s.MaxWidth(440)).Role(mg.RoleStatus).Children(fn)
+}
+
+var stateNote = s.Of(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.TextAlign(s.Center))
+
 // foundPage is the Phone screen of a phone found on Wi-Fi: what it is, why
 // Automan waits, and Use and Ignore.
-func (a *app) foundPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	mg.Column(c).AlignItems(mg.Center).Gap(10).MaxWidth(440).Role(mg.RoleStatus).Children(func() {
-		mg.Icon(c, icWifi).FontSize(iconHero).TextColor(p.accentInk)
-		mg.Text(c, locales.FoundTitle(d.Info.Name)).FontSize(fsTitle3).FontWeight(fwSemibold).TextAlign(mg.Center)
+func (a *app) foundPage(d gateway.DeviceView) {
+	statePage(func() {
+		stateIcon(icWifi, pal.accentInk)
+		stateTitle(locales.FoundTitle(d.Info.Name))
 		if line := foundLine(d); line != "" {
-			mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink3)
+			mg.Text(line).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
 		}
-		mg.Text(c, foundDetail(d)).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
-		mg.Box(c).Height(4)
-		a.foundButtons(c, d, false)
-		mg.Text(c, locales.FoundUseNote()).FontSize(fsCaption).TextColor(p.ink3).TextAlign(mg.Center)
-		mg.Text(c, locales.FoundIgnoreNote()).FontSize(fsCaption).TextColor(p.ink3).TextAlign(mg.Center)
+		mg.Text(foundDetail(d)).Style(secondary, s.TextAlign(s.Center))
+		mg.Box().Style(s.Height(4))
+		a.foundButtons(d, false)
+		mg.Text(locales.FoundUseNote()).Style(stateNote)
+		mg.Text(locales.FoundIgnoreNote()).Style(stateNote)
 	})
 }
 
@@ -226,112 +216,95 @@ func foundLine(d gateway.DeviceView) string {
 	return s
 }
 
-// foundPhones are the phones found on Wi-Fi, in the gateway's order.
-func (a *app) foundPhones() []gateway.DeviceView {
-	var out []gateway.DeviceView
-	for _, d := range a.devices {
-		if foundOnWiFi(d) {
-			out = append(out, d)
-		}
-	}
-	return out
-}
-
 // foundBox lists the phones found on Wi-Fi above Add phone › iPhone's
 // steps, each with Use and Ignore.
-func (a *app) foundBox(c *mg.Context) {
-	found := a.foundPhones()
-	if len(found) == 0 {
-		return
-	}
-	p := pal(c)
-	mg.Column(c).Padding(14, 16).Radius(12).Background(p.bg2).Gap(10).Label(locales.AddPhoneIPhoneFoundTitle()).Children(func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icWifi).FontSize(iconBody).TextColor(p.accentInk)
-			mg.Text(c, locales.AddPhoneIPhoneFoundTitle()).FontSize(fsHeadline).FontWeight(fwSemibold)
-		})
-		guideText(c, locales.AddPhoneIPhoneFoundDetail())
-		for _, d := range found {
-			mg.Row(c.Key("found-"+d.Info.ID)).Gap(12).AlignItems(mg.Center).Padding(4, 0, 0, 0).Children(func() {
-				mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-					mg.Text(c, d.Info.Name).FontWeight(fwSemibold)
-					if line := foundLine(d); line != "" {
-						mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
-					}
-				})
-				a.foundButtons(c, d, true)
-			})
+func (a *app) foundBox() {
+	found := mg.NewMemoFunc(func() []gateway.DeviceView {
+		var out []gateway.DeviceView
+		for _, d := range a.devices.Get() {
+			if foundOnWiFi(d) {
+				out = append(out, d)
+			}
 		}
-		guideNote(c, locales.FoundIgnoreNote())
+		return out
+	}, func(x, y []gateway.DeviceView) bool {
+		if len(x) != len(y) {
+			return false
+		}
+		for i := range x {
+			if !samePhone(x[i], y[i]) {
+				return false
+			}
+		}
+		return true
+	})
+	mg.Show(func() bool { return len(found.Get()) > 0 }, func() {
+		mg.Column().Style(s.Padding(14, 16), s.Radius(12), s.Background(pal.bg2), s.Gap(10)).Label(locales.AddPhoneIPhoneFoundTitle()).Children(func() {
+			mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				mg.Icon(icWifi).Style(s.FontSize(iconBody), s.TextColor(pal.accentInk))
+				mg.Text(locales.AddPhoneIPhoneFoundTitle()).Style(headline)
+			})
+			guideText(locales.AddPhoneIPhoneFoundDetail())
+			mg.For(found, deviceKey, func(d gateway.DeviceView) {
+				mg.Row().Style(s.Gap(12), s.Align(s.Center), s.PaddingTop(4)).Children(func() {
+					mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+						mg.Text(d.Info.Name).Style(s.FontWeight(fwSemibold))
+						if line := foundLine(d); line != "" {
+							mg.Text(line).Style(secondary)
+						}
+					})
+					a.foundButtons(d, true)
+				})
+			})
+			guideNote(locales.FoundIgnoreNote())
+		})
 	})
 }
 
 // changedPage is the Phone screen of a phone whose connection over the
 // network leads to a device that lacks the mark Automan left on the phone:
 // what happened, and Trust this phone, which asks first.
-func (a *app) changedPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	st := &a.found
-	busy := a.foundBusy(d.Info.ID)
+func (a *app) changedPage(d gateway.DeviceView) {
+	id, name := d.Info.ID, d.Info.Name
 	_, can := a.api.(phoneTruster)
-	mg.Column(c).AlignItems(mg.Center).Gap(10).MaxWidth(440).Role(mg.RoleStatus).Children(func() {
-		mg.Icon(c, icAlert).FontSize(iconHero).TextColor(p.amberDot)
-		mg.Text(c, locales.ChangedTitle(d.Info.Name)).FontSize(fsTitle3).FontWeight(fwSemibold).TextAlign(mg.Center)
-		mg.Text(c, locales.ChangedDetail(d.Info.Name)).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
-		mg.Box(c).Height(4)
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
+	asking := mg.NewSignal(false)
+	statePage(func() {
+		stateIcon(icAlert, pal.amberDot)
+		stateTitle(locales.ChangedTitle(name))
+		mg.Text(locales.ChangedDetail(name)).Style(secondary, s.TextAlign(s.Center))
+		mg.Box().Style(s.Height(4))
+		mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
 			// Not the primary button: leaving it alone is the safe choice.
-			b := button(c.Key("trust-"+d.Info.ID), locales.ChangedTrust(), btnOpt{}).
-				Label(locales.ChangedTrustLabel(d.Info.Name)).Disabled(busy || !can)
-			if b.Clicked() {
-				st.trustAsking, st.trustFor = true, d.Info.ID
-			}
-			if busy {
-				spinner(c)
-			}
+			button(locales.ChangedTrust(), btnOpt{}).Label(locales.ChangedTrustLabel(name)).
+				Disabled(func() bool { return a.link.foundBusy.Has(id) || !can }).OnClick(func() { asking.Set(true) })
+			mg.Show(func() bool { return a.link.foundBusy.Has(id) }, func() { spinner() })
 		})
-		mg.Text(c, locales.ChangedTrustNote(d.Info.Name)).FontSize(fsCaption).TextColor(p.ink3).TextAlign(mg.Center)
-		a.trustDialog(c, d)
+		mg.Text(locales.ChangedTrustNote(name)).Style(stateNote)
 	})
-}
-
-// trustDialog asks before trusting what answers for a phone over the
-// network.
-func (a *app) trustDialog(c *mg.Context, d gateway.DeviceView) {
-	st := &a.found
-	if !st.trustAsking || st.trustFor != d.Info.ID {
-		return
-	}
-	if mg.AlertDialog(c.Key("trust-ask"), &st.trustAsking, locales.ChangedConfirmTitle(), locales.ChangedConfirmMessage(d.Info.Name),
-		locales.SettingsCancel(), locales.ChangedConfirmButton()) == 1 {
-		st.trustAsking = false
-		a.trustPhone(d)
-	}
-	if !st.trustAsking {
-		st.trustFor = ""
-	}
+	mg.AlertDialog(asking, locales.ChangedConfirmTitle(), locales.ChangedConfirmMessage(name),
+		mg.AlertButton{Label: locales.SettingsCancel()},
+		mg.AlertButton{Label: locales.ChangedConfirmButton(), OnClick: func() { a.trustPhone(id, name) }})
 }
 
 // trustPhone tells the gateway that what answers for the phone over the
 // network is the person's phone: Automan marks it again and connects to it.
-func (a *app) trustPhone(d gateway.DeviceView) {
+func (a *app) trustPhone(id, name string) {
 	t, ok := a.api.(phoneTruster)
-	id, name := d.Info.ID, d.Info.Name
-	if !ok || a.foundBusy(id) {
+	if !ok || a.link.foundBusy.PeekHas(id) {
 		return
 	}
-	a.setFoundBusy(id, true)
+	a.link.foundBusy.Add(id)
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := t.TrustPhone(ctx, id)
 		a.post(func() {
-			a.setFoundBusy(id, false)
+			a.link.foundBusy.Delete(id)
 			if err != nil {
-				a.toasts = append(a.toasts, locales.ChangedTrustFailed(name, err.Error()))
+				a.toast(locales.ChangedTrustFailed(name, err.Error()))
 				return
 			}
-			a.toasts = append(a.toasts, locales.ChangedTrusted(name))
+			a.toast(locales.ChangedTrusted(name))
 		})
 	}()
 }
@@ -339,8 +312,7 @@ func (a *app) trustPhone(d gateway.DeviceView) {
 // connectingPage is the Phone screen while Automan opens the phone, or opens
 // it again over its other connection as it moves between its cable and
 // Wi-Fi (gateway.DeviceConnecting).
-func (a *app) connectingPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
+func connectingPage(d gateway.DeviceView) {
 	title, sub := locales.PhoneConnectingTitle(d.Info.Name), locales.PhoneConnectingTask()
 	switch d.StatusLine {
 	case "Moving to Wi-Fi":
@@ -354,33 +326,25 @@ func (a *app) connectingPage(c *mg.Context, d gateway.DeviceView) {
 	case "Switching to CoreDevice":
 		title = locales.PhoneSwitchCoreDeviceTitle(d.Info.Name)
 	}
-	mg.Column(c).AlignItems(mg.Center).Gap(12).MaxWidth(420).Role(mg.RoleStatus).Children(func() {
-		mg.Box(c).Size(200, 420).Radius(32).Border(2, p.line2).Background(p.bg2).Center().Children(func() {
-			spinner(c)
-		})
-		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).TextAlign(mg.Center)
+	mg.Column().Style(s.Align(s.Center), s.Gap(12), s.MaxWidth(420)).Role(mg.RoleStatus).Children(func() {
+		mg.Box().Style(s.Width(200), s.Height(420), s.Radius(32), s.BorderWidth(2), s.BorderColor(pal.line2), s.Background(pal.bg2),
+			s.Align(s.Center), s.Justify(s.Center)).Children(func() { spinner() })
+		stateTitle(title).Style(s.MarginTop(0))
 		if d.TaskID != "" {
-			mg.Text(c, sub).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
+			mg.Text(sub).Style(secondary, s.TextAlign(s.Center))
 		}
 	})
 }
 
-// lostOnWiFi reports whether the computer's device service lost the phone on
-// Wi-Fi though it is on the network (driver.SetupDeviceService).
-func lostOnWiFi(d gateway.DeviceView) bool {
-	return d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupDeviceService
-}
-
 // lostPage is the Phone screen of a phone the device service lost: what
 // happened, and the restart.
-func (a *app) lostPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	mg.Column(c).AlignItems(mg.Center).Gap(10).MaxWidth(440).Role(mg.RoleStatus).Children(func() {
-		mg.Icon(c, icWifiOff).FontSize(iconHero).TextColor(p.amberDot)
-		mg.Text(c, locales.LostTitle(d.Info.Name)).FontSize(fsTitle3).FontWeight(fwSemibold).TextAlign(mg.Center)
-		mg.Text(c, locales.LostDetail(d.Info.Name)).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
-		mg.Box(c).Height(4)
-		a.restartControls(c, d, true)
+func (a *app) lostPage(d gateway.DeviceView) {
+	statePage(func() {
+		stateIcon(icWifiOff, pal.amberDot)
+		stateTitle(locales.LostTitle(d.Info.Name))
+		mg.Text(locales.LostDetail(d.Info.Name)).Style(secondary, s.TextAlign(s.Center))
+		mg.Box().Style(s.Height(4))
+		a.restartControls(d, true)
 	})
 }
 
@@ -394,97 +358,78 @@ func onOwnHotspot(d gateway.DeviceView) bool {
 // hotspotPage is the Phone screen of a phone out of reach on its own
 // Personal Hotspot: what happened and what brings it back, without the
 // restart, which does not help there.
-func hotspotPage(c *mg.Context, d gateway.DeviceView) {
-	p := pal(c)
-	mg.Column(c).AlignItems(mg.Center).Gap(10).MaxWidth(440).Role(mg.RoleStatus).Children(func() {
-		mg.Icon(c, icWifiOff).FontSize(iconHero).TextColor(p.amberDot)
-		mg.Text(c, locales.LostHotspotTitle(d.Info.Name)).FontSize(fsTitle3).FontWeight(fwSemibold).TextAlign(mg.Center)
-		mg.Text(c, locales.LostHotspotDetail(d.Info.Name)).FontSize(fsSmall).TextColor(p.ink2).TextAlign(mg.Center)
+func hotspotPage(d gateway.DeviceView) {
+	statePage(func() {
+		stateIcon(icWifiOff, pal.amberDot)
+		stateTitle(locales.LostHotspotTitle(d.Info.Name))
+		mg.Text(locales.LostHotspotDetail(d.Info.Name)).Style(secondary, s.TextAlign(s.Center))
 	})
 }
 
-// restartControls are the restart button, what it does, and how to do it by
-// hand; with only the latter where the gateway cannot restart the service.
-func (a *app) restartControls(c *mg.Context, d gateway.DeviceView, center bool) {
-	p := pal(c)
-	note := func(s string) {
-		t := mg.Text(c, s).FontSize(fsCaption).TextColor(p.ink3)
+// restartControls are the restart button, which asks first, what it does,
+// and how to do it by hand; with only the latter where the gateway cannot
+// restart the service.
+func (a *app) restartControls(d gateway.DeviceView, center bool) {
+	note := func(text func() string) {
+		t := mg.Text(text).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
 		if center {
-			t.TextAlign(mg.Center)
+			t.Style(s.TextAlign(s.Center))
 		}
 	}
-	if a.restartButton(c, d) {
-		if a.quietAllowed() {
-			note(locales.LostRestartNoteQuiet())
-		} else {
-			note(locales.LostRestartNote())
-		}
+	if a.restartButton(d) {
+		note(func() string {
+			if a.link.quiet.Get().on {
+				return locales.LostRestartNoteQuiet()
+			}
+			return locales.LostRestartNote()
+		})
 	}
-	note(locales.LostManual())
-	a.restartDialog(c, d)
+	note(locales.LostManual)
 }
 
-// restartButton is the restart button, which asks first (restartDialog),
-// where the gateway can restart the device service; it reports whether it
-// showed.
-func (a *app) restartButton(c *mg.Context, d gateway.DeviceView) bool {
+// restartButton is the restart of the device service for a phone it lost,
+// which asks first, where the gateway can restart the service on this
+// computer; it reports whether it shows.
+func (a *app) restartButton(d gateway.DeviceView) bool {
 	if _, ok := a.api.(deviceServiceRestarter); !ok || guideOS != "darwin" {
 		return false
 	}
-	mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-		b := button(c.Key("restart-"+d.Info.ID), locales.LostRestart(), btnOpt{kind: btnPrimary}).Disabled(a.found.restarting)
-		if b.Clicked() {
-			a.found.asking, a.found.askFor = true, d.Info.ID
-		}
-		if a.found.restarting {
-			spinner(c)
-		}
+	asking := mg.NewSignal(false)
+	mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+		button(locales.LostRestart(), btnOpt{kind: btnPrimary}).Disabled(a.link.serviceRestarting).OnClick(func() { asking.Set(true) })
+		mg.Show(a.link.serviceRestarting, func() { spinner() })
 	})
+	mg.AlertDialog(asking, locales.LostConfirmTitle(), func() string {
+		if a.link.quiet.Get().on {
+			return locales.LostConfirmMessageQuiet(d.Info.Name)
+		}
+		return locales.LostConfirmMessage(d.Info.Name)
+	}, mg.AlertButton{Label: locales.SettingsCancel()},
+		mg.AlertButton{Label: locales.LostConfirmButton(), OnClick: func() { a.restartDeviceService(d.Info.ID, d.Info.Name) }})
 	return true
-}
-
-// restartDialog asks before restarting the device service for a phone.
-func (a *app) restartDialog(c *mg.Context, d gateway.DeviceView) {
-	st := &a.found
-	if !st.asking || st.askFor != d.Info.ID {
-		return
-	}
-	msg := locales.LostConfirmMessage(d.Info.Name)
-	if a.quietAllowed() {
-		msg = locales.LostConfirmMessageQuiet(d.Info.Name)
-	}
-	if mg.AlertDialog(c.Key("restart-ask"), &st.asking, locales.LostConfirmTitle(), msg,
-		locales.SettingsCancel(), locales.LostConfirmButton()) == 1 {
-		a.restartDeviceService(d)
-	}
-	if !st.asking {
-		st.askFor = ""
-	}
 }
 
 // restartDeviceService asks the gateway to restart the device service; macOS
 // then asks for an administrator's password.
-func (a *app) restartDeviceService(d gateway.DeviceView) {
+func (a *app) restartDeviceService(id, name string) {
 	r, ok := a.api.(deviceServiceRestarter)
-	st := &a.found
-	if !ok || st.restarting {
+	if !ok || a.link.serviceRestarting.Peek() {
 		return
 	}
-	st.asking, st.askFor, st.restarting = false, "", true
-	id, name := d.Info.ID, d.Info.Name
+	a.link.serviceRestarting.Set(true)
 	reason := locales.LostReason()
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute) // the person types a password
 		defer cancel()
 		err := r.RestartDeviceService(ctx, id, reason)
 		a.post(func() {
-			st.restarting = false
+			a.link.serviceRestarting.Set(false)
 			switch {
 			case err == nil:
-				a.toasts = append(a.toasts, locales.LostRestarted(name))
+				a.toast(locales.LostRestarted(name))
 			case errors.Is(err, driver.ErrCanceled):
 			default:
-				a.toasts = append(a.toasts, locales.LostRestartFailed(err.Error()))
+				a.toast(locales.LostRestartFailed(err.Error()))
 			}
 		})
 	}()
@@ -493,58 +438,45 @@ func (a *app) restartDeviceService(d gateway.DeviceView) {
 // quietRestartShown reports whether Settings › Phones shows the switch that
 // lets Automan restart the device service without a password: on a Mac whose
 // gateway can, while iPhones are used over Wi-Fi or the person allowed it
-// (so they can take it back).
+// (so they can take it back). Followed where it is read in a binding.
 func (a *app) quietRestartShown() bool {
 	if _, ok := a.api.(quietRestarter); !ok || guideOS != "darwin" {
 		return false
 	}
-	allowed := a.quietAllowed()
-	return a.found.quietOK && (a.settings.IOSWiFi || allowed)
-}
-
-// quietAllowed reports whether the person allowed restarts of the device
-// service without a password, as last read.
-func (a *app) quietAllowed() bool {
-	st := &a.found
-	r, ok := a.api.(quietRestarter)
-	if !ok {
-		return false
-	}
-	if !st.quietKnown {
-		st.quietOK, st.quiet = r.QuietRestart()
-		st.quietKnown = true
-	}
-	return st.quiet
+	q := a.link.quiet.Get()
+	return q.ok && (a.settings.Get().IOSWiFi || q.on)
 }
 
 // quietRestartRow is the switch in Settings › Phones. Turning it either way
 // asks for an administrator's password once; the switch shows the person's
 // choice meanwhile, and what the system holds once the gateway answers.
-func (a *app) quietRestartRow(c *mg.Context, last bool) {
-	st := &a.found
-	on := a.quietAllowed()
-	if !a.toggleRowFor(c, "quiet-restart", locales.SettingsPhonesQuietRestart(), locales.SettingsPhonesQuietRestartDesc(), last, &on) || st.quietBusy {
-		return
-	}
-	r, ok := a.api.(quietRestarter)
-	if !ok {
-		return
-	}
-	st.quiet, st.quietBusy = on, true
-	reason := locales.SettingsPhonesQuietRestartOffReason()
-	if on {
-		reason = locales.SettingsPhonesQuietRestartOnReason()
-	}
-	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute) // the person types a password
-		defer cancel()
-		err := r.SetQuietRestart(ctx, on, reason)
-		supported, allowed := r.QuietRestart()
-		a.post(func() {
-			st.quietOK, st.quiet, st.quietKnown, st.quietBusy = supported, allowed, true, false
-			if err != nil && !errors.Is(err, driver.ErrCanceled) {
-				a.toasts = append(a.toasts, locales.SettingsPhonesQuietRestartFailed(err.Error()))
-			}
-		})
-	}()
+func (a *app) quietRestartRow(last bool) {
+	on := mg.NewSignal(a.link.quiet.Peek().on)
+	mg.Watch(func() bool { return a.link.quiet.Get().on }, func(v, _ bool) { on.Set(v) })
+	toggleRow(locales.SettingsPhonesQuietRestart(), locales.SettingsPhonesQuietRestartDesc(), last, on, func() {
+		r, ok := a.api.(quietRestarter)
+		q := a.link.quiet.Peek()
+		if !ok || q.busy {
+			on.Set(q.on)
+			return
+		}
+		want := on.Peek()
+		a.link.quiet.Set(quietState{ok: q.ok, on: want, busy: true})
+		reason := locales.SettingsPhonesQuietRestartOffReason()
+		if want {
+			reason = locales.SettingsPhonesQuietRestartOnReason()
+		}
+		go func() {
+			ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute) // the person types a password
+			defer cancel()
+			err := r.SetQuietRestart(ctx, want, reason)
+			supported, allowed := r.QuietRestart()
+			a.post(func() {
+				a.link.quiet.Set(quietState{ok: supported, on: allowed})
+				if err != nil && !errors.Is(err, driver.ErrCanceled) {
+					a.toast(locales.SettingsPhonesQuietRestartFailed(err.Error()))
+				}
+			})
+		}()
+	})
 }

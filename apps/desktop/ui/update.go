@@ -6,18 +6,18 @@ import (
 	"fmt"
 	"net"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/update"
 )
 
@@ -26,15 +26,9 @@ import (
 // footer offers a newer version with its notes, Update now and Later.
 // With Settings › Advanced › Update automatically on, Automan also installs
 // it by itself once nobody has used Automan for a while and no agent works
-// (update.Idle), and updates Automan's app on phones that are free.
-// After an update a card offers What's new: the changelog entries
-// newer than the version that ran before, and the companion updates.
-
-// companionUpdater updates a phone's companion app without asking
-// (Gateway.UpdateCompanion).
-type companionUpdater interface {
-	UpdateCompanion(ctx context.Context, deviceID string) (driver.CompanionUpdate, error)
-}
+// (update.Idle). After an update a card offers What's new: the changelog
+// entries newer than the version that ran before, and the companion
+// updates.
 
 type updPhase int
 
@@ -46,29 +40,36 @@ const (
 	updFailed
 )
 
-// updateState is the client's side of updates.
+// updProgress is how much of the release came down.
+type updProgress struct{ done, total int64 }
+
+// updateState is the client's side of updates: the sidebar's cards,
+// Settings › Advanced and the dialogs read it.
 type updateState struct {
-	started  bool
-	rel      *update.Release // a newer version, from the last check
-	checking bool
-	asked    bool   // the person asked for the check under way
-	checkErr string // why the check the person asked for failed
+	started bool
+	// rel is a newer version, from the last check.
+	rel      *mg.Signal[*update.Release]
+	checking *mg.Signal[bool]
+	asked    bool               // the person asked for the check under way
+	checkErr *mg.Signal[string] // why the check the person asked for failed
 
-	phase       updPhase
-	auto        bool // the install under way started by itself
-	done, total int64
-	err         string
-	cancel      context.CancelFunc
-	prepared    *update.Prepared
-	file        string // a release downloaded for the person to install
+	phase    *mg.Signal[updPhase]
+	auto     bool // the install under way started by itself
+	prog     *mg.Signal[updProgress]
+	err      *mg.Signal[string]
+	cancel   context.CancelFunc
+	prepared *update.Prepared
+	file     *mg.Signal[string] // a release downloaded for the person to install
+	// state counts the changes made to the updater's state (changeUpdate),
+	// which what reads update.Updater.State follows.
+	state *mg.Signal[int]
 
-	notesOpen bool // the release notes of rel
-	newsOpen  bool // What's new
-	newsAll   bool // What's new shows this version's notes, from Settings
-	confirm   bool // restart while something runs?
+	// notesOpen shows the release notes of rel, newsOpen What's new, this
+	// version's notes with newsAll (from Settings); confirm asks before a
+	// restart while something runs.
+	notesOpen, newsOpen, newsAll, confirm *mg.Signal[bool]
 
 	lastInput time.Time // the person's last input in Automan's windows
-	comp      map[string]*compAuto
 	// An automatic install that failed (the network, a damaged download)
 	// waits until retryAt, longer after each failure.
 	retryAt  time.Time
@@ -78,38 +79,38 @@ type updateState struct {
 	quit     func()
 	idleTime func() time.Duration
 	first    time.Duration // the wait before the first check
+
+	comp    map[string]*compAuto // automatic companion updates, by phone
+	compVer *mg.Signal[int]      // counts comp state changes for bindings
 }
 
-// compAuto is the automatic companion update of one phone.
-type compAuto struct {
-	running  bool
-	needsYou bool      // the phone would ask its owner: the card's Update button
-	failedAt time.Time // the last failure; tried again hours later
+func newUpdateState() *updateState {
+	return &updateState{rel: mg.NewSignal[*update.Release](nil), checking: mg.NewSignal(false), checkErr: mg.NewSignal(""),
+		phase: mg.NewSignal(updIdle), prog: mg.NewSignal(updProgress{}), err: mg.NewSignal(""), file: mg.NewSignal(""), state: mg.NewSignal(0),
+		notesOpen: mg.NewSignal(false), newsOpen: mg.NewSignal(false), newsAll: mg.NewSignal(false), confirm: mg.NewSignal(false),
+		comp: map[string]*compAuto{}, compVer: mg.NewSignal(0)}
 }
 
 // retryDelays are the waits after automatic installs that failed in a row.
 var retryDelays = []time.Duration{time.Hour, 4 * time.Hour, 24 * time.Hour}
 
-var (
-	icUpdate  = mingcute("download_2_line")
-	icSparkle = mingcute("sparkles_line")
-)
+var icUpdate = mingcute("download_2_line")
 
 // startUpdates begins checking for updates once the main window exists.
 func (a *app) startUpdates() {
-	s := &a.upd
-	if a.opt.Updates == nil || s.started {
+	st := a.upd
+	if a.opt.Updates == nil || st.started {
 		return
 	}
-	s.started = true
-	if s.quit == nil {
-		s.quit = func() { mygo.App.Quit() }
+	st.started = true
+	if st.quit == nil {
+		st.quit = func() { mygo.App.Quit() }
 	}
-	if s.idleTime == nil {
-		s.idleTime = mygo.Power.IdleTime
+	if st.idleTime == nil {
+		st.idleTime = mygo.Power.IdleTime
 	}
-	if s.first == 0 {
-		s.first = 10 * time.Second
+	if st.first == 0 {
+		st.first = 10 * time.Second
 	}
 	if a.main != nil {
 		// The person was using Automan until its window lost the keyboard,
@@ -139,20 +140,33 @@ func (a *app) updateLoop() {
 	}
 }
 
+// changeUpdate edits the updater's state, which the cards follow.
+func (a *app) changeUpdate(fn func(st *update.State)) {
+	a.opt.Updates.Change(fn)
+	a.upd.state.Set(a.upd.state.Peek() + 1)
+}
+
+// updaterState is the updater's state, followed.
+func (a *app) updaterState() update.State {
+	a.upd.state.Get()
+	return a.opt.Updates.State()
+}
+
 // checkUpdate asks the feed for a newer version; manual is the person's
 // Check now, which reports the answer.
 func (a *app) checkUpdate(manual bool) {
-	u, s := a.opt.Updates, &a.upd
+	u, st := a.opt.Updates, a.upd
 	if u == nil {
 		return
 	}
 	if manual {
-		s.asked, s.checkErr = true, ""
+		st.asked = true
+		st.checkErr.Set("")
 	}
-	if s.checking {
+	if st.checking.Peek() {
 		return
 	}
-	s.checking = true
+	st.checking.Set(true)
 	go func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
@@ -162,67 +176,69 @@ func (a *app) checkUpdate(manual bool) {
 }
 
 func (a *app) checked(r *update.Release, err error) {
-	s := &a.upd
-	s.checking = false
-	asked := s.asked
-	s.asked = false
+	st := a.upd
+	st.checking.Set(false)
+	asked := st.asked
+	st.asked = false
+	defer a.upd.state.Set(a.upd.state.Peek() + 1) // the check's time
 	switch {
 	case errors.Is(err, update.ErrDevelopment):
 		if asked {
-			s.checkErr = locales.UpdateDevBuild()
+			st.checkErr.Set(locales.UpdateDevBuild())
 		}
 	case err != nil:
 		a.logWarn("automan: update check failed", "err", err)
 		if asked {
-			s.checkErr = locales.UpdateCheckFailed(updateError(err))
+			st.checkErr.Set(locales.UpdateCheckFailed(updateError(err)))
 		}
 	default:
-		if s.phase == updReady && (r == nil || s.prepared == nil || r.Version != s.prepared.Release.Version) {
+		if st.phase.Peek() == updReady && (r == nil || st.prepared == nil || r.Version != st.prepared.Release.Version) {
 			// A newer release (or none) replaces the one waiting to restart.
-			if s.prepared != nil && s.prepared.Staged != nil {
-				s.prepared.Staged.Discard()
+			if st.prepared != nil && st.prepared.Staged != nil {
+				st.prepared.Staged.Discard()
 			}
-			s.prepared, s.phase = nil, updIdle
+			st.prepared = nil
+			st.phase.Set(updIdle)
 		}
-		if s.phase == updIdle || s.phase == updFailed {
-			if r != nil && (s.rel == nil || s.rel.Version != r.Version) {
-				s.failures, s.retryAt = 0, time.Time{} // a new release starts afresh
+		if ph := st.phase.Peek(); ph == updIdle || ph == updFailed {
+			if old := st.rel.Peek(); r != nil && (old == nil || old.Version != r.Version) {
+				st.failures, st.retryAt = 0, time.Time{} // a new release starts afresh
 			}
-			s.rel = r
+			st.rel.Set(r)
 		}
 		if r == nil && asked {
-			a.toasts = append(a.toasts, locales.UpdateUpToDateToast())
+			a.toast(locales.UpdateUpToDateToast())
 		}
 	}
 }
 
 // updateTick runs every minute: it notes the person's input and, with
-// automatic updates on, installs a release or updates companions once
-// everything is quiet.
+// automatic updates on, installs a release once everything is quiet.
 func (a *app) updateTick(now time.Time) {
-	s := &a.upd
-	if a.focused && s.idleTime != nil {
-		if at := now.Add(-s.idleTime()); at.After(s.lastInput) {
-			s.lastInput = at
+	st := a.upd
+	if a.focused && st.idleTime != nil {
+		if at := now.Add(-st.idleTime()); at.After(st.lastInput) {
+			st.lastInput = at
 		}
 	}
-	if !a.settings.AutoUpdate || a.opt.Updates == nil {
+	if !a.settings.Peek().AutoUpdate || a.opt.Updates == nil {
 		return
 	}
 	a.companionTick(now)
 	ok, why := update.Idle(now, a.activity(now))
-	switch {
-	case s.phase == updReady && ok:
+	rel := st.rel.Peek()
+	switch ph := st.phase.Peek(); {
+	case ph == updReady && ok:
 		a.restartForUpdate()
-	case s.phase == updIdle && s.rel != nil && a.opt.Updates.Where().CanReplace():
-		if st := a.opt.Updates.State(); update.Compare(st.Failed, s.rel.Version) == 0 {
+	case ph == updIdle && rel != nil && a.opt.Updates.Where().CanReplace():
+		if u := a.opt.Updates.State(); update.Compare(u.Failed, rel.Version) == 0 {
 			return // failed before: only the person's Update now tries again
 		}
 		if !ok {
-			logf("automan: update %s waits: %s", s.rel.Version, why)
+			logf("automan: update %s waits: %s", rel.Version, why)
 			return
 		}
-		if now.Before(s.retryAt) {
+		if now.Before(st.retryAt) {
 			return
 		}
 		a.installUpdate(true)
@@ -231,8 +247,8 @@ func (a *app) updateTick(now time.Time) {
 
 // activity is what keeps Automan from restarting by itself.
 func (a *app) activity(now time.Time) update.Activity {
-	act := update.Activity{Needs: len(a.needs), LastInput: a.upd.lastInput}
-	for _, t := range a.tasks {
+	act := update.Activity{Needs: len(a.needs.Peek()), LastInput: a.upd.lastInput}
+	for _, t := range a.tasks.Peek() {
 		end := t.Ended
 		if running(t.State) {
 			act.Tasks++
@@ -242,23 +258,24 @@ func (a *app) activity(now time.Time) update.Activity {
 			act.LastTask = end
 		}
 	}
-	for id, on := range a.pin.unlocking {
-		if on {
-			act.Busy = append(act.Busy, locales.UpdateBusyUnlocking(a.deviceName(id)))
+	if p := a.opt.Pilot; p != nil {
+		for _, j := range p.Jobs() {
+			if j.State == operator.JobRunning {
+				act.Busy = append(act.Busy, locales.UpdateBusyJob(j.Spec.Heading()))
+			}
 		}
 	}
-	for _, title := range a.runningJobs() {
-		act.Busy = append(act.Busy, locales.UpdateBusyJob(title))
-	}
-	for id := range a.comp.installing {
-		act.Busy = append(act.Busy, locales.UpdateBusyInstalling(a.deviceName(id)))
-	}
-	for id, ca := range a.upd.comp {
-		if ca.running {
-			act.Busy = append(act.Busy, locales.UpdateBusyUpdating(a.deviceName(id)))
+	for _, d := range a.devices.Peek() {
+		id := d.Info.ID
+		if a.phone.pins.unlocking.PeekHas(id) {
+			act.Busy = append(act.Busy, locales.UpdateBusyUnlocking(d.Info.Name))
 		}
-	}
-	for _, d := range a.devices {
+		if _, ok := a.phone.comp.installing.Peek()[id]; ok {
+			act.Busy = append(act.Busy, locales.UpdateBusyInstalling(d.Info.Name))
+		}
+		if ca := a.upd.comp[id]; ca != nil && ca.running {
+			act.Busy = append(act.Busy, locales.UpdateBusyUpdating(d.Info.Name))
+		}
 		if d.Status == gateway.DeviceInControl {
 			act.Busy = append(act.Busy, locales.UpdateBusyControl(d.Info.Name))
 		}
@@ -268,70 +285,70 @@ func (a *app) activity(now time.Time) update.Activity {
 			act.Busy = append(act.Busy, locales.UpdateBusyUnlockWindow(d.Info.Name))
 		}
 	}
-	if a.add.pair.cancel != nil {
+	if a.link.pairing {
 		act.Busy = append(act.Busy, locales.UpdateBusyPairing())
 	}
-	if a.rec.pl != nil {
+	if pl := a.recPlaying; pl != nil && pl.running() {
 		act.Busy = append(act.Busy, locales.UpdateBusyRecording())
 	}
 	return act
 }
 
-func (a *app) deviceName(id string) string {
-	if d := a.device(id); d != nil && d.Info.Name != "" {
-		return d.Info.Name
-	}
-	return id
-}
-
 // installUpdate downloads and checks the release; auto is an update Automan
 // started by itself, which restarts only while things stay quiet.
 func (a *app) installUpdate(auto bool) {
-	u, s := a.opt.Updates, &a.upd
-	if u == nil || s.rel == nil || s.phase == updDownloading || s.phase == updRestarting {
+	u, st := a.opt.Updates, a.upd
+	rel := st.rel.Peek()
+	if u == nil || rel == nil || st.phase.Peek() == updDownloading || st.phase.Peek() == updRestarting {
 		return
 	}
-	if s.phase == updReady && s.prepared != nil {
-		s.auto = auto
+	if st.phase.Peek() == updReady && st.prepared != nil {
+		st.auto = auto
 		a.restartForUpdate()
 		return
 	}
-	r := *s.rel
+	r := *rel
 	ctx, cancel := context.WithCancel(a.ctx)
-	s.phase, s.auto, s.done, s.total, s.err, s.cancel, s.file = updDownloading, auto, 0, r.Asset.Size, "", cancel, ""
+	st.auto, st.cancel = auto, cancel
+	st.phase.Set(updDownloading)
+	st.prog.Set(updProgress{total: r.Asset.Size})
+	st.err.Set("")
+	st.file.Set("")
 	a.logInfo("automan: updating", "version", r.Version, "automatic", auto)
 	go func() {
 		p, err := u.Prepare(ctx, r, func(done, total int64) {
-			a.post(func() { s.done, s.total = done, total })
+			a.post(func() { st.prog.Set(updProgress{done, total}) })
 		})
 		a.post(func() { a.prepared(p, err) })
 	}()
 }
 
 func (a *app) prepared(p *update.Prepared, err error) {
-	s := &a.upd
-	s.cancel = nil
+	st := a.upd
+	st.cancel = nil
 	if err != nil {
 		if errors.Is(err, context.Canceled) {
-			s.phase = updIdle
+			st.phase.Set(updIdle)
 			return
 		}
-		a.logWarn("automan: update failed", "automatic", s.auto, "err", err)
-		if s.auto {
+		a.logWarn("automan: update failed", "automatic", st.auto, "err", err)
+		if st.auto {
 			// Quietly, and again later: an hour, four, then once a day.
-			s.failures++
-			s.retryAt = time.Now().Add(retryDelays[min(s.failures, len(retryDelays))-1])
-			s.phase = updIdle
+			st.failures++
+			st.retryAt = time.Now().Add(retryDelays[min(st.failures, len(retryDelays))-1])
+			st.phase.Set(updIdle)
 			return
 		}
-		s.phase, s.err = updFailed, updateError(err)
+		st.err.Set(updateError(err))
+		st.phase.Set(updFailed)
 		return
 	}
-	s.failures, s.retryAt = 0, time.Time{}
+	st.failures, st.retryAt = 0, time.Time{}
 	switch p.Method {
 	case update.MethodSelf:
-		s.prepared, s.phase = p, updReady
-		if !s.auto {
+		st.prepared = p
+		st.phase.Set(updReady)
+		if !st.auto {
 			a.restartForUpdate()
 			return
 		}
@@ -344,44 +361,48 @@ func (a *app) prepared(p *update.Prepared, err error) {
 		// The installer replaces Automan; it must not be running then.
 		if err := mygo.Shell.OpenPath(p.File); err != nil {
 			a.logWarn("automan: could not open the update's installer", "version", p.Release.Version, "err", err)
-			s.phase, s.err = updFailed, locales.UpdateOpenInstallerFailed(err.Error())
+			st.err.Set(locales.UpdateOpenInstallerFailed(err.Error()))
+			st.phase.Set(updFailed)
 			return
 		}
 		a.opt.Updates.MarkRestart()
-		s.phase = updRestarting
+		st.phase.Set(updRestarting)
 		a.logInfo("automan: quitting for the update's installer", "version", p.Release.Version)
-		s.quit()
+		st.quit()
 	default:
-		s.phase, s.file = updIdle, p.File
+		st.file.Set(p.File)
+		st.phase.Set(updIdle)
 		a.reveal(p.File)
-		a.toasts = append(a.toasts, locales.UpdateDownloadedToast(p.Release.Version))
+		a.toast(locales.UpdateDownloadedToast(p.Release.Version))
 	}
 }
 
 // restartForUpdate swaps the staged version in once Automan quits, and
 // quits. An automatic update brings the window back only if it was open.
 func (a *app) restartForUpdate() {
-	s := &a.upd
-	if s.prepared == nil || s.prepared.Staged == nil {
+	st := a.upd
+	if st.prepared == nil || st.prepared.Staged == nil {
 		return
 	}
 	hidden := a.main == nil || !a.main.IsVisible()
 	opt := update.StartOptions{
-		Background: s.auto,
-		Args:       relaunchArgs(os.Args[1:], s.auto && hidden),
+		Background: st.auto,
+		Args:       relaunchArgs(os.Args[1:], st.auto && hidden),
 		Env:        relaunchEnv(os.Environ()),
 	}
-	if err := s.prepared.Staged.Swap(opt); err != nil {
-		a.logWarn("automan: could not restart for the update", "version", s.prepared.Release.Version, "err", err)
-		s.prepared.Staged.Discard()
-		s.prepared, s.phase, s.err = nil, updFailed, updateError(err)
+	if err := st.prepared.Staged.Swap(opt); err != nil {
+		a.logWarn("automan: could not restart for the update", "version", st.prepared.Release.Version, "err", err)
+		st.prepared.Staged.Discard()
+		st.prepared = nil
+		st.err.Set(updateError(err))
+		st.phase.Set(updFailed)
 		return
 	}
 	// Agents connected through `automan mcp` wait for the new version.
 	a.opt.Updates.MarkRestart()
-	s.phase = updRestarting
-	a.logInfo("automan: restarting for the update", "version", s.prepared.Release.Version, "automatic", s.auto)
-	s.quit()
+	st.phase.Set(updRestarting)
+	a.logInfo("automan: restarting for the update", "version", st.prepared.Release.Version, "automatic", st.auto)
+	st.quit()
 }
 
 // relaunchArgs are the arguments the new version starts with: those this
@@ -441,23 +462,25 @@ func updateError(err error) string {
 }
 
 func (a *app) laterUpdate() {
-	s := &a.upd
-	if s.rel == nil {
+	st := a.upd
+	rel := st.rel.Peek()
+	if rel == nil {
 		return
 	}
-	v := s.rel.Version
-	a.opt.Updates.Change(func(st *update.State) {
-		st.Later, st.LaterUntil = v, time.Now().Add(24*time.Hour)
+	v := rel.Version
+	a.changeUpdate(func(u *update.State) {
+		u.Later, u.LaterUntil = v, time.Now().Add(24*time.Hour)
 	})
-	if s.phase == updFailed {
-		s.phase, s.err = updIdle, ""
+	if st.phase.Peek() == updFailed {
+		st.err.Set("")
+		st.phase.Set(updIdle)
 	}
 }
 
 // updateNow is the card's Update now: with an agent at work, it asks first.
 func (a *app) updateNow() {
 	if act := a.activity(time.Now()); act.Tasks > 0 || len(act.Busy) > 0 {
-		a.upd.confirm = true
+		a.upd.confirm.Set(true)
 		return
 	}
 	a.installUpdate(false)
@@ -467,195 +490,167 @@ func (a *app) updateNow() {
 
 // updateCards are the update and What's new cards above the sidebar's
 // footer.
-func (a *app) updateCards(c *mg.Context) {
+func (a *app) updateCards() {
 	if a.opt.Updates == nil {
 		return
 	}
-	a.newsCard(c)
-	a.companionByHandCards(c)
-	a.updateCard(c)
+	a.newsCard()
+	a.companionByHandCards()
+	a.updateCard()
 }
 
-// cardClose is a sidebar card's close button.
-func cardClose(c *mg.Context, label string) bool {
-	p := pal(c)
-	x := mg.ButtonBase(c).Size(22, 22).Radius(6).Center().Label(label).Tooltip(locales.UpdateNewsDismiss())
-	if x.Hovered() {
-		x.Background(p.bg3)
-	}
-	x.TextColor(p.ink3).Children(func() { mg.Icon(c, icX).FontSize(iconMicro) })
-	return x.Clicked()
+// cardKey is what the update card shows: its phase, of which release.
+type cardKey struct {
+	phase updPhase
+	rel   *update.Release
 }
 
-// companionByHandCards tell the person, once for each companion build,
-// that a phone refused Automan's automatic update over USB, and how to
-// install the build by hand.
-func (a *app) companionByHandCards(c *mg.Context) {
-	var ids []string
-	for id, r := range a.refusals() {
-		if !r.Seen && a.refusedUSB(id) {
-			ids = append(ids, id)
+func (a *app) updateCard() {
+	st := a.upd
+	key := func() cardKey {
+		k := cardKey{st.phase.Get(), st.rel.Get()}
+		switch {
+		case k.rel == nil && k.phase != updRestarting:
+			return cardKey{}
+		case k.phase == updIdle && a.updaterState().Snoozed(k.rel.Version, time.Now()):
+			return cardKey{}
 		}
+		return k
 	}
-	slices.Sort(ids)
-	p := pal(c)
-	for _, id := range ids {
-		title := locales.UpdateCompanionByHandTitle()
-		sideCard(c, "companion-by-hand-"+id, title, func() {
-			mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-				mg.Icon(c, icAndroid).FontSize(iconBody).TextColor(p.accentInk)
-				mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-				if cardClose(c, locales.UpdateCompanionByHandDismissLabel()) {
-					a.seenRefusal(id)
+	mg.DynamicOn(key, func(k cardKey) {
+		if k == (cardKey{}) {
+			return
+		}
+		v := ""
+		if k.rel != nil {
+			v = k.rel.Version
+		}
+		sideCard(locales.UpdateCardLabel(), func() {
+			head := func(title string) {
+				mg.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+					mg.Icon(icUpdate).Style(s.FontSize(iconBody), s.TextColor(pal.accentInk))
+					mg.Text(title).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.Grow(1), s.MinWidth(0))
+				})
+			}
+			switch k.phase {
+			case updDownloading:
+				head(locales.UpdateDownloading(v))
+				mg.ProgressBar(func() float64 {
+					if p := st.prog.Get(); p.total > 0 {
+						return float64(p.done) / float64(p.total)
+					}
+					return 0
+				}).Style(s.Width(s.Fill)).Label(locales.UpdateDownloadLabel())
+				mg.Row().Style(s.Align(s.Center)).Children(func() {
+					mg.Text(func() string { p := st.prog.Get(); return locales.UpdateProgress(mb(p.done), mb(p.total)) }).
+						Style(caption, s.Grow(1))
+					quietButton(locales.UpdateCancel()).OnClick(func() {
+						if st.cancel != nil {
+							st.cancel()
+						}
+					})
+				})
+			case updReady:
+				head(locales.UpdateReady(v))
+				mg.Text(locales.UpdateReadyDetail()).Style(secondary)
+				mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+					button(locales.UpdateRestartNow(), btnOpt{kind: btnPrimary, small: true}).OnClick(func() {
+						st.auto = false
+						a.updateNow()
+					})
+				})
+			case updRestarting:
+				head(locales.UpdateRestarting())
+				mg.ProgressBar(-1).Style(s.Width(s.Fill)).Label(locales.UpdateRestartingLabel())
+			case updFailed:
+				head(locales.UpdateFailedTitle())
+				mg.Text(st.err).Style(s.FontSize(fsSmall), s.TextColor(pal.red)).Role(mg.RoleStatus)
+				mg.Row().Style(s.Gap(10), s.Align(s.Center)).Children(func() {
+					button(locales.UpdateTryAgain(), btnOpt{small: true}).OnClick(func() {
+						st.err.Set("")
+						st.phase.Set(updIdle)
+						a.updateNow()
+					})
+					quietButton(locales.UpdateLater()).OnClick(a.laterUpdate)
+				})
+			default:
+				head(locales.UpdateAvailableTitle())
+				// The version on a line of its own, under the title, which
+				// would otherwise break inside it in the narrow sidebar.
+				mg.Text(locales.UpdateAvailableVersion(v)).Style(secondary, s.Margin(-2, 0, 0, 22))
+				if k.rel.NotesIn(i18n.Locale()) != "" {
+					linkButton(locales.UpdateWhatsNew()).Label(locales.UpdateWhatsNewIn(v)).Style(s.AlignSelf(s.Start)).
+						OnClick(func() { st.notesOpen.Set(true) })
 				}
-			})
-			mg.Text(c, locales.UpdateCompanionByHandCard(a.comp.byHand[id].Phone)).FontSize(fsSmall).TextColor(p.ink2)
-			a.companionByHandLinks(c)
+				a.updateActions(*k.rel)
+			}
 		})
-	}
-}
-
-func sideCard(c *mg.Context, key, label string, fn func()) {
-	p := pal(c)
-	raised(c, mg.Column(c.Key(key)).Padding(sp3).Radius(rCard).Background(p.card).Border(1, p.line).Gap(6).Margin(0, 0, sp2, 0)).
-		Label(label).Children(fn)
-}
-
-func (a *app) updateCard(c *mg.Context) {
-	s := &a.upd
-	u := a.opt.Updates
-	if s.rel == nil && s.phase != updRestarting {
-		return
-	}
-	if s.phase == updIdle && u.State().Snoozed(s.rel.Version, time.Now()) {
-		return
-	}
-	p := pal(c)
-	v := ""
-	if s.rel != nil {
-		v = s.rel.Version
-	}
-	sideCard(c, "update", locales.UpdateCardLabel(), func() {
-		head := func(title string) {
-			mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-				mg.Icon(c, icUpdate).FontSize(iconBody).TextColor(p.accentInk)
-				mg.Text(c, title).FontSize(fsBody).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-			})
-		}
-		switch s.phase {
-		case updDownloading:
-			head(locales.UpdateDownloading(v))
-			frac := 0.0
-			if s.total > 0 {
-				frac = float64(s.done) / float64(s.total)
-			}
-			mg.Progress(c, frac).FillWidth().Label(locales.UpdateDownloadLabel())
-			mg.Row(c).AlignItems(mg.Center).Children(func() {
-				mg.Text(c, locales.UpdateProgress(mb(s.done), mb(s.total))).FontSize(fsCaption).TextColor(p.ink2).Grow(1)
-				if quietButton(c, locales.UpdateCancel()).Clicked() && s.cancel != nil {
-					s.cancel()
-				}
-			})
-			c.After(250 * time.Millisecond)
-		case updReady:
-			head(locales.UpdateReady(v))
-			mg.Text(c, locales.UpdateReadyDetail()).FontSize(fsSmall).TextColor(p.ink2)
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.UpdateRestartNow(), btnOpt{kind: btnPrimary, small: true}).Clicked() {
-					a.upd.auto = false
-					a.updateNow()
-				}
-			})
-		case updRestarting:
-			head(locales.UpdateRestarting())
-			mg.Progress(c, -1).FillWidth().Label(locales.UpdateRestartingLabel())
-		case updFailed:
-			head(locales.UpdateFailedTitle())
-			mg.Text(c, s.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			mg.Row(c).Gap(10).AlignItems(mg.Center).Children(func() {
-				if button(c, locales.UpdateTryAgain(), btnOpt{small: true}).Clicked() {
-					s.phase, s.err = updIdle, ""
-					a.updateNow()
-				}
-				if quietButton(c, locales.UpdateLater()).Clicked() {
-					a.laterUpdate()
-				}
-			})
-		default:
-			head(locales.UpdateAvailableTitle())
-			// The version on a line of its own, under the title, which
-			// would otherwise break inside it in the narrow sidebar.
-			mg.Text(c, locales.UpdateAvailableVersion(v)).FontSize(fsSmall).TextColor(p.ink2).Margin(-2, 0, 0, 22)
-			if s.rel.NotesIn(i18n.Locale()) != "" {
-				if linkButton(c, locales.UpdateWhatsNew()).AlignSelf(mg.Start).Label(locales.UpdateWhatsNewIn(v)).Clicked() {
-					s.notesOpen = true
-				}
-			}
-			a.updateActions(c)
-		}
 	})
 }
 
 // updateActions are the card's buttons for the way this installation
 // updates.
-func (a *app) updateActions(c *mg.Context) {
-	p := pal(c)
-	s := &a.upd
+func (a *app) updateActions(rel update.Release) {
+	st := a.upd
 	loc := a.opt.Updates.Where()
-	m := a.opt.Updates.MethodFor(*s.rel)
-	switch m {
-	case update.MethodManager:
-		mg.Text(c, locales.UpdateManagerInstalled()).FontSize(fsSmall).TextColor(p.ink2)
-		if quietButton(c, locales.UpdateLater()).Clicked() {
-			a.laterUpdate()
-		}
+	m := a.opt.Updates.MethodFor(rel)
+	if m == update.MethodManager {
+		mg.Text(locales.UpdateManagerInstalled()).Style(secondary)
+		quietButton(locales.UpdateLater()).Style(s.AlignSelf(s.Start)).OnClick(a.laterUpdate)
 		return
-	case update.MethodDownload:
-		if loc.Problem != "" {
-			mg.Text(c, whereProblem(loc.Problem)).FontSize(fsCaption).TextColor(p.ink2)
-		}
-		if s.file != "" {
-			mg.Text(c, locales.UpdateDownloadedHint()).FontSize(fsCaption).TextColor(p.ink2)
-		}
 	}
-	label := locales.UpdateNowButton()
-	switch m {
-	case update.MethodInstaller:
-		label = locales.UpdateDownloadInstall()
-	case update.MethodDownload:
-		label = locales.UpdateDownload()
-		if s.file != "" {
-			label = locales.UpdateShowDownload()
-		}
+	downloaded := func() bool { return m == update.MethodDownload && st.file.Get() != "" }
+	if m == update.MethodDownload && loc.Problem != "" {
+		mg.Text(whereProblem(loc.Problem)).Style(caption)
 	}
-	mg.Row(c).Gap(10).AlignItems(mg.Center).Margin(2, 0, 0, 0).Children(func() {
-		if button(c, label, btnOpt{kind: btnPrimary, small: true}).Label(locales.UpdateActionLabel(label, s.rel.Version)).Clicked() {
-			if s.file != "" && m == update.MethodDownload {
-				a.reveal(s.file)
-			} else {
-				a.updateNow()
-			}
-		}
-		if quietButton(c, locales.UpdateLater()).Clicked() {
-			a.laterUpdate()
-		}
+	mg.Show(downloaded, func() {
+		mg.Text(locales.UpdateDownloadedHint()).Style(caption)
 	})
-	if page := update.ReleasePage(s.rel.Tag); m == update.MethodDownload && page != "" {
-		if linkButton(c, locales.UpdateReleasePage()).AlignSelf(mg.Start).Label(locales.UpdateReleasePageLabel(s.rel.Version)).Clicked() {
+	label := func() string {
+		switch {
+		case m == update.MethodInstaller:
+			return locales.UpdateDownloadInstall()
+		case downloaded():
+			return locales.UpdateShowDownload()
+		case m == update.MethodDownload:
+			return locales.UpdateDownload()
+		}
+		return locales.UpdateNowButton()
+	}
+	mg.Row().Style(s.Gap(10), s.Align(s.Center), s.MarginTop(2)).Children(func() {
+		mg.DynamicOn(label, func(text string) {
+			button(text, btnOpt{kind: btnPrimary, small: true, label: locales.UpdateActionLabel(text, rel.Version)}).OnClick(func() {
+				if downloaded() {
+					a.reveal(st.file.Peek())
+					return
+				}
+				a.updateNow()
+			})
+		})
+		quietButton(locales.UpdateLater()).OnClick(a.laterUpdate)
+	})
+	if page := update.ReleasePage(rel.Tag); m == update.MethodDownload && page != "" {
+		linkButton(locales.UpdateReleasePage()).Label(locales.UpdateReleasePageLabel(rel.Version)).Style(s.AlignSelf(s.Start)).OnClick(func() {
 			go func() {
 				if err := mygo.Shell.OpenExternal(page); err != nil {
-					a.post(func() { a.toasts = append(a.toasts, locales.UpdateReleasePageFailed(err.Error())) })
+					a.post(func() { a.toast(locales.UpdateReleasePageFailed(err.Error())) })
 				}
 			}()
-		}
+		})
 	}
 }
 
-// news is what What's new shows: a title, a line for the card, and the
-// Markdown of the dialog.
-func (a *app) news(all bool) (title, line, md string, show bool) {
-	u := a.opt.Updates
-	st := u.State()
+// newsShown is what What's new shows: a title, a line for the card, the
+// Markdown of the dialog, and whether it shows at all.
+type newsShown struct {
+	title, line, md string
+	show            bool
+}
+
+// news is what What's new shows, of this version alone with all (from
+// Settings), followed.
+func (a *app) news(all bool) newsShown {
+	st := a.updaterState()
 	from := st.NotesFrom
 	if all && !update.IsRelease(from) {
 		from = ""
@@ -671,7 +666,7 @@ func (a *app) news(all bool) (title, line, md string, show bool) {
 		}
 	}
 	appUpdated := update.IsRelease(st.NotesFrom)
-	if len(st.Changes) > 0 && !all || len(st.Changes) > 0 && appUpdated {
+	if len(st.Changes) > 0 && (!all || appUpdated) {
 		var b strings.Builder
 		b.WriteString("### " + locales.UpdateNewsCompanionHeading() + "\n")
 		for _, ch := range st.Changes {
@@ -682,110 +677,106 @@ func (a *app) news(all bool) (title, line, md string, show bool) {
 		}
 		parts = append(parts, b.String())
 	}
-	md = strings.Join(parts, "\n\n")
+	md := strings.Join(parts, "\n\n")
 	switch {
 	case all:
-		title, line = locales.UpdateWhatsNewIn(a.opt.Version), ""
 		if md == "" {
 			md = locales.UpdateNewsNoNotes()
 		}
-		return title, line, md, true
+		return newsShown{locales.UpdateWhatsNewIn(a.opt.Version), "", md, true}
 	case appUpdated:
 		if md == "" {
 			md = locales.UpdateNewsUpdatedTo(a.opt.Version)
 		}
-		return locales.UpdateWhatsNewIn(a.opt.Version), locales.UpdateNewsNow(a.opt.Version), md, true
+		return newsShown{locales.UpdateWhatsNewIn(a.opt.Version), locales.UpdateNewsNow(a.opt.Version), md, true}
 	case len(st.Changes) > 0:
 		last := st.Changes[len(st.Changes)-1]
-		line = locales.UpdateNewsOnPhone(last.Device)
+		line := locales.UpdateNewsOnPhone(last.Device)
 		if n := len(st.Changes); n > 1 {
 			line = locales.UpdateNewsOnPhones(n)
 		}
-		return locales.UpdateNewsCompanionUpdated(), line, md, true
+		return newsShown{locales.UpdateNewsCompanionUpdated(), line, md, true}
 	}
-	return "", "", "", false
+	return newsShown{}
 }
 
 // newsCard is What's new after an update, until the person dismisses it.
-func (a *app) newsCard(c *mg.Context) {
-	title, line, _, show := a.news(false)
-	if !show {
-		return
-	}
-	p := pal(c)
-	card := locales.UpdateNewsCardTitle()
-	if !update.IsRelease(a.opt.Updates.State().NotesFrom) {
-		card = title
-	}
-	sideCard(c, "news", locales.UpdateWhatsNew(), func() {
-		mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-			mg.Icon(c, icSparkle).FontSize(iconBody).TextColor(p.accentInk)
-			mg.Text(c, card).FontSize(fsBody).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-			if cardClose(c, locales.UpdateNewsDismissLabel()) {
-				a.dismissNews()
+func (a *app) newsCard() {
+	news := mg.NewMemo(func() newsShown { return a.news(false) })
+	mg.Show(func() bool { return news.Get().show }, func() {
+		title := func() string {
+			if update.IsRelease(a.updaterState().NotesFrom) {
+				return locales.UpdateNewsCardTitle()
 			}
+			return news.Get().title
+		}
+		sideCard(locales.UpdateWhatsNew(), func() {
+			mg.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+				mg.Icon(icSparkle).Style(s.FontSize(iconBody), s.TextColor(pal.accentInk))
+				mg.Text(title).Style(s.FontSize(fsBody), s.FontWeight(fwSemibold), s.Grow(1), s.MinWidth(0))
+				mg.ButtonBase().Label(locales.UpdateNewsDismissLabel()).Tooltip(locales.UpdateNewsDismiss()).Style(cardX).OnClick(a.dismissNews).
+					Children(func() { mg.Icon(icX).Style(s.FontSize(iconMicro)) })
+			})
+			mg.Show(func() bool { return news.Get().line != "" }, func() {
+				mg.Text(func() string { return news.Get().line }).Style(secondary)
+			})
+			linkButton(locales.UpdateNewsSee()).Style(s.AlignSelf(s.Start)).OnClick(func() {
+				a.upd.newsAll.Set(false)
+				a.upd.newsOpen.Set(true)
+			})
 		})
-		if line != "" {
-			mg.Text(c, line).FontSize(fsSmall).TextColor(p.ink2)
-		}
-		if linkButton(c, locales.UpdateNewsSee()).AlignSelf(mg.Start).Clicked() {
-			a.upd.newsOpen, a.upd.newsAll = true, false
-		}
 	})
 }
 
 func (a *app) dismissNews() {
-	a.opt.Updates.Change(func(st *update.State) { st.NotesFrom, st.Changes = "", nil })
+	a.changeUpdate(func(st *update.State) { st.NotesFrom, st.Changes = "", nil })
 }
 
-// updateDialogs are the release notes and What's new, over the window.
-func (a *app) updateDialogs(c *mg.Context) {
-	s := &a.upd
+// updateDialogs are the release notes, What's new and the question before
+// a restart, over the main window.
+func (a *app) updateDialogs() {
+	st := a.upd
 	if a.opt.Updates == nil {
 		return
 	}
-	if s.notesOpen && s.rel != nil {
-		r := s.rel
-		sheet(c.Key("release-notes"), &s.notesOpen, func() {
-			a.notesDialog(c, "Automan "+r.Version, releaseDay(r.Date), r.NotesIn(i18n.Locale()), func() {
-				if s.phase == updIdle || s.phase == updFailed {
-					if button(c, locales.UpdateNowButton(), btnOpt{kind: btnPrimary}).Clicked() {
-						s.notesOpen = false
-						a.updateNow()
-					}
-				}
-			}, func() { s.notesOpen = false })
-		})
-	}
-	if s.newsOpen {
-		title, _, md, show := a.news(s.newsAll)
-		if !show {
-			s.newsOpen = false
-		} else {
-			all := s.newsAll
-			if sheet(c.Key("whats-new"), &s.newsOpen, func() {
-				a.notesDialog(c, title, time.Time{}, md, nil, func() {
-					s.newsOpen = false
-					if !all {
-						a.dismissNews()
-					}
-				})
-			}).Dismissed() && !all {
-				a.dismissNews()
-			}
+	sheet(st.notesOpen, func() {
+		r := st.rel.Peek()
+		if r == nil {
+			return
 		}
-	}
-	if s.confirm {
+		a.notesDialog("Automan "+r.Version, releaseDay(r.Date), r.NotesIn(i18n.Locale()), func() {
+			if ph := st.phase.Peek(); ph == updIdle || ph == updFailed {
+				button(locales.UpdateNowButton(), btnOpt{kind: btnPrimary}).OnClick(func() {
+					st.notesOpen.Set(false)
+					a.updateNow()
+				})
+			}
+		}, func() { st.notesOpen.Set(false) })
+	})
+	// Closing What's new after an update, however it closes, dismisses
+	// its card.
+	mg.Watch(st.newsOpen.Get, func(open, was bool) {
+		if was && !open && !st.newsAll.Peek() {
+			a.dismissNews()
+		}
+	})
+	sheet(st.newsOpen, func() {
+		n := mg.NewMemo(func() newsShown { return a.news(st.newsAll.Get()) })
+		mg.DynamicOn(n.Get, func(n newsShown) {
+			a.notesDialog(n.title, time.Time{}, n.md, nil, func() { st.newsOpen.Set(false) })
+		})
+	})
+	mg.AlertDialog(st.confirm, locales.UpdateConfirmTitle(), func() string {
 		msg := locales.UpdateConfirmMessage()
 		if act := a.activity(time.Now()); act.Tasks > 0 {
 			msg = locales.SentencePair(msg, locales.UpdateConfirmTask())
 		} else if len(act.Busy) > 0 {
 			msg = locales.SentencePair(msg, locales.UpdateConfirmBusy(strings.Join(act.Busy, locales.ListSeparator())))
 		}
-		if mg.AlertDialog(c.Key("update-confirm"), &s.confirm, locales.UpdateConfirmTitle(), msg, locales.UpdateCancel(), locales.UpdateNowButton()) == 1 {
-			a.installUpdate(false)
-		}
-	}
+		return msg
+	},
+		mg.AlertButton{Label: locales.UpdateCancel()},
+		mg.AlertButton{Label: locales.UpdateNowButton(), OnClick: func() { a.installUpdate(false) }})
 }
 
 // releaseDay is the day a release came out: the day of its feed time in
@@ -807,22 +798,18 @@ func releaseDay(date time.Time) time.Time {
 var shanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 
 // notesDialog shows release notes: a title, the day (none when date is
-// zero), which it writes as the day date falls on in its own location
-// (releaseDay), the Markdown, and Close with extra's buttons beside it.
-func (a *app) notesDialog(c *mg.Context, title string, date time.Time, md string, extra func(), done func()) {
-	p := pal(c)
-	mg.Column(c).Width(520).MaxWidth(640).Gap(sp4).Children(func() {
-		mg.Column(c).Gap(2).Children(func() {
-			mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
+// zero), the Markdown, and Close with extra's buttons beside it.
+func (a *app) notesDialog(title string, date time.Time, md string, extra func(), done func()) {
+	mg.Column().Style(s.Width(520), s.MaxWidth(640), s.Gap(sp4)).Children(func() {
+		mg.Column().Style(s.Gap(2)).Children(func() {
+			mg.Text(title).Style(titleText).Role(mg.RoleHeading)
 			if !date.IsZero() {
-				mg.Text(c, locales.DayOtherYear(date)).FontSize(fsSmall).TextColor(p.ink2)
+				mg.Text(locales.DayOtherYear(date)).Style(secondary)
 			}
 		})
-		mg.Scroll(c).MaxHeight(420).Children(func() { markdown.View(c, md, nil) })
-		mg.Row(c).Gap(sp2).Justify(mg.End).AlignItems(mg.Center).Children(func() {
-			if button(c, locales.UpdateClose(), btnOpt{}).Clicked() {
-				done()
-			}
+		mg.ScrollView().Style(s.MaxHeight(420)).Children(func() { markdown.View(md, nil) })
+		mg.Row().Style(s.Gap(sp2), s.Justify(s.End), s.Align(s.Center)).Children(func() {
+			button(locales.UpdateClose(), btnOpt{}).OnClick(done)
 			if extra != nil {
 				extra()
 			}
@@ -842,55 +829,57 @@ func mb(n int64) string {
 
 // --- Settings › Advanced ---
 
-func (a *app) settingsUpdates(c *mg.Context) {
-	p := pal(c)
-	u := a.opt.Updates
-	if u == nil {
+// settingsUpdates is Settings › Advanced's part about updates: Update
+// automatically, Check now and What's new; Automan's version alone where
+// it has no updater.
+func (a *app) settingsUpdates() {
+	if a.opt.Updates == nil {
 		if a.opt.Version != "" {
-			mg.Text(c, "Automan "+a.opt.Version).FontSize(fsCaption).TextColor(p.ink3)
+			mg.Text("Automan "+a.opt.Version).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
 		}
 		return
 	}
-	s := &a.upd
-	mg.Column(c).Gap(10).Label(locales.UpdateSettingsTitle()).Children(func() {
-		settingsHeading(c, locales.UpdateSettingsTitle(), "")
-		group(c).Children(func() {
-			a.toggleRow(c, "auto-update", locales.UpdateSettingsAuto(),
-				locales.UpdateSettingsAutoDesc(), false, &a.settings.AutoUpdate)
-			settingRow(c, "Automan "+nonEmpty(a.opt.Version, update.DevVersion), a.updateLine(), false, func() {
-				b := button(c, locales.UpdateCheckNow(), btnOpt{})
-				if s.checking {
-					b.Disabled(true)
-				} else if b.Clicked() {
-					a.checkUpdate(true)
-				}
+	st := a.upd
+	mg.Column().Style(s.Gap(10)).Label(locales.UpdateSettingsTitle()).Children(func() {
+		settingsHeading(locales.UpdateSettingsTitle(), "")
+		group().Children(func() {
+			a.settingToggle(locales.UpdateSettingsAuto(), locales.UpdateSettingsAutoDesc(), false, func(s *Settings) *bool { return &s.AutoUpdate }, nil)
+			title := "Automan " + nonEmpty(a.opt.Version, update.DevVersion)
+			groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), false).Children(func() {
+				mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+					mg.Text(title).Style(s.FontWeight(fwMedium))
+					mg.Text(a.updateLine).Style(secondary, s.LineHeight(1.4))
+				})
+				button(locales.UpdateCheckNow(), btnOpt{}).Disabled(st.checking).OnClick(func() { a.checkUpdate(true) })
 			})
-			settingRow(c, locales.UpdateWhatsNew(), locales.UpdateSettingsNewsDesc(), true, func() {
-				if button(c, locales.UpdateShow(), btnOpt{}).Label(locales.UpdateShowLabel()).Clicked() {
-					s.newsOpen, s.newsAll = true, true
-				}
+			settingRow(locales.UpdateWhatsNew(), locales.UpdateSettingsNewsDesc(), true, func() {
+				button(locales.UpdateShow(), btnOpt{label: locales.UpdateShowLabel()}).OnClick(func() {
+					st.newsAll.Set(true)
+					st.newsOpen.Set(true)
+				})
 			})
 		})
 	})
 }
 
-// updateLine says where updates stand, for Settings.
+// updateLine says where updates stand, for Settings, followed.
 func (a *app) updateLine() string {
-	s := &a.upd
+	st := a.upd
 	u := a.opt.Updates
-	st := u.State()
+	us := a.updaterState()
+	rel := st.rel.Get()
 	var line string
 	switch {
 	case !update.IsRelease(a.opt.Version):
 		return locales.UpdateLineDev()
-	case s.checking:
+	case st.checking.Get():
 		line = locales.UpdateLineChecking()
-	case s.checkErr != "":
-		line = s.checkErr
-	case s.rel != nil:
-		line = locales.UpdateLineAvailable(s.rel.Version)
-	case !st.Checked.IsZero():
-		line = locales.UpdateLineUpToDate(agoLine(st.Checked, time.Now()))
+	case st.checkErr.Get() != "":
+		line = st.checkErr.Get()
+	case rel != nil:
+		line = locales.UpdateLineAvailable(rel.Version)
+	case !us.Checked.IsZero():
+		line = locales.UpdateLineUpToDate(agoLine(us.Checked, time.Now()))
 	default:
 		line = locales.UpdateLineEvery()
 	}
@@ -902,8 +891,8 @@ func (a *app) updateLine() string {
 			line = locales.SentencePair(line, whereProblem(loc.Problem))
 		}
 	}
-	if st.Failed != "" && s.rel != nil && update.Compare(st.Failed, s.rel.Version) == 0 && st.FailedWhy != "" {
-		line = locales.SentencePair(line, locales.UpdateLineLastFailed(st.FailedWhy))
+	if us.Failed != "" && rel != nil && update.Compare(us.Failed, rel.Version) == 0 && us.FailedWhy != "" {
+		line = locales.SentencePair(line, locales.UpdateLineLastFailed(us.FailedWhy))
 	}
 	return line
 }
@@ -919,147 +908,4 @@ func agoLine(t, now time.Time) string {
 		return locales.UpdateAgoHours(max(1, int(d/time.Hour)))
 	}
 	return locales.UpdateAgoDay(t.Local())
-}
-
-// --- the companion app ---
-
-// companionTick updates the companion app on Android phones that have an
-// older one and are free: no task, request or person at them, and none
-// for a while, so the driver's own use of the app has ended.
-func (a *app) companionTick(now time.Time) {
-	cu, ok := a.api.(companionUpdater)
-	if !ok {
-		return
-	}
-	if a.upd.comp == nil {
-		a.upd.comp = map[string]*compAuto{}
-	}
-	for _, d := range a.devices {
-		id := d.Info.ID
-		if !d.Features.Companion || d.Status == gateway.DeviceOffline || d.Info.State != driver.StateOnline {
-			continue
-		}
-		ca := a.upd.comp[id]
-		if ca == nil {
-			ca = &compAuto{}
-			a.upd.comp[id] = ca
-		}
-		if ca.running || ca.needsYou || now.Sub(ca.failedAt) < 6*time.Hour || !a.comp.installing[id].IsZero() {
-			continue
-		}
-		if time.Since(a.comp.checked[id]) > 10*time.Minute {
-			a.companionFor(d) // asks in the background; a later tick acts on it
-			continue
-		}
-		// A phone that refused this build over USB would refuse again, or
-		// ask on its screen with nobody there: it waits for the person, for
-		// a version they installed by hand (setCompanionState), or for a
-		// newer build, which gets one try.
-		if _, ok := a.refusals()[id]; ok && !a.companionAPK() {
-			continue // which build it refused is compared once the APK is read
-		}
-		if a.refusedUSB(id) {
-			continue
-		}
-		// Only an older build: one signed with another key only a
-		// reinstall replaces, which deletes the app's data, so the person
-		// decides on the phone's card (companionCard).
-		if a.comp.state[id] != driver.CompanionOutdated || !a.phoneFree(d, now) {
-			continue
-		}
-		a.updateCompanion(cu, d, ca)
-	}
-}
-
-// phoneFree reports whether a phone has nothing going on that a companion
-// update could disturb.
-func (a *app) phoneFree(d gateway.DeviceView, now time.Time) bool {
-	switch d.Status {
-	case gateway.DeviceWorking, gateway.DeviceNeedsYou, gateway.DeviceInControl:
-		return false
-	}
-	if len(a.needsOf(d.Info.ID)) > 0 || a.pin.unlocking[d.Info.ID] {
-		return false
-	}
-	if t := a.taskOf(d.Info.ID); t != nil && (running(t.State) || now.Sub(t.Ended) < 2*time.Minute) {
-		return false
-	}
-	return true
-}
-
-func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *compAuto) {
-	ci, _ := a.api.(companionInstaller)
-	id, name := d.Info.ID, d.Info.Name
-	ca.running = true
-	go func() {
-		ctx, cancel := context.WithTimeout(a.ctx, 3*time.Minute)
-		defer cancel()
-		res, err := cu.UpdateCompanion(ctx, id)
-		var cs driver.CompanionState
-		serr := errors.New("no installer")
-		if ci != nil {
-			cs, serr = ci.CompanionState(ctx, id)
-		}
-		apk, build := "", 0
-		if refusedOverUSB(err) {
-			apk, build = a.findCompanionAPK()
-		}
-		a.post(func() {
-			ca.running = false
-			if serr == nil {
-				a.setCompanionState(id, cs)
-			}
-			// automan.log already says what each update did, also when it did
-			// nothing or failed: the driver logs each one it runs, and the
-			// gateway each one that never reached it.
-			switch {
-			case errors.Is(err, driver.ErrNeedsPerson):
-				ca.needsYou = true
-			case refusedOverUSB(err):
-				// Trying this build again would not help: the sidebar tells
-				// the person once how to install it by hand, and the phone's
-				// card offers their Update too.
-				a.noteRefused(id, name, false, apk, build)
-			case errors.Is(err, driver.ErrNeedsReplace):
-				// Signed with another key, though Android did not show it
-				// before: the phone's card now asks the person to reinstall
-				// it (signed_elsewhere), which Automan never does by itself.
-				ca.failedAt = time.Now()
-			case err != nil:
-				ca.failedAt = time.Now()
-			case res.Updated:
-				a.toasts = append(a.toasts, locales.UpdateCompanionToast(name))
-				a.opt.Updates.Change(func(st *update.State) {
-					st.Changes = append(st.Changes, update.Change{Kind: "companion", Device: name, From: res.From, To: res.To, At: time.Now()})
-				})
-			}
-		})
-	}()
-}
-
-// companionUpdating reports whether Automan is updating a phone's companion
-// by itself, for its card.
-func (a *app) companionUpdating(id string) bool {
-	ca := a.upd.comp[id]
-	return ca != nil && ca.running
-}
-
-// companionAutoLine is the outdated companion card's extra line.
-func (a *app) companionAutoLine(id string) string {
-	if a.refusedUSB(id) {
-		if a.comp.err[id] != "" {
-			return "" // the person's Update failed, and its error says what to do
-		}
-		return locales.UpdateCompanionByHand()
-	}
-	if a.opt.Updates == nil || !a.settings.AutoUpdate {
-		return ""
-	}
-	if ca := a.upd.comp[id]; ca != nil && ca.needsYou {
-		return locales.UpdateCompanionNeedsYou()
-	}
-	if _, ok := a.api.(companionUpdater); !ok {
-		return ""
-	}
-	return locales.UpdateCompanionAuto()
 }

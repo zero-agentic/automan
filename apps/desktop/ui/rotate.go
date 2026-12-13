@@ -3,9 +3,12 @@ package ui
 import (
 	"context"
 	"errors"
+	"maps"
 	"strings"
+	"sync/atomic"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -28,24 +31,30 @@ type deviceSwitcher interface {
 	SetDeviceSwitch(ctx context.Context, deviceID, name, value string) error
 }
 
-// rotateState is the client's part of it, by phone.
+// rotateState is the client's part of it, by phone: the rotation the
+// gateway last read, or the one the person chose since; the turns on their
+// way, as a phone read meanwhile may not have turned yet (an iPhone takes
+// seconds), so it is not read; and every turn asked for, so a read begun
+// before one does not undo its mark.
 type rotateState struct {
-	got     map[string]string // the rotation the gateway last read, or the one the person chose since
-	at      map[string]time.Time
-	loading map[string]bool
-	// busy counts the turns on their way: a phone read meanwhile may not
-	// have turned yet (an iPhone takes seconds), so it is not read, and
-	// turns counts every turn asked for, so a read begun before one does
-	// not undo its mark.
+	got   *mg.Signal[map[string]string]
 	busy  map[string]int
-	turns map[string]int
+	turns atomic.Int64
 }
 
-func (s *rotateState) init() {
-	if s.got == nil {
-		s.got, s.at, s.loading = map[string]string{}, map[string]time.Time{}, map[string]bool{}
-		s.busy, s.turns = map[string]int{}, map[string]int{}
+func newRotateState() *rotateState {
+	return &rotateState{got: mg.NewSignalFunc(map[string]string{}, nil), busy: map[string]int{}}
+}
+
+// setGot keeps the rotation of a phone, "" for none known.
+func (r *rotateState) setGot(id, v string) {
+	all := maps.Clone(r.got.Peek())
+	if v == "" {
+		delete(all, id)
+	} else {
+		all[id] = v
 	}
+	r.got.Set(all)
 }
 
 // rotateEvery is how old a read rotation may be while the menu is open:
@@ -88,38 +97,35 @@ func (a *app) canRotate(d gateway.DeviceView) bool {
 	return ok && d.Features.Rotate
 }
 
-// rotationOf returns the phone's rotation as last read, and reads it again
-// off the main thread when it is old.
-func (a *app) rotationOf(c *mg.Context, d gateway.DeviceView) string {
+// followRotation reads the phone's rotation off the main thread every
+// rotateEvery while the component making it shows, but while a turn is on
+// its way.
+func (a *app) followRotation(id string) {
 	sw, ok := a.api.(deviceSwitcher)
 	if !ok {
-		return ""
+		return
 	}
-	s := &a.rotate
-	s.init()
-	id := d.Info.ID
-	if !s.loading[id] && s.busy[id] == 0 && time.Since(s.at[id]) >= rotateEvery {
-		s.loading[id] = true
-		turns := s.turns[id]
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
-			defer cancel()
-			v, err := sw.DeviceSwitch(ctx, id, driver.SwitchRotation)
-			a.post(func() {
-				s.loading[id], s.at[id] = false, time.Now()
-				if s.turns[id] != turns {
-					return // the person turned it meanwhile
-				}
-				if err == nil {
-					s.got[id] = v
-				} else {
-					delete(s.got, id)
-				}
-			})
-		}()
+	r := a.phone.rot
+	type read struct {
+		v     string
+		err   error
+		turns int64
 	}
-	c.After(rotateEvery)
-	return s.got[id]
+	poll(a, rotateEvery, func(ctx context.Context) read {
+		turns := r.turns.Load()
+		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		v, err := sw.DeviceSwitch(ctx, id, driver.SwitchRotation)
+		return read{v, err, turns}
+	}, func(x read) {
+		if r.turns.Load() != x.turns || r.busy[id] > 0 {
+			return // the person turned a phone meanwhile
+		}
+		if x.err != nil {
+			x.v = ""
+		}
+		r.setGot(id, x.v)
+	})
 }
 
 // setRotation turns the phone's screen.
@@ -128,12 +134,11 @@ func (a *app) setRotation(d gateway.DeviceView, value string) {
 	if !ok {
 		return
 	}
-	s := &a.rotate
-	s.init()
+	r := a.phone.rot
 	id := d.Info.ID
-	s.got[id], s.at[id] = value, time.Now()
-	s.busy[id]++
-	s.turns[id]++
+	r.setGot(id, value)
+	r.busy[id]++
+	r.turns.Add(1)
 	a.call(id, locales.PhoneRotateCall(), func() error {
 		// An iPhone over CoreDevice moves to the helper first, which may
 		// take up to a minute (the gateway's switchWait).
@@ -143,14 +148,10 @@ func (a *app) setRotation(d gateway.DeviceView, value string) {
 		var se *driver.SetupError
 		passcode := errors.As(err, &se) && se.Setup == driver.SetupPasscode
 		a.post(func() {
-			s.busy[id]--
-			s.at[id] = time.Now()
-			if err != nil {
-				s.at[id] = time.Time{} // read what it is
-			}
+			r.busy[id]--
 			if passcode {
 				// Moving to the helper, the phone asks for its passcode.
-				a.toasts = append(a.toasts, locales.PhoneHelperPasscode(d.Info.Name))
+				a.toast(locales.PhoneHelperPasscode(d.Info.Name))
 			}
 		})
 		if passcode {
@@ -161,42 +162,41 @@ func (a *app) setRotation(d gateway.DeviceView, value string) {
 }
 
 // rotateMenu is the Rotate row of the ⋯ menu; close closes the menu.
-func (a *app) rotateMenu(c *mg.Context, d gateway.DeviceView, close func()) {
-	p := pal(c)
+func (a *app) rotateMenu(dev *mg.Memo[gateway.DeviceView], close func()) {
+	d := dev.Peek()
 	if !a.canRotate(d) {
 		if d.Info.Platform == driver.IOS && d.Status != gateway.DeviceOffline {
-			menuItem(c, icRotate, locales.PhoneRotate(), p.ink3).Disabled(true).Tooltip(locales.PhoneRotateTooltip())
+			menuItem(icRotate, locales.PhoneRotate(), pal.ink3).Disabled(true).Tooltip(locales.PhoneRotateTooltip())
 		}
 		return
 	}
-	cur := a.rotationOf(c, d)
 	id := d.Info.ID
-	mg.Column(c).Gap(6).Padding(6, 10).Children(func() {
-		menuText(c, icRotate, locales.PhoneRotate(), locales.PhoneRotateDesc(), p.ink)
+	a.followRotation(id)
+	cur := func() string { return a.phone.rot.got.Get()[id] }
+	mg.Column().Style(s.Gap(6), s.Padding(6, 10)).Children(func() {
+		menuText(icRotate, locales.PhoneRotate(), locales.PhoneRotateDesc(), pal.ink)
 		// The picks line up with the words, past the icon.
-		mg.Row(c).Gap(4).Margin(0, 0, 0, menuIndent).Children(func() {
+		mg.Row().Style(s.Gap(4), s.MarginLeft(menuIndent)).Children(func() {
 			for _, r := range rotationsOf(d) {
-				on := r.value == cur
-				b := mg.ButtonBase(c.Key("rotate-"+id+"-"+r.value)).Size(40, 34).Radius(rControl).Center().
-					Label(r.name()).Tooltip(r.name()).Selected(on)
-				col := p.ink2
-				switch {
-				case on:
-					b.Background(p.accentTint)
-					col = p.accentInk
-				case b.Hovered() || b.Focused():
-					b.Background(p.bg3)
-					col = p.ink
-				}
-				if b.Clicked() && !on {
-					close()
-					a.setRotation(d, r.value)
-				}
-				b.TextColor(col).Children(func() { mg.Icon(c, r.icon).FontSize(iconLarge) })
+				on := func() bool { return cur() == r.value }
+				mg.ButtonBase().Label(r.name()).Tooltip(r.name()).Selected(on).Style(rotateBtn, s.When(on, rotateOn)).
+					OnClick(func() {
+						if !on() {
+							close()
+							a.setRotation(dev.Peek(), r.value)
+						}
+					}).Children(func() { mg.Icon(r.icon).Style(s.FontSize(iconLarge)) })
 			}
 		})
 	})
 }
+
+var (
+	rotateBtn = s.Of(s.Width(40), s.Height(34), s.Radius(rControl), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.ink2), fade,
+		s.Hover(s.Background(pal.bg3), s.TextColor(pal.ink)), s.Focused(s.Background(pal.bg3), s.TextColor(pal.ink)))
+	rotateOn = s.Of(s.Background(pal.accentTint), s.TextColor(pal.accentInk),
+		s.Hover(s.Background(pal.accentTint), s.TextColor(pal.accentInk)))
+)
 
 // The row's icons: a phone turned each way, its top marked by a filled
 // notch, and the turning arrow of Auto-rotate.

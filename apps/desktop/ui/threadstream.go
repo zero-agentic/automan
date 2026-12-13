@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -31,33 +32,40 @@ func streamed(m ai.AssistantMessage) (thinking, text string) {
 	return strings.Join(th, "\n\n"), strings.Join(tx, "\n\n")
 }
 
-// liveAnswer is what a conversation's model does now, beyond its steps:
-// the summary of the earlier steps it writes, or its answer's thinking and
+// liveNow is what a conversation's model does now, beyond its steps: the
+// summary of the earlier steps it writes, or its answer's thinking and
 // words as they come.
-func (a *app) liveAnswer(conv *operator.Status) (compacting bool, thinking, text string) {
-	if conv == nil || !conv.Running() {
-		return false, "", ""
-	}
-	if conv.Compacting != nil {
-		return true, "", ""
-	}
-	if m, ok := a.opt.Pilot.Streaming(conv.ID); ok {
-		thinking, text = streamed(m)
-	}
-	return false, thinking, text
+type liveNow struct {
+	compacting     bool
+	thinking, text string
 }
 
-// liveLine is the folded live run's line of what the model does now; ok
-// is false when it does nothing the steps do not show.
-func (a *app) liveLine(conv *operator.Status) (line string, ok bool) {
-	compacting, thinking, text := a.liveAnswer(conv)
+// liveAnswer is what conv's model does now, followed.
+func (a *app) liveAnswer(conv *operator.Status) liveNow {
+	if conv == nil || !conv.Running() {
+		return liveNow{}
+	}
+	if conv.Compacting != nil {
+		return liveNow{compacting: true}
+	}
+	var n liveNow
+	a.pilot.Get()
+	if m, ok := a.opt.Pilot.Streaming(conv.ID); ok {
+		n.thinking, n.text = streamed(m)
+	}
+	return n
+}
+
+// line is the folded live run's line of what the model does now; ok is
+// false when it does nothing the steps do not show.
+func (n liveNow) line() (line string, ok bool) {
 	switch {
-	case compacting:
+	case n.compacting:
 		return locales.ThreadCompacting(), true
-	case text != "":
-		lines := strings.Split(text, "\n")
+	case n.text != "":
+		lines := strings.Split(n.text, "\n")
 		return strings.TrimSpace(lines[len(lines)-1]), true
-	case thinking != "":
+	case n.thinking != "":
 		return locales.ThreadThinkingNow(), true
 	}
 	return "", false
@@ -66,32 +74,39 @@ func (a *app) liveLine(conv *operator.Status) (line string, ok bool) {
 // liveSteps follow a live run's steps: the summary being written, or the
 // answer that streams in, its thinking folded (open on a click) above its
 // words.
-func (a *app) liveSteps(c *mg.Context, conv *operator.Status, key string, open map[string]bool) {
-	p := pal(c)
-	compacting, thinking, text := a.liveAnswer(conv)
-	mark := func(fn func()) { mg.Box(c).Size(14, 18).Shrink(0).Center().Children(fn) }
-	if compacting {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Role(mg.RoleStatus).Children(func() {
-			mark(func() { spinner(c).Size(12, 12) })
-			mg.Text(c, locales.ThreadCompacting()).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink)
+func liveSteps(now *mg.Memo[liveNow], key string, open *mg.Set[string]) {
+	mg.Show(func() bool { return now.Get().compacting }, func() {
+		mg.Row().Style(stepLine).Role(mg.RoleStatus).Children(func() {
+			stepMark(func() { spinner().Style(s.Size(12)) })
+			mg.Text(locales.ThreadCompacting()).Style(stepWords, s.TextColor(pal.ink))
 		})
-		return
-	}
-	if thinking != "" {
-		thinkingFold(c, c.Key("thinking"), thinking, open, key+"/thinking", false)
-	}
-	if text != "" {
-		mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(2, 0).Children(func() {
-			mark(func() { stepMarks[stepNow](c) })
-			mg.Text(c, text).FontSize(fsSmall).LineHeight(1.45).TextColor(p.ink).Grow(1).MinWidth(0).Selectable()
+	}, func() {
+		mg.Show(func() bool { return now.Get().thinking != "" }, func() {
+			thinkingFold(func() string { return now.Get().thinking }, open, key+"/thinking", false)
 		})
-	}
+		mg.Show(func() bool { return now.Get().text != "" }, func() {
+			mg.Row().Style(stepLine).Children(func() {
+				stepMark(stepMarks[stepNow])
+				mg.Text(func() string { return now.Get().text }).Style(stepWords, s.TextColor(pal.ink), s.Grow(1), s.MinWidth(0)).Selectable()
+			})
+		})
+	})
 }
+
+// stepMark is the box of a step's mark, as high as its first line.
+func stepMark(fn func()) {
+	mg.Box().Style(stepMarkBox).Children(fn)
+}
+
+var (
+	stepMarkBox = s.Of(s.Width(14), s.Height(18), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
+	stepLine    = s.Of(s.Gap(sp2), s.Align(s.Start), s.Padding(2, 0))
+	stepWords   = s.Of(s.FontSize(fsSmall), s.LineHeight(1.45), s.TextColor(pal.ink2))
+)
 
 // compactionItem is the line where the model summarized the earlier steps
 // of the conversation: from how many tokens, and what the summary cost.
-func compactionItem(c *mg.Context, conv operator.Status, x runtime.Compaction) {
-	p := pal(c)
+func compactionItem(conv operator.Status, x runtime.Compaction) {
 	parts := []string{locales.ThreadCompacted()}
 	if x.TokensBefore > 0 {
 		parts = append(parts, locales.ThreadCompactedFrom(tokenCount(x.TokensBefore)))
@@ -103,57 +118,59 @@ func compactionItem(c *mg.Context, conv operator.Status, x runtime.Compaction) {
 		parts = append(parts, locales.AskTokens(int(x.Tokens)))
 	}
 	text := strings.Join(parts, " · ")
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Justify(mg.Center).Label(text).Children(func() {
-		mg.Icon(c, icLayer).FontSize(iconSmall).TextColor(p.ink3)
-		mg.Text(c, text).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").SingleLine().MinWidth(0)
+	mg.Row().Style(centerLine).Label(text).Children(func() {
+		mg.Icon(icLayer).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
+		mg.Text(text).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.SingleLine(true), s.MinWidth(0))
 	})
 }
 
+var centerLine = s.Of(s.Gap(6), s.Align(s.Center), s.Justify(s.Center))
+
 // compactFailed is the line under a run whose summary of the earlier
 // steps failed, the task going on without it.
-func compactFailed(c *mg.Context) {
-	p := pal(c)
-	mg.Row(c).Gap(6).AlignItems(mg.Center).Margin(0, 0, 0, 21).Children(func() {
-		mg.Icon(c, icAlert).FontSize(iconMicro).TextColor(p.amber)
-		mg.Text(c, locales.ThreadCompactFailed()).FontSize(fsSmall).TextColor(p.ink2)
+func compactFailed() {
+	mg.Row().Style(s.Gap(6), s.Align(s.Center), s.MarginLeft(21)).Children(func() {
+		mg.Icon(icAlert).Style(s.FontSize(iconMicro), s.TextColor(pal.amber))
+		mg.Text(locales.ThreadCompactFailed()).Style(secondary)
 	})
 }
 
 // thinkingFold is the model's thinking folded in a line, which a click
 // opens: the live answer's, in the steps' column with its mark, or under a
-// step's words (sub).
-func thinkingFold(c *mg.Context, kc *mg.Context, thinking string, open map[string]bool, key string, sub bool) {
-	p := pal(c)
-	shown := open[key]
-	b := mg.ButtonBase(kc).Gap(sp2).AlignItems(mg.Center).Justify(mg.Start).Padding(2, 0).Radius(rSmall).
-		Label(locales.ThreadThinking()).Expanded(shown).AlignSelf(mg.Start)
+// step's words (sub). open keeps the folds opened, by key.
+func thinkingFold[V mg.StringValue](thinking V, open *mg.Set[string], key string, sub bool) {
+	on := func() bool { return open.Has(key) }
+	b := mg.ButtonBase().Label(locales.ThreadThinking()).Expanded(on).Group().Style(foldButton).OnClick(func() { open.Toggle(key) })
 	if sub {
-		b.Gap(sp1).Margin(-sp1, 0, 0, 22)
-	}
-	if b.Clicked() {
-		open[key] = !shown
-	}
-	ink := p.ink3
-	if b.Hovered() {
-		ink = p.ink
+		b.Style(s.Gap(sp1), s.Margin(-sp1, 0, 0, 22))
 	}
 	b.Children(func() {
 		if sub {
-			mg.Text(c, locales.ThreadThinking()).FontSize(fsCaption).TextColor(ink)
+			mg.Text(locales.ThreadThinking()).Style(foldWords, s.FontSize(fsCaption))
 		} else {
-			mg.Box(c).Size(14, 18).Shrink(0).Center().Children(func() { mg.Icon(c, icBulb).FontSize(iconMicro).TextColor(ink) })
-			mg.Text(c, locales.ThreadThinking()).FontSize(fsSmall).LineHeight(1.45).TextColor(ink)
+			stepMark(func() { mg.Icon(icBulb).Style(foldWords, s.FontSize(iconMicro)) })
+			mg.Text(locales.ThreadThinking()).Style(foldWords, s.FontSize(fsSmall), s.LineHeight(1.45))
 		}
-		ch := mg.Icon(c, icChevR).FontSize(iconMicro).TextColor(p.ink3)
-		if shown {
-			ch.Rotate(90)
-		}
+		chevron(on)
 	})
-	if shown {
-		mg.Text(c, thinking).FontSize(fsCaption).LineHeight(1.5).TextColor(p.ink3).Margin(0, 0, 0, 22).Padding(0, 0, 0, sp2).
-			BorderWidth(0, 0, 0, 1).BorderColor(p.line2).Selectable()
-	}
+	mg.Show(on, func() {
+		mg.Text(thinking).Style(thinkingText).Selectable()
+	})
 }
+
+// chevron is the mark of a fold, turned down while it is open.
+func chevron(open func() bool) {
+	mg.Icon(icChevR).Style(chevronStyle, s.When(open, s.Rotate(90)))
+}
+
+var (
+	foldButton   = s.Of(s.Gap(sp2), s.Align(s.Center), s.Justify(s.Start), s.Padding(2, 0), s.Radius(rSmall), s.AlignSelf(s.Start))
+	foldWords    = s.Of(s.TextColor(pal.ink3), fade, s.GroupHover(s.TextColor(pal.ink)))
+	chevronStyle = s.Of(s.FontSize(iconMicro), s.TextColor(pal.ink3), s.NoShrink(true),
+		mg.Animate(&mg.Transition{Pose: true, Animation: mg.Animation{Duration: motionQuick}}))
+	thinkingText = s.Of(s.FontSize(fsCaption), s.LineHeight(1.5), s.TextColor(pal.ink3), s.MarginLeft(22), s.PaddingLeft(sp2),
+		s.BorderWidth(0, 0, 0, 1), s.BorderColor(pal.line2))
+)
 
 // stepThoughts are the thinking of a conversation's calls of the phone's
 // tools by the gateway step it goes under: each call's under the first of

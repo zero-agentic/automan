@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -20,42 +21,46 @@ import (
 // issue with it filled in, which the person reads and submits with their
 // GitHub account (telemetry.IssueURL). The issue is public.
 
-// feedbackState is the Send Feedback dialog's.
-type feedbackState struct {
-	open    bool
-	title   string
-	message string
-	attach  bool // attach the diagnostics
-	review  bool // the diagnostics show
-	diag    telemetry.Diagnostics
-	reading bool
-	err     string
-	seq     int
+// feedbackForm is the Send Feedback dialog's. It is the app's, as the menus
+// open it, and a draft not sent stays until Automan quits.
+type feedbackForm struct {
+	open           *mg.Signal[bool]
+	title, message *mg.Signal[string]
+	// attach attaches the diagnostics, which review shows.
+	attach, review *mg.Signal[bool]
+	diag           *mg.Signal[telemetry.Diagnostics]
+	reading        *mg.Signal[bool]
+	err            *mg.Signal[string]
+	seq            int
 }
 
-// openURL opens an address in the browser; e2e builds may log it instead.
-var openURL = func(c *mg.Context, u string, done func(error)) { c.OpenURLThen(u, done) }
+func newFeedbackForm() *feedbackForm {
+	return &feedbackForm{open: mg.NewSignal(false), title: mg.NewSignal(""), message: mg.NewSignal(""),
+		attach: mg.NewSignal(false), review: mg.NewSignal(false),
+		diag: mg.NewSignalFunc(telemetry.Diagnostics{}, nil), reading: mg.NewSignal(false), err: mg.NewSignal("")}
+}
 
 // openFeedback opens Send Feedback, from the Help menu, the menu bar
-// icon's menu and Settings. A draft that was not sent stays.
+// icon's menu and Settings.
 func (a *app) openFeedback() {
-	tel := a.tel()
+	tel := a.opt.Telemetry
 	if tel == nil {
 		return
 	}
-	fb := &a.t.fb
-	if !fb.open && fb.message == "" && fb.title == "" {
-		fb.attach = true
+	fb := a.fb
+	if !fb.open.Peek() && fb.message.Peek() == "" && fb.title.Peek() == "" {
+		fb.attach.Set(true)
 	}
-	fb.open, fb.err = true, ""
+	fb.open.Set(true)
+	fb.err.Set("")
 	a.showMain()
 	// The diagnostics are read again each time: the phones and the logs
 	// change.
 	fb.seq++
 	seq := fb.seq
-	fb.reading = true
+	fb.reading.Set(true)
 	var phones []driver.Info
-	for _, d := range a.devices {
+	for _, d := range a.devices.Peek() {
 		phones = append(phones, d.Info)
 	}
 	extra := a.diagnosticLines()
@@ -69,13 +74,11 @@ func (a *app) openFeedback() {
 		d := tel.Diagnostics(phones, extra...)
 		a.post(func() {
 			if seq == fb.seq {
-				fb.diag, fb.reading = d, false
+				fb.diag.Set(d)
+				fb.reading.Set(false)
 			}
 		})
 	}()
-	if a.main != nil {
-		a.main.Invalidate()
-	}
 }
 
 // recordingSize names the recording size setting for the diagnostics.
@@ -87,9 +90,9 @@ func recordingSize(smaller bool) string {
 }
 
 // diagnosticLines are what the client adds to the diagnostics: settings
-// that change how Automan behaves, and the video decoder.
+// that change how Automan behaves, and the modes that are not the default.
 func (a *app) diagnosticLines() []string {
-	s := a.settings
+	st := a.settings.Peek()
 	onOff := func(b bool) string {
 		if b {
 			return "on"
@@ -97,8 +100,8 @@ func (a *app) diagnosticLines() []string {
 		return "off"
 	}
 	lines := []string{fmt.Sprintf("Settings: default mode %s · unlock from computer %s · hide codes %s · record %s · recordings %s · keep %s · remote agents %s · developer mode %s",
-		s.Mode, onOff(s.UnlockFromComputer), onOff(s.HideCodes), onOff(s.Record), recordingSize(s.SmallerRecordings), keepLabelIn(locales.In("en"), s.KeepDays),
-		onOff(s.RemoteAgents), onOff(s.DeveloperMode))}
+		st.Mode, onOff(st.UnlockFromComputer), onOff(st.HideCodes), onOff(st.Record), recordingSize(st.SmallerRecordings), keepLabelIn(locales.In("en"), st.KeepDays),
+		onOff(st.RemoteAgents), onOff(st.DeveloperMode))}
 	if v := videoLineIn(locales.In("en"), a); v != "" {
 		lines = append(lines, "Video: "+v)
 	}
@@ -106,9 +109,9 @@ func (a *app) diagnosticLines() []string {
 	// Why the companion's service did not come on, as the phone showed it
 	// (issue #56), for the phones connected now: telemetry puts their
 	// tags in place of their ids.
-	for _, id := range slices.Sorted(maps.Keys(a.comp.failure)) {
+	for _, id := range slices.Sorted(maps.Keys(a.phone.comp.failure)) {
 		if a.device(id) != nil {
-			lines = append(lines, fmt.Sprintf("Companion on %s: %s", id, a.comp.failure[id]))
+			lines = append(lines, fmt.Sprintf("Companion on %s: %s", id, a.phone.comp.failure[id]))
 		}
 	}
 	return lines
@@ -120,8 +123,8 @@ func (a *app) diagnosticLines() []string {
 // their ids.
 func (a *app) modeDiagnostics() []string {
 	var lines, names []string
-	if a.agents.loaded {
-		for _, ag := range a.agents.list {
+	if gw := a.agents.gw.Peek(); gw.Loaded {
+		for _, ag := range gw.List {
 			if ag.Approved && ag.Mode != "" {
 				names = append(names, ag.Name+" "+string(ag.Mode))
 			}
@@ -132,7 +135,7 @@ func (a *app) modeDiagnostics() []string {
 	}
 	from := map[policy.ModeFrom]string{policy.ModeFromDefault: "the default", policy.ModeFromAgent: "the agent's",
 		policy.ModeFromSession: "the conversation's", policy.ModeFromTask: "the agent asked for read-only"}
-	for _, t := range a.tasks {
+	for _, t := range a.tasks.Peek() {
 		if running(t.State) && t.Mode != "" {
 			lines = append(lines, fmt.Sprintf("Task on %s: %s, %s", t.DeviceID, t.Mode, from[t.ModeFrom]))
 		}
@@ -140,82 +143,67 @@ func (a *app) modeDiagnostics() []string {
 	return lines
 }
 
-// feedback is what the dialog holds, as telemetry.Feedback.
+// feedback is what the dialog holds, as telemetry.Feedback, followed.
 func (a *app) feedback() telemetry.Feedback {
-	fb := &a.t.fb
-	f := telemetry.Feedback{Title: fb.title, Message: fb.message, Version: a.tel().VersionLine()}
-	if fb.attach && !fb.reading {
-		d := fb.diag
+	fb := a.fb
+	f := telemetry.Feedback{Title: fb.title.Get(), Message: fb.message.Get(), Version: a.opt.Telemetry.VersionLine()}
+	if fb.attach.Get() && !fb.reading.Get() {
+		d := fb.diag.Get()
 		f.Diagnostics = &d
 	}
 	return f
 }
 
-// feedbackDialog is Send Feedback: a title, a message and the
-// diagnostics, which the person can read, then GitHub.
-func (a *app) feedbackDialog(c *mg.Context) {
-	fb := &a.t.fb
-	if !fb.open {
+// feedbackDialog is Send Feedback over the main window: a title, a message
+// and the diagnostics, which the person can read, then GitHub.
+func (a *app) feedbackDialog() {
+	if a.opt.Telemetry == nil {
 		return
 	}
-	p := pal(c)
-	sheet(c, &fb.open, func() {
-		mg.Column(c).Width(560).Gap(12).Label(locales.FeedbackTitle()).Children(func() {
-			mg.Text(c, locales.FeedbackTitle()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-			mg.Text(c, locales.FeedbackIntro()).
-				FontSize(fsSmall).TextColor(p.ink2)
-			mg.TextInput(c.Key("fb-title"), &fb.title).Label(locales.FeedbackTitleField()).Placeholder(locales.FeedbackTitlePlaceholder())
-			mg.TextArea(c.Key("fb-message"), &fb.message).Label(locales.FeedbackMessageField()).Placeholder(locales.FeedbackMessagePlaceholder()).Lines(5, 10).AutoFocus()
-			cut := false
-			mg.Column(c).Gap(4).Children(func() {
-				mg.Checkbox(c, &fb.attach, locales.FeedbackAttach())
-				if !fb.attach {
-					return
-				}
-				mg.Row(c).Gap(8).Padding(0, 0, 0, 26).AlignItems(mg.Center).Children(func() {
-					mg.Text(c, locales.FeedbackRedacted()).
-						FontSize(fsCaption).TextColor(p.ink3).Grow(1).MinWidth(0)
-					label, aria := locales.FeedbackReview(), locales.FeedbackReviewLabel()
-					if fb.review {
-						label, aria = locales.FeedbackHide(), locales.FeedbackHideLabel()
-					}
-					if button(c, label, btnOpt{small: true}).Label(aria).Clicked() {
-						fb.review = !fb.review
-					}
-				})
-				if fb.reading {
-					return
-				}
-				_, cut = telemetry.IssueURL(a.feedback())
-				if fb.review {
-					mg.Scroll(c).MaxHeight(240).Padding(10, 12).Radius(8).Background(p.bg2).Border(1, p.line).Children(func() {
-						mg.Text(c, fb.diag.String()).Font("monospace").FontSize(11.5).Selectable()
+	fb := a.fb
+	c := mg.Current()
+	sheet(fb.open, func() {
+		mg.Column().Style(s.Width(560), s.Gap(12)).Label(locales.FeedbackTitle()).Children(func() {
+			mg.Text(locales.FeedbackTitle()).Style(titleText).Role(mg.RoleHeading)
+			mg.Text(locales.FeedbackIntro()).Style(secondary)
+			mg.TextInput(fb.title).Placeholder(locales.FeedbackTitlePlaceholder()).Label(locales.FeedbackTitleField())
+			mg.TextArea(fb.message).Placeholder(locales.FeedbackMessagePlaceholder()).Lines(5, 10).Label(locales.FeedbackMessageField()).AutoFocus()
+			mg.Column().Style(s.Gap(4)).Children(func() {
+				mg.Checkbox(fb.attach, locales.FeedbackAttach())
+				mg.Show(fb.attach, func() {
+					mg.Row().Style(s.Gap(8), s.PaddingLeft(26), s.Align(s.Center)).Children(func() {
+						mg.Text(locales.FeedbackRedacted()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.Grow(1), s.MinWidth(0))
+						mg.DynamicOn(fb.review.Get, func(on bool) {
+							label, aria := locales.FeedbackReview(), locales.FeedbackReviewLabel()
+							if on {
+								label, aria = locales.FeedbackHide(), locales.FeedbackHideLabel()
+							}
+							button(label, btnOpt{small: true, label: aria}).OnClick(func() { fb.review.Set(!on) })
+						})
 					})
-				}
+					mg.Show(func() bool { return fb.review.Get() && !fb.reading.Get() }, func() {
+						mg.ScrollView().Style(codeScroll, s.MaxHeight(240)).Children(func() {
+							mg.Text(func() string { return fb.diag.Get().String() }).Style(s.Font("monospace"), s.FontSize(11.5)).Selectable()
+						})
+					})
+				})
 			})
-			note := locales.FeedbackNote()
-			if cut {
-				note = locales.SentencePair(note, locales.FeedbackCut())
-			}
-			mg.Text(c, note).FontSize(fsCaption).TextColor(p.ink3)
-			if fb.err != "" {
-				mg.Text(c, fb.err).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus)
-			}
-			mg.Row(c).Gap(8).Justify(mg.End).Children(func() {
-				if button(c, locales.FeedbackCopy(), btnOpt{icon: icCopy}).Label(locales.FeedbackCopyLabel()).Tooltip(locales.FeedbackCopyTooltip()).Clicked() {
-					c.WriteClipboard(a.feedback().Text())
-					a.toasts = append(a.toasts, locales.FeedbackCopied())
+			mg.Text(func() string {
+				note := locales.FeedbackNote()
+				if fb.attach.Get() && !fb.reading.Get() {
+					if _, cut := telemetry.IssueURL(a.feedback()); cut {
+						note = locales.SentencePair(note, locales.FeedbackCut())
+					}
 				}
-				if button(c, locales.FeedbackCancel(), btnOpt{}).Clicked() {
-					fb.open = false
-				}
-				open := button(c, locales.FeedbackOpen(), btnOpt{kind: btnPrimary})
-				switch {
-				case strings.TrimSpace(fb.message) == "" || (fb.attach && fb.reading):
-					open.Disabled(true)
-				case open.Clicked():
-					a.openIssue(c)
-				}
+				return note
+			}).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+			redText(fb.err)
+			mg.Row().Style(s.Gap(8), s.Justify(s.End)).Children(func() {
+				button(locales.FeedbackCopy(), btnOpt{icon: icCopy, label: locales.FeedbackCopyLabel()}).Tooltip(locales.FeedbackCopyTooltip()).
+					OnClick(func() { copyText(c, a.feedback().Text(), locales.FeedbackCopied()) })
+				button(locales.FeedbackCancel(), btnOpt{}).OnClick(func() { fb.open.Set(false) })
+				cannot := func() bool { return strings.TrimSpace(fb.message.Get()) == "" || fb.attach.Get() && fb.reading.Get() }
+				button(locales.FeedbackOpen(), btnOpt{kind: btnPrimary}).Disabled(cannot).OnClick(func() { a.openIssue(c) })
 			})
 		})
 	})
@@ -223,15 +211,19 @@ func (a *app) feedbackDialog(c *mg.Context) {
 
 // openIssue opens the new issue in the browser and closes the dialog.
 func (a *app) openIssue(c *mg.Context) {
-	fb := &a.t.fb
+	fb := a.fb
 	u, _ := telemetry.IssueURL(a.feedback())
-	fb.err = ""
+	fb.err.Set("")
 	openURL(c, u, func(err error) {
 		if err != nil {
-			fb.err = locales.FeedbackBrowserFailed(err.Error())
+			fb.err.Set(locales.FeedbackBrowserFailed(err.Error()))
 			return
 		}
-		*fb = feedbackState{seq: fb.seq}
-		a.toasts = append(a.toasts, locales.FeedbackThanks())
+		fb.open.Set(false)
+		fb.title.Set("")
+		fb.message.Set("")
+		fb.attach.Set(false)
+		fb.review.Set(false)
+		c.Toast(locales.FeedbackThanks())
 	})
 }

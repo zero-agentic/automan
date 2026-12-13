@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -14,7 +15,7 @@ import (
 // about.
 func TestThreadOpens(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	start := func(task string, screen bool) string {
 		t.Helper()
 		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: task, Extra: operator.Extra{Screen: screen}})
@@ -32,7 +33,7 @@ func TestThreadOpens(t *testing.T) {
 		ta.sync()
 		tt.Frame()
 	}
-	if hasText(tt, "What is on the screen?") || fp.opens != 1 {
+	if tt.HasText("What is on the screen?") || fp.opens != 1 {
 		t.Fatalf("before it opens: %d opens, %q", fp.opens, tt.Texts())
 	}
 	fp.settleOpens()
@@ -53,7 +54,7 @@ func TestThreadOpens(t *testing.T) {
 	}
 	fp.settleOpens()
 	frameUntil(t, ta, tt, "What is on the screen?")
-	if fp.opens != 2 || hasText(tt, "Couldn't open this conversation") || !hasText(tt, "About the screen") {
+	if fp.opens != 2 || tt.HasText("Couldn't open this conversation") || !tt.HasText("About the screen") {
 		t.Errorf("after Try again: %d opens, %q", fp.opens, tt.Texts())
 	}
 }
@@ -62,19 +63,20 @@ func TestThreadOpens(t *testing.T) {
 // once the conversation is open again, without a second press.
 func TestContinueWaitsForTheOpen(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Open Clock"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	fp.end(id, runtime.Done, "Opened.")
 	ta.pickThread(id, threadRef{Conv: c})
-	frameUntil(t, ta, tt, "Continue")
-	th := ta.threadOf(id)
-	dr := ta.draftOf(c)
-	dr.text = "Again"
-	fp.letGo(c, nil)
-	ta.send(modeContinue, &ta.devices[0], th, dr)
+	frameUntil(t, ta, tt, locales.AskContinue())
+	ta.draftOf(c).text.Set("Again")
+	tt.Frame()
+	fp.letGo(c, nil) // the box does not know yet
+	if err := tt.Click(locales.AskContinue()); err != nil {
+		t.Fatal(err)
+	}
 	fp.settleOpens()
 	for i := 0; i < 50; i++ {
 		ta.sync()
@@ -93,22 +95,21 @@ func TestContinueWaitsForTheOpen(t *testing.T) {
 // draft, and says why it cannot go on.
 func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 	ta, fp, tt := newAskApp(t, false, true)
-	d := ta.devices[0]
+	d := ta.devices.Peek()[0]
 	c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: d.Info.ID, Task: "Open Clock"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	fp.end(d.Info.ID, runtime.Done, "Opened.")
-	s, _ := fp.Conversation(c)
-	th := thread{ref: threadRef{Conv: c}, conv: &s}
-	ta.waitFor(t, "the keychain", func() bool {
-		tt.Frame()
-		mode, _, _ := ta.composerFor(&d, th)
-		return mode != modeNone
-	})
-	mode, dr, why := ta.composerFor(&d, th)
-	if mode != modeBlocked || dr.key != c || why == "" {
-		t.Errorf("mode %v, draft %q, why %q", mode, dr.key, why)
+	ta.pickThread(d.Info.ID, threadRef{Conv: c})
+	ta.draftOf(c).text.Set("Again")
+	tk := taskOf(ta.tasks.Peek(), d.Info.ID)
+	if tk == nil {
+		t.Fatal("no demo task")
+	}
+	frameUntil(t, ta, tt, locales.AskBusy(tk.Agent, d.Info.Name))
+	if got := ta.draftOf(c).text.Peek(); got != "Again" {
+		t.Errorf("the draft holds %q", got)
 	}
 }
 
@@ -116,11 +117,11 @@ func TestComposerBlockedOnAnEndedConversation(t *testing.T) {
 // does not list, is among the phone's conversations and opens from there.
 func TestUnreachedConversationListed(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	now := time.Now()
 	fp.unreached = []operator.Status{{ID: "c-nokey", Device: id, Task: "Order lunch", Started: now, Ended: now, End: runtime.NoKey}}
 	fp.away = map[string]operator.Status{"c-nokey": fp.unreached[0]}
-	ta.right.phone(id).sheet = sheetHistory
+	ta.right.phone(id).sheet.Set(sheetHistory)
 	frameUntil(t, ta, tt, "Order lunch")
 	if err := tt.Click("Order lunch"); err != nil {
 		t.Fatal(err)

@@ -2,137 +2,124 @@ package ui
 
 import (
 	"math"
+	"slices"
 	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
+// The floating approval panel is a panel window over every app, at the top
+// right of the display the pointer is on, where notifications show. It
+// shows the approvals and handoffs while the person cannot see them in the
+// main window, and confirms each answer for a moment. It never takes the
+// keyboard by itself: once the person clicks it, Return allows and Esc
+// denies. Its height is its content's.
+
 const (
 	panelW = 400
-	// panelH is the floating panel's height without a screenshot.
-	panelH = 330
-	// panelChrome is the room around the screenshot in the floating
-	// panel: the countdown, the phone, a title and a detail of two lines
-	// each, and the buttons or the answer under them.
-	panelChrome = 254
-	// panelDiff is the room a confirm question's change or tasks take.
-	panelDiff = 220
 	// panelFigure is the screenshot's height for a portrait screen; a
 	// landscape one takes the width, at most panelWide high, with its
 	// zoom, panelLens high, under it.
 	panelFigure = 196
 	panelWide   = 180
 	panelLens   = 96
-	// panelApps is the room a first connection's list of apps takes in
-	// the floating panel, under "Only the apps I choose": the field that
-	// narrows it down, the list (appsListHeight) and how many are chosen.
-	// A phone has more apps than the list shows, so it takes its whole
-	// height; Japanese and an agent that asked to only read take the most.
-	panelApps = appsListHeight + 80
+	// panelDiff is the most a confirm question's change or tasks take.
+	panelDiff = 220
+	// An answer shows for answerShown, the approvals still waiting taking
+	// its place after answerHeld.
+	answerHeld  = time.Second
+	answerShown = 2500 * time.Millisecond
 )
 
-// panelHeight is the floating panel's height for need n, which it asks or
-// confirms: room for words of as many lines as they may take, and the
-// screenshot, which grows into what shorter words leave.
-func panelHeight(n gateway.NeedView) int {
-	if confirmNeed(n) && (n.Diff != "" || len(n.Tasks) > 0) {
-		return panelChrome + panelDiff
-	}
-	if n.Screenshot == nil || n.Kind != gateway.NeedApproval || newAgentNeed(n) {
-		return panelH
-	}
-	b := n.Screenshot.Bounds()
-	_, zoom := marksOf(n).focus(b.Dx(), b.Dy())
-	fig := figureHeight(panelW-32, panelFigure, panelWide, panelLens, b.Dx(), b.Dy(), zoom)
-	return panelChrome + int(math.Ceil(float64(fig)))
+// floatState is what the floating panel and the large view of its
+// screenshot show.
+type floatState struct {
+	// at is the approval shown, of those waiting.
+	at *mg.Signal[int]
+	// answers are the person's last answers, which the panel confirms.
+	answers *mg.Signal[[]answer]
+	seq     int
+	// maxH is the most the panel is high, on the display it shows on.
+	maxH *mg.Signal[float32]
+	// viewing is the approval whose screenshot viewer shows larger.
+	viewing *mg.Signal[string]
+	viewer  *mygo.Window
 }
 
-// panelShows returns what the floating panel shows: the last answer for a
-// moment, else the approval at panelIdx.
-func (a *app) panelShows() (gateway.NeedView, *answer, bool) {
-	asks := a.approvals()
-	answers := a.liveAnswers()
-	// The last answer shows until it times out, unless more wait.
-	if len(answers) > 0 && (len(asks) == 0 || time.Until(answers[len(answers)-1].until) > 1500*time.Millisecond) {
-		x := answers[len(answers)-1]
-		return x.need, &x, true
-	}
-	if len(asks) == 0 {
-		return gateway.NeedView{}, nil, false
-	}
-	return asks[min(max(a.panelIdx, 0), len(asks)-1)], nil, true
+func newFloatState() *floatState {
+	return &floatState{at: mg.NewSignal(0), answers: mg.NewSignalFunc([]answer(nil), nil), maxH: mg.NewSignal(float32(math.MaxFloat32)),
+		viewing: mg.NewSignal("")}
 }
 
-// panelSize is the floating panel's size for what it shows, within its
-// display.
-func (a *app) panelSize() (int, int) {
-	h := panelH
-	if n, x, ok := a.panelShows(); ok {
-		h = panelHeight(n)
-		if x == nil && newAgentNeed(n) && a.agents.choice[n.ID] == string(gateway.ScopeApps) {
-			h += panelApps
-		}
-	}
-	if a.panelMax > 0 {
-		h = min(h, max(a.panelMax, panelH))
-	}
-	return panelW, h
-}
-
-// fitPanel keeps the floating panel at panelSize.
-func (a *app) fitPanel() {
-	if a.panel == nil {
-		return
-	}
-	w, h := a.panelSize()
-	if cw, ch := a.panel.Size(); cw != w || ch != h {
-		a.panel.SetSize(w, h)
-	}
-}
-
-// answer is an approval the person just answered, which the floating
-// panel confirms for a moment.
+// answer is an approval the person just answered, held while it is the
+// only thing the panel shows.
 type answer struct {
-	need  gateway.NeedView
-	d     gateway.Decision
-	note  string
-	until time.Time
+	seq  int
+	need gateway.NeedView
+	d    gateway.Decision
+	note string
+	held bool
 }
 
+// remember keeps an answer for the panel to confirm.
 func (a *app) remember(n gateway.NeedView, d gateway.Decision, note string) {
 	if d == gateway.TakeOver {
 		return
 	}
-	a.answered = append(a.answered, answer{need: n, d: d, note: note, until: time.Now().Add(2500 * time.Millisecond)})
-	if n.TaskID != "" {
-		a.right.receipts = append(a.right.receipts, receipt{Need: n, D: d, Note: note, At: time.Now()})
-		if len(a.right.receipts) > maxReceipts {
-			a.right.receipts = a.right.receipts[len(a.right.receipts)-maxReceipts:]
-		}
-	}
+	f := a.float
+	f.seq++
+	seq := f.seq
+	f.answers.Set(append(slices.Clone(f.answers.Peek()), answer{seq: seq, need: n, d: d, note: note, held: true}))
+	time.AfterFunc(answerHeld, func() {
+		a.post(func() {
+			xs := slices.Clone(f.answers.Peek())
+			if i := slices.IndexFunc(xs, func(x answer) bool { return x.seq == seq }); i >= 0 {
+				xs[i].held = false
+				f.answers.Set(xs)
+			}
+		})
+	})
+	time.AfterFunc(answerShown, func() {
+		a.post(func() {
+			f.answers.Set(slices.DeleteFunc(slices.Clone(f.answers.Peek()), func(x answer) bool { return x.seq == seq }))
+		})
+	})
 }
 
-func (a *app) liveAnswers() []answer {
-	now := time.Now()
-	out := a.answered[:0]
-	for _, x := range a.answered {
-		if now.Before(x.until) {
-			out = append(out, x)
-		}
-	}
-	a.answered = out
-	return out
+// panelShow is what the panel shows: an approval by its id, or an answer
+// by its seq.
+type panelShow struct {
+	need string
+	ans  int
 }
+
+// panelShows is what the panel shows, followed: the last answer, unless it
+// is no longer held and approvals wait, then the approval at.
+func (a *app) panelShows() panelShow {
+	asks := panelNeeds(a.needs.Get())
+	xs := a.float.answers.Get()
+	if len(xs) > 0 && (len(asks) == 0 || xs[len(xs)-1].held) {
+		return panelShow{ans: xs[len(xs)-1].seq}
+	}
+	if len(asks) == 0 {
+		return panelShow{}
+	}
+	return panelShow{need: asks[a.panelAt(len(asks))].ID}
+}
+
+// panelAt is the approval the panel shows of n, followed.
+func (a *app) panelAt(n int) int { return min(max(a.float.at.Get(), 0), max(n-1, 0)) }
 
 // newPanel makes the floating approval panel: a panel window that floats
 // over every app and shows without taking the keyboard.
 func (a *app) newPanel() {
 	a.panel = mygo.NewWindow(mygo.WindowOptions{
-		Title: locales.PanelWindowTitle(), Width: panelW, Height: panelH,
+		Title: locales.PanelWindowTitle(), Width: panelW, Height: 330,
 		Hidden: true, Panel: true, Frameless: true, Transparent: true, CornerRadius: 14,
 		DisableResize: true, DisableMinimize: true, DisableMaximize: true, DisableFullScreen: true,
 		SkipTaskbar: true, AlwaysOnTop: true,
@@ -146,47 +133,38 @@ func (a *app) newPanel() {
 	})
 }
 
-// syncPanel shows the panel while approvals wait and the person cannot see
-// them in the main window, and hides it otherwise. It never takes the
-// keyboard: the person clicks it first, and then Return allows and Esc
-// denies.
-func (a *app) syncPanel() {
+// needsInFront reports whether the person sees the Needs you column,
+// followed: the main window is in front and shows the Phones page with a
+// phone and its right panel. Other pages, the Phones page before any phone
+// is added, and one with the right panel hidden have no such column, so
+// their approvals go to the panel.
+func (a *app) needsInFront() bool {
+	return a.front.Get() && a.page.Get() == pagePhones && len(a.devices.Get()) > 0 && !a.settings.Get().HideRightPanel
+}
+
+// syncPanel shows the panel, or hides it with its large view.
+func (a *app) syncPanel(on bool) {
 	if a.panel == nil {
 		return
 	}
-	a.panelPage = a.page
-	want := (len(a.approvals()) > 0 || len(a.liveAnswers()) > 0) && !a.needsInFront()
 	switch {
-	case want && !a.panel.IsVisible():
+	case on && !a.panel.IsVisible():
 		a.placePanel()
-		a.fitPanel()
 		a.panel.ShowInactive()
-	case !want && a.panel.IsVisible():
+	case !on && a.panel.IsVisible():
 		a.panel.Hide()
 		a.closeShot()
 	}
-	a.panel.Invalidate()
-}
-
-// needsInFront reports whether the person sees the Needs you column: the
-// main window is in front and shows the Phones page with a phone and its
-// right panel. Other pages, the Phones page before any phone is added, and
-// one with the right panel hidden have no such column, so their approvals
-// go to the panel.
-func (a *app) needsInFront() bool {
-	return a.main != nil && a.main.IsVisible() && !a.main.IsMinimized() && a.focused &&
-		a.page == pagePhones && len(a.devices) > 0 && !a.settings.HideRightPanel
 }
 
 // showPanel brings the panel up, from a notification or the flyout.
 func (a *app) showPanel(focus bool) {
-	if len(a.approvals()) == 0 {
+	if len(panelNeeds(a.needs.Peek())) == 0 {
 		a.showMain()
 		return
 	}
 	if !a.panel.IsVisible() {
 		a.placePanel()
-		a.fitPanel()
 	}
 	if focus {
 		a.panel.Show()
@@ -198,226 +176,202 @@ func (a *app) showPanel(focus bool) {
 // placePanel puts the panel at the top right of the display the pointer
 // is on, where notifications show.
 func (a *app) placePanel() {
-	d := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint())
-	wa := d.WorkArea
-	a.panelMax = wa.Height - 32
+	wa := mygo.Screen.DisplayNearestPoint(mygo.Screen.CursorScreenPoint()).WorkArea
+	a.float.maxH.Set(float32(wa.Height - 32))
 	a.panel.SetPosition(wa.X+wa.Width-panelW-16, wa.Y+16)
 }
 
-// panelView builds the floating panel.
-func (a *app) panelView(c *mg.Context) {
-	p := applyTheme(c)
-	c.Root().Background(mg.Transparent)
-	asks := a.approvals()
-	answers := a.liveAnswers()
-	if len(answers) > 0 {
-		c.After(200 * time.Millisecond)
+// fitPanel makes the panel as high as its card.
+func (a *app) fitPanel(h float32) {
+	if a.panel == nil || h <= 0 {
+		return
 	}
-	if len(asks) == 0 && len(answers) == 0 {
-		mg.Column(c).Fill().Radius(14).Background(p.panel).Border(1, p.line2)
-		if a.main != nil {
-			a.main.Update(a.syncPanel) // nothing left to show: hide
+	if w, cur := a.panel.Size(); w != panelW || cur != int(math.Ceil(float64(h))) {
+		a.panel.SetSize(panelW, int(math.Ceil(float64(h))))
+	}
+}
+
+// panelView is the floating panel's window. It shows while approvals wait
+// or an answer shows and the main window does not show them; a new
+// approval shows it again after the person closed it.
+func (a *app) panelView() {
+	useTheme()
+	mg.Current().Root().Style(s.Background(s.Transparent))
+	f := a.float
+	asks := mg.NewMemoFunc(func() []gateway.NeedView { return panelNeeds(a.needs.Get()) }, sameNeeds)
+	type want struct {
+		on     bool
+		newest string
+	}
+	mg.Watch(func() want {
+		x := asks.Get()
+		w := want{on: (len(x) > 0 || len(f.answers.Get()) > 0) && !a.needsInFront()}
+		if len(x) > 0 {
+			w.newest = x[len(x)-1].ID
 		}
-		return
+		return w
+	}, func(w, _ want) { a.syncPanel(w.on) })
+	shows := mg.NewMemo(a.panelShows)
+	// The large view shows the approval the panel shows, and closes with
+	// its own.
+	type view struct {
+		shown, viewing string
+		open           bool
 	}
-	if a.panelIdx >= len(asks) {
-		a.panelIdx = max(0, len(asks)-1)
-	}
-	a.fitPanel()
-	card := mg.Column(c).Fill().Radius(14).Background(p.amberTint).Border(1, p.amberLine).Clip()
-	n, x, _ := a.panelShows()
-	if x != nil {
-		card.Children(func() { a.panelAnswered(c, *x) })
-		return
-	}
-	// The large view shows the approval the panel shows.
-	if a.viewing != "" && a.viewing != n.ID {
-		a.post(func() {
-			if a.viewing == "" {
-				return
-			}
-			if n.Screenshot != nil {
+	mg.Watch(func() view {
+		v := view{shown: shows.Get().need, viewing: f.viewing.Get()}
+		v.open = slices.ContainsFunc(a.needs.Get(), func(n gateway.NeedView) bool { return n.ID == v.viewing })
+		return v
+	}, func(v, _ view) {
+		switch {
+		case v.viewing == "" || v.viewing == v.shown:
+		case !v.open:
+			a.closeShot()
+		default:
+			if n, ok := a.needOf(v.shown); ok && n.Screenshot != nil {
 				a.openShot(n)
 			} else {
 				a.closeShot()
 			}
+		}
+	})
+	card := mg.Column().Style(panelCard, s.MaxHeight(func() s.Length { return s.Px(f.maxH.Get()) })).
+		Label(locales.PanelWindowTitle()).Children(func() {
+		mg.DynamicOn(shows.Get, func(sh panelShow) {
+			switch {
+			case sh.ans != 0:
+				for _, x := range f.answers.Peek() {
+					if x.seq == sh.ans {
+						a.panelAnswered(x)
+					}
+				}
+			case sh.need != "":
+				if n, ok := a.needOf(sh.need); ok {
+					a.panelAsk(n, asks)
+				}
+			}
 		})
-	}
+	})
+	mg.Watch(func() float32 { return card.Size().Get().Height }, func(h, _ float32) { a.fitPanel(h) })
+}
+
+var panelCard = s.Of(s.Width(s.Fill), s.Radius(14), s.Background(pal.amberTint), s.BorderWidth(1), s.BorderColor(pal.amberLine),
+	s.Overflow(s.Clip))
+
+// panelAsk is an approval or a handoff in the panel: the time left as a
+// bar along the top, where it is among those waiting, and what it asks.
+func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
 	// Handoffs and agent requests have no Return and Esc: their buttons
 	// are not Allow and Deny.
 	if n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
-		if c.Shortcut(0, mg.KeyEnter) {
-			a.decide(n, gateway.AllowOnce, "")
-		}
-		if c.Shortcut(0, mg.KeyEscape) {
-			a.decide(n, gateway.Deny, "")
-		}
+		mg.Shortcut(0, mg.KeyEnter, func() { a.decide(n, gateway.AllowOnce, "") })
+		mg.Shortcut(0, mg.KeyEscape, func() { a.decide(n, gateway.Deny, "") })
 	}
-	card.Children(func() {
-		// The time left, as a bar along the top.
-		left := time.Until(n.Deadline)
+	timed := !n.Deadline.IsZero()
+	now := func() time.Time { return n.Created }
+	if timed {
+		now = wallClock(250 * time.Millisecond)
+	}
+	frac := func() float64 {
 		total := n.Deadline.Sub(n.Created)
-		frac := float32(1)
-		if total > 0 && !n.Deadline.IsZero() {
-			frac = float32(math.Max(0, math.Min(1, left.Seconds()/total.Seconds())))
+		if !timed || total <= 0 {
+			return 1
 		}
-		mg.Box(c).Height(3).FillWidth().Background(p.amberLine).Draw(func(pt *mg.Painter, r mg.Rect) {
-			pt.Fill(mg.Rect{X: r.X, Y: r.Y, W: r.W * frac, H: r.H}, p.amberDot, 0)
-		})
-		if !n.Deadline.IsZero() {
-			c.After(250 * time.Millisecond)
-		}
-		mg.Column(c).Grow(1).MinHeight(0).Padding(12, 16, 16, 16).Gap(2).Children(func() {
-			mg.Row(c).MinHeight(24).Gap(8).AlignItems(mg.Center).Children(func() {
-				if len(asks) > 1 {
-					mg.Row(c).Gap(2).AlignItems(mg.Center).Role(mg.RoleGroup).Label(locales.PanelWaitingApprovals()).Children(func() {
-						if arrowButton(c, icChevL, locales.PanelPrevious(), a.panelIdx == 0).Clicked() {
-							a.panelIdx--
-						}
-						mg.Text(c, locales.PanelPosition(a.panelIdx+1, len(asks))).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink2)
-						if arrowButton(c, icChevR, locales.PanelNext(), a.panelIdx >= len(asks)-1).Clicked() {
-							a.panelIdx++
-						}
-					})
-				}
-				mg.Spacer(c)
-				if !n.Deadline.IsZero() {
-					secs := time.Duration(math.Ceil(max(0, left.Seconds()))) * time.Second
-					word := locales.PanelDeniesIn(elapsed(secs))
-					if n.Kind == gateway.NeedHandoff {
-						word = locales.PanelEndsIn(elapsed(secs))
-					}
-					mg.Text(c, word).FontSize(fsSmall).TextColor(p.ink2)
-				}
-			})
-			a.needEyebrow(c, n, false, false)
-			mg.Text(c, needTitle(n)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(6, 0, 0, 0).Role(mg.RoleHeading)
-			detail := needDetail(n)
-			if newAgentNeed(n) {
-				detail = agentRequestDetail(n)
-			}
-			if detail != "" {
-				mg.Text(c, detail).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)
-			}
-			switch {
-			case n.Kind == gateway.NeedHandoff:
-				mg.Spacer(c)
-				a.handoffControls(c, n)
-				return
-			case newAgentNeed(n):
-				mg.Spacer(c)
-				a.agentRequestControls(c, n)
-				return
-			case n.Unblock:
-				// Return and Esc still allow (for the task) and deny.
-				mg.Spacer(c)
-				a.unblockControls(c, n)
-				return
-			case confirmNeed(n):
-				if n.Diff == "" && len(n.Tasks) == 0 {
-					mg.Spacer(c)
-				}
-				a.confirmControls(c, n, 0)
-				return
-			}
-			switch {
-			case n.Screenshot != nil:
-				// The screenshot takes the room the words leave.
-				a.approvalFigure(c, n, func() { a.post(func() { a.openShot(n) }) }).
-					Margin(12, 0, 0, 0).Grow(1).MinHeight(90)
-			default:
-				a.missingShotNote(c, n)
-				mg.Spacer(c)
-			}
-			a.approvalControls(c, n)
-		})
+		return math.Max(0, math.Min(1, n.Deadline.Sub(now()).Seconds()/total.Seconds()))
+	}
+	mg.Box().Style(s.Height(3), s.Width(s.Fill), s.NoShrink(true), s.Background(pal.amberLine)).Children(func() {
+		mg.Box().Style(s.Height(s.Fill), s.Background(pal.amberDot), s.Width(func() s.Length { return s.Percent(float32(frac() * 100)) }))
 	})
+	mg.ScrollView().Style(s.MinHeight(0), s.Padding(12, 16, 16, 16), s.Gap(2)).Children(func() {
+		mg.Row().Style(s.MinHeight(24), s.Gap(8), s.Align(s.Center)).Children(func() {
+			mg.Show(func() bool { return len(asks.Get()) > 1 }, func() {
+				at := func() int { return a.panelAt(len(asks.Get())) }
+				mg.Row().Style(s.Gap(2), s.Align(s.Center)).Role(mg.RoleGroup).Label(locales.PanelWaitingApprovals()).Children(func() {
+					arrowButton(icChevL, locales.PanelPrevious(), func() bool { return at() == 0 }).
+						OnClick(func() { a.float.at.Set(at() - 1) })
+					mg.Text(func() string { return locales.PanelPosition(at()+1, len(asks.Get())) }).
+						Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink2))
+					arrowButton(icChevR, locales.PanelNext(), func() bool { return at() >= len(asks.Get())-1 }).
+						OnClick(func() { a.float.at.Set(at() + 1) })
+				})
+			})
+			mg.Spacer()
+			if timed {
+				mg.Text(func() string { return deadlineWords(n, n.Deadline.Sub(now())) }).Style(secondary)
+			}
+		})
+		a.panelWords(n)
+		switch {
+		case n.Kind == gateway.NeedHandoff:
+			a.handoffControls(n)
+		case newAgentNeed(n):
+			a.agentRequestControls(n)
+		case n.Unblock:
+			// Return and Esc still allow (for the task) and deny.
+			a.unblockControls(n)
+		case confirmNeed(n):
+			a.confirmControls(n, panelDiff)
+		default:
+			if n.Screenshot != nil {
+				a.approvalFigure(n, func() { a.openShot(n) }).Style(s.Height(panelFigureHeight(n)), s.MarginTop(12))
+			} else {
+				a.missingShotNote(n)
+			}
+			a.approvalControls(n)
+		}
+	})
+}
+
+// panelWords are a request's eyebrow, title and detail in the panel.
+func (a *app) panelWords(n gateway.NeedView) {
+	a.needEyebrow(n, still, false)
+	mg.Text(needTitle(n)).Style(headline, s.LineHeight(1.3), s.MaxLines(2), s.MarginTop(6)).Role(mg.RoleHeading)
+	if detail := needCardDetail(n); detail != "" {
+		mg.Text(detail).Style(secondary, s.MaxLines(2))
+	}
+}
+
+// panelFigureHeight is the height of an approval's screenshot in the
+// panel.
+func panelFigureHeight(n gateway.NeedView) float32 {
+	b := n.Screenshot.Bounds()
+	_, zoom := marksOf(n).focus(b.Dx(), b.Dy())
+	return figureHeight(panelW-32, panelFigure, panelWide, panelLens, b.Dx(), b.Dy(), zoom)
 }
 
 // panelAnswered confirms an answer, as the prototype's allowed and denied
 // states do.
-func (a *app) panelAnswered(c *mg.Context, x answer) {
-	p := pal(c)
-	mg.Column(c).Grow(1).MinHeight(0).Padding(16).Gap(2).Children(func() {
-		a.needEyebrow(c, x.need, false, false)
-		mg.Text(c, needTitle(x.need)).FontSize(fsHeadline).FontWeight(fwSemibold).LineHeight(1.3).MaxLines(2).Margin(6, 0, 0, 0)
-		mg.Text(c, needDetail(x.need)).FontSize(fsSmall).TextColor(p.ink2).MaxLines(2)
-		if x.need.Screenshot != nil && x.need.Kind == gateway.NeedApproval && !newAgentNeed(x.need) {
-			// What was answered, in the room the panel had for it.
-			a.approvalFigure(c, x.need, nil).Margin(12, 0, 0, 0).Grow(1).MinHeight(60)
+func (a *app) panelAnswered(x answer) {
+	n := x.need
+	mg.Column().Style(s.Padding(16), s.Gap(2)).Children(func() {
+		a.panelWords(n)
+		if n.Screenshot != nil && n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
+			// What was answered.
+			a.approvalFigure(n, nil).Style(s.Height(panelFigureHeight(n)), s.MarginTop(12))
 		}
-		title, detail, ok := answerWords(x.need, x.d, x.note)
-		ic, col := icCheck, p.green
+		title, detail, ok := answerWords(n, x.d, x.note)
+		ic, col := icCheck, pal.green
 		if !ok {
-			ic, col = icX, p.ink2
+			ic, col = icX, pal.ink2
 		}
-		mg.Column(c).Margin(14, 0, 0, 0).Gap(4).Children(func() {
-			mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-				mg.Icon(c, ic).FontSize(iconLarge).TextColor(col)
-				mg.Text(c, title).FontWeight(fwSemibold)
+		mg.Column().Style(s.MarginTop(14), s.Gap(4)).Role(mg.RoleStatus).Children(func() {
+			mg.Row().Style(s.Gap(8), s.Align(s.Center)).Children(func() {
+				mg.Icon(ic).Style(s.FontSize(iconLarge), s.TextColor(col))
+				mg.Text(title).Style(s.FontWeight(fwSemibold))
 			})
-			mg.Text(c, detail).FontSize(fsSmall).TextColor(p.ink2)
+			mg.Text(detail).Style(secondary)
 		})
 	})
 }
 
-// answerWords say how the person answered a need: a title, what it means,
-// and whether it was a yes.
-func answerWords(n gateway.NeedView, d gateway.Decision, note string) (title, detail string, yes bool) {
-	kind, app := n.Rule, n.App
-	agent := agentOf(n)
-	withNote := func(s string) string {
-		if note != "" {
-			return locales.PanelWithNote(s, note)
-		}
-		return s
-	}
-	switch {
-	case n.Kind == gateway.NeedHandoff:
-		return locales.PanelHandedBack(), withNote(locales.PanelHandedBackDetail(agent)), true
-	case newAgentNeed(n) && d == gateway.Deny:
-		return locales.PanelDenied(), locales.PanelAgentDenied(agent), false
-	case newAgentNeed(n):
-		return locales.PanelAllowed(), locales.PanelAgentAllowed(agent), true
-	case n.Unblock && d != gateway.Deny:
-		return locales.PanelAllowedTask(), locales.PanelUnblockedDetail(agent, nonEmpty(app, locales.PanelThisApp())), true
-	}
-	switch d {
-	case gateway.AllowOnce:
-		return locales.PanelAllowedOnce(), locales.PanelAllowedOnceDetail(), true
-	case gateway.AllowTask:
-		return locales.PanelAllowedTask(),
-			locales.PanelAllowedTaskDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp())), true
-	case gateway.AllowAlways:
-		detail = alwaysAllowedDetail(n)
-		if detail == "" {
-			detail = locales.PanelAlwaysAllowedDetail(nonEmpty(ruleName(kind), locales.PanelActionsLikeThis()), nonEmpty(app, locales.PanelThisApp()))
-		}
-		return locales.PanelAlwaysAllowed(), detail, true
-	}
-	if note != "" {
-		return locales.PanelDenied(), locales.PanelDeniedDetailNote(agent, note), false
-	}
-	return locales.PanelDenied(), locales.PanelDeniedDetail(agent), false
+// arrowButton is a small button of an arrow, which steps through what
+// waits.
+func arrowButton(ic *mg.SVG, label string, disabled func() bool) mg.Element {
+	return mg.ButtonBase().Label(label).Disabled(disabled).DimDisabled(false).Style(arrowBtn).Children(func() {
+		mg.Icon(ic).Style(s.FontSize(iconBody))
+	})
 }
 
-func nonEmpty(s, alt string) string {
-	if s == "" {
-		return alt
-	}
-	return s
-}
-
-func arrowButton(c *mg.Context, ic *mg.SVG, label string, disabled bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Size(24, 24).Radius(6).Center().Label(label).Disabled(disabled)
-	col := p.ink2
-	if disabled {
-		b.Opacity(0.35)
-	} else if b.Hovered() {
-		b.Background(p.line)
-		col = p.ink
-	}
-	b.TextColor(col).Children(func() { mg.Icon(c, ic).FontSize(iconBody) })
-	return b
-}
+var arrowBtn = s.Of(s.Size(24), s.Radius(6), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.ink2), fade,
+	s.Hover(s.Background(pal.line), s.TextColor(pal.ink)),
+	s.Disabled(s.Opacity(0.35), s.Background(s.Transparent), s.TextColor(pal.ink2)))

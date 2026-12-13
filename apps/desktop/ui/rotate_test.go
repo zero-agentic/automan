@@ -16,7 +16,7 @@ func TestRotate(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
 	byID := map[string]gateway.DeviceView{}
-	for _, d := range ta.devices {
+	for _, d := range ta.devices.Peek() {
 		byID[d.Info.ID] = d
 	}
 	pixel, iphone, galaxy := byID["pixel-9"], byID["iphone-17"], byID["galaxy-s25"]
@@ -36,7 +36,7 @@ func TestRotate(t *testing.T) {
 
 	n := len(ta.api.Inputs())
 	ta.setRotation(pixel, driver.RotationLandscape)
-	if got := ta.rotate.got[pixel.Info.ID]; got != driver.RotationLandscape {
+	if got := ta.phone.rot.got.Peek()[pixel.Info.ID]; got != driver.RotationLandscape {
 		t.Fatalf("marked %q before the gateway answered", got)
 	}
 	ta.waitFor(t, "the turn to reach the gateway", func() bool { return len(ta.api.Inputs()) > n })

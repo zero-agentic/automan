@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -24,11 +23,10 @@ import (
 func TestRemoteAgentsNewToken(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.opt.AgentToken = "old-agent-token"
-	ta.settings.RemoteAgents = true
+	ta.settings.Update(func(s *Settings) { s.RemoteAgents = true })
 	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secAgents
-	tt := mg.NewTester(ta.view, 1280, 1000)
-	tt.Frame()
+	ta.openSettings(secAgents)
+	tt := newTester(t, ta.view, 1280, 2400)
 	if _, ok := tt.Find("Make a new agent token"); ok {
 		t.Fatalf("New token without NewAgentToken: %q", tt.Texts())
 	}
@@ -55,38 +53,39 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 		defer mu.Unlock()
 		return calls
 	}
+	// The button shows as the section is made again.
+	ta.settingsSec.Set(secPhones)
+	settle(tt)
+	ta.settingsSec.Set(secAgents)
+	settle(tt)
+	asking := func() bool { return tt.HasText("Make a new agent token?") }
 	ask := func() {
 		t.Helper()
-		tt.Frame()
-		if err := clickInView(tt, "Make a new agent token"); err != nil {
-			t.Fatal(err)
-		}
-		tt.Frame()
+		press(t, tt, "Make a new agent token")
+		settle(tt)
 	}
 	confirm := func() { // the alert's Make new token, which Enter is not
 		t.Helper()
-		if err := tt.Click("Make new token"); err != nil {
-			t.Fatalf("%v: %q", err, tt.Texts())
-		}
-		tt.Frame()
+		press(t, tt, "Make new token")
+		settle(tt)
 	}
 	copied := func(label string) string {
 		t.Helper()
-		if err := clickInView(tt, label); err != nil {
-			t.Fatal(err)
-		}
+		press(t, tt, label)
 		return tt.Clipboard()
 	}
 
 	ask()
-	mustHave(t, tt, "Make a new agent token?", "Agents that connect over HTTP with the current token are disconnected",
-		"Agents that start Automan on this computer read the new token by themselves.")
-	if err := tt.Click("Cancel"); err != nil {
-		t.Fatal(err)
+	for _, want := range []string{"Make a new agent token?", "Agents that connect over HTTP with the current token are disconnected",
+		"Agents that start Automan on this computer read the new token by themselves."} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
 	}
-	tt.Frame()
-	if ta.remote.asking || ta.remote.renewing || hasText(tt, "Make a new agent token?") {
-		t.Fatalf("Cancel: asking %v, renewing %v", ta.remote.asking, ta.remote.renewing)
+	press(t, tt, "Cancel")
+	settle(tt)
+	if asking() || ta.agents.renewing.Peek() {
+		t.Fatalf("Cancel: asking %v, renewing %v", asking(), ta.agents.renewing.Peek())
 	}
 
 	// Escape closes the alert, and so does Enter, which clicks Cancel: the
@@ -96,43 +95,37 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 		key  mg.Key
 	}{{"Escape", mg.KeyEscape}, {"Enter", mg.KeyEnter}} {
 		ask()
-		if !ta.remote.asking {
+		if !asking() {
 			t.Fatalf("New token did not ask: %q", tt.Texts())
 		}
 		tt.Key(0, k.key)
-		tt.Frame()
-		if ta.remote.asking || ta.remote.renewing || called() != 0 || hasText(tt, "Make a new agent token?") {
-			t.Fatalf("%s: asking %v, renewing %v, NewAgentToken called %d times", k.name, ta.remote.asking, ta.remote.renewing, called())
+		settle(tt)
+		if asking() || ta.agents.renewing.Peek() || called() != 0 {
+			t.Fatalf("%s: asking %v, renewing %v, NewAgentToken called %d times", k.name, asking(), ta.agents.renewing.Peek(), called())
 		}
 	}
 
 	ask()
 	confirm()
-	if !ta.remote.renewing {
+	if !ta.agents.renewing.Peek() {
 		t.Fatal("confirming made no new token")
 	}
 	tt.Click("Make a new agent token") // disabled while Automan makes one: an error, or nothing
-	tt.Frame()
-	if ta.remote.asking {
+	settle(tt)
+	if asking() {
 		t.Error("New token asked again while Automan made one")
-		ta.remote.asking = false
 	}
 	release <- struct{}{}
-	ta.waitFor(t, "the new token", func() bool { return !ta.remote.renewing })
+	ta.waitFor(t, "the new token", func() bool { return !ta.agents.renewing.Peek() })
 	if n := called(); n != 1 {
 		t.Fatalf("NewAgentToken called %d times", n)
 	}
-	made := "New token made. Copy it again for agents that connect over HTTP."
-	if !slices.Equal(ta.toasts, []string{made}) {
-		t.Errorf("toasts %q, want %q", ta.toasts, made)
-	}
 	tt.Frame()
-	mustHave(t, tt, made)
-	if err := clickInView(tt, "Show the agent token"); err != nil {
-		t.Fatal(err)
+	if made := "New token made. Copy it again for agents that connect over HTTP."; !tt.HasText(made) {
+		t.Errorf("no %q in %q", made, tt.Texts())
 	}
-	tt.Frame()
-	if !hasText(tt, "new-agent-token-1") || hasText(tt, "old-agent-token") {
+	press(t, tt, "Show the agent token")
+	if !tt.HasText("new-agent-token-1") || tt.HasText("old-agent-token") {
 		t.Errorf("the token row after a new token: %q", tt.Texts())
 	}
 	if got := copied("Copy the agent token"); got != "new-agent-token-1" {
@@ -147,20 +140,17 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 	mu.Lock()
 	fail = errors.New("rename agent-token: permission denied")
 	mu.Unlock()
-	ta.toasts = nil
 	ask()
 	confirm()
-	if !ta.remote.renewing {
+	if !ta.agents.renewing.Peek() {
 		t.Fatal("confirming again made no new token")
 	}
 	release <- struct{}{}
-	ta.waitFor(t, "the failure", func() bool { return !ta.remote.renewing })
-	failed := "Couldn't make a new agent token: rename agent-token: permission denied"
-	if !slices.Equal(ta.toasts, []string{failed}) {
-		t.Errorf("toasts %q, want %q", ta.toasts, failed)
-	}
+	ta.waitFor(t, "the failure", func() bool { return !ta.agents.renewing.Peek() })
 	tt.Frame()
-	mustHave(t, tt, failed)
+	if failed := "Couldn't make a new agent token: rename agent-token: permission denied"; !tt.HasText(failed) {
+		t.Errorf("no %q in %q", failed, tt.Texts())
+	}
 	if got := copied("Copy the agent token"); got != "new-agent-token-1" {
 		t.Errorf("after a failure, Copy copied %q", got)
 	}
@@ -171,30 +161,30 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 // shown or hidden: the token or URL and their buttons go under the words
 // where both do not fit on one line.
 func TestRemoteAgentsRowsFit(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.opt.AgentToken = strings.Repeat("0123456789abcdef", 4)
-	ta.opt.NewAgentToken = func() (string, error) { return "", errors.New("not in this test") }
-	ta.opt.RemoteTailnet = func(context.Context, string) RemoteTailnet {
-		return RemoteTailnet{Name: "someones-macbook-pro.tail1234.ts.net", URL: "https://someones-macbook-pro.tail1234.ts.net/mcp",
-			Funnel: true, FunnelOff: "tailscale funnel --https=443 off"}
-	}
-	ta.settings.RemoteAgents = true
-	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secAgents
-	read := mg.NewTester(ta.view, 1280, 1000)
-	ta.waitFor(t, "Tailscale read", func() bool { read.Frame(); return ta.remote.tn.URL != "" })
 	for _, lang := range testLanguages() {
-		inLanguage(t, lang)
 		// The smallest window and the one Automan opens with, as wide and
 		// tall enough to show everything, to tell what a whole element
 		// measures.
-		for _, width := range []int{960, 1280} {
+		for _, width := range []float32{960, 1280} {
 			for _, shown := range []bool{false, true} {
-				ta.remote.showToken = shown
-				tt := mg.NewTester(ta.view, width, 4000)
-				tt.SetLocale(lang)
-				tt.Frame()
-				what := fmt.Sprintf("%s, %d wide, token shown %v", lang, width, shown)
+				ta := newTestApp(t, fakeapi.OnePhone)
+				ta.opt.AgentToken = strings.Repeat("0123456789abcdef", 4)
+				ta.opt.NewAgentToken = func() (string, error) { return "", errors.New("not in this test") }
+				ta.opt.RemoteTailnet = func(context.Context, string) RemoteTailnet {
+					return RemoteTailnet{Name: "someones-macbook-pro.tail1234.ts.net", URL: "https://someones-macbook-pro.tail1234.ts.net/mcp",
+						Funnel: true, FunnelOff: "tailscale funnel --https=443 off"}
+				}
+				ta.settings.Update(func(s *Settings) { s.RemoteAgents = true })
+				ta.sync()
+				ta.openSettings(secAgents)
+				tt := newTester(t, ta.view, width, 4000)
+				inLanguage(t, lang, tt)
+				ta.waitFor(t, "Tailscale read", func() bool { tt.Frame(); return tt.HasText(locales.RemoteFunnelURL()) })
+				if shown {
+					press(t, tt, locales.RemoteShowToken())
+				}
+				settle(tt)
+				what := fmt.Sprintf("%s, %v wide, token shown %v", lang, width, shown)
 				title, ok := tt.Find(locales.RemoteToken())
 				// "URL" in every language: a title on one line. A line of
 				// Chinese or Japanese is taller than one of Latin letters
@@ -208,7 +198,7 @@ func TestRemoteAgentsRowsFit(t *testing.T) {
 				if title.H > line.H*1.5 {
 					t.Errorf("%s: the title %q wraps (%v high, one line is %v)", what, locales.RemoteToken(), title.H, line.H)
 				}
-				if b.X+b.W > float32(width) {
+				if b.X+b.W > width {
 					t.Errorf("%s: New token ends at %v, past the window", what, b.X+b.W)
 				}
 				public, ok := tt.Find(locales.RemoteFunnelURL())
@@ -219,7 +209,7 @@ func TestRemoteAgentsRowsFit(t *testing.T) {
 				if public.H > line.H*1.5 {
 					t.Errorf("%s: the title %q wraps (%v high, one line is %v)", what, locales.RemoteFunnelURL(), public.H, line.H)
 				}
-				if cp.X+cp.W > float32(width) {
+				if cp.X+cp.W > width {
 					t.Errorf("%s: Copy the public url ends at %v, past the window", what, cp.X+cp.W)
 				}
 			}

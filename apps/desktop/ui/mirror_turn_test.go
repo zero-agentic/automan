@@ -7,8 +7,6 @@ import (
 	"testing"
 	"time"
 
-	mg "github.com/egoist/mygo/ui"
-
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -72,7 +70,7 @@ func TestMirrorTurnsPicture(t *testing.T) {
 	ta.app.api = sa
 	ta.app.videoErr = nil
 	t.Cleanup(func() {
-		ta.closeMirrors()
+		closeAllMirrors(ta)
 		for _, s := range sa.open {
 			s.Close()
 		}
@@ -82,14 +80,18 @@ func TestMirrorTurnsPicture(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.waitFor(t, "the task to stop", func() bool { return !ta.anyRunning() })
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.frameUntil(t, tt, "the turned picture", func() bool {
-		m := ta.mirrors["pixel-9"]
-		return m != nil && m.state == "playing" && m.bitmap != nil && m.picW == 2400 && m.picH == 1080
+	tt := newTester(t, ta.view, 1280, 820)
+	waitMirror(t, ta, tt, "the turned picture", func() bool {
+		m := ta.phone.mirrors["pixel-9"]
+		if m == nil {
+			return false
+		}
+		sh := m.shape.Peek()
+		return m.state.Peek() == mirrorPlaying && m.bitmap != nil && sh.w == 2400 && sh.h == 1080
 	})
-	m := ta.mirrors["pixel-9"]
-	if m.turn != 1 {
-		t.Fatalf("turn %d", m.turn)
+	m := ta.phone.mirrors["pixel-9"]
+	if sh := m.shape.Peek(); sh.turn != 1 {
+		t.Fatalf("turn %d", sh.turn)
 	}
 	// The layout follows the picture's new shape on the next build.
 	ta.sync()
@@ -149,20 +151,26 @@ func TestRecordingTurnsPicture(t *testing.T) {
 	}
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.app.api = turnRecAPI{ta.api}
-	ta.page = pageActivity
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-	ta.act.sel = "h-lunch"
-	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return hasText(tt, "Watch recording") })
-	if err := tt.Click("Watch recording"); err != nil {
-		t.Fatal(err)
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+	press(t, tt, "Reorder last week's lunch")
+	ta.waitFor(t, "the recording", func() bool { tt.Frame(); return tt.HasText("Watch recording") })
+	press(t, tt, "Watch recording")
+	tt.Frame()
+	pl := ta.recPlaying
+	if pl == nil {
+		t.Fatal("no recording player")
 	}
-	pl := ta.rec.pl
-	t.Cleanup(ta.closeRecording)
+	t.Cleanup(func() {
+		pl.stop()
+		pl.closed = true
+	})
 	ta.waitFor(t, "the turned picture", func() bool {
 		tt.Frame()
 		return pl.bitmap != nil && pl.picW == 1200 && pl.picH == 540
 	})
+	ta.sync()
 	if pl.turn != 1 {
 		t.Fatalf("turn %d", pl.turn)
 	}

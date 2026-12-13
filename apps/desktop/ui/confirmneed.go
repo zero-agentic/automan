@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -24,66 +25,70 @@ const maxDiffLines = 400
 
 // diffView is a change as a unified diff: added lines green, removed ones
 // red, the hunks' heads dimmed, in a box that scrolls.
-func diffView(c *mg.Context, diff string) mg.Element {
-	p := pal(c)
+func diffView(diff string) mg.Element {
 	lines := strings.Split(strings.TrimRight(diff, "\n"), "\n")
 	if len(lines) > maxDiffLines {
 		lines = append(lines[:maxDiffLines], "…")
 	}
-	added, removed := p.green.Alpha(0.12), p.red.Alpha(0.10)
-	return mg.Scroll(c.Key("diff")).Margin(10, 0, 0, 0).Radius(rControl).Background(p.card).Border(1, p.line).Padding(6, 0).
-		Label(locales.NeedsChange()).Children(func() {
-		for i, l := range lines {
-			row := mg.Text(c.Key(i), l).Font("monospace").FontSize(fsCaption).LineHeight(1.45).Padding(0, sp2).TextColor(p.ink2).Selectable()
+	return mg.ScrollView().Style(confirmBox, s.Padding(6, 0)).Label(locales.NeedsChange()).Children(func() {
+		for _, l := range lines {
+			row := mg.Text(l).Style(diffLine).Selectable()
 			switch {
 			case strings.HasPrefix(l, "+++"), strings.HasPrefix(l, "---"), strings.HasPrefix(l, "@@"):
-				row.TextColor(p.ink3)
+				row.Style(s.TextColor(pal.ink3))
 			case strings.HasPrefix(l, "+"):
-				row.Background(added).TextColor(p.ink)
+				row.Style(s.Background(pal.green.Alpha(0.12)), s.TextColor(pal.ink))
 			case strings.HasPrefix(l, "-"):
-				row.Background(removed).TextColor(p.ink)
+				row.Style(s.Background(pal.red.Alpha(0.10)), s.TextColor(pal.ink))
 			}
 		}
 	})
 }
 
+var (
+	confirmBox = s.Of(s.MarginTop(10), s.Radius(rControl), s.Background(pal.card), s.BorderWidth(1), s.BorderColor(pal.line))
+	diffLine   = s.Of(s.Font("monospace"), s.FontSize(fsCaption), s.LineHeight(1.45), s.Padding(0, sp2), s.TextColor(pal.ink2))
+)
+
 // tasksView is the tasks a question would start: each phone and its task,
 // in a box that scrolls.
-func tasksView(c *mg.Context, tasks []approval.PhoneTask) mg.Element {
-	p := pal(c)
-	return mg.Scroll(c.Key("tasks")).Margin(10, 0, 0, 0).Radius(rControl).Background(p.card).Border(1, p.line).Padding(sp2, sp3).Gap(sp2).
-		Label(locales.NeedsTasks()).Children(func() {
-		for i, t := range tasks {
-			mg.Column(c.Key(i)).Gap(1).Children(func() {
-				mg.Text(c, t.Phone).FontSize(fsSmall).FontWeight(fwSemibold).TextColor(p.ink).SingleLine()
-				mg.Text(c, t.Task).FontSize(fsCaption).LineHeight(1.45).TextColor(p.ink2).Selectable()
+func tasksView(tasks []approval.PhoneTask) mg.Element {
+	return mg.ScrollView().Style(confirmBox, s.Padding(sp2, sp3), s.Gap(sp2)).Label(locales.NeedsTasks()).Children(func() {
+		for _, t := range tasks {
+			mg.Column().Style(s.Gap(1)).Children(func() {
+				mg.Text(t.Phone).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink), s.SingleLine(true))
+				mg.Text(t.Task).Style(caption, s.LineHeight(1.45)).Selectable()
 			})
 		}
 	})
 }
 
-// confirmControls are a confirm question's change or tasks, and its Deny and
-// Allow.
-func (a *app) confirmControls(c *mg.Context, n gateway.NeedView, diffH float32) {
-	size := func(d mg.Element) {
+// confirmControls are a confirm question's change or tasks, and its Deny
+// and Allow. diffH is the most the change is tall; 0 lets it take the
+// room left.
+func (a *app) confirmControls(n gateway.NeedView, diffH float32) {
+	size := func(box mg.Element) {
 		if diffH > 0 {
-			d.MaxHeight(diffH)
+			box.Style(s.MaxHeight(diffH))
 		} else {
-			d.Grow(1).MinHeight(60)
+			box.Style(s.Grow(1), s.MinHeight(60))
 		}
 	}
 	switch {
 	case len(n.Tasks) > 0:
-		size(tasksView(c, n.Tasks))
+		size(tasksView(n.Tasks))
 	case n.Diff != "":
-		size(diffView(c, n.Diff))
+		size(diffView(n.Diff))
 	}
-	mg.Grid(c).Columns(2).Gap(8).Margin(12, 0, 0, 0).Children(func() {
-		if button(c, locales.NeedsDeny(), btnOpt{}).Clicked() {
-			a.decide(n, gateway.Deny, "")
-		}
-		if button(c, locales.NeedsAllow(), btnOpt{kind: btnPrimary}).Clicked() {
-			a.decide(n, gateway.AllowOnce, "")
-		}
+	answerRow(func() {
+		button(locales.NeedsDeny(), btnOpt{}).OnClick(func() { a.decide(n, gateway.Deny, "") })
+		button(locales.NeedsAllow(), btnOpt{kind: btnPrimary}).OnClick(func() { a.decide(n, gateway.AllowOnce, "") })
 	})
 }
+
+// answerRow is a card's two answers, side by side, as wide as each other.
+func answerRow(fn func()) {
+	mg.Box().Style(answerGrid).Children(fn)
+}
+
+var answerGrid = s.Of(s.Columns(s.Repeat(2, s.Fr(1))), s.Gap(8), s.MarginTop(12))

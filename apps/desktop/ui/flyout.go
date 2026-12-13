@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -42,6 +43,7 @@ func (a *app) newTray() {
 		})
 	}
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) { t.Destroy() })
+	a.updateTray()
 }
 
 // trayMenu is the tray icon's menu, made anew each time it shows so its
@@ -53,9 +55,15 @@ func (a *app) trayMenu() *mygo.Menu {
 		mygo.Separator(),
 		{Label: locales.FlyoutMenuStopAll(), Click: func(*mygo.MenuItem, *mygo.Window) { a.stopAll() }},
 		mygo.Separator(),
-		{Label: locales.TelSendFeedbackMenu(), Hidden: a.tel() == nil, Click: func(*mygo.MenuItem, *mygo.Window) { a.openFeedback() }},
+		{Label: locales.TelSendFeedbackMenu(), Hidden: a.opt.Telemetry == nil, Click: func(*mygo.MenuItem, *mygo.Window) { a.openFeedback() }},
 		{Role: mygo.RoleQuit},
 	})
+}
+
+// followTray keeps the count of what waits for the person beside the tray
+// icon while the component making it shows: the main window's view.
+func (a *app) followTray() {
+	mg.Watch(func() int { return len(a.needs.Get()) }, func(int, int) { a.updateTray() })
 }
 
 // updateTray shows how many things wait for the person next to the icon.
@@ -63,12 +71,10 @@ func (a *app) updateTray() {
 	if a.tray == nil {
 		return
 	}
-	n := len(a.needs)
-	tip := "Automan"
-	title := ""
+	n := len(a.needs.Peek())
+	tip, title := "Automan", ""
 	if n > 0 {
-		tip = locales.FlyoutTrayTooltip(n)
-		title = fmt.Sprint(n)
+		tip, title = locales.FlyoutTrayTooltip(n), fmt.Sprint(n)
 	}
 	a.tray.SetToolTip(tip)
 	if runtime.GOOS == "darwin" {
@@ -76,20 +82,8 @@ func (a *app) updateTray() {
 	}
 }
 
-// flyoutHeight sizes the flyout to its rows, as the prototype's 320 × 304
-// fits one need and three phones.
-func (a *app) flyoutHeight() int {
-	h := 6 + 8 // padding
-	if n := min(len(a.needs), 4); n > 0 {
-		h += 26 + 36*n + flyNeedGap*(n-1)
-	}
-	h += 26 + 4 + 36*max(1, len(a.devices))
-	h += 13 + 36 // Open Automan
-	if len(a.devices) > 0 {
-		h += 36 // Stop all
-	}
-	return h
-}
+// flyoutW is the flyout's width; its height is its content's.
+const flyoutW = 320
 
 func (a *app) toggleFlyout() {
 	if a.flyout != nil {
@@ -98,7 +92,8 @@ func (a *app) toggleFlyout() {
 	}
 	opt := mygo.FlyoutOptions{
 		Tray: a.tray, Placement: mygo.PlacementBottom, Gap: 4,
-		Width: 320, Height: a.flyoutHeight(), Focusable: true, Shadow: true,
+		Width: flyoutW, Height: 300, FitContent: true, MinWidth: flyoutW, MaxWidth: flyoutW,
+		Focusable: true, Shadow: true,
 		Content: mg.View(a.flyoutView),
 	}
 	// On macOS it looks like the popovers of other menu bar apps: rounded,
@@ -113,120 +108,93 @@ func (a *app) toggleFlyout() {
 	a.flyout.OnClosed(func() { a.flyout = nil })
 }
 
-// flyoutView is the menu bar flyout: what needs the person, the phones,
-// Open Automan and Stop all.
-func (a *app) flyoutView(c *mg.Context) {
-	p := applyTheme(c)
+// closeFlyout closes the flyout, after a click in it.
+func (a *app) closeFlyout() {
 	if a.flyout != nil {
-		if w, h := a.flyout.Size(); w > 0 && h != a.flyoutHeight() {
-			a.flyout.SetSize(320, a.flyoutHeight())
-		}
-	}
-	if c.Shortcut(0, mg.KeyEscape) && a.flyout != nil {
 		a.flyout.Close()
 	}
-	sec := func(text string) {
-		mg.Text(c, text).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink3).Padding(6, 10, 4, 10)
-	}
+}
+
+// flyoutNeeds is how many of what waits the flyout lists.
+const flyoutNeeds = 4
+
+// flyoutView is the menu bar flyout: what needs the person, the phones,
+// Open Automan and Stop all.
+func (a *app) flyoutView() {
+	useTheme()
+	c := mg.Current()
+	vibrant := c.Vibrancy()
 	// Over the material the flyout draws no background of its own, and
 	// its tints are translucent so the material shows through them.
-	root := mg.Column(c).Fill().Padding(6, 8, 8, 8)
-	needTint, rule := p.amberTint, p.line
-	if c.Vibrancy() {
-		c.Root().Background(mg.Transparent)
-		needTint, rule = flyTint(p, p.amberDot, 0.14, 0.18), flyTint(p, p.ink, 0.1, 0.12)
-	} else {
-		root.Background(p.panel)
+	c.Root().Style(s.When(vibrant.Get, s.Background(s.Transparent)))
+	section := func(text string) {
+		mg.Text(text).Style(eyebrow, s.Padding(6, 10, 4, 10))
 	}
-	root.Children(func() {
-		if len(a.needs) > 0 {
-			sec(locales.NeedsSection())
-			for i, n := range a.needs {
-				if i == 4 {
-					break
-				}
-				n := n
-				if i > 0 {
-					mg.Box(c).Height(flyNeedGap).Shrink(0)
-				}
-				row := flyRow(c.Key("n-" + n.ID))
-				// The tint, darker under the pointer, as other rows'
-				// fills are.
-				switch {
-				case row.Pressed():
-					row.Background(needTint.Mix(p.amberDot, 0.22))
-				case row.Hovered():
-					row.Background(needTint.Mix(p.amberDot, 0.12))
-				default:
-					row.Background(needTint)
-				}
-				if row.Clicked() {
-					if a.flyout != nil {
-						a.flyout.Close()
-					}
-					if inPanel(n) {
-						a.showPanel(true)
-					} else {
-						a.openNeed(n.ID)
-					}
-				}
-				row.Label(locales.FlyoutNeedLabel(n.DeviceName, needTitle(n))).Children(func() {
-					dot(c, p.amberDot, false)
-					mg.RichText(c,
-						mg.Span{Text: n.DeviceName, Weight: 600},
-						mg.Span{Text: " · " + needShort(n)},
-					).Grow(1).MinWidth(0).SingleLine()
+	shown := func() []gateway.NeedView {
+		n := a.needs.Get()
+		return n[:min(len(n), flyoutNeeds)]
+	}
+	mg.Column().Style(s.Width(s.Fill), s.Padding(6, 8, 8, 8), s.When(func() bool { return !vibrant.Get() }, s.Background(pal.panel))).Children(func() {
+		mg.Show(func() bool { return len(a.needs.Get()) > 0 }, func() {
+			section(locales.NeedsSection())
+			mg.Column().Style(s.Gap(flyNeedGap)).Children(func() {
+				mg.For(shown, needKey, func(n gateway.NeedView) {
 					label := locales.FlyoutReview()
 					if n.Kind == gateway.NeedUnlock {
 						label = locales.FlyoutUnlock()
 					}
-					mg.Text(c, label).FontWeight(fwMedium).TextColor(p.accentInk)
+					flyRow(vibrant.Get).Label(locales.FlyoutNeedLabel(n.DeviceName, needTitle(n))).
+						Style(flyNeed, s.When(vibrant.Get, flyNeedVibrant)).OnClick(func() {
+						a.closeFlyout()
+						if inPanel(n) {
+							a.showPanel(true)
+						} else {
+							a.openNeed(n.ID)
+						}
+					}).Children(func() {
+						dot(pal.amberDot, still)
+						mg.RichText(func() {
+							mg.Text(n.DeviceName).Style(s.FontWeight(fwSemibold))
+							mg.Text(" · " + needShort(n))
+						}).Style(s.Grow(1), s.MinWidth(0), s.SingleLine(true))
+						mg.Text(label).Style(s.FontWeight(fwMedium), s.TextColor(pal.accentInk))
+					})
 				})
-			}
-		}
-		sec(locales.FlyoutPhones())
-		if len(a.devices) == 0 {
-			mg.Text(c, locales.FlyoutNoPhones()).FontSize(fsSmall).TextColor(p.ink2).Padding(8, 10)
-		}
-		for _, d := range a.devices {
-			d := d
-			row := flyRow(c.Key("d-" + d.Info.ID))
-			if d.Status != gateway.DeviceOffline && row.Clicked() {
-				if a.flyout != nil {
-					a.flyout.Close()
-				}
-				a.selectPhone(d.Info.ID)
-				a.showMain()
-			}
-			row.Label(locales.FlyoutPhoneLabel(d.Info.Name, statusLine(d))).Children(func() {
-				statusDot(c, d)
-				name := mg.Text(c, d.Info.Name).FontWeight(fwSemibold).Shrink(0)
-				if d.Status == gateway.DeviceOffline {
-					name.TextColor(p.ink2)
-				}
-				mg.Text(c, statusLine(d)).FontSize(fsSmall).TextColor(p.ink2).Grow(1).MinWidth(0).SingleLine()
 			})
-		}
-		mg.Spacer(c)
-		mg.Box(c).Height(1).Background(rule).Margin(6, 6)
-		open := flyRow(c).Label(locales.FlyoutOpenAutoman())
-		if open.Clicked() {
-			if a.flyout != nil {
-				a.flyout.Close()
-			}
+		})
+		section(locales.FlyoutPhones())
+		mg.Show(func() bool { return len(a.devices.Get()) == 0 }, func() {
+			mg.Text(locales.FlyoutNoPhones()).Style(secondary, s.Padding(8, 10))
+		})
+		mg.ForStore(a.devices, deviceKey, func(d *mg.Store[gateway.DeviceView]) {
+			id := d.Peek().Info.ID
+			name := d.Select(func(v *gateway.DeviceView) string { return v.Info.Name })
+			line := d.Select(func(v *gateway.DeviceView) string { return statusLine(*v) })
+			offline := d.Select(func(v *gateway.DeviceView) bool { return v.Status == gateway.DeviceOffline })
+			flyRow(vibrant.Get).Label(func() string { return locales.FlyoutPhoneLabel(name.Get(), line.Get()) }).OnClick(func() {
+				if offline.Peek() {
+					return
+				}
+				a.closeFlyout()
+				a.selectPhone(id)
+				a.showMain()
+			}).Children(func() {
+				statusDot(d)
+				mg.Text(name).Style(s.FontWeight(fwSemibold), s.NoShrink(true), s.When(offline, s.TextColor(pal.ink2)))
+				mg.Text(line).Style(secondary, s.Grow(1), s.MinWidth(0), s.SingleLine(true))
+			})
+		})
+		mg.Box().Style(s.Height(1), s.Margin(6, 6), s.Background(pal.line), s.When(vibrant.Get, s.Background(flyRule)))
+		flyRow(vibrant.Get).Label(locales.FlyoutOpenAutoman()).OnClick(func() {
+			a.closeFlyout()
 			a.showMain()
-		}
-		open.Children(func() { mg.Text(c, locales.FlyoutOpenAutoman()) })
-		if len(a.devices) == 0 {
-			return // nothing to stop yet, as in the sidebar
-		}
-		stop := flyRow(c).Label(locales.FlyoutStopAll())
-		if stop.Clicked() {
-			a.stopAll()
-		}
-		stop.Children(func() {
-			mg.Text(c, locales.FlyoutStopAll()).TextColor(p.red).Grow(1)
-			mg.Text(c, a.shortcutLabel()).FontSize(fsSmall).TextColor(p.ink3)
+		}).Children(func() { mg.Text(locales.FlyoutOpenAutoman()) })
+		// Nothing to stop yet without phones, as in the sidebar.
+		mg.Show(func() bool { return len(a.devices.Get()) > 0 }, func() {
+			flyRow(vibrant.Get).Label(locales.FlyoutStopAll()).OnClick(a.stopAll).Children(func() {
+				mg.Text(locales.FlyoutStopAll()).Style(s.TextColor(pal.red), s.Grow(1))
+				mg.Text(a.shortcutLabel).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+			})
 		})
 	})
 }
@@ -235,46 +203,41 @@ func (a *app) flyoutView(c *mg.Context) {
 // read as one block.
 const flyNeedGap = 2
 
-func flyRow(c *mg.Context) mg.Element {
-	p := pal(c)
-	row := mg.ButtonBase(c).MinHeight(36).Padding(6, 10).Radius(rControl).Gap(10).AlignItems(mg.Center).Justify(mg.Start).FillWidth()
-	pressed := row.Pressed()
-	if row.Hovered() || pressed {
-		switch {
-		case c.Vibrancy() && pressed:
-			row.Background(flyTint(p, p.ink, 0.11, 0.15))
-		case c.Vibrancy():
-			row.Background(flyTint(p, p.ink, 0.07, 0.1))
-		case pressed:
-			row.Background(p.sel)
-		default:
-			row.Background(p.bg3)
-		}
-	}
-	return fillFade(row)
+// flyRow is a row of the flyout, whose fill under the pointer is
+// translucent over the material (vibrant).
+func flyRow(vibrant func() bool) mg.Element {
+	return mg.ButtonBase().Style(flyRowStyle, s.When(vibrant, flyRowVibrant))
 }
 
 // flyoutRadius rounds the flyout's corners on macOS, as its menu bar
 // popovers are rounded.
 const flyoutRadius = 12
 
-// flyTint is col at the given opacity in light and in dark appearance, a
+// tintPair is col at the given opacity in light and in dark appearance, a
 // tint the flyout's material shows through.
-func flyTint(p *palette, col mg.Color, light, dark float32) mg.Color {
-	a := light
-	if p.dark {
-		a = dark
+func tintPair(col s.Color, light, dark float32) s.Color {
+	l, d, ok := col.Pair()
+	if !ok {
+		l, d = col, col
 	}
-	return col.Alpha(a)
+	return s.LightDark(l.Alpha(light), d.Alpha(dark))
 }
+
+var (
+	flyRowStyle = s.Of(s.Width(s.Fill), s.MinHeight(36), s.Padding(6, 10), s.Radius(rControl), s.Gap(10), s.Align(s.Center),
+		s.Justify(s.Start), s.FontSize(fsBody), fade,
+		s.Hover(s.Background(pal.bg3)), s.Pressed(s.Background(pal.sel)))
+	flyRowVibrant = s.Of(s.Hover(s.Background(tintPair(pal.ink, 0.07, 0.1))), s.Pressed(s.Background(tintPair(pal.ink, 0.11, 0.15))))
+	flyNeed       = s.Of(s.Background(pal.amberTint), s.Hover(s.Background(pal.amberTint.Mix(pal.amberDot, 0.12))),
+		s.Pressed(s.Background(pal.amberTint.Mix(pal.amberDot, 0.22))))
+	flyNeedTint    = tintPair(pal.amberDot, 0.14, 0.18)
+	flyNeedVibrant = s.Of(s.Background(flyNeedTint), s.Hover(s.Background(flyNeedTint.Mix(pal.amberDot, 0.12))),
+		s.Pressed(s.Background(flyNeedTint.Mix(pal.amberDot, 0.22))))
+	flyRule = tintPair(pal.ink, 0.1, 0.12)
+)
 
 // needShort is a need in a few words: "Pay $12.80".
 func needShort(n gateway.NeedView) string {
-	t := needTitle(n)
-	if len(t) > 0 && t[len(t)-1] == '?' {
-		t = t[:len(t)-1]
-	}
-	t = strings.TrimSuffix(t, "\uff1f") // a translated title's full-width question mark
 	switch n.Kind {
 	case gateway.NeedUnlock:
 		return locales.FlyoutLocked()
@@ -284,5 +247,6 @@ func needShort(n gateway.NeedView) string {
 		}
 		return locales.FlyoutPasscode()
 	}
-	return t
+	t := strings.TrimSuffix(needTitle(n), "?")
+	return strings.TrimSuffix(t, "？") // a translated title's full-width question mark
 }

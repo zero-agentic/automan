@@ -3,13 +3,13 @@ package ui
 import (
 	"cmp"
 	"errors"
-	"fmt"
+	"reflect"
 	"slices"
 	"strconv"
 	"strings"
-	"time"
 	"unicode/utf8"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -21,25 +21,29 @@ import (
 // The results of a task that ended: its totals, its failures by reason, and
 // what can be done with it next.
 
-// jobTotals are the numbers of a job that is not at work: what came of its
+// totals are the numbers of a job that is not at work: what came of its
 // rows, how long it took and what it cost.
-func (a *app) jobTotals(c *mg.Context, j operator.Job, counts map[rowKind]int, now time.Time) {
-	p := pal(c)
-	failed := counts[rowFailed] + counts[rowStopped] + counts[rowSkipped] + counts[rowInterrupted]
-	tile := func(label, value string, ink mg.Color) {
-		card(c, mg.Column(c.Key("total-"+label)).Grow(1).Basis(0).MinWidth(0).Padding(sp3, sp4).Gap(sp1)).Children(func() {
-			mg.Text(c, label).FontSize(fsCaption).TextColor(p.ink3).SingleLine()
-			mg.Text(c, value).FontSize(fsTitle2).FontWeight(fwSemibold).FontFeatures("tnum").TextColor(ink).SingleLine()
+func (v *jobView) totals() {
+	counts := mg.NewMemoFunc(func() map[rowKind]int { return kindCounts(v.rows.Get()) }, func(x, y map[rowKind]int) bool { return reflect.DeepEqual(x, y) })
+	tile := func(label string, value func() string, ink func() s.Color) {
+		mg.Column().Style(card, s.Grow(1), s.Basis(0), s.MinWidth(0), s.Padding(sp3, sp4), s.Gap(sp1)).Children(func() {
+			mg.Text(label).Style(caption, s.TextColor(pal.ink3), s.SingleLine(true))
+			mg.Text(value).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold), s.FontFeatures("tnum"), s.SingleLine(true), s.Dynamic(func() s.Attr { return s.TextColor(ink()) }))
 		})
 	}
-	mg.Row(c).Gap(sp3).Shrink(0).Children(func() {
-		tile(locales.ActivityOutcomeDone(), strconv.Itoa(counts[rowDone]+counts[rowReview]), p.green)
-		tile(locales.ActivityOutcomeFailed(), strconv.Itoa(failed), pickInk(failed > 0, p.red, p.ink))
-		if n := counts[rowUnattended]; n > 0 {
-			tile(locales.JobsStateUnattended(), strconv.Itoa(n), p.amber)
-		}
-		tile(locales.JobsColTime(), clock(jobElapsed(j, now)), p.ink)
-		tile(locales.JobsColCost(), jobCost(j), p.ink)
+	failed := func() int {
+		c := counts.Get()
+		return c[rowFailed] + c[rowStopped] + c[rowSkipped] + c[rowInterrupted]
+	}
+	ink := func(c s.Color) func() s.Color { return func() s.Color { return c } }
+	mg.Row().Style(s.Gap(sp3), s.NoShrink(true)).Children(func() {
+		tile(locales.ActivityOutcomeDone(), func() string { c := counts.Get(); return strconv.Itoa(c[rowDone] + c[rowReview]) }, ink(pal.green))
+		tile(locales.ActivityOutcomeFailed(), func() string { return strconv.Itoa(failed()) }, func() s.Color { return pickInk(failed() > 0, pal.red, pal.ink) })
+		mg.Show(func() bool { return counts.Get()[rowUnattended] > 0 }, func() {
+			tile(locales.JobsStateUnattended(), func() string { return strconv.Itoa(counts.Get()[rowUnattended]) }, ink(pal.amber))
+		})
+		tile(locales.JobsColTime(), func() string { return clock(jobElapsed(v.job.Get(), v.now.Get())) }, ink(pal.ink))
+		tile(locales.JobsColCost(), func() string { return jobCost(v.job.Get()) }, ink(pal.ink))
 	})
 }
 
@@ -86,51 +90,50 @@ func failReasons(j operator.Job, rows []jobRow) []reasonCount {
 	return out
 }
 
-// failureReasons are the chips of the reasons rows failed for, under the
-// filters while Failed is chosen; one chosen shows only its rows.
-func (a *app) failureReasons(c *mg.Context, j operator.Job, rows []jobRow) {
-	st := &a.jobs
-	if st.filter != showFailed {
-		st.reason = ""
-		return
-	}
-	reasons := failReasons(j, rows)
-	if len(reasons) < 2 {
-		st.reason = ""
-		return
-	}
-	p := pal(c)
-	mg.Row(c.Key("reasons")).Gap(6).Wrap().Shrink(0).Role(mg.RoleTabList).Label(locales.ActivityOutcomeFailed()).Children(func() {
-		for i, x := range reasons {
-			on := st.reason == x.reason
-			b := mg.ButtonBase(c.Key(fmt.Sprintf("reason-%d", i))).Padding(4, 10).Radius(rSmall).Gap(6).AlignItems(mg.Center).MaxWidth(320).
-				Role(mg.RoleTab).AccessSelected(on).Label(x.reason).Border(1, pickInk(on, p.redLine, p.line))
-			switch {
-			case on:
-				b.Background(p.redTint)
-			case b.Hovered():
-				b.Background(p.bg3)
-			}
-			if b.Clicked() {
-				if on {
-					st.reason = ""
-				} else {
-					st.reason = x.reason
-				}
-				st.grid, st.pick = mg.ListState{}, -1
-			}
-			b.Children(func() {
-				mg.Text(c, x.reason).FontSize(fsCaption).TextColor(pickInk(on, p.red, p.ink2)).SingleLine().Shrink(1).MinWidth(0)
-				mg.Text(c, strconv.Itoa(x.n)).FontSize(fsCaption).FontFeatures("tnum").TextColor(p.ink3).Shrink(0)
-			})
+// reasons are the chips of the reasons rows failed for, under the filters
+// while Failed is chosen; one chosen shows only its rows.
+func (v *jobView) reasons() {
+	list := mg.NewMemoFunc(func() []reasonCount {
+		if v.filter.Get() != showFailed {
+			return nil
 		}
+		if r := failReasons(v.job.Get(), v.rows.Get()); len(r) >= 2 {
+			return r
+		}
+		return nil
+	}, slices.Equal)
+	// A reason no chip offers shows no row.
+	mg.Watch(func() bool {
+		why := v.reason.Get()
+		return why == "" || slices.ContainsFunc(list.Get(), func(x reasonCount) bool { return x.reason == why })
+	}, func(ok, _ bool) {
+		if !ok {
+			v.reason.Set("")
+		}
+	})
+	mg.Show(func() bool { return len(list.Get()) > 0 }, func() {
+		mg.Row().Style(s.Gap(6), s.Wrap(true), s.NoShrink(true)).Role(mg.RoleTabList).Label(locales.ActivityOutcomeFailed()).Children(func() {
+			mg.For(list, func(x reasonCount) reasonCount { return x }, func(x reasonCount) {
+				on := func() bool { return v.reason.Get() == x.reason }
+				mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(x.reason).
+					Style(reasonChip, s.When(on, s.Background(pal.redTint), s.BorderColor(pal.redLine), s.Hover(s.Background(pal.redTint)))).
+					OnClick(func() {
+						if on() {
+							v.reason.Set("")
+						} else {
+							v.reason.Set(x.reason)
+						}
+					}).Children(func() {
+					mg.Text(x.reason).Style(caption, s.SingleLine(true), s.Shrink(1), s.MinWidth(0), s.When(on, s.TextColor(pal.red)))
+					mg.Text(strconv.Itoa(x.n)).Style(caption, s.FontFeatures("tnum"), s.TextColor(pal.ink3), s.NoShrink(true))
+				})
+			})
+		})
 	})
 }
 
-// reasonShows reports whether the reason chosen lets the row show.
-func (a *app) reasonShows(j operator.Job, r jobRow) bool {
-	return a.jobs.reason == "" || failReason(j, r) == a.jobs.reason
-}
+var reasonChip = s.Of(s.Padding(4, 10), s.Radius(rSmall), s.Gap(6), s.Align(s.Center), s.MaxWidth(320), s.BorderWidth(1),
+	s.BorderColor(pal.line), fade, s.Hover(s.Background(pal.bg3)))
 
 // retryable are the rows Retry failed runs again.
 func retryable(rows []jobRow) []int {
@@ -145,179 +148,164 @@ func retryable(rows []jobRow) []int {
 
 // resultButtons are the header's buttons of a task that ended: Retry
 // failed, Run again, Save as template, Schedule, Export and Delete.
-func (a *app) resultButtons(c *mg.Context, j operator.Job, rows []jobRow) {
-	st := &a.jobs
-	if again := retryable(rows); len(again) > 0 && j.State != operator.JobInterrupted {
-		if button(c, locales.JobsRetryFailed(len(again)), btnOpt{small: true, kind: btnPrimary, icon: icRetry}).Disabled(st.busy).Clicked() {
-			a.retryRows(j.ID, again)
-		}
-	}
-	if j.State != operator.JobInterrupted {
-		if button(c, locales.JobsRunAgain(), btnOpt{small: true, icon: icPlay}).Disabled(st.busy).Clicked() {
-			a.runAgain(j)
-		}
-		if button(c, locales.JobsSaveTemplate(), btnOpt{small: true}).Clicked() {
-			a.saveAsTemplate(j, nil)
-		}
-		if a.schedOn() && button(c, locales.JobsSchedule(), btnOpt{small: true, icon: icCalendar}).Clicked() {
-			a.saveAsTemplate(j, a.newTemplateSchedule)
-		}
-	}
-	if len(j.Rows) > 0 || len(j.Subs) > 0 {
-		export := button(c, locales.JobsExport(), btnOpt{small: true, icon: icExport})
-		export.PopoverMenuButton(func(m *mg.Menu) {
-			if m.Item(locales.DatasetsExport()).Chosen() {
-				a.exportJob(j, "csv")
-			}
-			if m.Item(locales.JobsExportJSON()).Chosen() {
-				a.exportJob(j, "json")
-			}
+func (v *jobView) resultButtons(state operator.JobState) {
+	a := v.a
+	again := mg.NewMemoFunc(func() []int { return retryable(v.rows.Get()) }, slices.Equal)
+	if state != operator.JobInterrupted {
+		mg.Show(func() bool { return len(again.Get()) > 0 }, func() {
+			label := mg.NewMemo(func() string { return locales.JobsRetryFailed(len(again.Get())) })
+			mg.ButtonBase().Style(buttonStyles[btnPrimary][1][0]).Label(label).Disabled(a.jobs.busy).
+				OnClick(func() { a.retryRows(v.id, again.Peek()) }).Children(func() {
+				mg.Icon(icRetry).Style(s.FontSize(iconBody))
+				mg.Text(label).Style(s.NoWrap(true))
+			})
+		})
+		button(locales.JobsRunAgain(), btnOpt{small: true, icon: icPlay}).Disabled(a.jobs.busy).OnClick(func() { a.runAgain(v.job.Peek()) })
+		button(locales.JobsSaveTemplate(), btnOpt{small: true}).OnClick(func() { a.saveAsTemplate(v.tplName, v.job.Peek(), nil) })
+		mg.Show(a.schedOn, func() {
+			button(locales.JobsSchedule(), btnOpt{small: true, icon: icCalendar}).OnClick(func() {
+				a.saveAsTemplate(v.tplName, v.job.Peek(), a.newTemplateSchedule)
+			})
 		})
 	}
-	if iconButton(c, icDelete, locales.SettingsDelete(), locales.SettingsDelete(), false).Clicked() {
-		st.del.ask(j.Spec.Heading())
-	}
-}
-
-// writeBack is the write-back banner of a task over a dataset that ended:
-// the fields left out, the column the dataset has of its own that Replace
-// writes over, and what was written this session, by task.
-type writeBack struct {
-	job     string
-	off     map[string]bool
-	taken   []string
-	err     string
-	busy    bool
-	written map[string]dataset.Written
+	mg.Show(func() bool { j := v.job.Get(); return len(j.Rows) > 0 || len(j.Subs) > 0 }, func() {
+		button(locales.JobsExport(), btnOpt{small: true, icon: icExport}).PopoverMenuButton(func(m *mg.Menu) {
+			m.Item(locales.DatasetsExport()).OnClick(func() { a.exportJob(v.job.Peek(), "csv") })
+			m.Item(locales.JobsExportJSON()).OnClick(func() { a.exportJob(v.job.Peek(), "json") })
+		})
+	})
+	iconButton(icDelete, locales.SettingsDelete(), locales.SettingsDelete(), false).OnClick(func() { v.del.ask(v.job.Peek().Spec.Heading()) })
 }
 
 // writeBackBanner writes an ended task's fields into its dataset: the fields
 // to write, Write back, and Replace when the dataset has a column of a
 // field's name of its own. Once written it names the fields, with Open
 // dataset and, until the dataset changes, Undo.
-func (a *app) writeBackBanner(c *mg.Context, j operator.Job) {
-	if j.Spec.Source.Kind != operator.SourceDataset || len(j.Spec.Outputs) == 0 ||
-		j.State.Live() || j.State == operator.JobProposed || j.State == operator.JobInterrupted {
+func (v *jobView) writeBackBanner() {
+	a := v.a
+	j := v.job.Peek()
+	if j.Spec.Source.Kind != operator.SourceDataset || len(j.Spec.Outputs) == 0 {
 		return
 	}
-	a.readDatasets()
-	i := slices.IndexFunc(a.ds.list, func(d dataset.Info) bool { return d.ID == j.Spec.Source.Dataset })
-	if i < 0 {
-		return
-	}
-	info := a.ds.list[i]
-	wb := &a.jobs.wb
-	if wb.job != j.ID {
-		*wb = writeBack{job: j.ID, off: map[string]bool{}, written: wb.written}
-	}
-	var ours []string
-	for _, col := range info.Columns {
-		if col.Source != nil && col.Source.Job == j.ID {
-			ours = append(ours, col.Name)
-		}
-	}
-	p := pal(c)
-	box := mg.Column(c.Key("write-back")).Shrink(0).Padding(sp3, sp4).Gap(sp2).Radius(rCard).Background(p.accentTint).Border(1, p.line2)
-	box.Children(func() {
-		mg.Row(c).Gap(sp3).AlignItems(mg.Center).Wrap().Children(func() {
-			mg.Icon(c, icDatasets).FontSize(iconBody).TextColor(p.accentInk)
-			if len(ours) > 0 {
-				mg.Text(c, locales.JobsWrittenBack(info.Name, joinList(ours))).FontWeight(fwSemibold).Grow(1).MinWidth(0)
-				if button(c, locales.JobsOpenDataset(), btnOpt{small: true}).Clicked() {
-					a.page = pageDatasets
-					a.chooseDataset(info.ID)
-				}
-				w, ok := wb.written[j.ID]
-				if ok && info.Updated.Equal(w.Updated) && a.opt.Pilot.Datasets().CanUndo(info.ID) {
-					if button(c, locales.JobsUndo(), btnOpt{small: true}).Disabled(wb.busy).Clicked() {
-						a.undoWriteBack(j.ID, info.ID)
-					}
-				}
-				if button(c, locales.JobsWriteBack(), btnOpt{small: true, kind: btnQuiet, icon: icRetry}).Disabled(wb.busy).Clicked() {
-					a.writeBack(j.ID, ours, false)
-				}
-				return
+	readWhileShown(a.readDatasets)
+	info := mg.NewMemoFunc(func() *dataset.Info {
+		for _, d := range a.datasets.Get().List {
+			if d.ID == j.Spec.Source.Dataset {
+				return &d
 			}
-			mg.Text(c, locales.JobsWriteBackTo(info.Name)).FontWeight(fwSemibold).Shrink(0)
-			mg.Row(c).Gap(sp3).Wrap().Grow(1).MinWidth(0).Children(func() {
-				for _, out := range j.Spec.Outputs {
-					on := !wb.off[out.Name]
-					if mg.Checkbox(c.Key("wb-"+out.Name), &on, out.Name).Changed() {
-						wb.off[out.Name], wb.taken, wb.err = !on, nil, ""
-					}
+		}
+		return nil
+	}, func(x, y *dataset.Info) bool { return reflect.DeepEqual(x, y) })
+	ours := mg.NewMemoFunc(func() []string {
+		var out []string
+		if d := info.Get(); d != nil {
+			for _, col := range d.Columns {
+				if col.Source != nil && col.Source.Job == j.ID {
+					out = append(out, col.Name)
+				}
+			}
+		}
+		return out
+	}, slices.Equal)
+	off := mg.NewSet[string]()
+	taken := mg.NewSignalFunc([]string(nil), slices.Equal)
+	why := mg.NewSignal("")
+	busy := mg.NewSignal(false)
+	// written is what Write back wrote while the page showed, for Undo.
+	written := mg.NewSignalFunc[*dataset.Written](nil, nil)
+	fields := func() []string {
+		var out []string
+		for _, f := range j.Spec.Outputs {
+			if !off.Has(f.Name) {
+				out = append(out, f.Name)
+			}
+		}
+		return out
+	}
+	write := func(fields []string, replace bool) {
+		busy.Set(true)
+		why.Set("")
+		taken.Set(nil)
+		go func() {
+			w, err := a.opt.Pilot.WriteBack(j.ID, fields, replace)
+			a.post(func() {
+				busy.Set(false)
+				a.readDatasets()
+				var t *operator.ColumnTakenError
+				switch {
+				case errors.As(err, &t):
+					taken.Set(t.Columns)
+					why.Set(a.errorText(err))
+				case err != nil:
+					why.Set(a.errorText(err))
+				default:
+					written.Set(&w)
 				}
 			})
-			fields := wb.fields(j)
-			if len(wb.taken) > 0 && button(c, locales.JobsWriteReplace(), btnOpt{small: true, kind: btnRed}).Disabled(wb.busy).Clicked() {
-				a.writeBack(j.ID, fields, true)
-			}
-			if button(c, locales.JobsWriteBack(), btnOpt{small: true, kind: btnPrimary}).Disabled(wb.busy || len(fields) == 0).Clicked() {
-				a.writeBack(j.ID, fields, false)
-			}
+		}()
+	}
+	undo := func() {
+		busy.Set(true)
+		why.Set("")
+		ds := j.Spec.Source.Dataset
+		go func() {
+			err := a.opt.Pilot.UndoWriteBack(ds)
+			a.post(func() {
+				busy.Set(false)
+				a.readDatasets()
+				if err != nil {
+					why.Set(a.errorText(err))
+					return
+				}
+				written.Set(nil)
+			})
+		}()
+	}
+	mg.Show(func() bool { return info.Get() != nil }, func() {
+		name := func() string { return info.Get().Name }
+		mg.Column().Style(writeBackBox).Children(func() {
+			mg.Row().Style(s.Gap(sp3), s.Align(s.Center), s.Wrap(true)).Children(func() {
+				mg.Icon(icDatasets).Style(s.FontSize(iconBody), s.TextColor(pal.accentInk))
+				mg.Show(func() bool { return len(ours.Get()) > 0 }, func() {
+					mg.Text(func() string { return locales.JobsWrittenBack(name(), joinList(ours.Get())) }).Style(s.FontWeight(fwSemibold), s.Grow(1), s.MinWidth(0))
+					button(locales.JobsOpenDataset(), btnOpt{small: true}).OnClick(func() {
+						a.datasetShown.Set(j.Spec.Source.Dataset)
+						a.page.Set(pageDatasets)
+					})
+					mg.Show(func() bool {
+						w, d := written.Get(), info.Get()
+						return w != nil && d.Updated.Equal(w.Updated) && a.opt.Pilot.Datasets().CanUndo(d.ID)
+					}, func() {
+						button(locales.JobsUndo(), btnOpt{small: true}).Disabled(busy).OnClick(undo)
+					})
+					button(locales.JobsWriteBack(), btnOpt{small: true, kind: btnQuiet, icon: icRetry}).Disabled(busy).
+						OnClick(func() { write(ours.Peek(), false) })
+				}, func() {
+					mg.Text(func() string { return locales.JobsWriteBackTo(name()) }).Style(s.FontWeight(fwSemibold), s.NoShrink(true))
+					mg.Row().Style(s.Gap(sp3), s.Wrap(true), s.Grow(1), s.MinWidth(0)).Children(func() {
+						for _, out := range j.Spec.Outputs {
+							on := mg.NewSignal(true)
+							mg.Checkbox(on, out.Name).OnChange(func() {
+								off.Set(out.Name, !on.Peek())
+								taken.Set(nil)
+								why.Set("")
+							})
+						}
+					})
+					mg.Show(func() bool { return len(taken.Get()) > 0 }, func() {
+						button(locales.JobsWriteReplace(), btnOpt{small: true, kind: btnRed}).Disabled(busy).OnClick(func() { write(mg.Untrack(fields), true) })
+					})
+					button(locales.JobsWriteBack(), btnOpt{small: true, kind: btnPrimary}).
+						Disabled(func() bool { return busy.Get() || len(fields()) == 0 }).OnClick(func() { write(mg.Untrack(fields), false) })
+				})
+			})
+			redText(why)
 		})
-		redText(c, wb.err)
 	})
 }
 
-// fields are the task's fields the banner writes.
-func (wb *writeBack) fields(j operator.Job) []string {
-	var out []string
-	for _, f := range j.Spec.Outputs {
-		if !wb.off[f.Name] {
-			out = append(out, f.Name)
-		}
-	}
-	return out
-}
-
-// writeBack writes the task's fields into its dataset off the main thread;
-// a column the dataset has of its own waits for Replace.
-func (a *app) writeBack(id string, fields []string, replace bool) {
-	wb := &a.jobs.wb
-	f := a.opt.Pilot
-	wb.busy, wb.err, wb.taken = true, "", nil
-	go func() {
-		w, err := f.WriteBack(id, fields, replace)
-		a.post(func() {
-			a.ds.read = time.Time{}
-			if wb.job != id {
-				return
-			}
-			wb.busy = false
-			var taken *operator.ColumnTakenError
-			switch {
-			case errors.As(err, &taken):
-				wb.taken, wb.err = taken.Columns, a.errorText(err)
-			case err != nil:
-				wb.err = a.errorText(err)
-			default:
-				if wb.written == nil {
-					wb.written = map[string]dataset.Written{}
-				}
-				wb.written[id] = w
-			}
-		})
-	}()
-}
-
-// undoWriteBack puts back what the task's write-back replaced.
-func (a *app) undoWriteBack(job, ds string) {
-	wb := &a.jobs.wb
-	f := a.opt.Pilot
-	wb.busy, wb.err = true, ""
-	go func() {
-		err := f.UndoWriteBack(ds)
-		a.post(func() {
-			wb.busy = false
-			a.ds.read = time.Time{}
-			if err != nil {
-				wb.err = a.errorText(err)
-				return
-			}
-			delete(wb.written, job)
-		})
-	}()
-}
+var writeBackBox = s.Of(s.NoShrink(true), s.Padding(sp3, sp4), s.Gap(sp2), s.Radius(rCard), s.Background(pal.accentTint),
+	s.BorderWidth(1), s.BorderColor(pal.line2))
 
 // againSpec is what a task ran as, to start or keep again: its current
 // instruction as the first, and its rows when they were its own.
@@ -341,39 +329,41 @@ func againSpec(j operator.Job) operator.JobSpec {
 // runAgain starts the task again as it ran, which may ask the person to
 // authorize it, and opens the new one.
 func (a *app) runAgain(j operator.Job) {
-	st := &a.jobs
-	spec, cfg := againSpec(j), j.Config
-	st.busy = true
+	a.startJob(j.Config, againSpec(j))
+}
+
+// startJob starts a batch task off the main thread, as it may ask the
+// person to authorize it first, and opens its page.
+func (a *app) startJob(cfg operator.Config, spec operator.JobSpec) {
+	a.jobs.busy.Set(true)
 	go func() {
 		id, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.post(func() {
-			st.busy, st.read = false, time.Time{}
+			a.jobs.busy.Set(false)
 			if err != nil {
 				if text := a.errorText(err); text != "" {
-					a.toasts = append(a.toasts, locales.ToastCouldNot(locales.JobsCallRunAgain(), text))
+					a.toast(locales.ToastCouldNot(locales.JobsCallRunAgain(), text))
 				}
 				return
 			}
-			a.openJob(id)
+			a.showJob(id)
 		})
 	}()
 }
 
-// saveAsTemplate asks for a name for the task as it ran, which Save keeps
-// as a template; then, when set, goes on with it.
-func (a *app) saveAsTemplate(j operator.Job, then func(operator.Template)) {
+// saveAsTemplate asks in f for a name for the task as it ran, which Save
+// keeps as a template; then, when set, goes on with it.
+func (a *app) saveAsTemplate(f *nameForm, j operator.Job, then func(operator.Template)) {
 	spec := againSpec(j)
 	name := spec.Heading()
 	if utf8.RuneCountInString(name) > operator.MaxTemplateName {
 		name = string([]rune(name)[:operator.MaxTemplateName])
 	}
-	f := &a.jobs.tplName
-	*f = nameForm{open: true, title: locales.JobsSaveTemplateTitle(), label: locales.SettingsName(), value: name, gen: f.gen + 1,
-		apply: func(name string, done func(error)) {
-			tp, err := a.opt.Pilot.Templates().Save(operator.Template{Name: name, Spec: spec})
-			done(err)
-			if err == nil && then != nil {
-				then(tp)
-			}
-		}}
+	f.start(locales.JobsSaveTemplateTitle(), locales.SettingsName(), name, func(name string, done func(error)) {
+		tp, err := a.opt.Pilot.Templates().Save(operator.Template{Name: name, Spec: spec})
+		done(err)
+		if err == nil && then != nil {
+			then(tp)
+		}
+	})
 }

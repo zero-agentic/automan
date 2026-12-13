@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -32,7 +33,7 @@ func newWindowApp(t *testing.T) *testApp {
 	if err := ta.opt.PINs.Save(uwPhone, "0000"); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the saved PIN", func() bool { return ta.pin.saved[uwPhone] && ta.device(uwPhone) != nil })
+	ta.waitFor(t, "the saved PIN", func() bool { return ta.phone.pins.saved.Peek()[uwPhone] && ta.device(uwPhone) != nil })
 	return ta
 }
 
@@ -48,7 +49,7 @@ func uwSwitch(t *testing.T, tt *mg.Tester) mg.AccessInfo {
 }
 
 // clickMid clicks the middle of r.
-func clickMid(tt *mg.Tester, r mg.Rect) { tt.ClickAt(r.X+r.W/2, r.Y+r.H/2) }
+func clickMid(tt *mg.Tester, r mg.Rect) { tt.ClickAt(r.Center()) }
 
 // windowSettled waits until Pixel 9's window is open, or not, and the
 // client is done opening or ending it.
@@ -56,7 +57,8 @@ func (ta *testApp) windowSettled(t *testing.T, what string, open bool) {
 	t.Helper()
 	ta.waitFor(t, what, func() bool {
 		d := ta.device(uwPhone)
-		return d != nil && !ta.uw.busy[uwPhone] && windowOn(*d) == open
+		_, busy := ta.phone.uw.busy.Peek()[uwPhone]
+		return d != nil && !busy && windowOn(*d) == open
 	})
 }
 
@@ -76,13 +78,14 @@ func (ta *testApp) openWindowNow(t *testing.T, length time.Duration) {
 // mirror says it too, and its End ends the window.
 func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled {
 		t.Fatalf("the switch starts %+v, not off and enabled", sw)
 	}
-	if !hasText(tt, locales.UnlockWindowDesc()) {
+	if !tt.HasText(locales.UnlockWindowDesc()) {
 		t.Errorf("no word on what it does: %q", tt.Texts())
 	}
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
@@ -90,7 +93,7 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	}
 	tt.Frame()
 	for _, want := range []string{locales.UnlockWindowHowLong(), locales.UnlockWindowFor(1), locales.UnlockWindowFor(4), locales.UnlockWindowFor(8), locales.UnlockWindowFor(12), locales.UnlockWindowFor(24)} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q once it is turned on: %q", want, tt.Texts())
 		}
 	}
@@ -104,24 +107,24 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	if got := ta.api.UnlockWindowsOpened(); !slices.Equal(got, []time.Duration{4 * time.Hour}) {
 		t.Fatalf("opened %v, want 4h", got)
 	}
-	if want := locales.UnlockWindowOnToast("18:30", uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
-	}
 	tt.Frame()
-	if want := locales.UnlockWindowUntil("18:30", "4 h"); !hasText(tt, want) {
+	if want := locales.UnlockWindowOnToast("18:30", uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
+	}
+	if want := locales.UnlockWindowUntil("18:30", "4\u00a0h"); !tt.HasText(want) {
 		t.Errorf("Settings › Phones does not say %q: %q", want, tt.Texts())
 	}
 	if sw := uwSwitch(t, tt); !sw.Checked || sw.Disabled {
 		t.Errorf("the switch is %+v while the window is open", sw)
 	}
-	if hasText(tt, locales.UnlockWindowHowLong()) {
+	if tt.HasText(locales.UnlockWindowHowLong()) {
 		t.Errorf("the lengths stay once the window is open: %q", tt.Texts())
 	}
 
 	ta.selectPhone(uwPhone)
 	tt.Frame()
-	strip := locales.UnlockWindowBanner("4 h")
-	if !hasText(tt, strip) {
+	strip := locales.UnlockWindowBanner("4\u00a0h")
+	if !tt.HasText(strip) {
 		t.Fatalf("no %q under the mirror: %q", strip, tt.Texts())
 	}
 	tt.Advance(time.Minute) // the toast, at the bottom of the window, goes
@@ -129,11 +132,11 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.windowSettled(t, "the window to end", false)
-	if want := locales.UnlockWindowEndedToast(uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
-	}
 	tt.Frame()
-	if hasText(tt, strip) {
+	if want := locales.UnlockWindowEndedToast(uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
+	}
+	if tt.HasText(strip) {
 		t.Errorf("the strip stays after End: %q", tt.Texts())
 	}
 }
@@ -143,17 +146,18 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 // while the window is open ends the window.
 func TestUnlockWindowSwitchOff(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	clickMid(tt, uwSwitch(t, tt).Bounds)
 	tt.Frame()
-	if sw := uwSwitch(t, tt); !sw.Checked || !hasText(tt, locales.UnlockWindowHowLong()) {
+	if sw := uwSwitch(t, tt); !sw.Checked || !tt.HasText(locales.UnlockWindowHowLong()) {
 		t.Fatalf("the switch is %+v, with no lengths: %q", sw, tt.Texts())
 	}
 	clickMid(tt, uwSwitch(t, tt).Bounds)
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || hasText(tt, locales.UnlockWindowHowLong()) || ta.uw.choosing != "" {
+	if sw := uwSwitch(t, tt); sw.Checked || tt.HasText(locales.UnlockWindowHowLong()) || ta.phone.uw.choosing.Peek().id != "" {
 		t.Errorf("after the switch went off again it is %+v: %q", sw, tt.Texts())
 	}
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
@@ -164,7 +168,7 @@ func TestUnlockWindowSwitchOff(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || hasText(tt, locales.UnlockWindowHowLong()) {
+	if sw := uwSwitch(t, tt); sw.Checked || tt.HasText(locales.UnlockWindowHowLong()) {
 		t.Errorf("after Cancel the switch is %+v: %q", sw, tt.Texts())
 	}
 	if got := ta.api.UnlockWindowsOpened(); len(got) != 0 {
@@ -173,13 +177,14 @@ func TestUnlockWindowSwitchOff(t *testing.T) {
 
 	ta.openWindowNow(t, time.Hour)
 	tt.Frame()
-	if want := locales.UnlockWindowUntil("15:30", "1 h"); !hasText(tt, want) {
+	if want := locales.UnlockWindowUntil("15:30", "1\u00a0h"); !tt.HasText(want) {
 		t.Fatalf("no %q: %q", want, tt.Texts())
 	}
 	clickMid(tt, uwSwitch(t, tt).Bounds)
 	ta.windowSettled(t, "the window to end", false)
-	if want := locales.UnlockWindowEndedToast(uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
+	tt.Frame()
+	if want := locales.UnlockWindowEndedToast(uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
 	}
 }
 
@@ -189,24 +194,27 @@ func TestUnlockWindowExpires(t *testing.T) {
 	ta := newWindowApp(t)
 	ta.openWindowNow(t, time.Hour)
 	ta.selectPhone(uwPhone)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
-	if !hasText(tt, locales.UnlockWindowBanner("1 h")) {
+	if !tt.HasText(locales.UnlockWindowBanner("1\u00a0h")) {
 		t.Fatalf("no strip: %q", tt.Texts())
 	}
 	clockAt(t, wallTime(2026, 11, 26, 15, 29))
+	tt.Advance(59 * time.Minute)
 	tt.Frame()
-	if !hasText(tt, locales.UnlockWindowBanner("1 min")) {
+	if !tt.HasText(locales.UnlockWindowBanner("1\u00a0min")) {
 		t.Errorf("a minute before the end: %q", tt.Texts())
 	}
 	clockAt(t, wallTime(2026, 11, 26, 15, 30))
+	tt.Advance(2 * time.Minute)
 	tt.Frame()
-	if hasText(tt, locales.UnlockWindowTitle()) {
+	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("the strip stays once the time is up: %q", tt.Texts())
 	}
-	ta.page, ta.set.sec = pageSettings, secPhones
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled || !hasText(tt, locales.UnlockWindowDesc()) {
+	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled || !tt.HasText(locales.UnlockWindowDesc()) {
 		t.Errorf("once the time is up the switch is %+v: %q", sw, tt.Texts())
 	}
 }
@@ -216,8 +224,9 @@ func TestUnlockWindowExpires(t *testing.T) {
 // says only the time once that day has come.
 func TestUnlockWindowTomorrow(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
 		t.Fatal(err)
@@ -230,17 +239,18 @@ func TestUnlockWindowTomorrow(t *testing.T) {
 	if got := ta.api.UnlockWindowsOpened(); !slices.Equal(got, []time.Duration{24 * time.Hour}) {
 		t.Fatalf("opened %v, want 24h", got)
 	}
-	tomorrow := locales.UnlockWindowTomorrow("14:30")
-	if want := locales.UnlockWindowOnToast(tomorrow, uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
-	}
 	tt.Frame()
-	if want := locales.UnlockWindowUntil(tomorrow, leftWords(24*60)); !hasText(tt, want) {
+	tomorrow := locales.UnlockWindowTomorrow("14:30")
+	if want := locales.UnlockWindowOnToast(tomorrow, uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
+	}
+	if want := locales.UnlockWindowUntil(tomorrow, leftWords(24*60)); !tt.HasText(want) {
 		t.Errorf("Settings › Phones does not say %q: %q", want, tt.Texts())
 	}
 	clockAt(t, wallTime(2026, 11, 27, 9, 30))
+	tt.Advance(19 * time.Hour)
 	tt.Frame()
-	if want := locales.UnlockWindowUntil("14:30", leftWords(5*60)); !hasText(tt, want) {
+	if want := locales.UnlockWindowUntil("14:30", leftWords(5*60)); !tt.HasText(want) {
 		t.Errorf("the next morning, no %q: %q", want, tt.Texts())
 	}
 }
@@ -277,8 +287,9 @@ func TestUnlockWindowOpening(t *testing.T) {
 		asked <- fmt.Sprint(id, " ", length)
 		return <-answer
 	})
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
 		t.Fatal(err)
@@ -295,18 +306,18 @@ func TestUnlockWindowOpening(t *testing.T) {
 		t.Errorf("while it opens the switch is %+v, want on and disabled", sw)
 	}
 	_ = tt.Click(locales.UnlockWindowTitle()) // takes no flip meanwhile
-	if ta.uw.choosing != "" || !ta.uw.want[uwPhone] {
-		t.Errorf("a click while it opens: choosing %q, want %v", ta.uw.choosing, ta.uw.want[uwPhone])
+	if ta.phone.uw.choosing.Peek().id != "" || !ta.phone.uw.busy.Peek()[uwPhone] {
+		t.Errorf("a click while it opens: choosing %+v, busy %v", ta.phone.uw.choosing.Peek(), ta.phone.uw.busy.Peek()[uwPhone])
 	}
 	answer <- fmt.Errorf("pins.json: %w", secret.ErrNotFound)
 	ta.windowSettled(t, "the failure", false)
-	if want := locales.UnlockErrNoPIN(uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
+	tt.Frame()
+	if want := locales.UnlockErrNoPIN(uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
 	}
 	if got := ta.api.UnlockWindowsOpened(); len(got) != 0 {
 		t.Errorf("a failed window opened: %v", got)
 	}
-	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled {
 		t.Errorf("after a failure the switch is %+v", sw)
 	}
@@ -322,8 +333,9 @@ func TestUnlockWindowOpening(t *testing.T) {
 		t.Fatal(err)
 	}
 	ta.windowSettled(t, "the window that ended meanwhile", false)
-	if want := locales.UnlockWindowChanged(uwName); !slices.Contains(ta.toasts, want) {
-		t.Errorf("no %q in %q", want, ta.toasts)
+	tt.Frame()
+	if want := locales.UnlockWindowChanged(uwName); !tt.HasText(want) {
+		t.Errorf("no %q in %q", want, tt.Texts())
 	}
 	if got := ta.api.UnlockWindowsOpened(); len(got) != 0 {
 		t.Errorf("a window ended meanwhile opened: %v", got)
@@ -337,26 +349,36 @@ func TestUnlockWindowOpening(t *testing.T) {
 // ⋯ says so.
 func TestUnlockWindowNeeds(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	for _, c := range []struct {
 		name      string
 		set, undo func()
 		why       string
 	}{
-		{"unlocking from this computer off", func() { ta.settings.UnlockFromComputer = false }, func() { ta.settings.UnlockFromComputer = true }, locales.UnlockWindowOff()},
-		{"no PIN", func() { ta.pin.saved[uwPhone] = false }, func() { ta.pin.saved[uwPhone] = true }, locales.UnlockWindowNoPIN()},
-		{"a refused PIN", func() { ta.pin.wrong[uwPhone] = true }, func() { delete(ta.pin.wrong, uwPhone) }, locales.UnlockWindowWrongPIN()},
+		{"unlocking from this computer off",
+			func() { ta.settings.Update(func(st *Settings) { st.UnlockFromComputer = false }) },
+			func() { ta.settings.Update(func(st *Settings) { st.UnlockFromComputer = true }) },
+			locales.UnlockWindowOff()},
+		{"no PIN",
+			func() { ta.setSaved(uwPhone, false) },
+			func() { ta.setSaved(uwPhone, true) },
+			locales.UnlockWindowNoPIN()},
+		{"a refused PIN",
+			func() { ta.phone.pins.wrong.Add(uwPhone) },
+			func() { ta.phone.pins.wrong.Delete(uwPhone) },
+			locales.UnlockWindowWrongPIN()},
 	} {
 		c.set()
 		tt.Frame()
-		if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !hasText(tt, c.why) {
+		if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !tt.HasText(c.why) {
 			t.Errorf("%s: the switch is %+v, with %q", c.name, sw, tt.Texts())
 		}
-		ta.flipWindow(*ta.device(uwPhone), true, "settings")
-		if ta.uw.choosing != "" {
+		ta.flipWindow(*ta.device(uwPhone), true, uwSettings)
+		if ta.phone.uw.choosing.Peek().id != "" {
 			t.Errorf("%s: the lengths show", c.name)
-			ta.uw.choosing = ""
+			ta.phone.uw.choosing.Set(pinEdit{})
 		}
 		c.undo()
 	}
@@ -365,9 +387,9 @@ func TestUnlockWindowNeeds(t *testing.T) {
 		t.Fatalf("with all it needs the switch is %+v", sw)
 	}
 
-	d := ta.devices[0]
+	d := ta.devices.Peek()[0]
 	d.Features.Unlock = false
-	ta.devices[0] = d
+	ta.load([]gateway.DeviceView{d}, nil, nil, true, false, false)
 	tt.Frame()
 	if _, ok := tt.AccessByRole(mg.RoleSwitch, locales.UnlockWindowTitle()); ok {
 		t.Errorf("Settings › Phones offers it for a phone Automan cannot unlock from here: %q", tt.Texts())
@@ -378,7 +400,7 @@ func TestUnlockWindowNeeds(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !hasText(tt, locales.UnlockWindowNoUnlock()) {
+	if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !tt.HasText(locales.UnlockWindowNoUnlock()) {
 		t.Errorf("⋯ has the switch %+v: %q", sw, tt.Texts())
 	}
 }
@@ -389,30 +411,30 @@ func TestUnlockWindowNeeds(t *testing.T) {
 func TestUnlockWindowInMenu(t *testing.T) {
 	ta := newWindowApp(t)
 	ta.selectPhone(uwPhone)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.PhoneMoreControls()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled || !hasText(tt, locales.UnlockWindowDesc()) {
+	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled || !tt.HasText(locales.UnlockWindowDesc()) {
 		t.Fatalf("⋯ has the switch %+v: %q", sw, tt.Texts())
 	}
 	clickMid(tt, uwSwitch(t, tt).Bounds)
 	tt.Frame()
-	if ta.uw.choosing != uwPhone || ta.uw.where != "menu" || !hasText(tt, locales.UnlockWindowHowLong()) {
+	if ta.phone.uw.choosing.Peek() != (pinEdit{uwPhone, uwMenu}) || !tt.HasText(locales.UnlockWindowHowLong()) {
 		t.Fatalf("no lengths in ⋯: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEscape) // the menu
 	tt.Frame()
-	if ta.more[uwPhone] || ta.uw.choosing != "" {
-		t.Fatalf("after the menu closed: open %v, choosing %q", ta.more[uwPhone], ta.uw.choosing)
+	if tt.HasText(locales.UnlockWindowTitle()) || ta.phone.uw.choosing.Peek().id != "" {
+		t.Fatalf("after the menu closed: choosing %+v, texts %q", ta.phone.uw.choosing.Peek(), tt.Texts())
 	}
 	if err := tt.Click(locales.PhoneMoreControls()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, locales.UnlockWindowHowLong()) {
+	if tt.HasText(locales.UnlockWindowHowLong()) {
 		t.Errorf("the lengths are back with the menu: %q", tt.Texts())
 	}
 	clickMid(tt, uwSwitch(t, tt).Bounds)
@@ -422,10 +444,10 @@ func TestUnlockWindowInMenu(t *testing.T) {
 	}
 	ta.windowSettled(t, "the window to open", true)
 	tt.Frame()
-	if want := locales.UnlockWindowUntil("15:30", "1 h"); !hasText(tt, want) {
+	if want := locales.UnlockWindowUntil("15:30", "1\u00a0h"); !tt.HasText(want) {
 		t.Errorf("⋯ does not say %q: %q", want, tt.Texts())
 	}
-	if !hasText(tt, locales.UnlockWindowBanner("1 h")) {
+	if !tt.HasText(locales.UnlockWindowBanner("1\u00a0h")) {
 		t.Errorf("no strip under the mirror: %q", tt.Texts())
 	}
 	clickMid(tt, uwSwitch(t, tt).Bounds)
@@ -446,8 +468,9 @@ func TestUnlockWindowEndsWithPIN(t *testing.T) {
 	}
 	ended := locales.UnlockWindowEndedToast(uwName)
 	ta.openWindowNow(t, time.Hour)
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.PinChangeLabel(uwName)); err != nil {
 		t.Fatal(err)
@@ -456,34 +479,39 @@ func TestUnlockWindowEndsWithPIN(t *testing.T) {
 	if err := tt.Click(locales.PinSave()); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the new PIN", func() bool { return !ta.pin.busy && !windowOn(*ta.device(uwPhone)) })
+	ta.waitFor(t, "the new PIN", func() bool { return !ta.phone.pins.busy.Peek() && !windowOn(*ta.device(uwPhone)) })
 	if pin, err := store.Get(context.Background(), uwPhone); err != nil || pin != "9999" {
 		t.Fatalf("the store has %q, %v", pin, err)
 	}
-	if !slices.Contains(ta.toasts, ended) {
-		t.Errorf("no %q in %q", ended, ta.toasts)
+	tt.Frame()
+	if !tt.HasText(ended) {
+		t.Errorf("no %q in %q", ended, tt.Texts())
 	}
 
+	tt.Advance(time.Minute) // clear previous toasts
 	ta.openWindowNow(t, time.Hour)
-	tt.Frame() // shows the toasts so far, which leave ta.toasts
+	tt.Frame()
 	if err := tt.Click(locales.PinRemoveLabel(uwName)); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the PIN to go", func() bool { return !ta.pin.saved[uwPhone] && !windowOn(*ta.device(uwPhone)) })
+	ta.waitFor(t, "the PIN to go", func() bool { return !ta.phone.pins.saved.Peek()[uwPhone] && !windowOn(*ta.device(uwPhone)) })
 	if store.Has(uwPhone) {
 		t.Error("the store still has the PIN")
 	}
-	if !slices.Contains(ta.toasts, ended) {
-		t.Errorf("no %q in %q", ended, ta.toasts)
+	tt.Frame()
+	if !tt.HasText(ended) {
+		t.Errorf("no %q in %q", ended, tt.Texts())
 	}
 
 	// Without a window, a new PIN says nothing of one.
+	tt.Advance(time.Minute)
 	tt.Frame()
-	ta.pin.value = "2468"
-	ta.savePIN(uwPhone, uwName)
-	ta.waitFor(t, "the PIN", func() bool { return ta.pin.saved[uwPhone] && !ta.pin.busy })
-	if slices.Contains(ta.toasts, ended) {
-		t.Errorf("a PIN saved with no window says it ended: %q", ta.toasts)
+	val, failed := mg.NewSignal("2468"), mg.NewSignal("")
+	ta.savePIN(uwPhone, uwName, val, failed)
+	ta.waitFor(t, "the PIN", func() bool { return ta.phone.pins.saved.Peek()[uwPhone] && !ta.phone.pins.busy.Peek() })
+	tt.Frame()
+	if tt.HasText(ended) {
+		t.Errorf("a PIN saved with no window says it ended: %q", tt.Texts())
 	}
 	if got := ta.api.UnlockWindowsOpened(); len(got) != 2 {
 		t.Errorf("opened %v", got)
@@ -499,25 +527,26 @@ func TestUnlockWindowRefusedPIN(t *testing.T) {
 	ta := newWindowApp(t)
 	ta.openWindowNow(t, 4*time.Hour)
 	ta.api.RefusePIN(uwPhone)
-	ta.waitFor(t, "the refusal", func() bool { return ta.pin.wrong[uwPhone] })
+	ta.waitFor(t, "the refusal", func() bool { return ta.phone.pins.wrong.PeekHas(uwPhone) })
 	if windowOn(*ta.device(uwPhone)) {
 		t.Fatal("the window stays open after the phone refused its PIN")
 	}
 	ta.selectPhone(uwPhone)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
-	if label := locales.UnlockButton(); hasText(tt, label) {
+	if label := locales.UnlockButton(); tt.HasText(label) {
 		t.Errorf("Unlock offered after the phone refused the PIN: %q", tt.Texts())
 	}
-	if !hasText(tt, locales.UnlockTryAgain()) {
+	if !tt.HasText(locales.UnlockTryAgain()) {
 		t.Errorf("no Try again: %q", tt.Texts())
 	}
-	if hasText(tt, locales.UnlockWindowTitle()) {
+	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("the strip stays: %q", tt.Texts())
 	}
-	ta.page, ta.set.sec = pageSettings, secPhones
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
 	tt.Frame()
-	if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !hasText(tt, locales.UnlockWindowWrongPIN()) {
+	if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !tt.HasText(locales.UnlockWindowWrongPIN()) {
 		t.Errorf("after the refusal the switch is %+v: %q", sw, tt.Texts())
 	}
 	if err := tt.Click(locales.PinChangeLabel(uwName)); err != nil {
@@ -527,15 +556,15 @@ func TestUnlockWindowRefusedPIN(t *testing.T) {
 	if err := tt.Click(locales.PinSave()); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the new PIN", func() bool { return !ta.pin.busy && !ta.pin.wrong[uwPhone] })
+	ta.waitFor(t, "the new PIN", func() bool { return !ta.phone.pins.busy.Peek() && !ta.phone.pins.wrong.PeekHas(uwPhone) })
 	ta.sync()
-	if d := ta.device(uwPhone); ta.pin.wrong[uwPhone] || d.UnlockRefused {
-		t.Errorf("the new PIN is taken for refused: wrong %v, the gateway's %v", ta.pin.wrong[uwPhone], d.UnlockRefused)
-	}
-	if slices.Contains(ta.toasts, locales.UnlockWindowEndedToast(uwName)) {
-		t.Errorf("a window that had ended is said to end: %q", ta.toasts)
+	if d := ta.device(uwPhone); ta.phone.pins.wrong.PeekHas(uwPhone) || d.UnlockRefused {
+		t.Errorf("the new PIN is taken for refused: wrong %v, the gateway's %v", ta.phone.pins.wrong.PeekHas(uwPhone), d.UnlockRefused)
 	}
 	tt.Frame()
+	if tt.HasText(locales.UnlockWindowEndedToast(uwName)) {
+		t.Errorf("a window that had ended is said to end: %q", tt.Texts())
+	}
 	if sw := uwSwitch(t, tt); sw.Disabled {
 		t.Errorf("with the new PIN the switch is %+v: %q", sw, tt.Texts())
 	}
@@ -547,10 +576,11 @@ func TestUnlockWindowNeedsTheGateway(t *testing.T) {
 	ta := newWindowApp(t)
 	ta.openWindowNow(t, time.Hour)
 	ta.app.api = struct{ gateway.API }{ta.api}
-	ta.page, ta.set.sec = pageSettings, secPhones
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.page.Set(pageSettings)
+	ta.settingsSec.Set(secPhones)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
-	if hasText(tt, locales.UnlockWindowTitle()) {
+	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("Settings › Phones has it: %q", tt.Texts())
 	}
 	ta.selectPhone(uwPhone)
@@ -559,7 +589,7 @@ func TestUnlockWindowNeedsTheGateway(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if hasText(tt, locales.UnlockWindowTitle()) {
+	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("the phone's page has it: %q", tt.Texts())
 	}
 }
@@ -568,11 +598,12 @@ func TestUnlockWindowNeedsTheGateway(t *testing.T) {
 // with it, as the gateway ends its window.
 func TestUnlockWindowForgottenWithPhone(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.uw.busy[uwPhone], ta.uw.want[uwPhone], ta.uw.refused[uwPhone] = true, true, true
-	ta.uw.choosing, ta.uw.where = uwPhone, "menu"
+	ta.setWindowBusy(uwPhone, true, false)
+	ta.phone.uw.refused[uwPhone] = true
+	ta.phone.uw.choosing.Set(pinEdit{uwPhone, uwMenu})
 	ta.forgetPhone(uwPhone, false)
-	if len(ta.uw.busy)+len(ta.uw.want)+len(ta.uw.refused) != 0 || ta.uw.choosing != "" {
-		t.Errorf("after the phone went: %+v", ta.uw)
+	if len(ta.phone.uw.busy.Peek())+len(ta.phone.uw.refused) != 0 || ta.phone.uw.choosing.Peek().id != "" {
+		t.Errorf("after the phone went: busy %v, refused %v, choosing %+v", ta.phone.uw.busy.Peek(), ta.phone.uw.refused, ta.phone.uw.choosing.Peek())
 	}
 }
 
@@ -580,36 +611,44 @@ func TestUnlockWindowForgottenWithPhone(t *testing.T) {
 // up, in hours and minutes.
 func TestUnlockWindowLeft(t *testing.T) {
 	for mins, want := range map[int]string{
-		1:   "1 min",
-		42:  "42 min",
-		60:  "1 h",
-		192: "3 h 12 min",
-		240: "4 h",
-		479: "7 h 59 min",
-		480: "8 h",
+		1:   "1\u00a0min",
+		42:  "42\u00a0min",
+		60:  "1\u00a0h",
+		192: "3\u00a0h\u00a012\u00a0min",
+		240: "4\u00a0h",
+		479: "7\u00a0h\u00a059\u00a0min",
+		480: "8\u00a0h",
 	} {
 		if got := leftWords(mins); got != want {
 			t.Errorf("leftWords(%d) = %q, want %q", mins, got, want)
 		}
 	}
 	clockAt(t, wallTime(2026, 11, 26, 14, 30))
-	var d gateway.DeviceView
-	var got string
-	mt := mg.NewTester(func(c *mg.Context) { got = windowLeft(c, d) }, 100, 100)
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.sync()
+	var left func() string
+	mt := newTester(t, func() {
+		dev := ta.phoneMemo("pixel-9")
+		left = ta.windowLeft(dev)
+		mg.Text(left)
+	}, 200, 100)
 	for _, c := range []struct {
 		left time.Duration
 		want string
 	}{
-		{3*time.Hour + 11*time.Minute + 30*time.Second, "3 h 12 min"},
-		{4 * time.Hour, "4 h"},
-		{10 * time.Second, "1 min"},
+		{3*time.Hour + 11*time.Minute + 30*time.Second, "3\u00a0h\u00a012\u00a0min"},
+		{4 * time.Hour, "4\u00a0h"},
+		{10 * time.Second, "1\u00a0min"},
 	} {
+		d := ta.devices.Peek()[0]
 		d.UnlockUntil = testNow().Add(c.left)
+		ta.load([]gateway.DeviceView{d}, nil, nil, true, false, false)
 		mt.Frame()
-		if got != c.want {
+		if got := mg.Untrack(left); got != c.want {
 			t.Errorf("%v left: %q, want %q", c.left, got, c.want)
 		}
 	}
+	d := ta.devices.Peek()[0]
 	if d.UnlockUntil = testNow(); windowOn(d) {
 		t.Error("a window is on at its end")
 	}
@@ -643,7 +682,7 @@ func TestUnlockWindowFits(t *testing.T) {
 		t.Run(langShort(lang), func(t *testing.T) {
 			ta := newWindowApp(t)
 			ta.selectPhone(uwPhone)
-			tt := mg.NewTester(ta.view, 1280, 820)
+			tt := newTester(t, ta.view, 1280, 820)
 			inLanguage(t, lang, tt)
 			tt.Frame()
 			if err := tt.Click(locales.PhoneMoreControls()); err != nil {
@@ -675,21 +714,22 @@ func TestUnlockWindowFits(t *testing.T) {
 
 			ta.openWindowNow(t, 24*time.Hour)
 			clockAt(t, wallTime(2026, 11, 26, 14, 31))
+			tt.Advance(2 * time.Minute)
 			words := locales.UnlockWindowBanner(leftWords(24*60 - 1))
 			whole := textWidth(t, lang, words)
-			for _, w := range []int{1040, 1280} {
-				tt.SetSize(w, 820)
+			for _, w := range []float32{1040, 1280} {
+				tt.Resize(w, 820)
 				tt.Frame()
 				r, ok := tt.Find(words)
 				if !ok {
-					t.Fatalf("width %d: no %q in %q", w, words, tt.Texts())
+					t.Fatalf("width %.0f: no %q in %q", w, words, tt.Texts())
 				}
 				if r.W < whole-0.5 {
-					t.Errorf("width %d: %q is %.1f wide, cut from %.1f", w, words, r.W, whole)
+					t.Errorf("width %.0f: %q is %.1f wide, cut from %.1f", w, words, r.W, whole)
 				}
 				end, ok := tt.AccessByRole(mg.RoleButton, locales.UnlockWindowEndLabel(uwName))
 				if !ok || end.Bounds.X < r.X+r.W {
-					t.Errorf("width %d: End %v overlaps the words %v", w, end.Bounds, r)
+					t.Errorf("width %.0f: End %v overlaps the words %v", w, end.Bounds, r)
 				}
 			}
 		})
@@ -700,12 +740,17 @@ func TestUnlockWindowFits(t *testing.T) {
 // language lang.
 func textWidth(t *testing.T, lang, words string) float32 {
 	t.Helper()
-	var w float32
-	mt := mg.NewTester(func(c *mg.Context) {
-		applyTheme(c)
-		w, _ = c.MeasureText(0, mg.Span{Text: words, Size: fsSmall})
-	}, 200, 100)
+	mt := newTester(t, func() {
+		useTheme()
+		mg.Box().Style(s.Align(s.Start)).Children(func() {
+			mg.Text(words).Style(s.FontSize(fsSmall), s.SingleLine(true))
+		})
+	}, 2000, 100)
 	inLanguage(t, lang, mt)
 	mt.Frame()
-	return w
+	r, ok := mt.Find(words)
+	if !ok {
+		t.Fatalf("no %q measured", words)
+	}
+	return r.W
 }

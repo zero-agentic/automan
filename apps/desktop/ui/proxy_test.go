@@ -14,42 +14,43 @@ import (
 func TestProxySetting(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secAdvanced
-	tt := mg.NewTester(ta.view, 1280, 820)
-	tt.Frame()
-	if ta.settings.ProxyMode != "system" {
-		t.Fatalf("mode %q by default, want system", ta.settings.ProxyMode)
+	ta.openSettings(secAdvanced)
+	tt := newTester(t, ta.view, 1280, 820)
+	saved := func() (string, string) { s := ta.settings.Peek(); return s.ProxyMode, s.ProxyURL }
+	if mode, _ := saved(); mode != "system" {
+		t.Fatalf("mode %q by default, want system", mode)
 	}
-	clickSeen(t, tt, "System proxy")
-	clickSeen(t, tt, "Custom proxy")
-	if ta.settings.ProxyMode != "system" || !tt.HasText("Host") || tt.HasText(locales.ProxyErrHost()) {
-		t.Fatalf("Custom without a proxy: mode %q, texts %q", ta.settings.ProxyMode, tt.Texts())
+	press(t, tt, "System proxy")
+	press(t, tt, "Custom proxy")
+	settle(tt)
+	if mode, _ := saved(); mode != "system" || !tt.HasText("Host") || tt.HasText(locales.ProxyErrHost()) {
+		t.Fatalf("Custom without a proxy: mode %q, texts %q", mode, tt.Texts())
 	}
 	tt.Type("socks5://me:p@ss@127.0.0.1:10808")
-	tt.Frame()
-	if ta.settings.ProxyMode != "custom" || ta.settings.ProxyURL != "socks5://me:p%40ss@127.0.0.1:10808" {
-		t.Fatalf("saved mode %q, proxy %q", ta.settings.ProxyMode, ta.settings.ProxyURL)
+	if mode, url := saved(); mode != "custom" || url != "socks5://me:p%40ss@127.0.0.1:10808" {
+		t.Fatalf("saved mode %q, proxy %q", mode, url)
 	}
-	if f := ta.proxy.form; f.scheme != 1 || f.host != "127.0.0.1" || f.port != "10808" || f.user != "me" || f.pass != "p@ss" {
-		t.Fatalf("form after a pasted proxy: %+v", f)
+	for label, want := range map[string]string{"Host": "127.0.0.1", "Port": "10808", "User name": "me"} {
+		if f, ok := tt.AccessByRole(mg.RoleTextField, label); !ok || f.Value != want {
+			t.Errorf("%s after a pasted proxy: %+v", label, f)
+		}
 	}
 	if tt.HasText("Save") || tt.HasText("Cancel") {
 		t.Fatalf("the form has buttons: %q", tt.Texts())
 	}
-	clickSeen(t, tt, "HTTP")
-	if ta.settings.ProxyURL != "http://me:p%40ss@127.0.0.1:10808" {
-		t.Fatalf("after HTTP: proxy %q", ta.settings.ProxyURL)
+	press(t, tt, "HTTP")
+	if _, url := saved(); url != "http://me:p%40ss@127.0.0.1:10808" {
+		t.Fatalf("after HTTP: proxy %q", url)
 	}
 	port, ok := tt.AccessByRole(mg.RoleTextField, "Port")
 	if !ok {
 		t.Fatalf("no Port field: %q", tt.Texts())
 	}
-	tt.ClickAt(port.Bounds.X+port.Bounds.W-4, port.Bounds.Y+port.Bounds.H/2)
-	tt.Frame()
+	tt.ClickAt(mg.Point{X: port.Bounds.X + port.Bounds.W - 4, Y: port.Bounds.Y + port.Bounds.H/2})
+	tt.Key(0, mg.KeyEnd)
 	tt.Type("9")
-	tt.Frame()
-	if !tt.HasText(locales.ProxyErrPort()) || ta.settings.ProxyURL != "http://me:p%40ss@127.0.0.1:10808" {
-		t.Fatalf("a port past 65535: proxy %q, texts %q", ta.settings.ProxyURL, tt.Texts())
+	if _, url := saved(); !tt.HasText(locales.ProxyErrPort()) || url != "http://me:p%40ss@127.0.0.1:10808" {
+		t.Fatalf("a port past 65535: proxy %q, texts %q", url, tt.Texts())
 	}
 }
 

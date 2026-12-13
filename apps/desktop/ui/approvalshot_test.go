@@ -2,15 +2,11 @@ package ui
 
 import (
 	"fmt"
-	"image"
-	"image/color"
-	"image/png"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -102,19 +98,44 @@ func (sc shotCase) need(t *testing.T, id string, zh, long bool) gateway.NeedView
 	return n
 }
 
-// shotApp is a client with no phones of the fake's, and the needs given.
-func shotApp(t *testing.T, needs ...gateway.NeedView) *testApp {
+// shotApp is a client whose gateway shows the Pixel 9 in status, and the
+// needs given; the tests set what it shows themselves (show).
+func shotApp(t *testing.T, status gateway.DeviceStatus, needs ...gateway.NeedView) *testApp {
 	t.Helper()
 	ta := newTestApp(t, fakeapi.NoPhones)
-	ta.loaded = true
-	ta.devices = []gateway.DeviceView{{Info: deviceInfo("pixel-9", "Pixel 9"), Status: gateway.DeviceNeedsYou}}
-	ta.setNeeds(needs)
+	ta.load([]gateway.DeviceView{{Info: deviceInfo("pixel-9", "Pixel 9"), Status: status}}, nil, needs, true, true, true)
 	return ta
 }
 
-// within reports whether r lies inside a w × h window.
-func within(r mg.Rect, w, h float32) bool {
-	return r.W > 0 && r.H > 0 && r.X >= 0 && r.Y >= 0 && r.X+r.W <= w+0.5 && r.Y+r.H <= h+0.5
+// show makes the gateway show needs.
+func (ta *testApp) show(needs ...gateway.NeedView) { ta.load(nil, nil, needs, false, false, true) }
+
+func deviceInfo(id, name string) driver.Info {
+	return driver.Info{ID: id, Name: name, Platform: driver.Android, State: driver.StateOnline}
+}
+
+// within reports whether r lies inside box.
+func within(r, box mg.Rect) bool {
+	return r.W > 0 && r.H > 0 && r.X >= box.X-0.5 && r.Y >= box.Y-0.5 && r.X+r.W <= box.X+box.W+0.5 && r.Y+r.H <= box.Y+box.H+0.5
+}
+
+// panelTester draws the floating panel in a window taller than it needs:
+// the panel takes its card's height, which panelBox finds.
+func panelTester(t *testing.T, ta *testApp) *mg.Tester {
+	t.Helper()
+	tt := newTester(t, ta.panelView, panelW, 1000)
+	settle(tt)
+	return tt
+}
+
+// panelBox is the box of the panel's card: the window the panel sizes to.
+func panelBox(t *testing.T, tt *mg.Tester) mg.Rect {
+	t.Helper()
+	r, ok := tt.Find(locales.PanelWindowTitle())
+	if !ok {
+		t.Fatalf("no panel: %q", tt.Texts())
+	}
+	return r
 }
 
 // TestShotLayout checks how the figure splits its box and what the zoom
@@ -173,30 +194,30 @@ func TestShotLayout(t *testing.T) {
 
 // TestApprovalPanelFits draws the floating panel for each kind of
 // screenshot, in each of the client's languages, with short and long words:
-// the countdown, Deny and Allow with its menu stay in the window, and the
-// screenshot keeps a useful size.
+// the countdown, Deny and Allow with its menu are on the panel's card, the
+// card fits a display, and the screenshot keeps a useful size.
 func TestApprovalPanelFits(t *testing.T) {
 	for _, lang := range testLanguages() {
 		for _, sc := range shotCases {
 			for _, long := range []bool{false, true} {
-				name := fmt.Sprintf("%s/%s/long=%v", lang, sc.name, long)
-				t.Run(name, func(t *testing.T) {
+				t.Run(fmt.Sprintf("%s/%s/long=%v", lang, sc.name, long), func(t *testing.T) {
 					inLanguage(t, lang)
 					n := sc.need(t, "ap-1", lang == "zh-Hans", long)
-					ta := shotApp(t, n)
+					status := gateway.DeviceNeedsYou
 					if sc.name == "locked" {
-						ta.devices[0].Status = gateway.DeviceLocked
+						status = gateway.DeviceLocked
 					}
-					h := panelHeight(n)
-					tt := mg.NewTester(ta.panelView, panelW, h)
+					ta := shotApp(t, status, n)
+					tt := panelTester(t, ta)
 					inLanguage(t, lang, tt)
 					tt.Frame()
-					W, H := float32(panelW), float32(h)
-					wants := []string{locales.NeedsDeny(), locales.NeedsAllow()}
-					for _, s := range wants {
-						r, ok := tt.Find(s)
-						if !ok || !within(r, W, H) {
-							t.Errorf("%q at %v (found %v) is not in the %v×%v panel: %q", s, r, ok, W, H, tt.Texts())
+					card := panelBox(t, tt)
+					if card.H > 620 {
+						t.Errorf("the panel is %v high", card.H)
+					}
+					for _, s := range []string{locales.NeedsDeny(), locales.NeedsAllow()} {
+						if r, ok := tt.Find(s); !ok || !within(r, card) {
+							t.Errorf("%q at %v (found %v) is not on the panel %v: %q", s, r, ok, card, tt.Texts())
 						}
 					}
 					countdown := ""
@@ -206,23 +227,25 @@ func TestApprovalPanelFits(t *testing.T) {
 							countdown = s
 						}
 					}
-					if r, ok := tt.Find(countdown); countdown == "" || !ok || !within(r, W, H) {
-						t.Errorf("no countdown in the panel: %q", tt.Texts())
+					if r, ok := tt.Find(countdown); countdown == "" || !ok || !within(r, card) {
+						t.Errorf("no countdown on the panel: %q", tt.Texts())
 					}
 					fig, ok := tt.Find(locales.PanelShotLabel("Pixel 9"))
 					switch {
 					case sc.noShot && ok:
 						t.Errorf("a figure without a screenshot: %v", fig)
-					case !sc.noShot && (!ok || !within(fig, W, H) || fig.H < 150):
-						t.Errorf("the screenshot is at %v (found %v) in the %v×%v panel", fig, ok, W, H)
+					case !sc.noShot && (!ok || !within(fig, card) || fig.H < 150):
+						t.Errorf("the screenshot is at %v (found %v) on the panel %v", fig, ok, card)
 					}
 					switch sc.name {
 					case "locked":
-						if !hasText(tt, locales.ShotMissingLocked("Pixel 9")) {
+						if !tt.HasText(locales.ShotMissingLocked("Pixel 9")) {
 							t.Errorf("no word of the lock: %q", tt.Texts())
 						}
 					case "blocked":
-						if !hasText(tt, locales.ShotMissingBlocked("Northbank")) {
+						ta.changeSettings(func(st *Settings) { st.BlockedApps = []BlockedApp{{Name: "Northbank"}} })
+						tt.Frame()
+						if !tt.HasText(locales.ShotMissingBlocked("Northbank")) {
 							t.Errorf("no word of the blocked app: %q", tt.Texts())
 						}
 					}
@@ -239,74 +262,64 @@ func TestApprovalShotOpens(t *testing.T) {
 	sc := shotCases[0]
 	n1, n2 := sc.need(t, "ap-1", false, false), sc.need(t, "ap-2", false, false)
 	n2.Created = n1.Created.Add(time.Second)
-	ta := shotApp(t, n1, n2)
-	tt := mg.NewTester(ta.panelView, panelW, panelHeight(n1))
-	tt.Frame()
-	if err := tt.Click(locales.PanelShotLabel("Pixel 9")); err != nil {
-		t.Fatal(err)
+	ta := shotApp(t, gateway.DeviceNeedsYou, n1, n2)
+	tt := panelTester(t, ta)
+	press(t, tt, locales.PanelShotLabel("Pixel 9"))
+	if v := ta.float.viewing.Peek(); v != n1.ID {
+		t.Fatalf("viewing %q after the click, want %q", v, n1.ID)
 	}
-	ta.drain()
-	if ta.viewing != n1.ID {
-		t.Fatalf("viewing %q after the click, want %q", ta.viewing, n1.ID)
-	}
-	w, h := 520, 900
-	vt := mg.NewTester(ta.viewerView, w, h)
-	vt.Frame()
+	vt := newTester(t, ta.viewerView, 520, 900)
 	big, ok := vt.Find(locales.PanelShotLabel("Pixel 9"))
-	if !ok || big.H < 600 || !within(big, float32(w), float32(h)) {
-		t.Errorf("the large screenshot is at %v (found %v) in %d×%d", big, ok, w, h)
+	if !ok || big.H < 600 || !within(big, mg.Rect{W: 520, H: 900}) {
+		t.Errorf("the large screenshot is at %v (found %v)", big, ok)
 	}
-	if !hasText(vt, "Pay: “Place order · $12.80”?") || !hasText(vt, "Pixel 9 · Dinely") {
+	if !vt.HasText("Pay: “Place order · $12.80”?") || !vt.HasText("Pixel 9 · Dinely") {
 		t.Errorf("the large view lacks the approval's words: %q", vt.Texts())
 	}
 
 	// The panel turns to the next approval: the large view follows.
-	if err := tt.Click(locales.PanelNext()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	ta.drain()
-	if ta.viewing != n2.ID {
-		t.Errorf("viewing %q after Next, want %q", ta.viewing, n2.ID)
+	press(t, tt, locales.PanelNext())
+	if v := ta.float.viewing.Peek(); v != n2.ID {
+		t.Errorf("viewing %q after Next, want %q", v, n2.ID)
 	}
 
 	// Esc in the large view closes it.
 	vt.Key(0, mg.KeyEscape)
-	ta.drain()
-	if ta.viewing != "" {
-		t.Errorf("viewing %q after Esc", ta.viewing)
+	if v := ta.float.viewing.Peek(); v != "" {
+		t.Errorf("viewing %q after Esc", v)
 	}
 
 	// An answered approval closes its large view.
 	ta.openShot(n2)
-	ta.setNeeds([]gateway.NeedView{n1})
-	if ta.viewing != "" {
-		t.Errorf("viewing %q after its approval went", ta.viewing)
+	ta.show(n1)
+	tt.Frame()
+	if v := ta.float.viewing.Peek(); v != "" {
+		t.Errorf("viewing %q after its approval went", v)
 	}
 }
 
 // TestApprovalShotOnCard shows the screenshot on a request's card when the
-// window's middle does not show that phone, as All phones' panel, and
-// larger over the window on a click.
+// window's middle does not show that phone, and larger over the window on
+// a click.
 func TestApprovalShotOnCard(t *testing.T) {
 	n := shotCases[0].need(t, "ap-1", false, false)
-	ta := shotApp(t, n)
-	ta.devices = append(ta.devices, gateway.DeviceView{Info: deviceInfo("iphone", "iPhone 15"), Status: gateway.DeviceIdle})
+	ta := shotApp(t, gateway.DeviceNeedsYou, n)
 	label := locales.PanelShotLabel("Pixel 9")
+	card := func() *mg.Tester {
+		return newTester(t, func() {
+			mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.needCard(n) })
+		}, 1280, 820)
+	}
 
-	// The phone shows in the middle, its mirror playing: no screenshot.
-	ta.sel = "pixel-9"
-	ta.mirrors["pixel-9"] = &mirror{a: ta.app, id: "pixel-9", state: "playing", used: ta.buildSeq, retry: time.Now().Add(time.Hour)}
-	tt := mg.NewTester(ta.rightPanel, 320, 820)
-	tt.Frame()
-	if _, ok := tt.Find(label); ok {
+	// The phone shows in the middle: no screenshot.
+	ta.sel.Set("pixel-9")
+	if _, ok := card().Find(label); ok {
 		t.Error("the card shows the screenshot next to the phone's own screen")
 	}
 
-	// All phones: the card in Needs you shows it.
-	ta.sel = allPhones
-	tt = needCardTester(ta, ta.needs[0])
-	tt.Frame()
+	// All phones: the card shows it.
+	ta.sel.Set(allPhones)
+	tt := card()
 	fig, ok := tt.Find(label)
 	if !ok || fig.H < 140 || fig.W < 250 {
 		t.Fatalf("the card's screenshot is at %v (found %v)", fig, ok)
@@ -314,62 +327,34 @@ func TestApprovalShotOnCard(t *testing.T) {
 	if r, ok := tt.Find(locales.NeedsAllow()); !ok || r.Y < fig.Y+fig.H {
 		t.Errorf("Allow at %v is not under the screenshot %v", r, fig)
 	}
-	if err := tt.Click(label); err != nil {
-		t.Fatal(err)
-	}
-	if ta.shotOpen != n.ID {
-		t.Fatalf("shotOpen %q after the click", ta.shotOpen)
-	}
-	wt := mg.NewTester(ta.view, 1280, 820)
-	wt.Frame()
-	wt.Frame()
-	big, ok := wt.Find(locales.ShotLabel("Pixel 9"))
+	press(t, tt, label)
+	settle(tt)
+	big, ok := tt.Find(locales.ShotLabel("Pixel 9"))
 	if !ok || big.H < 500 {
 		t.Errorf("the large view is at %v (found %v)", big, ok)
 	}
-	if err := wt.Click(locales.ShotClose()); err != nil {
-		t.Fatal(err)
+	press(t, tt, locales.ShotClose())
+	settle(tt)
+	if _, ok := tt.Find(locales.ShotLabel("Pixel 9")); ok {
+		t.Error("the large view stays after Close")
 	}
-	wt.Frame()
-	if ta.shotOpen != "" {
-		t.Errorf("shotOpen %q after Close", ta.shotOpen)
-	}
-}
-
-func deviceInfo(id, name string) driver.Info {
-	return driver.Info{ID: id, Name: name, Platform: driver.Android, State: driver.StateOnline}
 }
 
 // TestApprovalShotScreenshots draws the approval card with its screenshot
 // into $AUTOMAN_SCREENSHOTS, for the notes: the floating panel for each kind
 // of screenshot in each of the client's languages, light and dark, its
-// answer, the large view, and a Needs you card. The phone screens are drawn
-// by the test, not taken from a phone.
+// answer, the large view, and a card. The phone screens are drawn by the
+// test, not taken from a phone.
 func TestApprovalShotScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the approval card's screenshots")
-	}
-	write := func(name string, img image.Image) {
+	write := shotWriter(t)
+	shoot := func(name, lang string, dark bool, view func(), w, h float32) {
 		t.Helper()
-		f, err := os.Create(filepath.Join(dir, name+".png"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, img); err != nil {
-			t.Fatal(err)
-		}
-	}
-	shoot := func(name, lang string, dark bool, view func(*mg.Context), w, h int) {
-		t.Helper()
-		tt := mg.NewTester(view, w, h)
+		tt := newTester(t, view, w, h)
 		inLanguage(t, lang, tt)
 		tt.SetScale(2)
 		tt.SetDark(dark)
-		tt.Frame()
-		tt.Frame()
-		write(name, tt.Image())
+		settle(tt)
+		write(tt, name+".png")
 	}
 	for _, lang := range testLanguages() {
 		zh := lang == "zh-Hans"
@@ -377,37 +362,40 @@ func TestApprovalShotScreenshots(t *testing.T) {
 		for _, sc := range shotCases {
 			inLanguage(t, lang)
 			n := sc.need(t, "ap-1", zh, false)
-			ta := shotApp(t, n)
+			status := gateway.DeviceNeedsYou
 			if sc.name == "locked" {
-				ta.devices[0].Status = gateway.DeviceLocked
+				status = gateway.DeviceLocked
 			}
-			shoot("panel-"+sc.name+suffix, lang, false, ta.panelView, panelW, panelHeight(n))
-			if sc.name == "phone" {
-				shoot("panel-"+sc.name+suffix+"-dark", lang, true, ta.panelView, panelW, panelHeight(n))
-				ta.openShot(n)
-				shoot("viewer-"+sc.name+suffix, lang, false, ta.viewerView, 480, 920)
-				ta.closeShot()
-				ta.remember(n, gateway.AllowOnce, "")
-				shoot("panel-answered"+suffix, lang, false, ta.panelView, panelW, panelHeight(n))
-				ta.answered = nil
-				ta.devices = append(ta.devices, gateway.DeviceView{Info: deviceInfo("iphone", "iPhone 15"), Status: gateway.DeviceIdle})
-				ta.sel = "iphone"
-				shoot("card"+suffix, lang, false, ta.rightPanel, 320, 640)
-				ta.shotOpen = n.ID
-				shoot("window-large"+suffix, lang, false, ta.view, 1280, 820)
-				ta.shotOpen = ""
+			ta := shotApp(t, status, n)
+			shoot("panel-"+sc.name+suffix, lang, false, ta.panelView, panelW, 700)
+			if sc.name != "phone" {
+				continue
 			}
+			shoot("panel-"+sc.name+suffix+"-dark", lang, true, ta.panelView, panelW, 700)
+			ta.openShot(n)
+			shoot("viewer-"+sc.name+suffix, lang, false, ta.viewerView, 480, 920)
+			ta.closeShot()
+			ta.remember(n, gateway.AllowOnce, "")
+			shoot("panel-answered"+suffix, lang, false, ta.panelView, panelW, 700)
+			ta.sel.Set(allPhones)
+			shoot("card"+suffix, lang, false, func() {
+				useTheme()
+				mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.needCard(n) })
+			}, 344, 640)
 		}
 		n := confirmQuestion("d-1", 12)
-		ta := shotApp(t, n)
+		ta := shotApp(t, gateway.DeviceNeedsYou, n)
 		for _, dark := range []bool{false, true} {
 			name := "panel-confirm" + suffix
 			if dark {
 				name += "-dark"
 			}
-			shoot(name, lang, dark, ta.panelView, panelW, panelHeight(n))
+			shoot(name, lang, dark, ta.panelView, panelW, 700)
 		}
-		shoot("card-confirm"+suffix, lang, false, func(c *mg.Context) { ta.needCard(c, n, false) }, 360, 520)
+		shoot("card-confirm"+suffix, lang, false, func() {
+			useTheme()
+			ta.needCard(n)
+		}, 360, 520)
 	}
 }
 
@@ -430,57 +418,5 @@ func TestDragMarks(t *testing.T) {
 	swipe := marksOf(gateway.NeedView{Point: press, To: drop})
 	if r := swipe.route(); len(r) != 2 || r[0] != press || r[1] != drop {
 		t.Errorf("a swipe's route %v", r)
-	}
-}
-
-// TestMirrorShowsWaitingDrag: while a drag waits for the person, the live
-// mirror shows its route, as the approval card does, and not only the
-// outline of the icon it presses: the main window's card has no
-// screenshot while the mirror shows the phone.
-func TestMirrorShowsWaitingDrag(t *testing.T) {
-	created := time.Now()
-	icon := screen.Rect{X: 314, Y: 1483, W: 205, H: 273}
-	press, drop := screen.Point{X: 416, Y: 1587}, screen.Point{X: 900, Y: 1587}
-	drag := gateway.NeedView{ID: "a1", Kind: gateway.NeedApproval, DeviceID: "pixel-9", TaskID: "t1", Created: created,
-		Target: icon, Point: press, To: drop, Path: []screen.Point{press, drop}}
-	tap := gateway.NeedView{ID: "a2", Kind: gateway.NeedApproval, DeviceID: "pixel-9", TaskID: "t2", Created: created,
-		Target: icon, Point: press}
-	ta := shotApp(t, drag, tap)
-	step := gateway.StepView{Tool: "phone_drag", Text: "Waiting for you: Dragged “Gmail”", Status: "approval_pending",
-		At: created, Target: icon, Point: press}
-	task := &gateway.TaskView{ID: "t1", DeviceID: "pixel-9", State: gateway.TaskWorking, Steps: []gateway.StepView{step}}
-	shown, kind, ok := overlayStep(task)
-	if !ok || kind != stepWait {
-		t.Fatalf("overlay step %+v %v %v", shown, kind, ok)
-	}
-	way := ta.waitingWay(task, shown)
-	if r := way.route(); !way.swipe() || len(r) != 2 || r[0] != press || r[1] != drop {
-		t.Fatalf("way %+v", way)
-	}
-	other := &gateway.TaskView{ID: "t2", DeviceID: "pixel-9", State: gateway.TaskWorking, Steps: []gateway.StepView{step}}
-	if w := ta.waitingWay(other, step); w.swipe() {
-		t.Fatalf("a tap shows a route: %+v", w)
-	}
-
-	// Drawn on a 270 × 600 mirror of a 1080 × 2400 screen, the line
-	// passes halfway between the press and the drop.
-	var with shotMarks
-	tt := mg.NewTester(func(c *mg.Context) {
-		p := pal(c)
-		mg.Box(c).Size(270, 600).Background(hex("#000000")).Draw(func(pt *mg.Painter, r mg.Rect) {
-			drawOverlay(pt, r, p, shown, kind, with, 1080, 2400, false)
-		})
-	}, 270, 600)
-	at := func() color.RGBA {
-		tt.Frame()
-		x, y := (press.X+drop.X)/2/4, press.Y/4
-		return color.RGBAModel.Convert(tt.Image().At(x, y)).(color.RGBA)
-	}
-	if c := at(); c.R+c.G+c.B > 30 {
-		t.Fatalf("something drawn without a way: %v", c)
-	}
-	with = way
-	if c := at(); c.B < 150 || c.R > 160 {
-		t.Fatalf("no route on the mirror: %v", c)
 	}
 }

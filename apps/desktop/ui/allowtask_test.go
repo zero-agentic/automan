@@ -18,12 +18,12 @@ import (
 // ends.
 func TestGatewayAgentQuestionMenu(t *testing.T) {
 	ga := newGatewayApp(t, true)
-	panel := mg.NewTester(ga.panelView, panelW, panelH)
+	panel := newTester(t, ga.panelView, panelW, 1000)
 	views := []struct {
 		name string
 		tt   *mg.Tester
 	}{
-		{"card", mg.NewTester(ga.view, 1280, 820)},
+		{"card", newTester(t, ga.view, 1280, 820)},
 		{"floating panel", panel},
 	}
 	questions := []string{"May I reorder last week's lunch?", "May I pay $12.80 for it?"}
@@ -42,17 +42,13 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 	// it.
 	moreOptions := func(name string, tt *mg.Tester) []string {
 		t.Helper()
-		if tt == panel {
-			tt.SetSize(ga.panelSize()) // as fitPanel sizes the window
-		}
-		tt.Frame()
+		settle(tt)
 		if err := tt.Click("More ways to allow"); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		texts := tt.Texts()
-		if err := tt.Click("More ways to allow"); err != nil {
-			t.Fatalf("%s: %v", name, err)
-		}
+		tt.Key(0, mg.KeyEscape)
+		tt.Frame()
 		return texts
 	}
 
@@ -68,10 +64,7 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 		// The agent's question takes a yes for itself only: Allow has no
 		// menu.
 		for _, v := range views {
-			if v.tt == panel {
-				v.tt.SetSize(ga.panelSize())
-			}
-			v.tt.Frame()
+			settle(v.tt)
 			if _, ok := v.tt.Find("More ways to allow"); ok {
 				t.Errorf("%s: Allow has a menu for the agent's question: %q", v.name, v.tt.Texts())
 			}
@@ -94,16 +87,12 @@ func TestGatewayAgentQuestionMenu(t *testing.T) {
 			t.Fatalf("%s: Allow's menu on the payment: %q", v.name, texts)
 		}
 	}
-	panel.Frame()
-	if err := panel.Click("More ways to allow"); err != nil {
-		t.Fatal(err)
-	}
-	if err := panel.Click("Allow for this task"); err != nil {
-		t.Fatal(err)
-	}
-	panel.Frame()
+	settle(panel)
+	press(t, panel, "More ways to allow")
+	press(t, panel, "Allow for this task")
+	settle(panel)
 	for _, want := range []string{"Allowed for this task", "Payments in Dinely are allowed until this task ends."} {
-		if !hasText(panel, want) {
+		if !panel.HasText(want) {
 			t.Errorf("no %q in the floating panel: %q", want, panel.Texts())
 		}
 	}

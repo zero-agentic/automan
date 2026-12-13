@@ -4,16 +4,9 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 )
-
-// withMotion turns the app's motion on for the rest of the test, which
-// the other tests run without (stillMotion, set in TestMain).
-func withMotion(t *testing.T) {
-	t.Helper()
-	stillMotion = false
-	t.Cleanup(func() { stillMotion = true })
-}
 
 // redAt reports how red the picture is at x, y: 1 for the box's red over
 // white, 0 for white.
@@ -22,23 +15,22 @@ func redAt(tt *mg.Tester, x, y int) float64 {
 	return 1 - float64(c.G)/255
 }
 
-// motionView shows a red box once *on, with the transition tr.
-func motionView(on *bool, tr func() mg.ElementTransition) func(c *mg.Context) {
-	return func(c *mg.Context) {
-		c.Root().Background(mg.RGB(255, 255, 255))
-		mg.Column(c).Fill().Children(func() {
-			if *on {
-				mg.Box(c.Key("box")).Size(80, 80).Background(mg.RGB(255, 0, 0)).Transition(tr())
-			}
+// motionView shows a red box with the style st once on is true.
+func motionView(on *mg.Signal[bool], st s.Attr) func() {
+	return func() {
+		mg.Current().Root().Style(s.Background(s.RGB(255, 255, 255)))
+		mg.Column().Style(s.Width(s.Fill), s.Height(s.Fill)).Children(func() {
+			mg.Show(on, func() {
+				mg.Box().Style(s.Size(80), s.Background(s.RGB(255, 0, 0)), st)
+			})
 		})
 	}
 }
 
 func TestSwapInFadesIn(t *testing.T) {
-	withMotion(t)
-	on := false
-	tt := mg.NewTester(motionView(&on, swapIn), 200, 200)
-	on = true
+	on := mg.NewSignal(false)
+	tt := newTester(t, motionView(on, swapIn), 200, 200)
+	on.Set(true)
 	tt.Frame()
 	if r := redAt(tt, 40, 40); r > 0.5 {
 		t.Fatalf("the box shows whole at once (red %.2f), not fading in", r)
@@ -49,28 +41,16 @@ func TestSwapInFadesIn(t *testing.T) {
 	}
 }
 
-func TestStillMotionShowsAtOnce(t *testing.T) {
-	for name, tr := range map[string]func() mg.ElementTransition{"swapIn": swapIn, "cardIn": cardIn, "rowIn": rowIn, "bannerIn": bannerIn} {
-		on := false
-		tt := mg.NewTester(motionView(&on, tr), 200, 200)
-		on = true
-		tt.Frame()
-		if r := redAt(tt, 40, 40); r < 0.99 {
-			t.Errorf("%s: the box is not whole at once in tests (red %.2f)", name, r)
-		}
-	}
-}
-
 // Under the system's reduced motion an arriving card fades in its place:
 // it never shows away from it.
 func TestCardInStaysPutWithReducedMotion(t *testing.T) {
-	withMotion(t)
 	// Coming from 6 points above, the box leaves its last rows white
 	// early on; in place, its bottom row is as red as its top.
 	moved := func(reduce bool) bool {
-		on := false
-		tt := mg.NewTesterWith(motionView(&on, cardIn), 200, 200, mg.TesterOptions{Preferences: mg.Preferences{ReduceMotion: reduce}})
-		on = true
+		on := mg.NewSignal(false)
+		tt := mg.NewTesterWith(motionView(on, cardIn), 200, 200, mg.TesterOptions{ReduceMotion: reduce})
+		defer tt.Close()
+		on.Set(true)
 		tt.Frame()
 		tt.Advance(30 * time.Millisecond)
 		return redAt(tt, 40, 78) < redAt(tt, 40, 2)-0.05

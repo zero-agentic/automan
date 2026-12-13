@@ -8,44 +8,12 @@ import (
 	"strings"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/webmirror"
 )
-
-// WebMirror shows the phones' screens in a web browser: on this computer
-// at webmirror.URL, and on the person's other devices through `tailscale
-// serve`, which the person runs. Each link carries one of the mirror's
-// tokens, kept in memory only: Token's can only watch, ControlToken's can
-// also use the phone, and is "" unless Settings.WebMirrorControl is on.
-type WebMirror interface {
-	Token() string
-	ControlToken() string
-	// NewToken replaces both tokens, cutting off every browser.
-	NewToken()
-	// Watchers are the browsers that watch now.
-	Watchers() []webmirror.Watcher
-	// Err says why the mirror could not turn on.
-	Err() error
-	// Tailnet says where `tailscale serve` gives the mirror to the
-	// tailnet; URL is the page without its token.
-	Tailnet(ctx context.Context) RemoteTailnet
-}
-
-// webMirrorState is Settings › Phones › Web mirror's.
-type webMirrorState struct {
-	tn     RemoteTailnet
-	tnAt   time.Time
-	tnBusy bool
-	// approvalLink is the token of the link that adds a phone to answer
-	// approvals (webapprovals.go), made at approvalLinkAt; in memory only.
-	approvalLink   string
-	approvalLinkAt time.Time
-	// approvalPick is, by request, the phone the person said the
-	// browser runs on: a menu label (webApprovalsPicks).
-	approvalPick map[string]string
-}
 
 // webMirrorServe is the command that has Tailscale give the web mirror to
 // the tailnet over HTTPS at https, a port nothing else is served on.
@@ -54,76 +22,90 @@ func webMirrorServe(https string) string {
 	return "tailscale serve --bg --https=" + https + " " + port
 }
 
-// webMirrorTailnet returns what Tailscale last said about the web mirror,
-// and reads it again off the main thread when it is old.
-func (a *app) webMirrorTailnet(c *mg.Context, wm WebMirror) RemoteTailnet {
-	r := &a.webMirror
-	if !r.tnBusy && time.Since(r.tnAt) >= tailnetEveryRemote {
-		r.tnBusy = true
-		go func() {
-			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
-			defer cancel()
-			tn := wm.Tailnet(ctx)
-			a.post(func() { r.tn, r.tnAt, r.tnBusy = tn, time.Now(), false })
-		}()
-	}
-	c.After(tailnetEveryRemote) // also shows how many watch
-	return r.tn
-}
-
 // webMirrorSettings is the Web mirror part of Settings › Phones.
-func (a *app) webMirrorSettings(c *mg.Context) {
+func (a *app) webMirrorSettings() {
 	wm := a.opt.WebMirror
 	if wm == nil {
 		return
 	}
-	p := pal(c)
-	st := &a.settings
-	mg.Column(c).Gap(10).Label(locales.WebMirrorTitle()).Children(func() {
-		settingsHeading(c, locales.WebMirrorTitle(), locales.WebMirrorIntro())
-		group(c).Children(func() {
-			a.toggleRow(c, "web-mirror", locales.WebMirrorToggle(), "", !st.WebMirror, &st.WebMirror)
-			if !st.WebMirror {
-				return
-			}
-			if err := wm.Err(); err != nil {
-				mg.Text(c, locales.WebMirrorFailed(err.Error())).FontSize(fsSmall).TextColor(p.red).Role(mg.RoleStatus).Margin(0, sp4, sp2, sp4)
-			}
-			mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(10, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).Margin(0, sp4, sp2, sp4).
-				Children(func() {
-					mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber)
-					mg.Text(c, locales.WebMirrorWarning()).FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
-				})
-			tn := a.webMirrorTailnet(c, wm)
-			a.webMirrorLinks(c.Key("view"), tn, wm.Token(), locales.WebMirrorLink(), locales.WebMirrorTailnetLink(), locales.WebMirrorLinkDesc(), locales.WebMirrorTailnetLinkDesc())
-			if tn.URL == "" && tn.Name != "" && tn.ServePort != "" {
-				url := "https://" + tn.Name + ":" + tn.ServePort + "/"
-				a.commandBlock(c, locales.WebMirrorTailnetTitle(), locales.WebMirrorTailnetHint(url), webMirrorServe(tn.ServePort),
-					locales.WebMirrorTailnetCommandLabel(), locales.RemoteCopyCommand(), false)
-			}
-			a.toggleRow(c, "web-mirror-control", locales.WebMirrorControlToggle(), locales.WebMirrorControlDesc(), false, &st.WebMirrorControl)
-			if st.WebMirrorControl {
-				mg.Row(c).Gap(sp2).AlignItems(mg.Start).Padding(10, sp3).Radius(rControl).Background(p.amberTint).Border(1, p.amberLine).Margin(0, sp4, sp2, sp4).
-					Children(func() {
-						mg.Icon(c, icAlert).FontSize(iconBody).TextColor(p.amber)
-						mg.Text(c, locales.WebMirrorControlWarning()).FontSize(fsSmall).LineHeight(1.4).Grow(1).MinWidth(0)
-					})
-				a.webMirrorLinks(c.Key("control"), tn, wm.ControlToken(), locales.WebMirrorControlLink(), locales.WebMirrorControlTailnetLink(),
-					locales.WebMirrorControlLinkDesc(), locales.WebMirrorControlTailnetLinkDesc())
-			}
-			a.webApprovalsSettings(c, tn)
-			settingRow(c, locales.WebMirrorNewLink(), locales.WebMirrorNewLinkDesc(), true, func() {
-				mg.Row(c).Gap(sp3).AlignItems(mg.Center).Children(func() {
-					watching := webMirrorWatching(wm.Watchers(), "", false)
-					if watching == "" {
-						watching = locales.WebMirrorNoViewers()
-					}
-					mg.Text(c, watching).FontSize(fsSmall).TextColor(p.ink2)
-					if button(c, locales.WebMirrorNewLinkButton(), btnOpt{small: true}).Clicked() {
-						wm.NewToken()
-						c.Toast(locales.WebMirrorNewLinkDone())
-					}
-				})
+	on := a.settings.Select(func(s *Settings) bool { return s.WebMirror })
+	mg.Column().Style(s10gap).Label(locales.WebMirrorTitle()).Children(func() {
+		settingsHeading(locales.WebMirrorTitle(), locales.WebMirrorIntro())
+		group().Children(func() {
+			mg.DynamicOn(on.Get, func(on bool) {
+				a.settingToggle(locales.WebMirrorToggle(), "", !on, func(s *Settings) *bool { return &s.WebMirror }, nil)
+				if on {
+					a.webMirrorRows(wm)
+				}
+			})
+		})
+	})
+}
+
+// webMirrorRows are Web mirror's rows while it is on. What the mirror
+// says (its error, its tokens, who watches) is read again every
+// tailnetEveryRemote, and Tailscale off the main thread.
+func (a *app) webMirrorRows(wm WebMirror) {
+	c := mg.Current()
+	ver := mg.NewSignal(0)
+	tn := mg.NewSignal(RemoteTailnet{})
+	seq := 0
+	everyWhileShown(tailnetEveryRemote, func() {
+		ver.Set(ver.Peek() + 1)
+		readOff(a, &seq, func() RemoteTailnet {
+			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
+			defer cancel()
+			return wm.Tailnet(ctx)
+		}, tn.Set)
+	})
+	failed := func() string {
+		ver.Get()
+		if err := wm.Err(); err != nil {
+			return locales.WebMirrorFailed(err.Error())
+		}
+		return ""
+	}
+	mg.Show(func() bool { return failed() != "" }, func() {
+		mg.Text(failed).Style(s.FontSize(fsSmall), s.TextColor(pal.red), s.Margin(0, sp4, sp2, sp4)).Role(mg.RoleStatus)
+	})
+	remoteWarning(locales.WebMirrorWarning())
+	a.webMirrorLinks(tn.Get, func() string { ver.Get(); return wm.Token() }, locales.WebMirrorLink(), locales.WebMirrorTailnetLink(),
+		locales.WebMirrorLinkDesc(), locales.WebMirrorTailnetLinkDesc())
+	// Where `tailscale serve` would give the mirror, while it does not.
+	type serving struct{ name, port string }
+	serve := func() serving {
+		if t := tn.Get(); t.URL == "" && t.Name != "" && t.ServePort != "" {
+			return serving{t.Name, t.ServePort}
+		}
+		return serving{}
+	}
+	mg.DynamicOn(serve, func(at serving) {
+		if at.name == "" {
+			return
+		}
+		url := "https://" + at.name + ":" + at.port + "/"
+		commandBlock(locales.WebMirrorTailnetTitle(), locales.WebMirrorTailnetHint(url), webMirrorServe(at.port),
+			locales.WebMirrorTailnetCommandLabel(), locales.RemoteCopyCommand(), false)
+	})
+	control := a.settings.Select(func(s *Settings) bool { return s.WebMirrorControl })
+	a.settingToggle(locales.WebMirrorControlToggle(), locales.WebMirrorControlDesc(), false,
+		func(s *Settings) *bool { return &s.WebMirrorControl }, nil)
+	mg.Show(control, func() {
+		remoteWarning(locales.WebMirrorControlWarning())
+		a.webMirrorLinks(tn.Get, func() string { ver.Get(); return wm.ControlToken() }, locales.WebMirrorControlLink(),
+			locales.WebMirrorControlTailnetLink(), locales.WebMirrorControlLinkDesc(), locales.WebMirrorControlTailnetLinkDesc())
+	})
+	a.webApprovalsSettings(tn.Get)
+	settingRow(locales.WebMirrorNewLink(), locales.WebMirrorNewLinkDesc(), true, func() {
+		mg.Row().Style(s.Gap(sp3), s.Align(s.Center)).Children(func() {
+			mg.Text(func() string {
+				ver.Get()
+				return nonEmpty(webMirrorWatching(wm.Watchers(), "", false), locales.WebMirrorNoViewers())
+			}).Style(secondary)
+			button(locales.WebMirrorNewLinkButton(), btnOpt{small: true}).OnClick(func() {
+				wm.NewToken()
+				ver.Set(ver.Peek() + 1)
+				c.Toast(locales.WebMirrorNewLinkDone())
 			})
 		})
 	})
@@ -131,33 +113,29 @@ func (a *app) webMirrorSettings(c *mg.Context) {
 
 // webMirrorLinks are the rows of a link to the mirror with token: on this
 // computer, with Open and Copy, and through the tailnet while `tailscale
-// serve` gives the mirror to it. c is keyed apart for each kind of link;
-// the token, a secret, is never a key.
-func (a *app) webMirrorLinks(c *mg.Context, tn RemoteTailnet, token, localTitle, tailnetTitle, localDesc, tailnetDesc string) {
-	if token == "" {
-		return
-	}
+// serve` gives the mirror to it. The token, a secret, shows only after
+// "#", and never on screen.
+func (a *app) webMirrorLinks(tn func() RemoteTailnet, token func() string, localTitle, tailnetTitle, localDesc, tailnetDesc string) {
+	c := mg.Current()
 	local := webmirror.URL()
-	settingRow(c, localTitle, localDesc, false, func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, local+"#…").Font("monospace").FontSize(12.5)
-			if button(c.Key("open"), locales.WebMirrorOpen(), btnOpt{small: true}).Clicked() {
-				openURL(c, local+"#"+token, func(error) {})
-			}
-			if button(c.Key("copy"), "", btnOpt{small: true, icon: icCopy, label: locales.WebMirrorCopyLink()}).Clicked() {
-				a.copy(c, local+"#"+token, locales.WebMirrorCopiedLink())
-			}
+	mg.Show(func() bool { return token() != "" }, func() {
+		settingRow(localTitle, localDesc, false, func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				mg.Text(local+"#…").Style(s.Font("monospace"), s.FontSize(12.5))
+				button(locales.WebMirrorOpen(), btnOpt{small: true}).OnClick(func() { openURL(c, local+"#"+token(), func(error) {}) })
+				button("", btnOpt{small: true, icon: icCopy, label: locales.WebMirrorCopyLink()}).
+					OnClick(func() { copyText(c, local+"#"+token(), locales.WebMirrorCopiedLink()) })
+			})
 		})
-	})
-	if tn.URL == "" {
-		return
-	}
-	settingRow(c, tailnetTitle, tailnetDesc, false, func() {
-		mg.Row(c).Gap(8).AlignItems(mg.Center).Children(func() {
-			mg.Text(c, tn.URL+"#…").Font("monospace").FontSize(12.5)
-			if button(c.Key("copy-tn"), "", btnOpt{small: true, icon: icCopy, label: locales.WebMirrorCopyTailnetLink()}).Clicked() {
-				a.copy(c, tn.URL+"#"+token, locales.WebMirrorCopiedLink())
-			}
+		url := func() string { return tn().URL }
+		mg.Show(func() bool { return url() != "" }, func() {
+			settingRow(tailnetTitle, tailnetDesc, false, func() {
+				mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+					mg.Text(func() string { return url() + "#…" }).Style(s.Font("monospace"), s.FontSize(12.5))
+					button("", btnOpt{small: true, icon: icCopy, label: locales.WebMirrorCopyTailnetLink()}).
+						OnClick(func() { copyText(c, url()+"#"+token(), locales.WebMirrorCopiedLink()) })
+				})
+			})
 		})
 	})
 }
@@ -196,29 +174,47 @@ func webMirrorWatching(ws []webmirror.Watcher, device string, who bool) string {
 // webMirrorBadge shows, on a phone's row of the sidebar, that browsers
 // watch it through the web mirror: an eye, or a hand when one can use the
 // phone, with how many; who they are in its tooltip.
-func (a *app) webMirrorBadge(c *mg.Context, device string) {
+func (a *app) webMirrorBadge(device string) {
 	wm := a.opt.WebMirror
-	if wm == nil || !a.settings.WebMirror {
+	if wm == nil {
 		return
 	}
-	ws := wm.Watchers()
-	text := webMirrorWatching(ws, device, true)
-	if text == "" {
-		return
+	on := a.settings.Select(func(s *Settings) bool { return s.WebMirror })
+	ver := mg.NewSignal(0)
+	everyWhileShown(tailnetEveryRemote, func() { ver.Set(ver.Peek() + 1) })
+	type badge struct {
+		text string
+		n    int
+		hand bool
 	}
-	n, ic := 0, icEye
-	for _, w := range ws {
-		if w.Device == device {
-			n++
-			if w.Control {
-				ic = icHand
+	b := mg.NewMemo(func() badge {
+		ver.Get()
+		if !on.Get() {
+			return badge{}
+		}
+		ws := wm.Watchers()
+		out := badge{text: webMirrorWatching(ws, device, true)}
+		for _, w := range ws {
+			if w.Device == device {
+				out.n++
+				out.hand = out.hand || w.Control
 			}
 		}
-	}
-	p := pal(c)
-	mg.Row(c).Gap(3).AlignItems(mg.Center).Padding(1, 6).Radius(99).Background(p.amberTint).TextColor(p.amber).
-		Tooltip(text).Label(text).Children(func() {
-		mg.Icon(c, ic).FontSize(iconMicro)
-		mg.Text(c, strconv.Itoa(n)).FontSize(fsCaption).FontWeight(fwMedium)
+		return out
+	})
+	mg.DynamicOn(b.Get, func(b badge) {
+		if b.text == "" {
+			return
+		}
+		ic := icEye
+		if b.hand {
+			ic = icHand
+		}
+		mg.Row().Style(watchBadge).Tooltip(b.text).Label(b.text).Children(func() {
+			mg.Icon(ic).Style(s.FontSize(iconMicro))
+			mg.Text(strconv.Itoa(b.n)).Style(s.FontSize(fsCaption), s.FontWeight(fwMedium))
+		})
 	})
 }
+
+var watchBadge = s.Of(s.Gap(3), s.Align(s.Center), s.Padding(1, 6), s.Radius(99), s.Background(pal.amberTint), s.TextColor(pal.amber))

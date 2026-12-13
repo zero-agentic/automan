@@ -76,34 +76,44 @@ func (cc controlCase) set(ta *testApp, d *gateway.DeviceView) *gateway.TaskView 
 	if cc.status == gateway.DeviceOffline {
 		d.Info.State = driver.StateOffline
 	}
-	ta.tasks = slices.DeleteFunc(ta.tasks, func(t gateway.TaskView) bool { return t.DeviceID == id })
-	ta.needs = slices.DeleteFunc(ta.needs, func(n gateway.NeedView) bool { return n.DeviceID == id })
-	delete(ta.unlocks, id)
-	if cc.unlock {
-		ta.unlocks[id] = true
-	}
-	var t *gateway.TaskView
+	tasks := slices.DeleteFunc(slices.Clone(ta.tasks.Peek()), func(t gateway.TaskView) bool { return t.DeviceID == id })
+	needs := slices.DeleteFunc(slices.Clone(ta.needs.Peek()), func(n gateway.NeedView) bool { return n.DeviceID == id })
+	var tk *gateway.TaskView
 	if cc.task != "" {
-		ta.tasks = append(ta.tasks, gateway.TaskView{ID: "t1", DeviceID: id, Agent: "Claude Code", Title: "Reorder lunch", State: cc.task, Started: time.Now(),
+		tasks = append(tasks, gateway.TaskView{ID: "t1", DeviceID: id, Agent: "Claude Code", Title: "Reorder lunch", State: cc.task, Started: time.Now(),
 			AgentLeft: cc.left})
-		t = &ta.tasks[len(ta.tasks)-1]
+		tcopy := tasks[len(tasks)-1]
+		tk = &tcopy
 	}
 	if cc.need != "" {
-		ta.needs = append(ta.needs, gateway.NeedView{ID: "n1", Kind: cc.need, DeviceID: id, DeviceName: d.Info.Name, Agent: "Claude Code", TaskID: "t1",
+		needs = append(needs, gateway.NeedView{ID: "n1", Kind: cc.need, DeviceID: id, DeviceName: d.Info.Name, Agent: "Claude Code", TaskID: "t1",
 			Title: "Sign in to Dinely, please.", Created: time.Now(), Deadline: time.Now().Add(time.Hour)})
 	}
-	return t
+	devs := slices.Clone(ta.devices.Peek())
+	for i := range devs {
+		if devs[i].Info.ID == id {
+			devs[i] = *d
+		}
+	}
+	ta.load(devs, tasks, needs, true, true, true)
+	u := map[string]bool{}
+	if cc.unlock {
+		u[id] = true
+	}
+	ta.phone.unlocks.Set(u)
+	return tk
 }
 
 func TestControlOf(t *testing.T) {
 	inLanguage(t, "en")
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices.Peek()) == 1 })
+	base := ta.devices.Peek()[0]
 	for _, cc := range controlCases() {
 		t.Run(cc.name, func(t *testing.T) {
-			d := ta.devices[0]
+			d := base
 			tk := cc.set(ta, &d)
-			got := ta.controlOf(d, tk, cc.conv)
+			got := mg.Untrack(func() control { return ta.controlOf(d, tk, cc.conv) })
 			if got.state != cc.state || got.text.bold != cc.bold || got.text.rest != cc.rest {
 				t.Errorf("state %d %q %q, want %d %q %q", got.state, got.text.bold, got.text.rest, cc.state, cc.bold, cc.rest)
 			}
@@ -120,22 +130,33 @@ func TestControlOf(t *testing.T) {
 // instead of how to answer and that it works, in each language.
 func TestHandoffCardAgentLeft(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices.Peek()) == 1 })
+	base := ta.devices.Peek()[0]
 	for _, lang := range testLanguages() {
 		inLanguage(t, lang)
-		d := ta.devices[0]
+		d := base
 		cc := controlCase{status: gateway.DeviceNeedsYou, task: gateway.TaskWaiting, need: gateway.NeedHandoff, left: true}
 		tk := cc.set(ta, &d)
-		ta.devices[0] = d
-		card := mg.NewTester(func(c *mg.Context) { ta.needCard(c, ta.needs[0], false) }, 420, 400)
+		n := ta.needs.Peek()[0]
+		card := newTester(t, func() {
+			useTheme()
+			mg.Column().Children(func() { ta.needCard(n) })
+		}, 420, 400)
+		inLanguage(t, lang, card)
 		card.Frame()
-		if !hasText(card, locales.ControlLeft("Claude Code")) || !hasText(card, locales.ControlLeftShort()) || hasText(card, locales.NeedsAskEyebrow("Claude Code")) {
+		if !card.HasText(locales.ControlLeft("Claude Code")) || !card.HasText(locales.ControlLeftShort()) || card.HasText(locales.NeedsAskEyebrow("Claude Code")) {
 			t.Errorf("%s: the card reads %q, want %q and %q", lang, card.Texts(), locales.ControlLeft("Claude Code"), locales.ControlLeftShort())
 		}
 		th := thread{ref: threadRef{Task: tk.ID}, task: tk}
-		run := mg.NewTester(func(c *mg.Context) { ta.threadPane(c, d, th) }, 400, 500)
+		run := newTester(t, func() {
+			useTheme()
+			dev := ta.phoneMemo(d.Info.ID)
+			thMemo := mg.NewMemoFunc(func() thread { return th }, sameThread)
+			mg.Column().Children(func() { ta.threadPane(ta.right.phone(d.Info.ID), dev, thMemo) })
+		}, 400, 500)
+		inLanguage(t, lang, run)
 		run.Frame()
-		if want := "Claude Code " + locales.TasksStatusLeft() + " · "; !hasText(run, want) || hasText(run, locales.TasksStatusWaiting()) {
+		if want := "Claude Code " + locales.TasksStatusLeft() + " · "; !run.HasText(want) || run.HasText(locales.TasksStatusWaiting()) {
 			t.Errorf("%s: the run reads %q, want %q", lang, run.Texts(), want)
 		}
 	}
@@ -147,14 +168,19 @@ func TestHandoffCardAgentLeft(t *testing.T) {
 func TestControlSameButtonsEverywhere(t *testing.T) {
 	inLanguage(t, "en")
 	ta := newTestApp(t, fakeapi.OnePhone)
-	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) == 1 })
-	ta.grid.size = sizeLarge
-	shown := func(view func(*mg.Context), w, h int) []string {
-		tt := mg.NewTester(view, w, h)
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices.Peek()) == 1 })
+	base := ta.devices.Peek()[0]
+	ta.phone.wall.size.Set(sizeLarge)
+	shown := func(t *testing.T, view func(), w, h float32) []string {
+		t.Helper()
+		tt := newTester(t, func() {
+			useTheme()
+			view()
+		}, w, h)
 		tt.Frame()
 		var out []string
 		for _, name := range []string{locales.PhoneTakeOver(), locales.NeedsDone(), locales.PhoneHandBack()} {
-			if _, ok := tt.Access(name); ok {
+			if _, ok := tt.AccessNamed(name); ok {
 				out = append(out, name)
 			}
 		}
@@ -165,9 +191,8 @@ func TestControlSameButtonsEverywhere(t *testing.T) {
 			continue // no live surface, or no task to show on all of them
 		}
 		t.Run(cc.name, func(t *testing.T) {
-			d := ta.devices[0]
+			d := base
 			cc.set(ta, &d)
-			ta.devices[0] = d
 			var want []string
 			for _, b := range []struct {
 				on   bool
@@ -177,18 +202,37 @@ func TestControlSameButtonsEverywhere(t *testing.T) {
 					want = append(want, b.name)
 				}
 			}
-			ctl := ta.controlAt(d)
+			ctl := mg.Untrack(func() control { return ta.controlAt(d) })
+			pw := &phoneWin{top: mg.NewSignal(false)}
 			surfaces := map[string][]string{
-				"tile":   shown(func(c *mg.Context) { ta.phoneTile(c, d, 320, ta.devices) }, 400, 700),
-				"window": shown(func(c *mg.Context) { ta.phoneWindowBar(c, d, true, 600) }, 600, 60),
+				"tile": shown(t, func() {
+					sh := mg.NewMemoFunc(func() []gateway.DeviceView { return ta.devices.Get() }, nil)
+					ta.phoneTile(d.Info.ID, func() float32 { return 320 }, sh)
+				}, 400, 700),
+				"window": shown(t, func() {
+					dev := ta.phoneMemo(d.Info.ID)
+					ta.phoneWindowBar(pw, dev, func() bool { return true })
+				}, 600, 60),
 			}
 			if ctl.offers() {
-				surfaces["chip"] = shown(func(c *mg.Context) { ta.controlChip(c, d.Info.ID, ctl) }, 500, 60)
+				surfaces["chip"] = shown(t, func() {
+					dev := ta.phoneMemo(d.Info.ID)
+					ta.controlChip(d.Info.ID, ta.controlMemo(dev))
+				}, 500, 60)
 			}
 			if cc.task != "" {
-				ta.jobs.row = 1
+				ta.jobs.row.Set(1)
 				rows := []jobRow{{n: 1, kind: rowRunning, sub: operator.SubTask{Device: d.Info.ID, DeviceName: d.Info.Name}}}
-				surfaces["job row"] = shown(func(c *mg.Context) { ta.rowDrawer(c, operator.Job{ID: "j1"}, rows) }, 900, 700)
+				surfaces["job row"] = shown(t, func() {
+					v := &jobView{
+						a:    ta.app,
+						id:   "j1",
+						c:    mg.Current(),
+						job:  mg.NewMemoFunc(func() operator.Job { return operator.Job{ID: "j1"} }, nil),
+						rows: mg.NewMemoFunc(func() []jobRow { return rows }, nil),
+					}
+					v.drawer()
+				}, 900, 700)
 			}
 			for where, got := range surfaces {
 				if where == "window" && !ctl.offers() {
@@ -209,17 +253,17 @@ func TestHandBackWithANote(t *testing.T) {
 	inLanguage(t, "en")
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.waitFor(t, "the payment approval", func() bool { _, ok := ta.approval(); return ok })
-	id := ta.devices[0].Info.ID
-	tt := mg.NewTester(ta.view, 1280, 820)
+	id := ta.devices.Peek()[0].Info.ID
+	tt := newTester(t, ta.view, 1280, 820)
 	ta.takeOver(id)
-	ta.waitFor(t, "control", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	ta.waitFor(t, "control", func() bool { return ta.devices.Peek()[0].Status == gateway.DeviceInControl })
 	tt.Frame()
-	if _, ok := tt.Access("Note for Claude Code"); !ok {
+	if _, ok := tt.AccessNamed("Note for Claude Code"); !ok {
 		t.Fatalf("no box for the note: %q", tt.Texts())
 	}
 	steps := func() string {
 		var out []string
-		for _, s := range ta.taskOf(id).Steps {
+		for _, s := range taskOf(ta.tasks.Peek(), id).Steps {
 			out = append(out, s.Text)
 		}
 		return strings.Join(out, "\n")
@@ -235,8 +279,8 @@ func TestHandBackWithANote(t *testing.T) {
 	for _, m := range []mg.Modifiers{mg.Shift, mg.Alt} { // they break the line
 		tt.Key(m, mg.KeyEnter)
 		tt.Frame()
-		if dr := ta.draftOf(newDraft(id)); !strings.HasSuffix(dr.text, "\n") || ta.devices[0].Status != gateway.DeviceInControl {
-			t.Fatalf("%v+Enter: the box holds %q, the phone is %v", m, dr.text, ta.devices[0].Status)
+		if dr := ta.draftOf(newDraft(id)); !strings.HasSuffix(dr.text.Peek(), "\n") || ta.devices.Peek()[0].Status != gateway.DeviceInControl {
+			t.Fatalf("%v+Enter: the box holds %q, the phone is %v", m, dr.text.Peek(), ta.devices.Peek()[0].Status)
 		}
 		tt.Key(0, mg.KeyBackspace)
 		tt.Frame()
@@ -244,28 +288,28 @@ func TestHandBackWithANote(t *testing.T) {
 	tt.Compose("hao", 3) // an input method's Enter is its own
 	tt.Key(0, mg.KeyEnter)
 	tt.Frame()
-	if ta.devices[0].Status != gateway.DeviceInControl {
+	if ta.devices.Peek()[0].Status != gateway.DeviceInControl {
 		t.Fatal("Enter while an input method composed handed back")
 	}
 	tt.Compose("", 0)
 	tt.Frame()
 	tt.Key(0, mg.KeyEnter)
-	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	ta.waitFor(t, "the hand-back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 	if s := steps(); !strings.Contains(s, "Your note: “I changed the note to “no onions””") {
 		t.Errorf("the task's steps: %s", s)
 	}
-	if dr := ta.draftOf(newDraft(id)); dr.text != "" {
-		t.Errorf("the box kept %q", dr.text)
+	if dr := ta.draftOf(newDraft(id)); dr.text.Peek() != "" {
+		t.Errorf("the box kept %q", dr.text.Peek())
 	}
 
 	// Hand back, with an empty box, hands back at once.
 	ta.takeOver(id)
-	ta.waitFor(t, "control again", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	ta.waitFor(t, "control again", func() bool { return ta.devices.Peek()[0].Status == gateway.DeviceInControl })
 	tt.Frame()
 	if err := tt.Click(locales.PhoneHandBack()); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the second hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	ta.waitFor(t, "the second hand-back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 }
 
 // TestComposerTurnsToHandBack: a touch on the mirror takes the phone over
@@ -274,11 +318,11 @@ func TestHandBackWithANote(t *testing.T) {
 func TestComposerTurnsToHandBack(t *testing.T) {
 	inLanguage(t, "en")
 	ta, fp, tt := newAskApp(t, false, true)
-	id := ta.devices[0].Info.ID
-	ta.waitFor(t, "the demo task", func() bool { tk := ta.taskOf(id); return tk != nil && running(tk.State) })
+	id := ta.devices.Peek()[0].Info.ID
+	ta.waitFor(t, "the demo task", func() bool { tk := taskOf(ta.tasks.Peek(), id); return tk != nil && running(tk.State) })
 	now := time.Now()
 	fp.mu.Lock()
-	fp.status[id] = operator.Status{ID: "c1", Device: id, Task: "Reorder lunch", Started: now, Resumed: now, TaskID: ta.taskOf(id).ID,
+	fp.status[id] = operator.Status{ID: "c1", Device: id, Task: "Reorder lunch", Started: now, Resumed: now, TaskID: taskOf(ta.tasks.Peek(), id).ID,
 		Stretches: []hrt.Stretch{{Started: now, Opening: "Reorder lunch"}}}
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Automan")
@@ -288,36 +332,36 @@ func TestComposerTurnsToHandBack(t *testing.T) {
 	tt.Type("Use the red one")
 	tt.Frame()
 	now2 := locales.ComposerKeysNow(sendKeys(), locales.PhoneHandBack())
-	if hasText(tt, now2) {
+	if tt.HasText(now2) {
 		t.Fatalf("the line shows before the takeover: %q", tt.Texts())
 	}
 
 	if err := ta.api.Touch(id, driver.TouchDown, screen.Point{X: 10, Y: 10}); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the takeover", func() bool { return ta.devices[0].Status == gateway.DeviceInControl })
+	ta.waitFor(t, "the takeover", func() bool { return ta.devices.Peek()[0].Status == gateway.DeviceInControl })
 	tt.Frame()
-	if _, ok := tt.Access("Note for Automan"); !ok {
+	if _, ok := tt.AccessNamed("Note for Automan"); !ok {
 		t.Fatalf("the box is not for the note: %q", tt.Texts())
 	}
-	if !hasText(tt, now2) {
+	if !tt.HasText(now2) {
 		t.Errorf("no %q in %q", now2, tt.Texts())
 	}
-	if dr := ta.draftOf("c1"); dr.text != "Use the red one" {
-		t.Errorf("the box holds %q", dr.text)
+	if dr := ta.draftOf("c1"); dr.text.Peek() != "Use the red one" {
+		t.Errorf("the box holds %q", dr.text.Peek())
 	}
 	// The box sends its words with Hand back; Stop takes the send
 	// button's place once it is empty.
 	if _, ok := tt.AccessByRole(mg.RoleButton, locales.PhoneHandBack()); !ok {
 		t.Errorf("no Hand back in the box: %q", tt.Texts())
 	}
-	if _, ok := tt.Access(locales.DockStop("Automan")); ok {
+	if _, ok := tt.AccessNamed(locales.DockStop("Automan")); ok {
 		t.Errorf("a bar with Stop: %q", tt.Texts())
 	}
 	tt.Key(0, mg.KeyEnter)
-	ta.waitFor(t, "the hand-back", func() bool { return ta.devices[0].Status != gateway.DeviceInControl })
+	ta.waitFor(t, "the hand-back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 	var steps []string
-	for _, s := range ta.taskOf(id).Steps {
+	for _, s := range taskOf(ta.tasks.Peek(), id).Steps {
 		steps = append(steps, s.Text)
 	}
 	if !strings.Contains(strings.Join(steps, "\n"), "Your note: “Use the red one”") {
@@ -333,8 +377,10 @@ func TestComposerTurnsToHandBack(t *testing.T) {
 func TestComposerAnswersAHandoff(t *testing.T) {
 	inLanguage(t, "en")
 	ta := newTestAppTimeout(t, fakeapi.Handoff, 10*time.Minute)
-	ta.waitFor(t, "the handoff", func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.waitFor(t, "the handoff", func() bool {
+		return mg.Untrack(func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
+	})
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click("Note for Claude Code"); err != nil {
 		t.Fatalf("%v: %q", err, tt.Texts())
@@ -342,9 +388,11 @@ func TestComposerAnswersAHandoff(t *testing.T) {
 	tt.Type("Signed in as Ann")
 	tt.Frame()
 	tt.Key(0, mg.KeyEnter)
-	ta.waitFor(t, "the handoff to end", func() bool { _, ok := ta.handoffFor("pixel-9"); return !ok })
+	ta.waitFor(t, "the handoff to end", func() bool {
+		return !mg.Untrack(func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })
+	})
 	var steps []string
-	for _, s := range ta.taskOf("pixel-9").Steps {
+	for _, s := range taskOf(ta.tasks.Peek(), "pixel-9").Steps {
 		steps = append(steps, s.Text)
 	}
 	if !strings.Contains(strings.Join(steps, "\n"), "Signed in as Ann") {

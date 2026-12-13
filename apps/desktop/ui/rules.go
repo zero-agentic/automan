@@ -2,10 +2,12 @@ package ui
 
 import (
 	"errors"
+	"fmt"
+	"reflect"
 	"slices"
 	"strings"
-	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -101,32 +103,6 @@ func ruleSummary(r gateway.RuleView) string {
 	return strings.Join(parts, " · ")
 }
 
-// rulesState is Settings › Safety › Rules.
-type rulesState struct {
-	view     gateway.RulesView
-	loaded   bool
-	seq      int
-	lastLoad time.Time
-	err      string // why the last change of a row was not saved
-
-	editing  bool
-	edit     int    // the rule in the form: an index of view.File, or len(view.File) for a new one
-	editName string // the name the rule in the form had, to find it again when the rules change
-	form     ruleForm
-	formErr  string
-	saving   bool
-	common   bool // Add common rule's menu shows
-
-	// confirm holds a change that removes or changes a rule that blocks,
-	// until the person confirms it, with the rules it was made from.
-	confirm     bool
-	pending     []gateway.RuleView
-	pendingBase []gateway.RuleView
-	pendingRule string
-	pendingGone bool // removed rather than changed
-	pendingForm bool // the change comes from the form
-}
-
 // ruleForm is the form of a rule being added or changed.
 type ruleForm struct {
 	name, apps, labels string
@@ -171,339 +147,436 @@ func (f ruleForm) rule() gateway.RuleView {
 	return r
 }
 
-func (s *rulesState) load(a *app, ed rulesEditor) {
-	s.seq++
-	seq := s.seq
-	s.lastLoad = time.Now()
-	go func() {
-		v := ed.Rules()
-		a.post(func() {
-			if seq != s.seq {
-				return
-			}
-			s.view, s.loaded = v, true
-			s.findEdited()
-		})
-	}()
+// safetyShared is what Settings › Safety keeps for other screens: the
+// rules as the gateway last told them, which the mode menu counts the
+// ask rules of (askRules).
+type safetyShared struct {
+	a     *app
+	rules *mg.Signal[rulesNow]
+	seq   int // counts the reads, so that a read a change overtook is dropped
 }
 
-// findEdited points the form at the rule it changes in rules read again,
-// by name: a hand edit of rules.yaml may have moved it. A rule that is
-// gone is added when the form is saved.
-func (s *rulesState) findEdited() {
-	if !s.editing {
-		return
-	}
-	s.edit = len(s.view.File)
-	if s.editName == "" {
-		return
-	}
-	for i, r := range s.view.File {
-		if r.Name == s.editName {
-			s.edit = i
-			return
-		}
-	}
+// rulesNow is the rules as last read, and whether they were.
+type rulesNow struct {
+	view   gateway.RulesView
+	loaded bool
 }
 
-// open opens the form on the i-th rule, or on a new one with i ==
-// len(view.File).
-func (s *rulesState) open(i int, r gateway.RuleView) {
-	s.editing, s.edit, s.form, s.formErr, s.editName = true, i, newRuleForm(r), "", ""
-	if i < len(s.view.File) {
-		s.editName = s.view.File[i].Name
-	}
+func (s *safetyShared) init(a *app) {
+	s.a = a
+	s.rules = mg.NewSignalFunc(rulesNow{}, func(x, y rulesNow) bool { return x.loaded == y.loaded && reflect.DeepEqual(x.view, y.view) })
 }
 
-// readRules reads the rules again when it has not in the last five
-// seconds, unless the form or a save holds them.
+// readRules reads the rules again, off the main thread.
 func (a *app) readRules() {
-	ed, ok := a.api.(rulesEditor)
-	st := &a.rules
-	if ok && time.Since(st.lastLoad) > 5*time.Second && (!st.loaded || !st.editing && !st.saving) {
-		st.load(a, ed)
-	}
-}
-
-// rulesSection is Settings › Safety › Rules.
-func (a *app) rulesSection(c *mg.Context) {
 	ed, ok := a.api.(rulesEditor)
 	if !ok {
 		return
 	}
-	p := pal(c)
-	st := &a.rules
-	a.readRules()
-	c.After(5 * time.Second)
-	broken := a.fileBroken(rulesYAML)
-	mg.Column(c).Gap(10).Label(locales.SettingsRules()).Children(func() {
-		mg.Row(c).Gap(sp3).AlignItems(mg.End).Children(func() {
-			settingsHeading(c, locales.SettingsRules(), locales.SettingsRulesIntro()).Grow(1).MinWidth(0)
-			busy := !st.loaded || st.editing || st.saving || broken
-			a.commonRules(c, ed, busy)
-			add := button(c, locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(busy)
-			if add.Clicked() {
-				st.open(len(st.view.File), gateway.RuleView{Decision: "ask"})
-			}
-		})
-		subHeading(c, locales.SettingsRulesYours(), locales.SettingsRulesAskInRules())
-		group(c).Children(func() {
-			if st.loaded && len(st.view.File) == 0 && !st.editing {
-				groupRow(c, mg.Row(c).AlignItems(mg.Center), true).Children(func() {
-					mg.Text(c, locales.SettingsRulesNone()).FontSize(fsSmall).TextColor(p.ink3)
-				})
-			}
-			adding := st.editing && st.edit >= len(st.view.File)
-			for i, r := range st.view.File {
-				if st.editing && st.edit == i {
-					a.ruleForm(c, ed)
-					continue
-				}
-				a.ruleRow(c, ed, i, r, i == len(st.view.File)-1 && !adding)
-			}
-			if adding {
-				a.ruleForm(c, ed)
-			}
-		})
-		if st.err != "" {
-			mg.Text(c, st.err).FontSize(fsSmall).TextColor(p.red)
-		}
-		subHeading(c, locales.SettingsRulesBuiltIn(), locales.SettingsRulesBuiltInDesc())
-		group(c).Children(func() {
-			for i, r := range st.view.BuiltIn {
-				ruleLine(c, "builtin-"+r.Name, ruleName(r.Name), ruleSummary(r), r.Decision, i == len(st.view.BuiltIn)-1 && !st.loaded, nil)
-			}
-			if st.loaded {
-				// With Allow passwords on phones on, the rule asks on phones
-				// (and still refuses the phone's own passcode).
-				decision := "deny"
-				if a.settings.PhoneCredentials {
-					decision = "ask"
-				}
-				ruleLine(c, "builtin-credentials", locales.SettingsRulesCredentials(), locales.SettingsRulesCredentialsDesc(), decision, true, nil)
-			}
-		})
-	})
-	if st.confirm {
-		title := locales.SettingsRulesWeakenTitle(st.pendingRule)
-		ok := locales.SettingsChange()
-		if st.pendingGone {
-			title, ok = locales.SettingsRulesRemoveTitle(st.pendingRule), locales.SettingsRulesRemoveConfirm()
-		}
-		switch mg.AlertDialog(c, &st.confirm, title, locales.SettingsRulesWeakenMessage(), locales.SettingsCancel(), ok) {
-		case 1:
-			a.saveRules(ed, st.pendingBase, st.pending, st.pendingForm)
-		}
-		if !st.confirm {
-			st.pending, st.pendingBase = nil, nil
+	readOff(a, &a.safety.seq, ed.Rules, func(v gateway.RulesView) { a.safety.rules.Set(rulesNow{v, true}) })
+}
+
+// setRuleFile shows the rules file's rules as list, before the gateway
+// read them back; a read under way has the old ones.
+func (a *app) setRuleFile(list []gateway.RuleView) {
+	r := a.safety.rules.Peek()
+	r.view.File = list
+	a.safety.rules.Set(r)
+	a.safety.seq++
+}
+
+// askRules counts the person's ask rules, followed.
+func (a *app) askRules() int {
+	n := 0
+	for _, r := range a.safety.rules.Get().view.File {
+		if r.Decision == "ask" {
+			n++
 		}
 	}
+	return n
+}
+
+// rulesView is Settings › Safety › Rules while it shows: the form of the
+// rule being added or changed, and a change waiting for the person's OK.
+type rulesView struct {
+	v  *settingsView
+	a  *app
+	ed rulesEditor
+
+	saving *mg.Signal[bool]
+	err    *mg.Signal[string] // why the last change of a row was not saved
+
+	// editing is whether the form shows, on the rule edit (an index of the
+	// file's rules, or their count for a new one), which had the name
+	// editName, to find it again when the rules change.
+	editing  *mg.Signal[bool]
+	edit     *mg.Signal[int]
+	editName string
+	formErr  *mg.Signal[string]
+	// The form's fields.
+	name, apps, labels, decision *mg.Signal[string]
+	actions, cats                map[string]*mg.Signal[bool]
+	others                       []string
+
+	// confirm holds a change that removes or changes a rule that blocks,
+	// until the person confirms it, with the rules it was made from.
+	confirm *mg.Signal[bool]
+	gone    *mg.Signal[bool]   // removed rather than changed
+	rule    *mg.Signal[string] // the rule it is about
+	pending rulesChange
+}
+
+// rulesChange is a change of the rules: the rules it was made from, the
+// rules it makes, the rule it is about, and whether it comes from the form.
+type rulesChange struct {
+	base, list []gateway.RuleView
+	rule       string
+	fromForm   bool
+}
+
+func (v *settingsView) newRulesView(ed rulesEditor) *rulesView {
+	r := &rulesView{v: v, a: v.a, ed: ed, saving: mg.NewSignal(false), err: mg.NewSignal(""),
+		editing: mg.NewSignal(false), edit: mg.NewSignal(0), formErr: mg.NewSignal(""),
+		name: mg.NewSignal(""), apps: mg.NewSignal(""), labels: mg.NewSignal(""), decision: mg.NewSignal("ask"),
+		actions: map[string]*mg.Signal[bool]{}, cats: map[string]*mg.Signal[bool]{},
+		confirm: mg.NewSignal(false), gone: mg.NewSignal(false), rule: mg.NewSignal("")}
+	for _, n := range ruleActionNames {
+		r.actions[n.id] = mg.NewSignal(false)
+	}
+	for _, n := range ruleCategoryNames {
+		r.cats[n.id] = mg.NewSignal(false)
+	}
+	return r
+}
+
+// file is the rules file's rules, followed.
+func (r *rulesView) file() []gateway.RuleView { return r.a.safety.rules.Get().view.File }
+
+// busy reports, followed, whether the rules cannot change now.
+func (r *rulesView) busy() bool {
+	return !r.a.safety.rules.Get().loaded || r.editing.Get() || r.saving.Get() || r.v.broken(rulesYAML)()
+}
+
+// open opens the form on the i-th rule, or on a new one with i the count
+// of the file's rules.
+func (r *rulesView) open(i int, rule gateway.RuleView) {
+	f := newRuleForm(rule)
+	r.name.Set(f.name)
+	r.apps.Set(f.apps)
+	r.labels.Set(f.labels)
+	r.decision.Set(f.decision)
+	for id, on := range r.actions {
+		on.Set(f.actions[id])
+	}
+	for id, on := range r.cats {
+		on.Set(f.cats[id])
+	}
+	r.others = f.others
+	r.editName = ""
+	if file := r.a.safety.rules.Peek().view.File; i < len(file) {
+		r.editName = file[i].Name
+	}
+	r.edit.Set(i)
+	r.formErr.Set("")
+	r.editing.Set(true)
+}
+
+// form is the form's rule as filled in.
+func (r *rulesView) form() ruleForm {
+	f := ruleForm{name: r.name.Peek(), apps: r.apps.Peek(), labels: r.labels.Peek(), decision: r.decision.Peek(),
+		actions: map[string]bool{}, cats: map[string]bool{}, others: r.others}
+	for id, on := range r.actions {
+		f.actions[id] = on.Peek()
+	}
+	for id, on := range r.cats {
+		f.cats[id] = on.Peek()
+	}
+	return f
+}
+
+// rulesSection is Settings › Safety › Rules: the rules are read every
+// listRefresh while they show, unless the form or a save holds them, and
+// as the rules file is saved.
+func (v *settingsView) rulesSection() {
+	a := v.a
+	ed, ok := a.api.(rulesEditor)
+	if !ok {
+		return
+	}
+	r := v.newRulesView(ed)
+	readWhileShown(func() {
+		if !a.safety.rules.Peek().loaded || !r.editing.Peek() && !r.saving.Peek() {
+			a.readRules()
+		}
+	})
+	mg.Watch(v.saved.Get, func(n, _ int) {
+		if n > 0 {
+			a.readRules()
+		}
+	})
+	// The form follows its rule by name: a hand edit of rules.yaml may have
+	// moved it. A rule that is gone is added when the form is saved.
+	mg.WatchFunc(r.file, func(file, _ []gateway.RuleView) {
+		if !r.editing.Peek() {
+			return
+		}
+		i := slices.IndexFunc(file, func(x gateway.RuleView) bool { return r.editName != "" && x.Name == r.editName })
+		if i < 0 {
+			i = len(file)
+		}
+		r.edit.Set(i)
+	}, func(x, y []gateway.RuleView) bool { return reflect.DeepEqual(x, y) })
+
+	mg.Column().Style(s.Gap(10)).Label(locales.SettingsRules()).Children(func() {
+		mg.Row().Style(s.Gap(sp3), s.Align(s.End)).Children(func() {
+			settingsHeading(locales.SettingsRules(), locales.SettingsRulesIntro()).Style(s.Grow(1), s.MinWidth(0))
+			r.commonRules()
+			button(locales.SettingsRulesAdd(), btnOpt{small: true, icon: icPlus}).Disabled(r.busy).
+				OnClick(func() { r.open(len(a.safety.rules.Peek().view.File), gateway.RuleView{Decision: "ask"}) })
+		})
+		subHeading(locales.SettingsRulesYours(), locales.SettingsRulesAskInRules())
+		group().Children(func() {
+			type shown struct {
+				file           string
+				loaded, adding bool
+				edit           int
+			}
+			mg.DynamicOn(func() shown {
+				rr := a.safety.rules.Get()
+				editing, edit := r.editing.Get(), r.edit.Get()
+				if !editing {
+					edit = -1
+				}
+				return shown{fmt.Sprintf("%q", rr.view.File), rr.loaded, editing && edit >= len(rr.view.File), edit}
+			}, func(sh shown) {
+				file := a.safety.rules.Peek().view.File
+				if sh.loaded && len(file) == 0 && sh.edit < 0 {
+					groupRow(mg.Row().Style(s.Align(s.Center)), true).Children(func() {
+						mg.Text(locales.SettingsRulesNone()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+					})
+				}
+				for i, rule := range file {
+					if i == sh.edit {
+						r.ruleForm()
+						continue
+					}
+					r.ruleRow(file, i, rule, i == len(file)-1 && !sh.adding)
+				}
+				if sh.adding {
+					r.ruleForm()
+				}
+			})
+		})
+		redText(r.err)
+		subHeading(locales.SettingsRulesBuiltIn(), locales.SettingsRulesBuiltInDesc())
+		group().Children(func() {
+			type shown struct {
+				builtIn string
+				loaded  bool
+			}
+			mg.DynamicOn(func() shown {
+				rr := a.safety.rules.Get()
+				return shown{fmt.Sprintf("%q", rr.view.BuiltIn), rr.loaded}
+			}, func(sh shown) {
+				builtIn := a.safety.rules.Peek().view.BuiltIn
+				for i, b := range builtIn {
+					ruleLine(ruleName(b.Name), ruleSummary(b), func() string { return b.Decision }, i == len(builtIn)-1 && !sh.loaded, nil)
+				}
+				if sh.loaded {
+					// With Allow passwords on phones on, the rule asks on phones
+					// (and still refuses the phone's own passcode).
+					phone := a.settings.Select(func(s *Settings) bool { return s.PhoneCredentials })
+					ruleLine(locales.SettingsRulesCredentials(), locales.SettingsRulesCredentialsDesc(), func() string {
+						if phone.Get() {
+							return "ask"
+						}
+						return "deny"
+					}, true, nil)
+				}
+			})
+		})
+	})
+	mg.DynamicOn(r.gone.Get, func(gone bool) {
+		title, ok := func() string { return locales.SettingsRulesWeakenTitle(r.rule.Get()) }, locales.SettingsChange()
+		if gone {
+			title, ok = func() string { return locales.SettingsRulesRemoveTitle(r.rule.Get()) }, locales.SettingsRulesRemoveConfirm()
+		}
+		mg.AlertDialog(r.confirm, title, locales.SettingsRulesWeakenMessage(),
+			mg.AlertButton{Label: locales.SettingsCancel()},
+			mg.AlertButton{Label: ok, OnClick: func() { r.save(r.pending) }})
+	})
 }
 
 // commonRules is Add common rule and its menu of the rule templates
 // (policy.Templates); one the rules have by its name is checked.
-func (a *app) commonRules(c *mg.Context, ed rulesEditor, busy bool) {
-	st := &a.rules
-	b := button(c, locales.SettingsRulesAddCommon(), btnOpt{small: true, icon: icPlus}).Disabled(busy).Expanded(st.common)
-	if b.Clicked() {
-		st.common = !st.common
-	}
-	if busy {
-		st.common = false
-	}
-	mg.PopoverBase(c, b, &st.common, func(panel mg.Element) {
-		menuPanel(c, panel).AttachTo(b, mg.AnchorBottomEnd, mg.AnchorTopEnd).Margin(sp1, 0, 0, 0).Width(300)
-		for _, r := range st.view.Templates {
-			have := slices.ContainsFunc(st.view.File, func(f gateway.RuleView) bool { return strings.EqualFold(f.Name, r.Name) })
-			name, desc := ruleName(r.Name), ruleSummary(r)
-			if desc == name {
-				desc = ""
+func (r *rulesView) commonRules() {
+	button(locales.SettingsRulesAddCommon(), btnOpt{small: true, icon: icPlus}).Disabled(r.busy).
+		PopoverMenuButton(func(m *mg.Menu) {
+			view := r.a.safety.rules.Peek().view
+			for _, t := range view.Templates {
+				have := slices.ContainsFunc(view.File, func(f gateway.RuleView) bool { return strings.EqualFold(f.Name, t.Name) })
+				name, desc := ruleName(t.Name), ruleSummary(t)
+				it := m.Item(name).Checked(have).Disabled(have)
+				if desc != name {
+					it.Subtitle(desc)
+				}
+				it.OnClick(func() {
+					file := r.a.safety.rules.Peek().view.File
+					r.save(rulesChange{base: file, list: append(slices.Clone(file), t)})
+				})
 			}
-			if menuRow(c, "tpl-"+r.Name, icPlus, name, desc, have, have).Clicked() && !have {
-				st.common = false
-				a.saveRules(ed, st.view.File, append(slices.Clone(st.view.File), r), false)
-			}
-		}
-	})
+		}, mg.PopoverMenuButtonOptions{Placement: mg.Placement{Align: s.End}})
 }
 
 // ruleLine is a rule's row: its name, what it matches, what it does, and
 // controls at the end.
-func ruleLine(c *mg.Context, key, name, summary, decision string, last bool, controls func()) {
-	p := pal(c)
-	groupRow(c, mg.Row(c.Key(key)).Gap(sp3).AlignItems(mg.Center), last).Children(func() {
-		mg.Column(c).Grow(1).MinWidth(0).Gap(2).Children(func() {
-			mg.Text(c, name).FontWeight(fwMedium)
+func ruleLine(name, summary string, decision func() string, last bool, controls func()) {
+	groupRow(mg.Row().Style(s.Gap(sp3), s.Align(s.Center)), last).Children(func() {
+		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
+			mg.Text(name).Style(s.FontWeight(fwMedium))
 			if summary != "" && summary != name {
-				mg.Text(c, summary).FontSize(fsSmall).LineHeight(1.4).TextColor(p.ink2)
+				mg.Text(summary).Style(secondary, s.LineHeight(1.4))
 			}
 		})
 		// What the rule does, as a chip in its color: allow, ask, block.
-		col, tint := p.green, p.green.Alpha(0.12)
-		switch decision {
-		case "deny":
-			col, tint = p.red, p.redTint
-		case "ask":
-			col, tint = p.amber, p.amberTint
-		}
-		mg.Text(c, nameOf(decisions, decision)).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(col).
-			Padding(2, sp2).Radius(rSmall).Background(tint).Shrink(0)
+		is := func(d string) func() bool { return func() bool { return decision() == d } }
+		mg.Text(func() string { return nameOf(decisions, decision()) }).
+			Style(decisionChip, s.When(is("deny"), decisionDeny), s.When(is("ask"), decisionAsk))
 		if controls != nil {
 			controls()
 		}
 	})
 }
 
-// iconButton is a small button with only an icon, named for assistive
-// technology and in a tooltip.
-func iconButton(c *mg.Context, ic *mg.SVG, label, tip string, disabled bool) mg.Element {
-	p := pal(c)
-	b := mg.ButtonBase(c).Size(26, 26).Radius(6).Center().Label(label).Tooltip(tip).Disabled(disabled)
-	col := p.ink3
-	switch {
-	case disabled:
-		b.Opacity(0.35)
-	case b.Hovered():
-		b.Background(p.bg3)
-		col = p.ink
-	}
-	b.TextColor(col).Children(func() { mg.Icon(c, ic).FontSize(iconSmall) })
-	return b
-}
+var (
+	decisionChip = s.Of(s.FontSize(fsCaption), s.FontWeight(fwSemibold), s.Padding(2, sp2), s.Radius(rSmall), s.NoShrink(true),
+		s.TextColor(pal.green), s.Background(pal.green.Alpha(0.12)))
+	decisionDeny = s.Of(s.TextColor(pal.red), s.Background(pal.redTint))
+	decisionAsk  = s.Of(s.TextColor(pal.amber), s.Background(pal.amberTint))
+)
 
-func (a *app) ruleRow(c *mg.Context, ed rulesEditor, i int, r gateway.RuleView, last bool) {
-	st := &a.rules
-	busy := st.editing || st.saving || a.fileBroken(rulesYAML)
-	ruleLine(c, "rule-"+r.Name, ruleName(r.Name), ruleSummary(r), r.Decision, last, func() {
-		mg.Row(c).Gap(2).AlignItems(mg.Center).Shrink(0).Children(func() {
-			change := button(c, locales.SettingsChange(), btnOpt{small: true}).Label(locales.SettingsRulesChangeLabel(r.Name)).Disabled(busy)
-			if change.Clicked() {
-				st.open(i, r)
-			}
-			list := st.view.File
-			if iconButton(c, icChevU, locales.SettingsRulesMoveUp(r.Name), locales.SettingsRulesMoveUpTip(), busy || i == 0).Clicked() {
-				a.saveRules(ed, list, moved(list, i, i-1), false)
-			}
-			if iconButton(c, icChevD, locales.SettingsRulesMoveDown(r.Name), locales.SettingsRulesMoveDownTip(), busy || i == len(list)-1).Clicked() {
-				a.saveRules(ed, list, moved(list, i, i+1), false)
-			}
-			if iconButton(c, icX, locales.SettingsRulesRemove(r.Name), locales.SettingsRulesRemoveTip(), busy).Clicked() {
-				rest := append(append([]gateway.RuleView(nil), list[:i]...), list[i+1:]...)
-				if r.Decision == "deny" {
-					a.confirmRules(list, rest, r.Name, true, false)
-				} else {
-					a.saveRules(ed, list, rest, false)
+// ruleRow is a rule of the file: Change, Move up and down, and Remove,
+// which asks first for a rule that blocks.
+func (r *rulesView) ruleRow(file []gateway.RuleView, i int, rule gateway.RuleView, last bool) {
+	ruleLine(ruleName(rule.Name), ruleSummary(rule), func() string { return rule.Decision }, last, func() {
+		mg.Row().Style(s.Gap(2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			button(locales.SettingsChange(), btnOpt{small: true}).Label(locales.SettingsRulesChangeLabel(rule.Name)).Disabled(r.busy).
+				OnClick(func() { r.open(i, rule) })
+			iconButton(icChevU, locales.SettingsRulesMoveUp(rule.Name), locales.SettingsRulesMoveUpTip(), func() bool { return r.busy() || i == 0 }).
+				OnClick(func() { r.save(rulesChange{base: file, list: moved(file, i, i-1)}) })
+			iconButton(icChevD, locales.SettingsRulesMoveDown(rule.Name), locales.SettingsRulesMoveDownTip(), func() bool { return r.busy() || i == len(file)-1 }).
+				OnClick(func() { r.save(rulesChange{base: file, list: moved(file, i, i+1)}) })
+			iconButton(icX, locales.SettingsRulesRemove(rule.Name), locales.SettingsRulesRemoveTip(), r.busy).OnClick(func() {
+				rest := slices.Delete(slices.Clone(file), i, i+1)
+				ch := rulesChange{base: file, list: rest, rule: rule.Name}
+				if rule.Decision == "deny" {
+					r.ask(ch, true)
+					return
 				}
-			}
+				r.save(ch)
+			})
 		})
 	})
 }
 
 func moved(list []gateway.RuleView, from, to int) []gateway.RuleView {
-	out := append([]gateway.RuleView(nil), list...)
+	out := slices.Clone(list)
 	out[from], out[to] = out[to], out[from]
 	return out
 }
 
 // ruleForm is the form of the rule being added or changed.
-func (a *app) ruleForm(c *mg.Context, ed rulesEditor) {
-	p := pal(c)
-	st := &a.rules
-	f := &st.form
-	mg.Column(c.Key("rule-form")).Gap(sp3).Padding(sp4).Margin(sp2, sp3).Radius(rCard-2).Border(1, p.line2).Background(p.panel).Children(func() {
-		field := func(label string, body func()) {
-			mg.Column(c).Gap(sp1).Children(func() {
-				mg.Text(c, label).FontSize(fsSmall).FontWeight(fwSemibold)
-				body()
-			})
-		}
+func (r *rulesView) ruleForm() {
+	field := func(label string, body func()) {
+		mg.Column().Style(s.Gap(sp1)).Children(func() {
+			mg.Text(label).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold))
+			body()
+		})
+	}
+	checks := func(list []named, on map[string]*mg.Signal[bool]) {
+		mg.Row().Style(s.GapX(16), s.GapY(6), s.Wrap(true)).Children(func() {
+			for _, n := range list {
+				mg.Checkbox(on[n.id], n.name())
+			}
+		})
+	}
+	mg.Column().Style(ruleFormBox).Children(func() {
 		field(locales.SettingsRulesName(), func() {
-			mg.TextInput(c.Key("rule-name"), &f.name).Label(locales.SettingsRulesName()).Placeholder(locales.SettingsRulesNamePlaceholder()).MaxWidth(360).AutoFocus()
+			mg.TextInput(r.name).Placeholder(locales.SettingsRulesNamePlaceholder()).AutoFocus().
+				Label(locales.SettingsRulesName()).Style(s.MaxWidth(360))
 		})
 		field(locales.SettingsRulesDecision(), func() {
-			// The choice is kept as an id, so it survives a change of language.
-			labels := make([]string, len(decisions))
+			ids := make([]string, len(decisions))
 			for i, d := range decisions {
-				labels[i] = d.name()
+				ids[i] = d.id
 			}
-			choice := nameOf(decisions, f.decision)
-			mg.Select(c.Key("rule-decision"), &choice, labels).Label(locales.SettingsRulesDecision()).MaxWidth(200)
-			for _, d := range decisions {
-				if d.name() == choice {
-					f.decision = d.id
-				}
-			}
-			if f.decision == "allow" {
-				mg.Text(c, locales.SettingsRulesAllowHint()).FontSize(fsSmall).TextColor(p.amber)
-			}
+			name := func(id string) string { return nameOf(decisions, id) }
+			choiceSelect(locales.SettingsRulesDecision(), ids, name, r.decision.Get, r.decision.Set).Style(s.MaxWidth(200))
+			mg.Show(func() bool { return r.decision.Get() == "allow" }, func() {
+				mg.Text(locales.SettingsRulesAllowHint()).Style(s.FontSize(fsSmall), s.TextColor(pal.amber))
+			})
 		})
 		field(locales.SettingsRulesApps(), func() {
-			mg.TextInput(c.Key("rule-apps"), &f.apps).Label(locales.SettingsRulesApps()).Placeholder(locales.SettingsRulesAppsPlaceholder())
+			mg.TextInput(r.apps).Placeholder(locales.SettingsRulesAppsPlaceholder()).Label(locales.SettingsRulesApps())
 		})
-		checks := func(key string, list []named, on map[string]bool) {
-			mg.Row(c).GapX(16).GapY(6).Wrap().Children(func() {
-				for _, n := range list {
-					v := on[n.id]
-					if mg.Checkbox(c.Key(key+n.id), &v, n.name()).Changed() {
-						on[n.id] = v
-					}
-				}
-			})
-		}
-		field(locales.SettingsRulesCategories(), func() { checks("rule-cat-", ruleCategoryNames, f.cats) })
-		field(locales.SettingsRulesActions(), func() { checks("rule-act-", ruleActionNames, f.actions) })
+		field(locales.SettingsRulesCategories(), func() { checks(ruleCategoryNames, r.cats) })
+		field(locales.SettingsRulesActions(), func() { checks(ruleActionNames, r.actions) })
 		field(locales.SettingsRulesLabels(), func() {
-			mg.TextInput(c.Key("rule-labels"), &f.labels).Label(locales.SettingsRulesLabels()).Placeholder(locales.SettingsRulesLabelsPlaceholder())
+			mg.TextInput(r.labels).Placeholder(locales.SettingsRulesLabelsPlaceholder()).Label(locales.SettingsRulesLabels())
 		})
-		mg.Text(c, locales.SettingsRulesHowItMatches()).FontSize(fsSmall).TextColor(p.ink3)
-		if st.formErr != "" {
-			mg.Text(c, st.formErr).FontSize(fsBody).TextColor(p.red)
-		}
-		mg.Row(c).Gap(8).Justify(mg.End).Children(func() {
-			if button(c, locales.SettingsCancel(), btnOpt{}).Disabled(st.saving).Clicked() {
-				st.editing, st.formErr = false, ""
-			}
-			if button(c, locales.SettingsSave(), btnOpt{kind: btnPrimary}).Disabled(st.saving || a.fileBroken(rulesYAML)).Clicked() {
-				a.submitRuleForm(ed)
-			}
+		mg.Text(locales.SettingsRulesHowItMatches()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
+		mg.Show(func() bool { return r.formErr.Get() != "" }, func() {
+			mg.Text(r.formErr).Style(s.TextColor(pal.red)).Role(mg.RoleStatus)
+		})
+		mg.Row().Style(s.Gap(sp2), s.Justify(s.End)).Children(func() {
+			button(locales.SettingsCancel(), btnOpt{}).Disabled(r.saving).OnClick(func() {
+				r.editing.Set(false)
+				r.formErr.Set("")
+			})
+			button(locales.SettingsSave(), btnOpt{kind: btnPrimary}).Disabled(func() bool { return r.saving.Get() || r.v.broken(rulesYAML)() }).
+				OnClick(r.submit)
 		})
 	})
 }
 
-// submitRuleForm checks the form and saves the rules with it.
-func (a *app) submitRuleForm(ed rulesEditor) {
-	st := &a.rules
-	r := st.form.rule()
-	if msg := a.ruleProblem(r, st.edit); msg != "" {
-		st.formErr = msg
+var ruleFormBox = s.Of(s.Gap(sp3), s.Padding(sp4), s.Margin(sp2, sp3), s.Radius(rCard-2), s.BorderWidth(1), s.BorderColor(pal.line2),
+	s.Background(pal.panel))
+
+// submit checks the form and saves the rules with it.
+func (r *rulesView) submit() {
+	rule := r.form().rule()
+	view := r.a.safety.rules.Peek().view
+	edit := r.edit.Peek()
+	if msg := ruleProblem(view, rule, edit); msg != "" {
+		r.formErr.Set(msg)
 		return
 	}
-	list := append([]gateway.RuleView(nil), st.view.File...)
-	if st.edit < len(list) {
-		old := list[st.edit]
-		list[st.edit] = r
-		if old.Decision == "deny" && !sameMatch(old, r) {
-			a.confirmRules(st.view.File, list, old.Name, false, true)
+	list := slices.Clone(view.File)
+	if edit < len(list) {
+		old := list[edit]
+		list[edit] = rule
+		if old.Decision == "deny" && !sameMatch(old, rule) {
+			r.ask(rulesChange{base: view.File, list: list, rule: old.Name, fromForm: true}, false)
 			return
 		}
 	} else {
-		list = append(list, r)
+		list = append(list, rule)
 	}
-	a.saveRules(ed, st.view.File, list, true)
+	r.save(rulesChange{base: view.File, list: list, fromForm: true})
 }
 
 // ruleProblem says what is wrong with the form's rule, in the person's
 // words, or "". The gateway checks again.
-func (a *app) ruleProblem(r gateway.RuleView, edit int) string {
+func ruleProblem(view gateway.RulesView, r gateway.RuleView, edit int) string {
 	if r.Name == "" {
 		return locales.SettingsRulesErrName()
 	}
-	for i, o := range a.rules.view.File {
+	for i, o := range view.File {
 		if i != edit && strings.EqualFold(o.Name, r.Name) {
 			return locales.SettingsRulesErrNameTaken(r.Name)
 		}
 	}
-	for _, o := range a.rules.view.BuiltIn {
+	for _, o := range view.BuiltIn {
 		if strings.EqualFold(o.Name, r.Name) || strings.EqualFold(ruleName(o.Name), r.Name) {
 			return locales.SettingsRulesErrNameTaken(r.Name)
 		}
@@ -521,53 +594,51 @@ func sameMatch(a, b gateway.RuleView) bool {
 		slices.Equal(a.Actions, b.Actions) && slices.Equal(a.Labels, b.Labels)
 }
 
-// confirmRules asks the person before a change that removes or changes a
-// rule that blocks.
-func (a *app) confirmRules(base, list []gateway.RuleView, rule string, gone, fromForm bool) {
-	st := &a.rules
-	st.confirm, st.pending, st.pendingRule, st.pendingGone, st.pendingForm = true, list, rule, gone, fromForm
-	st.pendingBase = base
+// ask asks the person before a change that removes or changes a rule that
+// blocks.
+func (r *rulesView) ask(ch rulesChange, gone bool) {
+	r.pending = ch
+	r.rule.Set(ch.rule)
+	r.gone.Set(gone)
+	r.confirm.Set(true)
 }
 
-// saveRules hands the rules to the gateway, with base, the rules the
-// change was made from. A change from the form keeps the form open until
-// the gateway took it; the list's own changes show at once. When rules.yaml
-// was edited by hand since base was read, nothing is saved: the list shows
-// the file's rules, and the form stays open on the rule it changes, to
-// save again.
-func (a *app) saveRules(ed rulesEditor, base, list []gateway.RuleView, fromForm bool) {
-	st := &a.rules
-	st.saving, st.err = true, ""
-	if !fromForm {
-		st.view.File = list
+// save hands the rules to the gateway, with the rules the change was made
+// from. A change from the form keeps the form open until the gateway took
+// it; the list's own changes show at once. When rules.yaml was edited by
+// hand since, nothing is saved: the list shows the file's rules, and the
+// form stays open on the rule it changes, to save again.
+func (r *rulesView) save(ch rulesChange) {
+	a := r.a
+	r.saving.Set(true)
+	r.err.Set("")
+	if !ch.fromForm {
+		a.setRuleFile(ch.list)
+	} else {
+		a.safety.seq++ // a read under way has the old rules
 	}
-	st.seq++ // a read in flight has the old rules
 	go func() {
-		err := ed.SetRules(base, list)
+		err := r.ed.SetRules(ch.base, ch.list)
 		a.post(func() {
-			st.saving = false
-			if err != nil {
+			r.saving.Set(false)
+			switch {
+			case err != nil:
 				msg := locales.SettingsRulesErrSave(err.Error())
 				if errors.Is(err, gateway.ErrRulesChanged) {
 					msg = locales.SettingsRulesErrChanged()
 				}
-				if fromForm {
-					st.formErr = msg
+				if ch.fromForm {
+					r.formErr.Set(msg)
 				} else {
-					st.err = msg
+					r.err.Set(msg)
 				}
-			} else if fromForm {
-				st.editing, st.formErr = false, ""
-				st.view.File = list
+			case ch.fromForm:
+				r.editing.Set(false)
+				r.formErr.Set("")
+				a.setRuleFile(ch.list)
 			}
-			// Read the rules back, and the Always allow answers, which lose
-			// the rules that are gone. The form, still open after a refusal,
-			// keeps the list from loading by itself.
-			st.lastLoad = time.Time{}
-			if st.editing {
-				st.load(a, ed)
-			}
-			a.always.stale()
+			// Read the rules back.
+			a.readRules()
 		})
 	}()
 }

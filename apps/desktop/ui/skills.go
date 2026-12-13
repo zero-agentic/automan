@@ -3,11 +3,12 @@ package ui
 import (
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/egoist/mygo"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -28,98 +29,55 @@ const (
 	filterBuiltIn
 )
 
-// skillsRefresh is how long the folders' lists are trusted: a skill changed
-// by hand shows within it.
-const skillsRefresh = 2 * time.Second
+// The kinds of rows of the list.
+const (
+	rowSkill = iota
+	rowProblem
+	rowGuide
+)
 
-// skillsState is the Skills tab.
-type skillsState struct {
-	list     []skills.Skill
-	problems []skills.Problem
-	read     time.Time
-	sel      string // the key of the row chosen
-	query    string
-	filter   int
-	del      deleteAsk
-	form     skillForm
-	imp      skillImport
-	picking  bool
-}
-
-// skillForm is the form that writes a skill: a new one, or old edited.
-type skillForm struct {
-	open                   bool
-	old                    string
-	name, desc, apps, body string
-	err                    string
-	gen                    int
-}
-
-// skillImport is the sheet that shows a folder before it is kept.
-type skillImport struct {
-	open    bool
-	src     string
-	prev    skills.Preview
-	err     error // why the folder is not a skill
-	fail    string
-	keeping bool
-	gen     int
-}
-
-// skillRow is a row of the list.
+// skillRow is a row of the list: a skill, a folder that was refused, or a
+// guide.
 type skillRow struct {
-	key     string
-	name    string
-	sub     string
-	tag     string // after sub, which gives way to it
-	search  string
-	mono    bool
-	skill   *skills.Skill
-	problem *skills.Problem
-	guide   *guides.Guide
+	key, name string
+	sub       string
+	tag       string // after sub, which gives way to it
+	search    string
+	mono      bool
+	kind      int
+	skill     skills.Skill
+	problem   skills.Problem
+	guide     guides.Guide
 }
 
-func (st *skillsState) reload(store *skills.Store) {
-	st.list, st.problems = store.List()
-	st.read = time.Now()
-}
+func skillRowKey(r skillRow) string { return r.key }
 
-func (a *app) readSkills() {
-	if st := &a.skills; st.read.IsZero() || time.Since(st.read) > skillsRefresh {
-		st.reload(a.opt.Pilot.Skills())
-	}
-}
-
-// rows are the rows the filter and the search leave: the person's skills,
+// skillRows are the rows filter and query leave of l: the person's skills,
 // those that were refused, then the guides.
-func (st *skillsState) rows() []skillRow {
+func skillRows(l skillList, filter int, query string) []skillRow {
 	var all []skillRow
-	if st.filter != filterBuiltIn {
-		for i := range st.list {
-			sk := &st.list[i]
-			scope, mono := skillScope(operator.SkillApps(*sk))
+	if filter != filterBuiltIn {
+		for _, sk := range l.List {
+			scope, mono := skillScope(operator.SkillApps(sk))
 			all = append(all, skillRow{key: "skill:" + sk.Name, name: sk.Name, sub: scope, tag: locales.SettingsSkillsYours(),
-				mono: mono, search: sk.Name + " " + sk.Description, skill: sk})
+				mono: mono, search: sk.Name + " " + sk.Description, kind: rowSkill, skill: sk})
 		}
-		for i := range st.problems {
-			pr := &st.problems[i]
+		for _, pr := range l.Problems {
 			all = append(all, skillRow{key: "problem:" + pr.Name, name: pr.Name, sub: locales.SettingsRefused(pr.Err.Error()),
-				search: pr.Name, problem: pr})
+				search: pr.Name, kind: rowProblem, problem: pr})
 		}
 	}
-	if st.filter != filterYours {
-		gs := guides.All()
-		for i := range gs {
-			g := &gs[i]
+	if filter != filterYours {
+		for _, g := range guides.All() {
 			sub, tag, mono := strings.Join(appIDs(g.Android, g.IOS), ", "), locales.SettingsSkillsBuiltIn(), true
 			if sub == "" {
 				sub, tag, mono = tag, "", false
 			}
 			all = append(all, skillRow{key: "guide:" + g.ID, name: g.App, sub: sub, tag: tag, mono: mono,
-				search: strings.Join(append([]string{g.App, g.ID}, g.Names...), " "), guide: g})
+				search: strings.Join(append([]string{g.App, g.ID}, g.Names...), " "), kind: rowGuide, guide: g})
 		}
 	}
-	q := strings.ToLower(strings.TrimSpace(st.query))
+	q := strings.ToLower(strings.TrimSpace(query))
 	if q == "" {
 		return all
 	}
@@ -146,132 +104,200 @@ func appIDs(android, ios []string) []string {
 	return ids
 }
 
-// skillsPane is the list and the detail.
-func (a *app) skillsPane(c *mg.Context) {
-	store := a.opt.Pilot.Skills()
-	st := &a.skills
-	a.readSkills()
-	c.After(skillsRefresh)
-	rows := st.rows()
-	cur := chosenRow(rows, st.sel, func(r skillRow) string { return r.key })
-	panes(c, "skills", func() {
-		a.skillsHead(c)
-		mg.Scroll(c.Key("rows")).Grow(1).MinHeight(0).Children(func() {
-			for i, r := range rows {
-				a.skillRow(c, store, r, i == cur, i == len(rows)-1)
-			}
+// skillsPane is the Skills tab while Settings › Agents shows its parts.
+type skillsPane struct {
+	a     *app
+	store *skills.Store
+
+	// sel is the key of the row chosen, query and filter what narrows the
+	// list down; rows are what they leave, and shown the row the detail
+	// shows.
+	sel    *mg.Signal[string]
+	query  *mg.Signal[string]
+	filter *mg.Signal[int]
+	rows   *mg.Memo[[]skillRow]
+	shown  *mg.Memo[skillRow]
+
+	del deleteAsk
+
+	// formOpen shows the form that writes a skill, from formSkill: a new
+	// one when its name is "", or one of the person's edited.
+	formOpen  *mg.Signal[bool]
+	formSkill skills.Skill
+
+	// picking is while the folder picker is open, and imp the folder the
+	// import sheet shows, impOpen while it shows; impSeq counts the folders
+	// picked, each of which the sheet shows anew.
+	picking *mg.Signal[bool]
+	impOpen *mg.Signal[bool]
+	impSeq  *mg.Signal[int]
+	imp     skillImport
+}
+
+// skillImport is a folder as it would be kept, or why it is not a skill.
+type skillImport struct {
+	src  string
+	prev skills.Preview
+	err  error
+}
+
+func (a *app) newSkillsPane() *skillsPane {
+	p := &skillsPane{a: a, store: a.opt.Pilot.Skills(),
+		sel: mg.NewSignal(""), query: mg.NewSignal(""), filter: mg.NewSignal(filterAll), del: newDeleteAsk(),
+		formOpen: mg.NewSignal(false), picking: mg.NewSignal(false), impOpen: mg.NewSignal(false), impSeq: mg.NewSignal(0)}
+	p.rows = mg.NewMemoFunc(func() []skillRow {
+		return skillRows(a.kit.skills.Get(), p.filter.Get(), p.query.Get())
+	}, func(x, y []skillRow) bool { return reflect.DeepEqual(x, y) })
+	p.shown = mg.NewMemoFunc(func() skillRow {
+		rows := p.rows.Get()
+		if i := chosenRow(rows, p.sel.Get(), skillRowKey); i >= 0 {
+			return rows[i]
+		}
+		return skillRow{}
+	}, func(x, y skillRow) bool { return reflect.DeepEqual(x, y) })
+	return p
+}
+
+// changed reads the skills again after a change, and says why one failed.
+func (p *skillsPane) changed(err error) {
+	if err != nil {
+		p.a.toast(locales.SettingsErrChange(err.Error()))
+	}
+	p.a.readSkills()
+}
+
+// view is the list and the detail.
+func (p *skillsPane) view() {
+	panes(func() {
+		p.head()
+		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0)).Children(func() {
+			mg.For(p.rows, skillRowKey, p.row)
 		})
 	}, func() {
-		if cur >= 0 {
-			a.skillDetail(c, rows[cur])
-		}
-	})
-	if st.del.answered(c) {
-		if err := store.Delete(st.del.name); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
-		}
-		st.reload(store)
-	}
-	a.skillFormSheet(c, store)
-	a.skillImportSheet(c, store)
-}
-
-// skillsHead is the search and the filter above the list.
-func (a *app) skillsHead(c *mg.Context) {
-	st := &a.skills
-	mg.Column(c).Gap(sp2).Padding(sp3).Shrink(0).Children(func() {
-		mg.SearchField(c.Key("skills-search"), &st.query).Label(locales.SettingsSkillsSearch())
-		segmented(c.Key("skills-filter"), &st.filter,
-			locales.SettingsSkillsAll(), locales.SettingsSkillsYours(), locales.SettingsSkillsBuiltIn()).
-			FillEqually().Label(locales.SettingsAgentsTabSkills())
+		mg.Dynamic(func() { p.detail(p.shown.Get()) })
 	})
 }
 
-// skillRow is one row of the list: the skill, a refused folder or a guide.
-// Only a skill has the switch.
-func (a *app) skillRow(c *mg.Context, store *skills.Store, r skillRow, on, last bool) {
-	st := &a.skills
-	var trailing func()
-	if r.skill != nil {
-		trailing = func() {
-			use := r.skill.On
-			if toggle(c.Key("use"), &use, locales.SettingsSkillsSwitch(r.skill.Name)).Changed() {
-				if err := store.SetOn(r.skill.Name, use); err != nil {
-					a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
-				}
-				st.reload(store)
-			}
-		}
-	}
-	if paneRow(c, r.key, on, last, r.name, paneWords(c, r.name, r.sub, r.tag, false, r.problem != nil, r.mono), trailing) {
-		st.sel = r.key
-	}
+// sheets are the question before Delete, the form and the import sheet.
+func (p *skillsPane) sheets() {
+	p.del.dialog(func(name string) { p.changed(p.store.Delete(name)) })
+	p.formSheet()
+	p.importSheet()
 }
 
-// skillDetail is the row chosen: its apps and state, its text and its files.
-func (a *app) skillDetail(c *mg.Context, r skillRow) {
-	st := &a.skills
-	switch {
-	case r.problem != nil:
-		paneHead(c, r.name, false, func() {
-			// A skills folder's own file is mended by switching a skill.
-			if r.problem.Name != skills.OffFile && button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
-				st.del.ask(r.name)
+// head is the search and the filter above the list.
+func (p *skillsPane) head() {
+	mg.Column().Style(s.Gap(sp2), s.Padding(sp3), s.NoShrink(true)).Children(func() {
+		mg.SearchField(p.query).Label(locales.SettingsSkillsSearch())
+		parts := mg.SegmentedBase(p.filter)
+		parts.Group.Label(locales.SettingsAgentsTabSkills()).Style(segTrack, s.Width(s.Fill)).Children(func() {
+			for _, label := range []string{locales.SettingsSkillsAll(), locales.SettingsSkillsYours(), locales.SettingsSkillsBuiltIn()} {
+				parts.Segment().Style(segment, s.Width(0), s.Grow(1), s.Justify(s.Center)).Children(func() {
+					mg.Text(label).Style(s.SingleLine(true))
+				})
 			}
 		})
-		redText(c, locales.SettingsRefused(r.problem.Err.Error()))
-	case r.guide != nil:
-		g := r.guide
-		paneHead(c, g.App, true, nil)
-		if ids := appIDs(g.Android, g.IOS); len(ids) > 0 {
-			mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() {
-				for _, id := range ids {
-					chip(c, id, nil, true)
-				}
+	})
+}
+
+// row is one row of the list: the skill, a refused folder or a guide.
+// Only a skill has the switch.
+func (p *skillsPane) row(r skillRow) {
+	var trailing func()
+	if r.kind == rowSkill {
+		trailing = func() {
+			on := mg.NewSignal(r.skill.On)
+			toggle(on, locales.SettingsSkillsSwitch(r.name)).OnChange(func() {
+				p.changed(p.store.SetOn(r.name, on.Peek()))
 			})
 		}
-		paneLabel(c, g.ID+".md", textNote(g.Body))
-		codeBox(c, "text", g.Body).Grow(1)
-	case r.skill != nil:
-		sk := r.skill
-		paneHead(c, sk.Name, false, func() {
-			if button(c, locales.SettingsEdit(), btnOpt{small: true}).Clicked() {
-				a.editSkill(*sk)
-			}
-			if button(c, locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).Clicked() {
-				st.del.ask(sk.Name)
+	}
+	last := func() bool {
+		rows := p.rows.Get()
+		return len(rows) > 0 && rows[len(rows)-1].key == r.key
+	}
+	mg.DynamicOn(last, func(last bool) {
+		paneRow(func() bool { return p.shown.Get().key == r.key }, last, r.name, func() { p.sel.Set(r.key) },
+			func() { paneWords(r.name, r.sub, r.tag, false, r.kind == rowProblem, r.mono) }, trailing)
+	})
+}
+
+// detail is the row shown: its apps and state, its text and its files.
+func (p *skillsPane) detail(r skillRow) {
+	switch {
+	case r.key == "":
+	case r.kind == rowProblem:
+		paneHead(r.name, false, func() {
+			// A skills folder's own file is mended by switching a skill.
+			if r.problem.Name != skills.OffFile {
+				button(locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).OnClick(func() { p.del.ask(r.name) })
 			}
 		})
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Wrap().Children(func() {
-			if ids := appIDs(operator.SkillApps(*sk)); len(ids) == 0 {
-				chip(c, locales.SettingsSkillsAnyApp(), nil, false)
+		redText(locales.SettingsRefused(r.problem.Err.Error()))
+	case r.kind == rowGuide:
+		g := r.guide
+		paneHead(g.App, true, nil)
+		if ids := appIDs(g.Android, g.IOS); len(ids) > 0 {
+			idChips(ids)
+		}
+		paneLabel(g.ID+".md", textNote(g.Body))
+		codeBox(g.Body).Style(s.Grow(1))
+	default:
+		sk := r.skill
+		paneHead(sk.Name, false, func() {
+			button(locales.SettingsEdit(), btnOpt{small: true}).OnClick(func() { p.open(sk) })
+			button(locales.SettingsDelete(), btnOpt{small: true, kind: btnRed, icon: icDelete}).OnClick(func() { p.del.ask(sk.Name) })
+		})
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Wrap(true)).Children(func() {
+			if ids := appIDs(operator.SkillApps(sk)); len(ids) == 0 {
+				chip(locales.SettingsSkillsAnyApp(), nil, false)
 			} else {
 				for _, id := range ids {
-					chip(c, id, nil, true)
+					chip(id, nil, true)
 				}
 			}
-			stateChip(c, sk.On)
+			stateChip(sk.On)
 		})
-		paneLabel(c, "SKILL.md", textNote(sk.Text))
-		codeBox(c, "text", sk.Text).Grow(1)
-		names, sizes := []string{"SKILL.md"}, []int64{int64(len(sk.Text))}
-		for _, f := range sk.Files {
-			names, sizes = append(names, f.Path), append(sizes, f.Size)
-		}
-		paneLabel(c, locales.SettingsSkillsFiles(), fmt.Sprint(len(names)))
-		mg.Scroll(c.Key("files")).MaxHeight(132).Shrink(0).Children(func() { fileList(c, names, sizes) })
+		paneLabel("SKILL.md", textNote(sk.Text))
+		codeBox(sk.Text).Style(s.Grow(1))
+		names, sizes := skillFiles(sk)
+		paneLabel(locales.SettingsSkillsFiles(), fmt.Sprint(len(names)))
+		mg.ScrollView().Style(s.MaxHeight(132), s.NoShrink(true)).Children(func() { fileList(names, sizes) })
 	}
 }
 
-func (a *app) newSkill() {
-	f := &a.skills.form
-	*f = skillForm{open: true, gen: f.gen + 1}
+// idChips are app ids, a chip each.
+func idChips(ids []string) {
+	mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Wrap(true)).Children(func() {
+		for _, id := range ids {
+			chip(id, nil, true)
+		}
+	})
 }
 
-func (a *app) editSkill(sk skills.Skill) {
-	f := &a.skills.form
-	*f = skillForm{open: true, old: sk.Name, name: sk.Name, desc: sk.Description,
-		apps: strings.Join(appIDs(operator.SkillApps(sk)), ", "), body: sk.Body, gen: f.gen + 1}
+// skillFiles are a skill's SKILL.md and its other files, with their sizes.
+func skillFiles(sk skills.Skill) ([]string, []int64) {
+	names, sizes := []string{"SKILL.md"}, []int64{int64(len(sk.Text))}
+	for _, f := range sk.Files {
+		names, sizes = append(names, f.Path), append(sizes, f.Size)
+	}
+	return names, sizes
+}
+
+// create opens the form of a new skill.
+func (p *skillsPane) create() { p.open(skills.Skill{}) }
+
+// open opens the form with sk, "" named for a new skill.
+func (p *skillsPane) open(sk skills.Skill) {
+	p.formSkill = sk
+	p.formOpen.Set(true)
+}
+
+// show chooses the skill of that name, in a list nothing narrows down.
+func (p *skillsPane) show(name string) {
+	p.sel.Set("skill:" + name)
+	p.query.Set("")
+	p.filter.Set(filterAll)
 }
 
 // skillApps puts each id typed under the platforms the skill had it on; a
@@ -293,78 +319,67 @@ func skillApps(ids []string, old skills.Skill) (android, ios []string) {
 	return android, ios
 }
 
-// skillFormSheet is the form that writes a skill, with what the harness
-// refuses under the fields.
-func (a *app) skillFormSheet(c *mg.Context, store *skills.Store) {
-	f := &a.skills.form
-	if !f.open {
-		return
-	}
-	title := locales.SettingsSkillsNew()
-	if f.old != "" {
-		title = locales.SettingsSkillsEditTitle()
-	}
-	key := func(k string) *mg.Context { return c.Key(fmt.Sprintf("skill-%s-%d", k, f.gen)) }
-	sheet(c.Key("skill-form"), &f.open, func() {
-		mg.Text(c, title).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Scroll(c).Width(560).Shrink(1).MinHeight(0).Gap(14).Label(title).Children(func() {
-			field(c, locales.SettingsName(), func() {
-				mg.TextInput(key("name"), &f.name).Label(locales.SettingsName()).Font("monospace").AutoFocus()
+// formSheet is the form that writes a skill, with what the harness refuses
+// under the fields.
+func (p *skillsPane) formSheet() {
+	sheet(p.formOpen, func() {
+		old := p.formSkill
+		title := locales.SettingsSkillsNew()
+		if old.Name != "" {
+			title = locales.SettingsSkillsEditTitle()
+		}
+		name, desc, body := mg.NewSignal(old.Name), mg.NewSignal(old.Description), mg.NewSignal(old.Body)
+		apps := mg.NewSignal(strings.Join(appIDs(operator.SkillApps(old)), ", "))
+		failed := mg.NewSignal("")
+		save := func() {
+			android, ios := skillApps(idList(apps.Peek()), old)
+			to := strings.TrimSpace(name.Peek())
+			err := p.a.opt.Pilot.WriteSkill(old.Name, skills.Edit{Name: to, Description: strings.TrimSpace(desc.Peek()),
+				Metadata: operator.AppMetadata(android, ios), Body: body.Peek()})
+			var notUpdated *operator.DefinitionsNotUpdated
+			if errors.As(err, &notUpdated) {
+				p.a.toast(locales.SettingsSkillsAgentsNotUpdated(notUpdated.Error()))
+			} else if err != nil {
+				failed.Set(locales.SettingsErrSave(err.Error()))
+				return
+			}
+			p.formOpen.Set(false)
+			p.a.readSkills()
+			p.show(to)
+		}
+		mg.Text(title).Style(titleText).Role(mg.RoleHeading)
+		mg.ScrollView().Style(s.Width(560), s.Shrink(1), s.MinHeight(0), s.Gap(14)).Label(title).Children(func() {
+			field(locales.SettingsName(), func() {
+				mg.TextInput(name).Label(locales.SettingsName()).Style(s.Font("monospace")).AutoFocus()
 			})
-			field(c, locales.SettingsDescription(), func() {
-				mg.TextInput(key("desc"), &f.desc).Label(locales.SettingsDescription())
+			field(locales.SettingsDescription(), func() {
+				mg.TextInput(desc).Label(locales.SettingsDescription())
 			})
-			field(c, locales.SettingsAgentsApps(), func() {
-				mg.TextInput(key("apps"), &f.apps).Label(locales.SettingsAgentsApps()).Font("monospace")
+			field(locales.SettingsAgentsApps(), func() {
+				mg.TextInput(apps).Label(locales.SettingsAgentsApps()).Style(s.Font("monospace"))
 			})
-			field(c, locales.SettingsSkillsText(), func() {
-				mg.TextArea(key("body"), &f.body).Label(locales.SettingsSkillsText()).Font("monospace").Lines(8, 14)
+			field(locales.SettingsSkillsText(), func() {
+				mg.TextArea(body).Lines(8, 14).Label(locales.SettingsSkillsText()).Style(s.Font("monospace"))
 			})
 		})
-		redText(c, f.err)
-		if sheetActions(c, &f.open, locales.SettingsSave(), false) {
-			a.saveSkill(store)
-		}
+		redText(failed)
+		sheetActions(p.formOpen, locales.SettingsSave(), false, save)
 	})
 }
 
-// saveSkill writes the form's skill.
-func (a *app) saveSkill(store *skills.Store) {
-	st := &a.skills
-	f := &st.form
-	var old skills.Skill
-	if i := slices.IndexFunc(st.list, func(sk skills.Skill) bool { return sk.Name == f.old }); i >= 0 {
-		old = st.list[i]
-	}
-	android, ios := skillApps(idList(f.apps), old)
-	name := strings.TrimSpace(f.name)
-	err := a.opt.Pilot.WriteSkill(f.old, skills.Edit{Name: name, Description: strings.TrimSpace(f.desc),
-		Metadata: operator.AppMetadata(android, ios), Body: f.body})
-	var notUpdated *operator.DefinitionsNotUpdated
-	if errors.As(err, &notUpdated) {
-		a.toasts = append(a.toasts, locales.SettingsSkillsAgentsNotUpdated(notUpdated.Error()))
-	} else if err != nil {
-		f.err = locales.SettingsErrSave(err.Error())
-		return
-	}
-	f.open = false
-	st.reload(store)
-	st.sel, st.query, st.filter = "skill:"+name, "", filterAll
-}
-
-// importSkill asks for a folder and shows what keeping it would do. The
+// pickFolder asks for a folder and shows what keeping it would do. The
 // picker and the folder's reading are off the main thread.
-func (a *app) importSkill() {
-	st := &a.skills
-	if st.picking {
+func (p *skillsPane) pickFolder() {
+	if p.picking.Peek() {
 		return
 	}
-	st.picking = true
-	store := a.opt.Pilot.Skills()
+	a := p.a
+	p.picking.Set(true)
 	open := a.openDialog
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
+	store := p.store
 	go func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.SettingsSkillsImportTitle(), Directory: true})
 		var prev skills.Preview
@@ -373,113 +388,106 @@ func (a *app) importSkill() {
 			prev, perr = store.Preview(paths[0])
 		}
 		a.post(func() {
-			st.picking = false
+			p.picking.Set(false)
 			switch {
 			case err != nil:
-				a.toasts = append(a.toasts, locales.SettingsErrChange(err.Error()))
+				a.toast(locales.SettingsErrChange(err.Error()))
 			case len(paths) > 0:
-				st.imp = skillImport{open: true, src: paths[0], prev: prev, err: perr, gen: st.imp.gen + 1}
+				p.imp = skillImport{src: paths[0], prev: prev, err: perr}
+				p.impSeq.Set(p.impSeq.Peek() + 1)
+				p.impOpen.Set(true)
 			}
 		})
 	}()
 }
 
-// keepSkill keeps the folder the sheet shows, off the main thread.
-func (a *app) keepSkill(store *skills.Store) {
-	st := &a.skills
-	im := &st.imp
-	im.keeping, im.fail = true, ""
-	prev := im.prev
-	go func() {
-		err := store.Import(prev, prev.Exists)
-		a.post(func() {
-			im.keeping = false
-			if err != nil {
-				im.fail = locales.SettingsErrSave(err.Error())
-				return
-			}
-			im.open = false
-			st.reload(store)
-			st.sel, st.query, st.filter = "skill:"+prev.Skill.Name, "", filterAll
-		})
-	}()
-}
-
-// skillImportSheet shows a folder as it would be kept: the name, the whole
+// importSheet shows a folder as it would be kept: the name, the whole
 // SKILL.md, the files with their sizes and those left out. Nothing is
-// written before Keep.
-func (a *app) skillImportSheet(c *mg.Context, store *skills.Store) {
-	st := &a.skills
-	im := &st.imp
-	if !im.open {
-		return
-	}
-	p := pal(c)
-	sk := im.prev.Skill
-	sheet(c.Key("skill-import"), &im.open, func() {
-		mg.Text(c, locales.SettingsSkillsImportTitle()).FontSize(fsTitle3).FontWeight(fwSemibold).Role(mg.RoleHeading)
-		mg.Row(c).Width(780).Gap(sp2).AlignItems(mg.Center).Padding(6, 6, 6, sp3).Radius(rControl).Background(p.bg2).Border(1, p.line).Children(func() {
-			mg.Icon(c, icInbox).FontSize(iconBody).TextColor(p.ink2)
-			mg.Text(c, im.src).Font("monospace").FontSize(fsCaption).SingleLine().TruncateMiddle().Grow(1).MinWidth(0)
-			if button(c, locales.SettingsSkillsChoose(), btnOpt{small: true}).Disabled(st.picking).Clicked() {
-				a.importSkill()
-			}
-		})
-		if im.err != nil {
-			redText(c, locales.SettingsSkillsErrRead(im.err.Error()))
-		} else {
-			mg.Row(c.Key(fmt.Sprintf("import-%d", im.gen))).Gap(sp5).AlignItems(mg.Stretch).Width(780).Children(func() {
-				mg.Scroll(c.Key("left")).Width(250).Shrink(0).MaxHeight(440).Gap(sp3).Children(func() {
-					importField(c, locales.SettingsName(), func() { mg.Text(c, sk.Name).Font("monospace").FontSize(fsSmall).Selectable() })
-					importField(c, locales.SettingsDescription(), func() { mg.Text(c, sk.Description).FontSize(fsSmall).LineHeight(1.4).Selectable() })
-					if ids := appIDs(operator.SkillApps(sk)); len(ids) > 0 {
-						importField(c, locales.SettingsAgentsApps(), func() {
-							mg.Row(c).Gap(sp1).Wrap().Children(func() {
-								for _, id := range ids {
-									chip(c, id, nil, true)
-								}
-							})
-						})
-					}
-					names, sizes := []string{"SKILL.md"}, []int64{int64(len(sk.Text))}
-					for _, f := range sk.Files {
-						names, sizes = append(names, f.Path), append(sizes, f.Size)
-					}
-					paneLabel(c, locales.SettingsSkillsFiles(), fmt.Sprint(len(names)))
-					fileList(c, names, sizes)
-					if len(im.prev.NotKept) > 0 {
-						paneLabel(c, locales.SettingsSkillsNotKept(), fmt.Sprint(len(im.prev.NotKept)))
-						mg.Column(c).Gap(2).Children(func() {
-							for _, n := range im.prev.NotKept {
-								mg.Row(c).Gap(sp3).Children(func() {
-									mg.Text(c, n.Path).Font("monospace").FontSize(fsCaption).Grow(1).MinWidth(0).TextColor(p.ink2)
-									mg.Text(c, notKeptWhy(n.Why)).FontSize(fsCaption).TextColor(p.ink3)
-								})
-							}
-						})
-					}
-				})
-				mg.Column(c).Grow(1).MinWidth(0).Gap(sp2).Children(func() {
-					paneLabel(c, "SKILL.md", textNote(sk.Text))
-					codeBox(c, "text", sk.Text).MaxHeight(420)
-				})
-			})
-		}
-		redText(c, im.fail)
-		keep := locales.SettingsSkillsKeep()
-		if im.prev.Exists {
-			keep = locales.SettingsSkillsReplace()
-		}
-		if sheetActions(c, &im.open, keep, im.err != nil || im.keeping) {
-			a.keepSkill(store)
-		}
-	})
+// written before Keep, which keeps it off the main thread.
+func (p *skillsPane) importSheet() {
+	sheet(p.impOpen, func() { mg.DynamicOn(p.impSeq.Get, func(int) { p.importContent() }) })
 }
+
+// importContent is the import sheet's content, for the folder picked last.
+func (p *skillsPane) importContent() {
+	a := p.a
+	im := p.imp
+	sk := im.prev.Skill
+	keeping, failed := mg.NewSignal(false), mg.NewSignal("")
+	keep := func() {
+		keeping.Set(true)
+		failed.Set("")
+		prev := im.prev
+		go func() {
+			err := p.store.Import(prev, prev.Exists)
+			a.post(func() {
+				keeping.Set(false)
+				if err != nil {
+					failed.Set(locales.SettingsErrSave(err.Error()))
+					return
+				}
+				p.impOpen.Set(false)
+				a.readSkills()
+				p.show(prev.Skill.Name)
+			})
+		}()
+	}
+	mg.Text(locales.SettingsSkillsImportTitle()).Style(titleText).Role(mg.RoleHeading)
+	mg.Row().Style(skillSource).Children(func() {
+		mg.Icon(icInbox).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
+		mg.Text(im.src).Style(s.Font("monospace"), s.FontSize(fsCaption), s.SingleLine(true), s.Grow(1), s.MinWidth(0)).TruncateMiddle()
+		button(locales.SettingsSkillsChoose(), btnOpt{small: true}).Disabled(p.picking).OnClick(p.pickFolder)
+	})
+	if im.err != nil {
+		redText(locales.SettingsSkillsErrRead(im.err.Error()))
+	} else {
+		mg.Row().Style(s.Gap(sp5), s.Align(s.Stretch), s.Width(780)).Children(func() {
+			mg.ScrollView().Style(s.Width(250), s.NoShrink(true), s.MaxHeight(440), s.Gap(sp3)).Children(func() {
+				importField(locales.SettingsName(), func() {
+					mg.Text(sk.Name).Style(s.Font("monospace"), s.FontSize(fsSmall)).Selectable()
+				})
+				importField(locales.SettingsDescription(), func() {
+					mg.Text(sk.Description).Style(s.FontSize(fsSmall), s.LineHeight(1.4)).Selectable()
+				})
+				if ids := appIDs(operator.SkillApps(sk)); len(ids) > 0 {
+					importField(locales.SettingsAgentsApps(), func() { idChips(ids) })
+				}
+				names, sizes := skillFiles(sk)
+				paneLabel(locales.SettingsSkillsFiles(), fmt.Sprint(len(names)))
+				fileList(names, sizes)
+				if len(im.prev.NotKept) > 0 {
+					paneLabel(locales.SettingsSkillsNotKept(), fmt.Sprint(len(im.prev.NotKept)))
+					mg.Column().Style(s.Gap(2)).Children(func() {
+						for _, n := range im.prev.NotKept {
+							mg.Row().Style(s.Gap(sp3)).Children(func() {
+								mg.Text(n.Path).Style(s.Font("monospace"), s.FontSize(fsCaption), s.Grow(1), s.MinWidth(0), s.TextColor(pal.ink2))
+								mg.Text(notKeptWhy(n.Why)).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+							})
+						}
+					})
+				}
+			})
+			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(sp2)).Children(func() {
+				paneLabel("SKILL.md", textNote(sk.Text))
+				codeBox(sk.Text).Style(s.MaxHeight(420))
+			})
+		})
+	}
+	redText(failed)
+	label := locales.SettingsSkillsKeep()
+	if im.prev.Exists {
+		label = locales.SettingsSkillsReplace()
+	}
+	sheetActions(p.impOpen, label, func() bool { return im.err != nil || keeping.Get() }, keep)
+}
+
+var skillSource = s.Of(s.Width(780), s.Gap(sp2), s.Align(s.Center), s.Padding(6, 6, 6, sp3), s.Radius(rControl),
+	s.Background(pal.bg2), s.BorderWidth(1), s.BorderColor(pal.line))
 
 // importField is a labelled value of the import sheet.
-func importField(c *mg.Context, label string, fn func()) {
-	mg.Column(c).Gap(4).Children(func() {
-		paneLabel(c, label, "")
+func importField(label string, fn func()) {
+	mg.Column().Style(s.Gap(4)).Children(func() {
+		paneLabel(label, "")
 		fn()
 	})
 }

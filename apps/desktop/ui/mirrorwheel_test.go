@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
@@ -115,8 +116,16 @@ func wheelNotchDIPs() float32 {
 func TestMirrorWheel(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
-	d := ta.devices[0]
-	m := &mirror{a: ta.app, id: d.Info.ID, picW: 1080, picH: 2400, boxW: 270, boxH: 600}
+	d := ta.devices.Peek()[0]
+	m := ta.mirrorOf(d.Info.ID, false)
+	m.shape.Set(picShape{w: 1080, h: 2400})
+	tt := newTester(t, func() {
+		dev := ta.phoneMemo(d.Info.ID)
+		mg.Box().Style(s.Width(270), s.Height(600)).Children(func() {
+			ta.mirrorView(m, dev, screenOpt{where: onPage, radius: func() float32 { return 0 }})
+		})
+	}, 270, 600)
+	tt.Frame()
 	notch := wheelNotchDIPs()
 	// run runs the client's posted work for a while, as its window would.
 	run := func(d time.Duration) {
@@ -178,7 +187,7 @@ func TestMirrorWheel(t *testing.T) {
 	}
 
 	// A notch on its own glides, then rests before the finger lifts.
-	ta.mirrorInput(m, d, mg.InputEvent{Kind: mg.InputScroll, X: 135, Y: 400, DY: notch})
+	tt.Wheel(mg.Point{X: 135, Y: 400}, 0, notch, false, 0)
 	ins, at := pump(0)
 	check(ins, 1)
 	if rest := at[len(at)-1].Sub(at[len(at)-2]); rest < wheelHold-20*time.Millisecond {
@@ -191,14 +200,14 @@ func TestMirrorWheel(t *testing.T) {
 		if i > 0 {
 			run(40 * time.Millisecond)
 		}
-		ta.mirrorInput(m, d, mg.InputEvent{Kind: mg.InputScroll, X: 135, Y: 400, DY: notch})
+		tt.Wheel(mg.Point{X: 135, Y: 400}, 0, notch, false, 0)
 	}
 	ins, _ = pump(n)
 	check(ins, 4)
 
 	// A touchpad's scroll is not glided: one move each.
 	n = len(ta.api.Inputs())
-	ta.mirrorInput(m, d, mg.InputEvent{Kind: mg.InputScroll, X: 135, Y: 400, DY: 10, Precise: true})
+	tt.Wheel(mg.Point{X: 135, Y: 400}, 0, 10, true, 0)
 	ins, _ = pump(n)
 	if len(ins) != 3 || ins[1].Point.Y != 1600-40 {
 		t.Errorf("a touchpad's scroll sends %+v, want down, one move of 40 px and up", ins)

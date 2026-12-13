@@ -3,7 +3,6 @@ package ui
 import (
 	"testing"
 
-	mg "github.com/egoist/mygo/ui"
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 )
@@ -15,28 +14,31 @@ import (
 // sending a touch the sleeping phone would drop.
 func TestScreenOffMirror(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
-	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) > 0 })
-	id := ta.devices[0].Info.ID
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices.Peek()) > 0 })
+	id := ta.devices.Peek()[0].Info.ID
 	if err := ta.api.SetScreenOff(id, true); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the screen to be off", func() bool { return ta.devices[0].ScreenOff })
-	tt := mg.NewTester(ta.view, 1280, 820)
+	ta.waitFor(t, "the screen to be off", func() bool { return ta.devices.Peek()[0].ScreenOff })
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
-	b := findPhone(t, tt, "Pixel 9")
+	scr, ok := tt.Find(locales.MirrorScreenLabel("Pixel 9"))
+	if !ok {
+		t.Fatalf("no mirror: %q", tt.Texts())
+	}
 	if _, ok := tt.Find(locales.MirrorScreenOff("Pixel 9")); !ok {
 		t.Fatalf("no Screen off pill: %q", tt.Texts())
 	}
-	if !hasText(tt, locales.MirrorScreenOffWake()) {
+	if !tt.HasText(locales.MirrorScreenOffWake()) {
 		t.Errorf("the mirror does not say a click wakes the screen: %q", tt.Texts())
 	}
-	if hasText(tt, locales.MirrorConnecting()) {
+	if tt.HasText(locales.MirrorConnecting()) {
 		t.Errorf("a phone with its screen off still shows Connecting: %q", tt.Texts())
 	}
 
 	n := len(ta.api.Inputs())
-	tt.ClickAt(b.screen.X+b.screen.W/2, b.screen.Y+b.screen.H/2)
-	ta.waitFor(t, "the screen to turn on", func() bool { return !ta.devices[0].ScreenOff })
+	tt.ClickAt(scr.Center())
+	ta.waitFor(t, "the screen to turn on", func() bool { return !ta.devices.Peek()[0].ScreenOff })
 	if got := ta.api.Inputs()[n:]; len(got) != 0 {
 		t.Errorf("the click that woke the screen also sent %+v", got)
 	}
@@ -49,15 +51,15 @@ func TestScreenOffMirror(t *testing.T) {
 // TestScreenOffTile: the phone's tile in All phones says Screen off too.
 func TestScreenOffTile(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Companion)
-	ta.waitFor(t, "the phone", func() bool { return len(ta.devices) > 0 })
-	if err := ta.api.SetScreenOff(ta.devices[0].Info.ID, true); err != nil {
+	ta.waitFor(t, "the phone", func() bool { return len(ta.devices.Peek()) > 0 })
+	if err := ta.api.SetScreenOff(ta.devices.Peek()[0].Info.ID, true); err != nil {
 		t.Fatal(err)
 	}
-	ta.waitFor(t, "the screen to be off", func() bool { return ta.devices[0].ScreenOff })
+	ta.waitFor(t, "the screen to be off", func() bool { return ta.devices.Peek()[0].ScreenOff })
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
+	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
-	if !hasText(tt, locales.MirrorScreenOffTile()) {
+	if !tt.HasText(locales.MirrorScreenOffTile()) {
 		t.Fatalf("no Screen off on the tile: %q", tt.Texts())
 	}
 }

@@ -2,9 +2,6 @@ package ui
 
 import (
 	"context"
-	"image/png"
-	"os"
-	"path/filepath"
 	"sync"
 	"testing"
 
@@ -30,15 +27,15 @@ func remoteTailnetApp(t *testing.T) (*testApp, *mg.Tester, func(RemoteTailnet)) 
 		addrs = append(addrs, addr)
 		return tn
 	}
-	ta.settings.RemoteAgents = true
+	ta.settings.Update(func(s *Settings) { s.RemoteAgents = true })
 	ta.sync()
-	ta.page, ta.set.sec = pageSettings, secAgents
-	tt := mg.NewTester(ta.view, 1280, 1000)
+	ta.openSettings(secAgents)
+	tt := newTester(t, ta.view, 1280, 4000)
 	set := func(v RemoteTailnet) {
 		mu.Lock()
 		tn = v
 		mu.Unlock()
-		ta.remote.tnAt = ta.remote.tnAt.AddDate(-1, 0, 0) // read again at the next frame
+		tt.Advance(tailnetEveryRemote) // Settings reads Tailscale again
 	}
 	t.Cleanup(func() {
 		mu.Lock()
@@ -57,26 +54,23 @@ func remoteTailnetApp(t *testing.T) (*testApp, *mg.Tester, func(RemoteTailnet)) 
 // but does not serve it; and the tailnet URL once it does.
 func TestRemoteAgentsTailnet(t *testing.T) {
 	ta, tt, set := remoteTailnetApp(t)
-	tt.Frame()
-	ta.waitFor(t, "Tailscale read", func() bool { tt.Frame(); return !ta.remote.tnAt.IsZero() })
-	if hasText(tt, "Agents on your tailnet") || hasText(tt, "Tailnet URL") {
+	ta.waitFor(t, "Tailscale read", func() bool { tt.Frame(); return tt.HasText(locales.RemoteURLTitle()) })
+	if tt.HasText("Agents on your tailnet") || tt.HasText("Tailnet URL") {
 		t.Fatalf("the tailnet shows without Tailscale: %q", tt.Texts())
 	}
 
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net"})
-	ta.waitFor(t, "the serve command", func() bool { tt.Frame(); return hasText(tt, "Agents on your tailnet") })
-	if !hasText(tt, "Command to serve Automan on your tailnet") || !hasText(tt, "https://macbook.tail1234.ts.net/mcp") || hasText(tt, "Tailnet URL") {
+	ta.waitFor(t, "the serve command", func() bool { tt.Frame(); return tt.HasText("Agents on your tailnet") })
+	if !tt.HasText("Command to serve Automan on your tailnet") || !tt.HasText("https://macbook.tail1234.ts.net/mcp") || tt.HasText("Tailnet URL") {
 		t.Errorf("the serve command: %q", tt.Texts())
 	}
 
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp"})
-	ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return hasText(tt, "Tailnet URL") })
-	if hasText(tt, "Agents on your tailnet") || hasText(tt, "Command to serve Automan on your tailnet") {
+	ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return tt.HasText("Tailnet URL") })
+	if tt.HasText("Agents on your tailnet") || tt.HasText("Command to serve Automan on your tailnet") {
 		t.Errorf("the serve command stays once Tailscale serves Automan: %q", tt.Texts())
 	}
-	if err := tt.Click("Copy the tailnet url"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Copy the tailnet url")
 	if got := tt.Clipboard(); got != "https://macbook.tail1234.ts.net/mcp" {
 		t.Errorf("copied %q", got)
 	}
@@ -87,27 +81,24 @@ func TestRemoteAgentsTailnet(t *testing.T) {
 // command that turns Funnel off, never one that turns it on. With Funnel
 // on from a command running in a terminal, it says to stop that command.
 func TestRemoteAgentsFunnel(t *testing.T) {
-	ta, _, set := remoteTailnetApp(t)
-	tt := mg.NewTester(ta.view, 1280, 4000) // all of Remote agents at once
+	ta, tt, set := remoteTailnetApp(t)
 	const url = "https://macbook.tail1234.ts.net/mcp"
 	notShown := func(state string, texts ...string) {
 		t.Helper()
 		for _, s := range texts {
-			if hasText(tt, s) {
+			if tt.HasText(s) {
 				t.Errorf("%s: %q shows: %q", state, s, tt.Texts())
 			}
 		}
 	}
 
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: url, Funnel: true, FunnelOff: "tailscale funnel --https=443 off"})
-	ta.waitFor(t, "the public URL", func() bool { tt.Frame(); return hasText(tt, "Public URL (Tailscale Funnel)") })
-	mustHave(t, tt, "Tailscale Funnel serves Automan here to the whole internet",
+	ta.waitFor(t, "the public URL", func() bool { tt.Frame(); return tt.HasText("Public URL (Tailscale Funnel)") })
+	shows(t, tt, "Tailscale Funnel serves Automan here to the whole internet",
 		"Anyone on the internet can reach Automan at this address, and only the agent token keeps them out.",
 		"click New token", "Turn off Tailscale Funnel", "Command to turn off Tailscale Funnel for Automan")
 	notShown("Funnel on", "Tailnet URL", "Agents on your tailnet", "Command to serve Automan on your tailnet", "--bg")
-	if err := tt.Click("Copy the public url"); err != nil {
-		t.Fatal(err)
-	}
+	press(t, tt, "Copy the public url")
 	if got := tt.Clipboard(); got != url {
 		t.Errorf("copied %q, want the public URL", got)
 	}
@@ -119,7 +110,7 @@ func TestRemoteAgentsFunnel(t *testing.T) {
 	if !ok1 || !ok2 || !ok3 || cmd.W == 0 || hint.H == 0 {
 		t.Fatalf("the off command: %v %v %v", title, hint, cmd)
 	}
-	tt.ClickAt(cmd.X+cmd.W-14, (title.Y+hint.Y+hint.H)/2)
+	tt.ClickAt(mg.Point{X: cmd.X + cmd.W - 14, Y: (title.Y + hint.Y + hint.H) / 2})
 	tt.Frame()
 	if got := tt.Clipboard(); got != "tailscale funnel --https=443 off" {
 		t.Errorf("copied %q, want the command that turns Funnel off", got)
@@ -127,13 +118,13 @@ func TestRemoteAgentsFunnel(t *testing.T) {
 
 	// Funnel from `tailscale funnel 7465` running in a terminal.
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: url, Funnel: true})
-	ta.waitFor(t, "where Funnel runs", func() bool { tt.Frame(); return hasText(tt, "A tailscale funnel command running in a terminal") })
-	mustHave(t, tt, "Public URL (Tailscale Funnel)", "Anyone on the internet can reach Automan", "Turn off Tailscale Funnel")
+	ta.waitFor(t, "where Funnel runs", func() bool { tt.Frame(); return tt.HasText("A tailscale funnel command running in a terminal") })
+	shows(t, tt, "Public URL (Tailscale Funnel)", "Anyone on the internet can reach Automan", "Turn off Tailscale Funnel")
 	notShown("Funnel in a terminal", "Command to turn off Tailscale Funnel for Automan", "Tailnet URL", "Command to serve Automan on your tailnet")
 
 	// Funnel off: the tailnet URL again.
 	set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: url})
-	ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return hasText(tt, "Tailnet URL") })
+	ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return tt.HasText("Tailnet URL") })
 	notShown("Funnel off", "Public URL", "Anyone on the internet", "Turn off Tailscale Funnel", "A tailscale funnel command")
 }
 
@@ -159,46 +150,38 @@ func TestServeCommand(t *testing.T) {
 // Funnel (turned on with --bg, and from a terminal), in light and dark, in
 // each of the app's languages, into $AUTOMAN_SCREENSHOTS, for the notes.
 func TestRemoteAgentsTailnetScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
-	ta, tt, set := remoteTailnetApp(t)
-	shoot := func(name string) {
-		t.Helper()
+	shot := shotWriter(t)
+	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
-			st := mg.NewTester(ta.view, 1280, 1300)
-			st.SetScale(2)
-			st.SetDark(dark)
-			st.Frame()
-			st.Frame()
-			file := name + "-light.png"
-			if dark {
-				file = name + "-dark.png"
+			ta, _, set := remoteTailnetApp(t)
+			st := shotTester(t, ta, lang, dark, 1280, 1300)
+			theme := map[bool]string{false: "light", true: "dark"}[dark]
+			for _, c := range []struct {
+				name, want string
+				tn         RemoteTailnet
+			}{
+				{"serve", "Command to serve Automan on your tailnet", RemoteTailnet{Name: "macbook.tail1234.ts.net"}},
+				{"url", locales.RemoteTailnetURL(), RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp"}},
+				{"funnel", locales.RemoteFunnelOffLabel(), RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp", Funnel: true,
+					FunnelOff: "tailscale funnel --https=443 off"}},
+				{"funnel-terminal", locales.RemoteFunnelOffForeground(), RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp", Funnel: true}},
+			} {
+				set(c.tn)
+				st.Advance(tailnetEveryRemote)
+				ta.waitFor(t, c.name, func() bool { st.Frame(); return st.HasText(c.want) })
+				settle(st)
+				shot(st, "remote-tailnet-"+c.name+"-"+lang+"-"+theme+".png")
 			}
-			f, err := os.Create(filepath.Join(dir, file))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, st.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
 		}
 	}
-	for _, lang := range testLanguages() {
-		inLanguage(t, lang, tt)
-		set(RemoteTailnet{Name: "macbook.tail1234.ts.net"})
-		ta.waitFor(t, "the serve command", func() bool { tt.Frame(); return ta.remote.tn.Name != "" && ta.remote.tn.URL == "" })
-		shoot("remote-tailnet-serve-" + lang)
-		set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp"})
-		ta.waitFor(t, "the tailnet URL", func() bool { tt.Frame(); return ta.remote.tn.URL != "" })
-		shoot("remote-tailnet-url-" + lang)
-		set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp", Funnel: true, FunnelOff: "tailscale funnel --https=443 off"})
-		ta.waitFor(t, "the public URL", func() bool { tt.Frame(); return ta.remote.tn.FunnelOff != "" })
-		shoot("remote-tailnet-funnel-" + lang)
-		set(RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp", Funnel: true})
-		ta.waitFor(t, "Funnel in a terminal", func() bool { tt.Frame(); return ta.remote.tn.Funnel && ta.remote.tn.FunnelOff == "" })
-		shoot("remote-tailnet-funnel-terminal-" + lang)
+}
+
+// shows wants each text in what tt shows.
+func shows(t *testing.T, tt *mg.Tester, texts ...string) {
+	t.Helper()
+	for _, s := range texts {
+		if !tt.HasText(s) {
+			t.Errorf("no %q in %q", s, tt.Texts())
+		}
 	}
 }

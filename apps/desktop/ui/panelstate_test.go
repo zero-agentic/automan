@@ -45,7 +45,7 @@ func TestChooseThread(t *testing.T) {
 // though the conversation is older.
 func TestContinuedConversationShows(t *testing.T) {
 	ta, fp, _ := newAskApp(t, true, true)
-	id := ta.devices[0].Info.ID
+	id := ta.devices.Peek()[0].Info.ID
 	start := func(task string) string {
 		t.Helper()
 		c, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: task})

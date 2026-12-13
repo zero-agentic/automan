@@ -4,11 +4,14 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/egoist/mygo/i18n"
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
@@ -18,118 +21,569 @@ import (
 )
 
 // Datasets: the tables batch tasks run over, a list beside the grid of the
-// one chosen. A table is imported from a file or pasted, shown before it is
-// kept (datasetsimport.go), and edited in place: a cell, in the grid or the
-// edit bar above it, rows, columns, a column's kind and order, the
-// dataset's name. Every edit is one of dataset.Table's and goes through
-// Store.Save.
+// one shown. A table is imported from a file or pasted, shown before it is
+// kept (datasetsimport.go), and edited in place: its cells as in a
+// spreadsheet, its rows, its columns and their kinds, its name. Every edit
+// is one of dataset.Table's and goes through Store.Save.
 
-// datasetsState is the Datasets page.
-type datasetsState struct {
-	list     []dataset.Info
-	problems []dataset.Problem
-	read     time.Time
-	sel      string // the id of the row chosen, or the file of a problem
-
-	// table is the dataset chosen, as it was last read or saved; its cells
-	// are what the grid shows and edits.
-	table  dataset.Table
-	err    string // why it could not be read
-	grid   mg.ListState
-	chosen int               // the row last chosen in grid, -1 for none
-	picked mg.Selection[int] // the rows chosen
-
-	// cell is the cell edited in place, bar the edit bar's field, title the
-	// dataset's name and column a column's name, each while on.
-	cell, bar, title, column inlineEdit
-	// rowMenu and colMenu are whether the menu of the row rowMenuAt, or of
-	// the column colMenuAt, shows.
-	rowMenu, colMenu     bool
-	rowMenuAt, colMenuAt int
-
-	// saves are the tables edits made, kept off the main thread, one at a
-	// time and in order; reread says a failure left the grid to be read
-	// again when they are done.
-	saves  []dataset.Table
-	saving bool
-	reread bool
-
-	del     deleteAsk
-	delID   string // the dataset the question is about
-	imp     datasetImport
-	picking bool
-
-	// undo says whether the table, as saved at undoAt, has a task's
-	// write-back to undo; undoing is the undo at work.
-	undo    bool
-	undoAt  time.Time
-	undoing bool
+// datasetList is the runner's datasets as last read, and the files in
+// their folder that are not one.
+type datasetList struct {
+	List     []dataset.Info
+	Problems []dataset.Problem
 }
 
-// inlineEdit is text edited in place: of the cell at row and col, of the
-// column col, or of the dataset's name. seen says its field had the focus,
-// whose loss keeps the text; built that the field was built this frame.
-type inlineEdit struct {
-	on, seen, built bool
-	row, col        int
-	text            string
-	gen             int
-}
+func (l datasetList) equal(o datasetList) bool { return reflect.DeepEqual(l, o) }
 
-// start edits text, of the cell at row and col.
-func (e *inlineEdit) start(row, col int, text string) {
-	*e = inlineEdit{on: true, row: row, col: col, text: text, gen: e.gen + 1}
-}
-
-// datasetRow is a row of the list: a dataset or a file that is not one.
-type datasetRow struct {
-	key     string
-	name    string
-	info    *dataset.Info
-	problem *dataset.Problem
-}
-
-func (st *datasetsState) reload(store *dataset.Store) {
-	st.list, st.problems = store.List()
-	st.read = time.Now()
-}
-
+// readDatasets reads the runner's datasets again.
 func (a *app) readDatasets() {
-	if st := &a.ds; st.read.IsZero() || time.Since(st.read) > skillsRefresh {
-		st.reload(a.opt.Pilot.Datasets())
-	}
+	list, problems := a.opt.Pilot.Datasets().List()
+	a.datasets.Set(datasetList{list, problems})
 }
 
-func (st *datasetsState) rows() []datasetRow {
+// datasetRow is a row of the list: a dataset, or a file that is not one.
+type datasetRow struct {
+	key, name, sub string
+	bad, last      bool
+}
+
+// problemKey starts the key of a file that is not a dataset.
+const problemKey = "problem:"
+
+func (a *app) datasetRows(l datasetList) []datasetRow {
 	var rows []datasetRow
-	for i := range st.list {
-		d := &st.list[i]
-		rows = append(rows, datasetRow{key: d.ID, name: d.Name, info: d})
+	for _, d := range l.List {
+		rows = append(rows, datasetRow{key: d.ID, name: d.Name, sub: locales.DatasetsMeta(d.Rows, len(d.Columns))})
 	}
-	for i := range st.problems {
-		p := &st.problems[i]
-		rows = append(rows, datasetRow{key: "problem:" + p.File, name: p.File, problem: p})
+	for _, p := range l.Problems {
+		rows = append(rows, datasetRow{key: problemKey + p.File, name: p.File, sub: a.errorText(p.Err), bad: true})
+	}
+	if n := len(rows); n > 0 {
+		rows[n-1].last = true
 	}
 	return rows
 }
 
-// datasetMeta is "20 rows · 4 columns" under a dataset's name.
-func datasetMeta(columns []dataset.Column, rows int) string {
-	return locales.DatasetsMeta(rows, len(columns))
+// gridRow is a row of the grid: its id, its place, and its cells.
+type gridRow struct {
+	id    string
+	n     int
+	cells []string
 }
 
-// kindLabel is the name of a column's kind.
-func kindLabel(k dataset.Kind) string {
-	switch k {
-	case dataset.KindNumber:
-		return locales.DatasetsKindNumber()
-	case dataset.KindBool:
-		return locales.DatasetsKindBool()
-	case dataset.KindImage:
-		return locales.DatasetsKindImage()
-	}
-	return locales.DatasetsKindText()
+func gridKey(r gridRow) string { return r.id }
+
+// datasetsView is the Datasets page while it shows.
+type datasetsView struct {
+	a     *app
+	c     *mg.Context
+	store *dataset.Store
+
+	// rows are the list's, and shown the key of the one shown.
+	rows  *mg.Memo[[]datasetRow]
+	shown *mg.Memo[string]
+
+	// table is the dataset shown, as last read or edited, and loadErr why
+	// it could not be read. items are its rows, and shape its id and
+	// columns, which the grid is made anew for.
+	table   *mg.Signal[dataset.Table]
+	loadErr *mg.Signal[string]
+	items   *mg.Memo[[]gridRow]
+	shape   *mg.Memo[string]
+	canUndo *mg.Memo[bool]
+
+	// picked are the grid's rows chosen, by id, and cursor the one the
+	// keys move from; cells are the columns of the block of cells chosen,
+	// and layout the widths and order the person gave the columns.
+	picked *mg.Set[string]
+	cursor *mg.Signal[string]
+	cells  *mg.Signal[mg.ColumnRange]
+	layout *mg.Signal[mg.TableLayout]
+	grid   *mg.TableElement[gridRow, string]
+
+	// renamingTitle and renamingColumn are the name edited in place: the
+	// dataset's, or a column's.
+	renamingTitle  *mg.Signal[bool]
+	renamingColumn *mg.Signal[string]
+
+	undoing *mg.Signal[bool]
+	del     deleteAsk
+	delID   string
+	imp     importer
+	// undoToast is the toast offering to put deleted rows back, "" for
+	// none: it closes as another dataset shows, and with the page.
+	undoToast string
+
+	// saves are the edits made, kept off the main thread one at a time
+	// and in order; reread reads the table again once they are kept.
+	saves  []dataset.Table
+	saving bool
+	reread bool
 }
+
+func (a *app) newDatasetsView() *datasetsView {
+	d := &datasetsView{
+		a: a, c: mg.Current(), store: a.opt.Pilot.Datasets(),
+		table: mg.NewSignalFunc(dataset.Table{}, nil), loadErr: mg.NewSignal(""),
+		picked: mg.NewSet[string](), cursor: mg.NewSignal(""), cells: mg.NewSignal(mg.ColumnRange{}),
+		layout:        mg.NewSignalFunc(mg.TableLayout{}, mg.TableLayout.Equal),
+		renamingTitle: mg.NewSignal(false), renamingColumn: mg.NewSignal(""),
+		undoing: mg.NewSignal(false), del: newDeleteAsk(),
+	}
+	d.imp = newImporter(d)
+	d.rows = mg.NewMemoFunc(func() []datasetRow { return a.datasetRows(a.datasets.Get()) }, slices.Equal)
+	d.shown = mg.NewMemo(func() string {
+		rows := d.rows.Get()
+		if i := chosenRow(rows, a.datasetShown.Get(), func(r datasetRow) string { return r.key }); i >= 0 {
+			return rows[i].key
+		}
+		return ""
+	})
+	d.items = mg.NewMemoFunc(func() []gridRow {
+		t := d.table.Get()
+		rows := make([]gridRow, len(t.Cells))
+		for i := range t.Cells {
+			rows[i] = gridRow{id: t.RowIDs[i], n: i, cells: t.Cells[i]}
+		}
+		return rows
+	}, nil)
+	d.shape = mg.NewMemo(func() string {
+		t := d.table.Get()
+		var b strings.Builder
+		b.WriteString(t.ID)
+		for _, col := range t.Columns {
+			fmt.Fprintf(&b, "\x00%s\x00%s", col.Name, col.Kind)
+			if col.Source != nil {
+				b.WriteString("\x00" + col.Source.Title)
+			}
+		}
+		return b.String()
+	})
+	saved := mg.NewMemo(func() savedAt {
+		t := d.table.Get()
+		return savedAt{t.ID, t.Updated.UnixNano()}
+	})
+	d.canUndo = mg.NewMemo(func() bool {
+		v := saved.Get()
+		return v.id != "" && d.store.CanUndo(v.id)
+	})
+	return d
+}
+
+// savedAt is a dataset as saved at a time.
+type savedAt struct {
+	id string
+	at int64
+}
+
+// datasetsList is the width of the list of datasets.
+const datasetsList = 260
+
+// datasetsPage is Datasets: the list on the left, the dataset shown on the
+// right.
+func (a *app) datasetsPage() {
+	d := a.newDatasetsView()
+	readWhileShown(a.readDatasets)
+	// A dataset shows as it is chosen, and again as it is saved elsewhere:
+	// a task wrote back, or an import added rows.
+	mg.WatchFunc(func() savedAt {
+		key := d.shown.Get()
+		for _, info := range a.datasets.Get().List {
+			if info.ID == key {
+				return savedAt{key, info.Updated.UnixNano()}
+			}
+		}
+		return savedAt{id: key}
+	}, func(v, prev savedAt) {
+		switch {
+		case v.id != prev.id:
+			d.load(v.id)
+		case !d.saving && len(d.saves) == 0 && v.at != d.table.Peek().Updated.UnixNano():
+			d.reread = true
+			d.readAgain()
+		}
+	}, func(x, y savedAt) bool { return x == y })
+	mg.OnCleanup(d.closeUndoToast)
+
+	pageHeader(func() {
+		pageTitle(locales.SidebarDatasets())
+		mg.Spacer()
+		button(locales.DatasetsPaste(), btnOpt{small: true}).OnClick(d.imp.paste)
+		button(locales.DatasetsImport(), btnOpt{small: true, icon: icImport}).Disabled(d.imp.picking).OnClick(d.imp.pickFile)
+	})
+	mg.Row().Style(s.Grow(1), s.MinHeight(0), s.Align(s.Stretch)).Children(func() {
+		d.list()
+		mg.Column().Style(detailStyle).Children(func() {
+			mg.DynamicOn(d.shown.Get, d.detail)
+		})
+	})
+	d.del.dialog(func(string) { d.deleteDataset(d.delID) })
+	d.imp.sheet()
+}
+
+var (
+	listStyle   = s.Of(s.Width(datasetsList), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(pal.line), s.Padding(sp2, 0))
+	detailStyle = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(sp4, sp5, sp5), s.Gap(sp3))
+)
+
+// list is the datasets, and the files that are not one.
+func (d *datasetsView) list() {
+	mg.ScrollView().Style(listStyle).Label(locales.SidebarDatasets()).Children(func() {
+		mg.Show(func() bool { return len(d.rows.Get()) == 0 }, func() {
+			mg.Column().Style(s.Padding(sp4)).Children(func() { emptyWell(icDatasets, locales.DatasetsEmpty(), nil) })
+		})
+		mg.For(d.rows, func(r datasetRow) string { return r.key }, func(r datasetRow) {
+			paneRow(func() bool { return d.shown.Get() == r.key }, r.last, r.name, func() { d.a.datasetShown.Set(r.key) },
+				func() { paneWords(r.name, r.sub, "", false, r.bad, false) }, nil)
+		})
+	})
+}
+
+// load shows the dataset of that key, or nothing for a file that is not
+// one.
+func (d *datasetsView) load(key string) {
+	d.closeUndoToast()
+	d.clearRows()
+	d.layout.Set(mg.TableLayout{})
+	d.renamingTitle.Set(false)
+	d.renamingColumn.Set("")
+	d.loadErr.Set("")
+	d.reread = false
+	if key == "" || strings.HasPrefix(key, problemKey) {
+		d.table.Set(dataset.Table{})
+		return
+	}
+	t, err := d.store.Get(key)
+	if err != nil {
+		d.loadErr.Set(d.a.errorText(err))
+	}
+	d.table.Set(t)
+}
+
+// detail is the dataset of that key: its head, the grid, and the toolbar
+// of the rows chosen; or why it is not one.
+func (d *datasetsView) detail(key string) {
+	var row datasetRow
+	if i := slices.IndexFunc(d.rows.Peek(), func(r datasetRow) bool { return r.key == key }); i >= 0 {
+		row = d.rows.Peek()[i]
+	}
+	switch {
+	case key == "":
+		return
+	case row.bad:
+		paneHead(row.name, false, nil)
+		redText(row.sub)
+		return
+	}
+	mg.Show(func() bool { return d.loadErr.Get() != "" }, func() {
+		paneHead(row.name, false, nil)
+		redText(d.loadErr)
+	}, func() {
+		d.head()
+		d.gridCard()
+		mg.Show(func() bool { return d.cells.Get().All && d.picked.Len() > 0 }, d.toolbar)
+	})
+}
+
+// head is the dataset's name, which a click edits, how big it is, and what
+// can be done with it.
+func (d *datasetsView) head() {
+	name := func() string { return d.table.Get().Name }
+	mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.MinHeight(smallButtonHeight+4)).Children(func() {
+		mg.Show(d.renamingTitle, func() {
+			nameField(d.table.Peek().Name, locales.SettingsName(), func(name string, keep bool) {
+				d.renamingTitle.Set(false)
+				if keep && name != d.table.Peek().Name {
+					d.keepEdit(d.table.Peek().Rename(name))
+				}
+			}).Style(titleField)
+		}, func() {
+			mg.ButtonBase().Label(name).Tooltip(locales.DatasetsRename()).Style(titleButton).
+				OnClick(func() { d.renamingTitle.Set(true) }).Children(func() {
+				mg.Text(name).Style(titleName)
+			})
+		})
+		mg.Text(func() string {
+			t := d.table.Get()
+			return locales.DatasetsMeta(len(t.Cells), len(t.Columns))
+		}).Style(caption, s.TextColor(pal.ink3), s.FontFeatures("tnum"), s.NoWrap(true))
+		mg.Spacer()
+		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.NoShrink(true)).Children(func() {
+			mg.Show(d.canUndo, func() {
+				button(locales.JobsUndo(), btnOpt{small: true, icon: icRetry}).Disabled(d.undoing).OnClick(d.undoWriteBack)
+			})
+			button(locales.DatasetsExport(), btnOpt{small: true, icon: icExport}).OnClick(d.export)
+			button("", btnOpt{icon: icMore, small: true}).Label(func() string { return locales.DatasetsMenu(name()) }).
+				Style(s.Width(smallButtonHeight), s.Padding(0)).
+				PopoverMenuButton(func(m *mg.Menu) {
+					m.Item(locales.DatasetsRename()).OnClick(func() { d.renamingTitle.Set(true) })
+					m.Separator()
+					m.Item(locales.DatasetsDeleteDataset()).Danger().OnClick(func() {
+						t := d.table.Peek()
+						d.delID = t.ID
+						d.del.ask(t.Name)
+					})
+				}, mg.PopoverMenuButtonOptions{Placement: mg.Placement{Align: s.End}})
+		})
+	})
+}
+
+var (
+	titleName   = s.Of(s.FontSize(fsTitle2), s.FontWeight(fwSemibold), s.SingleLine(true), s.MinWidth(0))
+	titleButton = s.Of(s.Padding(2, sp1), s.Margin(0, 0, 0, -sp1), s.Radius(rSmall), s.Shrink(1), s.MinWidth(0),
+		s.Cursor(s.CursorText), fade, s.Hover(s.Background(pal.bg3)))
+	titleField = s.Of(s.Width(320), s.Shrink(1), s.MinWidth(0), s.FontSize(fsTitle2), s.FontWeight(fwSemibold),
+		s.Padding(2, sp1), s.Radius(rSmall), s.Background(pal.bg), s.BorderWidth(1), s.BorderColor(pal.accent))
+)
+
+// nameField edits a name in place, the focus and the name taken as it
+// shows: Enter, Tab and the focus going elsewhere keep what was typed,
+// Escape leaves the name as it was. done runs once.
+func nameField(name, label string, done func(name string, keep bool)) *mg.TextInputElement {
+	draft := mg.NewSignal(name)
+	ended := false
+	end := func(keep bool) {
+		if !ended {
+			ended = true
+			done(draft.Peek(), keep)
+		}
+	}
+	in := mg.TextInputBase(draft).OnSubmit(func() { end(true) }).OnTextKey(func(k mg.TextKey) bool {
+		if k.Key == mg.KeyEscape && k.Mods == 0 {
+			end(false)
+			return true
+		}
+		return false
+	}).SetTextSelection(0, len([]rune(name)))
+	in.Label(label).AutoFocus()
+	in.OnFocus(func(on bool) {
+		if !on {
+			end(true)
+		}
+	})
+	return in
+}
+
+// The grid's sizes: its rows, the column of row numbers, and the column
+// of +.
+const (
+	gridRowHeight = 36
+	numbersWidth  = 64
+	addWidth      = 40
+)
+
+// The IDs of the grid's columns other than the dataset's, which are by
+// name: the row numbers, and the + that adds one.
+const (
+	numbersID = "\x00#"
+	addID     = "\x00+"
+)
+
+// gridCard is the grid in a card that fills the page, as tall as its rows
+// or as the card has room for, with New row under it.
+func (d *datasetsView) gridCard() {
+	mg.Column().Style(gridCard).Children(func() {
+		mg.DynamicOn(d.shape.Get, func(string) { d.makeGrid() })
+		d.newRowLine()
+	})
+}
+
+var gridCard = s.Of(s.Grow(1), s.Shrink(1), s.MinHeight(0), s.Radius(rCard), s.BorderWidth(1), s.BorderColor(pal.line),
+	s.Background(pal.bg), s.Overflow(s.Clip))
+
+// makeGrid makes the grid of the table's columns as they are: a row
+// number, which shows its row's menu under the pointer, a column for each
+// of the dataset's, whose cells edit in place, and + at the end of the
+// header.
+func (d *datasetsView) makeGrid() {
+	t := d.table.Peek()
+	cols := make([]mg.TableColumn, 0, len(t.Columns)+2)
+	cols = append(cols, mg.TableColumn{ID: numbersID, Width: numbersWidth, Fixed: true, RowHeader: true, Align: s.End})
+	for _, col := range t.Columns {
+		tc := mg.TableColumn{ID: col.Name, MinWidth: 120}
+		if col.Kind == dataset.KindNumber {
+			tc.Align = s.End
+		}
+		cols = append(cols, tc)
+	}
+	cols = append(cols, mg.TableColumn{ID: addID, Width: addWidth, Fixed: true, Align: s.Center})
+	last := len(cols) - 1
+	const head = 8*4 + 1 // the header, as high as the table's rows by default, and its line
+	var grid *mg.TableElement[gridRow, string]
+	grid = mg.Table(d.items, gridKey, cols, func(r gridRow, col int) {
+		switch {
+		case col == 0:
+			d.rowNumber(grid, r)
+		case col < last:
+			d.cell(r, col-1, t.Columns[col-1].Kind)
+		}
+	}).Select(d.cursor).SelectMany(d.picked).CellSelect(d.cells).TypeToEdit().Columns(d.layout).RowHeight(gridRowHeight).
+		CellsStyle(mg.CellsStyle{Cell: pal.sel, CellText: pal.ink, Row: pal.bg2}).
+		RowLabel(func(r gridRow) string { return locales.DatasetsRowLabel(r.n + 1) }).
+		HeaderCell(func(cell mg.Element, col int) {
+			switch {
+			case col == last:
+				iconButton(icPlus, locales.DatasetsAddColumn(), locales.DatasetsAddColumn(), false).
+					OnClick(func() { d.insertColumn(len(d.table.Peek().Columns)) })
+			case col > 0:
+				d.columnHead(cell, t.Columns[col-1], col-1)
+			}
+		}).
+		HeaderMenu(func(m *mg.Menu, col int) {
+			if col > 0 && col < last {
+				d.columnMenu(m, col-1)
+			}
+		}).
+		CellMenu(func(m *mg.Menu, r gridRow, _ int) { d.rowMenu(m, r.id) }).
+		OnActivate(func(gridRow) { grid.EditChosen() }).
+		Label(func() string { return d.table.Get().Name }).
+		Style(s.Shrink(1), s.MinHeight(head+gridRowHeight),
+			s.Height(func() s.Length { return s.Px(head + gridRowHeight*float32(len(d.items.Get()))) }))
+	// The rows chosen whole take Delete and Escape, as after a click on
+	// the toolbar; a cell edited takes them first.
+	grid.OnKey(func(k mg.KeyEvent) bool {
+		if k.Mods != 0 || !d.cells.Peek().All || d.picked.PeekLen() == 0 {
+			return false
+		}
+		switch k.Key {
+		case mg.KeyBackspace, mg.KeyDelete:
+			d.deleteRows(d.chosenRows())
+		case mg.KeyEscape:
+			d.clearRows()
+		default:
+			return false
+		}
+		return true
+	})
+	d.grid = grid
+}
+
+// rowNumber is a row's number, with the button of the row's menu before
+// it under the pointer.
+func (d *datasetsView) rowNumber(grid *mg.TableElement[gridRow, string], r gridRow) {
+	open := mg.NewSignal(false)
+	mg.Row().Group().Style(numberBox).Children(func() {
+		mg.ButtonBase().Label(locales.DatasetsRowMenu(r.n+1)).Style(rowMore, s.When(open, rowMoreOn)).Children(func() {
+			mg.Icon(icMore).Style(s.FontSize(iconBody))
+		}).PopoverMenuButton(func(m *mg.Menu) { d.rowMenu(m, r.id) }, mg.PopoverMenuButtonOptions{Open: open})
+		mg.Spacer()
+		mg.Text(strconv.Itoa(r.n+1)).Style(caption, s.FontFeatures("tnum"),
+			s.TextColor(func() s.Color { return pickInk(grid.CellSelected(r.id, 0), pal.ink, pal.ink3) }))
+	})
+}
+
+var (
+	numberBox = s.Of(s.Grow(1), s.AlignSelf(s.Stretch), s.Align(s.Center), s.Margin(0, 0, 0, -6))
+	rowMore   = s.Of(s.Size(22), s.Radius(5), s.Align(s.Center), s.Justify(s.Center), s.TextColor(pal.ink2), s.Opacity(0), fade,
+		s.GroupHover(s.Opacity(1)), s.FocusVisible(s.Opacity(1)), s.Hover(s.Background(pal.bg3), s.TextColor(pal.ink)))
+	rowMoreOn = s.Of(s.Opacity(1), s.Background(pal.bg3), s.TextColor(pal.ink))
+)
+
+// cell is a cell's text, which edits in place: typed over while chosen, or
+// from a double click, Enter or F2. Enter, Tab and a click elsewhere keep
+// the edit, Escape leaves the cell as it was.
+func (d *datasetsView) cell(r gridRow, col int, kind dataset.Kind) {
+	was := r.cells[col]
+	text := mg.NewSignal(was)
+	e := mg.EditableText(text).OnChange(func() { d.setCell(r.id, col, text, was) }).OnKey(d.tabOut).Style(s.Grow(1), s.MinWidth(0))
+	if kind == dataset.KindNumber {
+		e.Style(s.TextAlign(s.End), s.FontFeatures("tnum"))
+	}
+}
+
+// orderedColumns returns the dataset's column names in the visual order
+// shown by the grid, following any drag-reorder in d.layout.
+func (d *datasetsView) orderedColumns() []string {
+	cols := d.table.Peek().Columns
+	known := make(map[string]bool, len(cols))
+	for _, col := range cols {
+		known[col.Name] = true
+	}
+	var out []string
+	seen := make(map[string]bool, len(cols))
+	for _, id := range d.layout.Peek().Order {
+		if known[id] && !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	for _, col := range cols {
+		if !seen[col.Name] {
+			out = append(out, col.Name)
+		}
+	}
+	return out
+}
+
+// tabOut keeps the edit of a cell and goes on to the next cell, or to the
+// one before with Shift, as Tab does in a spreadsheet.
+func (d *datasetsView) tabOut(k mg.KeyEvent) bool {
+	if k.Key != mg.KeyTab || k.Mods&^mg.Shift != 0 {
+		return false
+	}
+	d.grid.Rows.Focus()
+	names := d.orderedColumns()
+	c := d.cells.Peek()
+	idx := slices.Index(names, c.Cursor)
+	if idx < 0 {
+		return true
+	}
+	next := idx + 1
+	if k.Mods&mg.Shift != 0 {
+		next = idx - 1
+	}
+	if next >= 0 && next < len(names) {
+		d.cells.Set(mg.ColumnRange{Cursor: names[next], Anchor: names[next]})
+	}
+	return true
+}
+
+// setCell keeps the text of the cell of the row with that id, or puts back
+// what it was when the dataset refuses it.
+func (d *datasetsView) setCell(id string, col int, text *mg.Signal[string], was string) {
+	t := d.table.Peek()
+	if row := slices.Index(t.RowIDs, id); row < 0 || !d.keepEdit(t.SetCell(row, col, text.Peek())) {
+		text.Set(was)
+	}
+}
+
+// columnHead is a column's header: its kind, its name and a mark on a
+// column a task wrote back, which opens the column's menu; or the field
+// that edits its name.
+func (d *datasetsView) columnHead(cell mg.Element, col dataset.Column, i int) {
+	cell.Label(col.Name)
+	mg.Show(func() bool { return d.renamingColumn.Get() == col.Name }, func() {
+		nameField(col.Name, locales.DatasetsColumnName(), func(name string, keep bool) {
+			d.renamingColumn.Set("")
+			if keep && name != col.Name {
+				d.renameColumn(i, col.Name, name)
+			}
+		}).Style(columnField)
+	}, func() {
+		open := mg.NewSignal(false)
+		mg.ButtonBase().Label(locales.DatasetsColumnMenu(col.Name)).Group().Style(columnButton, s.When(open, columnOpen)).Children(func() {
+			mg.Icon(kindIcon(col.Kind)).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3)).Tooltip(kindLabel(col.Kind))
+			mg.Text(col.Name).Style(s.FontSize(fsSmall), s.FontWeight(fwMedium), s.TextColor(pal.ink), s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
+			if src := col.Source; src != nil {
+				mg.Icon(icTasks).Style(s.FontSize(iconSmall), s.TextColor(pal.accent)).Tooltip(locales.DatasetsFromTask(src.Title))
+			}
+			mg.Spacer()
+			mg.Icon(icChevD).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3), s.Opacity(0), fade,
+				s.GroupHover(s.Opacity(1)), s.When(open, s.Opacity(1)))
+		}).PopoverMenuButton(func(m *mg.Menu) { d.columnMenu(m, i) }, mg.PopoverMenuButtonOptions{Open: open})
+	})
+}
+
+// The room around a header's content, which its button and field fill.
+const headPadY, headPadX = 6, 10
+
+var (
+	columnButton = s.Of(s.Grow(1), s.MinWidth(0), s.AlignSelf(s.Stretch), s.Margin(-headPadY, 0, -headPadY, -headPadX),
+		s.Padding(0, sp1, 0, headPadX), s.Gap(6), s.Align(s.Center), fade, s.Hover(s.Background(pal.bg3)))
+	columnOpen  = s.Background(pal.bg3)
+	columnField = s.Of(s.Grow(1), s.MinWidth(0), s.Margin(0, 0, 0, -headPadX+sp1), s.Padding(2, sp1), s.Radius(rSmall),
+		s.Background(pal.bg), s.BorderWidth(1), s.BorderColor(pal.accent), s.FontWeight(fwMedium), s.TextColor(pal.ink))
+)
 
 // kindIcon is the mark of a column's kind before its name.
 func kindIcon(k dataset.Kind) *mg.SVG {
@@ -144,529 +598,50 @@ func kindIcon(k dataset.Kind) *mg.SVG {
 	return icText
 }
 
-// chooseDataset makes the dataset with that id the one the grid shows.
-func (a *app) chooseDataset(id string) {
-	st := &a.ds
-	st.sel, st.chosen, st.err, st.undoAt = id, -1, "", time.Time{}
-	st.table = dataset.Table{}
-	st.grid, st.picked = mg.ListState{}, mg.Selection[int]{}
-	st.cell.on, st.bar.on, st.title.on, st.column.on = false, false, false, false
-	if t, err := a.opt.Pilot.Datasets().Get(id); err != nil {
-		st.err = a.errorText(err)
-	} else {
-		st.table = t
-	}
-}
-
-// datasetsList is the width of the list of datasets.
-const datasetsList = 260
-
-// datasetsPage is Datasets: the list on the left, the dataset chosen on the
-// right.
-func (a *app) datasetsPage(c *mg.Context) {
-	p := pal(c)
-	st := &a.ds
-	store := a.opt.Pilot.Datasets()
-	a.readDatasets()
-	c.After(skillsRefresh)
-	rows := st.rows()
-	cur := chosenRow(rows, st.sel, func(r datasetRow) string { return r.key })
-	if cur >= 0 && rows[cur].key != st.sel {
-		a.chooseDataset(rows[cur].key)
-	}
-	if cur < 0 && st.sel != "" {
-		st.sel, st.table = "", dataset.Table{}
-	}
-	if cur >= 0 && rows[cur].info != nil && st.err == "" && !st.saving && len(st.saves) == 0 &&
-		!rows[cur].info.Updated.Equal(st.table.Updated) {
-		// Saved elsewhere since it was read: a task wrote back, or an import
-		// appended.
-		st.reread = true
-		a.rereadDataset()
-	}
-	pageHeader(c, func() {
-		pageTitle(c, locales.SidebarDatasets())
-		mg.Spacer(c)
-		if button(c, locales.DatasetsPaste(), btnOpt{small: true}).Clicked() {
-			a.pasteDataset()
-		}
-		if button(c, locales.DatasetsImport(), btnOpt{small: true, icon: icImport}).Disabled(st.picking).Clicked() {
-			a.importDataset()
-		}
-	})
-	mg.Row(c).Grow(1).MinHeight(0).AlignItems(mg.Stretch).Children(func() {
-		mg.Scroll(c.Key("rows")).Width(datasetsList).Shrink(0).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Padding(sp2, 0).
-			Label(locales.SidebarDatasets()).Children(func() {
-			if len(rows) == 0 {
-				mg.Column(c).Padding(sp4).Children(func() { emptyWell(c, icDatasets, locales.DatasetsEmpty(), nil) })
-			}
-			for i, r := range rows {
-				a.datasetRow(c, r, i == cur, i == len(rows)-1)
-			}
-		})
-		mg.Column(c.Key("detail")).Grow(1).MinWidth(0).Padding(sp4, sp5, sp5).Gap(sp3).Children(func() {
-			if cur >= 0 {
-				a.datasetDetail(c, rows[cur])
-			}
-		})
-	})
-	if st.del.answered(c) {
-		st.sel, st.table = "", dataset.Table{}
-		if err := store.Delete(st.delID); err != nil {
-			a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
-		}
-		st.reload(store)
-	}
-	a.datasetImportSheet(c)
-}
-
-// datasetRow is one row of the list.
-func (a *app) datasetRow(c *mg.Context, r datasetRow, on, last bool) {
-	st := &a.ds
-	var words func()
-	if r.info != nil {
-		words = paneWords(c, r.name, datasetMeta(r.info.Columns, r.info.Rows), "", false, false, false)
-	} else {
-		words = paneWords(c, r.name, a.errorText(r.problem.Err), "", false, true, false)
-	}
-	if paneRow(c, "ds-"+r.key, on, last, r.name, words, nil) && st.sel != r.key {
-		a.chooseDataset(r.key)
-	}
-}
-
-// datasetDetail is the dataset chosen: its head, the edit bar, the grid,
-// and the toolbar of the rows chosen.
-func (a *app) datasetDetail(c *mg.Context, r datasetRow) {
-	st := &a.ds
-	if r.problem != nil {
-		paneHead(c, r.name, false, nil)
-		redText(c, a.errorText(r.problem.Err))
-		return
-	}
-	if st.err != "" {
-		paneHead(c, r.name, false, nil)
-		redText(c, st.err)
-		return
-	}
-	t := st.table
-	a.datasetHead(c, t)
-	a.editBar(c, t)
-	a.datasetGrid(c, t)
-	if rows := a.chosenRows(); len(rows) > 0 {
-		selectionToolbar(c, "ds-toolbar", locales.DatasetsRowsSelected(len(rows)), locales.DatasetsClearSelection(), func() {
-			if capsuleButton(c, "above", locales.DatasetsAbove()).Clicked() {
-				a.insertRow(rows[0])
-			}
-			if capsuleButton(c, "below", locales.DatasetsBelow()).Clicked() {
-				a.insertRow(rows[len(rows)-1] + 1)
-			}
-			if capsuleButton(c, "dup", locales.DatasetsDuplicate()).Clicked() {
-				a.duplicateRows(rows)
-			}
-			if capsuleButton(c, "delete", locales.SettingsDelete()).Clicked() {
-				a.deleteRows(c, rows)
-			}
-		}, a.clearRows)
-	}
-}
-
-// datasetHead is the dataset's name, which a click edits, how big it is,
-// and what can be done with it.
-func (a *app) datasetHead(c *mg.Context, t dataset.Table) {
-	p := pal(c)
-	st := &a.ds
-	mg.Row(c).Gap(sp2).AlignItems(mg.Center).MinHeight(smallButtonHeight + 4).Children(func() {
-		if st.title.on {
-			in, keep := inlineField(c, "ds-title", &st.title, locales.SettingsName())
-			in.Width(320).Shrink(1).MinWidth(0).FontSize(fsTitle2).FontWeight(fwSemibold).Padding(2, sp1).
-				Radius(rSmall).Background(p.bg).Border(1, p.accent)
-			if keep && st.title.text != t.Name {
-				a.keepEdit(st.table.Rename(st.title.text))
-			}
-		} else {
-			name := mg.ButtonBase(c.Key("ds-name")).Padding(2, sp1).Margin(0, 0, 0, -sp1).Radius(rSmall).Shrink(1).MinWidth(0).
-				Label(t.Name).Tooltip(locales.DatasetsRename()).Cursor(mg.CursorText)
-			if name.Hovered() {
-				name.Background(p.bg3)
-			}
-			if name.Clicked() {
-				st.title.start(0, 0, t.Name)
-			}
-			name.Children(func() {
-				mg.Text(c, t.Name).FontSize(fsTitle2).FontWeight(fwSemibold).SingleLine().MinWidth(0)
-			})
-		}
-		mg.Text(c, datasetMeta(t.Columns, len(t.Cells))).FontSize(fsCaption).TextColor(p.ink3).FontFeatures("tnum").NoWrap()
-		mg.Spacer(c)
-		mg.Row(c).Gap(sp2).AlignItems(mg.Center).Shrink(0).Children(func() {
-			if a.canUndoWrite(t) && button(c, locales.JobsUndo(), btnOpt{small: true, icon: icRetry}).Disabled(st.undoing).Clicked() {
-				a.undoDatasetWrite(t.ID)
-			}
-			if button(c, locales.DatasetsExport(), btnOpt{small: true, icon: icExport}).Clicked() {
-				a.exportDataset()
-			}
-			more := button(c, "", btnOpt{icon: icMore, small: true, label: locales.DatasetsMenu(t.Name)}).Width(smallButtonHeight).Padding(0)
-			more.PopoverMenuButton(func(m *mg.Menu) {
-				if m.Item(locales.DatasetsRename()).Chosen() {
-					st.title.start(0, 0, st.table.Name)
-				}
-				m.Separator()
-				if m.Item(locales.DatasetsDeleteDataset()).Danger().Chosen() {
-					st.del.ask(st.table.Name)
-					st.delID = st.table.ID
-				}
-			}, mg.PopoverMenuButtonOptions{At: mg.AnchorBottomEnd, Self: mg.AnchorTopEnd})
-		})
-	})
-}
-
-// inlineField is the field of e, which takes the focus as it shows: keep
-// reports Enter, or the focus gone elsewhere, which end it keeping the
-// text; Escape ends it without.
-func inlineField(c *mg.Context, key string, e *inlineEdit, label string) (in mg.Element, keep bool) {
-	in = mg.TextInputBase(c.Key(fmt.Sprintf("%s-%d", key, e.gen)), &e.text).Label(label).AutoFocus()
-	e.built = true
-	switch {
-	case in.Submitted():
-		e.on, keep = false, true
-	case in.Shortcut(0, mg.KeyEscape):
-		e.on = false
-	case in.Focused():
-		e.seen = true
-	case e.seen:
-		e.on, keep = false, true
-	}
-	return in, keep
-}
-
-// editBar shows the whole text of the cell chosen, beside its column and
-// row, in a field that edits it.
-func (a *app) editBar(c *mg.Context, t dataset.Table) {
-	p := pal(c)
-	st := &a.ds
-	row, col := a.cursorCell(t)
-	bar := &st.bar
-	if row >= 0 && !bar.seen && (!bar.on || bar.row != row || bar.col != col || bar.text != t.Cells[row][col]) {
-		bar.start(row, col, t.Cells[row][col])
-	}
-	if row < 0 && !bar.seen || bar.row >= len(t.Cells) || bar.col >= len(t.Columns) {
-		bar.on, bar.seen = false, false
-	}
-	mg.Row(c.Key("ds-bar")).Height(smallButtonHeight+4).Shrink(0).Gap(sp2).AlignItems(mg.Center).Padding(0, sp1, 0, sp3).
-		Radius(rControl).Border(1, p.line).Background(p.bg).Children(func() {
-		if !bar.on {
-			return
-		}
-		column := t.Columns[bar.col]
-		ref := locales.DatasetsCell(column.Name, bar.row+1)
-		mg.Row(c).Gap(5).AlignItems(mg.Center).Shrink(0).MaxWidth(260).Padding(0, sp3, 0, 0).BorderWidth(0, 1, 0, 0).BorderColor(p.line).Children(func() {
-			mg.Icon(c, kindIcon(column.Kind)).FontSize(iconSmall).TextColor(p.ink3)
-			mg.Text(c, ref).FontSize(fsCaption).TextColor(p.ink2).FontFeatures("tnum").SingleLine().MinWidth(0)
-		})
-		in := mg.TextInputBase(c.Key("ds-bar-in"), &bar.text).Grow(1).MinWidth(0).Label(ref)
-		focused := in.Focused()
-		switch {
-		case in.Submitted(), bar.seen && !focused:
-			bar.seen = false
-			a.setCell(bar.row, bar.col, bar.text)
-			if focused {
-				st.grid.Focus(c)
-			}
-		case in.Shortcut(0, mg.KeyEscape):
-			bar.seen = false
-			st.grid.Focus(c)
-		case focused:
-			bar.seen = true
-		}
-	})
-}
-
-// cursorCell is the cell the grid's keys move from, when one cell is chosen
-// rather than whole rows: -1 for none.
-func (a *app) cursorCell(t dataset.Table) (row, col int) {
-	st := &a.ds
-	col = columnOf(t, st.grid.Cells.Cursor)
-	if st.grid.Cells.All || col < 0 || st.chosen < 0 || st.chosen >= len(t.Cells) || !st.picked.Has(st.chosen) {
-		return -1, -1
-	}
-	return st.chosen, col
-}
-
-// The IDs of the grid's columns: the row numbers, a column of the
-// dataset's by its name, and the + that adds one.
-const (
-	numbersID = "#"
-	addID     = "+"
-	columnID  = "col:"
-)
-
-// columnOf is the place of the column whose ID that is, -1 for none.
-func columnOf(t dataset.Table, id string) int {
-	name, ok := strings.CutPrefix(id, columnID)
-	if !ok {
-		return -1
-	}
-	return t.Index(name)
-}
-
-// numbersWidth is the width of the row numbers' column.
-const numbersWidth = 52
-
-// datasetGrid is the table: a row number, which turns into the row's menu
-// under the pointer, a column for each of the dataset's, and + at the end
-// of the header; New row under it.
-func (a *app) datasetGrid(c *mg.Context, t dataset.Table) {
-	p := pal(c)
-	st := &a.ds
-	cols := make([]mg.TableColumn, 0, len(t.Columns)+2)
-	cols = append(cols, mg.TableColumn{ID: numbersID, Width: numbersWidth, Fixed: true, RowHeader: true, Align: mg.End})
-	for _, col := range t.Columns {
-		tc := mg.TableColumn{ID: columnID + col.Name, MinWidth: 120}
-		if col.Kind == dataset.KindNumber {
-			tc.Align = mg.End
-		}
-		cols = append(cols, tc)
-	}
-	cols = append(cols, mg.TableColumn{ID: addID, Width: 40, Fixed: true, Align: mg.Center})
-	rowH := c.Theme().Space(9)
-	st.grid.Selected, st.grid.Selection = &st.chosen, &st.picked
-	st.grid.CellSelect = true
-	st.grid.RowHeight = rowH
-	st.grid.CellsStyle = mg.CellsStyle{Cell: p.sel, CellText: p.ink, Row: p.sel}
-	st.grid.Label = func(row int) string { return locales.DatasetsRowLabel(row + 1) }
-	st.grid.HeaderCell = func(cell mg.Element, col int) {
-		switch {
-		case col == len(cols)-1:
-			a.addColumnButton(c)
-		case col > 0:
-			a.columnHeader(c, cell, t, col-1)
-		}
-	}
-	st.grid.HeaderMenu = func(m *mg.Menu, col int) {
-		if col > 0 && col <= len(t.Columns) {
-			a.columnMenu(m, t, col-1)
-		}
-	}
-	st.grid.CellMenu = func(m *mg.Menu, row, col int) { a.rowMenu(c, m, row) }
-	st.cell.built = false
-	// The card fills the page; the table in it is as tall as its rows, or
-	// as the card has room for.
-	head := c.Theme().Space(8) + 1
-	card := mg.Column(c.Key("grid")).Grow(1).Shrink(1).MinHeight(0).Radius(rCard).Border(1, p.line).Background(p.bg).Clip()
-	card.Children(func() {
-		table := mg.Table(c, &st.grid, cols, len(t.Cells), func(row, col int) {
-			switch {
-			case col == 0:
-				a.rowNumber(c, row)
-			case col <= len(t.Columns):
-				a.gridCell(c, t, row, col-1)
-			}
-		}).Height(head + rowH*float32(len(t.Cells))).Shrink(1).MinHeight(head + rowH).Label(t.Name)
-		if table.Submitted() && !st.cell.on {
-			a.editCursorCell(t)
-		}
-		a.newRowLine(c)
-	})
-	if st.cell.on && !st.cell.built && st.cell.seen {
-		// Scrolled out of view while edited: what was typed is kept.
-		st.cell.on = false
-		a.setCell(st.cell.row, st.cell.col, st.cell.text)
-	}
-	if st.cell.on {
-		return
-	}
-	if !st.title.on && !st.column.on && st.grid.Shortcut(c, 0, mg.KeyF2) {
-		a.editCursorCell(t)
-	}
-	// The rows chosen take the keys of the page, as after a click on the
-	// toolbar; a field with the focus takes them first.
-	if rows := a.chosenRows(); len(rows) > 0 && !st.imp.open && !st.del.open {
-		switch {
-		case c.Shortcut(0, mg.KeyBackspace), c.Shortcut(0, mg.KeyDelete):
-			a.deleteRows(c, rows)
-		case c.Shortcut(0, mg.KeyEscape):
-			a.clearRows()
-		}
-	}
-}
-
-// rowNumber is a row's number, or the button of its menu while the pointer
-// is over it or its menu shows.
-func (a *app) rowNumber(c *mg.Context, row int) {
-	p := pal(c)
-	st := &a.ds
-	box := mg.Row(c.Key("n")).Grow(1).AlignSelf(mg.Stretch).Justify(mg.End).AlignItems(mg.Center)
-	open := st.rowMenu && st.rowMenuAt == row
-	box.Children(func() {
-		if !box.Hovered() && !open {
-			mg.Text(c, fmt.Sprint(row+1)).FontSize(fsCaption).TextColor(pickInk(st.picked.Has(row) && st.grid.Cells.All, p.ink, p.ink3)).FontFeatures("tnum")
-			return
-		}
-		more := mg.ButtonBase(c.Key("more")).Size(22, 22).Radius(5).Center().Label(locales.DatasetsRowMenu(row + 1))
-		if more.Hovered() && !st.rowMenu {
-			st.rowMenuAt = row
-		}
-		ink := p.ink2
-		if more.Hovered() || open {
-			more.Background(p.bg3)
-			ink = p.ink
-		}
-		more.Children(func() { mg.Icon(c, icMore).FontSize(iconBody).TextColor(ink) })
-		var o mg.PopoverMenuButtonOptions
-		if st.rowMenuAt == row {
-			o.Open = &st.rowMenu
-		}
-		more.PopoverMenuButton(func(m *mg.Menu) { a.rowMenu(c, m, row) }, o)
-	})
-}
-
-// gridCell is a cell's text, or its field while it is edited.
-func (a *app) gridCell(c *mg.Context, t dataset.Table, row, col int) {
-	p := pal(c)
-	st := &a.ds
-	if e := &st.cell; e.on && e.row == row && e.col == col {
-		in, keep := inlineField(c, "ds-cell", e, locales.DatasetsCell(t.Columns[col].Name, row+1))
-		pad := c.Theme().Space(1)
-		in.Grow(1).MinWidth(0).Padding(pad, pad*2).Margin(-pad-1, -pad*2-1).Radius(c.Theme().Space(1)).
-			Background(p.bg).Border(1, p.accent).TextColor(p.ink)
-		if t.Columns[col].Kind == dataset.KindNumber {
-			in.TextAlign(mg.End).FontFeatures("tnum")
-		}
-		if keep {
-			a.setCell(row, col, e.text)
-		}
-		if !e.on && in.Focused() {
-			st.grid.Focus(c) // Enter or Escape: the keys go back to the grid
-		}
-		return
-	}
-	text := mg.Text(c, t.Cells[row][col]).FontSize(fsBody).SingleLine().MinWidth(0)
-	if t.Columns[col].Kind == dataset.KindNumber {
-		text.FontFeatures("tnum")
-	}
-}
-
-// columnHeader is a column's header: its kind, its name and a mark on a
-// column a task wrote back, which opens the column's menu; or the field
-// that edits its name.
-func (a *app) columnHeader(c *mg.Context, cell mg.Element, t dataset.Table, col int) {
-	p := pal(c)
-	st := &a.ds
-	if col < 0 || col >= len(t.Columns) {
-		return
-	}
-	column := t.Columns[col]
-	cell.Label(column.Name)
-	padY, padX := c.Theme().Space(1.5), c.Theme().Space(2.5)
-	if e := &st.column; e.on && e.col == col {
-		in, keep := inlineField(c, "ds-column", e, locales.DatasetsColumnName())
-		in.Grow(1).MinWidth(0).Margin(0, -padX+sp1).Padding(2, sp1).Radius(rSmall).Background(p.bg).Border(1, p.accent).
-			FontWeight(fwMedium).TextColor(p.ink)
-		if keep && e.text != column.Name {
-			a.keepEdit(st.table.RenameColumn(col, e.text))
-		}
-		return
-	}
-	open := st.colMenu && st.colMenuAt == col
-	head := mg.ButtonBase(c.Key("head")).Grow(1).MinWidth(0).AlignSelf(mg.Stretch).Margin(-padY, -padX).Padding(0, padX).
-		Gap(6).AlignItems(mg.Center).Label(locales.DatasetsColumnMenu(column.Name))
-	if head.Hovered() && !st.colMenu {
-		st.colMenuAt = col
-	}
-	if head.Hovered() || open {
-		head.Background(p.bg3)
-	}
-	head.Children(func() {
-		mg.Icon(c, kindIcon(column.Kind)).FontSize(iconSmall).TextColor(p.ink3).Tooltip(kindLabel(column.Kind))
-		mg.Text(c, column.Name).FontSize(fsSmall).FontWeight(fwMedium).TextColor(p.ink).SingleLine().Shrink(1).MinWidth(0)
-		if src := column.Source; src != nil {
-			mg.Icon(c, icTasks).FontSize(iconSmall).TextColor(p.accent).Tooltip(locales.DatasetsFromTask(src.Title))
-		}
-		mg.Spacer(c)
-		if head.Hovered() || open {
-			mg.Icon(c, icChevD).FontSize(iconSmall).TextColor(p.ink3)
-		}
-	})
-	var o mg.PopoverMenuButtonOptions
-	if st.colMenuAt == col {
-		o.Open = &st.colMenu
-	}
-	head.PopoverMenuButton(func(m *mg.Menu) { a.columnMenu(m, t, col) }, o)
-}
-
-// addColumnButton is the + at the end of the header, which adds a column
-// at the end and edits its name.
-func (a *app) addColumnButton(c *mg.Context) {
-	if iconButton(c, icPlus, locales.DatasetsAddColumn(), locales.DatasetsAddColumn(), false).Clicked() {
-		a.insertColumn(len(a.ds.table.Columns))
-	}
-}
-
 // newRowLine is New row, under the grid: it adds an empty row at the end
-// and edits its first cell.
-func (a *app) newRowLine(c *mg.Context) {
-	p := pal(c)
-	st := &a.ds
-	line := mg.ButtonBase(c.Key("ds-new-row")).Height(c.Theme().Space(9)).Shrink(0).Justify(mg.Start).AlignItems(mg.Center).
-		BorderWidth(1, 0, 0, 0).BorderColor(p.line).Label(locales.DatasetsAddRow())
-	ink := p.ink3
-	if line.Hovered() {
-		line.Background(p.bg2)
-		ink = p.accentInk
-	}
-	if n := len(st.table.Cells); line.Clicked() && a.keepEdit(st.table.InsertRow(n)) {
-		a.pickRows(n, 1, false)
-		st.grid.ScrollTo(n, mg.End)
-		st.cell.start(n, 0, "")
-	}
-	line.TextColor(ink).Children(func() {
-		mg.Row(c).Width(numbersWidth).Shrink(0).Justify(mg.End).Padding(0, c.Theme().Space(2.5)).Children(func() {
-			mg.Icon(c, icPlus).FontSize(iconSmall)
+// and chooses its first cell, for what is typed to fill it.
+func (d *datasetsView) newRowLine() {
+	mg.ButtonBase().Label(locales.DatasetsAddRow()).Style(newRow).OnClick(d.addRow).Children(func() {
+		mg.Row().Style(s.Width(numbersWidth), s.NoShrink(true), s.Justify(s.End), s.Padding(0, headPadX)).Children(func() {
+			mg.Icon(icPlus).Style(s.FontSize(iconSmall))
 		})
-		mg.Text(c, locales.DatasetsAddRow()).FontSize(fsSmall).Margin(0, 0, 0, c.Theme().Space(2.5))
+		mg.Text(locales.DatasetsAddRow()).Style(s.FontSize(fsSmall), s.MarginLeft(headPadX))
 	})
 }
+
+var newRow = s.Of(s.Height(gridRowHeight), s.NoShrink(true), s.Justify(s.Start), s.Align(s.Center), s.BorderWidth(1, 0, 0, 0),
+	s.BorderColor(pal.line), s.TextColor(pal.ink3), fade, s.Hover(s.Background(pal.bg2), s.TextColor(pal.accentInk)))
 
 // columnMenu is a column's menu: edit its name, change its kind, sort the
 // rows by it, put a column beside it, delete it. Image is shown only on an
 // image column, which a task's write-back makes.
-func (a *app) columnMenu(m *mg.Menu, t dataset.Table, col int) {
-	st := &a.ds
-	now := t.Columns[col].Kind
-	if m.Item(locales.DatasetsRenameColumn()).Chosen() {
-		st.column.start(0, col, t.Columns[col].Name)
+func (d *datasetsView) columnMenu(m *mg.Menu, col int) {
+	t := d.table.Peek()
+	if col >= len(t.Columns) {
+		return
 	}
+	now := t.Columns[col].Kind
+	m.Item(locales.DatasetsRenameColumn()).OnClick(func() { d.renamingColumn.Set(t.Columns[col].Name) })
 	m.Separator()
 	for _, k := range importKinds {
-		if m.Item(kindLabel(k)).Checked(k == now).Chosen() && k != now {
-			a.keepEdit(st.table.SetKind(col, k))
-		}
+		m.Item(kindLabel(k)).Checked(k == now).OnClick(func() {
+			if k != now {
+				d.keepEdit(d.table.Peek().SetKind(col, k))
+			}
+		})
 	}
 	if now == dataset.KindImage {
 		m.Item(kindLabel(now)).Checked(true)
 	}
 	m.Separator()
-	for _, desc := range []bool{false, true} {
-		label := locales.DatasetsSortAscending()
-		if desc {
-			label = locales.DatasetsSortDescending()
-		}
-		if m.Item(label).Chosen() {
-			a.keepEdit(st.table.SortRows(col, desc, textCompare()))
-			a.clearRows()
-		}
-	}
+	m.Item(locales.DatasetsSortAscending()).OnClick(func() { d.keepEdit(d.table.Peek().SortRows(col, false, textCompare())) })
+	m.Item(locales.DatasetsSortDescending()).OnClick(func() { d.keepEdit(d.table.Peek().SortRows(col, true, textCompare())) })
 	m.Separator()
-	if m.Item(locales.DatasetsInsertLeft()).Chosen() {
-		a.insertColumn(col)
-	}
-	if m.Item(locales.DatasetsInsertRight()).Chosen() {
-		a.insertColumn(col + 1)
-	}
+	m.Item(locales.DatasetsInsertLeft()).OnClick(func() { d.insertColumn(col) })
+	m.Item(locales.DatasetsInsertRight()).OnClick(func() { d.insertColumn(col + 1) })
 	m.Separator()
-	if m.Item(locales.DatasetsDeleteColumn()).Danger().Disabled(len(t.Columns) == 1).Chosen() {
-		a.keepEdit(st.table.DeleteColumn(col))
-	}
+	m.Item(locales.DatasetsDeleteColumn()).Danger().Disabled(len(t.Columns) == 1).
+		OnClick(func() { d.keepEdit(d.table.Peek().DeleteColumn(col)) })
 }
 
 // textCompare orders text as the app's language does, in any case.
@@ -680,42 +655,43 @@ func textCompare() func(a, b string) int {
 
 // rowMenu is a row's menu, for the rows chosen when it is one of them: put
 // a row above or below them, copy them, delete them.
-func (a *app) rowMenu(c *mg.Context, m *mg.Menu, row int) {
-	rows := a.rowsAt(row)
+func (d *datasetsView) rowMenu(m *mg.Menu, id string) {
+	rows := d.rowsAt(id)
 	if len(rows) == 0 {
 		return
 	}
-	if m.Item(locales.DatasetsInsertAbove()).Chosen() {
-		a.insertRow(rows[0])
-	}
-	if m.Item(locales.DatasetsInsertBelow()).Chosen() {
-		a.insertRow(rows[len(rows)-1] + 1)
-	}
-	if m.Item(locales.DatasetsDuplicateRows(len(rows))).Chosen() {
-		a.duplicateRows(rows)
-	}
+	m.Item(locales.DatasetsInsertAbove()).OnClick(func() { d.insertRow(rows[0]) })
+	m.Item(locales.DatasetsInsertBelow()).OnClick(func() { d.insertRow(rows[len(rows)-1] + 1) })
+	m.Item(locales.DatasetsDuplicateRows(len(rows))).OnClick(func() { d.duplicateRows(rows) })
 	m.Separator()
-	if m.Item(locales.DatasetsDeleteRow(len(rows))).Danger().Chosen() {
-		a.deleteRows(c, rows)
-	}
+	m.Item(locales.DatasetsDeleteRow(len(rows))).Danger().OnClick(func() { d.deleteRows(rows) })
 }
 
-// chosenRows are the rows chosen whole, by their numbers, in order.
-func (a *app) chosenRows() []int {
-	st := &a.ds
-	if !st.grid.Cells.All {
-		return nil
-	}
-	return a.pickedRows()
+// toolbar is what the rows chosen whole can do.
+func (d *datasetsView) toolbar() {
+	selectionToolbar(func() string { return locales.DatasetsRowsSelected(d.picked.Len()) }, locales.DatasetsClearSelection(), func() {
+		capsuleButton(locales.DatasetsAbove()).OnClick(func() {
+			if rows := d.chosenRows(); len(rows) > 0 {
+				d.insertRow(rows[0])
+			}
+		})
+		capsuleButton(locales.DatasetsBelow()).OnClick(func() {
+			if rows := d.chosenRows(); len(rows) > 0 {
+				d.insertRow(rows[len(rows)-1] + 1)
+			}
+		})
+		capsuleButton(locales.DatasetsDuplicate()).OnClick(func() { d.duplicateRows(d.chosenRows()) })
+		capsuleButton(locales.SettingsDelete()).OnClick(func() { d.deleteRows(d.chosenRows()) })
+	}, d.clearRows)
 }
 
-// pickedRows are the rows chosen, whole or by a cell, in order.
-func (a *app) pickedRows() []int {
-	st := &a.ds
+// chosenRows are the places of the rows chosen, in order.
+func (d *datasetsView) chosenRows() []int {
+	ids := d.table.Peek().RowIDs
 	var rows []int
-	for r := range st.picked.All() {
-		if r >= 0 && r < len(st.table.Cells) {
-			rows = append(rows, r)
+	for _, id := range d.picked.PeekKeys() {
+		if i := slices.Index(ids, id); i >= 0 {
+			rows = append(rows, i)
 		}
 	}
 	slices.Sort(rows)
@@ -724,95 +700,133 @@ func (a *app) pickedRows() []int {
 
 // rowsAt are the rows a row's menu acts on: those chosen when it is one of
 // them, else the row.
-func (a *app) rowsAt(row int) []int {
-	if a.ds.picked.Has(row) {
-		if rows := a.pickedRows(); len(rows) > 0 {
-			return rows
-		}
+func (d *datasetsView) rowsAt(id string) []int {
+	if d.picked.PeekHas(id) {
+		return d.chosenRows()
 	}
-	if row < 0 || row >= len(a.ds.table.Cells) {
-		return nil
+	if i := slices.Index(d.table.Peek().RowIDs, id); i >= 0 {
+		return []int{i}
 	}
-	return []int{row}
+	return nil
 }
 
-// pickRows chooses n rows from row, whole or by their cells.
-func (a *app) pickRows(row, n int, whole bool) {
-	st := &a.ds
-	st.picked.Clear()
-	for i := range n {
-		st.picked.Add(row + i)
-	}
-	st.grid.Choose(row)
-	st.grid.Cells.All = whole
-	if !whole && len(st.table.Columns) > 0 {
-		st.grid.Cells.Cursor = columnID + st.table.Columns[0].Name
-		st.grid.Cells.Anchor = st.grid.Cells.Cursor
-	}
+// pickRows chooses n rows whole from row, the grid taking the keys.
+func (d *datasetsView) pickRows(row, n int) {
+	ids := d.table.Peek().RowIDs[row : row+n]
+	d.picked.Replace(ids...)
+	d.cursor.Set(ids[0])
+	c := d.cells.Peek()
+	c.All = true
+	d.cells.Set(c)
+	d.grid.Rows.Focus()
 }
 
 // clearRows chooses no row.
-func (a *app) clearRows() {
-	st := &a.ds
-	st.picked.Clear()
-	st.grid.Choose(-1)
-	st.grid.Cells.All = false
+func (d *datasetsView) clearRows() {
+	d.picked.Clear()
+	d.cursor.Set("")
+	d.cells.Set(mg.ColumnRange{})
 }
 
-// editCursorCell edits the cell the grid's keys move from.
-func (a *app) editCursorCell(t dataset.Table) {
-	if row, col := a.cursorCell(t); row >= 0 {
-		a.ds.cell.start(row, col, t.Cells[row][col])
-	}
-}
-
-// setCell keeps text in the cell at row and col, when it is new.
-func (a *app) setCell(row, col int, text string) {
-	t := a.ds.table
-	if row >= len(t.Cells) || col >= len(t.Columns) || t.Cells[row][col] == text {
+// addRow adds an empty row at the end and chooses its first cell, the grid
+// taking the keys.
+func (d *datasetsView) addRow() {
+	t := d.table.Peek()
+	n := len(t.Cells)
+	if !d.keepEdit(t.InsertRow(n)) {
 		return
 	}
-	a.keepEdit(t.SetCell(row, col, text))
+	first, id := t.Columns[0].Name, d.table.Peek().RowIDs[n]
+	d.picked.Replace(id)
+	d.cursor.Set(id)
+	d.cells.Set(mg.ColumnRange{Cursor: first, Anchor: first})
+	d.grid.Rows.ScrollTo(n, s.End)
+	d.grid.Rows.Focus()
 }
 
 // insertRow puts an empty row at position at and chooses it.
-func (a *app) insertRow(at int) {
-	if a.keepEdit(a.ds.table.InsertRow(at)) {
-		a.pickRows(at, 1, true)
+func (d *datasetsView) insertRow(at int) {
+	if d.keepEdit(d.table.Peek().InsertRow(at)) {
+		d.pickRows(at, 1)
 	}
 }
 
 // duplicateRows copies the rows below the last of them and chooses the
 // copies.
-func (a *app) duplicateRows(rows []int) {
-	if a.keepEdit(a.ds.table.DuplicateRows(rows)) {
-		a.pickRows(rows[len(rows)-1]+1, len(rows), true)
+func (d *datasetsView) duplicateRows(rows []int) {
+	if len(rows) == 0 {
+		return
+	}
+	if d.keepEdit(d.table.Peek().DuplicateRows(rows)) {
+		d.pickRows(rows[len(rows)-1]+1, len(rows))
 	}
 }
 
-// deleteRows deletes the rows, with Undo in a toast.
-func (a *app) deleteRows(c *mg.Context, rows []int) {
-	t, removed, err := a.ds.table.DeleteRows(rows)
-	if !a.keepEdit(t, err) {
+// deleteRows deletes the rows, with Undo in a toast while the dataset
+// shows.
+func (d *datasetsView) deleteRows(rows []int) {
+	t, removed, err := d.table.Peek().DeleteRows(rows)
+	if !d.keepEdit(t, err) {
 		return
 	}
-	a.clearRows()
-	id := t.ID
-	c.ToastAction(locales.DatasetsRowsDeleted(len(rows)), locales.JobsUndo(), func() {
-		if a.ds.sel != id {
-			a.chooseDataset(id)
-		}
-		a.keepEdit(a.ds.table.RestoreRows(removed))
-	})
+	d.clearRows()
+	d.closeUndoToast()
+	var id string
+	id = d.c.AddToast(mg.Toast{Title: locales.DatasetsRowsDeleted(len(rows)), Action: locales.JobsUndo(), Timeout: 8 * time.Second,
+		OnAction: func() { d.keepEdit(d.table.Peek().RestoreRows(removed)) },
+		OnClose: func() {
+			if d.undoToast == id {
+				d.undoToast = ""
+			}
+		}})
+	d.undoToast = id
+}
+
+// closeUndoToast closes the toast that puts deleted rows back.
+func (d *datasetsView) closeUndoToast() {
+	if d.undoToast != "" {
+		d.c.CloseToast(d.undoToast)
+		d.undoToast = ""
+	}
 }
 
 // insertColumn puts a column at position at, under a name no column has,
 // and edits its name.
-func (a *app) insertColumn(at int) {
-	st := &a.ds
-	if name := freeColumn(st.table); a.keepEdit(st.table.InsertColumn(at, name)) {
-		st.column.start(0, at, name)
+func (d *datasetsView) insertColumn(at int) {
+	t := d.table.Peek()
+	if name := freeColumn(t); d.keepEdit(t.InsertColumn(at, name)) {
+		d.renamingColumn.Set(name)
 	}
+}
+
+// renameColumn renames a column, the cells chosen and the width the person
+// gave it going with it.
+func (d *datasetsView) renameColumn(col int, old, name string) {
+	if !d.keepEdit(d.table.Peek().RenameColumn(col, name)) {
+		return
+	}
+	c := d.cells.Peek()
+	if c.Cursor == old {
+		c.Cursor = name
+	}
+	if c.Anchor == old {
+		c.Anchor = name
+	}
+	d.cells.Set(c)
+	l := d.layout.Peek()
+	if w, ok := l.Widths[old]; ok {
+		l = mg.TableLayout{Order: slices.Clone(l.Order), Widths: map[string]float32{}}
+		for k, v := range d.layout.Peek().Widths {
+			l.Widths[k] = v
+		}
+		delete(l.Widths, old)
+		l.Widths[name] = w
+	}
+	if i := slices.Index(l.Order, old); i >= 0 {
+		l.Order = slices.Clone(l.Order)
+		l.Order[i] = name
+	}
+	d.layout.Set(l)
 }
 
 // freeColumn is New column, with a number when a column has that name.
@@ -825,21 +839,20 @@ func freeColumn(t dataset.Table) string {
 	return name
 }
 
-// --- editing ---
+// --- keeping ---
 
-// keepEdit shows the table an edit of the dataset chosen made, and keeps it
-// off the main thread, in order; a failed edit shows why in a toast. It
+// keepEdit shows the table an edit of the dataset made, and keeps it off
+// the main thread, in order; a failed edit shows why in a toast. It
 // reports whether the edit was made.
-func (a *app) keepEdit(t dataset.Table, err error) bool {
-	st := &a.ds
+func (d *datasetsView) keepEdit(t dataset.Table, err error) bool {
 	if err != nil {
-		a.editFailed(err)
+		d.editFailed(err)
 		return false
 	}
-	st.table = t
-	st.saves = append(st.saves, t)
-	if !st.saving {
-		a.keepNext()
+	d.table.Set(t)
+	d.saves = append(d.saves, t)
+	if !d.saving {
+		d.keepNext()
 	}
 	return true
 }
@@ -847,105 +860,127 @@ func (a *app) keepEdit(t dataset.Table, err error) bool {
 // keepNext keeps the first edit that waits, and the next when it is done. A
 // failed one fails its dataset's edits after it, which were made on top of
 // it.
-func (a *app) keepNext() {
-	st := &a.ds
-	if len(st.saves) == 0 {
-		st.saving = false
-		a.rereadDataset()
+func (d *datasetsView) keepNext() {
+	if len(d.saves) == 0 {
+		d.saving = false
+		d.readAgain()
 		return
 	}
-	st.saving = true
-	next := st.saves[0]
-	st.saves = st.saves[1:]
-	store := a.opt.Pilot.Datasets()
+	d.saving = true
+	next := d.saves[0]
+	d.saves = d.saves[1:]
 	go func() {
-		info, err := store.Save(next)
-		a.post(func() {
+		info, err := d.store.Save(next)
+		d.a.post(func() {
 			same := func(t dataset.Table) bool { return t.ID == next.ID }
 			if err != nil {
-				st.saves = slices.DeleteFunc(st.saves, same)
-				a.editFailed(err)
-				a.keepNext()
+				d.saves = slices.DeleteFunc(d.saves, same)
+				d.editFailed(err)
+				d.keepNext()
 				return
 			}
 			// The edits after it, and the grid once none waits, are of the
 			// table as it is kept now.
 			waits := false
-			for i := range st.saves {
-				if same(st.saves[i]) {
-					st.saves[i].Updated, waits = info.Updated, true
+			for i := range d.saves {
+				if same(d.saves[i]) {
+					d.saves[i].Updated, waits = info.Updated, true
 				}
 			}
-			if !waits && same(st.table) {
-				st.table.Info = info
+			if t := d.table.Peek(); !waits && same(t) {
+				t.Info = info
+				d.table.Set(t)
 			}
-			st.reload(store)
-			a.keepNext()
+			d.a.readDatasets()
+			d.keepNext()
 		})
 	}()
 }
 
-// editFailed shows why an edit failed and puts the grid back as it is kept,
-// when the edits before it are kept.
-func (a *app) editFailed(err error) {
-	st := &a.ds
-	st.reread = true
-	a.rereadDataset()
-	a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
+// editFailed says why an edit failed and puts the grid back as the
+// dataset is kept, once the edits before it are.
+func (d *datasetsView) editFailed(err error) {
+	d.reread = true
+	d.readAgain()
+	d.c.Toast(locales.SettingsErrChange(d.a.errorText(err)))
 }
 
-// rereadDataset reads the dataset chosen again, after an edit the grid
-// showed and the store refused; edits still waiting to be kept put it back
-// when they are done.
-func (a *app) rereadDataset() {
-	st := &a.ds
-	if !st.reread || st.saving {
+// readAgain reads the dataset shown again, when reread asks for it and no
+// edit waits to be kept.
+func (d *datasetsView) readAgain() {
+	id := d.table.Peek().ID
+	if !d.reread || d.saving || id == "" {
 		return
 	}
-	st.reread = false
-	t, err := a.opt.Pilot.Datasets().Get(st.sel)
+	d.reread = false
+	t, err := d.store.Get(id)
 	if err != nil {
-		st.err = a.errorText(err)
+		d.loadErr.Set(d.a.errorText(err))
 		return
 	}
-	st.table = t
+	d.table.Set(t)
+	d.pruneSelection(t)
 }
 
-// canUndoWrite reports whether the dataset has a task's write-back to undo,
-// read again only when the table was saved since it was last asked.
-func (a *app) canUndoWrite(t dataset.Table) bool {
-	st := &a.ds
-	if !st.undoAt.Equal(t.Updated) {
-		st.undoAt = t.Updated
-		st.undo = a.opt.Pilot.Datasets().CanUndo(t.ID)
+// pruneSelection drops selected row IDs and cursor that are no longer in t.
+func (d *datasetsView) pruneSelection(t dataset.Table) {
+	if cur := d.cursor.Peek(); cur != "" && !slices.Contains(t.RowIDs, cur) {
+		d.cursor.Set("")
+		d.cells.Set(mg.ColumnRange{})
 	}
-	return st.undo
+	if d.picked.PeekLen() == 0 {
+		return
+	}
+	var kept []string
+	changed := false
+	for _, id := range d.picked.PeekKeys() {
+		if slices.Contains(t.RowIDs, id) {
+			kept = append(kept, id)
+		} else {
+			changed = true
+		}
+	}
+	if changed {
+		d.picked.Replace(kept...)
+		if len(kept) == 0 {
+			d.cells.Set(mg.ColumnRange{})
+		}
+	}
 }
 
-// undoDatasetWrite puts back what the last write-back into the dataset
+// undoWriteBack puts back what the last write-back into the dataset
 // replaced, off the main thread, and shows the dataset as it is then.
-func (a *app) undoDatasetWrite(id string) {
-	st := &a.ds
-	store := a.opt.Pilot.Datasets()
-	st.undoing = true
+func (d *datasetsView) undoWriteBack() {
+	id := d.table.Peek().ID
+	d.undoing.Set(true)
 	go func() {
-		err := a.opt.Pilot.UndoWriteBack(id)
-		a.post(func() {
-			st.undoing, st.undoAt = false, time.Time{}
+		err := d.a.opt.Pilot.UndoWriteBack(id)
+		d.a.post(func() {
+			d.undoing.Set(false)
 			if err != nil {
-				a.toasts = append(a.toasts, locales.SettingsErrChange(a.errorText(err)))
+				d.c.Toast(locales.SettingsErrChange(d.a.errorText(err)))
 			}
-			st.reload(store)
-			if st.sel == id {
-				a.chooseDataset(id)
+			d.a.readDatasets()
+			if d.table.Peek().ID == id {
+				d.load(id)
 			}
 		})
 	}()
 }
 
-// exportDataset writes the dataset as CSV into the folder exports go to.
-func (a *app) exportDataset() {
-	t := a.ds.table
+// deleteDataset deletes the dataset the question was about.
+func (d *datasetsView) deleteDataset(id string) {
+	if err := d.store.Delete(id); err != nil {
+		d.c.Toast(locales.SettingsErrChange(d.a.errorText(err)))
+	}
+	d.a.datasetShown.Set("")
+	d.a.readDatasets()
+}
+
+// export writes the dataset as CSV into the folder exports go to.
+func (d *datasetsView) export() {
+	a := d.a
+	t := d.table.Peek()
 	data := t.CSV()
 	go func() {
 		base, err := a.exportTo()
@@ -956,13 +991,11 @@ func (a *app) exportDataset() {
 		}
 		a.post(func() {
 			if err != nil {
-				a.toasts = append(a.toasts, locales.ExportFailed(err.Error()))
+				d.c.Toast(locales.ExportFailed(err.Error()))
 				return
 			}
-			a.toasts = append(a.toasts, locales.DatasetsExported(filepath.Base(path), filepath.Base(base)))
-			if a.reveal != nil {
-				a.reveal(path)
-			}
+			d.c.Toast(locales.DatasetsExported(filepath.Base(path), filepath.Base(base)))
+			a.reveal(path)
 		})
 	}()
 }

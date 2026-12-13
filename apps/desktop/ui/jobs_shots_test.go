@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -83,49 +84,51 @@ func TestJobScreenshots(t *testing.T) {
 			name := func(what string) string { return "jobs-" + what + "-" + theme + "-" + langShort(lang) + ".png" }
 			ta, fp, _ := newAskApp(t, true, true)
 			tt := shotTester(t, ta, lang, dark, 1280, 820)
-			device := ta.devices[0].Info.ID
+			device := ta.devices.Peek()[0].Info.ID
 			running := shotJob(device, langShort(lang), false)
 			ended := shotJob(device, langShort(lang), true)
 			ended.ID, ended.Spec.Title = "job0", ended.Spec.Title+" 2"
 			ended.Spec.Target.Phones = []string{"p5", "p6"}
 			ended.Created, ended.Started, ended.Ended = ended.Created.Add(-26*time.Hour), ended.Started.Add(-26*time.Hour), ended.Ended.Add(-26*time.Hour)
 			fp.jobList = []operator.Job{running, ended}
+			fp.mu.Lock()
 			fp.status[device] = operator.Status{Device: device, Job: "job1", Row: 9, Waiting: operator.WaitHandoff}
-			ta.page = pageTasks
+			fp.mu.Unlock()
+			ta.page.Set(pageTasks)
 			refreshJobs(ta, tt)
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("list"))
-			ta.jobs.tab = tabHistory
-			tt.Frame()
+			press(t, tt, locales.TasksHistory())
+			settle(tt)
 			shot(tt, name("history"))
 			if _, err := fp.templates.Save(operator.Template{Name: running.Spec.Title, Spec: againSpec(running)}); err != nil {
 				t.Fatal(err)
 			}
-			ta.jobs.tab = tabTemplates
-			tt.Frame()
+			press(t, tt, locales.TasksTemplates())
+			settle(tt)
 			shot(tt, name("templates"))
-			ta.jobs.tab = tabRunning
+			press(t, tt, locales.JobsStateRunning())
 
-			ta.page = pageActivity
-			ta.waitFor(t, "Activity", func() bool { tt.Frame(); return ta.act.loaded })
-			fp.setJob("job1", func(j *operator.Job) { j.Subs[0].TaskID = ta.act.tasks[0].ID })
+			ta.page.Set(pageActivity)
+			ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })
+			fp.setJob("job1", func(j *operator.Job) { j.Subs[0].TaskID = ta.history.Peek()[0].ID })
 			refreshJobs(ta, tt)
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("activity"))
 
-			ta.page = pageTasks
-			ta.openJob("job1")
+			ta.showJob("job1")
 			refreshJobs(ta, tt)
 			// The rows at work follow tasks of the gateway, which say their step.
-			for k, step := range []string{"Typed “tok_9f2a71c4” into “Token”", "Tapped “Sign in”", "Waiting for you: Tapped “Verify”"} {
-				id := fmt.Sprintf("task-%d", 6+k)
-				ta.tasks = append(ta.tasks, gateway.TaskView{ID: id, State: gateway.TaskWorking, Steps: []gateway.StepView{{Text: step, Status: "settled", Tool: "phone_tap"}}})
-			}
-			tt.Frame()
+			ta.gw.Update(func(v *gwView) {
+				for k, step := range []string{"Typed “tok_9f2a71c4” into “Token”", "Tapped “Sign in”", "Waiting for you: Tapped “Verify”"} {
+					id := fmt.Sprintf("task-%d", 6+k)
+					v.Tasks = append(v.Tasks, gateway.TaskView{ID: id, State: gateway.TaskWorking, Steps: []gateway.StepView{{Text: step, Status: "settled", Tool: "phone_tap"}}})
+				}
+			})
+			settle(tt)
 			shot(tt, name("running"))
 
-			// Needs you: a request on two phones merged, a payment asked
-			// phone by phone, and a request outside tasks.
+			// Needs you & One by one.
 			words := shotJobWords[langShort(lang)]
 			need := func(id, phone string, row int, class policy.AskClass, merge string) gateway.NeedView {
 				return gateway.NeedView{ID: id, Kind: gateway.NeedApproval, DeviceID: device, DeviceName: phone, App: "Demo App", Job: "job1", Row: row,
@@ -135,58 +138,61 @@ func TestJobScreenshots(t *testing.T) {
 			post.Title, post.Rule = words[3], "Posting"
 			post2 := post
 			post2.ID, post2.DeviceName, post2.Row = "m2", "Galaxy S25", 8
-			ta.needs = []gateway.NeedView{post, post2, need("p1", "iPhone 17", 11, policy.AskPayment, "pay"), need("p2", "Xiaomi 15", 12, policy.AskPayment, "pay"),
-				{ID: "o1", Kind: gateway.NeedApproval, DeviceID: device, DeviceName: "Pixel 9", Agent: "Claude Code", App: "Demo App", Title: words[5], Rule: words[6]}}
 			code := gateway.NeedView{ID: "h1", Kind: gateway.NeedHandoff, DeviceID: device, DeviceName: "Pixel 9", Job: "job1", Row: 9, Agent: "Automan", Title: words[3]}
 			code2 := code
 			code2.ID, code2.DeviceID, code2.DeviceName, code2.Row = "h2", "p3", "Galaxy S25", 3
-			ta.needs = append(ta.needs, code, code2)
-			ta.page = pageNeeds
-			tt.Frame()
+			ta.gw.Update(func(v *gwView) {
+				v.Needs = []gateway.NeedView{post, post2, need("p1", "iPhone 17", 11, policy.AskPayment, "pay"), need("p2", "Xiaomi 15", 12, policy.AskPayment, "pay"),
+					{ID: "o1", Kind: gateway.NeedApproval, DeviceID: device, DeviceName: "Pixel 9", Agent: "Claude Code", App: "Demo App", Title: words[5], Rule: words[6]}, code, code2}
+			})
+			ta.page.Set(pageNeeds)
+			settle(tt)
 			shot(tt, name("needs"))
-			ta.page = pageTasks
-			tt.Frame()
+			ta.page.Set(pageTasks)
+			settle(tt)
 			shot(tt, name("needs-line"))
 			ta.startQueue([]gateway.NeedView{code, code2}, words[3])
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("one-by-one"))
-			ta.oneByOne = nil
-			ta.page, ta.needs = pageTasks, nil
-			tt.Frame()
+			ta.oneByOne.Set(nil)
+			ta.gw.Update(func(v *gwView) { v.Needs = nil })
+			ta.page.Set(pageTasks)
+			settle(tt)
 
-			ta.jobs.table = true
-			tt.Frame()
+			openJobTable(t, tt)
+			settle(tt)
 			shot(tt, name("table"))
-			ta.jobs.row = 5
-			tt.Frame()
+			ta.jobs.row.Set(5)
+			settle(tt)
 			shot(tt, name("drawer"))
-			ta.jobs.row = 0
-			ta.editInstruction(running)
-			tt.Frame()
+			ta.jobs.row.Set(0)
+			press(t, tt, locales.JobsEditInstruction())
+			settle(tt)
 			shot(tt, name("edit"))
-			ta.jobs.edit.open, ta.jobs.table = false, false
+			press(t, tt, locales.SettingsCancel())
+			settle(tt)
 
 			fp.setJob("job1", func(j *operator.Job) { *j = shotJob(device, langShort(lang), true) })
+			fp.mu.Lock()
 			delete(fp.status, device)
+			fp.mu.Unlock()
 			refreshJobs(ta, tt)
-			tt.Frame()
+			settle(tt)
 			shot(tt, name("results"))
 
 			info := saveDataset(t, fp, "Accounts", "Email\nli.na@corp-test.com\n")
 			fp.setJob("job1", func(j *operator.Job) {
 				j.Spec.Source = operator.Source{Kind: operator.SourceDataset, Dataset: info.ID}
 			})
-			ta.jobs.filter = showFailed
 			refreshJobs(ta, tt)
-			tt.Frame()
+			ta.readDatasets()
+			press(t, tt, locales.ActivityOutcomeFailed()+" 1")
+			settle(tt)
 			shot(tt, name("write-back"))
-			ta.writeBack("job1", []string{shotJobWords[langShort(lang)][4]}, false)
-			ta.waitFor(t, "the write-back", func() bool { return !ta.jobs.wb.busy })
-			ta.ds.read = time.Time{}
-			tt.Frame()
-			tt.Frame()
+			press(t, tt, locales.JobsWriteBack())
+			frameUntil(t, ta, tt, locales.JobsOpenDataset())
+			settle(tt)
 			shot(tt, name("written"))
-			ta.jobs.filter = showAll
 		}
 	}
 }

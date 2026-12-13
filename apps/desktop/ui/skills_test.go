@@ -8,12 +8,12 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/egoist/mygo"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
 	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -21,11 +21,28 @@ import (
 // newAgentsApp is Ask Automan's app on Settings › Agents, on a tab.
 func newAgentsApp(t *testing.T, tab int) (*testApp, *fakePilot, *mg.Tester) {
 	t.Helper()
-	ta, fp, _ := newAskApp(t, true, true)
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.page, ta.set.sec, ta.agents.tab = pageSettings, secAgents, tab
-	tt.Frame()
+	ta := newTestApp(t, fakeapi.OnePhone)
+	fp := newFakePilot(t)
+	ta.opt.Pilot = fp
+	ta.sync()
+	ta.openSettings(secAgents)
+	ta.agentTab.Set(tab)
+	tt := newTester(t, ta.view, 1280, 820)
+	settle(tt)
 	return ta, fp, tt
+}
+
+// formOpen reports whether a form that writes a skill or a definition
+// shows.
+func formOpen(tt *mg.Tester) bool {
+	_, ok := tt.AccessByRole(mg.RoleTextField, locales.SettingsName())
+	return ok
+}
+
+// chosen reports whether the row named name is the one chosen.
+func chosen(tt *mg.Tester, name string) bool {
+	r, ok := tt.AccessByRole(mg.RoleTab, name)
+	return ok && r.Selected
 }
 
 // writeSkill keeps a skill of the person's.
@@ -60,7 +77,7 @@ func skillFolder(t *testing.T, name, desc, body string, others map[string]string
 // reread has the pane read the skills folder again, as it does within
 // seconds of a change made by hand.
 func reread(ta *testApp, tt *mg.Tester) {
-	ta.skills.read = time.Time{}
+	ta.readSkills()
 	tt.Frame()
 }
 
@@ -69,11 +86,16 @@ func reread(ta *testApp, tt *mg.Tester) {
 func importFrom(t *testing.T, ta *testApp, tt *mg.Tester, dir string) {
 	t.Helper()
 	ta.openDialog = func(mygo.OpenDialogOptions) ([]string, error) { return []string{dir}, nil }
-	ta.skills.imp.open = false
-	if err := tt.Click(locales.SettingsSkillsImport()); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the import sheet", func() bool { return ta.skills.imp.open })
+	press(t, tt, locales.SettingsSkillsImport())
+	ta.waitFor(t, "the import sheet", func() bool { tt.Frame(); return tt.HasText(locales.SettingsSkillsImportTitle()) })
+	settle(tt)
+}
+
+// sheetGone waits for the sheet titled title to close.
+func sheetGone(t *testing.T, ta *testApp, tt *mg.Tester, title string) {
+	t.Helper()
+	ta.waitFor(t, "the sheet to close", func() bool { tt.Frame(); return !tt.HasText(title) })
+	settle(tt)
 }
 
 // The import sheet shows a folder whole before it is kept, and nothing is
@@ -87,7 +109,7 @@ func TestSkillImportShowsBeforeKeeping(t *testing.T) {
 
 	for _, want := range []string{"demo-app-sign-in", "name: demo-app-sign-in", "2. Tap \"Sign in\".", "steps/otp.md",
 		locales.SettingsSkillsNotKept(), ".hidden", "pic.bin", locales.SettingsSkillsWhyHidden(), locales.SettingsSkillsWhyNotText()} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("the sheet lacks %q in %q", want, tt.Texts())
 		}
 	}
@@ -95,16 +117,14 @@ func TestSkillImportShowsBeforeKeeping(t *testing.T) {
 		t.Fatalf("written before Keep: %v %v", list, problems)
 	}
 
-	if err := tt.Click(locales.SettingsSkillsKeep()); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the sheet to close", func() bool { return !ta.skills.imp.open })
+	press(t, tt, locales.SettingsSkillsKeep())
+	sheetGone(t, ta, tt, locales.SettingsSkillsImportTitle())
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Name != "demo-app-sign-in" || list[0].Body != strings.TrimSpace(body) || len(list[0].Files) != 1 {
 		t.Fatalf("kept %+v", list)
 	}
-	if ta.skills.imp.open || ta.skills.sel != "skill:demo-app-sign-in" {
-		t.Errorf("the sheet stayed open, or the new skill is not chosen: %+v", ta.skills)
+	if !chosen(tt, "demo-app-sign-in") {
+		t.Errorf("the new skill is not chosen: %q", tt.Texts())
 	}
 }
 
@@ -115,16 +135,14 @@ func TestSkillImportReplacesOnClash(t *testing.T) {
 	writeSkill(t, fp, "demo", "Old", "old body\n")
 	src := skillFolder(t, "demo", "New", "new body\n", map[string]string{"steps/otp.md": "# OTP\n"})
 	importFrom(t, ta, tt, src)
-	if hasText(tt, locales.SettingsSkillsKeep()) || !hasText(tt, locales.SettingsSkillsReplace()) {
+	if tt.HasText(locales.SettingsSkillsKeep()) || !tt.HasText(locales.SettingsSkillsReplace()) {
 		t.Fatalf("no Replace in %q", tt.Texts())
 	}
 	if list, _ := fp.skills.List(); list[0].Body != "old body" {
 		t.Fatal("changed before Replace")
 	}
-	if err := tt.Click(locales.SettingsSkillsReplace()); err != nil {
-		t.Fatal(err)
-	}
-	ta.frameUntil(t, tt, "the sheet to close", func() bool { return !ta.skills.imp.open })
+	press(t, tt, locales.SettingsSkillsReplace())
+	sheetGone(t, ta, tt, locales.SettingsSkillsImportTitle())
 	list, _ := fp.skills.List()
 	if len(list) != 1 || list[0].Description != "New" || list[0].Body != "new body" || len(list[0].Files) != 1 {
 		t.Fatalf("after Replace: %+v", list)
@@ -135,10 +153,10 @@ func TestSkillImportReplacesOnClash(t *testing.T) {
 func TestSkillImportRefused(t *testing.T) {
 	ta, fp, tt := newAgentsApp(t, tabSkills)
 	importFrom(t, ta, tt, skillFolder(t, "Bad Name", "x", "x\n", nil))
-	if !hasText(tt, "Couldn't read it: ") {
+	if !tt.HasText("Couldn't read it: ") {
 		t.Fatalf("no reason in %q", tt.Texts())
 	}
-	if k, ok := tt.Access(locales.SettingsSkillsKeep()); !ok || !k.Disabled {
+	if k, ok := tt.AccessByRole(mg.RoleButton, locales.SettingsSkillsKeep()); !ok || !k.Disabled {
 		t.Errorf("Keep: %+v, %v", k, ok)
 	}
 	if list, problems := fp.skills.List(); len(list)+len(problems) != 0 {
@@ -149,13 +167,13 @@ func TestSkillImportRefused(t *testing.T) {
 // Writing a skill: a refusal shows under the fields and writes nothing; a
 // good one is kept, with an app on the platforms it was on.
 func TestSkillForm(t *testing.T) {
-	ta, fp, tt := newAgentsApp(t, tabSkills)
+	_, fp, tt := newAgentsApp(t, tabSkills)
 	press(t, tt, locales.SettingsSkillsNew())
 	typeIn(t, tt, locales.SettingsName(), "Bad Name")
 	typeIn(t, tt, locales.SettingsDescription(), "Order lunch")
 	typeIn(t, tt, locales.SettingsSkillsText(), "# Lunch\n")
 	press(t, tt, locales.SettingsSave())
-	if !hasText(tt, "Couldn't save it: name \"Bad Name\"") || !ta.skills.form.open {
+	if !tt.HasText("Couldn't save it: name \"Bad Name\"") || !formOpen(tt) {
 		t.Fatalf("no refusal in %q", tt.Texts())
 	}
 	if list, problems := fp.skills.List(); len(list)+len(problems) != 0 {
@@ -165,11 +183,12 @@ func TestSkillForm(t *testing.T) {
 	typeIn(t, tt, locales.SettingsName(), "order-lunch")
 	typeIn(t, tt, locales.SettingsAgentsApps(), "com.dinely.app")
 	press(t, tt, locales.SettingsSave())
+	settle(tt)
 	list, _ := fp.skills.List()
-	if ta.skills.form.open || len(list) != 1 || list[0].Name != "order-lunch" || list[0].Description != "Order lunch" ||
+	if formOpen(tt) || len(list) != 1 || list[0].Name != "order-lunch" || list[0].Description != "Order lunch" ||
 		list[0].Body != "# Lunch" ||
 		list[0].Metadata["android"] != "com.dinely.app" || list[0].Metadata["ios"] != "com.dinely.app" {
-		t.Fatalf("open %v, skills %+v", ta.skills.form.open, list)
+		t.Fatalf("open %v, skills %+v", formOpen(tt), list)
 	}
 }
 
@@ -189,8 +208,10 @@ func TestSkillEdit(t *testing.T) {
 	}
 	reread(ta, tt)
 	press(t, tt, locales.SettingsEdit())
-	if f := ta.skills.form; f.old != "demo" || f.apps != "com.a, com.i" || f.body != "body" {
-		t.Fatalf("the form opened with %+v", f)
+	for label, want := range map[string]string{locales.SettingsName(): "demo", locales.SettingsAgentsApps(): "com.a, com.i"} {
+		if f, ok := tt.AccessByRole(mg.RoleTextField, label); !ok || f.Value != want {
+			t.Fatalf("the form opened with %s %+v", label, f)
+		}
 	}
 	typeIn(t, tt, locales.SettingsName(), "demo-two")
 	typeIn(t, tt, locales.SettingsAgentsApps(), "com.a com.i, com.n")
@@ -227,16 +248,16 @@ func TestSkillRenameWithAgentNotUpdated(t *testing.T) {
 	reread(ta, tt)
 	press(t, tt, locales.SettingsEdit())
 	typeIn(t, tt, locales.SettingsName(), "demo-two")
-	// Saved without a frame, which shows the toasts and lets go of them.
-	ta.saveSkill(fp.skills)
-	if ta.skills.form.open || ta.skills.sel != "skill:demo-two" {
-		t.Errorf("the form is open %v, the row chosen is %q", ta.skills.form.open, ta.skills.sel)
+	press(t, tt, locales.SettingsSave())
+	if !slices.ContainsFunc(tt.Texts(), func(s string) bool { return strings.Contains(s, "careful") }) {
+		t.Errorf("no toast naming the agent: %q", tt.Texts())
+	}
+	settle(tt)
+	if formOpen(tt) || !chosen(tt, "demo-two") {
+		t.Errorf("the form is open %v, or demo-two is not chosen: %q", formOpen(tt), tt.Texts())
 	}
 	if list, _ := fp.skills.List(); len(list) != 1 || list[0].Name != "demo-two" {
 		t.Errorf("skills after the rename: %+v", list)
-	}
-	if len(ta.toasts) != 1 || !strings.Contains(ta.toasts[0], "careful") {
-		t.Errorf("toasts: %q", ta.toasts)
 	}
 }
 
@@ -249,14 +270,14 @@ func TestSkillProblems(t *testing.T) {
 	writeFile(t, filepath.Join(fp.skillsDir, "Bad Name", "SKILL.md"), "---\nname: Bad Name\ndescription: x\n---\nx\n")
 	writeFile(t, filepath.Join(fp.skillsDir, skills.OffFile), "{")
 	reread(ta, tt)
-	if !hasText(tt, "Not loaded: name \"Bad Name\"") || !hasText(tt, "Not loaded: not a JSON list of names") {
+	if !tt.HasText("Not loaded: name \"Bad Name\"") || !tt.HasText("Not loaded: not a JSON list of names") {
 		t.Fatalf("no reasons in %q", tt.Texts())
 	}
 	if got := fp.skills.Snapshot().List(); len(got) != 0 {
 		t.Fatalf("a skill is on while the file cannot be read: %v", got)
 	}
 	press(t, tt, skills.OffFile)
-	if _, ok := tt.Access(locales.SettingsDelete()); ok {
+	if _, ok := tt.AccessNamed(locales.SettingsDelete()); ok {
 		t.Error("the unreadable file offers Delete")
 	}
 	press(t, tt, locales.SettingsSkillsSwitch("alpha"))
@@ -278,7 +299,7 @@ func TestSkillOffSwitchPersists(t *testing.T) {
 	if list, _ := fp.skills.List(); list[0].On || len(fp.skills.Snapshot().List()) != 0 {
 		t.Fatalf("still on: %+v", list)
 	}
-	if !hasText(tt, locales.SettingsSkillsOff()) {
+	if !tt.HasText(locales.SettingsSkillsOff()) {
 		t.Errorf("the detail does not say Off: %q", tt.Texts())
 	}
 }
@@ -291,35 +312,36 @@ func TestSkillSearchAndFilter(t *testing.T) {
 	writeSkill(t, fp, "demo-app-sign-in", "Sign in", "body\n")
 	reread(ta, tt)
 	for _, want := range []string{"write-like-me", "demo-app-sign-in", "Alipay"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Fatalf("no %q in %q", want, tt.Texts())
 		}
 	}
 
-	ta.skills.query = "lunch"
-	tt.Frame()
-	if !hasText(tt, "write-like-me") || hasText(tt, "demo-app-sign-in") || hasText(tt, "Alipay") {
+	search := func(q string) {
+		t.Helper()
+		typeIn(t, tt, locales.SettingsSkillsSearch(), q)
+		tt.Frame()
+	}
+	search("lunch")
+	if !tt.HasText("write-like-me") || tt.HasText("demo-app-sign-in") || tt.HasText("Alipay") {
 		t.Errorf("search by description: %q", tt.Texts())
 	}
-	ta.skills.query = "DEMO"
-	tt.Frame()
-	if hasText(tt, "write-like-me") || !hasText(tt, "demo-app-sign-in") {
+	search("DEMO")
+	if tt.HasText("write-like-me") || !tt.HasText("demo-app-sign-in") {
 		t.Errorf("search by name: %q", tt.Texts())
 	}
-	ta.skills.query = "alipay"
-	tt.Frame()
-	if hasText(tt, "demo-app-sign-in") || !hasText(tt, "Alipay") {
+	search("alipay")
+	if tt.HasText("demo-app-sign-in") || !tt.HasText("Alipay") {
 		t.Errorf("search a guide: %q", tt.Texts())
 	}
 
-	ta.skills.query, ta.skills.filter = "", filterYours
-	tt.Frame()
-	if !hasText(tt, "write-like-me") || hasText(tt, "Alipay") {
+	search("")
+	press(t, tt, locales.SettingsSkillsYours())
+	if !tt.HasText("write-like-me") || tt.HasText("Alipay") {
 		t.Errorf("Yours: %q", tt.Texts())
 	}
-	ta.skills.filter = filterBuiltIn
-	tt.Frame()
-	if hasText(tt, "write-like-me") || !hasText(tt, "Alipay") {
+	press(t, tt, locales.SettingsSkillsBuiltIn())
+	if tt.HasText("write-like-me") || !tt.HasText("Alipay") {
 		t.Errorf("Built in: %q", tt.Texts())
 	}
 }
@@ -327,23 +349,22 @@ func TestSkillSearchAndFilter(t *testing.T) {
 // A guide is read-only: its text shows, with nothing to edit, delete or
 // switch, no state, and a second line that does not repeat its name.
 func TestSkillGuideIsReadOnly(t *testing.T) {
-	ta, _, tt := newAgentsApp(t, tabSkills)
-	ta.skills.filter = filterBuiltIn
-	tt.Frame()
+	_, _, tt := newAgentsApp(t, tabSkills)
+	press(t, tt, locales.SettingsSkillsBuiltIn())
 	if err := tt.Click("Alipay"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	for _, no := range []string{locales.SettingsEdit(), locales.SettingsDelete(), locales.SettingsSkillsSwitch("alipay")} {
-		if _, ok := tt.Access(no); ok {
+		if _, ok := tt.AccessNamed(no); ok {
 			t.Errorf("a guide offers %q", no)
 		}
 	}
-	if !hasText(tt, "alipay.md") {
+	if !tt.HasText("alipay.md") {
 		t.Errorf("no guide text in %q", tt.Texts())
 	}
 	for _, no := range []string{locales.SettingsSkillsOn(), locales.SettingsSkillsOff(), "Alipay · "} {
-		if hasText(tt, no) {
+		if tt.HasText(no) {
 			t.Errorf("a guide shows %q in %q", no, tt.Texts())
 		}
 	}
@@ -352,34 +373,29 @@ func TestSkillGuideIsReadOnly(t *testing.T) {
 // The tabs switch between the connected agents and the skills.
 func TestAgentsTabs(t *testing.T) {
 	ta, _, tt := newAgentsApp(t, tabConnected)
-	if !hasText(tt, locales.SettingsAgentsList()) || hasText(tt, locales.SettingsSkillsImport()) {
+	if !tt.HasText(locales.SettingsAgentsIntro()) || tt.HasText(locales.SettingsSkillsImport()) {
 		t.Fatalf("the Connected tab: %q", tt.Texts())
 	}
-	if err := tt.Click(locales.SettingsAgentsTabSkills()); err != nil {
-		t.Fatal(err)
+	press(t, tt, locales.SettingsAgentsTabSkills())
+	settle(tt)
+	if ta.agentTab.Peek() != tabSkills || !tt.HasText(locales.SettingsSkillsImport()) || tt.HasText(locales.SettingsAgentsIntro()) {
+		t.Fatalf("the Skills tab: %d, %q", ta.agentTab.Peek(), tt.Texts())
 	}
-	tt.Frame()
-	if ta.agents.tab != tabSkills || !hasText(tt, locales.SettingsSkillsImport()) || hasText(tt, locales.SettingsAgentsList()) {
-		t.Fatalf("the Skills tab: %d, %q", ta.agents.tab, tt.Texts())
-	}
-	if err := tt.Click(locales.SettingsAgentsTabConnected()); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if ta.agents.tab != tabConnected || !hasText(tt, locales.SettingsAgentsList()) {
-		t.Fatalf("back to Connected: %d, %q", ta.agents.tab, tt.Texts())
+	press(t, tt, locales.SettingsAgentsTabConnected())
+	settle(tt)
+	if ta.agentTab.Peek() != tabConnected || !tt.HasText(locales.SettingsAgentsIntro()) {
+		t.Fatalf("back to Connected: %d, %q", ta.agentTab.Peek(), tt.Texts())
 	}
 }
 
 // A guide with many app ids keeps its "Built in" label in view: the ids give
 // way to it.
 func TestSkillGuideRowKeepsItsLabel(t *testing.T) {
-	ta, _, tt := newAgentsApp(t, tabSkills)
-	ta.skills.filter = filterBuiltIn
+	_, _, tt := newAgentsApp(t, tabSkills)
+	press(t, tt, locales.SettingsSkillsBuiltIn())
 	labelAt := func(guide string) (mg.Rect, mg.Rect) {
 		t.Helper()
-		ta.skills.query = guide
-		tt.Frame()
+		typeIn(t, tt, locales.SettingsSkillsSearch(), guide)
 		tt.Frame()
 		row, ok := tt.AccessByRole(mg.RoleTab, guide)
 		label, found := tt.Find("· " + locales.SettingsSkillsBuiltIn())
@@ -430,10 +446,8 @@ func TestSkillsPaneFits(t *testing.T) {
 			writeSkill(t, fp, "demo-app-sign-in", "Demo", "body\n", "com.demo.app")
 			reread(ta, tt)
 			for _, w := range []int{1040, 1280} {
-				tt.SetSize(w, 820)
-				tt.Frame()
-				tt.Frame()
-				ta.sync()
+				tt.Resize(float32(w), 820)
+				settle(tt)
 				for _, name := range []string{locales.SettingsSkillsImport(), locales.SettingsSkillsNew(), locales.SettingsEdit(), locales.SettingsDelete()} {
 					b, ok := tt.AccessByRole(mg.RoleButton, name)
 					if !ok || b.Bounds.X < 0 || b.Bounds.X+b.Bounds.W > float32(w) {

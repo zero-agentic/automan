@@ -1,11 +1,7 @@
 package ui
 
 import (
-	"image/png"
-	"os"
-	"path/filepath"
 	"testing"
-	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
@@ -39,14 +35,14 @@ func vitalsApp(t *testing.T) *testApp {
 func TestPhoneAbout(t *testing.T) {
 	ta := vitalsApp(t)
 	ta.selectPhone("pixel-9")
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.frameUntil(t, tt, "the battery", func() bool { return hasText(tt, "82%") })
+	tt := newTester(t, ta.view, 1280, 820)
+	frameUntil(t, ta, tt, "82%")
 	if err := tt.Click(locales.PhoneAboutButton("Pixel 9")); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	for _, want := range []string{"Android 16", "Battery", "82% · Charging · 31 °C", "Storage", "41.3 GB free of 128 GB"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in the panel: %q", want, tt.Texts())
 		}
 	}
@@ -59,22 +55,22 @@ func TestPhoneAbout(t *testing.T) {
 	if n := ta.api.VitalsReads("pixel-9"); n != reads {
 		t.Errorf("%d reads within a minute, want none", n-reads)
 	}
-	ta.vit.at["pixel-9"] = time.Now().Add(-vitalsEvery)
-	ta.frameUntil(t, tt, "a read a minute later", func() bool { return ta.api.VitalsReads("pixel-9") > reads })
+	tt.Advance(vitalsEvery)
+	ta.waitFor(t, "a read a minute later", func() bool { tt.Frame(); return ta.api.VitalsReads("pixel-9") > reads })
 
 	// The iPhone has no temperature, and too little room.
 	ta.selectPhone("iphone-17")
-	ta.frameUntil(t, tt, "the iPhone's battery", func() bool { return hasText(tt, "15%") })
+	frameUntil(t, ta, tt, "15%")
 	if err := tt.Click(locales.PhoneAboutButton("iPhone 17")); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	for _, want := range []string{"iOS 27.1", "9.8 GB free of 256 GB"} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("no %q in the iPhone's panel: %q", want, tt.Texts())
 		}
 	}
-	if hasText(tt, "°C") || hasText(tt, "Charging") {
+	if tt.HasText("°C") || tt.HasText("Charging") {
 		t.Errorf("the iPhone's battery: %q", tt.Texts())
 	}
 }
@@ -85,8 +81,8 @@ func TestPhoneAbout(t *testing.T) {
 func TestPhoneAboutOnlyConnected(t *testing.T) {
 	ta := vitalsApp(t)
 	ta.selectPhone(allPhones)
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.frameUntil(t, tt, "the tiles' batteries", func() bool { return hasText(tt, "82%") && hasText(tt, "15%") })
+	tt := newTester(t, ta.view, 1280, 820)
+	ta.waitFor(t, "the tiles' batteries", func() bool { tt.Frame(); return tt.HasText("82%") && tt.HasText("15%") })
 	if n := ta.api.VitalsReads("galaxy-s25"); n != 0 {
 		t.Errorf("asked %d times about the offline phone", n)
 	}
@@ -102,7 +98,7 @@ func TestPhoneAboutOnlyConnected(t *testing.T) {
 		ta.sync()
 		tt.Frame()
 	}
-	if hasText(tt, "82%") {
+	if tt.HasText("82%") {
 		t.Errorf("the paused phone shows its battery: %q", tt.Texts())
 	}
 	if n := ta.api.VitalsReads("pixel-9"); n != reads {
@@ -113,7 +109,7 @@ func TestPhoneAboutOnlyConnected(t *testing.T) {
 	if err := ta.api.ResumeDevice("pixel-9"); err != nil {
 		t.Fatal(err)
 	}
-	ta.frameUntil(t, tt, "the battery after resuming", func() bool { return hasText(tt, "82%") })
+	frameUntil(t, ta, tt, "82%")
 }
 
 // TestPhoneAboutFits: the panel's lines fit its width in every language.
@@ -122,9 +118,10 @@ func TestPhoneAboutFits(t *testing.T) {
 		t.Run(lang, func(t *testing.T) {
 			ta := vitalsApp(t)
 			ta.selectPhone("pixel-9")
-			tt := mg.NewTester(ta.view, 1280, 820)
+			tt := newTester(t, ta.view, 1280, 820)
 			inLanguage(t, lang, tt)
-			ta.frameUntil(t, tt, "the battery", func() bool { return ta.vit.got["pixel-9"].Battery != nil })
+			ta.waitFor(t, "the battery", func() bool { tt.Frame(); return ta.phone.vitals.Peek()["pixel-9"].Battery != nil })
+			tt.Frame()
 			if err := tt.Click(locales.PhoneAboutButton("Pixel 9")); err != nil {
 				t.Fatal(err)
 			}
@@ -134,7 +131,7 @@ func TestPhoneAboutFits(t *testing.T) {
 			if !ok {
 				t.Fatalf("no battery label: %q", tt.Texts())
 			}
-			for _, s := range []string{locales.PhoneAboutStorageFree("41.3 GB", "128 GB"), batteryText(*ta.vit.got["pixel-9"].Battery)} {
+			for _, s := range []string{locales.PhoneAboutStorageFree("41.3 GB", "128 GB"), batteryText(*ta.phone.vitals.Peek()["pixel-9"].Battery)} {
 				r, ok := tt.Find(s)
 				if !ok {
 					t.Fatalf("no %q: %q", s, tt.Texts())
@@ -151,20 +148,7 @@ func TestPhoneAboutFits(t *testing.T) {
 // phones' tiles in light and dark, in every language, into
 // $AUTOMAN_SCREENSHOTS.
 func TestPhoneAboutScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
-	shot := func(tt *mg.Tester, name string) {
-		f, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, tt.Image()); err != nil {
-			t.Fatal(err)
-		}
-	}
+	shot := shotWriter(t)
 	for _, lang := range testLanguages() {
 		for _, dark := range []bool{false, true} {
 			theme := "light"
@@ -173,19 +157,18 @@ func TestPhoneAboutScreenshots(t *testing.T) {
 			}
 			ta := vitalsApp(t)
 			ta.selectPhone("pixel-9")
-			tt := mg.NewTester(ta.view, 1280, 820)
-			tt.SetScale(2)
-			tt.SetDark(dark)
-			inLanguage(t, lang, tt)
-			ta.frameUntil(t, tt, "the battery", func() bool { return ta.vit.got["pixel-9"].Battery != nil })
+			tt := shotTester(t, ta, lang, dark, 1280, 820)
+			ta.waitFor(t, "the battery", func() bool { tt.Frame(); return ta.phone.vitals.Peek()["pixel-9"].Battery != nil })
+			tt.Frame()
 			if err := tt.Click(locales.PhoneAboutButton("Pixel 9")); err != nil {
 				t.Fatal(err)
 			}
-			tt.Frame()
+			settle(tt)
 			shot(tt, "phone-about-"+theme+"-"+langShort(lang)+".png")
-			ta.more["about:pixel-9"] = false
+			tt.Key(0, mg.KeyEscape)
 			ta.selectPhone(allPhones)
-			ta.frameUntil(t, tt, "the tiles", func() bool { return ta.vit.got["iphone-17"].Battery != nil })
+			ta.waitFor(t, "the tiles", func() bool { tt.Frame(); return ta.phone.vitals.Peek()["iphone-17"].Battery != nil })
+			settle(tt)
 			shot(tt, "phone-tiles-"+theme+"-"+langShort(lang)+".png")
 		}
 	}

@@ -1,9 +1,6 @@
 package ui
 
 import (
-	"image/png"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -15,69 +12,91 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
+// iphoneID is the id of the fake iPhone ConnectIPhone plugged in last, ""
+// before one.
+func (ta *testApp) iphoneID() string {
+	id := ""
+	for _, d := range ta.devices.Peek() {
+		if d.Info.Platform == driver.IOS && d.Info.State != driver.StateOffline && d.Info.ID != "iphone-17" && !d.Info.Virtual {
+			id = d.Info.ID
+		}
+	}
+	return id
+}
+
 // iphoneView is the fake iPhone ConnectIPhone plugged in.
 func (ta *testApp) iphoneView(t *testing.T) gateway.DeviceView {
 	t.Helper()
-	for _, d := range ta.devices {
-		if d.Info.Platform == driver.IOS && d.Info.State != driver.StateOffline && d.Info.ID != "iphone-17" {
-			return d
-		}
+	d := ta.device(ta.iphoneID())
+	if d == nil {
+		t.Fatal("no new iPhone")
 	}
-	t.Fatal("no new iPhone")
-	return gateway.DeviceView{}
+	return *d
+}
+
+// iphoneApp is a test app with an iPhone plugged in, held at its first
+// step, and its id.
+func iphoneApp(t *testing.T) (*testApp, string) {
+	t.Helper()
+	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
+	ta.api.ConnectIPhone()
+	ta.waitFor(t, "the iPhone", func() bool { return ta.iphoneID() != "" })
+	return ta, ta.iphoneID()
+}
+
+// checkupShown opens the phone's checkup, checked afresh, in a tester of
+// its panel, once the checkup is in.
+func checkupShown(t *testing.T, ta *testApp, id string) *mg.Tester {
+	t.Helper()
+	ta.sync()
+	ta.openCheckup(*ta.device(id))
+	tt := newTester(t, func() { ta.checkupPanel(id) }, 900, 1200)
+	ta.waitFor(t, "the checkup", func() bool {
+		settle(tt)
+		r := ta.link.checkups.Peek().runs[id]
+		return r.have && !r.running
+	})
+	settle(tt)
+	return tt
 }
 
 // TestCheckupOfIPhone: an online iPhone's items in words, and the image it
 // could not mount again after a restart pointing to the steps.
 func TestCheckupOfIPhone(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.SetIPhone(d.Info.ID, driver.Info{State: driver.StateOnline})
-	ta.api.SetCheckup(d.Info.ID, driver.Checkup{System: "iOS 27.1", Checks: []driver.Check{
+	ta, id := iphoneApp(t)
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateOnline})
+	ta.api.SetCheckup(id, driver.Checkup{System: "iOS 27.1", Checks: []driver.Check{
 		{ID: driver.CheckDeveloperMode, Status: driver.CheckPass},
 		{ID: driver.CheckDiskImage, Status: driver.CheckWarn, Fix: driver.SetupNoDiskImage, Detail: "no image on this computer"},
 		{ID: driver.CheckScreen, Status: driver.CheckPass},
 		{ID: driver.CheckInput, Status: driver.CheckPass},
 	}})
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
+	ta.waitFor(t, "the iPhone online", func() bool { return ta.device(id).Info.State == driver.StateOnline })
+	tt := checkupShown(t, ta, id)
 	for _, want := range []string{"Developer Mode", locales.CheckDeveloperModePass(), "Developer disk image", locales.CheckDiskImageNoCopy(),
 		locales.CheckInputIPhonePass(), "System: iOS 27.1", locales.CheckTrustedPass()} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
 		}
 	}
-	if err := tt.Click(locales.PhoneSetUpIPhone()); err != nil {
-		t.Fatalf("no way to the steps: %v (%q)", err, tt.Texts())
-	}
-	tt.Frame()
-	if ta.page != pageAddPhone || ta.add.step != "iphone" || ta.add.focus != d.Info.ID {
-		t.Errorf("the steps did not open for the phone: page %v, step %q, focus %q", ta.page, ta.add.step, ta.add.focus)
+	press(t, tt, locales.PhoneSetUpIPhone())
+	if from := ta.link.addFrom.Peek(); ta.page.Peek() != pageAddPhone || from.step != addIPhone || from.focus != id {
+		t.Errorf("the steps did not open for the phone: page %v, from %+v", ta.page.Peek(), from)
 	}
 }
 
 // TestCheckupOfIPhoneNoLivePicture: an iPhone Automan could not open because
 // it sent no picture says so, with the driver's details for feedback.
 func TestCheckupOfIPhoneNoLivePicture(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.SetIPhone(d.Info.ID, driver.Info{State: driver.StateOnline})
+	ta, id := iphoneApp(t)
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateOnline})
 	detail := "no live picture from the phone. Display 1: 0 RTP packets (0 bytes), 9 RTCP."
-	ta.api.SetCheckup(d.Info.ID, driver.Checkup{Checks: []driver.Check{
+	ta.api.SetCheckup(id, driver.Checkup{Checks: []driver.Check{
 		{ID: driver.CheckScreen, Status: driver.CheckFail, Fix: driver.FixRestart, Detail: detail},
 	}})
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
+	tt := checkupShown(t, ta, id)
 	for _, want := range []string{locales.CheckScreenNoLivePicture(), detail} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
 		}
 	}
@@ -87,24 +106,22 @@ func TestCheckupOfIPhoneNoLivePicture(t *testing.T) {
 // stopped answering (#248) says that only restarting the iPhone helps, with
 // the driver's details, and offers no button: Automan never restarts a phone.
 func TestCheckupOfIPhoneReadingStuck(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.SetIPhone(d.Info.ID, driver.Info{State: driver.StateOnline})
+	ta, id := iphoneApp(t)
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateOnline})
 	detail := "the accessibility service (axauditd) answered none of 4 screen reads over 3m0s, while the iPhone gave pictures"
-	ta.api.SetCheckup(d.Info.ID, driver.Checkup{System: "iOS 27.2", Checks: []driver.Check{
+	ta.api.SetCheckup(id, driver.Checkup{System: "iOS 27.2", Checks: []driver.Check{
 		{ID: driver.CheckScreen, Status: driver.CheckPass},
 		{ID: driver.CheckReading, Status: driver.CheckFail, Fix: driver.FixRestartStuck, Detail: detail},
 		{ID: driver.CheckInput, Status: driver.CheckPass},
 	}})
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
-	mustHave(t, tt, locales.CheckReadingTitle(), locales.CheckReadingStuck(), detail, locales.CheckInputIPhonePass())
+	tt := checkupShown(t, ta, id)
+	for _, want := range []string{locales.CheckReadingTitle(), locales.CheckReadingStuck(), detail, locales.CheckInputIPhonePass()} {
+		if !tt.HasText(want) {
+			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
+		}
+	}
 	for _, s := range []string{locales.PhoneSetUpIPhone(), locales.CheckHelperHow(), locales.LostRestart(), driver.FixRestartStuck} {
-		if hasText(tt, s) {
+		if tt.HasText(s) {
 			t.Errorf("the stuck item offers %q: %q", s, tt.Texts())
 		}
 	}
@@ -112,7 +129,7 @@ func TestCheckupOfIPhoneReadingStuck(t *testing.T) {
 
 // TestIPhoneReadingWords: the reading item in words, after the screen's.
 func TestIPhoneReadingWords(t *testing.T) {
-	var a app
+	a := newTestApp(t, fakeapi.NoPhones)
 	d := gateway.DeviceView{Info: driver.Info{Platform: driver.IOS, State: driver.StateOnline, OSVersion: "27.2"}}
 	if got := checkTitle(driver.CheckReading); got != locales.CheckReadingTitle() {
 		t.Errorf("title = %q", got)
@@ -141,17 +158,12 @@ func TestIPhoneReadingWords(t *testing.T) {
 // TestCheckupOfIPhoneWaitingForAStep: an iPhone that is not online gets
 // its step (Info.Setup) as the authorized item, in words.
 func TestCheckupOfIPhoneWaitingForAStep(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.SetIPhone(d.Info.ID, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDeveloperMode, Detail: "Turn on Developer Mode"})
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
+	ta, id := iphoneApp(t)
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateNeedsSetup, Setup: driver.SetupDeveloperMode, Detail: "Turn on Developer Mode"})
+	ta.waitFor(t, "the step", func() bool { return ta.device(id).Info.Setup == driver.SetupDeveloperMode })
+	tt := checkupShown(t, ta, id)
 	for _, want := range []string{"Developer Mode", "Settings › Privacy & Security › Developer Mode", locales.PhoneSetUpIPhone()} {
-		if !hasText(tt, want) {
+		if !tt.HasText(want) {
 			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
 		}
 	}
@@ -161,18 +173,18 @@ func TestCheckupOfIPhoneWaitingForAStep(t *testing.T) {
 // own Personal Hotspot (#235) gets what brings it back as its step, without
 // the restart of the device service, which does not help there.
 func TestCheckupOfIPhoneOnOwnHotspot(t *testing.T) {
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.LoseOnOwnHotspot(d.Info.ID)
-	ta.waitFor(t, "the iPhone on its hotspot", func() bool { v := ta.device(d.Info.ID); return v != nil && onOwnHotspot(*v) })
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
-	mustHave(t, tt, locales.LostHotspotTitle(d.Info.Name), locales.LostHotspotDetail(d.Info.Name))
+	ta, id := iphoneApp(t)
+	name := ta.iphoneView(t).Info.Name
+	ta.api.LoseOnOwnHotspot(id)
+	ta.waitFor(t, "the iPhone on its hotspot", func() bool { v := ta.device(id); return v != nil && onOwnHotspot(*v) })
+	tt := checkupShown(t, ta, id)
+	for _, want := range []string{locales.LostHotspotTitle(name), locales.LostHotspotDetail(name)} {
+		if !tt.HasText(want) {
+			t.Errorf("the checkup lacks %q: %q", want, tt.Texts())
+		}
+	}
 	for _, s := range []string{locales.LostRestart(), locales.LostManual(), "sudo killall usbmuxd"} {
-		if hasText(tt, s) {
+		if tt.HasText(s) {
 			t.Errorf("the checkup offers the restart (%q): %q", s, tt.Texts())
 		}
 	}
@@ -197,52 +209,11 @@ func TestIPhoneSetupWords(t *testing.T) {
 	}
 }
 
-// TestCheckupIPhoneScreenshots draws an iPhone's checkup, online with an
-// item to look at, into $AUTOMAN_SCREENSHOTS, in English and Chinese.
-func TestCheckupIPhoneScreenshots(t *testing.T) {
-	dir := os.Getenv("AUTOMAN_SCREENSHOTS")
-	if dir == "" {
-		t.Skip("set AUTOMAN_SCREENSHOTS to a folder to write the screenshots")
-	}
-	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.OnePhone, Speed: 50, HoldSetup: true})
-	ta.api.ConnectIPhone()
-	ta.waitFor(t, "the iPhone", func() bool { return len(ta.devices) > 1 })
-	d := ta.iphoneView(t)
-	ta.api.SetIPhone(d.Info.ID, driver.Info{State: driver.StateOnline})
-	ta.api.SetCheckup(d.Info.ID, driver.Checkup{System: "iOS 27.1", Checks: []driver.Check{
-		{ID: driver.CheckDeveloperMode, Status: driver.CheckPass},
-		{ID: driver.CheckDiskImage, Status: driver.CheckWarn, Fix: driver.SetupNoDiskImage},
-		{ID: driver.CheckScreen, Status: driver.CheckPass},
-		{ID: driver.CheckInput, Status: driver.CheckPass},
-	}})
-	ta.sync()
-	tt := mg.NewTester(ta.view, 1280, 820)
-	ta.openCheckup(ta.iphoneView(t))
-	ta.frameUntil(t, tt, "the checkup", func() bool { r := ta.checkupOf(d.Info.ID); return r != nil && r.have && !r.running })
-	shoot := func(name string) {
-		st := mg.NewTester(ta.view, 1280, 820)
-		st.SetScale(2)
-		st.Frame()
-		st.Frame()
-		f, err := os.Create(filepath.Join(dir, name))
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if err := png.Encode(f, st.Image()); err != nil {
-			t.Fatal(err)
-		}
-	}
-	shoot("iphone-checkup.png")
-	inLanguage(t, "zh-Hans", tt)
-	shoot("iphone-checkup-zh.png")
-}
-
 // TestCheckupRefusedImage says which image Apple refused and, for Xcode's
 // and one in Automan's folder, that the steps also offer the third-party
 // mirror's.
 func TestCheckupRefusedImage(t *testing.T) {
-	var a app
+	a := newTestApp(t, fakeapi.NoPhones)
 	ck := driver.Check{ID: driver.CheckAuthorized, Status: driver.CheckFail, Fix: driver.SetupDiskImageRefused}
 	d := gateway.DeviceView{Info: driver.Info{Platform: driver.IOS, State: driver.StateNeedsSetup, Setup: driver.SetupDiskImageRefused,
 		DiskImage: &driver.DiskImage{Source: driver.DiskImageFromXcode, Build: "17B48", Version: "17.2.48.0"}}}
@@ -262,4 +233,25 @@ func TestCheckupRefusedImage(t *testing.T) {
 			t.Errorf("the %s image refused: %+v", source, w)
 		}
 	}
+}
+
+// TestCheckupIPhoneScreenshots draws an iPhone's checkup, online with an
+// item to look at, into $AUTOMAN_SCREENSHOTS, in English and Chinese.
+func TestCheckupIPhoneScreenshots(t *testing.T) {
+	write := shotWriter(t)
+	ta, id := iphoneApp(t)
+	ta.api.SetIPhone(id, driver.Info{State: driver.StateOnline})
+	ta.api.SetCheckup(id, driver.Checkup{System: "iOS 27.1", Checks: []driver.Check{
+		{ID: driver.CheckDeveloperMode, Status: driver.CheckPass},
+		{ID: driver.CheckDiskImage, Status: driver.CheckWarn, Fix: driver.SetupNoDiskImage},
+		{ID: driver.CheckScreen, Status: driver.CheckPass},
+		{ID: driver.CheckInput, Status: driver.CheckPass},
+	}})
+	tt := checkupShown(t, ta, id)
+	tt.SetScale(2)
+	settle(tt)
+	write(tt, "iphone-checkup.png")
+	inLanguage(t, "zh-Hans", tt)
+	settle(tt)
+	write(tt, "iphone-checkup-zh.png")
 }

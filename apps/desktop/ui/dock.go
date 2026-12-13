@@ -3,6 +3,7 @@ package ui
 import (
 	"strings"
 
+	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
@@ -14,57 +15,80 @@ import (
 // of those about no phone (a new agent, the assistant); the lock card; or,
 // while the person holds the phone during a task, the card that hands it
 // back. Other phones' requests are a line under the head (othersStrip).
-func (a *app) dock(c *mg.Context, d gateway.DeviceView) {
-	var mine []gateway.NeedView
-	for _, n := range a.needs {
-		if n.DeviceID == d.Info.ID || n.DeviceID == "" || newAgentNeed(n) {
-			mine = append(mine, n)
+func (a *app) dock(dev *mg.Memo[gateway.DeviceView]) {
+	id := dev.Peek().Info.ID
+	mine := mg.NewMemoFunc(func() []gateway.NeedView {
+		var out []gateway.NeedView
+		for _, n := range a.needs.Get() {
+			if n.DeviceID == id || n.DeviceID == "" || newAgentNeed(n) {
+				out = append(out, n)
+			}
 		}
-	}
-	ctl := a.controlAt(d)
-	mg.Scroll(c.Key("dock")).Shrink(0).MaxHeightPercent(62).Padding(sp2, sp3, 0, sp3).Gap(sp2).Children(func() {
-		for _, n := range mine {
-			a.needCard(c.Key("need-"+n.ID), n, false)
+		return out
+	}, sameNeeds)
+	ctl := a.controlMemo(dev)
+	mg.ScrollView().Style(dockStyle).Children(func() {
+		mg.For(mine, needKey, a.needCard)
+		type fallback uint8
+		const (
+			fbNone fallback = iota
+			fbLock
+			fbHeld
+		)
+		fb := func() fallback {
+			switch {
+			case len(mine.Get()) > 0:
+				return fbNone
+			case a.isLocked(dev.Get()):
+				return fbLock
+			case ctl.Get().state == ctlInControl:
+				return fbHeld
+			}
+			return fbNone
 		}
-		switch {
-		case len(mine) > 0:
-		case a.isLocked(d):
-			a.lockCard(c, d)
-		case ctl.state == ctlInControl:
-			a.inControlCard(c, d.Info.ID, ctl)
-		}
+		mg.DynamicOn(fb, func(k fallback) {
+			switch k {
+			case fbLock:
+				a.lockCard(dev)
+			case fbHeld:
+				a.inControlCard(id, ctl)
+			}
+		})
 	})
 }
 
-// inControlCard says the person holds the phone during a task, which is paused,
-// with Hand back.
-func (a *app) inControlCard(c *mg.Context, id string, ctl control) {
-	p := pal(c)
-	card := mg.Column(c.Key("held-"+id)).Padding(12).Radius(rCard).Background(p.card).Border(1, p.line2).Gap(10).Transition(cardIn()).Role(mg.RoleStatus)
-	raised(c, card).Children(func() {
-		mg.Row(c).Gap(7).AlignItems(mg.Center).Children(func() {
-			dot(c, p.ink3, false)
-			mg.Text(c, strings.TrimSpace(ctl.text.bold+ctl.text.rest)).FontSize(fsCaption).FontWeight(fwSemibold).TextColor(p.ink2).Grow(1).MinWidth(0)
+// inControlCard says the person holds the phone during a task, which is
+// paused, with Hand back.
+func (a *app) inControlCard(id string, ctl *mg.Memo[control]) {
+	mg.Column().Style(inControlCardStyle).Role(mg.RoleStatus).Children(func() {
+		mg.Row().Style(s.Gap(7), s.Align(s.Center)).Children(func() {
+			dot(pal.ink3, still)
+			mg.Text(func() string {
+				t := ctl.Get().text
+				return strings.TrimSpace(t.bold + t.rest)
+			}).Style(caption, s.FontWeight(fwSemibold), s.TextColor(pal.ink2), s.Grow(1), s.MinWidth(0))
 		})
-		if button(c.Key("held-back"), locales.PhoneHandBack(), btnOpt{kind: btnPrimary}).FillWidth().Clicked() {
-			a.handBack(id)
-		}
+		button(locales.PhoneHandBack(), btnOpt{kind: btnPrimary}).Style(s.Width(s.Fill)).OnClick(func() { a.handBack(id) })
 	})
 }
+
+var inControlCardStyle = s.Of(raised, cardIn, s.Padding(12), s.Radius(rCard), s.Background(pal.card),
+	s.BorderWidth(1), s.BorderColor(pal.line2), s.Gap(10))
+
+var dockStyle = s.Of(s.NoShrink(true), s.MaxHeight(s.Percent(62)), s.Padding(sp2, sp3, 0, sp3), s.Gap(sp2))
 
 // allPhonesDock is All phones' dock: the cards of the requests about no phone
 // (a new agent, the assistant). The phones' own show on their tiles and in
 // Needs you.
-func (a *app) allPhonesDock(c *mg.Context) {
-	for _, n := range a.needs {
-		if n.DeviceID == "" || newAgentNeed(n) {
-			a.needCard(c.Key("need-"+n.ID), n, false)
+func (a *app) allPhonesDock() {
+	none := mg.NewMemoFunc(func() []gateway.NeedView {
+		var out []gateway.NeedView
+		for _, n := range a.needs.Get() {
+			if n.DeviceID == "" || newAgentNeed(n) {
+				out = append(out, n)
+			}
 		}
-	}
-}
-
-// firstLine is the first line of words, for a title.
-func firstLine(s string) string {
-	first, _, _ := strings.Cut(strings.TrimSpace(s), "\n")
-	return first
+		return out
+	}, sameNeeds)
+	mg.For(none, needKey, a.needCard)
 }
