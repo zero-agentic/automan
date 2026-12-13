@@ -429,6 +429,8 @@ func (k *keeper) run() {
 			switch {
 			case have && done > a.seq:
 				ended = "live"
+			case shows && empty && k.ended:
+				ended = "end"
 			case shows && empty && !now.Before(laterOf(a.at, k.last).Add(frameShotGap)):
 				ended = "quiet"
 			case a.late:

@@ -2,6 +2,22 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; when a release has many entries or breaking changes, group them under `#### Breaking`, `#### Features`, `#### Improvements`, and `#### Fixes` (omit empty groups). See [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+#### Fixes
+
+- iPhone: find a paired iPhone on its own Personal Hotspot even when its mDNS records never arrive, and point to System Settings › Privacy & Security › Local Network in Checkup when macOS blocks local network access.
+- iPhone: read the process list asynchronously with a 30 s fallback so a slow process list no longer stalls every screen read.
+- iPhone: check SpringBoard overlays before tapping so a newly arrived notification banner or alert does not swallow a tap aimed underneath it.
+- iPhone: warn the agent from the second consecutive failed silent accessibility read to wait ~15 s instead of retrying in a loop, without breaking OCR-only fallback reads.
+- iPhone: tell the agent to tap the on-screen keyboard's keys when an app's field loses focus as the virtual keyboard attaches.
+- Android: remember IP addresses entered via Connect by IP so phones reconnect automatically after restarts (without turning off `adb tcpip` started by another computer when removed), and wait for the phone's Allow prompt instead of failing immediately on first IP or Tailscale connection.
+- Android phone app: treat an off or dozing screen as locked (`device_locked`), show active local MCP agents on Automan's own screens with Stop while hiding the floating button and pausing new tasks, and let on-phone schedules wait up to 15 minutes for an active local agent.
+- Gateway & Driver: refuse `NaN` locations; promote rounded sizes just below the next unit (e.g. `1 MB` instead of `1000 KB`, `1 TB` instead of `1000 GB`); keep swiping in `phone_batch` `until` until off-screen rows without bounds scroll into view; approve all pending cards of a new agent when one is allowed; mark pictures from an ended video stream as `end` rather than `quiet`; redact `task=` and non-email Tailscale logins in feedback logs.
+- Rules: treat long editor text (> 2 lines or > 120 characters) in an accessibility label as content rather than a credential field name and explain why a field matched; reject unknown YAML fields in `rules.yaml` and `apps.yaml` instead of silently ignoring them.
+- Schedules: skip a schedule waiting on another running schedule as `busy` after 15 minutes rather than `not_running`, and count the 15-minute wait of a late schedule from when Automan finds it.
+- MCP, Operator & CLI: prevent a nil `Tasks` panic in `phone_task_steer` and `phone_task_wait` if Automan's window closes mid-call; wait for cancellation to finish in `phone_task_cancel` before replying; show approved steps in `automan task` and name unknown subcommands in usage errors.
+
 ## 0.1.0 (2026-12-13)
 
 #### Breaking

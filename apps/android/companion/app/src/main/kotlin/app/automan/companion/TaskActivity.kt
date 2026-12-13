@@ -70,6 +70,7 @@ class TaskActivity : Activity() {
     private lateinit var batteryBody: TextView
     private lateinit var batteryAllow: TextView
     private lateinit var computerCard: View
+    private lateinit var computerTitle: TextView
     private lateinit var computerTask: TextView
     private lateinit var computerStop: TextView
     private lateinit var runCard: View
@@ -285,11 +286,17 @@ class TaskActivity : Activity() {
         batteryBody.shown(!unrestricted)
         batteryAllow.shown(!unrestricted)
 
-        // Automan on a computer drives the phone (its claim): a task here
-        // waits until it is done.
+        // An agent on this phone, or Automan on a computer (its claim),
+        // drives the phone: a task here waits until it is done.
+        val remote = st?.optJSONObject("remote")?.takeIf { !running }
         val computer = st?.optJSONObject("computer")?.takeIf { !running }
-        computerCard.shown(ready && computer != null)
-        if (computer != null) {
+        computerCard.shown(ready && (remote != null || computer != null))
+        if (remote != null) {
+            computerTitle.say(getString(R.string.phone_pill_agent, remote.optString("agent")))
+            computerTask.say(remote.optString("task"))
+            computerStop.shown(true)
+        } else if (computer != null) {
+            computerTitle.say(getString(R.string.phone_computer_title))
             computerTask.say(computer.optString("task"))
             computerStop.shown(computer.optBoolean("stoppable"))
         } else {
@@ -326,7 +333,7 @@ class TaskActivity : Activity() {
 
     /** What the box shows in its mode: the task's model and context, or those of a new task. */
     private fun boxState(agent: JSONObject?): Composer.State {
-        val computer = state?.optJSONObject("computer") != null
+        val others = LocalAgents.othersWork(state)
         if (mode == Steering.Mode.NONE) return Composer.State()
         val def = PermissionMode.default(state).ifEmpty { PermissionMode.DEFAULT }
         if (mode == Steering.Mode.NEW || agent == null) {
@@ -340,7 +347,7 @@ class TaskActivity : Activity() {
                 askRules = PermissionMode.askRules(state),
                 ring = AgentState.ring(null, settings.svc().window(settings.model())),
                 busy = sending,
-                computer = computer,
+                others = others,
             )
         }
         val m = AgentState.model(agent)
@@ -358,7 +365,7 @@ class TaskActivity : Activity() {
             ring = AgentState.ring(agent, svc?.window(m.model) ?: 0),
             busy = sending,
             stopping = stopping,
-            computer = computer,
+            others = others,
             modelEnabled = mode == Steering.Mode.STEER || !sending,
             need = state?.optJSONArray("needs")?.optJSONObject(0)?.optString("id").orEmpty(),
         )
@@ -376,8 +383,7 @@ class TaskActivity : Activity() {
 
     private fun send(whenDone: Boolean = false) {
         val x = composer.attach.extra
-        val computer = state?.optJSONObject("computer") != null
-        if (!Steering.canSend(mode, composer.text, x, sending || composer.attach.reading, computer)) return
+        if (!Steering.canSend(mode, composer.text, x, sending || composer.attach.reading, LocalAgents.othersWork(state))) return
         val d = composer.draft ?: return
         when (mode) {
             Steering.Mode.NEW -> startTask(d, x)
@@ -789,11 +795,13 @@ class TaskActivity : Activity() {
         }
     }
 
-    // Stop on the computer's card ends Automan on a computer's claim, as Stop
-    // on the pill does; desktop Automan stops its agent when it hears.
+    // Stop on the card does what Stop on the pill does: it stops the agent
+    // on this phone, or ends Automan on a computer's claim; desktop Automan
+    // stops its agent when it hears.
     private fun stopComputer() {
         look.enable(computerStop, false)
-        CoreClient.send(CoreClient.cmd("stop", "computer" to true)) { err ->
+        val agent = state?.optJSONObject("remote") != null
+        CoreClient.send(if (agent) CoreClient.cmd("stop") else CoreClient.cmd("stop", "computer" to true)) { err ->
             if (err != null) main.post { look.enable(computerStop, true) }
         }
     }
@@ -1027,8 +1035,9 @@ class TaskActivity : Activity() {
             gravity = Gravity.CENTER_VERTICAL
         }
         top.addView(look.text("●", Look.SMALL, look.accent).apply { setPadding(0, 0, look.dp(8), 0) })
+        computerTitle = look.text("", Look.BODY, look.ink, 600)
         top.addView(
-            look.text(getString(R.string.phone_computer_title), Look.BODY, look.ink, 600),
+            computerTitle,
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f),
         )
         computerStop = look.button(getString(R.string.phone_stop), Look.Kind.DANGER) { stopComputer() }

@@ -164,17 +164,17 @@ object Steering {
 
     /**
      * Whether the box may send: words or something with them; not while a
-     * send is on its way (busy), nor, to start or go on, while Automan on
-     * a computer uses the phone.
+     * send is on its way (busy), nor, to start or go on, while others use
+     * the phone (LocalAgents.othersWork).
      */
-    fun canSend(mode: Mode, text: CharSequence, x: Extra, busy: Boolean, computer: Boolean): Boolean {
+    fun canSend(mode: Mode, text: CharSequence, x: Extra, busy: Boolean, others: Boolean): Boolean {
         val something = text.isNotBlank() || !x.empty
         return when (mode) {
             Mode.NONE -> false
             Mode.STEER -> something && !busy
             // An answer takes words only.
             Mode.DENY, Mode.DONE -> text.isNotBlank() && !busy
-            Mode.NEW, Mode.CONTINUE -> something && !busy && !computer
+            Mode.NEW, Mode.CONTINUE -> something && !busy && !others
         }
     }
 

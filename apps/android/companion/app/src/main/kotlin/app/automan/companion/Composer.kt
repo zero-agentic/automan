@@ -87,7 +87,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         val ring: AgentState.Ring? = null,
         val busy: Boolean = false, // a send on its way
         val stopping: Boolean = false, // a stop on its way
-        val computer: Boolean = false, // Automan on a computer uses the phone
+        val others: Boolean = false, // an agent on the phone or Automan on a computer uses the phone
         val modelEnabled: Boolean = true,
         val need: String = "", // the request the box answers (DENY, DONE)
     )
@@ -564,7 +564,7 @@ class Composer(private val activity: Activity, private val look: Look, request: 
         // Alone, Stop takes Send's very place.
         (stop.layoutParams as LinearLayout.LayoutParams).marginEnd = if (sends) 0 else -look.dp(4)
         stop.requestLayout()
-        val can = Steering.canSend(s.mode, input.text, x, s.busy || attach.reading, s.computer)
+        val can = Steering.canSend(s.mode, input.text, x, s.busy || attach.reading, s.others)
         send.isEnabled = can
         sendFace.background = look.rounded(if (can) look.accentButton else look.boxFill, 8)
         sendIcon.setImageDrawable(look.icon(R.drawable.ic_arrow_up, if (can) Color.WHITE else look.ink3, 16))

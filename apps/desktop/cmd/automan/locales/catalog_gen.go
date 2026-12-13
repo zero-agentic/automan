@@ -8877,6 +8877,32 @@ func (msgs Messages) CheckHostTitle() string {
 	return Catalog.Format(msgs.locale, "checkHostTitle", nil)
 }
 
+// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn o…"
+// in the language the app shows.
+//
+// The checkup's item for the computer on an iPhone's checkup, with a button
+// to open the setting under these words: Automan looks on the network for an
+// iPhone used over Wi-Fi that the Mac's device service does not list, and
+// macOS does not let it (Local Network privacy). System Settings, Privacy &
+// Security and Local Network are macOS's own names: use those of macOS in
+// Simplified Chinese.
+func CheckHostLocalNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).CheckHostLocalNetwork() })
+}
+
+// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn o…"
+// in the language of msgs.
+//
+// The checkup's item for the computer on an iPhone's checkup, with a button
+// to open the setting under these words: Automan looks on the network for an
+// iPhone used over Wi-Fi that the Mac's device service does not list, and
+// macOS does not let it (Local Network privacy). System Settings, Privacy &
+// Security and Local Network are macOS's own names: use those of macOS in
+// Simplified Chinese.
+func (msgs Messages) CheckHostLocalNetwork() string {
+	return Catalog.Format(msgs.locale, "checkHostLocalNetwork", nil)
+}
+
 // CheckInputFail says "Automan couldn't send a key to the phone."
 // in the language the app shows.
 //
