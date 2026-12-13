@@ -672,7 +672,7 @@ func (a *app) phoneTile(id string, width func() float32, shown *mg.Memo[[]gatewa
 			s.PaddingBottom(func() float32 { return spec().pad }),
 			s.PaddingLeft(func() float32 { return spec().inset })).
 			Label(func() string { return locales.PhoneShow(dev.Get().Info.Name) }).
-			Selected(on).
+			AccessSelected(on).
 			OnPointer(func(ev mg.PointerEvent) {
 				if ev.Kind == mg.PointerPress && ev.Button == 0 {
 					pressMods = ev.Mods

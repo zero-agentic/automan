@@ -179,7 +179,7 @@ func (a *app) rotateMenu(dev *mg.Memo[gateway.DeviceView], close func()) {
 		mg.Row().Style(s.Gap(4), s.MarginLeft(menuIndent)).Children(func() {
 			for _, r := range rotationsOf(d) {
 				on := func() bool { return cur() == r.value }
-				mg.ButtonBase().Label(r.name()).Tooltip(r.name()).Selected(on).Style(rotateBtn, s.When(on, rotateOn)).
+				mg.ButtonBase().Label(r.name()).Tooltip(r.name()).AccessSelected(on).Style(rotateBtn, s.When(on, rotateOn)).
 					OnClick(func() {
 						if !on() {
 							close()
