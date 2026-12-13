@@ -31,9 +31,20 @@ type TaskRequest struct {
 	ReadOnly bool
 }
 
-// Task is a task an agent handed Automan, running or ended.
+// TaskKind is what does a task an agent handed Automan.
+type TaskKind string
+
+const (
+	TaskAgent TaskKind = ""    // Automan's own agent (phone_task_run)
+	TaskFlow  TaskKind = "rpa" // an RPA flow (phone_rpa_run)
+)
+
+// Task is a task an agent handed Automan, running or ended. A flow's
+// (TaskFlow) logs a step for each flow and teardown step as it ends; its
+// MaxSteps counts them all, and it has no model limits.
 type Task struct {
 	ID      string
+	Kind    TaskKind
 	Device  string // the phone's device id
 	Task    string
 	Model   string
@@ -132,16 +143,16 @@ type taskRunIn struct {
 }
 
 type taskIDIn struct {
-	TaskID string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
+	TaskID string `json:"task_id" jsonschema:"The task_id phone_task_run or phone_rpa_run returned."`
 }
 
 type taskStatusIn struct {
-	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
+	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run or phone_rpa_run returned."`
 	SinceStep int    `json:"since_step,omitempty" jsonschema:"Only the steps after this one, for the steps you have not seen yet; default the last 10."`
 }
 
 type taskWaitIn struct {
-	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
+	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run or phone_rpa_run returned."`
 	TimeoutMS int    `json:"timeout_ms,omitempty" jsonschema:"Wait at most this many milliseconds, 1000 to 45000; default 30000."`
 	SinceStep int    `json:"since_step,omitempty" jsonschema:"As in phone_task_status."`
 }
@@ -149,7 +160,7 @@ type taskWaitIn struct {
 type taskListIn struct{}
 
 type taskSteerIn struct {
-	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run returned."`
+	TaskID    string `json:"task_id" jsonschema:"The task_id phone_task_run or phone_rpa_run returned."`
 	Message   string `json:"message" jsonschema:"What Automan's agent should do differently or next, in words, as you would tell a person."`
 	DeliverAs string `json:"deliver_as,omitempty" jsonschema:"While the task runs: steer (the default) reads it before the next step; follow_up waits until the agent would stop, its current steps done."`
 }
@@ -509,6 +520,9 @@ func (s *Server) taskResult(t Task, since int, lead string) *sdk.CallToolResult 
 
 // taskMessage says what a task's state means for the agent.
 func taskMessage(t Task) string {
+	if t.Kind == TaskFlow {
+		return flowMessage(t)
+	}
 	if t.Running() {
 		switch t.Waiting {
 		case "approval":
@@ -540,8 +554,32 @@ func taskMessage(t Task) string {
 	return "The task failed: " + nonEmpty(sum, "no reason given") + "."
 }
 
+// flowMessage says what a flow's state means for the agent; once it ended,
+// with its summary.
+func flowMessage(t Task) string {
+	if t.Running() {
+		if t.Waiting == "handoff" {
+			return "The flow asked the person to do something on the phone, and goes on once they hand it back. Wait, or tell the person."
+		}
+		return "The flow is running. Call phone_task_wait to wait for its end."
+	}
+	sum := nonEmpty(strings.TrimSpace(t.Summary), "(none)")
+	switch t.End {
+	case "done":
+		return "The flow ran to its end.\n" + sum
+	case "cancelled":
+		return "You cancelled the flow.\n" + sum
+	case "stopped":
+		return "The person stopped the flow in Automan. Do not start it again unless they ask you to.\n" + sum
+	}
+	return "The flow failed.\n" + sum
+}
+
 // taskUsage is how far a task went against its limits.
 func taskUsage(t Task) string {
+	if t.Kind == TaskFlow {
+		return fmt.Sprintf("%d of %d steps", t.Steps, t.MaxSteps)
+	}
 	mins := max(int((t.Elapsed - t.Waited).Minutes()), 0)
 	if t.Continues > 0 {
 		// The limits count from the last Continue; the totals do not.

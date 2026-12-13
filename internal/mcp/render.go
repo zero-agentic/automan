@@ -36,19 +36,59 @@ func render(res *gateway.Result) *sdk.CallToolResult {
 
 // MetaKey is the key under the result's _meta that holds what Automan's own
 // agent keeps of a call (KeptMeta): its in-memory session gets it, no other
-// session does.
+// session does, but for a phone_batch's step outcomes (KeptMeta.Steps),
+// which every session gets.
 const MetaKey = "automan"
 
 // KeptMeta is the value under MetaKey: the result's text as the transcript
 // may keep it (gateway.Result.Kept), whether the call's arguments are secret
 // (they carry text typed into a password or code field, or a key of a
 // passcode keypad) and, for phone_batch, which of its steps are, by index in
-// the call's steps; and whether the person approved it.
+// the call's steps; and whether the person approved it. Steps is a
+// phone_batch's outcome of each step that ran, in order.
 type KeptMeta struct {
-	Kept        string `json:"kept"`
-	Secret      bool   `json:"secret,omitempty"`
-	SecretSteps []int  `json:"secret_steps,omitempty"`
-	Approved    bool   `json:"approved,omitempty"`
+	Kept        string          `json:"kept,omitempty"`
+	Secret      bool            `json:"secret,omitempty"`
+	SecretSteps []int           `json:"secret_steps,omitempty"`
+	Approved    bool            `json:"approved,omitempty"`
+	Steps       []BatchStepMeta `json:"steps,omitempty"`
+}
+
+// BatchStepMeta is a phone_batch step's outcome, so that a caller can tell
+// where a batch stopped and why without reading its text: its status, or
+// its error's code, the approval_id it waits on, how it ended
+// (gateway.Result.Outcome: done, skipped, missed, unchanged, cut, pending
+// or failed), and, for a step that stopped the batch (missed, unchanged,
+// failed), its message.
+type BatchStepMeta struct {
+	Status     string `json:"status,omitempty"`
+	Error      string `json:"error,omitempty"`
+	ApprovalID string `json:"approval_id,omitempty"`
+	Outcome    string `json:"outcome"`
+	Message    string `json:"message,omitempty"`
+}
+
+// renderBatch is render for phone_batch: its _meta also holds the outcome
+// of each step that ran (KeptMeta.Steps).
+func renderBatch(res *gateway.Result) *sdk.CallToolResult {
+	out := render(res)
+	if len(res.Steps) == 0 {
+		return out
+	}
+	m, _ := out.Meta[MetaKey].(KeptMeta)
+	for _, st := range res.Steps {
+		sm := BatchStepMeta{Status: string(st.Status), Error: string(st.Error), ApprovalID: st.ApprovalID, Outcome: st.Outcome()}
+		switch sm.Outcome {
+		case "missed", "unchanged", "failed":
+			sm.Message = st.Message
+		}
+		m.Steps = append(m.Steps, sm)
+	}
+	if out.Meta == nil {
+		out.Meta = sdk.Meta{}
+	}
+	out.Meta[MetaKey] = m
+	return out
 }
 
 // MaybeSecretSteps are the steps of a phone_batch's arguments that may carry

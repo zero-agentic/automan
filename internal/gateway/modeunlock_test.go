@@ -10,8 +10,8 @@ import (
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
-// Full access unlocks a locked phone with the saved PIN, read for each
-// unlock without asking (unlockwindow.go).
+// Auto and Full access unlock a locked phone with the saved PIN, read for
+// each unlock without asking (unlockwindow.go).
 
 // pinReads is an Options.PIN that hands out pin (an error when err is
 // set) and counts the reads.
@@ -36,7 +36,7 @@ func (p *pinReads) count() int {
 }
 
 // fullGateway runs a gateway on an extraDev that takes fakePIN, with no
-// unlock window, whose Full access reads pins, and the test agent in mode.
+// unlock window, whose modes read pins, and the test agent in mode.
 func fullGateway(t *testing.T, pins *pinReads, mode policy.Mode) (*Gateway, *extraDev) {
 	t.Helper()
 	g, x := windowGateway(t, "", func(o *Options) {
@@ -48,53 +48,55 @@ func fullGateway(t *testing.T, pins *pinReads, mode policy.Mode) (*Gateway, *ext
 	return g, x
 }
 
-// fullSteps returns the steps of the session's task about unlocking in
-// Full access.
+// fullSteps returns the steps of the session's task about unlocking by its
+// mode.
 func fullSteps(g *Gateway, s *Session) []StepView {
 	var out []StepView
 	for _, st := range taskSteps(g, s) {
-		if strings.Contains(st.Text, "(Full access)") {
+		if strings.Contains(st.Text, "(Auto or Full access)") {
 			out = append(out, st)
 		}
 	}
 	return out
 }
 
-func TestFullAccessUnlocks(t *testing.T) {
+func TestModeUnlocks(t *testing.T) {
 	ctx := context.Background()
 
-	t.Run("steps", func(t *testing.T) {
-		pins := &pinReads{pin: fakePIN}
-		g, x := fullGateway(t, pins, policy.ModeFull)
-		s, _ := connect(t, g, "Lunch")
-		lockPhone(t, g, x)
-		if hasNeed(g, NeedUnlock) {
-			t.Fatalf("an unlock card before the step: %+v", g.Needs())
-		}
-		mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
-		if x.Current() != "dinely" {
-			t.Fatalf("screen %q", x.Current())
-		}
-		if got := x.enteredPINs(); len(got) != 1 || got[0] != fakePIN || pins.count() != 1 {
-			t.Fatalf("PINs entered %d, read %d", len(got), pins.count())
-		}
-		steps := fullSteps(g, s)
-		if len(steps) != 1 || steps[0].Text != "Unlocked (Full access)" || steps[0].Status != string(StatusSettled) {
-			t.Fatalf("steps %+v", steps)
-		}
-		// Locked again, the next step reads the PIN again.
-		lockPhone(t, g, x)
-		mustStatus(t, s.Observe(ctx, ObserveRequest{}), StatusSettled)
-		if n := len(x.enteredPINs()); n != 2 || pins.count() != 2 || len(fullSteps(g, s)) != 2 {
-			t.Fatalf("second lock: %d entered, %d read, %d steps", n, pins.count(), len(fullSteps(g, s)))
-		}
-	})
+	for _, m := range []policy.Mode{policy.ModeAuto, policy.ModeFull} {
+		t.Run("steps "+string(m), func(t *testing.T) {
+			pins := &pinReads{pin: fakePIN}
+			g, x := fullGateway(t, pins, m)
+			s, _ := connect(t, g, "Lunch")
+			lockPhone(t, g, x)
+			if hasNeed(g, NeedUnlock) {
+				t.Fatalf("an unlock card before the step: %+v", g.Needs())
+			}
+			mustStatus(t, s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"}), StatusSettled)
+			if x.Current() != "dinely" {
+				t.Fatalf("screen %q", x.Current())
+			}
+			if got := x.enteredPINs(); len(got) != 1 || got[0] != fakePIN || pins.count() != 1 {
+				t.Fatalf("PINs entered %d, read %d", len(got), pins.count())
+			}
+			steps := fullSteps(g, s)
+			if len(steps) != 1 || steps[0].Text != "Unlocked (Auto or Full access)" || steps[0].Status != string(StatusSettled) {
+				t.Fatalf("steps %+v", steps)
+			}
+			// Locked again, the next step reads the PIN again.
+			lockPhone(t, g, x)
+			mustStatus(t, s.Observe(ctx, ObserveRequest{}), StatusSettled)
+			if n := len(x.enteredPINs()); n != 2 || pins.count() != 2 || len(fullSteps(g, s)) != 2 {
+				t.Fatalf("second lock: %d entered, %d read, %d steps", n, pins.count(), len(fullSteps(g, s)))
+			}
+		})
+	}
 
 	t.Run("unattended", func(t *testing.T) {
 		pins := &pinReads{pin: fakePIN}
-		g, x := fullGateway(t, pins, policy.ModeAuto)
+		g, x := fullGateway(t, pins, policy.ModeRules)
 		s := g.OpenSession(AgentInfo{Name: "Automan", Client: "automan test", Trusted: true, Pilot: true, Unattended: true,
-			ModeOf: func() policy.Mode { return policy.ModeFull }})
+			ModeOf: func() policy.Mode { return policy.ModeAuto }})
 		t.Cleanup(s.Close)
 		mustStatus(t, s.Connect(ctx, ConnectRequest{Task: "Every morning"}), StatusSettled)
 		lockPhone(t, g, x)
@@ -111,7 +113,7 @@ func TestFullAccessUnlocks(t *testing.T) {
 		lockPhone(t, g, x)
 		res := s.Handoff(ctx, HandoffRequest{Reason: "Please unlock the phone"})
 		mustStatus(t, res, StatusSettled)
-		if !strings.Contains(res.Message, "as Full access allows") || res.Screen == nil || res.Screen.Locked {
+		if !strings.Contains(res.Message, "as the task's mode allows") || res.Screen == nil || res.Screen.Locked {
 			t.Fatalf("handoff: %+v", res)
 		}
 		if hasNeed(g, NeedHandoff) || len(x.enteredPINs()) != 1 {
@@ -120,10 +122,10 @@ func TestFullAccessUnlocks(t *testing.T) {
 	})
 }
 
-// Other modes leave the lock to the person and never read the PIN.
-func TestFullAccessOnlyInFullAccess(t *testing.T) {
+// Read only and Rules leave the lock to the person and never read the PIN.
+func TestModeUnlocksOnlyInAutoAndFull(t *testing.T) {
 	ctx := context.Background()
-	for _, m := range []policy.Mode{policy.ModeReadOnly, policy.ModeRules, policy.ModeAuto} {
+	for _, m := range []policy.Mode{policy.ModeReadOnly, policy.ModeRules} {
 		t.Run(string(m), func(t *testing.T) {
 			pins := &pinReads{pin: fakePIN}
 			g, x := fullGateway(t, pins, m)
@@ -148,11 +150,11 @@ func TestFullAccessWrongPIN(t *testing.T) {
 	lockPhone(t, g, x)
 	res := s.Act(ctx, Call{}, Action{Tool: "launch", App: "Dinely"})
 	mustStatus(t, res, StatusLocked)
-	if !strings.HasPrefix(res.Message, fullFailedNote) {
+	if !strings.HasPrefix(res.Message, modeFailedNote) {
 		t.Fatalf("message %q", res.Message)
 	}
 	steps := fullSteps(g, s)
-	if len(steps) != 1 || steps[0].Status != "wrong_pin" || !strings.HasPrefix(steps[0].Text, "Unlocking (Full access) failed: the phone did not accept the saved PIN") {
+	if len(steps) != 1 || steps[0].Status != "wrong_pin" || !strings.HasPrefix(steps[0].Text, "Unlocking (Auto or Full access) failed: the phone did not accept the saved PIN") {
 		t.Fatalf("steps %+v", steps)
 	}
 	if !g.Devices()[0].UnlockRefused {
@@ -210,7 +212,7 @@ func TestFullAccessLeavesTheFirstUnlockAfterARestart(t *testing.T) {
 	waitNeedKind(t, g, NeedUnlock)
 	steps := fullSteps(g, s)
 	if len(steps) != 1 || steps[0].Status != string(StatusLocked) ||
-		steps[0].Text != "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours" {
+		steps[0].Text != "Did not unlock (Auto or Full access): the phone has not been unlocked since it restarted, and that first unlock is yours" {
 		t.Fatalf("steps %+v", steps)
 	}
 	if len(x.enteredPINs()) != 0 || pins.count() != 0 {

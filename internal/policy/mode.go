@@ -37,6 +37,10 @@ func (m Mode) StricterThan(n Mode) bool {
 	return slices.Index(Modes, m) < slices.Index(Modes, n)
 }
 
+// Unlocks reports whether a task in m has its locked phone unlocked with
+// the saved PIN without asking: Auto and Full access.
+func (m Mode) Unlocks() bool { return m == ModeAuto || m == ModeFull }
+
 // ParseMode parses a mode; "" and unknown values are not one.
 func ParseMode(s string) (Mode, bool) {
 	m := Mode(strings.TrimSpace(s))

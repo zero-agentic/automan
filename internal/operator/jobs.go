@@ -1,6 +1,7 @@
 package operator
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Errors of the jobs.
@@ -87,9 +89,10 @@ type jobRun struct {
 	// RetryRows, ConfirmJob, AddPhones, AddRows): they may wait for the person.
 	goOn sync.Mutex
 
-	job  Job
-	away map[string]time.Time  // since when a phone is offline, paused or in need of setup
-	runs map[int]*conversation // the running attempts, by index in job.Subs
+	job        Job
+	away       map[string]time.Time       // since when a phone is offline, paused or in need of setup
+	runs       map[int]*conversation      // the running attempts, by index in job.Subs
+	rpaCancels map[int]context.CancelFunc // running flow row cancellations, by index in job.Subs
 	// grant is what the person authorized, nil for a job that needs none or
 	// before it is authorized; revoked: it ended while the job lived, and the
 	// rows it stopped run again when the job goes on.
@@ -122,7 +125,7 @@ type jobRun struct {
 }
 
 func newJobRun(r *Runner, j Job) *jobRun {
-	return &jobRun{r: r, job: j, away: map[string]time.Time{}, runs: map[int]*conversation{}, cut: map[int]bool{}, removing: map[int]bool{},
+	return &jobRun{r: r, job: j, away: map[string]time.Time{}, runs: map[int]*conversation{}, rpaCancels: map[int]context.CancelFunc{}, cut: map[int]bool{}, removing: map[int]bool{},
 		setup: map[string]*phoneSetup{}, wake: make(chan struct{}, 1)}
 }
 
@@ -136,6 +139,7 @@ func cloneJob(j Job) Job {
 		j.Subs[i] = s.clone()
 	}
 	j.Bound, j.Out, j.RowIDs = slices.Clone(j.Bound), slices.Clone(j.Out), slices.Clone(j.RowIDs)
+	j.Quarantined = maps.Clone(j.Quarantined)
 	j.Rows = slices.Clone(j.Rows)
 	return j
 }
@@ -160,16 +164,19 @@ func (r *Runner) StartJob(cfg Config, spec JobSpec) (string, error) {
 // startJob is StartJob. A proposed job, a conversation's, waits for the person
 // (JobProposed) rather than start.
 func (r *Runner) startJob(cfg Config, spec JobSpec, proposed bool) (string, error) {
-	cfg = cfg.Normalize()
-	if cfg.Model == "" {
-		return "", ErrNoModel
-	}
 	res, err := r.Resolve(spec)
 	if err != nil {
 		return "", err
 	}
 	spec = spec.clone()
 	spec.Target.Phones = res.Phones
+	if res.Flow != nil {
+		cp := res.Flow.Clone()
+		spec.Flow = &cp
+	}
+	if cfg, err = r.flowConfig(cfg.Normalize(), spec.Flow); err != nil {
+		return "", err
+	}
 	// The pasted rows are the job's, in its rows file.
 	spec.Source.Columns, spec.Source.Rows = nil, nil
 	plan := planOf(spec, res)
@@ -608,11 +615,15 @@ func (jr *jobRun) stopRuns() {
 	type row struct {
 		device string
 		sess   *conversation
+		cancel context.CancelFunc
 	}
 	jr.mu.Lock()
 	var rows []row
 	for i, sess := range jr.runs {
-		rows = append(rows, row{jr.job.Subs[i].Device, sess})
+		rows = append(rows, row{device: jr.job.Subs[i].Device, sess: sess})
+	}
+	for i, cancel := range jr.rpaCancels {
+		rows = append(rows, row{device: jr.job.Subs[i].Device, cancel: cancel})
 	}
 	jr.mu.Unlock()
 	// The gateway's task first: a task whose MCP session just goes away
@@ -621,7 +632,12 @@ func (jr *jobRun) stopRuns() {
 		if jr.r.opt.Phones != nil {
 			jr.r.opt.Phones.Stop(x.device)
 		}
-		x.sess.Stop()
+		if x.sess != nil {
+			x.sess.Stop()
+		}
+		if x.cancel != nil {
+			x.cancel()
+		}
 	}
 }
 
@@ -785,7 +801,8 @@ type phoneView struct {
 	blocked bool
 	away    bool
 	// locked: it is free for who looks, but locked; a task on it unlocks
-	// it or asks the person to. Jobs' rows wait for it to be idle.
+	// it or asks the person to. Jobs' rows wait for it to be idle, unless
+	// their mode unlocks it (unlocksIn).
 	locked bool
 }
 
@@ -819,6 +836,29 @@ func (r *Runner) phoneViews(devices []string, who string) map[string]phoneView {
 	return out
 }
 
+// modeReader is implemented by *gateway.Gateway: the modes a task without
+// its own follows.
+type modeReader interface {
+	AgentMode(ctx context.Context, name string) policy.Mode
+	DefaultMode() policy.Mode
+}
+
+// unlocksIn reports whether a task in mode m, "" for the one Automan's
+// tasks follow, has its locked phone unlocked with the saved PIN
+// (policy.Mode.Unlocks).
+func (r *Runner) unlocksIn(m policy.Mode) bool {
+	if !m.Valid() {
+		mr, ok := r.opt.Phones.(modeReader)
+		if !ok {
+			return false
+		}
+		if m = mr.AgentMode(context.Background(), gateway.BuiltinAgent); !m.Valid() {
+			m = mr.DefaultMode()
+		}
+	}
+	return m.Unlocks()
+}
+
 // step is one look at the job: it notes which phones are away, hands out
 // rows, skips those that will not run, ends held rows whose time is up, and
 // ends the job when nothing is left; then it returns the grant the job ended
@@ -827,13 +867,16 @@ func (jr *jobRun) step() (done bool, ended *grantRun) {
 	r := jr.r
 	var devices []string
 	var views map[string]phoneView
+	var unlocks bool
 	jr.mu.Lock()
 	// A phone added while the phones are looked at is looked at too: its
 	// row would be skipped as one for a phone that left.
 	for {
 		devices = slices.Clone(jr.job.Spec.Target.Phones)
+		mode := jr.job.Spec.Mode
 		jr.mu.Unlock()
 		views = r.phoneViews(devices, jr.key())
+		unlocks = r.unlocksIn(mode)
 		jr.mu.Lock()
 		if slices.Equal(devices, jr.job.Spec.Target.Phones) {
 			break
@@ -857,7 +900,7 @@ func (jr *jobRun) step() (done bool, ended *grantRun) {
 		case jr.away[d].IsZero():
 			jr.away[d] = now
 		}
-		phones[i] = schedPhone{Device: d, Ready: views[d].ready, Blocked: views[d].blocked, Away: jr.away[d], Out: jr.job.isOut(d)}
+		phones[i] = schedPhone{Device: d, Ready: views[d].ready || unlocks && views[d].locked, Blocked: views[d].blocked, Away: jr.away[d], Out: jr.job.isOut(d)}
 	}
 	var spent float64
 	for _, s := range jr.job.Subs {
@@ -906,7 +949,7 @@ func (jr *jobRun) step() (done bool, ended *grantRun) {
 	r.mu.Lock()
 	r.wantLocked(jr.key(), want)
 	r.mu.Unlock()
-	if len(jr.runs) == 0 && !slices.ContainsFunc(jr.job.Subs, func(s SubTask) bool { return s.State.pending() || s.State == SubRunning || s.State == SubHeld }) {
+	if len(jr.runs) == 0 && len(jr.rpaCancels) == 0 && !slices.ContainsFunc(jr.job.Subs, func(s SubTask) bool { return s.State.pending() || s.State == SubRunning || s.State == SubHeld }) {
 		jr.job.State, jr.job.Ended = finalState(len(jr.job.Rows), jr.job.Subs, jr.stopping), now
 		jr.dirty = true
 		// The goroutine ends with the state: a call that goes on with the job
@@ -966,6 +1009,9 @@ func (jr *jobRun) begin(a assignment, device string) bool {
 	}
 	cells := j.Rows[a.Row-1]
 	jr.mu.Unlock()
+	if j.Spec.Flow != nil {
+		return jr.beginFlow(i, a, device, j, cells)
+	}
 	words, err := expand(j.Spec.instruction(version), j.Columns, cells)
 	if err != nil {
 		jr.mu.Lock()

@@ -742,7 +742,7 @@ func stageOf(st operator.JobState) jobStage {
 func (v *jobView) header() {
 	a := v.a
 	pageHeader(func() {
-		linkButton(locales.SidebarTasks()).OnClick(func() { a.jobs.open.Set("") })
+		rpaBreadcrumbLink(locales.RpaTitle(), func() { a.jobs.open.Set("") })
 		mg.Icon(icChevR).Style(s.FontSize(iconSmall), s.TextColor(pal.ink3))
 		mg.Text(func() string { return v.job.Get().Spec.Heading() }).Style(titleText, s.SingleLine(true), s.Shrink(1), s.MinWidth(0))
 		jobStateChip(func() operator.JobState { return v.job.Get().State })
@@ -1052,13 +1052,14 @@ func (v *jobView) screens() {
 
 // tileOf is how a phone of the task stands on its tile.
 type tileOf struct {
-	at     jobRow
-	has    bool
-	queued int
-	out    bool
-	away   bool
-	name   string
-	status gateway.DeviceStatus
+	at         jobRow
+	has        bool
+	queued     int
+	out        bool
+	quarantine string
+	away       bool
+	name       string
+	status     gateway.DeviceStatus
 }
 
 // runTile is a phone of the task on its screens' view.
@@ -1075,7 +1076,8 @@ func (v *jobView) runTile(id string) {
 				t.queued++
 			}
 		}
-		t.out = slices.Contains(j.Out, id)
+		t.quarantine = j.QuarantineReason(id)
+		t.out = slices.Contains(j.Out, id) || t.quarantine != ""
 		t.away = true
 		for _, d := range a.devices.Get() {
 			if d.Info.ID == id {
@@ -1183,6 +1185,8 @@ func (v *jobView) runTile(id string) {
 				})
 				mg.Text(func() string {
 					switch t := st.Get(); {
+					case t.quarantine != "":
+						return locales.JobsQuarantined()
 					case t.out:
 						return locales.JobsRemoved()
 					case t.away:
@@ -1191,16 +1195,19 @@ func (v *jobView) runTile(id string) {
 						return rowTitle(t.at)
 					}
 					return locales.JobsIdle()
-				}).Style(caption, s.FontWeight(fwMedium), s.SingleLine(true))
+				}).Style(caption, s.FontWeight(fwMedium), s.SingleLine(true),
+					s.When(func() bool { return st.Get().quarantine != "" }, s.TextColor(pal.amber)))
 				step := func() string {
-					if t := st.Get(); t.has && !t.out && !t.away {
+					if t := st.Get(); t.quarantine != "" {
+						return t.quarantine
+					} else if t.has && !t.out && !t.away {
 						return t.at.step
 					}
 					return ""
 				}
 				mg.Show(func() bool { return step() != "" }, func() {
 					mg.Text(step).Style(caption, s.SingleLine(true),
-						s.When(func() bool { return st.Get().at.kind == rowNeeds }, s.TextColor(pal.amber)))
+						s.When(func() bool { t := st.Get(); return t.quarantine != "" || t.at.kind == rowNeeds }, s.TextColor(pal.amber)))
 				})
 			})
 		})
@@ -1454,6 +1461,49 @@ func (v *jobView) drawerOf(row *mg.Memo[jobRow]) {
 									})
 								}
 							})
+						}
+					})
+				})
+			})
+			mg.Show(func() bool { return row.Get().sub.Flow != nil }, func() {
+				drawerSection(locales.JobsFlowSteps(), func() {
+					mg.Dynamic(func() {
+						flow := row.Get().sub.Flow
+						if flow == nil {
+							return
+						}
+						for _, st := range flow.Steps {
+							label := cmp.Or(st.Title, st.ID)
+							statusText := string(st.Status)
+							if st.Fallback {
+								statusText += " · fallback"
+							}
+							if st.Detail != "" {
+								statusText += " — " + st.Detail
+							}
+							ink := pal.ink2
+							if st.Status == "failed" || st.Status == "stopped" {
+								ink = pal.amber
+							}
+							kv(label, statusText, ink)
+						}
+						if len(flow.TeardownSteps) > 0 {
+							sectionLabel(locales.JobsFlowTeardown())
+							for _, st := range flow.TeardownSteps {
+								label := cmp.Or(st.Title, st.ID)
+								statusText := string(st.Status)
+								if st.Detail != "" {
+									statusText += " — " + st.Detail
+								}
+								ink := pal.ink2
+								if st.Status == "failed" {
+									ink = pal.amber
+								}
+								kv(label, statusText, ink)
+							}
+						}
+						if flow.QuarantineReason != "" {
+							kv(locales.JobsQuarantined(), flow.QuarantineReason, pal.amber)
 						}
 					})
 				})

@@ -83,7 +83,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Run up to 50 tap, type, swipe, pinch, drag, key, launch and wait_for steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout or live, does not stop it) or whose tap left a switch or checkbox as it was. A step can decide by the screen it starts from, so you need not stop to look: find names its element by text instead of ref; if_shown, if_not_shown, if_on and if_off run it only when the screen meets them, and skip it otherwise; a swipe with until swipes until a text shows; wait_for waits for text. find, until and wait_for stop the batch when their text is not there (find also when it matches several elements, listing their refs); a skipped step does not. For example, open Battery in Settings and turn on Battery Percentage only if it is off: [{\"tool\":\"launch\",\"app\":\"Settings\"},{\"tool\":\"swipe\",\"direction\":\"up\",\"until\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery Percentage\",\"role\":\"switch\",\"if_off\":\"Battery Percentage\"}]. All steps share the call's 45 s, waits and every swipe of until included; when they run out, the result names the steps not done. If a step returns approval_pending, repeat the batch from that step on, with the step's approval_id on it: the steps before it are done.",
+    "description": "Run up to 50 tap, type, swipe, pinch, drag, key, launch, wait_for and app steps in order, each settling before the next; returns one result per step and stops at the first step that is not settled (approval_pending, uncertain or an error; a screen that kept moving, settle: timeout or live, does not stop it) or whose tap left a switch or checkbox as it was. A step can decide by the screen it starts from, so you need not stop to look: find names its element by text instead of ref; if_shown, if_not_shown, if_on and if_off run it only when the screen meets them, and skip it otherwise; a swipe with until swipes until a text shows; wait_for waits for text. find, until and wait_for stop the batch when their text is not there (find also when it matches several elements, listing their refs); a skipped step does not. For example, open Battery in Settings and turn on Battery Percentage only if it is off: [{\"tool\":\"launch\",\"app\":\"Settings\"},{\"tool\":\"swipe\",\"direction\":\"up\",\"until\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery\"},{\"tool\":\"tap\",\"find\":\"Battery Percentage\",\"role\":\"switch\",\"if_off\":\"Battery Percentage\"}]. An app step stops an app, clears its data or uninstalls it, such as {\"tool\":\"app\",\"action\":\"uninstall\",\"app\":\"Dinely\"}, and asks the person as phone_app does; it cannot clear an iPhone app's data, which takes phone_app with paths. All steps share the call's 45 s, waits and every swipe of until included; when they run out, the result names the steps not done. If a step returns approval_pending, repeat the batch from that step on, with the step's approval_id on it: the steps before it are done.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -100,6 +100,15 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "action": {
+                "description": "For app, as in phone_app: stop, clear or uninstall.",
+                "enum": [
+                  "stop",
+                  "clear",
+                  "uninstall"
+                ],
+                "type": "string"
+              },
               "any": {
                 "description": "For wait_for, as in phone_wait_for.",
                 "items": {
@@ -109,7 +118,7 @@
                 "type": "array"
               },
               "app": {
-                "description": "As in phone_launch.",
+                "description": "As in phone_launch; for app, as in phone_app.",
                 "type": "string"
               },
               "append": {
@@ -330,7 +339,7 @@
                 "type": "object"
               },
               "tool": {
-                "description": "The action: tap, type, swipe, pinch, drag, key or launch; or wait_for, which waits for text as phone_wait_for does.",
+                "description": "The action: tap, type, swipe, pinch, drag, key or launch; wait_for, which waits for text as phone_wait_for does; or app, which stops, clears or uninstalls an app as phone_app does.",
                 "enum": [
                   "tap",
                   "type",
@@ -340,6 +349,7 @@
                   "key",
                   "launch",
                   "wait_for",
+                  "app",
                   "phone_tap",
                   "phone_type",
                   "phone_swipe",
@@ -347,7 +357,8 @@
                   "phone_drag",
                   "phone_key",
                   "phone_launch",
-                  "phone_wait_for"
+                  "phone_wait_for",
+                  "phone_app"
                 ],
                 "type": "string"
               },
@@ -1207,6 +1218,55 @@
   },
   {
     "annotations": {
+      "idempotentHint": false,
+      "readOnlyHint": true
+    },
+    "description": "List saved RPA flows (~/.automan/rpa/*.yaml) with their id, name, platform, transport, and step counts.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "name": "phone_rpa_list",
+    "title": "List RPA flows"
+  },
+  {
+    "annotations": {
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true,
+      "readOnlyHint": false
+    },
+    "description": "Start a saved or inline RPA flow (preflight, ordered steps with their guards and checks, mandatory teardown) on a phone under all gateway policies, approvals and blocked apps. Returns at once with a task_id; follow it with phone_task_wait until it ends.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "device": {
+          "description": "Device id or name from phone_list; omitted uses the only connected phone.",
+          "type": "string"
+        },
+        "flow_id": {
+          "description": "Saved flow id from phone_rpa_list.",
+          "type": "string"
+        },
+        "vars": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Input variable values for {{var}} placeholders.",
+          "type": "object"
+        },
+        "yaml": {
+          "description": "Inline flow YAML (version: 1, name, steps, optional guards, popups, preflight, teardown).",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "name": "phone_rpa_run",
+    "title": "Run an RPA flow on a phone"
+  },
+  {
+    "annotations": {
       "destructiveHint": true,
       "idempotentHint": false,
       "openWorldHint": true,
@@ -1357,7 +1417,7 @@
       "additionalProperties": false,
       "properties": {
         "task_id": {
-          "description": "The task_id phone_task_run returned.",
+          "description": "The task_id phone_task_run or phone_rpa_run returned.",
           "type": "string"
         }
       },
@@ -1437,7 +1497,7 @@
           "type": "integer"
         },
         "task_id": {
-          "description": "The task_id phone_task_run returned.",
+          "description": "The task_id phone_task_run or phone_rpa_run returned.",
           "type": "string"
         }
       },
@@ -1473,7 +1533,7 @@
           "type": "string"
         },
         "task_id": {
-          "description": "The task_id phone_task_run returned.",
+          "description": "The task_id phone_task_run or phone_rpa_run returned.",
           "type": "string"
         }
       },
@@ -1501,7 +1561,7 @@
           "type": "integer"
         },
         "task_id": {
-          "description": "The task_id phone_task_run returned.",
+          "description": "The task_id phone_task_run or phone_rpa_run returned.",
           "type": "string"
         },
         "timeout_ms": {

@@ -12,6 +12,7 @@ import (
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 func TestScheduled(t *testing.T) {
@@ -143,8 +144,9 @@ func TestScheduledContinue(t *testing.T) {
 }
 
 // Unlock without asking (#231) never unlocks the phone for a scheduled run
-// nobody started. Once the person continues it, the task is theirs, and
-// the window unlocks the phone for it.
+// nobody started, here in Rules, whose mode does not unlock. Once the
+// person continues it, the task is theirs, and the window unlocks the phone
+// for it.
 func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 	h := newHarness(t, func(o *gateway.Options) {
 		o.PIN = func(context.Context, string) (string, error) { return demo.PIN, nil }
@@ -179,7 +181,7 @@ func TestUnlockWindowSkipsUnattendedRuns(t *testing.T) {
 				"outcome": "done", "summary": "The price is 12."}))
 		},
 	}
-	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price"}, Scheduled{Unattended: true}); err != nil {
+	if _, err := h.r.StartScheduled(Config{Provider: providers.Anthropic}, Request{Device: "pixel", Task: "Check the price", Mode: policy.ModeRules}, Scheduled{Unattended: true}); err != nil {
 		t.Fatal(err)
 	}
 	if st := h.wait(t); st.End != runtime.Failed {

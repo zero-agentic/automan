@@ -109,7 +109,7 @@ func (r *Runner) TakesFiles(def Definition) bool {
 // TakesSelection reports whether a conversation of def takes the phones,
 // group and dataset a message is about: it has subagent or jobs, offered.
 func (r *Runner) TakesSelection(def Definition) bool {
-	return def.has(extSubagent) && r.offers(extSubagent) || def.has(extJobs) && r.offers(extJobs)
+	return def.has(extSubagent) && r.offers(extSubagent) || def.has(extJobs) && r.offers(extJobs) || def.has(extRPA) && r.offers(extRPA)
 }
 
 // checkFor returns x cleaned up for a conversation of def whose folder is

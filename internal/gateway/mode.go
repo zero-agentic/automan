@@ -60,6 +60,13 @@ func (g *Gateway) fullAccess(l *lease) bool {
 	return m == policy.ModeFull
 }
 
+// modeUnlocks reports whether the lease's mode unlocks its locked phone
+// with the saved PIN without asking (policy.Mode.Unlocks).
+func (g *Gateway) modeUnlocks(l *lease) bool {
+	m, _ := g.modeOf(l)
+	return m.Unlocks()
+}
+
 // settleAsk settles a verdict under the lease's mode now.
 func (g *Gateway) settleAsk(l *lease, a openAsk) policy.Verdict {
 	a.in.Mode, a.in.ModeFrom = g.modeOf(l)

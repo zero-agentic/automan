@@ -120,7 +120,13 @@ func (h schedHost) Check(s schedule.Schedule) string {
 	if !on {
 		return schedule.SkipOff
 	}
-	if s.Template != "" {
+	if s.Template != "" || s.Flow != "" {
+		if s.Flow != "" && s.Target.IsZero() {
+			if len(a.api.Devices()) == 0 {
+				return schedule.SkipNoPhone
+			}
+			return ""
+		}
 		return h.checkTarget(s.Target)
 	}
 	var d *gateway.DeviceView
@@ -183,6 +189,9 @@ func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run)
 	if s.Template != "" {
 		return h.runTemplate(ctx, cfg, s, r)
 	}
+	if s.Flow != "" {
+		return h.runFlowSchedule(ctx, cfg, s, r)
+	}
 	loc, _ := s.Location(time.Local)
 	ps := operator.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
 	if l := s.LastDone(); l != nil {
@@ -239,6 +248,47 @@ func (h schedHost) runTemplate(ctx context.Context, cfg operator.Config, s sched
 		return r
 	}
 	id, err := a.opt.Pilot.StartJob(cfg, templateSpec(tp.Spec, s, r.Manual))
+	if err != nil {
+		r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
+		if errors.Is(err, operator.ErrNoModel) {
+			r.End = string(runtime.NoKey)
+		}
+		return r
+	}
+	r.Job, r.End = id, schedule.Running
+	go h.watchJob(s, r)
+	return r
+}
+
+func (h schedHost) runFlowSchedule(ctx context.Context, cfg operator.Config, s schedule.Schedule, r schedule.Run) schedule.Run {
+	a := h.a
+	st := a.rpaStore()
+	if st == nil {
+		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoFlow)
+		return r
+	}
+	flow, err := st.Get(s.Flow)
+	if err != nil {
+		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoFlow)
+		return r
+	}
+	target := operator.Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group}
+	if len(target.Phones) == 0 && target.Group == "" {
+		target = a.opt.Pilot.TargetOf(nil, "")
+	}
+	sp := operator.JobSpec{
+		FlowID: flow.ID,
+		Dist:   operator.DistEach,
+		Target: target,
+		Mode:   s.Mode,
+	}
+	if !r.Manual {
+		sp.Unattended = &operator.Unattended{Wait: time.Duration(s.Wait) * time.Minute, Notify: s.Notify}
+	}
+	if sp.Mode == "" {
+		sp.Mode = policy.ModeRules
+	}
+	id, err := a.opt.Pilot.StartJob(cfg, sp)
 	if err != nil {
 		r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
 		if errors.Is(err, operator.ErrNoModel) {
@@ -403,8 +453,16 @@ func (a *app) desktopNotify(id, head, subtitle, toast, body string, click func()
 	}()
 }
 
-// schedName is what a schedule runs: its task, or its template's name.
+// schedName is what a schedule runs: its task, flow, or template name.
 func (a *app) schedName(s schedule.Schedule) string {
+	if s.Flow != "" {
+		if st := a.rpaStore(); st != nil {
+			if flow, err := st.Get(s.Flow); err == nil {
+				return clipTask(flow.Name)
+			}
+		}
+		return s.Flow
+	}
 	if s.Template == "" {
 		return clipTask(s.Task)
 	}
@@ -420,13 +478,15 @@ func (a *app) schedName(s schedule.Schedule) string {
 // phones.
 func (a *app) schedWhere(s schedule.Schedule) string {
 	switch {
-	case s.Template == "":
+	case s.Template == "" && s.Flow == "":
 		return a.phoneName(s.Device)
 	case s.Target.Group != "":
 		if g, ok := a.groupNamed(s.Target.Group); ok {
 			return g.Name
 		}
 		return locales.SchedNoGroup()
+	case len(s.Target.Phones) == 0 && s.Flow != "":
+		return locales.RpaTargetIdle()
 	case len(s.Target.Phones) == 1:
 		return a.phoneName(s.Target.Phones[0])
 	}

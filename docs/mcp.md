@@ -1,6 +1,6 @@
 # Automan MCP reference
 
-Automan's gateway serves one MCP server, `automan`, with 20 tools. Agents launch `automanctl mcp` (Automan's executable with the argument `mcp`), a stdio shim that forwards to the running gateway over its user-only Unix socket, a named pipe on Windows (and starts the gateway first when none runs: the Automan app where there is a desktop, `automan daemon` elsewhere; not after the person quit Automan, until they open it again: the agent's session then starts, every tool call answers that Automan is not running, and the session goes on once Automan is open). Agents that cannot start a command can use Streamable HTTP instead (below). The agent-facing guide is [SKILL.md](SKILL.md); the design is in [DESIGN.md](DESIGN.md), section "Agent interface".
+Automan's gateway serves one MCP server, `automan`. Agents launch `automanctl mcp` (Automan's executable with the argument `mcp`), a stdio shim that forwards to the running gateway over its user-only Unix socket, a named pipe on Windows (and starts the gateway first when none runs: the Automan app where there is a desktop, `automan daemon` elsewhere; not after the person quit Automan, until they open it again: the agent's session then starts, every tool call answers that Automan is not running, and the session goes on once Automan is open). Agents that cannot start a command can use Streamable HTTP instead (below). The agent-facing guide is [SKILL.md](SKILL.md); the design is in [DESIGN.md](DESIGN.md), section "Agent interface".
 
 ## Connecting an agent
 
@@ -420,10 +420,16 @@ Lists installed apps inside the agent's scope, user apps first, one per line: `N
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `steps` | array, ≤ 50 | Each step has `tool` (`tap`, `type`, `swipe`, `pinch`, `drag`, `key`, `launch`, with or without the `phone_` prefix, or `wait_for`) and that tool's arguments, plus its own `intent`, `approval_id` and `settle_ms`, and those [below](#steps-that-decide-by-the-screen) |
+| `steps` | array, ≤ 50 | Each step has `tool` (`tap`, `type`, `swipe`, `pinch`, `drag`, `key`, `launch`, with or without the `phone_` prefix, `wait_for`, or `app`, [below](#app-steps)) and that tool's arguments, plus its own `intent`, `approval_id` and `settle_ms`, and those [below](#steps-that-decide-by-the-screen) |
 | `intent` | string | For steps without their own |
 
 Steps run in order, each settling first, and the batch stops at the first step that is not `settled` (`approval_pending`, `uncertain`, an error); a step whose screen kept moving (`settle: timeout` or `settle: live`) does not stop it. It also stops at a `settled` step whose tap left a switch or checkbox as it was ("[97] is still on after the tap"), as the steps after it may count on the change: "Stopped at step 2 of 4: the switch it tapped is as it was. Not done: steps 3-4." A batch also stops before a step when the call's 45 s may not be enough for it (as long as its slowest step so far, at least 5 s): the result is the last step's, and its message says how many steps ran and which did not ("Ran steps 1-3 of 6, then stopped: … Not done: steps 4-6; continue with it in a new call."). The result's first line is the last step's status; then `step N:` blocks follow with each step's status and changes. A batch that stops at `approval_pending` says how to go on: "Stopped at step 2 of 4, which waits for the person: to go on, repeat the batch from step 2 on, with approval_id "ap_7f3a" on that step." The steps before it are done, so the new `phone_batch` starts at that step, with its `approval_id`, followed by the steps after it.
+
+The result's `_meta` holds, under `automan`, `steps`: one entry per step that ran, in order, with its `status` (or its `error` code), its `approval_id` when it waits for the person, and its `outcome`: `done`; `skipped` (its condition); `missed` (`find` matched no element, `until` did not bring its text, or `wait_for` ended without it); `unchanged` (its tap left a switch or checkbox as it was); `cut` (the call's 45 s cut it short); `pending` (`approval_pending`); or `failed` (an error, or another status); and, for a step that stopped the batch as `missed`, `unchanged` or `failed`, its `message`. Every session gets it, so a program driving the batch reads where it stopped and why without parsing the text. A batch that Stop or a pause ended lists the steps that ran too. A batch refused before any step ran has none.
+
+#### App steps
+
+`{"tool": "app", "action": "stop" | "clear" | "uninstall", "app": "<name or id>"}` (`tool` also `phone_app`) stops an app, clears its data or uninstalls it as [`phone_app`](#phone_app) does: the same rules, refusals, Read only, approval card and history step. An uninstall or a clear asks the person, and a batch that stops there goes on as above, from that step with its `approval_id`. `install` is not a step: its files are on one computer, and a batch may run on several phones. For the same reason a step cannot clear an iPhone app's data, which takes the app's files (`invalid_argument`; use `phone_app` with `paths`). An app step takes `action`, `app`, `intent`, `approval_id` and a condition (`if_shown` and the others); `find`, `role`, `until`, `max_swipes`, `ref`, `x`, `y`, `text`, `settle_ms`, the `wait_for` arguments and the other tools' own (`direction`, `key`, `append`, `submit`, `long_press`, …) are `invalid_argument`. Its condition is checked when the step starts; repeated with the `approval_id` of its own approval, it goes on to the person's answer. An `approval_id` that is unknown, used, or another call's is refused (`invalid_argument`); one that expired asks again.
 
 #### Steps that decide by the screen
 
@@ -670,7 +676,7 @@ Errors: `unsupported` while Automan's window is closed (`automan daemon`), while
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `task_id` | string, required | From `phone_task_run` |
+| `task_id` | string, required | From `phone_task_run` or `phone_rpa_run` |
 | `since_step` | int | Only the steps after this one; default the last 10 |
 
 The first line is the status, `task_id`, the phone and `steps`:
@@ -691,7 +697,7 @@ Then what it means, the task's words and how far it got (`claude-opus-5-5: 12 of
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `task_id` | string, required | From `phone_task_run` |
+| `task_id` | string, required | From `phone_task_run` or `phone_rpa_run` |
 | `timeout_ms` | int | 1000 to 45000; default 30000 |
 | `since_step` | int | As in `phone_task_status` |
 
@@ -701,7 +707,7 @@ Waits until the task ends or starts waiting for the person, then returns as `pho
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `task_id` | string, required | From `phone_task_run` |
+| `task_id` | string, required | From `phone_task_run` or `phone_rpa_run` |
 | `message` | string, required | A correction, or what to do next |
 | `deliver_as` | `steer` (default) or `follow_up` | While the task runs: `steer` reads it before the next step, `follow_up` once the agent would stop, its current steps done |
 
@@ -717,13 +723,13 @@ Errors: `unsupported` for a task the person stopped (their Stop is theirs; tell 
 
 | Argument | Type | Meaning |
 | --- | --- | --- |
-| `task_id` | string, required | From `phone_task_run` |
+| `task_id` | string, required | From `phone_task_run` or `phone_rpa_run` |
 
 Stops the task at once, cancelling a model request in flight, and releases the phone with outcome `cancelled`; what it did stays done. Cancelling an ended task returns its status.
 
 ### phone_task_list
 
-No arguments. Lists the tasks this agent handed Automan in the last day, the newest first: `t3f9c… · done · Pixel 9 · steps: 7 · started 14:02 · “Set an alarm for 7:00”`.
+No arguments. Lists the tasks this agent handed Automan in the last day, the flows it started with `phone_rpa_run` included, the newest first: `t3f9c… · done · Pixel 9 · steps: 7 · started 14:02 · “Set an alarm for 7:00”`.
 
 ### From a shell: automanctl task
 
@@ -738,6 +744,27 @@ automanctl task list
 ```
 
 `run` and `steer` wait for the task to end: its steps and a line when it waits for the person go to stderr, and only the final status line and summary to stdout (`run -detach` prints only the `task_id`). `status`, `cancel` and `list` print the tool's answer. Ctrl-C cancels the task and exits 130. Otherwise the exit status is 0 when the task was done (or the call worked, for `status`, `cancel` and `list`), 1 when it ended otherwise (`failed`, `refused`, `limit_reached`, `cancelled`, `stopped`), and 2 for usage errors, a call Automan refused (such as `unsupported` while Automan's window is closed) and a task that could not run (`no_key`, `bad_key`, `error`).
+
+### phone_rpa_list
+
+No arguments. Lists the RPA flows saved in Automan (`~/.automan/rpa/<id>.yaml`), one per line: `- rpa-3f9c… (Sign out of Dinely): 4 steps, 2 teardown, ios, usb_only`, its id and name, then its step and teardown counts, platform and transport where set. No flows: `No saved flows.` A listed flow may not run yet: Automan's editor saves unfinished flows, and `phone_rpa_run` refuses a flow until it passes its checks.
+
+### phone_rpa_run
+
+| Argument | Type | Meaning |
+| --- | --- | --- |
+| `flow_id` | string | A saved flow's id, from `phone_rpa_list` |
+| `yaml` | string | A flow of your own, as its YAML (`version: 1`, `name`, `steps`, and `guards`, `popups`, `preflight`, `teardown` as needed); it wins over `flow_id` |
+| `vars` | object of strings | Values for the flow's `{{var}}` placeholders |
+| `device` | string | The phone, by id or name; optional with one phone online |
+
+Starts the flow on the phone and returns at once, after its checks, as `phone_task_run` does: `running · task_id: t3f9c… · Pixel 9 · steps: 0`. Follow it with `phone_task_wait`, `phone_task_status`, `phone_task_cancel` and `phone_task_list`, as a task in the same list: only the agent that started it sees it. The flow runs its preflight checks, its steps in order with their guards and checks, and its teardown, which runs once any step has run, however the steps ended, unless the person pressed Stop. Batch steps go to `phone_batch`; agent steps run Automan's own agent with the model the flow names, else the RPA model in Settings, else Ask Automan's. A step bound to a dataset takes the dataset's first row. The flow works as the agent that called it, as [`phone_task_run`](#phone_task_run) does: the agent's first connection asks the person, its scope and mode apply, the rules, blocked apps and approvals apply to every step, and the person answers them in Automan.
+
+A flow needs a model only when it can call one: an agent step or a batch step that hands a mismatch to the agent (`on_batch_mismatch: agent_fallback`, the default of steps that are not `sensitive`) needs the agent model; a `visual_assert` check anywhere, preflight and popups included, needs the verifier model (the flow's `verifier_model`, else the one in Settings, else the agent model). Others run without one.
+
+Each flow and teardown step is a step of the task once it ended: `2. rpa passed — Sign in`, then what went wrong, if anything. While a handoff step waits for the person, the task is `waiting_for_person` with `waiting: handoff`. Its end is `done`, `failed` (a quarantined phone too), `cancelled` or `stopped`, and its message has `outcome:` (`done`, `failed`, `cancelled`, `stopped` or `quarantined`), `summary:`, `teardown_passed:` when teardown ran, and `quarantine_reason:` when the phone was set aside. `phone_task_cancel` ends the steps, and teardown still runs once a step reached the phone; cancelled while its first connection still waits for the person, the flow ends without teardown. `phone_task_steer` returns `unsupported`: a flow takes no messages. An agent step runs Automan's agent as part of the flow, not as a task of yours: it is not in `phone_task_list`.
+
+Errors: `invalid_argument` without `flow_id` or `yaml`, for YAML that does not parse, for a flow with lint errors (the message names the first) and for a dataset a step names that is not there; `not_found` for a `flow_id` Automan does not have; `unsupported` for a flow that needs a model when Automan has none, while Automan's window is closed, while Ask Automan is off, and in Automan's own agent's sessions; `device_busy` while Automan works on that phone; `invalid_argument` and `device_offline` for `device` as for `phone_task_run`.
 
 ## Saving screenshots and reports
 

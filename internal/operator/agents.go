@@ -16,6 +16,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/secret"
 )
 
@@ -60,6 +61,17 @@ type Request struct {
 	// parent is set for a task a conversation handed to an agent on a phone
 	// (subagenttasks.go), which only the Runner starts.
 	parent *parentRef
+	// Stage, EndChecks and Popups attach RPA step guardrails to a
+	// single-device run or a flow agent step: Stage tightens gateway
+	// policy while leased, Popups aborts on fail-fast popups, and EndChecks
+	// gates finish(outcome="done") until every check passes.
+	// returnClaim, when non-empty, hands the Runner phone claim back to that
+	// claimant when the sub-run ends so no other job steals the phone between
+	// RPA steps or before teardown.
+	Stage       *policy.StageOverride
+	EndChecks   []spec.Check
+	Popups      []spec.Popup
+	returnClaim string
 }
 
 // keepFor is how long the tasks agents handed Automan stay to be asked
@@ -95,11 +107,16 @@ func (r *Runner) find(agent, id string) *run {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ru := r.runs[strings.TrimSpace(id)]
-	if ru == nil || !ru.handed || ru.req.Agent.Name != agent {
+	if ru == nil || !ru.agentTask() || ru.req.Agent.Name != agent {
 		return nil
 	}
 	return ru
 }
+
+// agentTask reports whether ru is a task an agent handed Automan that the
+// agent may follow and control: not an agent step of a flow (returnClaim),
+// whose flow's task is the agent's only handle on it.
+func (ru *run) agentTask() bool { return ru.handed && ru.req.returnClaim == "" }
 
 // Task returns the task with the ID that agent handed Automan.
 func (r *Runner) Task(agent, id string) (Status, bool) {
@@ -116,7 +133,7 @@ func (r *Runner) Tasks(agent string) []Status {
 	r.mu.Lock()
 	var out []Status
 	for _, ru := range r.runs {
-		if ru.handed && ru.req.Agent.Name == agent {
+		if ru.agentTask() && ru.req.Agent.Name == agent {
 			out = append(out, ru.status())
 		}
 	}
@@ -386,6 +403,74 @@ func newID() string {
 	return "t" + hex.EncodeToString(b[:])
 }
 
+// RPAForAgents adapts the Runner for outside MCP agents calling
+// phone_rpa_list and phone_rpa_run (mcp.Server.SetRPA).
+func (r *Runner) RPAForAgents(config func() (Config, bool)) mcp.RPA {
+	return agentRPA{r: r, config: config}
+}
+
+type agentRPA struct {
+	r      *Runner
+	config func() (Config, bool)
+}
+
+func (a agentRPA) ListFlows() ([]mcp.FlowSummary, error) {
+	if a.r.opt.RPA == nil {
+		return nil, nil
+	}
+	list, _ := a.r.opt.RPA.List()
+	out := make([]mcp.FlowSummary, 0, len(list))
+	for _, flow := range list {
+		out = append(out, mcp.FlowSummary{
+			ID:        flow.ID,
+			Name:      flow.Name,
+			Platform:  flow.Platform,
+			Transport: flow.Transport,
+			Steps:     len(flow.Steps),
+			Teardown:  len(flow.Teardown),
+		})
+	}
+	return out, nil
+}
+
+func (a agentRPA) RunFlowFor(req mcp.FlowRunRequest) (mcp.Task, error) {
+	cfg, on := a.config()
+	if !on {
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
+			Message: "The person turned Ask Automan off in Automan's Settings › Agents."}
+	}
+	var flow spec.Flow
+	if strings.TrimSpace(req.YAML) != "" {
+		parsed, err := spec.ParseYAML([]byte(req.YAML))
+		if err != nil {
+			return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: err.Error()}
+		}
+		flow = parsed
+	} else {
+		if a.r.opt.RPA == nil {
+			return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrNotFound, Message: "No flow store is configured."}
+		}
+		loaded, err := a.r.opt.RPA.Get(req.FlowID)
+		if err != nil {
+			return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrNotFound, Message: err.Error()}
+		}
+		flow = loaded
+	}
+	t, err := a.r.startFlowFor(cfg, req, flow)
+	switch {
+	case errors.Is(err, ErrBusy):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrDeviceBusy, Message: err.Error()}
+	case errors.Is(err, ErrNoModel):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
+			Message: "This flow has agent steps, steps that fall back to the agent or visual checks, which need a model, and Automan has none. Ask the person to choose one in Automan's Settings › Agents."}
+	case errors.Is(err, ErrClosed):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported, Message: "Automan is closing."}
+	case err != nil:
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrInvalidArgument, Message: err.Error()}
+	}
+	return t, nil
+}
+
 // ForAgents is the Runner as Automan's MCP server offers it to agents
 // (mcp.Server.SetTasks). config returns the model and limits the person
 // set for Ask Automan, and false while Ask Automan is off.
@@ -432,29 +517,43 @@ func (a agentTasks) Run(req mcp.TaskRequest) (mcp.Task, error) {
 }
 
 func (a agentTasks) Task(agent, id string) (mcp.Task, bool) {
+	if f := a.r.flowTask(agent, id); f != nil {
+		return f.task(), true
+	}
 	s, ok := a.r.Task(agent, id)
 	return taskOf(s), ok
 }
 
 func (a agentTasks) List(agent string) []mcp.Task {
-	var out []mcp.Task
+	out := a.r.flowTasks(agent)
 	for _, s := range a.r.Tasks(agent) {
 		out = append(out, taskOf(s))
 	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Started.After(out[j].Started) })
 	return out
 }
 
 func (a agentTasks) Wait(ctx context.Context, agent, id string, version int) (mcp.Task, error) {
+	if f := a.r.flowTask(agent, id); f != nil {
+		return f.wait(ctx, version), nil
+	}
 	s, err := a.r.Wait(ctx, agent, id, version)
 	return taskOf(s), err
 }
 
 func (a agentTasks) Cancel(agent, id string) (mcp.Task, error) {
+	if f := a.r.flowTask(agent, id); f != nil {
+		return a.r.cancelFlow(f), nil
+	}
 	s, err := a.r.Cancel(agent, id)
 	return taskOf(s), err
 }
 
 func (a agentTasks) Steer(agent, id, text, deliverAs string) (mcp.Task, error) {
+	if f := a.r.flowTask(agent, id); f != nil {
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
+			Message: "This task is an RPA flow, which takes no messages: it runs its steps as written. Cancel it with phone_task_cancel, or start another with phone_rpa_run."}
+	}
 	if _, on := a.config(); !on {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "The person turned Ask Automan off in Automan's Settings › Agents, so Automan's own agent takes no messages."}

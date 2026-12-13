@@ -80,22 +80,18 @@ func openJobTable(t *testing.T, tt *mg.Tester) {
 	}
 }
 
-// The list shows a batch task with how its rows stand, the counters count
-// them, and a click opens its page.
+// The live strip on RPA lists running jobs, expands to open a job's
+// page, and clicking RPA returns to the list.
 func TestJobListAndPage(t *testing.T) {
 	ta, _, tt, _ := newJobsApp(t)
-	for _, want := range []string{"Check stores", locales.JobsMeta(1, 6), "Done 2 · Failed 1 · Running 1 · Queued 2", locales.JobsStateRunning(), locales.JobsDoneToday()} {
-		if !tt.HasText(want) {
-			t.Errorf("no %q on the list: %q", want, tt.Texts())
-		}
+	if !tt.HasText(locales.RpaLiveRunning(1)) {
+		t.Fatalf("no live strip on RPA: %q", tt.Texts())
 	}
-	typeIn(t, tt, locales.JobsSearch(), "nothing like it")
+	press(t, tt, locales.RpaLiveRunning(1))
 	tt.Frame()
-	if tt.HasText("Check stores") {
-		t.Errorf("a search with no match still lists the batch task: %q", tt.Texts())
+	if !tt.HasText("Check stores") {
+		t.Fatalf("expanded live strip missing job: %q", tt.Texts())
 	}
-	typeIn(t, tt, locales.JobsSearch(), "stores")
-	tt.Frame()
 	press(t, tt, "Check stores")
 	tt.Frame()
 	if ta.jobs.open.Peek() != "job1" {
@@ -107,10 +103,10 @@ func TestJobListAndPage(t *testing.T) {
 			t.Errorf("no %q on the page: %q", want, tt.Texts())
 		}
 	}
-	press(t, tt, locales.SidebarTasks())
+	press(t, tt, locales.RpaTitle())
 	tt.Frame()
 	if ta.jobs.open.Peek() != "" {
-		t.Errorf("Tasks left the page open on %q", ta.jobs.open.Peek())
+		t.Errorf("RPA left the page open on %q", ta.jobs.open.Peek())
 	}
 }
 
@@ -142,8 +138,8 @@ func TestJobRowsAskForEachPhoneOncePerFrame(t *testing.T) {
 
 // A filter chip shows the rows that stand a way and says how many.
 func TestJobFilters(t *testing.T) {
-	_, _, tt, _ := newJobsApp(t)
-	press(t, tt, "Check stores")
+	ta, _, tt, _ := newJobsApp(t)
+	ta.openJob("job1")
 	tt.Frame()
 	openJobTable(t, tt)
 	for filter, want := range map[string][]string{
@@ -166,7 +162,7 @@ func TestJobFilters(t *testing.T) {
 // that ended runs every one that failed, was skipped or was stopped.
 func TestJobRetry(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	tt.Frame()
 	openJobTable(t, tt)
 	press(t, tt, locales.JobsRetry())
@@ -180,7 +176,7 @@ func TestJobRetry(t *testing.T) {
 // Pause, Resume and Stop reach the runner; Stop asks first.
 func TestJobPauseResumeStop(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	tt.Frame()
 	press(t, tt, locales.JobsPause())
 	ta.waitFor(t, "pause", func() bool { return fp.calls() == "pause job1" })
@@ -212,7 +208,7 @@ func TestJobPauseResumeStop(t *testing.T) {
 func TestJobResumeAuthorizes(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
 	fp.setJob("job1", func(j *operator.Job) { j.State, j.NeedsGrant = operator.JobPaused, true })
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	refreshJobs(ta, tt)
 	fp.resumeErr = context.Canceled
 	press(t, tt, locales.JobsResume())
@@ -234,7 +230,7 @@ func TestJobExport(t *testing.T) {
 		j.State = operator.JobFailed
 		j.Subs[3].State, j.Subs[3].Summary = operator.SubFailed, "Out of steps"
 	})
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	refreshJobs(ta, tt)
 	if j, _ := fp.Job("job1"); !strings.Contains(string(j.CSV()), "\n4,West Bay,Pixel 9,failed,Out of steps,\n") {
 		t.Fatalf("the export lacks the failed row: %q", j.CSV())
@@ -279,7 +275,7 @@ func TestJobExport(t *testing.T) {
 func TestJobDelete(t *testing.T) {
 	ta, fp, tt, _ := newJobsApp(t)
 	fp.setJob("job1", func(j *operator.Job) { j.State = operator.JobDone })
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	refreshJobs(ta, tt)
 	press(t, tt, locales.SettingsDelete())
 	tt.Frame()
@@ -287,7 +283,7 @@ func TestJobDelete(t *testing.T) {
 		t.Fatalf("Delete reached the runner before it was confirmed: %s", fp.calls())
 	}
 	clickRole(t, tt, mg.RoleButton, locales.SettingsDelete())
-	frameUntil(t, ta, tt, locales.JobsEmpty())
+	frameUntil(t, ta, tt, locales.RpaEmptyTitle())
 	if len(fp.Jobs()) != 0 || ta.jobs.open.Peek() != "" {
 		t.Errorf("jobs %v, open %q", fp.Jobs(), ta.jobs.open.Peek())
 	}
@@ -301,7 +297,7 @@ func TestJobRowFiles(t *testing.T) {
 	ta.app.api = filesAPI{ta.app.api, dir}
 	var shown []string
 	ta.reveal = func(p string) { shown = append(shown, p) }
-	press(t, tt, "Check stores")
+	ta.openJob("job1")
 	tt.Frame()
 	openJobTable(t, tt)
 	press(t, tt, locales.JobsFiles())
@@ -310,7 +306,7 @@ func TestJobRowFiles(t *testing.T) {
 	}
 }
 
-// A row at work on a phone offers that phone's page, and the Tasks row of
+// A row at work on a phone offers that phone's page, and the RPA row of
 // the sidebar counts the jobs that run.
 func TestJobOpenPhoneAndCount(t *testing.T) {
 	ta, fp, tt, j := newJobsApp(t)
@@ -320,9 +316,11 @@ func TestJobOpenPhoneAndCount(t *testing.T) {
 	ta.page.Set(pageActivity)
 	refreshJobs(ta, tt)
 	if !slices.Contains(tt.Texts(), "2") {
-		t.Fatalf("no count of the 2 running jobs on the Tasks row: %q", tt.Texts())
+		t.Fatalf("no count of the 2 running jobs on the RPA row: %q", tt.Texts())
 	}
-	press(t, tt, locales.SidebarTasks())
+	press(t, tt, locales.RpaTitle())
+	tt.Frame()
+	press(t, tt, locales.RpaLiveRunning(2))
 	tt.Frame()
 	press(t, tt, "Check stores")
 	tt.Frame()

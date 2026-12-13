@@ -91,19 +91,29 @@ func (r *Runner) RemovePhone(id, device string) error {
 	}
 	jr.job.Out = append(jr.job.Out, device)
 	var stop []*conversation
+	var rpaStops []context.CancelFunc
 	for i, sess := range jr.runs {
 		if jr.job.Subs[i].Device == device {
 			jr.removing[i] = true
 			stop = append(stop, sess)
 		}
 	}
+	for i, cancel := range jr.rpaCancels {
+		if jr.job.Subs[i].Device == device {
+			jr.removing[i] = true
+			rpaStops = append(rpaStops, cancel)
+		}
+	}
 	jr.dirty = true
 	jr.mu.Unlock()
-	if len(stop) > 0 && r.opt.Phones != nil {
+	if (len(stop) > 0 || len(rpaStops) > 0) && r.opt.Phones != nil {
 		r.opt.Phones.Stop(device)
 	}
 	for _, sess := range stop {
 		sess.Stop()
+	}
+	for _, cancel := range rpaStops {
+		cancel()
 	}
 	jr.save()
 	jr.poke()
@@ -111,7 +121,8 @@ func (r *Runner) RemovePhone(id, device string) error {
 	return nil
 }
 
-// Rejoin brings a phone the person took out back into the job.
+// Rejoin brings a phone the person took out, or a quarantined phone after
+// manual cleanup, back into the job.
 func (r *Runner) Rejoin(id, device string) error {
 	jr := r.findJob(id)
 	if jr == nil {
@@ -119,11 +130,20 @@ func (r *Runner) Rejoin(id, device string) error {
 	}
 	jr.mu.Lock()
 	i := slices.Index(jr.job.Out, device)
-	if i < 0 {
+	_, q := jr.job.Quarantined[device]
+	if i < 0 && !q {
 		jr.mu.Unlock()
 		return ErrNotInJob
 	}
-	jr.job.Out = slices.Delete(jr.job.Out, i, i+1)
+	if i >= 0 {
+		jr.job.Out = slices.Delete(jr.job.Out, i, i+1)
+	}
+	if q {
+		delete(jr.job.Quarantined, device)
+		if len(jr.job.Quarantined) == 0 {
+			jr.job.Quarantined = nil
+		}
+	}
 	jr.dirty = true
 	jr.mu.Unlock()
 	jr.save()

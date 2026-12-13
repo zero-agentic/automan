@@ -1,0 +1,145 @@
+version: 1
+name: iphone-claude-pro-onboarding
+platform: ios
+transport: usb_only # 强制 USB，避免开启代理断掉 Wi-Fi 隧道
+
+guards:
+  apps:
+    - com.apple.AppStore
+    - com.liguangming.Shadowrocket
+    - com.apple.mobilesafari
+    - com.anthropic.claude
+  deny_blind_tap: true
+
+popups:
+  - name: block-apple-2fa-upgrade
+    when: { kind: text_shown, any: ["升级帐户安全性", "Upgrade Account Security"] }
+    action: tap_label
+    target: "其他选项" # 先切到次级选项，配合下方 deny_labels 物理禁点“继续/升级”
+  - name: abort-on-account-locked
+    when: { kind: text_shown, any: ["此 Apple 账户已被锁定", "Apple Account has been locked", "无法验证身份"] }
+    action: fail_fast
+    reason: "Apple 账号风控锁定，立即中止并进入清理"
+
+preflight:
+  on_dirty: run_teardown # 若上一轮有残留，先跑一遍清理再开始
+  checks:
+    - { kind: transport_usb }
+    - { kind: app_not_installed, app: com.anthropic.claude }
+
+steps:
+  - id: appstore-login
+    title: App Store 登录老账号（严格不升级）
+    kind: agent
+    max_steps: 10
+    timeout: 120s
+    guards:
+      apps: [com.apple.AppStore]
+      deny_labels: ["升级", "Upgrade", "继续升级", "开启双重认证", "Turn On Two-Factor"]
+    agent:
+      goal: "打开 App Store 账户页，使用 {{apple_id}} 和 {{apple_password}} 登录（密码输入受 Automan 凭据策略门控）。若弹出双重认证升级提示，必须选择「其他选项」->「不升级」。"
+    verify:
+      - { kind: app_foreground, app: com.apple.AppStore }
+      - { kind: text_shown, text: "{{apple_id}}", timeout: 15s }
+
+  - id: enable-proxy
+    title: 打开 Shadowrocket 代理（确定性批处理）
+    kind: batch
+    timeout: 30s
+    guards:
+      apps: [com.liguangming.Shadowrocket]
+    batch:
+      - { tool: launch, app: com.liguangming.Shadowrocket }
+      - { tool: wait_for, any: ["未连接", "已连接", "Connected", "Not Connected"], timeout_ms: 8000 }
+      - { tool: tap, find: "未连接", role: switch, if_off: "未连接" }
+    on_batch_mismatch: agent_fallback
+    verify:
+      - { kind: text_shown, any: ["已连接", "Connected"], timeout: 10s }
+
+  - id: login-proton
+    title: Safari 登录 Proton Mail
+    kind: agent
+    max_steps: 12
+    timeout: 120s
+    guards:
+      apps: [com.apple.mobilesafari]
+    agent:
+      goal: "在 Safari 打开 account.proton.me，使用 {{proton_email}} 与 {{proton_password}} 登录收件箱。如遇人机验证立即调用 phone_handoff 请求人工处理。"
+    verify:
+      - { kind: text_shown, any: ["Inbox", "收件箱"], timeout: 20s }
+
+  - id: install-and-signup-claude
+    title: 安装并注册登录 Claude
+    kind: agent
+    max_steps: 20
+    timeout: 240s
+    guards:
+      apps: [com.apple.AppStore, com.anthropic.claude, com.apple.mobilesafari]
+    agent:
+      goal: "在 App Store 下载并打开 Claude，使用 {{proton_email}} 注册/登录，切回 Safari 的 Proton Mail 获取登录验证链接或验证码完成登录。"
+    verify:
+      - { kind: app_installed, app: com.anthropic.claude }
+      - { kind: visual_assert, prompt: "Claude 应用已进入已登录的主对话界面，而非登录/注册页", capture: true }
+
+  - id: subscribe-pro
+    title: 发起 Pro 订阅并人工确认扣款
+    kind: agent
+    max_steps: 8
+    timeout: 120s
+    guards:
+      apps: [com.anthropic.claude, com.apple.AppStore]
+    agent:
+      goal: "在 Claude 中进入升级 Pro 套餐页面并拉起 App Store 订阅确认框。到系统付款确认环节等待人工批准或调用 phone_handoff。"
+    verify:
+      - { kind: visual_assert, prompt: "界面显示已成功开通 Claude Pro 订阅或当前套餐为 Pro", capture: true }
+
+# 无论上述第 1~5 步在哪一步成功或失败，均强制按序执行清理
+teardown:
+  - id: signout-claude
+    title: 退出 Claude 账号
+    kind: agent
+    max_steps: 6
+    timeout: 45s
+    on_failure: continue
+    guards:
+      apps: [com.anthropic.claude]
+    precheck:
+      - { kind: app_installed, app: com.anthropic.claude } # 若根本没装则自动跳过
+    agent:
+      goal: "打开 Claude 设置页并退出当前账号。"
+
+  - id: uninstall-claude
+    title: 系统级卸载 Claude（零 LLM，不回桌面点图标）
+    kind: batch
+    on_failure: continue
+    batch:
+      - { tool: app, action: uninstall, app: com.anthropic.claude, intent: "Teardown: uninstall Claude" }
+    verify:
+      - { kind: app_not_installed, app: com.anthropic.claude, timeout: 15s }
+
+  - id: disable-proxy
+    title: 关闭 Shadowrocket 代理
+    kind: batch
+    timeout: 30s
+    on_failure: continue
+    guards:
+      apps: [com.liguangming.Shadowrocket]
+    batch:
+      - { tool: launch, app: com.liguangming.Shadowrocket }
+      - { tool: tap, find: "已连接", role: switch, if_on: "已连接" }
+    on_batch_mismatch: agent_fallback
+    verify:
+      - { kind: text_shown, any: ["未连接", "Not Connected"], timeout: 10s }
+
+  - id: signout-appstore
+    title: 退出 App Store 老账号
+    kind: agent
+    max_steps: 8
+    timeout: 60s
+    on_failure: continue
+    guards:
+      apps: [com.apple.AppStore]
+    agent:
+      goal: "打开 App Store 右上角账户页，滑到底部点击「退出登录」。若已处于未登录状态则直接结束。"
+    verify:
+      - { kind: text_shown, any: ["登录", "Sign In", "Apple 账户"], timeout: 10s }

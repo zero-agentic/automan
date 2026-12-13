@@ -144,6 +144,9 @@ func (e *Engine) appChangeLocked(in Input) Verdict {
 	case len(in.TaskApps) > 0 && !appIn(app, in.TaskApps):
 		return Verdict{Decision: Deny, Rule: RuleTaskApps, Scope: true,
 			Reason: fmt.Sprintf("%s is not in this task's app list (%s).", appName(app), strings.Join(in.TaskApps, ", "))}
+	case in.Stage != nil && len(in.Stage.Apps) > 0 && !appIn(app, in.Stage.Apps):
+		return Verdict{Decision: Deny, Rule: RuleStageApps, Scope: true,
+			Reason: fmt.Sprintf("%s is outside this RPA step's allowed apps (%s).", appName(app), strings.Join(in.Stage.Apps, ", "))}
 	}
 	var asks []string
 	classes := map[string]AskClass{}

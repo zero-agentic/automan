@@ -211,6 +211,9 @@ func (v *jobView) proposedCard() {
 				button(label, opt).Disabled(a.jobs.busy).OnClick(func() { a.confirmJob(j.ID) })
 			})
 		})
+		if j.Spec.Flow != nil {
+			rpaContractView(j.Spec.Flow)
+		}
 		mg.Dynamic(func() {
 			p := plan.Get()
 			if p.needed() {

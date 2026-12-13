@@ -9,6 +9,7 @@ import (
 
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/dataset"
+	rpaspec "github.com/zero-agentic/automan/internal/rpa/spec"
 )
 
 func TestExpand(t *testing.T) {
@@ -188,6 +189,27 @@ func TestJobSpecResolve(t *testing.T) {
 		s.Instructions = instr("Search {{Query}}")
 		if _, err := r.Resolve(s); !errors.Is(err, ErrUnknownVariable) {
 			t.Errorf("a variable with no data: %v", err)
+		}
+	})
+	t.Run("a flow's variables take a column, of their name or another, or a value", func(t *testing.T) {
+		flow := &rpaspec.Flow{Version: 1, Name: "Search", Steps: []rpaspec.Step{{ID: "s", Kind: rpaspec.KindBatch,
+			Batch: []rpaspec.Op{{Tool: "type", Text: "{{Query}} {{where}} {{note}}"}}}}}
+		s := spec(func(s *JobSpec) { s.Instructions, s.Flow = nil, flow })
+		if _, err := r.Resolve(s); !errors.Is(err, ErrUnknownVariable) {
+			t.Errorf("variables with no column: %v", err)
+		}
+		s.Vars = map[string]FlowVar{"where": {Column: "City"}, "note": {Value: "fast"}}
+		res, err := r.Resolve(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := s.flowVars(res.Columns, res.Rows[1])
+		if got["Query"] != "sushi" || got["where"] != "Rome" || got["note"] != "fast" {
+			t.Errorf("row 2's values %v", got)
+		}
+		s.Vars["where"] = FlowVar{Column: "Zip"}
+		if _, err := r.Resolve(s); !errors.Is(err, ErrUnknownVariable) {
+			t.Errorf("a variable of a column that is gone: %v", err)
 		}
 	})
 	t.Run("pasted rows are as wide as their columns", func(t *testing.T) {

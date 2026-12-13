@@ -160,7 +160,7 @@ func TestRemoteAgentsTailnetScreenshots(t *testing.T) {
 				name, want string
 				tn         RemoteTailnet
 			}{
-				{"serve", "Command to serve Automan on your tailnet", RemoteTailnet{Name: "macbook.tail1234.ts.net"}},
+				{"serve", locales.RemoteTailnetCommandLabel(), RemoteTailnet{Name: "macbook.tail1234.ts.net"}},
 				{"url", locales.RemoteTailnetURL(), RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp"}},
 				{"funnel", locales.RemoteFunnelOffLabel(), RemoteTailnet{Name: "macbook.tail1234.ts.net", URL: "https://macbook.tail1234.ts.net/mcp", Funnel: true,
 					FunnelOff: "tailscale funnel --https=443 off"}},

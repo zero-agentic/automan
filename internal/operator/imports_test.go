@@ -33,6 +33,11 @@ func TestImports(t *testing.T) {
 		"internal/apppkg":      true,
 		"internal/screen":      true,
 		"internal/secret":      true,
+		"internal/rpa/spec":    true,
+		"internal/rpa/lint":    true,
+		"internal/rpa/store":   true,
+		"internal/rpa/engine":  true,
+		"internal/rpa/ext":     true,
 		"guides":               true,
 	}
 	pkg, err := build.ImportDir(".", 0)

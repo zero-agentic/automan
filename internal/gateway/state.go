@@ -272,6 +272,9 @@ type lease struct {
 	calls uint64
 	// apps is the task's app allow-list, ids and names.
 	apps []string
+	// stage is the active RPA step's policy override (strictly
+	// monotonic tightening over global rules and apps).
+	stage *policy.StageOverride
 	// grants holds the rules the person allowed for the rest of the task,
 	// per app: grantKey(rule, app).
 	grants map[string]bool

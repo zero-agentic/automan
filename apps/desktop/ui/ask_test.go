@@ -20,6 +20,8 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/automan/internal/rpa/store"
 )
 
 // fakePilot is Ask Automan's runner without a model: Start records the task
@@ -59,6 +61,12 @@ type fakePilot struct {
 	datasets    *dataset.Store
 	datasetsDir string
 	templates   *operator.Templates
+	flows       *store.Store
+	genSpec     spec.Flow
+	genErr      error
+	genReqs     []operator.FlowGenRequest
+	genHold     bool           // GenerateFlow answers only when its context ends
+	genStopped  int            // the held ones whose context ended
 	jobs        []fakeJob      // the batch tasks StartJob accepted
 	jobList     []operator.Job // the runner's jobs, newest first: StartJob adds, tests set
 	jobCalls    []string       // what the person did to them: "pause j1", "retry j1 4,5"
@@ -102,7 +110,8 @@ func newFakePilot(t testing.TB) *fakePilot {
 	return &fakePilot{status: map[string]operator.Status{}, mem: mem,
 		skills: operator.OpenSkills(filepath.Join(dir, "skills")), defs: operator.OpenDefinitions(filepath.Join(dir, "agents")),
 		skillsDir: filepath.Join(dir, "skills"), defsDir: filepath.Join(dir, "agents"),
-		datasets: dataset.Open(filepath.Join(dir, "datasets")), datasetsDir: filepath.Join(dir, "datasets"), templates: templates}
+		datasets: dataset.Open(filepath.Join(dir, "datasets")), datasetsDir: filepath.Join(dir, "datasets"),
+		templates: templates, flows: store.OpenStore(filepath.Join(dir, "rpa"))}
 }
 
 func (f *fakePilot) Memories() *operator.Memories { return f.mem }
@@ -123,6 +132,28 @@ func (f *fakePilot) Datasets() *dataset.Store { return f.datasets }
 
 func (f *fakePilot) Templates() *operator.Templates { return f.templates }
 
+func (f *fakePilot) RPA() *store.Store { return f.flows }
+
+func (f *fakePilot) GenerateFlow(ctx context.Context, _ operator.Config, req operator.FlowGenRequest) (spec.Flow, error) {
+	f.mu.Lock()
+	f.genReqs = append(f.genReqs, req)
+	hold := f.genHold
+	f.mu.Unlock()
+	if hold {
+		<-ctx.Done()
+		f.mu.Lock()
+		f.genStopped++
+		f.mu.Unlock()
+		return spec.Flow{}, ctx.Err()
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.genErr != nil {
+		return spec.Flow{}, f.genErr
+	}
+	return f.genSpec.Clone(), nil
+}
+
 func (f *fakePilot) TableRule(_ context.Context, _ operator.Config, sample string) (dataset.Rule, ai.CheckResult) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -137,7 +168,7 @@ func (f *fakePilot) StartJob(cfg operator.Config, spec operator.JobSpec) (string
 	if f.startErr != nil {
 		return "", f.startErr
 	}
-	r := operator.New(operator.Options{Datasets: f.datasets})
+	r := operator.New(operator.Options{Datasets: f.datasets, RPA: f.flows})
 	res, err := r.Resolve(spec)
 	r.Close()
 	if err != nil {
@@ -169,7 +200,7 @@ func (f *fakePilot) PlanJob(spec operator.JobSpec) (operator.Plan, error) {
 }
 
 func (f *fakePilot) planLocked(spec operator.JobSpec) (operator.Plan, error) {
-	r := operator.New(operator.Options{Datasets: f.datasets})
+	r := operator.New(operator.Options{Datasets: f.datasets, RPA: f.flows})
 	defer r.Close()
 	return r.PlanJob(spec)
 }

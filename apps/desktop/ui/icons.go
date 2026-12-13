@@ -55,6 +55,9 @@ var (
 	icBack     = icon(`<path d="M17 5 7 12l10 7z"/>`)
 	icHome     = icon(`<circle cx="12" cy="12" r="7"/>`)
 	icRecents  = icon(`<rect x="6" y="6" width="12" height="12" rx="2"/>`)
+	// A robot that winks, apart from an agent's robot_line.
+	icRPA      = icon(`<path d="M7.5 8h9a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4h-9a4 4 0 0 1-4-4v-4a4 4 0 0 1 4-4z"/><path d="M9 13v2M16 12.6 14.4 14l1.6 1.4M8.5 8 6.8 4.6M15.5 8l1.7-3.4"/>`)
+	icRPAOn    = icon(`<path fill="currentColor" stroke="none" fill-rule="evenodd" d="M7.5 7h9a5 5 0 0 1 5 5v4a5 5 0 0 1-5 5h-9a5 5 0 0 1-5-5v-4a5 5 0 0 1 5-5zM9 11.5a1 1 0 0 1 1 1v3a1 1 0 0 1-2 0v-3a1 1 0 0 1 1-1zM16.6 12a1 1 0 0 1 .1 1.4l-.8.6.8.6a1 1 0 1 1-1.3 1.5l-1.6-1.4a1 1 0 0 1 0-1.4l1.6-1.4a1 1 0 0 1 1.2.1z"/><path d="M8.5 8 6.8 4.6M15.5 8l1.7-3.4"/>`)
 	icMoon     = icon(`<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>`)
 	icMore     = mingcute("more_1_line")
 	icCheck    = mingcute("check_line")
@@ -135,7 +138,6 @@ var (
 	icServerOn   = mingcute("server_fill")
 	icShieldOn   = mingcute("shield_fill")
 	icSlidersOn  = mingcute("settings_6_fill")
-	icTasksOn    = mingcute("task_fill")
 	icDatasetsOn = mingcute("table_2_fill")
 	icInboxOn    = mingcute("inbox_fill")
 

@@ -8877,28 +8877,28 @@ func (msgs Messages) CheckHostTitle() string {
 	return Catalog.Format(msgs.locale, "checkHostTitle", nil)
 }
 
-// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn o…"
+// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn…"
 // in the language the app shows.
 //
 // The checkup's item for the computer on an iPhone's checkup, with a button
-// to open the setting under these words: Automan looks on the network for an
-// iPhone used over Wi-Fi that the Mac's device service does not list, and
-// macOS does not let it (Local Network privacy). System Settings, Privacy &
-// Security and Local Network are macOS's own names: use those of macOS in
-// Simplified Chinese.
+// to open the setting under these words: Automan looks on the network for
+// an iPhone used over Wi-Fi that the Mac's device service does not list,
+// and macOS does not let it (Local Network privacy). System Settings,
+// Privacy & Security and Local Network are macOS's own names: use those of
+// macOS in Simplified Chinese.
 func CheckHostLocalNetwork() string {
 	return i18n.Say(func(l string) string { return In(l).CheckHostLocalNetwork() })
 }
 
-// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn o…"
+// CheckHostLocalNetwork says "macOS doesn't let Automan look for iPhones on your network, so it can't find an iPhone that connects over Wi-Fi. Turn…"
 // in the language of msgs.
 //
 // The checkup's item for the computer on an iPhone's checkup, with a button
-// to open the setting under these words: Automan looks on the network for an
-// iPhone used over Wi-Fi that the Mac's device service does not list, and
-// macOS does not let it (Local Network privacy). System Settings, Privacy &
-// Security and Local Network are macOS's own names: use those of macOS in
-// Simplified Chinese.
+// to open the setting under these words: Automan looks on the network for
+// an iPhone used over Wi-Fi that the Mac's device service does not list,
+// and macOS does not let it (Local Network privacy). System Settings,
+// Privacy & Security and Local Network are macOS's own names: use those of
+// macOS in Simplified Chinese.
 func (msgs Messages) CheckHostLocalNetwork() string {
 	return Catalog.Format(msgs.locale, "checkHostLocalNetwork", nil)
 }
@@ -19417,114 +19417,116 @@ func (msgs Messages) GwStepUnlockedWindow(time_ string) string {
 	return Catalog.Format(msgs.locale, "gwStepUnlockedWindow", map[string]any{"time": time_})
 }
 
-// GwStepUnlockedFull says "Unlocked (Full access)"
+// GwStepUnlockedByMode says "Unlocked (Auto or Full access)"
 // in the language the app shows.
 //
 // A step: Automan unlocked the locked phone with its saved PIN for an
-// agent's step, without asking, because the task runs in modeFull. Shown
-// only in other languages; in English the gateway's own words show.
-func GwStepUnlockedFull() string {
-	return i18n.Say(func(l string) string { return In(l).GwStepUnlockedFull() })
+// agent's step, without asking, because the task runs in modeAuto or
+// modeFull. Shown only in other languages; in English the gateway's own
+// words show.
+func GwStepUnlockedByMode() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockedByMode() })
 }
 
-// GwStepUnlockedFull says "Unlocked (Full access)"
+// GwStepUnlockedByMode says "Unlocked (Auto or Full access)"
 // in the language of msgs.
 //
 // A step: Automan unlocked the locked phone with its saved PIN for an
-// agent's step, without asking, because the task runs in modeFull. Shown
-// only in other languages; in English the gateway's own words show.
-func (msgs Messages) GwStepUnlockedFull() string {
-	return Catalog.Format(msgs.locale, "gwStepUnlockedFull", nil)
+// agent's step, without asking, because the task runs in modeAuto or
+// modeFull. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwStepUnlockedByMode() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockedByMode", nil)
 }
 
-// GwStepUnlockFullWrongPIN says "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the pho…"
+// GwStepUnlockModeWrongPIN says "Unlocking (Auto or Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until…"
 // in the language the app shows.
 //
 // A step: the phone refused the saved PIN that Automan entered without
-// asking for an agent's step in modeFull; Automan does not enter it again
-// until the phone has been unlocked another way. Shown only in other
-// languages; in English the gateway's own words show.
-func GwStepUnlockFullWrongPIN() string {
-	return i18n.Say(func(l string) string { return In(l).GwStepUnlockFullWrongPIN() })
+// asking for an agent's step in modeAuto or modeFull; Automan does not
+// enter it again until the phone has been unlocked another way. Shown only
+// in other languages; in English the gateway's own words show.
+func GwStepUnlockModeWrongPIN() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockModeWrongPIN() })
 }
 
-// GwStepUnlockFullWrongPIN says "Unlocking (Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until the pho…"
+// GwStepUnlockModeWrongPIN says "Unlocking (Auto or Full access) failed: the phone did not accept the saved PIN. Automan will not enter it again until…"
 // in the language of msgs.
 //
 // A step: the phone refused the saved PIN that Automan entered without
-// asking for an agent's step in modeFull; Automan does not enter it again
+// asking for an agent's step in modeAuto or modeFull; Automan does not
+// enter it again until the phone has been unlocked another way. Shown only
+// in other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockModeWrongPIN() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockModeWrongPIN", nil)
+}
+
+// GwStepUnlockModeNoPad says "Unlocking (Auto or Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not…"
+// in the language the app shows.
+//
+// A step: unlocking without asking for an agent's step in modeAuto or
+// modeFull failed before Automan entered anything; it does not try again
 // until the phone has been unlocked another way. Shown only in other
 // languages; in English the gateway's own words show.
-func (msgs Messages) GwStepUnlockFullWrongPIN() string {
-	return Catalog.Format(msgs.locale, "gwStepUnlockFullWrongPIN", nil)
+func GwStepUnlockModeNoPad() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockModeNoPad() })
 }
 
-// GwStepUnlockFullNoPad says "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try aga…"
-// in the language the app shows.
-//
-// A step: unlocking without asking for an agent's step in modeFull failed
-// before Automan entered anything; it does not try again until the phone
-// has been unlocked another way. Shown only in other languages; in English
-// the gateway's own words show.
-func GwStepUnlockFullNoPad() string {
-	return i18n.Say(func(l string) string { return In(l).GwStepUnlockFullNoPad() })
-}
-
-// GwStepUnlockFullNoPad says "Unlocking (Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not try aga…"
+// GwStepUnlockModeNoPad says "Unlocking (Auto or Full access) failed: Automan could not get to the passcode screen and entered nothing. It will not…"
 // in the language of msgs.
 //
-// A step: unlocking without asking for an agent's step in modeFull failed
-// before Automan entered anything; it does not try again until the phone
-// has been unlocked another way. Shown only in other languages; in English
-// the gateway's own words show.
-func (msgs Messages) GwStepUnlockFullNoPad() string {
-	return Catalog.Format(msgs.locale, "gwStepUnlockFullNoPad", nil)
+// A step: unlocking without asking for an agent's step in modeAuto or
+// modeFull failed before Automan entered anything; it does not try again
+// until the phone has been unlocked another way. Shown only in other
+// languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockModeNoPad() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockModeNoPad", nil)
 }
 
-// GwStepUnlockFullRestarted says "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
+// GwStepUnlockModeRestarted says "Did not unlock (Auto or Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
 // in the language the app shows.
 //
-// A step: an agent's step in modeFull found the phone locked, but the phone
-// has not been unlocked since it restarted. Automan leaves that first
-// unlock to the person (on the phone, or from the computer with the unlock
-// card) and entered nothing. Shown only in other languages; in English the
-// gateway's own words show.
-func GwStepUnlockFullRestarted() string {
-	return i18n.Say(func(l string) string { return In(l).GwStepUnlockFullRestarted() })
+// A step: an agent's step in modeAuto or modeFull found the phone locked,
+// but the phone has not been unlocked since it restarted. Automan leaves
+// that first unlock to the person (on the phone, or from the computer with
+// the unlock card) and entered nothing. Shown only in other languages; in
+// English the gateway's own words show.
+func GwStepUnlockModeRestarted() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockModeRestarted() })
 }
 
-// GwStepUnlockFullRestarted says "Did not unlock (Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
+// GwStepUnlockModeRestarted says "Did not unlock (Auto or Full access): the phone has not been unlocked since it restarted, and that first unlock is yours"
 // in the language of msgs.
 //
-// A step: an agent's step in modeFull found the phone locked, but the phone
-// has not been unlocked since it restarted. Automan leaves that first
-// unlock to the person (on the phone, or from the computer with the unlock
-// card) and entered nothing. Shown only in other languages; in English the
-// gateway's own words show.
-func (msgs Messages) GwStepUnlockFullRestarted() string {
-	return Catalog.Format(msgs.locale, "gwStepUnlockFullRestarted", nil)
+// A step: an agent's step in modeAuto or modeFull found the phone locked,
+// but the phone has not been unlocked since it restarted. Automan leaves
+// that first unlock to the person (on the phone, or from the computer with
+// the unlock card) and entered nothing. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwStepUnlockModeRestarted() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockModeRestarted", nil)
 }
 
-// GwStepUnlockFullFailed says "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked"
+// GwStepUnlockModeFailed says "Unlocking (Auto or Full access) failed. Automan will not try again until the phone is unlocked"
 // in the language the app shows.
 //
 // A step: Automan could not unlock the locked phone with its saved PIN for
-// an agent's step in modeFull; it does not try again until the phone has
-// been unlocked another way. Shown only in other languages; in English the
-// gateway's own words show.
-func GwStepUnlockFullFailed() string {
-	return i18n.Say(func(l string) string { return In(l).GwStepUnlockFullFailed() })
+// an agent's step in modeAuto or modeFull; it does not try again until the
+// phone has been unlocked another way. Shown only in other languages; in
+// English the gateway's own words show.
+func GwStepUnlockModeFailed() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockModeFailed() })
 }
 
-// GwStepUnlockFullFailed says "Unlocking (Full access) failed. Automan will not try again until the phone is unlocked"
+// GwStepUnlockModeFailed says "Unlocking (Auto or Full access) failed. Automan will not try again until the phone is unlocked"
 // in the language of msgs.
 //
 // A step: Automan could not unlock the locked phone with its saved PIN for
-// an agent's step in modeFull; it does not try again until the phone has
-// been unlocked another way. Shown only in other languages; in English the
-// gateway's own words show.
-func (msgs Messages) GwStepUnlockFullFailed() string {
-	return Catalog.Format(msgs.locale, "gwStepUnlockFullFailed", nil)
+// an agent's step in modeAuto or modeFull; it does not try again until the
+// phone has been unlocked another way. Shown only in other languages; in
+// English the gateway's own words show.
+func (msgs Messages) GwStepUnlockModeFailed() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockModeFailed", nil)
 }
 
 // GwStepWaited says "Waited for “{text}”"
@@ -47961,20 +47963,22 @@ func (msgs Messages) ModeRulesDesc(count int) string {
 	return Catalog.Format(msgs.locale, "modeRulesDesc", map[string]any{"count": count})
 }
 
-// ModeAutoDesc says "Payments, installs and settings ask"
+// ModeAutoDesc says "Payments, installs and settings ask; the saved PIN unlocks"
 // in the language the app shows.
 //
 // Beside modeAuto in a list of the four permission modes: what asks the
-// person in it.
+// person in it, and that Automan unlocks a locked phone with its saved PIN
+// (when Settings › Unlock from this computer is on) without asking.
 func ModeAutoDesc() string {
 	return i18n.Say(func(l string) string { return In(l).ModeAutoDesc() })
 }
 
-// ModeAutoDesc says "Payments, installs and settings ask"
+// ModeAutoDesc says "Payments, installs and settings ask; the saved PIN unlocks"
 // in the language of msgs.
 //
 // Beside modeAuto in a list of the four permission modes: what asks the
-// person in it.
+// person in it, and that Automan unlocks a locked phone with its saved PIN
+// (when Settings › Unlock from this computer is on) without asking.
 func (msgs Messages) ModeAutoDesc() string {
 	return Catalog.Format(msgs.locale, "modeAutoDesc", nil)
 }
@@ -52603,4 +52607,5578 @@ func OldHomeDismissLabel() string {
 // The close button of the card oldHomeTitle, for screen readers.
 func (msgs Messages) OldHomeDismissLabel() string {
 	return Catalog.Format(msgs.locale, "oldHomeDismissLabel", nil)
+}
+
+// JobsErrFlow says "Invalid flow"
+// in the language the app shows.
+//
+// Shown when a job's flow fails validation.
+func JobsErrFlow() string {
+	return i18n.Say(func(l string) string { return In(l).JobsErrFlow() })
+}
+
+// JobsErrFlow says "Invalid flow"
+// in the language of msgs.
+//
+// Shown when a job's flow fails validation.
+func (msgs Messages) JobsErrFlow() string {
+	return Catalog.Format(msgs.locale, "jobsErrFlow", nil)
+}
+
+// JobsErrNoFlow says "Flow not found"
+// in the language the app shows.
+//
+// Shown when a job references a flow id that does not exist.
+func JobsErrNoFlow() string {
+	return i18n.Say(func(l string) string { return In(l).JobsErrNoFlow() })
+}
+
+// JobsErrNoFlow says "Flow not found"
+// in the language of msgs.
+//
+// Shown when a job references a flow id that does not exist.
+func (msgs Messages) JobsErrNoFlow() string {
+	return Catalog.Format(msgs.locale, "jobsErrNoFlow", nil)
+}
+
+// JobsQuarantined says "Quarantined"
+// in the language the app shows.
+//
+// Status line on a phone tile quarantined after flow preflight or teardown
+// failure.
+func JobsQuarantined() string {
+	return i18n.Say(func(l string) string { return In(l).JobsQuarantined() })
+}
+
+// JobsQuarantined says "Quarantined"
+// in the language of msgs.
+//
+// Status line on a phone tile quarantined after flow preflight or teardown
+// failure.
+func (msgs Messages) JobsQuarantined() string {
+	return Catalog.Format(msgs.locale, "jobsQuarantined", nil)
+}
+
+// JobsFlowSteps says "Flow steps"
+// in the language the app shows.
+//
+// Section heading in a batch row drawer listing flow step outcomes.
+func JobsFlowSteps() string {
+	return i18n.Say(func(l string) string { return In(l).JobsFlowSteps() })
+}
+
+// JobsFlowSteps says "Flow steps"
+// in the language of msgs.
+//
+// Section heading in a batch row drawer listing flow step outcomes.
+func (msgs Messages) JobsFlowSteps() string {
+	return Catalog.Format(msgs.locale, "jobsFlowSteps", nil)
+}
+
+// JobsFlowTeardown says "Teardown"
+// in the language the app shows.
+//
+// Section heading in a batch row drawer listing flow teardown step
+// outcomes.
+func JobsFlowTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).JobsFlowTeardown() })
+}
+
+// JobsFlowTeardown says "Teardown"
+// in the language of msgs.
+//
+// Section heading in a batch row drawer listing flow teardown step
+// outcomes.
+func (msgs Messages) JobsFlowTeardown() string {
+	return Catalog.Format(msgs.locale, "jobsFlowTeardown", nil)
+}
+
+// SettingsRPAModel says "RPA model"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Automan: optional model override for RPA
+// flows.
+func SettingsRPAModel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsRPAModel() })
+}
+
+// SettingsRPAModel says "RPA model"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Automan: optional model override for RPA
+// flows.
+func (msgs Messages) SettingsRPAModel() string {
+	return Catalog.Format(msgs.locale, "settingsRPAModel", nil)
+}
+
+// SettingsVerifierModel says "Verifier model"
+// in the language the app shows.
+//
+// Settings › Agents › Ask Automan: optional model override for RPA
+// visual verification.
+func SettingsVerifierModel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsVerifierModel() })
+}
+
+// SettingsVerifierModel says "Verifier model"
+// in the language of msgs.
+//
+// Settings › Agents › Ask Automan: optional model override for RPA
+// visual verification.
+func (msgs Messages) SettingsVerifierModel() string {
+	return Catalog.Format(msgs.locale, "settingsVerifierModel", nil)
+}
+
+// SettingsModelMainDefault says "Default (main model)"
+// in the language the app shows.
+//
+// Option in RPA/verifier model picker that reuses the main model.
+func SettingsModelMainDefault() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsModelMainDefault() })
+}
+
+// SettingsModelMainDefault says "Default (main model)"
+// in the language of msgs.
+//
+// Option in RPA/verifier model picker that reuses the main model.
+func (msgs Messages) SettingsModelMainDefault() string {
+	return Catalog.Format(msgs.locale, "settingsModelMainDefault", nil)
+}
+
+// SendFlow says "Flow"
+// in the language the app shows.
+//
+// Send task form: label for picking a saved flow.
+func SendFlow() string {
+	return i18n.Say(func(l string) string { return In(l).SendFlow() })
+}
+
+// SendFlow says "Flow"
+// in the language of msgs.
+//
+// Send task form: label for picking a saved flow.
+func (msgs Messages) SendFlow() string {
+	return Catalog.Format(msgs.locale, "sendFlow", nil)
+}
+
+// SendFlowNone says "None (free instruction)"
+// in the language the app shows.
+//
+// Send task form: option when no flow is chosen.
+func SendFlowNone() string {
+	return i18n.Say(func(l string) string { return In(l).SendFlowNone() })
+}
+
+// SendFlowNone says "None (free instruction)"
+// in the language of msgs.
+//
+// Send task form: option when no flow is chosen.
+func (msgs Messages) SendFlowNone() string {
+	return Catalog.Format(msgs.locale, "sendFlowNone", nil)
+}
+
+// RpaTitle says "RPA"
+// in the language the app shows.
+//
+// Sidebar and page title for RPA (kept as RPA in every language).
+func RpaTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTitle() })
+}
+
+// RpaTitle says "RPA"
+// in the language of msgs.
+//
+// Sidebar and page title for RPA (kept as RPA in every language).
+func (msgs Messages) RpaTitle() string {
+	return Catalog.Format(msgs.locale, "rpaTitle", nil)
+}
+
+// RpaNew says "New"
+// in the language the app shows.
+//
+// RPA list: button to create a new flow.
+func RpaNew() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNew() })
+}
+
+// RpaNew says "New"
+// in the language of msgs.
+//
+// RPA list: button to create a new flow.
+func (msgs Messages) RpaNew() string {
+	return Catalog.Format(msgs.locale, "rpaNew", nil)
+}
+
+// RpaSearch says "Search"
+// in the language the app shows.
+//
+// RPA list: search placeholder.
+func RpaSearch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSearch() })
+}
+
+// RpaSearch says "Search"
+// in the language of msgs.
+//
+// RPA list: search placeholder.
+func (msgs Messages) RpaSearch() string {
+	return Catalog.Format(msgs.locale, "rpaSearch", nil)
+}
+
+// RpaRun says "Run"
+// in the language the app shows.
+//
+// RPA: button to start running a flow.
+func RpaRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRun() })
+}
+
+// RpaRun says "Run"
+// in the language of msgs.
+//
+// RPA: button to start running a flow.
+func (msgs Messages) RpaRun() string {
+	return Catalog.Format(msgs.locale, "rpaRun", nil)
+}
+
+// RpaTrial says "Trial"
+// in the language the app shows.
+//
+// RPA: button to run a 1-row trial.
+func RpaTrial() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTrial() })
+}
+
+// RpaTrial says "Trial"
+// in the language of msgs.
+//
+// RPA: button to run a 1-row trial.
+func (msgs Messages) RpaTrial() string {
+	return Catalog.Format(msgs.locale, "rpaTrial", nil)
+}
+
+// RpaColName says "Name"
+// in the language the app shows.
+//
+// RPA list column: flow name.
+func RpaColName() string {
+	return i18n.Say(func(l string) string { return In(l).RpaColName() })
+}
+
+// RpaColName says "Name"
+// in the language of msgs.
+//
+// RPA list column: flow name.
+func (msgs Messages) RpaColName() string {
+	return Catalog.Format(msgs.locale, "rpaColName", nil)
+}
+
+// RpaColLastRun says "Last run"
+// in the language the app shows.
+//
+// RPA list column: last run status.
+func RpaColLastRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaColLastRun() })
+}
+
+// RpaColLastRun says "Last run"
+// in the language of msgs.
+//
+// RPA list column: last run status.
+func (msgs Messages) RpaColLastRun() string {
+	return Catalog.Format(msgs.locale, "rpaColLastRun", nil)
+}
+
+// RpaColSchedule says "Schedule"
+// in the language the app shows.
+//
+// RPA list column: schedule.
+func RpaColSchedule() string {
+	return i18n.Say(func(l string) string { return In(l).RpaColSchedule() })
+}
+
+// RpaColSchedule says "Schedule"
+// in the language of msgs.
+//
+// RPA list column: schedule.
+func (msgs Messages) RpaColSchedule() string {
+	return Catalog.Format(msgs.locale, "rpaColSchedule", nil)
+}
+
+// RpaNeverRun says "Not run yet"
+// in the language the app shows.
+//
+// RPA list: flow has never been run.
+func RpaNeverRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNeverRun() })
+}
+
+// RpaNeverRun says "Not run yet"
+// in the language of msgs.
+//
+// RPA list: flow has never been run.
+func (msgs Messages) RpaNeverRun() string {
+	return Catalog.Format(msgs.locale, "rpaNeverRun", nil)
+}
+
+// RpaLiveRunning says "{n} running"
+// in the language the app shows.
+//
+// RPA live strip: count of active runs.
+func RpaLiveRunning(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaLiveRunning(n) })
+}
+
+// RpaLiveRunning says "{n} running"
+// in the language of msgs.
+//
+// RPA live strip: count of active runs.
+func (msgs Messages) RpaLiveRunning(n int) string {
+	return Catalog.Format(msgs.locale, "rpaLiveRunning", map[string]any{"n": n})
+}
+
+// RpaLiveTrialDone says "{n} trial passed"
+// in the language the app shows.
+//
+// RPA live strip: count of trial runs waiting to continue.
+func RpaLiveTrialDone(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaLiveTrialDone(n) })
+}
+
+// RpaLiveTrialDone says "{n} trial passed"
+// in the language of msgs.
+//
+// RPA live strip: count of trial runs waiting to continue.
+func (msgs Messages) RpaLiveTrialDone(n int) string {
+	return Catalog.Format(msgs.locale, "rpaLiveTrialDone", map[string]any{"n": n})
+}
+
+// RpaLivePaused says "{n} phones paused"
+// in the language the app shows.
+//
+// RPA live strip: count of quarantined phones.
+func RpaLivePaused(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaLivePaused(n) })
+}
+
+// RpaLivePaused says "{n} phones paused"
+// in the language of msgs.
+//
+// RPA live strip: count of quarantined phones.
+func (msgs Messages) RpaLivePaused(n int) string {
+	return Catalog.Format(msgs.locale, "rpaLivePaused", map[string]any{"n": n})
+}
+
+// RpaIncomplete says "{n} to fix"
+// in the language the app shows.
+//
+// RPA: count of missing required fields/lint errors.
+func RpaIncomplete(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaIncomplete(n) })
+}
+
+// RpaIncomplete says "{n} to fix"
+// in the language of msgs.
+//
+// RPA: count of missing required fields/lint errors.
+func (msgs Messages) RpaIncomplete(n int) string {
+	return Catalog.Format(msgs.locale, "rpaIncomplete", map[string]any{"n": n})
+}
+
+// RpaUnreadable says "Can't read"
+// in the language the app shows.
+//
+// RPA list: pill on a flow file that does not parse; the parse error shows
+// under it.
+func RpaUnreadable() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnreadable() })
+}
+
+// RpaUnreadable says "Can't read"
+// in the language of msgs.
+//
+// RPA list: pill on a flow file that does not parse; the parse error shows
+// under it.
+func (msgs Messages) RpaUnreadable() string {
+	return Catalog.Format(msgs.locale, "rpaUnreadable", nil)
+}
+
+// RpaShowFile says "Show in Finder"
+// in the language the app shows.
+//
+// RPA list: button that shows a flow file that does not parse in Finder.
+func RpaShowFile() string {
+	return i18n.Say(func(l string) string { return In(l).RpaShowFile() })
+}
+
+// RpaShowFile says "Show in Finder"
+// in the language of msgs.
+//
+// RPA list: button that shows a flow file that does not parse in Finder.
+func (msgs Messages) RpaShowFile() string {
+	return Catalog.Format(msgs.locale, "rpaShowFile", nil)
+}
+
+// RpaRunResult says "Result"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: the label of the tile that says how the row
+// ended.
+func RpaRunResult() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunResult() })
+}
+
+// RpaRunResult says "Result"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: the label of the tile that says how the row
+// ended.
+func (msgs Messages) RpaRunResult() string {
+	return Catalog.Format(msgs.locale, "rpaRunResult", nil)
+}
+
+// RpaRunAISteps says "AI steps"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: the label of the tile with how many steps
+// the row's AI took.
+func RpaRunAISteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunAISteps() })
+}
+
+// RpaRunAISteps says "AI steps"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: the label of the tile with how many steps
+// the row's AI took.
+func (msgs Messages) RpaRunAISteps() string {
+	return Catalog.Format(msgs.locale, "rpaRunAISteps", nil)
+}
+
+// RpaRunChecks says "{passed} of {total} checks passed"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: the line of the checks before the flow
+// starts.
+func RpaRunChecks(passed int, total int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunChecks(passed, total) })
+}
+
+// RpaRunChecks says "{passed} of {total} checks passed"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: the line of the checks before the flow
+// starts.
+func (msgs Messages) RpaRunChecks(passed int, total int) string {
+	return Catalog.Format(msgs.locale, "rpaRunChecks", map[string]any{"passed": passed, "total": total})
+}
+
+// RpaRunNotRun says "Did not run"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under a step the row ended before.
+func RpaRunNotRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunNotRun() })
+}
+
+// RpaRunNotRun says "Did not run"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under a step the row ended before.
+func (msgs Messages) RpaRunNotRun() string {
+	return Catalog.Format(msgs.locale, "rpaRunNotRun", nil)
+}
+
+// RpaRunNotYet says "Not yet"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under a step the running row has not got
+// to.
+func RpaRunNotYet() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunNotYet() })
+}
+
+// RpaRunNotYet says "Not yet"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under a step the running row has not got
+// to.
+func (msgs Messages) RpaRunNotYet() string {
+	return Catalog.Format(msgs.locale, "rpaRunNotYet", nil)
+}
+
+// RpaRunFallback says "The steps did not match the screen, so AI finished it"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under a step whose instructions did not
+// match the screen and that AI finished instead.
+func RpaRunFallback() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunFallback() })
+}
+
+// RpaRunFallback says "The steps did not match the screen, so AI finished it"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under a step whose instructions did not
+// match the screen and that AI finished instead.
+func (msgs Messages) RpaRunFallback() string {
+	return Catalog.Format(msgs.locale, "rpaRunFallback", nil)
+}
+
+// RpaRunAttempts says "{count, plural, one {# try} other {# tries}}"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: how many times a step was tried, shown when
+// more than once.
+func RpaRunAttempts(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunAttempts(count) })
+}
+
+// RpaRunAttempts says "{count, plural, one {# try} other {# tries}}"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: how many times a step was tried, shown when
+// more than once.
+func (msgs Messages) RpaRunAttempts(count int) string {
+	return Catalog.Format(msgs.locale, "rpaRunAttempts", map[string]any{"count": count})
+}
+
+// RpaRunWaitingUnlock says "Waiting for the phone to unlock"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under the step that waits for the locked
+// phone to be unlocked, on it or from the computer.
+func RpaRunWaitingUnlock() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunWaitingUnlock() })
+}
+
+// RpaRunWaitingUnlock says "Waiting for the phone to unlock"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under the step that waits for the locked
+// phone to be unlocked, on it or from the computer.
+func (msgs Messages) RpaRunWaitingUnlock() string {
+	return Catalog.Format(msgs.locale, "rpaRunWaitingUnlock", nil)
+}
+
+// RpaRunStepAISteps says "{count, plural, one {AI took # step} other {AI took # steps}}"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under a step, how many steps its AI took.
+func RpaRunStepAISteps(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunStepAISteps(count) })
+}
+
+// RpaRunStepAISteps says "{count, plural, one {AI took # step} other {AI took # steps}}"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under a step, how many steps its AI took.
+func (msgs Messages) RpaRunStepAISteps(count int) string {
+	return Catalog.Format(msgs.locale, "rpaRunStepAISteps", map[string]any{"count": count})
+}
+
+// RpaRunLockWaited says "Waited {time} for the phone to unlock"
+// in the language the app shows.
+//
+// A row's drawer in an RPA run: under a step, how long it waited for the
+// locked phone to be unlocked; time is like 1:02.
+func RpaRunLockWaited(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunLockWaited(time_) })
+}
+
+// RpaRunLockWaited says "Waited {time} for the phone to unlock"
+// in the language of msgs.
+//
+// A row's drawer in an RPA run: under a step, how long it waited for the
+// locked phone to be unlocked; time is like 1:02.
+func (msgs Messages) RpaRunLockWaited(time_ string) string {
+	return Catalog.Format(msgs.locale, "rpaRunLockWaited", map[string]any{"time": time_})
+}
+
+// RpaFilterAll says "All {count}"
+// in the language the app shows.
+//
+// RPA list: the filter showing every flow, with how many.
+func RpaFilterAll(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaFilterAll(count) })
+}
+
+// RpaFilterAll says "All {count}"
+// in the language of msgs.
+//
+// RPA list: the filter showing every flow, with how many.
+func (msgs Messages) RpaFilterAll(count int) string {
+	return Catalog.Format(msgs.locale, "rpaFilterAll", map[string]any{"count": count})
+}
+
+// RpaFilterScheduled says "Scheduled {count}"
+// in the language the app shows.
+//
+// RPA list: the filter showing the flows a schedule runs, with how many.
+func RpaFilterScheduled(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaFilterScheduled(count) })
+}
+
+// RpaFilterScheduled says "Scheduled {count}"
+// in the language of msgs.
+//
+// RPA list: the filter showing the flows a schedule runs, with how many.
+func (msgs Messages) RpaFilterScheduled(count int) string {
+	return Catalog.Format(msgs.locale, "rpaFilterScheduled", map[string]any{"count": count})
+}
+
+// RpaFilterIncomplete says "To fix {count}"
+// in the language the app shows.
+//
+// RPA list: the filter showing the flows with problems to fix before they
+// run, with how many.
+func RpaFilterIncomplete(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaFilterIncomplete(count) })
+}
+
+// RpaFilterIncomplete says "To fix {count}"
+// in the language of msgs.
+//
+// RPA list: the filter showing the flows with problems to fix before they
+// run, with how many.
+func (msgs Messages) RpaFilterIncomplete(count int) string {
+	return Catalog.Format(msgs.locale, "rpaFilterIncomplete", map[string]any{"count": count})
+}
+
+// RpaMenuEdit says "Edit"
+// in the language the app shows.
+//
+// RPA list: a flow's menu item that opens it in the editor.
+func RpaMenuEdit() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMenuEdit() })
+}
+
+// RpaMenuEdit says "Edit"
+// in the language of msgs.
+//
+// RPA list: a flow's menu item that opens it in the editor.
+func (msgs Messages) RpaMenuEdit() string {
+	return Catalog.Format(msgs.locale, "rpaMenuEdit", nil)
+}
+
+// RpaMenuSchedule says "Schedule…"
+// in the language the app shows.
+//
+// RPA list: a flow's menu item that opens its schedule in the editor.
+func RpaMenuSchedule() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMenuSchedule() })
+}
+
+// RpaMenuSchedule says "Schedule…"
+// in the language of msgs.
+//
+// RPA list: a flow's menu item that opens its schedule in the editor.
+func (msgs Messages) RpaMenuSchedule() string {
+	return Catalog.Format(msgs.locale, "rpaMenuSchedule", nil)
+}
+
+// RpaMenuDelete says "Delete…"
+// in the language the app shows.
+//
+// RPA list: a flow's menu item that asks before deleting it.
+func RpaMenuDelete() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMenuDelete() })
+}
+
+// RpaMenuDelete says "Delete…"
+// in the language of msgs.
+//
+// RPA list: a flow's menu item that asks before deleting it.
+func (msgs Messages) RpaMenuDelete() string {
+	return Catalog.Format(msgs.locale, "rpaMenuDelete", nil)
+}
+
+// RpaSelectAll says "Select all"
+// in the language the app shows.
+//
+// RPA list: the accessibility label of the check box that selects every
+// flow shown.
+func RpaSelectAll() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSelectAll() })
+}
+
+// RpaSelectAll says "Select all"
+// in the language of msgs.
+//
+// RPA list: the accessibility label of the check box that selects every
+// flow shown.
+func (msgs Messages) RpaSelectAll() string {
+	return Catalog.Format(msgs.locale, "rpaSelectAll", nil)
+}
+
+// RpaPick says "Select {name}"
+// in the language the app shows.
+//
+// RPA list: the accessibility label of a flow's check box.
+func RpaPick(name string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaPick(name) })
+}
+
+// RpaPick says "Select {name}"
+// in the language of msgs.
+//
+// RPA list: the accessibility label of a flow's check box.
+func (msgs Messages) RpaPick(name string) string {
+	return Catalog.Format(msgs.locale, "rpaPick", map[string]any{"name": name})
+}
+
+// RpaPicked says "{count} selected"
+// in the language the app shows.
+//
+// RPA list: the bar over the selected flows: how many.
+func RpaPicked(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaPicked(count) })
+}
+
+// RpaPicked says "{count} selected"
+// in the language of msgs.
+//
+// RPA list: the bar over the selected flows: how many.
+func (msgs Messages) RpaPicked(count int) string {
+	return Catalog.Format(msgs.locale, "rpaPicked", map[string]any{"count": count})
+}
+
+// RpaDeleteMany says "{count, plural, one {Delete # flow?} other {Delete # flows?}}"
+// in the language the app shows.
+//
+// RPA list: the question before deleting the selected flows.
+func RpaDeleteMany(count int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeleteMany(count) })
+}
+
+// RpaDeleteMany says "{count, plural, one {Delete # flow?} other {Delete # flows?}}"
+// in the language of msgs.
+//
+// RPA list: the question before deleting the selected flows.
+func (msgs Messages) RpaDeleteMany(count int) string {
+	return Catalog.Format(msgs.locale, "rpaDeleteMany", map[string]any{"count": count})
+}
+
+// RpaDeleteSchedules says "Their schedules go too: {schedules}. Runs so far stay."
+// in the language the app shows.
+//
+// RPA list: under the question before deleting flows, the schedules deleted
+// with them, like “Daily 09:30”.
+func RpaDeleteSchedules(schedules string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeleteSchedules(schedules) })
+}
+
+// RpaDeleteSchedules says "Their schedules go too: {schedules}. Runs so far stay."
+// in the language of msgs.
+//
+// RPA list: under the question before deleting flows, the schedules deleted
+// with them, like “Daily 09:30”.
+func (msgs Messages) RpaDeleteSchedules(schedules string) string {
+	return Catalog.Format(msgs.locale, "rpaDeleteSchedules", map[string]any{"schedules": schedules})
+}
+
+// RpaDeleteKeepsRuns says "Runs so far stay."
+// in the language the app shows.
+//
+// RPA list: under the question before deleting flows with no schedule.
+func RpaDeleteKeepsRuns() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeleteKeepsRuns() })
+}
+
+// RpaDeleteKeepsRuns says "Runs so far stay."
+// in the language of msgs.
+//
+// RPA list: under the question before deleting flows with no schedule.
+func (msgs Messages) RpaDeleteKeepsRuns() string {
+	return Catalog.Format(msgs.locale, "rpaDeleteKeepsRuns", nil)
+}
+
+// RpaEmptyTitle says "No flows yet"
+// in the language the app shows.
+//
+// RPA list empty state heading.
+func RpaEmptyTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaEmptyTitle() })
+}
+
+// RpaEmptyTitle says "No flows yet"
+// in the language of msgs.
+//
+// RPA list empty state heading.
+func (msgs Messages) RpaEmptyTitle() string {
+	return Catalog.Format(msgs.locale, "rpaEmptyTitle", nil)
+}
+
+// RpaEmptyBody says "Turn repeatable phone tasks into step-by-step flows with guardrails and automatic cleanup."
+// in the language the app shows.
+//
+// RPA list empty state body.
+func RpaEmptyBody() string {
+	return i18n.Say(func(l string) string { return In(l).RpaEmptyBody() })
+}
+
+// RpaEmptyBody says "Turn repeatable phone tasks into step-by-step flows with guardrails and automatic cleanup."
+// in the language of msgs.
+//
+// RPA list empty state body.
+func (msgs Messages) RpaEmptyBody() string {
+	return Catalog.Format(msgs.locale, "rpaEmptyBody", nil)
+}
+
+// RpaTabSteps says "Edit"
+// in the language the app shows.
+//
+// Flow editor tab: steps editor.
+func RpaTabSteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTabSteps() })
+}
+
+// RpaTabSteps says "Edit"
+// in the language of msgs.
+//
+// Flow editor tab: steps editor.
+func (msgs Messages) RpaTabSteps() string {
+	return Catalog.Format(msgs.locale, "rpaTabSteps", nil)
+}
+
+// RpaTabRuns says "Runs"
+// in the language the app shows.
+//
+// Flow editor tab: run history for this flow.
+func RpaTabRuns() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTabRuns() })
+}
+
+// RpaTabRuns says "Runs"
+// in the language of msgs.
+//
+// Flow editor tab: run history for this flow.
+func (msgs Messages) RpaTabRuns() string {
+	return Catalog.Format(msgs.locale, "rpaTabRuns", nil)
+}
+
+// RpaViewYAML says "View YAML"
+// in the language the app shows.
+//
+// Flow editor menu: view/edit raw YAML.
+func RpaViewYAML() string {
+	return i18n.Say(func(l string) string { return In(l).RpaViewYAML() })
+}
+
+// RpaViewYAML says "View YAML"
+// in the language of msgs.
+//
+// Flow editor menu: view/edit raw YAML.
+func (msgs Messages) RpaViewYAML() string {
+	return Catalog.Format(msgs.locale, "rpaViewYAML", nil)
+}
+
+// RpaDuplicate says "Duplicate"
+// in the language the app shows.
+//
+// Flow editor menu: duplicate flow.
+func RpaDuplicate() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDuplicate() })
+}
+
+// RpaDuplicate says "Duplicate"
+// in the language of msgs.
+//
+// Flow editor menu: duplicate flow.
+func (msgs Messages) RpaDuplicate() string {
+	return Catalog.Format(msgs.locale, "rpaDuplicate", nil)
+}
+
+// RpaSectionBefore says "Before start"
+// in the language the app shows.
+//
+// Flow editor: preflight section title.
+func RpaSectionBefore() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSectionBefore() })
+}
+
+// RpaSectionBefore says "Before start"
+// in the language of msgs.
+//
+// Flow editor: preflight section title.
+func (msgs Messages) RpaSectionBefore() string {
+	return Catalog.Format(msgs.locale, "rpaSectionBefore", nil)
+}
+
+// RpaSectionSteps says "Steps"
+// in the language the app shows.
+//
+// Flow editor: main steps section title.
+func RpaSectionSteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSectionSteps() })
+}
+
+// RpaSectionSteps says "Steps"
+// in the language of msgs.
+//
+// Flow editor: main steps section title.
+func (msgs Messages) RpaSectionSteps() string {
+	return Catalog.Format(msgs.locale, "rpaSectionSteps", nil)
+}
+
+// RpaSectionAfter says "Cleanup"
+// in the language the app shows.
+//
+// Flow editor: teardown section title.
+func RpaSectionAfter() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSectionAfter() })
+}
+
+// RpaSectionAfter says "Cleanup"
+// in the language of msgs.
+//
+// Flow editor: teardown section title.
+func (msgs Messages) RpaSectionAfter() string {
+	return Catalog.Format(msgs.locale, "rpaSectionAfter", nil)
+}
+
+// RpaOnDirty says "If not ready"
+// in the language the app shows.
+//
+// Flow preflight: label before on_dirty picker.
+func RpaOnDirty() string {
+	return i18n.Say(func(l string) string { return In(l).RpaOnDirty() })
+}
+
+// RpaOnDirty says "If not ready"
+// in the language of msgs.
+//
+// Flow preflight: label before on_dirty picker.
+func (msgs Messages) RpaOnDirty() string {
+	return Catalog.Format(msgs.locale, "rpaOnDirty", nil)
+}
+
+// RpaOnDirtyTeardown says "Run cleanup first"
+// in the language the app shows.
+//
+// Flow preflight on_dirty option: run_teardown.
+func RpaOnDirtyTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaOnDirtyTeardown() })
+}
+
+// RpaOnDirtyTeardown says "Run cleanup first"
+// in the language of msgs.
+//
+// Flow preflight on_dirty option: run_teardown.
+func (msgs Messages) RpaOnDirtyTeardown() string {
+	return Catalog.Format(msgs.locale, "rpaOnDirtyTeardown", nil)
+}
+
+// RpaOnDirtySkip says "Stop on this phone"
+// in the language the app shows.
+//
+// Flow preflight on_dirty option: fail.
+func RpaOnDirtySkip() string {
+	return i18n.Say(func(l string) string { return In(l).RpaOnDirtySkip() })
+}
+
+// RpaOnDirtySkip says "Stop on this phone"
+// in the language of msgs.
+//
+// Flow preflight on_dirty option: fail.
+func (msgs Messages) RpaOnDirtySkip() string {
+	return Catalog.Format(msgs.locale, "rpaOnDirtySkip", nil)
+}
+
+// RpaSensitive says "Sensitive"
+// in the language the app shows.
+//
+// Badge/toggle for sensitive steps.
+func RpaSensitive() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSensitive() })
+}
+
+// RpaSensitive says "Sensitive"
+// in the language of msgs.
+//
+// Badge/toggle for sensitive steps.
+func (msgs Messages) RpaSensitive() string {
+	return Catalog.Format(msgs.locale, "rpaSensitive", nil)
+}
+
+// RpaFieldGoal says "What to do"
+// in the language the app shows.
+//
+// Step editor label for agent goal.
+func RpaFieldGoal() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldGoal() })
+}
+
+// RpaFieldGoal says "What to do"
+// in the language of msgs.
+//
+// Step editor label for agent goal.
+func (msgs Messages) RpaFieldGoal() string {
+	return Catalog.Format(msgs.locale, "rpaFieldGoal", nil)
+}
+
+// RpaFieldApps says "Allowed apps"
+// in the language the app shows.
+//
+// Step editor label for stage apps.
+func RpaFieldApps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldApps() })
+}
+
+// RpaFieldApps says "Allowed apps"
+// in the language of msgs.
+//
+// Step editor label for stage apps.
+func (msgs Messages) RpaFieldApps() string {
+	return Catalog.Format(msgs.locale, "rpaFieldApps", nil)
+}
+
+// RpaFieldDeny says "Never tap"
+// in the language the app shows.
+//
+// Step editor label for deny_labels.
+func RpaFieldDeny() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldDeny() })
+}
+
+// RpaFieldDeny says "Never tap"
+// in the language of msgs.
+//
+// Step editor label for deny_labels.
+func (msgs Messages) RpaFieldDeny() string {
+	return Catalog.Format(msgs.locale, "rpaFieldDeny", nil)
+}
+
+// RpaMoveUp says "Move up"
+// in the language the app shows.
+//
+// Step editor button to move step up.
+func RpaMoveUp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMoveUp() })
+}
+
+// RpaMoveUp says "Move up"
+// in the language of msgs.
+//
+// Step editor button to move step up.
+func (msgs Messages) RpaMoveUp() string {
+	return Catalog.Format(msgs.locale, "rpaMoveUp", nil)
+}
+
+// RpaMoveDown says "Move down"
+// in the language the app shows.
+//
+// Step editor button to move step down.
+func RpaMoveDown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMoveDown() })
+}
+
+// RpaMoveDown says "Move down"
+// in the language of msgs.
+//
+// Step editor button to move step down.
+func (msgs Messages) RpaMoveDown() string {
+	return Catalog.Format(msgs.locale, "rpaMoveDown", nil)
+}
+
+// RpaRules says "Protection rules"
+// in the language the app shows.
+//
+// Flow editor right rail: global guards heading.
+func RpaRules() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRules() })
+}
+
+// RpaRules says "Protection rules"
+// in the language of msgs.
+//
+// Flow editor right rail: global guards heading.
+func (msgs Messages) RpaRules() string {
+	return Catalog.Format(msgs.locale, "rpaRules", nil)
+}
+
+// RpaRuleUSB says "USB phones only"
+// in the language the app shows.
+//
+// Protection rule: transport usb_only.
+func RpaRuleUSB() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRuleUSB() })
+}
+
+// RpaRuleUSB says "USB phones only"
+// in the language of msgs.
+//
+// Protection rule: transport usb_only.
+func (msgs Messages) RpaRuleUSB() string {
+	return Catalog.Format(msgs.locale, "rpaRuleUSB", nil)
+}
+
+// RpaRuleBlindTap says "No tapping unlabelled spots"
+// in the language the app shows.
+//
+// Protection rule: deny_blind_tap.
+func RpaRuleBlindTap() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRuleBlindTap() })
+}
+
+// RpaRuleBlindTap says "No tapping unlabelled spots"
+// in the language of msgs.
+//
+// Protection rule: deny_blind_tap.
+func (msgs Messages) RpaRuleBlindTap() string {
+	return Catalog.Format(msgs.locale, "rpaRuleBlindTap", nil)
+}
+
+// RpaRuleAddPlaceholder says "Button text"
+// in the language the app shows.
+//
+// Placeholder in quick add protection rule input.
+func RpaRuleAddPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRuleAddPlaceholder() })
+}
+
+// RpaRuleAddPlaceholder says "Button text"
+// in the language of msgs.
+//
+// Placeholder in quick add protection rule input.
+func (msgs Messages) RpaRuleAddPlaceholder() string {
+	return Catalog.Format(msgs.locale, "rpaRuleAddPlaceholder", nil)
+}
+
+// RpaOutputs says "Outputs"
+// in the language the app shows.
+//
+// Flow editor right rail: outputs section.
+func RpaOutputs() string {
+	return i18n.Say(func(l string) string { return In(l).RpaOutputs() })
+}
+
+// RpaOutputs says "Outputs"
+// in the language of msgs.
+//
+// Flow editor right rail: outputs section.
+func (msgs Messages) RpaOutputs() string {
+	return Catalog.Format(msgs.locale, "rpaOutputs", nil)
+}
+
+// RpaTargetIdle says "Idle phones"
+// in the language the app shows.
+//
+// Schedule target: all idle phones.
+func RpaTargetIdle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTargetIdle() })
+}
+
+// RpaTargetIdle says "Idle phones"
+// in the language of msgs.
+//
+// Schedule target: all idle phones.
+func (msgs Messages) RpaTargetIdle() string {
+	return Catalog.Format(msgs.locale, "rpaTargetIdle", nil)
+}
+
+// RpaNewTitle says "New flow"
+// in the language the app shows.
+//
+// New flow dialog: title.
+func RpaNewTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewTitle() })
+}
+
+// RpaNewTitle says "New flow"
+// in the language of msgs.
+//
+// New flow dialog: title.
+func (msgs Messages) RpaNewTitle() string {
+	return Catalog.Format(msgs.locale, "rpaNewTitle", nil)
+}
+
+// RpaNewBlank says "Blank flow"
+// in the language the app shows.
+//
+// New flow dialog: text button at the bottom that creates an empty flow and
+// opens the editor.
+func RpaNewBlank() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewBlank() })
+}
+
+// RpaNewBlank says "Blank flow"
+// in the language of msgs.
+//
+// New flow dialog: text button at the bottom that creates an empty flow and
+// opens the editor.
+func (msgs Messages) RpaNewBlank() string {
+	return Catalog.Format(msgs.locale, "rpaNewBlank", nil)
+}
+
+// RpaNewPlaceholder says "What should the phone do?"
+// in the language the app shows.
+//
+// New flow dialog: placeholder of the box where the person writes what the
+// flow does.
+func RpaNewPlaceholder() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewPlaceholder() })
+}
+
+// RpaNewPlaceholder says "What should the phone do?"
+// in the language of msgs.
+//
+// New flow dialog: placeholder of the box where the person writes what the
+// flow does.
+func (msgs Messages) RpaNewPlaceholder() string {
+	return Catalog.Format(msgs.locale, "rpaNewPlaceholder", nil)
+}
+
+// RpaNewExample1 says "Open Settings and turn off Wi-Fi"
+// in the language the app shows.
+//
+// New flow dialog: first example under the box; a click puts it in the box.
+func RpaNewExample1() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewExample1() })
+}
+
+// RpaNewExample1 says "Open Settings and turn off Wi-Fi"
+// in the language of msgs.
+//
+// New flow dialog: first example under the box; a click puts it in the box.
+func (msgs Messages) RpaNewExample1() string {
+	return Catalog.Format(msgs.locale, "rpaNewExample1", nil)
+}
+
+// RpaNewExample2 says "Search Maps for coffee nearby"
+// in the language the app shows.
+//
+// New flow dialog: second example under the box; a click puts it in the
+// box.
+func RpaNewExample2() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewExample2() })
+}
+
+// RpaNewExample2 says "Search Maps for coffee nearby"
+// in the language of msgs.
+//
+// New flow dialog: second example under the box; a click puts it in the
+// box.
+func (msgs Messages) RpaNewExample2() string {
+	return Catalog.Format(msgs.locale, "rpaNewExample2", nil)
+}
+
+// RpaNewExample3 says "Open the camera and take a photo"
+// in the language the app shows.
+//
+// New flow dialog: third example under the box; a click puts it in the box.
+func RpaNewExample3() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewExample3() })
+}
+
+// RpaNewExample3 says "Open the camera and take a photo"
+// in the language of msgs.
+//
+// New flow dialog: third example under the box; a click puts it in the box.
+func (msgs Messages) RpaNewExample3() string {
+	return Catalog.Format(msgs.locale, "rpaNewExample3", nil)
+}
+
+// RpaNewRecent says "From recent chats"
+// in the language the app shows.
+//
+// New flow dialog: heading over the recent ended phone conversations; a
+// click on one generates a flow from it.
+func RpaNewRecent() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewRecent() })
+}
+
+// RpaNewRecent says "From recent chats"
+// in the language of msgs.
+//
+// New flow dialog: heading over the recent ended phone conversations; a
+// click on one generates a flow from it.
+func (msgs Messages) RpaNewRecent() string {
+	return Catalog.Format(msgs.locale, "rpaNewRecent", nil)
+}
+
+// RpaUntitled says "Untitled flow"
+// in the language the app shows.
+//
+// Name of a new blank flow.
+func RpaUntitled() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUntitled() })
+}
+
+// RpaUntitled says "Untitled flow"
+// in the language of msgs.
+//
+// Name of a new blank flow.
+func (msgs Messages) RpaUntitled() string {
+	return Catalog.Format(msgs.locale, "rpaUntitled", nil)
+}
+
+// RpaNewPlatform says "Platform"
+// in the language the app shows.
+//
+// New flow field: target platform.
+func RpaNewPlatform() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewPlatform() })
+}
+
+// RpaNewPlatform says "Platform"
+// in the language of msgs.
+//
+// New flow field: target platform.
+func (msgs Messages) RpaNewPlatform() string {
+	return Catalog.Format(msgs.locale, "rpaNewPlatform", nil)
+}
+
+// RpaPlatformAny says "Any"
+// in the language the app shows.
+//
+// Target platform option: both iOS and Android.
+func RpaPlatformAny() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPlatformAny() })
+}
+
+// RpaPlatformAny says "Any"
+// in the language of msgs.
+//
+// Target platform option: both iOS and Android.
+func (msgs Messages) RpaPlatformAny() string {
+	return Catalog.Format(msgs.locale, "rpaPlatformAny", nil)
+}
+
+// RpaNewDatasetNone says "None"
+// in the language the app shows.
+//
+// New flow dataset picker: no dataset bound.
+func RpaNewDatasetNone() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewDatasetNone() })
+}
+
+// RpaNewDatasetNone says "None"
+// in the language of msgs.
+//
+// New flow dataset picker: no dataset bound.
+func (msgs Messages) RpaNewDatasetNone() string {
+	return Catalog.Format(msgs.locale, "rpaNewDatasetNone", nil)
+}
+
+// RpaGenerate says "Generate"
+// in the language the app shows.
+//
+// New flow button: generate flow with AI.
+func RpaGenerate() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGenerate() })
+}
+
+// RpaGenerate says "Generate"
+// in the language of msgs.
+//
+// New flow button: generate flow with AI.
+func (msgs Messages) RpaGenerate() string {
+	return Catalog.Format(msgs.locale, "rpaGenerate", nil)
+}
+
+// RpaGenerating says "Generating…"
+// in the language the app shows.
+//
+// New flow dialog: shown in place of the box while the model writes the
+// flow.
+func RpaGenerating() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGenerating() })
+}
+
+// RpaGenerating says "Generating…"
+// in the language of msgs.
+//
+// New flow dialog: shown in place of the box while the model writes the
+// flow.
+func (msgs Messages) RpaGenerating() string {
+	return Catalog.Format(msgs.locale, "rpaGenerating", nil)
+}
+
+// RpaRunPanelTitle says "Run “{name}”"
+// in the language the app shows.
+//
+// Run panel heading.
+func RpaRunPanelTitle(name string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunPanelTitle(name) })
+}
+
+// RpaRunPanelTitle says "Run “{name}”"
+// in the language of msgs.
+//
+// Run panel heading.
+func (msgs Messages) RpaRunPanelTitle(name string) string {
+	return Catalog.Format(msgs.locale, "rpaRunPanelTitle", map[string]any{"name": name})
+}
+
+// RpaTrialPanelTitle says "Trial “{name}”"
+// in the language the app shows.
+//
+// Trial run panel heading.
+func RpaTrialPanelTitle(name string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaTrialPanelTitle(name) })
+}
+
+// RpaTrialPanelTitle says "Trial “{name}”"
+// in the language of msgs.
+//
+// Trial run panel heading.
+func (msgs Messages) RpaTrialPanelTitle(name string) string {
+	return Catalog.Format(msgs.locale, "rpaTrialPanelTitle", map[string]any{"name": name})
+}
+
+// RpaRunPhones says "Phones"
+// in the language the app shows.
+//
+// Run panel section: target phones.
+func RpaRunPhones() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunPhones() })
+}
+
+// RpaRunPhones says "Phones"
+// in the language of msgs.
+//
+// Run panel section: target phones.
+func (msgs Messages) RpaRunPhones() string {
+	return Catalog.Format(msgs.locale, "rpaRunPhones", nil)
+}
+
+// RpaRunData says "Data"
+// in the language the app shows.
+//
+// Run panel section: dataset.
+func RpaRunData() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunData() })
+}
+
+// RpaRunData says "Data"
+// in the language of msgs.
+//
+// Run panel section: dataset.
+func (msgs Messages) RpaRunData() string {
+	return Catalog.Format(msgs.locale, "rpaRunData", nil)
+}
+
+// RpaRunNoDataset says "No dataset (run once per phone)"
+// in the language the app shows.
+//
+// Run panel option: no dataset.
+func RpaRunNoDataset() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunNoDataset() })
+}
+
+// RpaRunNoDataset says "No dataset (run once per phone)"
+// in the language of msgs.
+//
+// Run panel option: no dataset.
+func (msgs Messages) RpaRunNoDataset() string {
+	return Catalog.Format(msgs.locale, "rpaRunNoDataset", nil)
+}
+
+// RpaRunOptions says "Options"
+// in the language the app shows.
+//
+// Run panel section: execution options.
+func RpaRunOptions() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunOptions() })
+}
+
+// RpaRunOptions says "Options"
+// in the language of msgs.
+//
+// Run panel section: execution options.
+func (msgs Messages) RpaRunOptions() string {
+	return Catalog.Format(msgs.locale, "rpaRunOptions", nil)
+}
+
+// RpaRunTrialToggle says "Trial 1 row first"
+// in the language the app shows.
+//
+// Run panel toggle: trial first row.
+func RpaRunTrialToggle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunTrialToggle() })
+}
+
+// RpaRunTrialToggle says "Trial 1 row first"
+// in the language of msgs.
+//
+// Run panel toggle: trial first row.
+func (msgs Messages) RpaRunTrialToggle() string {
+	return Catalog.Format(msgs.locale, "rpaRunTrialToggle", nil)
+}
+
+// RpaRunTrialSub says "Run the rest after the first row passes"
+// in the language the app shows.
+//
+// Run panel subtitle for trial toggle.
+func RpaRunTrialSub() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunTrialSub() })
+}
+
+// RpaRunTrialSub says "Run the rest after the first row passes"
+// in the language of msgs.
+//
+// Run panel subtitle for trial toggle.
+func (msgs Messages) RpaRunTrialSub() string {
+	return Catalog.Format(msgs.locale, "rpaRunTrialSub", nil)
+}
+
+// RpaStartRun says "Start run"
+// in the language the app shows.
+//
+// Run panel primary submit button.
+func RpaStartRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaStartRun() })
+}
+
+// RpaStartRun says "Start run"
+// in the language of msgs.
+//
+// Run panel primary submit button.
+func (msgs Messages) RpaStartRun() string {
+	return Catalog.Format(msgs.locale, "rpaStartRun", nil)
+}
+
+// RpaStartTrial says "Start trial"
+// in the language the app shows.
+//
+// Run panel primary submit button when trial is on.
+func RpaStartTrial() string {
+	return i18n.Say(func(l string) string { return In(l).RpaStartTrial() })
+}
+
+// RpaStartTrial says "Start trial"
+// in the language of msgs.
+//
+// Run panel primary submit button when trial is on.
+func (msgs Messages) RpaStartTrial() string {
+	return Catalog.Format(msgs.locale, "rpaStartTrial", nil)
+}
+
+// RpaPhoneNeedUSB says "Needs USB"
+// in the language the app shows.
+//
+// Run panel phone status when flow requires USB.
+func RpaPhoneNeedUSB() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPhoneNeedUSB() })
+}
+
+// RpaPhoneNeedUSB says "Needs USB"
+// in the language of msgs.
+//
+// Run panel phone status when flow requires USB.
+func (msgs Messages) RpaPhoneNeedUSB() string {
+	return Catalog.Format(msgs.locale, "rpaPhoneNeedUSB", nil)
+}
+
+// RpaPhonePaused says "Paused"
+// in the language the app shows.
+//
+// Phone status when quarantined from taking new rows.
+func RpaPhonePaused() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPhonePaused() })
+}
+
+// RpaPhonePaused says "Paused"
+// in the language of msgs.
+//
+// Phone status when quarantined from taking new rows.
+func (msgs Messages) RpaPhonePaused() string {
+	return Catalog.Format(msgs.locale, "rpaPhonePaused", nil)
+}
+
+// RpaRejoinPhone says "Resume"
+// in the language the app shows.
+//
+// Button to clear quarantine and let phone take rows again.
+func RpaRejoinPhone() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRejoinPhone() })
+}
+
+// RpaRejoinPhone says "Resume"
+// in the language of msgs.
+//
+// Button to clear quarantine and let phone take rows again.
+func (msgs Messages) RpaRejoinPhone() string {
+	return Catalog.Format(msgs.locale, "rpaRejoinPhone", nil)
+}
+
+// RpaRunAgain says "Run again"
+// in the language the app shows.
+//
+// Run detail button: launch another run of this flow.
+func RpaRunAgain() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunAgain() })
+}
+
+// RpaRunAgain says "Run again"
+// in the language of msgs.
+//
+// Run detail button: launch another run of this flow.
+func (msgs Messages) RpaRunAgain() string {
+	return Catalog.Format(msgs.locale, "rpaRunAgain", nil)
+}
+
+// RpaRunBreadcrumb says "{when} run"
+// in the language the app shows.
+//
+// Run detail breadcrumb leaf.
+func RpaRunBreadcrumb(when string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunBreadcrumb(when) })
+}
+
+// RpaRunBreadcrumb says "{when} run"
+// in the language of msgs.
+//
+// Run detail breadcrumb leaf.
+func (msgs Messages) RpaRunBreadcrumb(when string) string {
+	return Catalog.Format(msgs.locale, "rpaRunBreadcrumb", map[string]any{"when": when})
+}
+
+// RpaTrialPassed says "Trial passed"
+// in the language the app shows.
+//
+// Run detail banner when trial row passed.
+func RpaTrialPassed() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTrialPassed() })
+}
+
+// RpaTrialPassed says "Trial passed"
+// in the language of msgs.
+//
+// Run detail banner when trial row passed.
+func (msgs Messages) RpaTrialPassed() string {
+	return Catalog.Format(msgs.locale, "rpaTrialPassed", nil)
+}
+
+// RpaContinueRest says "Run remaining {n} rows"
+// in the language the app shows.
+//
+// Run detail CTA to continue remaining rows after trial.
+func RpaContinueRest(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaContinueRest(n) })
+}
+
+// RpaContinueRest says "Run remaining {n} rows"
+// in the language of msgs.
+//
+// Run detail CTA to continue remaining rows after trial.
+func (msgs Messages) RpaContinueRest(n int) string {
+	return Catalog.Format(msgs.locale, "rpaContinueRest", map[string]any{"n": n})
+}
+
+// RpaCheckShown says "Text shown"
+// in the language the app shows.
+//
+// Verify check kind: text_shown.
+func RpaCheckShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckShown() })
+}
+
+// RpaCheckShown says "Text shown"
+// in the language of msgs.
+//
+// Verify check kind: text_shown.
+func (msgs Messages) RpaCheckShown() string {
+	return Catalog.Format(msgs.locale, "rpaCheckShown", nil)
+}
+
+// RpaCheckHidden says "Text not shown"
+// in the language the app shows.
+//
+// Verify check kind: text_not_shown.
+func RpaCheckHidden() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckHidden() })
+}
+
+// RpaCheckHidden says "Text not shown"
+// in the language of msgs.
+//
+// Verify check kind: text_not_shown.
+func (msgs Messages) RpaCheckHidden() string {
+	return Catalog.Format(msgs.locale, "rpaCheckHidden", nil)
+}
+
+// RpaCheckFg says "Foreground app"
+// in the language the app shows.
+//
+// Verify check kind: app_foreground.
+func RpaCheckFg() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckFg() })
+}
+
+// RpaCheckFg says "Foreground app"
+// in the language of msgs.
+//
+// Verify check kind: app_foreground.
+func (msgs Messages) RpaCheckFg() string {
+	return Catalog.Format(msgs.locale, "rpaCheckFg", nil)
+}
+
+// RpaCheckInstalled says "Installed"
+// in the language the app shows.
+//
+// Verify check kind: app_installed.
+func RpaCheckInstalled() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckInstalled() })
+}
+
+// RpaCheckInstalled says "Installed"
+// in the language of msgs.
+//
+// Verify check kind: app_installed.
+func (msgs Messages) RpaCheckInstalled() string {
+	return Catalog.Format(msgs.locale, "rpaCheckInstalled", nil)
+}
+
+// RpaCheckNotInstalled says "Not installed"
+// in the language the app shows.
+//
+// Verify check kind: app_not_installed.
+func RpaCheckNotInstalled() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckNotInstalled() })
+}
+
+// RpaCheckNotInstalled says "Not installed"
+// in the language of msgs.
+//
+// Verify check kind: app_not_installed.
+func (msgs Messages) RpaCheckNotInstalled() string {
+	return Catalog.Format(msgs.locale, "rpaCheckNotInstalled", nil)
+}
+
+// RpaCheckSwitchOn says "Switch on"
+// in the language the app shows.
+//
+// Verify check kind: switch_on.
+func RpaCheckSwitchOn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckSwitchOn() })
+}
+
+// RpaCheckSwitchOn says "Switch on"
+// in the language of msgs.
+//
+// Verify check kind: switch_on.
+func (msgs Messages) RpaCheckSwitchOn() string {
+	return Catalog.Format(msgs.locale, "rpaCheckSwitchOn", nil)
+}
+
+// RpaCheckSwitchOff says "Switch off"
+// in the language the app shows.
+//
+// Verify check kind: switch_off.
+func RpaCheckSwitchOff() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckSwitchOff() })
+}
+
+// RpaCheckSwitchOff says "Switch off"
+// in the language of msgs.
+//
+// Verify check kind: switch_off.
+func (msgs Messages) RpaCheckSwitchOff() string {
+	return Catalog.Format(msgs.locale, "rpaCheckSwitchOff", nil)
+}
+
+// RpaCheckUSB says "USB connected"
+// in the language the app shows.
+//
+// Verify check kind: transport_usb.
+func RpaCheckUSB() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckUSB() })
+}
+
+// RpaCheckUSB says "USB connected"
+// in the language of msgs.
+//
+// Verify check kind: transport_usb.
+func (msgs Messages) RpaCheckUSB() string {
+	return Catalog.Format(msgs.locale, "rpaCheckUSB", nil)
+}
+
+// RpaCheckVisual says "AI visual check"
+// in the language the app shows.
+//
+// Verify check kind: visual_assert.
+func RpaCheckVisual() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCheckVisual() })
+}
+
+// RpaCheckVisual says "AI visual check"
+// in the language of msgs.
+//
+// Verify check kind: visual_assert.
+func (msgs Messages) RpaCheckVisual() string {
+	return Catalog.Format(msgs.locale, "rpaCheckVisual", nil)
+}
+
+// RpaSaved says "Saved"
+// in the language the app shows.
+//
+// Toast after saving a flow.
+func RpaSaved() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSaved() })
+}
+
+// RpaSaved says "Saved"
+// in the language of msgs.
+//
+// Toast after saving a flow.
+func (msgs Messages) RpaSaved() string {
+	return Catalog.Format(msgs.locale, "rpaSaved", nil)
+}
+
+// RpaStepsCount says "{n} steps"
+// in the language the app shows.
+//
+// Compact step count.
+func RpaStepsCount(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaStepsCount(n) })
+}
+
+// RpaStepsCount says "{n} steps"
+// in the language of msgs.
+//
+// Compact step count.
+func (msgs Messages) RpaStepsCount(n int) string {
+	return Catalog.Format(msgs.locale, "rpaStepsCount", map[string]any{"n": n})
+}
+
+// RpaCleanupCount says "{n} cleanup"
+// in the language the app shows.
+//
+// Compact teardown step count.
+func RpaCleanupCount(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaCleanupCount(n) })
+}
+
+// RpaCleanupCount says "{n} cleanup"
+// in the language of msgs.
+//
+// Compact teardown step count.
+func (msgs Messages) RpaCleanupCount(n int) string {
+	return Catalog.Format(msgs.locale, "rpaCleanupCount", map[string]any{"n": n})
+}
+
+// RpaAdd says "Add"
+// in the language the app shows.
+//
+// Flow editor: button under a list in the property panel (checks, popups)
+// that adds a row.
+func RpaAdd() string {
+	return i18n.Say(func(l string) string { return In(l).RpaAdd() })
+}
+
+// RpaAdd says "Add"
+// in the language of msgs.
+//
+// Flow editor: button under a list in the property panel (checks, popups)
+// that adds a row.
+func (msgs Messages) RpaAdd() string {
+	return Catalog.Format(msgs.locale, "rpaAdd", nil)
+}
+
+// RpaAddBelow says "Add below"
+// in the language the app shows.
+//
+// Flow editor: the ＋ on a line of the list, which opens the menu of what
+// to add below it.
+func RpaAddBelow() string {
+	return i18n.Say(func(l string) string { return In(l).RpaAddBelow() })
+}
+
+// RpaAddBelow says "Add below"
+// in the language of msgs.
+//
+// Flow editor: the ＋ on a line of the list, which opens the menu of what
+// to add below it.
+func (msgs Messages) RpaAddBelow() string {
+	return Catalog.Format(msgs.locale, "rpaAddBelow", nil)
+}
+
+// RpaAnyApp says "Any app"
+// in the language the app shows.
+//
+// Flow editor: placeholder of the allowed-apps field while it is empty (no
+// restriction).
+func RpaAnyApp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaAnyApp() })
+}
+
+// RpaAnyApp says "Any app"
+// in the language of msgs.
+//
+// Flow editor: placeholder of the allowed-apps field while it is empty (no
+// restriction).
+func (msgs Messages) RpaAnyApp() string {
+	return Catalog.Format(msgs.locale, "rpaAnyApp", nil)
+}
+
+// RpaArgIn says "in"
+// in the language the app shows.
+//
+// Flow editor list: word before the element a swipe stays inside.
+func RpaArgIn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgIn() })
+}
+
+// RpaArgIn says "in"
+// in the language of msgs.
+//
+// Flow editor list: word before the element a swipe stays inside.
+func (msgs Messages) RpaArgIn() string {
+	return Catalog.Format(msgs.locale, "rpaArgIn", nil)
+}
+
+// RpaArgInto says "into"
+// in the language the app shows.
+//
+// Flow editor list: word before the field text is typed into.
+func RpaArgInto() string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgInto() })
+}
+
+// RpaArgInto says "into"
+// in the language of msgs.
+//
+// Flow editor list: word before the field text is typed into.
+func (msgs Messages) RpaArgInto() string {
+	return Catalog.Format(msgs.locale, "rpaArgInto", nil)
+}
+
+// RpaArgOr says "or"
+// in the language the app shows.
+//
+// Flow editor list: word between texts a wait accepts.
+func RpaArgOr() string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgOr() })
+}
+
+// RpaArgOr says "or"
+// in the language of msgs.
+//
+// Flow editor list: word between texts a wait accepts.
+func (msgs Messages) RpaArgOr() string {
+	return Catalog.Format(msgs.locale, "rpaArgOr", nil)
+}
+
+// RpaArgSeconds says "up to {n}s"
+// in the language the app shows.
+//
+// Flow editor list: how long a wait waits at most.
+func RpaArgSeconds(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgSeconds(n) })
+}
+
+// RpaArgSeconds says "up to {n}s"
+// in the language of msgs.
+//
+// Flow editor list: how long a wait waits at most.
+func (msgs Messages) RpaArgSeconds(n int) string {
+	return Catalog.Format(msgs.locale, "rpaArgSeconds", map[string]any{"n": n})
+}
+
+// RpaArgSubmit says "then Enter"
+// in the language the app shows.
+//
+// Flow editor list: after typed text, that Enter is pressed.
+func RpaArgSubmit() string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgSubmit() })
+}
+
+// RpaArgSubmit says "then Enter"
+// in the language of msgs.
+//
+// Flow editor list: after typed text, that Enter is pressed.
+func (msgs Messages) RpaArgSubmit() string {
+	return Catalog.Format(msgs.locale, "rpaArgSubmit", nil)
+}
+
+// RpaArgTimes says "up to {n} times"
+// in the language the app shows.
+//
+// Flow editor list: how many times a swipe repeats at most.
+func RpaArgTimes(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgTimes(n) })
+}
+
+// RpaArgTimes says "up to {n} times"
+// in the language of msgs.
+//
+// Flow editor list: how many times a swipe repeats at most.
+func (msgs Messages) RpaArgTimes(n int) string {
+	return Catalog.Format(msgs.locale, "rpaArgTimes", map[string]any{"n": n})
+}
+
+// RpaArgUntil says "until"
+// in the language the app shows.
+//
+// Flow editor list: word before the text a swipe goes until it shows.
+func RpaArgUntil() string {
+	return i18n.Say(func(l string) string { return In(l).RpaArgUntil() })
+}
+
+// RpaArgUntil says "until"
+// in the language of msgs.
+//
+// Flow editor list: word before the text a swipe goes until it shows.
+func (msgs Messages) RpaArgUntil() string {
+	return Catalog.Format(msgs.locale, "rpaArgUntil", nil)
+}
+
+// RpaCannotInsert says "Can’t add that here"
+// in the language the app shows.
+//
+// Flow editor: toast when the chosen command cannot go below the selected
+// line.
+func RpaCannotInsert() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCannotInsert() })
+}
+
+// RpaCannotInsert says "Can’t add that here"
+// in the language of msgs.
+//
+// Flow editor: toast when the chosen command cannot go below the selected
+// line.
+func (msgs Messages) RpaCannotInsert() string {
+	return Catalog.Format(msgs.locale, "rpaCannotInsert", nil)
+}
+
+// RpaCleanupN says "Cleanup {n}"
+// in the language the app shows.
+//
+// Flow editor panel: which cleanup step this is.
+func RpaCleanupN(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaCleanupN(n) })
+}
+
+// RpaCleanupN says "Cleanup {n}"
+// in the language of msgs.
+//
+// Flow editor panel: which cleanup step this is.
+func (msgs Messages) RpaCleanupN(n int) string {
+	return Catalog.Format(msgs.locale, "rpaCleanupN", map[string]any{"n": n})
+}
+
+// RpaStepN says "Step {n}"
+// in the language the app shows.
+//
+// Flow editor panel: which main step this is.
+func RpaStepN(n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaStepN(n) })
+}
+
+// RpaStepN says "Step {n}"
+// in the language of msgs.
+//
+// Flow editor panel: which main step this is.
+func (msgs Messages) RpaStepN(n int) string {
+	return Catalog.Format(msgs.locale, "rpaStepN", map[string]any{"n": n})
+}
+
+// RpaCmdAgent says "AI step"
+// in the language the app shows.
+//
+// Flow command: a step the AI carries out.
+func RpaCmdAgent() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdAgent() })
+}
+
+// RpaCmdAgent says "AI step"
+// in the language of msgs.
+//
+// Flow command: a step the AI carries out.
+func (msgs Messages) RpaCmdAgent() string {
+	return Catalog.Format(msgs.locale, "rpaCmdAgent", nil)
+}
+
+// RpaCmdHandoff says "Hand to me"
+// in the language the app shows.
+//
+// Flow command: a step that stops for the person.
+func RpaCmdHandoff() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdHandoff() })
+}
+
+// RpaCmdHandoff says "Hand to me"
+// in the language of msgs.
+//
+// Flow command: a step that stops for the person.
+func (msgs Messages) RpaCmdHandoff() string {
+	return Catalog.Format(msgs.locale, "rpaCmdHandoff", nil)
+}
+
+// RpaCmdAction says "Device action"
+// in the language the app shows.
+//
+// Flow command: a step that calls one gateway tool (phone_device).
+func RpaCmdAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdAction() })
+}
+
+// RpaCmdAction says "Device action"
+// in the language of msgs.
+//
+// Flow command: a step that calls one gateway tool (phone_device).
+func (msgs Messages) RpaCmdAction() string {
+	return Catalog.Format(msgs.locale, "rpaCmdAction", nil)
+}
+
+// RpaCmdLaunch says "Open app"
+// in the language the app shows.
+//
+// Flow command (catalog id launch).
+func RpaCmdLaunch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdLaunch() })
+}
+
+// RpaCmdLaunch says "Open app"
+// in the language of msgs.
+//
+// Flow command (catalog id launch).
+func (msgs Messages) RpaCmdLaunch() string {
+	return Catalog.Format(msgs.locale, "rpaCmdLaunch", nil)
+}
+
+// RpaCmdAppStop says "Close app"
+// in the language the app shows.
+//
+// Flow command (catalog id app_stop).
+func RpaCmdAppStop() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdAppStop() })
+}
+
+// RpaCmdAppStop says "Close app"
+// in the language of msgs.
+//
+// Flow command (catalog id app_stop).
+func (msgs Messages) RpaCmdAppStop() string {
+	return Catalog.Format(msgs.locale, "rpaCmdAppStop", nil)
+}
+
+// RpaCmdAppClear says "Clear app data"
+// in the language the app shows.
+//
+// Flow command (catalog id app_clear).
+func RpaCmdAppClear() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdAppClear() })
+}
+
+// RpaCmdAppClear says "Clear app data"
+// in the language of msgs.
+//
+// Flow command (catalog id app_clear).
+func (msgs Messages) RpaCmdAppClear() string {
+	return Catalog.Format(msgs.locale, "rpaCmdAppClear", nil)
+}
+
+// RpaCmdAppUninstall says "Uninstall app"
+// in the language the app shows.
+//
+// Flow command (catalog id app_uninstall).
+func RpaCmdAppUninstall() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdAppUninstall() })
+}
+
+// RpaCmdAppUninstall says "Uninstall app"
+// in the language of msgs.
+//
+// Flow command (catalog id app_uninstall).
+func (msgs Messages) RpaCmdAppUninstall() string {
+	return Catalog.Format(msgs.locale, "rpaCmdAppUninstall", nil)
+}
+
+// RpaCmdTap says "Tap"
+// in the language the app shows.
+//
+// Flow command (catalog id tap).
+func RpaCmdTap() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdTap() })
+}
+
+// RpaCmdTap says "Tap"
+// in the language of msgs.
+//
+// Flow command (catalog id tap).
+func (msgs Messages) RpaCmdTap() string {
+	return Catalog.Format(msgs.locale, "rpaCmdTap", nil)
+}
+
+// RpaCmdHold says "Long press"
+// in the language the app shows.
+//
+// Flow command (catalog id hold).
+func RpaCmdHold() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdHold() })
+}
+
+// RpaCmdHold says "Long press"
+// in the language of msgs.
+//
+// Flow command (catalog id hold).
+func (msgs Messages) RpaCmdHold() string {
+	return Catalog.Format(msgs.locale, "rpaCmdHold", nil)
+}
+
+// RpaCmdSwipe says "Swipe"
+// in the language the app shows.
+//
+// Flow command (catalog id swipe).
+func RpaCmdSwipe() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdSwipe() })
+}
+
+// RpaCmdSwipe says "Swipe"
+// in the language of msgs.
+//
+// Flow command (catalog id swipe).
+func (msgs Messages) RpaCmdSwipe() string {
+	return Catalog.Format(msgs.locale, "rpaCmdSwipe", nil)
+}
+
+// RpaCmdSwipeUntil says "Swipe until shown"
+// in the language the app shows.
+//
+// Flow command (catalog id swipe_until).
+func RpaCmdSwipeUntil() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdSwipeUntil() })
+}
+
+// RpaCmdSwipeUntil says "Swipe until shown"
+// in the language of msgs.
+//
+// Flow command (catalog id swipe_until).
+func (msgs Messages) RpaCmdSwipeUntil() string {
+	return Catalog.Format(msgs.locale, "rpaCmdSwipeUntil", nil)
+}
+
+// RpaCmdPinch says "Pinch"
+// in the language the app shows.
+//
+// Flow command (catalog id pinch).
+func RpaCmdPinch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdPinch() })
+}
+
+// RpaCmdPinch says "Pinch"
+// in the language of msgs.
+//
+// Flow command (catalog id pinch).
+func (msgs Messages) RpaCmdPinch() string {
+	return Catalog.Format(msgs.locale, "rpaCmdPinch", nil)
+}
+
+// RpaCmdType says "Type text"
+// in the language the app shows.
+//
+// Flow command (catalog id type).
+func RpaCmdType() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdType() })
+}
+
+// RpaCmdType says "Type text"
+// in the language of msgs.
+//
+// Flow command (catalog id type).
+func (msgs Messages) RpaCmdType() string {
+	return Catalog.Format(msgs.locale, "rpaCmdType", nil)
+}
+
+// RpaCmdKey says "Press key"
+// in the language the app shows.
+//
+// Flow command (catalog id key).
+func RpaCmdKey() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdKey() })
+}
+
+// RpaCmdKey says "Press key"
+// in the language of msgs.
+//
+// Flow command (catalog id key).
+func (msgs Messages) RpaCmdKey() string {
+	return Catalog.Format(msgs.locale, "rpaCmdKey", nil)
+}
+
+// RpaCmdWaitFor says "Wait until shown"
+// in the language the app shows.
+//
+// Flow command (catalog id wait_for).
+func RpaCmdWaitFor() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdWaitFor() })
+}
+
+// RpaCmdWaitFor says "Wait until shown"
+// in the language of msgs.
+//
+// Flow command (catalog id wait_for).
+func (msgs Messages) RpaCmdWaitFor() string {
+	return Catalog.Format(msgs.locale, "rpaCmdWaitFor", nil)
+}
+
+// RpaCmdWaitGone says "Wait until gone"
+// in the language the app shows.
+//
+// Flow command (catalog id wait_gone).
+func RpaCmdWaitGone() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCmdWaitGone() })
+}
+
+// RpaCmdWaitGone says "Wait until gone"
+// in the language of msgs.
+//
+// Flow command (catalog id wait_gone).
+func (msgs Messages) RpaCmdWaitGone() string {
+	return Catalog.Format(msgs.locale, "rpaCmdWaitGone", nil)
+}
+
+// RpaCondAlways says "Always"
+// in the language the app shows.
+//
+// Flow editor: op condition choice, no condition.
+func RpaCondAlways() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondAlways() })
+}
+
+// RpaCondAlways says "Always"
+// in the language of msgs.
+//
+// Flow editor: op condition choice, no condition.
+func (msgs Messages) RpaCondAlways() string {
+	return Catalog.Format(msgs.locale, "rpaCondAlways", nil)
+}
+
+// RpaCondIf says "If"
+// in the language the app shows.
+//
+// Flow editor list: word starting an op's condition tag.
+func RpaCondIf() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondIf() })
+}
+
+// RpaCondIf says "If"
+// in the language of msgs.
+//
+// Flow editor list: word starting an op's condition tag.
+func (msgs Messages) RpaCondIf() string {
+	return Catalog.Format(msgs.locale, "rpaCondIf", nil)
+}
+
+// RpaCondShown says "When text shows"
+// in the language the app shows.
+//
+// Flow editor: op condition choice (if_shown).
+func RpaCondShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondShown() })
+}
+
+// RpaCondShown says "When text shows"
+// in the language of msgs.
+//
+// Flow editor: op condition choice (if_shown).
+func (msgs Messages) RpaCondShown() string {
+	return Catalog.Format(msgs.locale, "rpaCondShown", nil)
+}
+
+// RpaCondNotShown says "When text doesn’t show"
+// in the language the app shows.
+//
+// Flow editor: op condition choice (if_not_shown).
+func RpaCondNotShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondNotShown() })
+}
+
+// RpaCondNotShown says "When text doesn’t show"
+// in the language of msgs.
+//
+// Flow editor: op condition choice (if_not_shown).
+func (msgs Messages) RpaCondNotShown() string {
+	return Catalog.Format(msgs.locale, "rpaCondNotShown", nil)
+}
+
+// RpaCondOn says "When switch is on"
+// in the language the app shows.
+//
+// Flow editor: op condition choice (if_on).
+func RpaCondOn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondOn() })
+}
+
+// RpaCondOn says "When switch is on"
+// in the language of msgs.
+//
+// Flow editor: op condition choice (if_on).
+func (msgs Messages) RpaCondOn() string {
+	return Catalog.Format(msgs.locale, "rpaCondOn", nil)
+}
+
+// RpaCondOff says "When switch is off"
+// in the language the app shows.
+//
+// Flow editor: op condition choice (if_off).
+func RpaCondOff() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondOff() })
+}
+
+// RpaCondOff says "When switch is off"
+// in the language of msgs.
+//
+// Flow editor: op condition choice (if_off).
+func (msgs Messages) RpaCondOff() string {
+	return Catalog.Format(msgs.locale, "rpaCondOff", nil)
+}
+
+// RpaCondSwitchHint says "Text by the switch"
+// in the language the app shows.
+//
+// Flow editor: placeholder of a switch condition's text.
+func RpaCondSwitchHint() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondSwitchHint() })
+}
+
+// RpaCondSwitchHint says "Text by the switch"
+// in the language of msgs.
+//
+// Flow editor: placeholder of a switch condition's text.
+func (msgs Messages) RpaCondSwitchHint() string {
+	return Catalog.Format(msgs.locale, "rpaCondSwitchHint", nil)
+}
+
+// RpaHintScreenText says "Text on screen"
+// in the language the app shows.
+//
+// Flow editor: placeholder of a field that takes text shown on the phone's
+// screen.
+func RpaHintScreenText() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintScreenText() })
+}
+
+// RpaHintScreenText says "Text on screen"
+// in the language of msgs.
+//
+// Flow editor: placeholder of a field that takes text shown on the phone's
+// screen.
+func (msgs Messages) RpaHintScreenText() string {
+	return Catalog.Format(msgs.locale, "rpaHintScreenText", nil)
+}
+
+// RpaHintApp says "Name or bundle ID"
+// in the language the app shows.
+//
+// Flow editor: placeholder of an app field.
+func RpaHintApp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintApp() })
+}
+
+// RpaHintApp says "Name or bundle ID"
+// in the language of msgs.
+//
+// Flow editor: placeholder of an app field.
+func (msgs Messages) RpaHintApp() string {
+	return Catalog.Format(msgs.locale, "rpaHintApp", nil)
+}
+
+// RpaHintFocused says "Focused field"
+// in the language the app shows.
+//
+// Flow editor: placeholder of Type text's field, which types into the
+// focused field when empty.
+func RpaHintFocused() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintFocused() })
+}
+
+// RpaHintFocused says "Focused field"
+// in the language of msgs.
+//
+// Flow editor: placeholder of Type text's field, which types into the
+// focused field when empty.
+func (msgs Messages) RpaHintFocused() string {
+	return Catalog.Format(msgs.locale, "rpaHintFocused", nil)
+}
+
+// RpaHintWholeScreen says "Whole screen"
+// in the language the app shows.
+//
+// Flow editor: placeholder of Swipe's element, which swipes the whole
+// screen when empty.
+func RpaHintWholeScreen() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintWholeScreen() })
+}
+
+// RpaHintWholeScreen says "Whole screen"
+// in the language of msgs.
+//
+// Flow editor: placeholder of Swipe's element, which swipes the whole
+// screen when empty.
+func (msgs Messages) RpaHintWholeScreen() string {
+	return Catalog.Format(msgs.locale, "rpaHintWholeScreen", nil)
+}
+
+// RpaHintColumn says "Column name"
+// in the language the app shows.
+//
+// Flow editor: placeholder of an AI step's outputs, each a column of the
+// run's results.
+func RpaHintColumn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintColumn() })
+}
+
+// RpaHintColumn says "Column name"
+// in the language of msgs.
+//
+// Flow editor: placeholder of an AI step's outputs, each a column of the
+// run's results.
+func (msgs Messages) RpaHintColumn() string {
+	return Catalog.Format(msgs.locale, "rpaHintColumn", nil)
+}
+
+// RpaHintLatLng says "Latitude, longitude"
+// in the language the app shows.
+//
+// Flow editor: placeholder of a device action's location.
+func RpaHintLatLng() string {
+	return i18n.Say(func(l string) string { return In(l).RpaHintLatLng() })
+}
+
+// RpaHintLatLng says "Latitude, longitude"
+// in the language of msgs.
+//
+// Flow editor: placeholder of a device action's location.
+func (msgs Messages) RpaHintLatLng() string {
+	return Catalog.Format(msgs.locale, "rpaHintLatLng", nil)
+}
+
+// RpaRunVars says "Variables"
+// in the language the app shows.
+//
+// Run panel: the section of the flow's {{variables}}, each with where its
+// value comes from.
+func RpaRunVars() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunVars() })
+}
+
+// RpaRunVars says "Variables"
+// in the language of msgs.
+//
+// Run panel: the section of the flow's {{variables}}, each with where its
+// value comes from.
+func (msgs Messages) RpaRunVars() string {
+	return Catalog.Format(msgs.locale, "rpaRunVars", nil)
+}
+
+// RpaRunVarColumn says "Column"
+// in the language the app shows.
+//
+// Run panel: a variable takes its value from a column of the dataset.
+func RpaRunVarColumn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunVarColumn() })
+}
+
+// RpaRunVarColumn says "Column"
+// in the language of msgs.
+//
+// Run panel: a variable takes its value from a column of the dataset.
+func (msgs Messages) RpaRunVarColumn() string {
+	return Catalog.Format(msgs.locale, "rpaRunVarColumn", nil)
+}
+
+// RpaRunVarValue says "Value"
+// in the language the app shows.
+//
+// Run panel: a variable takes a value typed for it, the same on every row;
+// also the placeholder of that field.
+func RpaRunVarValue() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunVarValue() })
+}
+
+// RpaRunVarValue says "Value"
+// in the language of msgs.
+//
+// Run panel: a variable takes a value typed for it, the same on every row;
+// also the placeholder of that field.
+func (msgs Messages) RpaRunVarValue() string {
+	return Catalog.Format(msgs.locale, "rpaRunVarValue", nil)
+}
+
+// RpaRunVarNoColumn says "Choose a column"
+// in the language the app shows.
+//
+// Run panel: the column choice of a variable before one is chosen.
+func RpaRunVarNoColumn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunVarNoColumn() })
+}
+
+// RpaRunVarNoColumn says "Choose a column"
+// in the language of msgs.
+//
+// Run panel: the column choice of a variable before one is chosen.
+func (msgs Messages) RpaRunVarNoColumn() string {
+	return Catalog.Format(msgs.locale, "rpaRunVarNoColumn", nil)
+}
+
+// RpaVarAdd says "New {name}"
+// in the language the app shows.
+//
+// Flow editor: the completion of {{ that adds the variable typed, by its
+// name.
+func RpaVarAdd(name string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarAdd(name) })
+}
+
+// RpaVarAdd says "New {name}"
+// in the language of msgs.
+//
+// Flow editor: the completion of {{ that adds the variable typed, by its
+// name.
+func (msgs Messages) RpaVarAdd(name string) string {
+	return Catalog.Format(msgs.locale, "rpaVarAdd", map[string]any{"name": name})
+}
+
+// RpaVarNew says "New variable"
+// in the language the app shows.
+//
+// Flow editor: Insert variable's choice that puts in a new variable to
+// name.
+func RpaVarNew() string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarNew() })
+}
+
+// RpaVarNew says "New variable"
+// in the language of msgs.
+//
+// Flow editor: Insert variable's choice that puts in a new variable to
+// name.
+func (msgs Messages) RpaVarNew() string {
+	return Catalog.Format(msgs.locale, "rpaVarNew", nil)
+}
+
+// RpaVarAtRun says "Given when it runs"
+// in the language the app shows.
+//
+// Flow editor: a variable whose value the run gives, from a dataset column
+// or a value typed for it.
+func RpaVarAtRun() string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarAtRun() })
+}
+
+// RpaVarAtRun says "Given when it runs"
+// in the language of msgs.
+//
+// Flow editor: a variable whose value the run gives, from a dataset column
+// or a value typed for it.
+func (msgs Messages) RpaVarAtRun() string {
+	return Catalog.Format(msgs.locale, "rpaVarAtRun", nil)
+}
+
+// RpaVarFromDataset says "From {dataset}"
+// in the language the app shows.
+//
+// Flow editor: a variable a step's own dataset gives, by the dataset's
+// name.
+func RpaVarFromDataset(dataset string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarFromDataset(dataset) })
+}
+
+// RpaVarFromDataset says "From {dataset}"
+// in the language of msgs.
+//
+// Flow editor: a variable a step's own dataset gives, by the dataset's
+// name.
+func (msgs Messages) RpaVarFromDataset(dataset string) string {
+	return Catalog.Format(msgs.locale, "rpaVarFromDataset", map[string]any{"dataset": dataset})
+}
+
+// RpaVarUses says "Used in"
+// in the language the app shows.
+//
+// Flow editor: the heading of the lines that use a variable.
+func RpaVarUses() string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarUses() })
+}
+
+// RpaVarUses says "Used in"
+// in the language of msgs.
+//
+// Flow editor: the heading of the lines that use a variable.
+func (msgs Messages) RpaVarUses() string {
+	return Catalog.Format(msgs.locale, "rpaVarUses", nil)
+}
+
+// RpaVarRename says "Rename"
+// in the language the app shows.
+//
+// Flow editor: the field that renames a variable everywhere it is used.
+func RpaVarRename() string {
+	return i18n.Say(func(l string) string { return In(l).RpaVarRename() })
+}
+
+// RpaVarRename says "Rename"
+// in the language of msgs.
+//
+// Flow editor: the field that renames a variable everywhere it is used.
+func (msgs Messages) RpaVarRename() string {
+	return Catalog.Format(msgs.locale, "rpaVarRename", nil)
+}
+
+// RpaDeviceKeep says "Unchanged"
+// in the language the app shows.
+//
+// Flow editor: a device action's rotation or appearance choice that leaves
+// it as it is.
+func RpaDeviceKeep() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeviceKeep() })
+}
+
+// RpaDeviceKeep says "Unchanged"
+// in the language of msgs.
+//
+// Flow editor: a device action's rotation or appearance choice that leaves
+// it as it is.
+func (msgs Messages) RpaDeviceKeep() string {
+	return Catalog.Format(msgs.locale, "rpaDeviceKeep", nil)
+}
+
+// RpaFieldReset says "Put back"
+// in the language the app shows.
+//
+// Flow editor field: what a device action puts back as it was.
+func RpaFieldReset() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldReset() })
+}
+
+// RpaFieldReset says "Put back"
+// in the language of msgs.
+//
+// Flow editor field: what a device action puts back as it was.
+func (msgs Messages) RpaFieldReset() string {
+	return Catalog.Format(msgs.locale, "rpaFieldReset", nil)
+}
+
+// RpaDeviceNoReset says "Nothing"
+// in the language the app shows.
+//
+// Flow editor: a device action's Put back choice that puts back nothing.
+func RpaDeviceNoReset() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeviceNoReset() })
+}
+
+// RpaDeviceNoReset says "Nothing"
+// in the language of msgs.
+//
+// Flow editor: a device action's Put back choice that puts back nothing.
+func (msgs Messages) RpaDeviceNoReset() string {
+	return Catalog.Format(msgs.locale, "rpaDeviceNoReset", nil)
+}
+
+// RpaDeviceResetAll says "All"
+// in the language the app shows.
+//
+// Flow editor: a device action's Put back choice that puts back everything
+// the run changed.
+func RpaDeviceResetAll() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeviceResetAll() })
+}
+
+// RpaDeviceResetAll says "All"
+// in the language of msgs.
+//
+// Flow editor: a device action's Put back choice that puts back everything
+// the run changed.
+func (msgs Messages) RpaDeviceResetAll() string {
+	return Catalog.Format(msgs.locale, "rpaDeviceResetAll", nil)
+}
+
+// RpaDeviceLanguage says "App language"
+// in the language the app shows.
+//
+// Flow editor: a device action's Put back choice for the language apps were
+// opened in.
+func RpaDeviceLanguage() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeviceLanguage() })
+}
+
+// RpaDeviceLanguage says "App language"
+// in the language of msgs.
+//
+// Flow editor: a device action's Put back choice for the language apps were
+// opened in.
+func (msgs Messages) RpaDeviceLanguage() string {
+	return Catalog.Format(msgs.locale, "rpaDeviceLanguage", nil)
+}
+
+// RpaCondWordShown says "shows"
+// in the language the app shows.
+//
+// Flow editor list: condition tag word for if_shown, before its text.
+func RpaCondWordShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondWordShown() })
+}
+
+// RpaCondWordShown says "shows"
+// in the language of msgs.
+//
+// Flow editor list: condition tag word for if_shown, before its text.
+func (msgs Messages) RpaCondWordShown() string {
+	return Catalog.Format(msgs.locale, "rpaCondWordShown", nil)
+}
+
+// RpaCondWordNotShown says "not shown"
+// in the language the app shows.
+//
+// Flow editor list: condition tag word for if_not_shown.
+func RpaCondWordNotShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondWordNotShown() })
+}
+
+// RpaCondWordNotShown says "not shown"
+// in the language of msgs.
+//
+// Flow editor list: condition tag word for if_not_shown.
+func (msgs Messages) RpaCondWordNotShown() string {
+	return Catalog.Format(msgs.locale, "rpaCondWordNotShown", nil)
+}
+
+// RpaCondWordOn says "on"
+// in the language the app shows.
+//
+// Flow editor list: condition tag word for if_on.
+func RpaCondWordOn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondWordOn() })
+}
+
+// RpaCondWordOn says "on"
+// in the language of msgs.
+//
+// Flow editor list: condition tag word for if_on.
+func (msgs Messages) RpaCondWordOn() string {
+	return Catalog.Format(msgs.locale, "rpaCondWordOn", nil)
+}
+
+// RpaCondWordOff says "off"
+// in the language the app shows.
+//
+// Flow editor list: condition tag word for if_off.
+func RpaCondWordOff() string {
+	return i18n.Say(func(l string) string { return In(l).RpaCondWordOff() })
+}
+
+// RpaCondWordOff says "off"
+// in the language of msgs.
+//
+// Flow editor list: condition tag word for if_off.
+func (msgs Messages) RpaCondWordOff() string {
+	return Catalog.Format(msgs.locale, "rpaCondWordOff", nil)
+}
+
+// RpaCounts says "{steps} steps · {ops} actions"
+// in the language the app shows.
+//
+// Flow editor toolbar: how many steps and batch actions the flow has.
+func RpaCounts(steps int, ops int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaCounts(steps, ops) })
+}
+
+// RpaCounts says "{steps} steps · {ops} actions"
+// in the language of msgs.
+//
+// Flow editor toolbar: how many steps and batch actions the flow has.
+func (msgs Messages) RpaCounts(steps int, ops int) string {
+	return Catalog.Format(msgs.locale, "rpaCounts", map[string]any{"steps": steps, "ops": ops})
+}
+
+// RpaDirUp says "Up"
+// in the language the app shows.
+//
+// Swipe direction.
+func RpaDirUp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDirUp() })
+}
+
+// RpaDirUp says "Up"
+// in the language of msgs.
+//
+// Swipe direction.
+func (msgs Messages) RpaDirUp() string {
+	return Catalog.Format(msgs.locale, "rpaDirUp", nil)
+}
+
+// RpaDirDown says "Down"
+// in the language the app shows.
+//
+// Swipe direction.
+func RpaDirDown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDirDown() })
+}
+
+// RpaDirDown says "Down"
+// in the language of msgs.
+//
+// Swipe direction.
+func (msgs Messages) RpaDirDown() string {
+	return Catalog.Format(msgs.locale, "rpaDirDown", nil)
+}
+
+// RpaDirLeft says "Left"
+// in the language the app shows.
+//
+// Swipe direction.
+func RpaDirLeft() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDirLeft() })
+}
+
+// RpaDirLeft says "Left"
+// in the language of msgs.
+//
+// Swipe direction.
+func (msgs Messages) RpaDirLeft() string {
+	return Catalog.Format(msgs.locale, "rpaDirLeft", nil)
+}
+
+// RpaDirRight says "Right"
+// in the language the app shows.
+//
+// Swipe direction.
+func RpaDirRight() string {
+	return i18n.Say(func(l string) string { return In(l).RpaDirRight() })
+}
+
+// RpaDirRight says "Right"
+// in the language of msgs.
+//
+// Swipe direction.
+func (msgs Messages) RpaDirRight() string {
+	return Catalog.Format(msgs.locale, "rpaDirRight", nil)
+}
+
+// RpaFailureContinue says "Go on"
+// in the language the app shows.
+//
+// Flow editor: on failure, go on to the next step.
+func RpaFailureContinue() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFailureContinue() })
+}
+
+// RpaFailureContinue says "Go on"
+// in the language of msgs.
+//
+// Flow editor: on failure, go on to the next step.
+func (msgs Messages) RpaFailureContinue() string {
+	return Catalog.Format(msgs.locale, "rpaFailureContinue", nil)
+}
+
+// RpaFailureTeardown says "Clean up and stop"
+// in the language the app shows.
+//
+// Flow editor: on failure, run cleanup and stop.
+func RpaFailureTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFailureTeardown() })
+}
+
+// RpaFailureTeardown says "Clean up and stop"
+// in the language of msgs.
+//
+// Flow editor: on failure, run cleanup and stop.
+func (msgs Messages) RpaFailureTeardown() string {
+	return Catalog.Format(msgs.locale, "rpaFailureTeardown", nil)
+}
+
+// RpaFieldAction says "Action"
+// in the language the app shows.
+//
+// Flow editor field: an app op's action.
+func RpaFieldAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldAction() })
+}
+
+// RpaFieldAction says "Action"
+// in the language of msgs.
+//
+// Flow editor field: an app op's action.
+func (msgs Messages) RpaFieldAction() string {
+	return Catalog.Format(msgs.locale, "rpaFieldAction", nil)
+}
+
+// RpaFieldApp says "App"
+// in the language the app shows.
+//
+// Flow editor field: the app an op or check is about.
+func RpaFieldApp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldApp() })
+}
+
+// RpaFieldApp says "App"
+// in the language of msgs.
+//
+// Flow editor field: the app an op or check is about.
+func (msgs Messages) RpaFieldApp() string {
+	return Catalog.Format(msgs.locale, "rpaFieldApp", nil)
+}
+
+// RpaFieldAppend says "Keep existing text"
+// in the language the app shows.
+//
+// Flow editor switch: type adds to the field's text instead of replacing
+// it.
+func RpaFieldAppend() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldAppend() })
+}
+
+// RpaFieldAppend says "Keep existing text"
+// in the language of msgs.
+//
+// Flow editor switch: type adds to the field's text instead of replacing
+// it.
+func (msgs Messages) RpaFieldAppend() string {
+	return Catalog.Format(msgs.locale, "rpaFieldAppend", nil)
+}
+
+// RpaFieldAsk says "Ask before tapping"
+// in the language the app shows.
+//
+// Flow editor field: buttons to ask about before tapping.
+func RpaFieldAsk() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldAsk() })
+}
+
+// RpaFieldAsk says "Ask before tapping"
+// in the language of msgs.
+//
+// Flow editor field: buttons to ask about before tapping.
+func (msgs Messages) RpaFieldAsk() string {
+	return Catalog.Format(msgs.locale, "rpaFieldAsk", nil)
+}
+
+// RpaFieldCheck says "Check"
+// in the language the app shows.
+//
+// Flow editor field: a check's kind.
+func RpaFieldCheck() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldCheck() })
+}
+
+// RpaFieldCheck says "Check"
+// in the language of msgs.
+//
+// Flow editor field: a check's kind.
+func (msgs Messages) RpaFieldCheck() string {
+	return Catalog.Format(msgs.locale, "rpaFieldCheck", nil)
+}
+
+// RpaFieldChecks says "Checks"
+// in the language the app shows.
+//
+// Flow editor field: the preflight's checks.
+func RpaFieldChecks() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldChecks() })
+}
+
+// RpaFieldChecks says "Checks"
+// in the language of msgs.
+//
+// Flow editor field: the preflight's checks.
+func (msgs Messages) RpaFieldChecks() string {
+	return Catalog.Format(msgs.locale, "rpaFieldChecks", nil)
+}
+
+// RpaFieldCondition says "Run when"
+// in the language the app shows.
+//
+// Flow editor field: an op's condition.
+func RpaFieldCondition() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldCondition() })
+}
+
+// RpaFieldCondition says "Run when"
+// in the language of msgs.
+//
+// Flow editor field: an op's condition.
+func (msgs Messages) RpaFieldCondition() string {
+	return Catalog.Format(msgs.locale, "rpaFieldCondition", nil)
+}
+
+// RpaFieldDataset says "Data"
+// in the language the app shows.
+//
+// Flow editor field: the dataset a step reads.
+func RpaFieldDataset() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldDataset() })
+}
+
+// RpaFieldDataset says "Data"
+// in the language of msgs.
+//
+// Flow editor field: the dataset a step reads.
+func (msgs Messages) RpaFieldDataset() string {
+	return Catalog.Format(msgs.locale, "rpaFieldDataset", nil)
+}
+
+// RpaFieldDirection says "Direction"
+// in the language the app shows.
+//
+// Flow editor field: a swipe's direction.
+func RpaFieldDirection() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldDirection() })
+}
+
+// RpaFieldDirection says "Direction"
+// in the language of msgs.
+//
+// Flow editor field: a swipe's direction.
+func (msgs Messages) RpaFieldDirection() string {
+	return Catalog.Format(msgs.locale, "rpaFieldDirection", nil)
+}
+
+// RpaFieldFind says "Target"
+// in the language the app shows.
+//
+// Flow editor field: the element an op acts on.
+func RpaFieldFind() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldFind() })
+}
+
+// RpaFieldFind says "Target"
+// in the language of msgs.
+//
+// Flow editor field: the element an op acts on.
+func (msgs Messages) RpaFieldFind() string {
+	return Catalog.Format(msgs.locale, "rpaFieldFind", nil)
+}
+
+// RpaFieldInto says "Field"
+// in the language the app shows.
+//
+// Flow editor field: the field text is typed into.
+func RpaFieldInto() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldInto() })
+}
+
+// RpaFieldInto says "Field"
+// in the language of msgs.
+//
+// Flow editor field: the field text is typed into.
+func (msgs Messages) RpaFieldInto() string {
+	return Catalog.Format(msgs.locale, "rpaFieldInto", nil)
+}
+
+// RpaFieldKey says "Key"
+// in the language the app shows.
+//
+// Flow editor field: the key pressed.
+func RpaFieldKey() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldKey() })
+}
+
+// RpaFieldKey says "Key"
+// in the language of msgs.
+//
+// Flow editor field: the key pressed.
+func (msgs Messages) RpaFieldKey() string {
+	return Catalog.Format(msgs.locale, "rpaFieldKey", nil)
+}
+
+// RpaFieldLanguage says "Language"
+// in the language the app shows.
+//
+// Flow editor field and list word: the language an app opens in.
+func RpaFieldLanguage() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldLanguage() })
+}
+
+// RpaFieldLanguage says "Language"
+// in the language of msgs.
+//
+// Flow editor field and list word: the language an app opens in.
+func (msgs Messages) RpaFieldLanguage() string {
+	return Catalog.Format(msgs.locale, "rpaFieldLanguage", nil)
+}
+
+// RpaFieldMaxSteps says "Most actions"
+// in the language the app shows.
+//
+// Flow editor field: an AI step's max_steps.
+func RpaFieldMaxSteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldMaxSteps() })
+}
+
+// RpaFieldMaxSteps says "Most actions"
+// in the language of msgs.
+//
+// Flow editor field: an AI step's max_steps.
+func (msgs Messages) RpaFieldMaxSteps() string {
+	return Catalog.Format(msgs.locale, "rpaFieldMaxSteps", nil)
+}
+
+// RpaFieldMaxSwipes says "Most swipes"
+// in the language the app shows.
+//
+// Flow editor field: swipe_until's max_swipes.
+func RpaFieldMaxSwipes() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldMaxSwipes() })
+}
+
+// RpaFieldMaxSwipes says "Most swipes"
+// in the language of msgs.
+//
+// Flow editor field: swipe_until's max_swipes.
+func (msgs Messages) RpaFieldMaxSwipes() string {
+	return Catalog.Format(msgs.locale, "rpaFieldMaxSwipes", nil)
+}
+
+// RpaFieldMessage says "What to tell you"
+// in the language the app shows.
+//
+// Flow editor field: a handoff step's message.
+func RpaFieldMessage() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldMessage() })
+}
+
+// RpaFieldMessage says "What to tell you"
+// in the language of msgs.
+//
+// Flow editor field: a handoff step's message.
+func (msgs Messages) RpaFieldMessage() string {
+	return Catalog.Format(msgs.locale, "rpaFieldMessage", nil)
+}
+
+// RpaFieldMismatch says "If the screen differs"
+// in the language the app shows.
+//
+// Flow editor field: an action group's on_batch_mismatch.
+func RpaFieldMismatch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldMismatch() })
+}
+
+// RpaFieldMismatch says "If the screen differs"
+// in the language of msgs.
+//
+// Flow editor field: an action group's on_batch_mismatch.
+func (msgs Messages) RpaFieldMismatch() string {
+	return Catalog.Format(msgs.locale, "rpaFieldMismatch", nil)
+}
+
+// RpaFieldModel says "AI step model"
+// in the language the app shows.
+//
+// Flow editor field: the flow's model.
+func RpaFieldModel() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldModel() })
+}
+
+// RpaFieldModel says "AI step model"
+// in the language of msgs.
+//
+// Flow editor field: the flow's model.
+func (msgs Messages) RpaFieldModel() string {
+	return Catalog.Format(msgs.locale, "rpaFieldModel", nil)
+}
+
+// RpaFieldOnFailure says "On failure"
+// in the language the app shows.
+//
+// Flow editor field: a step's on_failure.
+func RpaFieldOnFailure() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldOnFailure() })
+}
+
+// RpaFieldOnFailure says "On failure"
+// in the language of msgs.
+//
+// Flow editor field: a step's on_failure.
+func (msgs Messages) RpaFieldOnFailure() string {
+	return Catalog.Format(msgs.locale, "rpaFieldOnFailure", nil)
+}
+
+// RpaFieldOutputs says "Results to bring back"
+// in the language the app shows.
+//
+// Flow editor field: an AI step's outputs.
+func RpaFieldOutputs() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldOutputs() })
+}
+
+// RpaFieldOutputs says "Results to bring back"
+// in the language of msgs.
+//
+// Flow editor field: an AI step's outputs.
+func (msgs Messages) RpaFieldOutputs() string {
+	return Catalog.Format(msgs.locale, "rpaFieldOutputs", nil)
+}
+
+// RpaFieldPopupAction says "Then"
+// in the language the app shows.
+//
+// Flow editor field: what a popup rule does.
+func RpaFieldPopupAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPopupAction() })
+}
+
+// RpaFieldPopupAction says "Then"
+// in the language of msgs.
+//
+// Flow editor field: what a popup rule does.
+func (msgs Messages) RpaFieldPopupAction() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPopupAction", nil)
+}
+
+// RpaFieldPopupName says "Name"
+// in the language the app shows.
+//
+// Flow editor field: a popup rule's name.
+func RpaFieldPopupName() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPopupName() })
+}
+
+// RpaFieldPopupName says "Name"
+// in the language of msgs.
+//
+// Flow editor field: a popup rule's name.
+func (msgs Messages) RpaFieldPopupName() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPopupName", nil)
+}
+
+// RpaFieldPopupTarget says "Button to tap"
+// in the language the app shows.
+//
+// Flow editor field: the button a popup rule taps.
+func RpaFieldPopupTarget() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPopupTarget() })
+}
+
+// RpaFieldPopupTarget says "Button to tap"
+// in the language of msgs.
+//
+// Flow editor field: the button a popup rule taps.
+func (msgs Messages) RpaFieldPopupTarget() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPopupTarget", nil)
+}
+
+// RpaFieldPopupWhen says "Popup text"
+// in the language the app shows.
+//
+// Flow editor: placeholder of a popup rule's text.
+func RpaFieldPopupWhen() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPopupWhen() })
+}
+
+// RpaFieldPopupWhen says "Popup text"
+// in the language of msgs.
+//
+// Flow editor: placeholder of a popup rule's text.
+func (msgs Messages) RpaFieldPopupWhen() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPopupWhen", nil)
+}
+
+// RpaFieldPrompt says "What it should show"
+// in the language the app shows.
+//
+// Flow editor field: an AI visual check's prompt.
+func RpaFieldPrompt() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPrompt() })
+}
+
+// RpaFieldPrompt says "What it should show"
+// in the language of msgs.
+//
+// Flow editor field: an AI visual check's prompt.
+func (msgs Messages) RpaFieldPrompt() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPrompt", nil)
+}
+
+// RpaFieldRepeat says "Repeat"
+// in the language the app shows.
+//
+// Flow editor field: a schedule's repeat.
+func RpaFieldRepeat() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldRepeat() })
+}
+
+// RpaFieldRepeat says "Repeat"
+// in the language of msgs.
+//
+// Flow editor field: a schedule's repeat.
+func (msgs Messages) RpaFieldRepeat() string {
+	return Catalog.Format(msgs.locale, "rpaFieldRepeat", nil)
+}
+
+// RpaFieldRetries says "Retries"
+// in the language the app shows.
+//
+// Flow editor field: a step's retries.
+func RpaFieldRetries() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldRetries() })
+}
+
+// RpaFieldRetries says "Retries"
+// in the language of msgs.
+//
+// Flow editor field: a step's retries.
+func (msgs Messages) RpaFieldRetries() string {
+	return Catalog.Format(msgs.locale, "rpaFieldRetries", nil)
+}
+
+// RpaFieldRole says "Element type"
+// in the language the app shows.
+//
+// Flow editor field: the role of the element tapped.
+func RpaFieldRole() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldRole() })
+}
+
+// RpaFieldRole says "Element type"
+// in the language of msgs.
+//
+// Flow editor field: the role of the element tapped.
+func (msgs Messages) RpaFieldRole() string {
+	return Catalog.Format(msgs.locale, "rpaFieldRole", nil)
+}
+
+// RpaFieldScale says "Zoom"
+// in the language the app shows.
+//
+// Flow editor field: a pinch's scale.
+func RpaFieldScale() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldScale() })
+}
+
+// RpaFieldScale says "Zoom"
+// in the language of msgs.
+//
+// Flow editor field: a pinch's scale.
+func (msgs Messages) RpaFieldScale() string {
+	return Catalog.Format(msgs.locale, "rpaFieldScale", nil)
+}
+
+// RpaFieldShown says "Text"
+// in the language the app shows.
+//
+// Flow editor field: the text a wait or check looks for.
+func RpaFieldShown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldShown() })
+}
+
+// RpaFieldShown says "Text"
+// in the language of msgs.
+//
+// Flow editor field: the text a wait or check looks for.
+func (msgs Messages) RpaFieldShown() string {
+	return Catalog.Format(msgs.locale, "rpaFieldShown", nil)
+}
+
+// RpaFieldSubmit says "Press Enter after"
+// in the language the app shows.
+//
+// Flow editor switch: type presses Enter after.
+func RpaFieldSubmit() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldSubmit() })
+}
+
+// RpaFieldSubmit says "Press Enter after"
+// in the language of msgs.
+//
+// Flow editor switch: type presses Enter after.
+func (msgs Messages) RpaFieldSubmit() string {
+	return Catalog.Format(msgs.locale, "rpaFieldSubmit", nil)
+}
+
+// RpaFieldText says "Text"
+// in the language the app shows.
+//
+// Flow editor field: the text typed.
+func RpaFieldText() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldText() })
+}
+
+// RpaFieldText says "Text"
+// in the language of msgs.
+//
+// Flow editor field: the text typed.
+func (msgs Messages) RpaFieldText() string {
+	return Catalog.Format(msgs.locale, "rpaFieldText", nil)
+}
+
+// RpaFieldTime says "Time"
+// in the language the app shows.
+//
+// Flow editor field: a schedule's time.
+func RpaFieldTime() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldTime() })
+}
+
+// RpaFieldTime says "Time"
+// in the language of msgs.
+//
+// Flow editor field: a schedule's time.
+func (msgs Messages) RpaFieldTime() string {
+	return Catalog.Format(msgs.locale, "rpaFieldTime", nil)
+}
+
+// RpaFieldTimeLimit says "Time limit"
+// in the language the app shows.
+//
+// Flow editor field: a step's timeout.
+func RpaFieldTimeLimit() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldTimeLimit() })
+}
+
+// RpaFieldTimeLimit says "Time limit"
+// in the language of msgs.
+//
+// Flow editor field: a step's timeout.
+func (msgs Messages) RpaFieldTimeLimit() string {
+	return Catalog.Format(msgs.locale, "rpaFieldTimeLimit", nil)
+}
+
+// RpaFieldTimeout says "Wait up to"
+// in the language the app shows.
+//
+// Flow editor field: how long a wait or check waits.
+func RpaFieldTimeout() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldTimeout() })
+}
+
+// RpaFieldTimeout says "Wait up to"
+// in the language of msgs.
+//
+// Flow editor field: how long a wait or check waits.
+func (msgs Messages) RpaFieldTimeout() string {
+	return Catalog.Format(msgs.locale, "rpaFieldTimeout", nil)
+}
+
+// RpaFieldTitle says "Title"
+// in the language the app shows.
+//
+// Flow editor: a step's title, in the panel's head.
+func RpaFieldTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldTitle() })
+}
+
+// RpaFieldTitle says "Title"
+// in the language of msgs.
+//
+// Flow editor: a step's title, in the panel's head.
+func (msgs Messages) RpaFieldTitle() string {
+	return Catalog.Format(msgs.locale, "rpaFieldTitle", nil)
+}
+
+// RpaFieldTool says "Tool"
+// in the language the app shows.
+//
+// Flow editor field: a device action's or unknown op's tool.
+func RpaFieldTool() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldTool() })
+}
+
+// RpaFieldTool says "Tool"
+// in the language of msgs.
+//
+// Flow editor field: a device action's or unknown op's tool.
+func (msgs Messages) RpaFieldTool() string {
+	return Catalog.Format(msgs.locale, "rpaFieldTool", nil)
+}
+
+// RpaFieldUntil says "Until shown"
+// in the language the app shows.
+//
+// Flow editor field: the text swipe_until stops at.
+func RpaFieldUntil() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldUntil() })
+}
+
+// RpaFieldUntil says "Until shown"
+// in the language of msgs.
+//
+// Flow editor field: the text swipe_until stops at.
+func (msgs Messages) RpaFieldUntil() string {
+	return Catalog.Format(msgs.locale, "rpaFieldUntil", nil)
+}
+
+// RpaFieldVerifierModel says "Visual check model"
+// in the language the app shows.
+//
+// Flow editor field: the flow's verifier_model.
+func RpaFieldVerifierModel() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldVerifierModel() })
+}
+
+// RpaFieldVerifierModel says "Visual check model"
+// in the language of msgs.
+//
+// Flow editor field: the flow's verifier_model.
+func (msgs Messages) RpaFieldVerifierModel() string {
+	return Catalog.Format(msgs.locale, "rpaFieldVerifierModel", nil)
+}
+
+// RpaFieldWhen says "When it runs"
+// in the language the app shows.
+//
+// Flow editor field: manual or scheduled.
+func RpaFieldWhen() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldWhen() })
+}
+
+// RpaFieldWhen says "When it runs"
+// in the language of msgs.
+//
+// Flow editor field: manual or scheduled.
+func (msgs Messages) RpaFieldWhen() string {
+	return Catalog.Format(msgs.locale, "rpaFieldWhen", nil)
+}
+
+// RpaFieldWithin says "Inside"
+// in the language the app shows.
+//
+// Flow editor field: the element a swipe stays inside.
+func RpaFieldWithin() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldWithin() })
+}
+
+// RpaFieldWithin says "Inside"
+// in the language of msgs.
+//
+// Flow editor field: the element a swipe stays inside.
+func (msgs Messages) RpaFieldWithin() string {
+	return Catalog.Format(msgs.locale, "rpaFieldWithin", nil)
+}
+
+// RpaFold says "Fold"
+// in the language the app shows.
+//
+// Flow editor: button that folds or opens a step or the foot.
+func RpaFold() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFold() })
+}
+
+// RpaFold says "Fold"
+// in the language of msgs.
+//
+// Flow editor: button that folds or opens a step or the foot.
+func (msgs Messages) RpaFold() string {
+	return Catalog.Format(msgs.locale, "rpaFold", nil)
+}
+
+// RpaFoldAll says "Fold all"
+// in the language the app shows.
+//
+// Flow editor toolbar button.
+func RpaFoldAll() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFoldAll() })
+}
+
+// RpaFoldAll says "Fold all"
+// in the language of msgs.
+//
+// Flow editor toolbar button.
+func (msgs Messages) RpaFoldAll() string {
+	return Catalog.Format(msgs.locale, "rpaFoldAll", nil)
+}
+
+// RpaUnfoldAll says "Unfold all"
+// in the language the app shows.
+//
+// Flow editor toolbar button.
+func RpaUnfoldAll() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnfoldAll() })
+}
+
+// RpaUnfoldAll says "Unfold all"
+// in the language of msgs.
+//
+// Flow editor toolbar button.
+func (msgs Messages) RpaUnfoldAll() string {
+	return Catalog.Format(msgs.locale, "rpaUnfoldAll", nil)
+}
+
+// RpaGroupStep says "Steps"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupStep() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupStep() })
+}
+
+// RpaGroupStep says "Steps"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupStep() string {
+	return Catalog.Format(msgs.locale, "rpaGroupStep", nil)
+}
+
+// RpaGroupApp says "Apps"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupApp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupApp() })
+}
+
+// RpaGroupApp says "Apps"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupApp() string {
+	return Catalog.Format(msgs.locale, "rpaGroupApp", nil)
+}
+
+// RpaGroupGesture says "Taps and gestures"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupGesture() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupGesture() })
+}
+
+// RpaGroupGesture says "Taps and gestures"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupGesture() string {
+	return Catalog.Format(msgs.locale, "rpaGroupGesture", nil)
+}
+
+// RpaGroupInput says "Input"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupInput() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupInput() })
+}
+
+// RpaGroupInput says "Input"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupInput() string {
+	return Catalog.Format(msgs.locale, "rpaGroupInput", nil)
+}
+
+// RpaGroupWait says "Wait"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupWait() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupWait() })
+}
+
+// RpaGroupWait says "Wait"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupWait() string {
+	return Catalog.Format(msgs.locale, "rpaGroupWait", nil)
+}
+
+// RpaGroupCheck says "Checks"
+// in the language the app shows.
+//
+// Flow editor library group.
+func RpaGroupCheck() string {
+	return i18n.Say(func(l string) string { return In(l).RpaGroupCheck() })
+}
+
+// RpaGroupCheck says "Checks"
+// in the language of msgs.
+//
+// Flow editor library group.
+func (msgs Messages) RpaGroupCheck() string {
+	return Catalog.Format(msgs.locale, "rpaGroupCheck", nil)
+}
+
+// RpaInsertVar says "Insert variable"
+// in the language the app shows.
+//
+// Flow editor: button over a field that inserts a {{variable}} at the
+// caret.
+func RpaInsertVar() string {
+	return i18n.Say(func(l string) string { return In(l).RpaInsertVar() })
+}
+
+// RpaInsertVar says "Insert variable"
+// in the language of msgs.
+//
+// Flow editor: button over a field that inserts a {{variable}} at the
+// caret.
+func (msgs Messages) RpaInsertVar() string {
+	return Catalog.Format(msgs.locale, "rpaInsertVar", nil)
+}
+
+// RpaKeyBack says "Back"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyBack() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyBack() })
+}
+
+// RpaKeyBack says "Back"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyBack() string {
+	return Catalog.Format(msgs.locale, "rpaKeyBack", nil)
+}
+
+// RpaKeyDelete says "Delete"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyDelete() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyDelete() })
+}
+
+// RpaKeyDelete says "Delete"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyDelete() string {
+	return Catalog.Format(msgs.locale, "rpaKeyDelete", nil)
+}
+
+// RpaKeyDpadDown says "D-pad down"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyDpadDown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyDpadDown() })
+}
+
+// RpaKeyDpadDown says "D-pad down"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyDpadDown() string {
+	return Catalog.Format(msgs.locale, "rpaKeyDpadDown", nil)
+}
+
+// RpaKeyDpadLeft says "D-pad left"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyDpadLeft() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyDpadLeft() })
+}
+
+// RpaKeyDpadLeft says "D-pad left"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyDpadLeft() string {
+	return Catalog.Format(msgs.locale, "rpaKeyDpadLeft", nil)
+}
+
+// RpaKeyDpadRight says "D-pad right"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyDpadRight() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyDpadRight() })
+}
+
+// RpaKeyDpadRight says "D-pad right"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyDpadRight() string {
+	return Catalog.Format(msgs.locale, "rpaKeyDpadRight", nil)
+}
+
+// RpaKeyDpadUp says "D-pad up"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyDpadUp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyDpadUp() })
+}
+
+// RpaKeyDpadUp says "D-pad up"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyDpadUp() string {
+	return Catalog.Format(msgs.locale, "rpaKeyDpadUp", nil)
+}
+
+// RpaKeyEnter says "Enter"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyEnter() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyEnter() })
+}
+
+// RpaKeyEnter says "Enter"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyEnter() string {
+	return Catalog.Format(msgs.locale, "rpaKeyEnter", nil)
+}
+
+// RpaKeyEscape says "Esc"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyEscape() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyEscape() })
+}
+
+// RpaKeyEscape says "Esc"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyEscape() string {
+	return Catalog.Format(msgs.locale, "rpaKeyEscape", nil)
+}
+
+// RpaKeyForwardDelete says "Forward delete"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyForwardDelete() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyForwardDelete() })
+}
+
+// RpaKeyForwardDelete says "Forward delete"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyForwardDelete() string {
+	return Catalog.Format(msgs.locale, "rpaKeyForwardDelete", nil)
+}
+
+// RpaKeyHome says "Home"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyHome() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyHome() })
+}
+
+// RpaKeyHome says "Home"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyHome() string {
+	return Catalog.Format(msgs.locale, "rpaKeyHome", nil)
+}
+
+// RpaKeyPageDown says "Page down"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyPageDown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyPageDown() })
+}
+
+// RpaKeyPageDown says "Page down"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyPageDown() string {
+	return Catalog.Format(msgs.locale, "rpaKeyPageDown", nil)
+}
+
+// RpaKeyPageUp says "Page up"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyPageUp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyPageUp() })
+}
+
+// RpaKeyPageUp says "Page up"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyPageUp() string {
+	return Catalog.Format(msgs.locale, "rpaKeyPageUp", nil)
+}
+
+// RpaKeyRecents says "Recents"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyRecents() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyRecents() })
+}
+
+// RpaKeyRecents says "Recents"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyRecents() string {
+	return Catalog.Format(msgs.locale, "rpaKeyRecents", nil)
+}
+
+// RpaKeyTab says "Tab"
+// in the language the app shows.
+//
+// Key name.
+func RpaKeyTab() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKeyTab() })
+}
+
+// RpaKeyTab says "Tab"
+// in the language of msgs.
+//
+// Key name.
+func (msgs Messages) RpaKeyTab() string {
+	return Catalog.Format(msgs.locale, "rpaKeyTab", nil)
+}
+
+// RpaKindBatch says "Action group"
+// in the language the app shows.
+//
+// Flow step kind: a batch of fixed actions.
+func RpaKindBatch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKindBatch() })
+}
+
+// RpaKindBatch says "Action group"
+// in the language of msgs.
+//
+// Flow step kind: a batch of fixed actions.
+func (msgs Messages) RpaKindBatch() string {
+	return Catalog.Format(msgs.locale, "rpaKindBatch", nil)
+}
+
+// RpaKindVerify says "Done when"
+// in the language the app shows.
+//
+// Flow editor: a step's check, in the list and the panel.
+func RpaKindVerify() string {
+	return i18n.Say(func(l string) string { return In(l).RpaKindVerify() })
+}
+
+// RpaKindVerify says "Done when"
+// in the language of msgs.
+//
+// Flow editor: a step's check, in the list and the panel.
+func (msgs Messages) RpaKindVerify() string {
+	return Catalog.Format(msgs.locale, "rpaKindVerify", nil)
+}
+
+// RpaLangPhone says "Phone’s language"
+// in the language the app shows.
+//
+// Flow editor: Open app keeps the phone's language.
+func RpaLangPhone() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLangPhone() })
+}
+
+// RpaLangPhone says "Phone’s language"
+// in the language of msgs.
+//
+// Flow editor: Open app keeps the phone's language.
+func (msgs Messages) RpaLangPhone() string {
+	return Catalog.Format(msgs.locale, "rpaLangPhone", nil)
+}
+
+// RpaLibNone says "No matching commands"
+// in the language the app shows.
+//
+// Flow editor library: search found nothing.
+func RpaLibNone() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLibNone() })
+}
+
+// RpaLibNone says "No matching commands"
+// in the language of msgs.
+//
+// Flow editor library: search found nothing.
+func (msgs Messages) RpaLibNone() string {
+	return Catalog.Format(msgs.locale, "rpaLibNone", nil)
+}
+
+// RpaLibSearch says "Search commands"
+// in the language the app shows.
+//
+// Flow editor library: search field.
+func RpaLibSearch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLibSearch() })
+}
+
+// RpaLibSearch says "Search commands"
+// in the language of msgs.
+//
+// Flow editor library: search field.
+func (msgs Messages) RpaLibSearch() string {
+	return Catalog.Format(msgs.locale, "rpaLibSearch", nil)
+}
+
+// RpaLineAction says "Set"
+// in the language the app shows.
+//
+// Flow editor list: a device action step, before what it sets.
+func RpaLineAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineAction() })
+}
+
+// RpaLineAction says "Set"
+// in the language of msgs.
+//
+// Flow editor list: a device action step, before what it sets.
+func (msgs Messages) RpaLineAction() string {
+	return Catalog.Format(msgs.locale, "rpaLineAction", nil)
+}
+
+// RpaLineCheck says "Check"
+// in the language the app shows.
+//
+// Flow editor list: a preflight check.
+func RpaLineCheck() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineCheck() })
+}
+
+// RpaLineCheck says "Check"
+// in the language of msgs.
+//
+// Flow editor list: a preflight check.
+func (msgs Messages) RpaLineCheck() string {
+	return Catalog.Format(msgs.locale, "rpaLineCheck", nil)
+}
+
+// RpaLineGoal says "AI"
+// in the language the app shows.
+//
+// Flow editor list: an AI step's goal line.
+func RpaLineGoal() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineGoal() })
+}
+
+// RpaLineGoal says "AI"
+// in the language of msgs.
+//
+// Flow editor list: an AI step's goal line.
+func (msgs Messages) RpaLineGoal() string {
+	return Catalog.Format(msgs.locale, "rpaLineGoal", nil)
+}
+
+// RpaLineMessage says "Message"
+// in the language the app shows.
+//
+// Flow editor list: a handoff step's message line.
+func RpaLineMessage() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineMessage() })
+}
+
+// RpaLineMessage says "Message"
+// in the language of msgs.
+//
+// Flow editor list: a handoff step's message line.
+func (msgs Messages) RpaLineMessage() string {
+	return Catalog.Format(msgs.locale, "rpaLineMessage", nil)
+}
+
+// RpaLinePreflight says "Before start"
+// in the language the app shows.
+//
+// Flow editor list: the preflight header.
+func RpaLinePreflight() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLinePreflight() })
+}
+
+// RpaLinePreflight says "Before start"
+// in the language of msgs.
+//
+// Flow editor list: the preflight header.
+func (msgs Messages) RpaLinePreflight() string {
+	return Catalog.Format(msgs.locale, "rpaLinePreflight", nil)
+}
+
+// RpaLineTeardown says "Cleanup"
+// in the language the app shows.
+//
+// Flow editor list: the teardown header.
+func RpaLineTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineTeardown() })
+}
+
+// RpaLineTeardown says "Cleanup"
+// in the language of msgs.
+//
+// Flow editor list: the teardown header.
+func (msgs Messages) RpaLineTeardown() string {
+	return Catalog.Format(msgs.locale, "rpaLineTeardown", nil)
+}
+
+// RpaLineTrigger says "Trigger"
+// in the language the app shows.
+//
+// Flow editor list: the first line, when and on which phones.
+func RpaLineTrigger() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLineTrigger() })
+}
+
+// RpaLineTrigger says "Trigger"
+// in the language of msgs.
+//
+// Flow editor list: the first line, when and on which phones.
+func (msgs Messages) RpaLineTrigger() string {
+	return Catalog.Format(msgs.locale, "rpaLineTrigger", nil)
+}
+
+// RpaListLabel says "Instructions"
+// in the language the app shows.
+//
+// Flow editor: the list's name for assistive technology.
+func RpaListLabel() string {
+	return i18n.Say(func(l string) string { return In(l).RpaListLabel() })
+}
+
+// RpaListLabel says "Instructions"
+// in the language of msgs.
+//
+// Flow editor: the list's name for assistive technology.
+func (msgs Messages) RpaListLabel() string {
+	return Catalog.Format(msgs.locale, "rpaListLabel", nil)
+}
+
+// RpaManual says "Manual"
+// in the language the app shows.
+//
+// Flow editor: the flow runs only when started by hand.
+func RpaManual() string {
+	return i18n.Say(func(l string) string { return In(l).RpaManual() })
+}
+
+// RpaManual says "Manual"
+// in the language of msgs.
+//
+// Flow editor: the flow runs only when started by hand.
+func (msgs Messages) RpaManual() string {
+	return Catalog.Format(msgs.locale, "rpaManual", nil)
+}
+
+// RpaMismatchAgent says "Let AI carry on"
+// in the language the app shows.
+//
+// Flow editor: on_batch_mismatch agent_fallback.
+func RpaMismatchAgent() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMismatchAgent() })
+}
+
+// RpaMismatchAgent says "Let AI carry on"
+// in the language of msgs.
+//
+// Flow editor: on_batch_mismatch agent_fallback.
+func (msgs Messages) RpaMismatchAgent() string {
+	return Catalog.Format(msgs.locale, "rpaMismatchAgent", nil)
+}
+
+// RpaMismatchFail says "Fail"
+// in the language the app shows.
+//
+// Flow editor: on_batch_mismatch fail, and a popup rule's fail_fast.
+func RpaMismatchFail() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMismatchFail() })
+}
+
+// RpaMismatchFail says "Fail"
+// in the language of msgs.
+//
+// Flow editor: on_batch_mismatch fail, and a popup rule's fail_fast.
+func (msgs Messages) RpaMismatchFail() string {
+	return Catalog.Format(msgs.locale, "rpaMismatchFail", nil)
+}
+
+// RpaMissing says "Not filled in"
+// in the language the app shows.
+//
+// Flow editor list: in red where a required field is empty.
+func RpaMissing() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMissing() })
+}
+
+// RpaMissing says "Not filled in"
+// in the language of msgs.
+//
+// Flow editor list: in red where a required field is empty.
+func (msgs Messages) RpaMissing() string {
+	return Catalog.Format(msgs.locale, "rpaMissing", nil)
+}
+
+// RpaModelDefault says "As in Settings"
+// in the language the app shows.
+//
+// Flow editor: model choice that keeps the model Settings picks.
+func RpaModelDefault() string {
+	return i18n.Say(func(l string) string { return In(l).RpaModelDefault() })
+}
+
+// RpaModelDefault says "As in Settings"
+// in the language of msgs.
+//
+// Flow editor: model choice that keeps the model Settings picks.
+func (msgs Messages) RpaModelDefault() string {
+	return Catalog.Format(msgs.locale, "rpaModelDefault", nil)
+}
+
+// RpaMore says "More"
+// in the language the app shows.
+//
+// Flow editor top bar: the ⋯ menu button.
+func RpaMore() string {
+	return i18n.Say(func(l string) string { return In(l).RpaMore() })
+}
+
+// RpaMore says "More"
+// in the language of msgs.
+//
+// Flow editor top bar: the ⋯ menu button.
+func (msgs Messages) RpaMore() string {
+	return Catalog.Format(msgs.locale, "rpaMore", nil)
+}
+
+// RpaNoProblems says "No problems"
+// in the language the app shows.
+//
+// Flow editor foot: lint found nothing.
+func RpaNoProblems() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNoProblems() })
+}
+
+// RpaNoProblems says "No problems"
+// in the language of msgs.
+//
+// Flow editor foot: lint found nothing.
+func (msgs Messages) RpaNoProblems() string {
+	return Catalog.Format(msgs.locale, "rpaNoProblems", nil)
+}
+
+// RpaOpOf says "{step} · action {n}"
+// in the language the app shows.
+//
+// Flow editor panel: which action of which step this is.
+func RpaOpOf(step string, n int) string {
+	return i18n.Say(func(l string) string { return In(l).RpaOpOf(step, n) })
+}
+
+// RpaOpOf says "{step} · action {n}"
+// in the language of msgs.
+//
+// Flow editor panel: which action of which step this is.
+func (msgs Messages) RpaOpOf(step string, n int) string {
+	return Catalog.Format(msgs.locale, "rpaOpOf", map[string]any{"step": step, "n": n})
+}
+
+// RpaPopupTap says "Tap a button"
+// in the language the app shows.
+//
+// Flow editor: popup rule action tap_label.
+func RpaPopupTap() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPopupTap() })
+}
+
+// RpaPopupTap says "Tap a button"
+// in the language of msgs.
+//
+// Flow editor: popup rule action tap_label.
+func (msgs Messages) RpaPopupTap() string {
+	return Catalog.Format(msgs.locale, "rpaPopupTap", nil)
+}
+
+// RpaPreDirtySkip says "Skip if not ready"
+// in the language the app shows.
+//
+// Flow editor list: preflight on_dirty fail.
+func RpaPreDirtySkip() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPreDirtySkip() })
+}
+
+// RpaPreDirtySkip says "Skip if not ready"
+// in the language of msgs.
+//
+// Flow editor list: preflight on_dirty fail.
+func (msgs Messages) RpaPreDirtySkip() string {
+	return Catalog.Format(msgs.locale, "rpaPreDirtySkip", nil)
+}
+
+// RpaPreDirtyTeardown says "Clean up first if not ready"
+// in the language the app shows.
+//
+// Flow editor list: preflight on_dirty run_teardown.
+func RpaPreDirtyTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPreDirtyTeardown() })
+}
+
+// RpaPreDirtyTeardown says "Clean up first if not ready"
+// in the language of msgs.
+//
+// Flow editor list: preflight on_dirty run_teardown.
+func (msgs Messages) RpaPreDirtyTeardown() string {
+	return Catalog.Format(msgs.locale, "rpaPreDirtyTeardown", nil)
+}
+
+// RpaPreflightKind says "On each phone before start"
+// in the language the app shows.
+//
+// Flow editor panel: what the preflight is.
+func RpaPreflightKind() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPreflightKind() })
+}
+
+// RpaPreflightKind says "On each phone before start"
+// in the language of msgs.
+//
+// Flow editor panel: what the preflight is.
+func (msgs Messages) RpaPreflightKind() string {
+	return Catalog.Format(msgs.locale, "rpaPreflightKind", nil)
+}
+
+// RpaProblems says "Problems"
+// in the language the app shows.
+//
+// Flow editor foot: the problems tab.
+func RpaProblems() string {
+	return i18n.Say(func(l string) string { return In(l).RpaProblems() })
+}
+
+// RpaProblems says "Problems"
+// in the language of msgs.
+//
+// Flow editor foot: the problems tab.
+func (msgs Messages) RpaProblems() string {
+	return Catalog.Format(msgs.locale, "rpaProblems", nil)
+}
+
+// RpaRedo says "Redo"
+// in the language the app shows.
+//
+// Flow editor toolbar.
+func RpaRedo() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRedo() })
+}
+
+// RpaRedo says "Redo"
+// in the language of msgs.
+//
+// Flow editor toolbar.
+func (msgs Messages) RpaRedo() string {
+	return Catalog.Format(msgs.locale, "rpaRedo", nil)
+}
+
+// RpaUndo says "Undo"
+// in the language the app shows.
+//
+// Flow editor toolbar.
+func RpaUndo() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUndo() })
+}
+
+// RpaUndo says "Undo"
+// in the language of msgs.
+//
+// Flow editor toolbar.
+func (msgs Messages) RpaUndo() string {
+	return Catalog.Format(msgs.locale, "rpaUndo", nil)
+}
+
+// RpaRoleAny says "Any"
+// in the language the app shows.
+//
+// Element role: any.
+func RpaRoleAny() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleAny() })
+}
+
+// RpaRoleAny says "Any"
+// in the language of msgs.
+//
+// Element role: any.
+func (msgs Messages) RpaRoleAny() string {
+	return Catalog.Format(msgs.locale, "rpaRoleAny", nil)
+}
+
+// RpaRoleButton says "Button"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleButton() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleButton() })
+}
+
+// RpaRoleButton says "Button"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleButton() string {
+	return Catalog.Format(msgs.locale, "rpaRoleButton", nil)
+}
+
+// RpaRoleCheckbox says "Checkbox"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleCheckbox() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleCheckbox() })
+}
+
+// RpaRoleCheckbox says "Checkbox"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleCheckbox() string {
+	return Catalog.Format(msgs.locale, "rpaRoleCheckbox", nil)
+}
+
+// RpaRoleImage says "Image"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleImage() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleImage() })
+}
+
+// RpaRoleImage says "Image"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleImage() string {
+	return Catalog.Format(msgs.locale, "rpaRoleImage", nil)
+}
+
+// RpaRoleInput says "Input field"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleInput() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleInput() })
+}
+
+// RpaRoleInput says "Input field"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleInput() string {
+	return Catalog.Format(msgs.locale, "rpaRoleInput", nil)
+}
+
+// RpaRoleLink says "Link"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleLink() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleLink() })
+}
+
+// RpaRoleLink says "Link"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleLink() string {
+	return Catalog.Format(msgs.locale, "rpaRoleLink", nil)
+}
+
+// RpaRoleList says "List"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleList() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleList() })
+}
+
+// RpaRoleList says "List"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleList() string {
+	return Catalog.Format(msgs.locale, "rpaRoleList", nil)
+}
+
+// RpaRoleOther says "Other"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleOther() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleOther() })
+}
+
+// RpaRoleOther says "Other"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleOther() string {
+	return Catalog.Format(msgs.locale, "rpaRoleOther", nil)
+}
+
+// RpaRoleSwitch says "Switch"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleSwitch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleSwitch() })
+}
+
+// RpaRoleSwitch says "Switch"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleSwitch() string {
+	return Catalog.Format(msgs.locale, "rpaRoleSwitch", nil)
+}
+
+// RpaRoleTab says "Tab"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleTab() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleTab() })
+}
+
+// RpaRoleTab says "Tab"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleTab() string {
+	return Catalog.Format(msgs.locale, "rpaRoleTab", nil)
+}
+
+// RpaRoleText says "Text"
+// in the language the app shows.
+//
+// Element role.
+func RpaRoleText() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRoleText() })
+}
+
+// RpaRoleText says "Text"
+// in the language of msgs.
+//
+// Element role.
+func (msgs Messages) RpaRoleText() string {
+	return Catalog.Format(msgs.locale, "rpaRoleText", nil)
+}
+
+// RpaRulesKind says "For every step"
+// in the language the app shows.
+//
+// Flow editor panel: what the rules are.
+func RpaRulesKind() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRulesKind() })
+}
+
+// RpaRulesKind says "For every step"
+// in the language of msgs.
+//
+// Flow editor panel: what the rules are.
+func (msgs Messages) RpaRulesKind() string {
+	return Catalog.Format(msgs.locale, "rpaRulesKind", nil)
+}
+
+// RpaRulesTitle says "Rules"
+// in the language the app shows.
+//
+// Flow editor top bar: button opening the flow's rules.
+func RpaRulesTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRulesTitle() })
+}
+
+// RpaRulesTitle says "Rules"
+// in the language of msgs.
+//
+// Flow editor top bar: button opening the flow's rules.
+func (msgs Messages) RpaRulesTitle() string {
+	return Catalog.Format(msgs.locale, "rpaRulesTitle", nil)
+}
+
+// RpaRunLog says "Run log"
+// in the language the app shows.
+//
+// Flow editor foot: the run log tab.
+func RpaRunLog() string {
+	return i18n.Say(func(l string) string { return In(l).RpaRunLog() })
+}
+
+// RpaRunLog says "Run log"
+// in the language of msgs.
+//
+// Flow editor foot: the run log tab.
+func (msgs Messages) RpaRunLog() string {
+	return Catalog.Format(msgs.locale, "rpaRunLog", nil)
+}
+
+// RpaSaving says "Saving…"
+// in the language the app shows.
+//
+// Flow editor top bar: an edit waits to be saved.
+func RpaSaving() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSaving() })
+}
+
+// RpaSaving says "Saving…"
+// in the language of msgs.
+//
+// Flow editor top bar: an edit waits to be saved.
+func (msgs Messages) RpaSaving() string {
+	return Catalog.Format(msgs.locale, "rpaSaving", nil)
+}
+
+// RpaUnsaved says "Not saved"
+// in the language the app shows.
+//
+// Flow editor top bar: the flow has problems that keep it from saving, or
+// saving failed.
+func RpaUnsaved() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnsaved() })
+}
+
+// RpaUnsaved says "Not saved"
+// in the language of msgs.
+//
+// Flow editor top bar: the flow has problems that keep it from saving, or
+// saving failed.
+func (msgs Messages) RpaUnsaved() string {
+	return Catalog.Format(msgs.locale, "rpaUnsaved", nil)
+}
+
+// RpaScheduleOn says "Scheduled"
+// in the language the app shows.
+//
+// Flow editor: the flow runs on a schedule.
+func RpaScheduleOn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaScheduleOn() })
+}
+
+// RpaScheduleOn says "Scheduled"
+// in the language of msgs.
+//
+// Flow editor: the flow runs on a schedule.
+func (msgs Messages) RpaScheduleOn() string {
+	return Catalog.Format(msgs.locale, "rpaScheduleOn", nil)
+}
+
+// RpaSecCondition says "Condition"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecCondition() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecCondition() })
+}
+
+// RpaSecCondition says "Condition"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecCondition() string {
+	return Catalog.Format(msgs.locale, "rpaSecCondition", nil)
+}
+
+// RpaSecFailure says "On failure"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecFailure() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecFailure() })
+}
+
+// RpaSecFailure says "On failure"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecFailure() string {
+	return Catalog.Format(msgs.locale, "rpaSecFailure", nil)
+}
+
+// RpaSecGuards says "Guards"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecGuards() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecGuards() })
+}
+
+// RpaSecGuards says "Guards"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecGuards() string {
+	return Catalog.Format(msgs.locale, "rpaSecGuards", nil)
+}
+
+// RpaSecModels says "Models"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecModels() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecModels() })
+}
+
+// RpaSecModels says "Models"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecModels() string {
+	return Catalog.Format(msgs.locale, "rpaSecModels", nil)
+}
+
+// RpaSecPhones says "Phones"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecPhones() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecPhones() })
+}
+
+// RpaSecPhones says "Phones"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecPhones() string {
+	return Catalog.Format(msgs.locale, "rpaSecPhones", nil)
+}
+
+// RpaSecPopups says "Popups"
+// in the language the app shows.
+//
+// Flow editor panel section.
+func RpaSecPopups() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecPopups() })
+}
+
+// RpaSecPopups says "Popups"
+// in the language of msgs.
+//
+// Flow editor panel section.
+func (msgs Messages) RpaSecPopups() string {
+	return Catalog.Format(msgs.locale, "rpaSecPopups", nil)
+}
+
+// RpaSecPrecheck says "Before this step"
+// in the language the app shows.
+//
+// Flow editor panel section: a step's prechecks.
+func RpaSecPrecheck() string {
+	return i18n.Say(func(l string) string { return In(l).RpaSecPrecheck() })
+}
+
+// RpaSecPrecheck says "Before this step"
+// in the language of msgs.
+//
+// Flow editor panel section: a step's prechecks.
+func (msgs Messages) RpaSecPrecheck() string {
+	return Catalog.Format(msgs.locale, "rpaSecPrecheck", nil)
+}
+
+// RpaTeardownNote says "Runs on success or failure"
+// in the language the app shows.
+//
+// Flow editor: what cleanup is.
+func RpaTeardownNote() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTeardownNote() })
+}
+
+// RpaTeardownNote says "Runs on success or failure"
+// in the language of msgs.
+//
+// Flow editor: what cleanup is.
+func (msgs Messages) RpaTeardownNote() string {
+	return Catalog.Format(msgs.locale, "rpaTeardownNote", nil)
+}
+
+// RpaTriggerTitle says "Start"
+// in the language the app shows.
+//
+// Flow editor panel: title of the trigger's panel.
+func RpaTriggerTitle() string {
+	return i18n.Say(func(l string) string { return In(l).RpaTriggerTitle() })
+}
+
+// RpaTriggerTitle says "Start"
+// in the language of msgs.
+//
+// Flow editor panel: title of the trigger's panel.
+func (msgs Messages) RpaTriggerTitle() string {
+	return Catalog.Format(msgs.locale, "rpaTriggerTitle", nil)
+}
+
+// RpaUnitSeconds says "s"
+// in the language the app shows.
+//
+// Unit after a number field.
+func RpaUnitSeconds() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnitSeconds() })
+}
+
+// RpaUnitSeconds says "s"
+// in the language of msgs.
+//
+// Unit after a number field.
+func (msgs Messages) RpaUnitSeconds() string {
+	return Catalog.Format(msgs.locale, "rpaUnitSeconds", nil)
+}
+
+// RpaUnitSteps says "steps"
+// in the language the app shows.
+//
+// Unit after a number field.
+func RpaUnitSteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnitSteps() })
+}
+
+// RpaUnitSteps says "steps"
+// in the language of msgs.
+//
+// Unit after a number field.
+func (msgs Messages) RpaUnitSteps() string {
+	return Catalog.Format(msgs.locale, "rpaUnitSteps", nil)
+}
+
+// RpaUnitTimes says "times"
+// in the language the app shows.
+//
+// Unit after a number field.
+func RpaUnitTimes() string {
+	return i18n.Say(func(l string) string { return In(l).RpaUnitTimes() })
+}
+
+// RpaUnitTimes says "times"
+// in the language of msgs.
+//
+// Unit after a number field.
+func (msgs Messages) RpaUnitTimes() string {
+	return Catalog.Format(msgs.locale, "rpaUnitTimes", nil)
+}
+
+// RpaZoomIn says "Zoom in"
+// in the language the app shows.
+//
+// Pinch choice and list word.
+func RpaZoomIn() string {
+	return i18n.Say(func(l string) string { return In(l).RpaZoomIn() })
+}
+
+// RpaZoomIn says "Zoom in"
+// in the language of msgs.
+//
+// Pinch choice and list word.
+func (msgs Messages) RpaZoomIn() string {
+	return Catalog.Format(msgs.locale, "rpaZoomIn", nil)
+}
+
+// RpaZoomOut says "Zoom out"
+// in the language the app shows.
+//
+// Pinch choice and list word.
+func RpaZoomOut() string {
+	return i18n.Say(func(l string) string { return In(l).RpaZoomOut() })
+}
+
+// RpaZoomOut says "Zoom out"
+// in the language of msgs.
+//
+// Pinch choice and list word.
+func (msgs Messages) RpaZoomOut() string {
+	return Catalog.Format(msgs.locale, "rpaZoomOut", nil)
+}
+
+// RpaLintBadVersion says "Unsupported flow version"
+// in the language the app shows.
+//
+// Lint code bad_version.
+func RpaLintBadVersion() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadVersion() })
+}
+
+// RpaLintBadVersion says "Unsupported flow version"
+// in the language of msgs.
+//
+// Lint code bad_version.
+func (msgs Messages) RpaLintBadVersion() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadVersion", nil)
+}
+
+// RpaLintMissingName says "The flow has no name"
+// in the language the app shows.
+//
+// Lint code missing_name.
+func RpaLintMissingName() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingName() })
+}
+
+// RpaLintMissingName says "The flow has no name"
+// in the language of msgs.
+//
+// Lint code missing_name.
+func (msgs Messages) RpaLintMissingName() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingName", nil)
+}
+
+// RpaLintBadPlatform says "Unknown platform"
+// in the language the app shows.
+//
+// Lint code bad_platform.
+func RpaLintBadPlatform() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadPlatform() })
+}
+
+// RpaLintBadPlatform says "Unknown platform"
+// in the language of msgs.
+//
+// Lint code bad_platform.
+func (msgs Messages) RpaLintBadPlatform() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadPlatform", nil)
+}
+
+// RpaLintBadTransport says "Unknown connection"
+// in the language the app shows.
+//
+// Lint code bad_transport.
+func RpaLintBadTransport() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadTransport() })
+}
+
+// RpaLintBadTransport says "Unknown connection"
+// in the language of msgs.
+//
+// Lint code bad_transport.
+func (msgs Messages) RpaLintBadTransport() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadTransport", nil)
+}
+
+// RpaLintNoSteps says "The flow has no steps"
+// in the language the app shows.
+//
+// Lint code no_steps.
+func RpaLintNoSteps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintNoSteps() })
+}
+
+// RpaLintNoSteps says "The flow has no steps"
+// in the language of msgs.
+//
+// Lint code no_steps.
+func (msgs Messages) RpaLintNoSteps() string {
+	return Catalog.Format(msgs.locale, "rpaLintNoSteps", nil)
+}
+
+// RpaLintBadOnDirty says "Unknown choice for not ready"
+// in the language the app shows.
+//
+// Lint code bad_on_dirty.
+func RpaLintBadOnDirty() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadOnDirty() })
+}
+
+// RpaLintBadOnDirty says "Unknown choice for not ready"
+// in the language of msgs.
+//
+// Lint code bad_on_dirty.
+func (msgs Messages) RpaLintBadOnDirty() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadOnDirty", nil)
+}
+
+// RpaLintPreflightTeardownEmpty says "Needs a cleanup step"
+// in the language the app shows.
+//
+// Lint code preflight_teardown_empty.
+func RpaLintPreflightTeardownEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintPreflightTeardownEmpty() })
+}
+
+// RpaLintPreflightTeardownEmpty says "Needs a cleanup step"
+// in the language of msgs.
+//
+// Lint code preflight_teardown_empty.
+func (msgs Messages) RpaLintPreflightTeardownEmpty() string {
+	return Catalog.Format(msgs.locale, "rpaLintPreflightTeardownEmpty", nil)
+}
+
+// RpaLintPopupNoName says "Popup rule has no name"
+// in the language the app shows.
+//
+// Lint code popup_no_name.
+func RpaLintPopupNoName() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintPopupNoName() })
+}
+
+// RpaLintPopupNoName says "Popup rule has no name"
+// in the language of msgs.
+//
+// Lint code popup_no_name.
+func (msgs Messages) RpaLintPopupNoName() string {
+	return Catalog.Format(msgs.locale, "rpaLintPopupNoName", nil)
+}
+
+// RpaLintPopupNoTarget says "Popup rule has no button"
+// in the language the app shows.
+//
+// Lint code popup_no_target.
+func RpaLintPopupNoTarget() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintPopupNoTarget() })
+}
+
+// RpaLintPopupNoTarget says "Popup rule has no button"
+// in the language of msgs.
+//
+// Lint code popup_no_target.
+func (msgs Messages) RpaLintPopupNoTarget() string {
+	return Catalog.Format(msgs.locale, "rpaLintPopupNoTarget", nil)
+}
+
+// RpaLintPopupBadAction says "Unknown popup action"
+// in the language the app shows.
+//
+// Lint code popup_bad_action.
+func RpaLintPopupBadAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintPopupBadAction() })
+}
+
+// RpaLintPopupBadAction says "Unknown popup action"
+// in the language of msgs.
+//
+// Lint code popup_bad_action.
+func (msgs Messages) RpaLintPopupBadAction() string {
+	return Catalog.Format(msgs.locale, "rpaLintPopupBadAction", nil)
+}
+
+// RpaLintStepNoID says "Step has no ID"
+// in the language the app shows.
+//
+// Lint code step_no_id.
+func RpaLintStepNoID() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintStepNoID() })
+}
+
+// RpaLintStepNoID says "Step has no ID"
+// in the language of msgs.
+//
+// Lint code step_no_id.
+func (msgs Messages) RpaLintStepNoID() string {
+	return Catalog.Format(msgs.locale, "rpaLintStepNoID", nil)
+}
+
+// RpaLintDupStepID says "Step ID used twice"
+// in the language the app shows.
+//
+// Lint code dup_step_id.
+func RpaLintDupStepID() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintDupStepID() })
+}
+
+// RpaLintDupStepID says "Step ID used twice"
+// in the language of msgs.
+//
+// Lint code dup_step_id.
+func (msgs Messages) RpaLintDupStepID() string {
+	return Catalog.Format(msgs.locale, "rpaLintDupStepID", nil)
+}
+
+// RpaLintBadStepKind says "Unknown step kind"
+// in the language the app shows.
+//
+// Lint code bad_step_kind.
+func RpaLintBadStepKind() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadStepKind() })
+}
+
+// RpaLintBadStepKind says "Unknown step kind"
+// in the language of msgs.
+//
+// Lint code bad_step_kind.
+func (msgs Messages) RpaLintBadStepKind() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadStepKind", nil)
+}
+
+// RpaLintBadMismatchPolicy says "Unknown choice for a differing screen"
+// in the language the app shows.
+//
+// Lint code bad_mismatch_policy.
+func RpaLintBadMismatchPolicy() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadMismatchPolicy() })
+}
+
+// RpaLintBadMismatchPolicy says "Unknown choice for a differing screen"
+// in the language of msgs.
+//
+// Lint code bad_mismatch_policy.
+func (msgs Messages) RpaLintBadMismatchPolicy() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadMismatchPolicy", nil)
+}
+
+// RpaLintBadFailurePolicy says "Unknown choice on failure"
+// in the language the app shows.
+//
+// Lint code bad_failure_policy.
+func RpaLintBadFailurePolicy() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadFailurePolicy() })
+}
+
+// RpaLintBadFailurePolicy says "Unknown choice on failure"
+// in the language of msgs.
+//
+// Lint code bad_failure_policy.
+func (msgs Messages) RpaLintBadFailurePolicy() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadFailurePolicy", nil)
+}
+
+// RpaLintBadRetries says "Retries must be 0 to 5"
+// in the language the app shows.
+//
+// Lint code bad_retries.
+func RpaLintBadRetries() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadRetries() })
+}
+
+// RpaLintBadRetries says "Retries must be 0 to 5"
+// in the language of msgs.
+//
+// Lint code bad_retries.
+func (msgs Messages) RpaLintBadRetries() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadRetries", nil)
+}
+
+// RpaLintDisjointApps says "Step apps outside the flow’s"
+// in the language the app shows.
+//
+// Lint code disjoint_apps.
+func RpaLintDisjointApps() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintDisjointApps() })
+}
+
+// RpaLintDisjointApps says "Step apps outside the flow’s"
+// in the language of msgs.
+//
+// Lint code disjoint_apps.
+func (msgs Messages) RpaLintDisjointApps() string {
+	return Catalog.Format(msgs.locale, "rpaLintDisjointApps", nil)
+}
+
+// RpaLintMissingGoal says "No goal yet"
+// in the language the app shows.
+//
+// Lint code missing_goal.
+func RpaLintMissingGoal() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingGoal() })
+}
+
+// RpaLintMissingGoal says "No goal yet"
+// in the language of msgs.
+//
+// Lint code missing_goal.
+func (msgs Messages) RpaLintMissingGoal() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingGoal", nil)
+}
+
+// RpaLintMissingHandoff says "No message yet"
+// in the language the app shows.
+//
+// Lint code missing_handoff.
+func RpaLintMissingHandoff() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingHandoff() })
+}
+
+// RpaLintMissingHandoff says "No message yet"
+// in the language of msgs.
+//
+// Lint code missing_handoff.
+func (msgs Messages) RpaLintMissingHandoff() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingHandoff", nil)
+}
+
+// RpaLintMissingAction says "Nothing to change yet"
+// in the language the app shows.
+//
+// Lint code missing_action.
+func RpaLintMissingAction() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingAction() })
+}
+
+// RpaLintMissingAction says "Nothing to change yet"
+// in the language of msgs.
+//
+// Lint code missing_action.
+func (msgs Messages) RpaLintMissingAction() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingAction", nil)
+}
+
+// RpaLintMissingBatch says "No actions yet"
+// in the language the app shows.
+//
+// Lint code missing_batch.
+func RpaLintMissingBatch() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingBatch() })
+}
+
+// RpaLintMissingBatch says "No actions yet"
+// in the language of msgs.
+//
+// Lint code missing_batch.
+func (msgs Messages) RpaLintMissingBatch() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingBatch", nil)
+}
+
+// RpaLintUnknownOp says "Unknown action"
+// in the language the app shows.
+//
+// Lint code unknown_op.
+func RpaLintUnknownOp() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintUnknownOp() })
+}
+
+// RpaLintUnknownOp says "Unknown action"
+// in the language of msgs.
+//
+// Lint code unknown_op.
+func (msgs Messages) RpaLintUnknownOp() string {
+	return Catalog.Format(msgs.locale, "rpaLintUnknownOp", nil)
+}
+
+// RpaLintOpMissingField says "A required field is empty"
+// in the language the app shows.
+//
+// Lint code op_missing_field.
+func RpaLintOpMissingField() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintOpMissingField() })
+}
+
+// RpaLintOpMissingField says "A required field is empty"
+// in the language of msgs.
+//
+// Lint code op_missing_field.
+func (msgs Messages) RpaLintOpMissingField() string {
+	return Catalog.Format(msgs.locale, "rpaLintOpMissingField", nil)
+}
+
+// RpaLintOpBadValue says "Value out of range"
+// in the language the app shows.
+//
+// Lint code op_bad_value.
+func RpaLintOpBadValue() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintOpBadValue() })
+}
+
+// RpaLintOpBadValue says "Value out of range"
+// in the language of msgs.
+//
+// Lint code op_bad_value.
+func (msgs Messages) RpaLintOpBadValue() string {
+	return Catalog.Format(msgs.locale, "rpaLintOpBadValue", nil)
+}
+
+// RpaLintOpTwoConditions says "More than one condition"
+// in the language the app shows.
+//
+// Lint code op_two_conditions.
+func RpaLintOpTwoConditions() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintOpTwoConditions() })
+}
+
+// RpaLintOpTwoConditions says "More than one condition"
+// in the language of msgs.
+//
+// Lint code op_two_conditions.
+func (msgs Messages) RpaLintOpTwoConditions() string {
+	return Catalog.Format(msgs.locale, "rpaLintOpTwoConditions", nil)
+}
+
+// RpaLintBadCheckKind says "Unknown check"
+// in the language the app shows.
+//
+// Lint code bad_check_kind.
+func RpaLintBadCheckKind() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBadCheckKind() })
+}
+
+// RpaLintBadCheckKind says "Unknown check"
+// in the language of msgs.
+//
+// Lint code bad_check_kind.
+func (msgs Messages) RpaLintBadCheckKind() string {
+	return Catalog.Format(msgs.locale, "rpaLintBadCheckKind", nil)
+}
+
+// RpaLintCheckMissingField says "Check not filled in"
+// in the language the app shows.
+//
+// Lint code check_missing_field.
+func RpaLintCheckMissingField() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintCheckMissingField() })
+}
+
+// RpaLintCheckMissingField says "Check not filled in"
+// in the language of msgs.
+//
+// Lint code check_missing_field.
+func (msgs Messages) RpaLintCheckMissingField() string {
+	return Catalog.Format(msgs.locale, "rpaLintCheckMissingField", nil)
+}
+
+// RpaLintMissingTeardown says "Changes the phone without cleanup"
+// in the language the app shows.
+//
+// Lint code missing_teardown (warning).
+func RpaLintMissingTeardown() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintMissingTeardown() })
+}
+
+// RpaLintMissingTeardown says "Changes the phone without cleanup"
+// in the language of msgs.
+//
+// Lint code missing_teardown (warning).
+func (msgs Messages) RpaLintMissingTeardown() string {
+	return Catalog.Format(msgs.locale, "rpaLintMissingTeardown", nil)
+}
+
+// RpaLintProxyWithoutUSB says "Proxy app without USB only"
+// in the language the app shows.
+//
+// Lint code proxy_without_usb (warning).
+func RpaLintProxyWithoutUSB() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintProxyWithoutUSB() })
+}
+
+// RpaLintProxyWithoutUSB says "Proxy app without USB only"
+// in the language of msgs.
+//
+// Lint code proxy_without_usb (warning).
+func (msgs Messages) RpaLintProxyWithoutUSB() string {
+	return Catalog.Format(msgs.locale, "rpaLintProxyWithoutUSB", nil)
+}
+
+// RpaLintBlockedAppConflict says "Allows a blocked app"
+// in the language the app shows.
+//
+// Lint code blocked_app_conflict (warning).
+func RpaLintBlockedAppConflict() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintBlockedAppConflict() })
+}
+
+// RpaLintBlockedAppConflict says "Allows a blocked app"
+// in the language of msgs.
+//
+// Lint code blocked_app_conflict (warning).
+func (msgs Messages) RpaLintBlockedAppConflict() string {
+	return Catalog.Format(msgs.locale, "rpaLintBlockedAppConflict", nil)
+}
+
+// RpaLintSensitiveNoVerify says "Sensitive step without a done-when"
+// in the language the app shows.
+//
+// Lint code sensitive_no_verify (warning).
+func RpaLintSensitiveNoVerify() string {
+	return i18n.Say(func(l string) string { return In(l).RpaLintSensitiveNoVerify() })
+}
+
+// RpaLintSensitiveNoVerify says "Sensitive step without a done-when"
+// in the language of msgs.
+//
+// Lint code sensitive_no_verify (warning).
+func (msgs Messages) RpaLintSensitiveNoVerify() string {
+	return Catalog.Format(msgs.locale, "rpaLintSensitiveNoVerify", nil)
+}
+
+// RpaChangedElsewhere says "This flow was changed elsewhere; your unsaved edits were replaced"
+// in the language the app shows.
+//
+// Flow editor: toast when the stored flow changed outside the editor (as
+// the assistant saving it) while edits were unsaved.
+func RpaChangedElsewhere() string {
+	return i18n.Say(func(l string) string { return In(l).RpaChangedElsewhere() })
+}
+
+// RpaChangedElsewhere says "This flow was changed elsewhere; your unsaved edits were replaced"
+// in the language of msgs.
+//
+// Flow editor: toast when the stored flow changed outside the editor (as
+// the assistant saving it) while edits were unsaved.
+func (msgs Messages) RpaChangedElsewhere() string {
+	return Catalog.Format(msgs.locale, "rpaChangedElsewhere", nil)
+}
+
+// RpaFieldPopupReason says "Reason"
+// in the language the app shows.
+//
+// Flow editor field: why a popup rule exists (popup reason).
+func RpaFieldPopupReason() string {
+	return i18n.Say(func(l string) string { return In(l).RpaFieldPopupReason() })
+}
+
+// RpaFieldPopupReason says "Reason"
+// in the language of msgs.
+//
+// Flow editor field: why a popup rule exists (popup reason).
+func (msgs Messages) RpaFieldPopupReason() string {
+	return Catalog.Format(msgs.locale, "rpaFieldPopupReason", nil)
+}
+
+// RpaNewGroup says "New action group"
+// in the language the app shows.
+//
+// Flow editor: label on the drop line when a dragged action will land in a
+// new action group.
+func RpaNewGroup() string {
+	return i18n.Say(func(l string) string { return In(l).RpaNewGroup() })
+}
+
+// RpaNewGroup says "New action group"
+// in the language of msgs.
+//
+// Flow editor: label on the drop line when a dragged action will land in a
+// new action group.
+func (msgs Messages) RpaNewGroup() string {
+	return Catalog.Format(msgs.locale, "rpaNewGroup", nil)
+}
+
+// RpaAddCondition says "Add condition"
+// in the language the app shows.
+//
+// Flow editor context menu: give the action a run condition.
+func RpaAddCondition() string {
+	return i18n.Say(func(l string) string { return In(l).RpaAddCondition() })
+}
+
+// RpaAddCondition says "Add condition"
+// in the language of msgs.
+//
+// Flow editor context menu: give the action a run condition.
+func (msgs Messages) RpaAddCondition() string {
+	return Catalog.Format(msgs.locale, "rpaAddCondition", nil)
+}
+
+// RpaEditCondition says "Edit condition"
+// in the language the app shows.
+//
+// Flow editor context menu: change the action's run condition.
+func RpaEditCondition() string {
+	return i18n.Say(func(l string) string { return In(l).RpaEditCondition() })
+}
+
+// RpaEditCondition says "Edit condition"
+// in the language of msgs.
+//
+// Flow editor context menu: change the action's run condition.
+func (msgs Messages) RpaEditCondition() string {
+	return Catalog.Format(msgs.locale, "rpaEditCondition", nil)
+}
+
+// RpaDeleted says "Deleted “{name}”"
+// in the language the app shows.
+//
+// Flow editor: toast after a line was deleted, with Undo.
+func RpaDeleted(name string) string {
+	return i18n.Say(func(l string) string { return In(l).RpaDeleted(name) })
+}
+
+// RpaDeleted says "Deleted “{name}”"
+// in the language of msgs.
+//
+// Flow editor: toast after a line was deleted, with Undo.
+func (msgs Messages) RpaDeleted(name string) string {
+	return Catalog.Format(msgs.locale, "rpaDeleted", map[string]any{"name": name})
+}
+
+// RpaPalette says "Add a command"
+// in the language the app shows.
+//
+// Flow editor: accessible name of the command palette's search field.
+func RpaPalette() string {
+	return i18n.Say(func(l string) string { return In(l).RpaPalette() })
+}
+
+// RpaPalette says "Add a command"
+// in the language of msgs.
+//
+// Flow editor: accessible name of the command palette's search field.
+func (msgs Messages) RpaPalette() string {
+	return Catalog.Format(msgs.locale, "rpaPalette", nil)
 }

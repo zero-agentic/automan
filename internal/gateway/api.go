@@ -197,6 +197,9 @@ type StepView struct {
 	// "You quoted Automan's reply" when they wrote nothing else. Args keeps
 	// them too, as "quotes", so they come back from the history.
 	Quotes []string `json:",omitempty"`
+	// StageID is the active RPA step identifier when this step ran,
+	// if any (set via SetStagePolicy).
+	StageID string `json:",omitempty"`
 }
 
 // NeedKind is what a Needs you card asks for.

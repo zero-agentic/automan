@@ -11,6 +11,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/harness/models"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -69,12 +70,65 @@ func (a *app) askSettings() {
 		group().Children(func() {
 			a.settingToggle(locales.SettingsAskOn(), locales.SettingsAskOnDesc(), false, func(s *Settings) *bool { return &s.AskAutoman }, nil)
 			a.pilotModelRow()
+			a.rpaModelRow(locales.SettingsRPAModel(), func(s *Settings) string { return s.RPAModel }, func(s *Settings, v string) { s.RPAModel = v })
+			a.rpaModelRow(locales.SettingsVerifierModel(), func(s *Settings) string { return s.VerifierModel }, func(s *Settings, v string) { s.VerifierModel = v })
 			a.askAgentRow()
 			a.askLimitRows()
 		})
 		a.askUsage()
 	})
 	a.memorySettings()
+}
+
+// rpaModelRow picks an optional provider/model override for guided
+// flows or visual verification; empty reuses the main model (Decision W3).
+func (a *app) rpaModelRow(label string, get func(*Settings) string, set func(*Settings, string)) {
+	chosen := a.settings.Select(get)
+	type opts struct {
+		refs string // NUL-separated refs; "" first means default (main model)
+	}
+	choices := mg.NewMemo(func() opts { return opts{refs: strings.Join(a.overrideChoices(chosen.Get()), "\x00")} })
+	nameOf := func(ref string) string { return a.overrideName(ref, locales.SettingsModelMainDefault()) }
+	mg.DynamicOn(choices.Get, func(o opts) {
+		items := strings.Split(o.refs, "\x00")
+		if len(items) <= 1 && chosen.Peek() == "" {
+			return
+		}
+		settingRow(label, "", false, func() {
+			choiceSelect(label, items, nameOf, chosen.Get, func(v string) {
+				a.changeSettings(func(s *Settings) { set(s, v) })
+			})
+		})
+	})
+}
+
+// overrideChoices are the models a model override may pick, as refs after
+// "", the default; cur is among them though it is no longer pickable.
+func (a *app) overrideChoices(cur string) []string {
+	refs := []string{""}
+	for _, g := range a.pickable() {
+		for _, m := range g.Models {
+			refs = append(refs, models.Ref{Provider: g.ID, Model: m.ID}.String())
+		}
+	}
+	if cur != "" && !slices.Contains(refs, cur) {
+		refs = append(refs, cur)
+	}
+	return refs
+}
+
+// overrideName is a model override's ref as its choice says it: dflt for "".
+func (a *app) overrideName(ref, dflt string) string {
+	if ref == "" {
+		return dflt
+	}
+	r := models.ParseRef(ref)
+	if p, ok := a.prov.list.Peek().Find(r.Provider); ok {
+		if m, ok := p.Model(r.Model); ok {
+			return provName(p) + " · " + m.Label()
+		}
+	}
+	return ref
 }
 
 // askAgentRow chooses the definition Ask Automan's tasks run. It shows once

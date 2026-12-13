@@ -32,6 +32,7 @@ import (
 	"github.com/zero-agentic/automan/internal/home"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -225,10 +226,13 @@ func runApp(args []string) error {
 		Skills:      operator.OpenSkills(h.Skills()),
 		// Batch tasks: the person's tables and templates, each job's file, and the
 		// phones they run on.
-		Datasets:  dataset.Open(h.Datasets()),
-		Templates: templates,
-		JobsDir:   h.Jobs(),
-		Phones:    rg.G,
+		Datasets:      dataset.Open(h.Datasets()),
+		Templates:     templates,
+		RPA:           store.OpenStore(h.RPA()),
+		RPAModel:      settings.RPAModel,
+		VerifierModel: settings.VerifierModel,
+		JobsDir:       h.Jobs(),
+		Phones:        rg.G,
 		// The OpenAI-compatible models that call tools only through the
 		// Responses API, as their services said.
 		Learned: ai.OpenLearned(h.ModelLearned()),
@@ -272,6 +276,11 @@ func runApp(args []string) error {
 		return s.PilotConfig(provs.List()), s.AskAutoman
 	}))
 	defer rg.MCP.SetTasks(nil)
+	rg.MCP.SetRPA(ask.RPAForAgents(func() (operator.Config, bool) {
+		s := askCfg.Load()
+		return s.PilotConfig(provs.List()), s.AskAutoman
+	}))
+	defer rg.MCP.SetRPA(nil)
 	// Agents come in only now: an agent that comes as Automan starts would
 	// be told before SetTasks that tasks run only while the window is open.
 	go func() {
@@ -322,6 +331,9 @@ func runApp(args []string) error {
 		Schedules: schedules,
 		OnSettings: func(old, s ui.Settings) {
 			askCfg.Store(&s)
+			if s.RPAModel != old.RPAModel || s.VerifierModel != old.VerifierModel {
+				ask.SetRPAModels(s.RPAModel, s.VerifierModel)
+			}
 			// Before applySettings ends the unlock windows: one the person
 			// confirms meanwhile must not open after (pinSource.windowPIN).
 			unlock.on.Store(s.UnlockFromComputer)

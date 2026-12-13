@@ -217,6 +217,7 @@ var modeSentences = map[string]func(policy.Mode) string{
 	extDatasets: datasetsModeSentence,
 	extSubagent: subagentModeSentence,
 	extJobs:     jobsModeSentence,
+	extRPA:      rpaModeSentence,
 }
 
 // modeText is a mode note: the mode, where it comes from, and the sentence

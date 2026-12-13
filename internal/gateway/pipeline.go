@@ -21,9 +21,10 @@ import (
 )
 
 // Action is one input: phone_tap, phone_type, phone_swipe, phone_pinch,
-// phone_drag, phone_key or phone_launch, or a step of phone_batch.
+// phone_drag, phone_key or phone_launch, or a step of phone_batch, which
+// may also be wait_for or app.
 type Action struct {
-	Tool       string // tap, type, swipe, pinch, drag, key or launch
+	Tool       string // tap, type, swipe, pinch, drag, key or launch; in phone_batch, wait_for or app too
 	Ref        int
 	Point      *screen.Point // tap at x,y instead of a ref; a pinch's centre
 	LongPress  bool
@@ -76,6 +77,9 @@ type Action struct {
 	Gone      bool
 	Area      *screen.Rect
 	TimeoutMS int
+	// AppAction is what an app step of phone_batch does to App, as
+	// phone_app does: stop, clear or uninstall (appStep).
+	AppAction string
 	// Settle caps how long the action waits for the screen to settle
 	// before it reads it; nil waits up to SettleMax, and 0 reads it right
 	// away. Where the screen never stops moving (games, video, live maps)
@@ -141,6 +145,19 @@ func (a Action) check() *Result {
 		if _, _, res := checkWait(a.waitRequest(Call{})); res != nil {
 			return res
 		}
+	case "app":
+		if a.Ref > 0 || a.Point != nil || a.Text != "" || a.Direction != "" || a.From != nil || a.To != nil || a.Key != "" ||
+			a.LongPress || a.Append || a.Submit || a.DurationMS != 0 || a.Scale != 0 || a.Rotation != 0 || a.Settle != nil {
+			return bad("an app step takes action, app and a condition.")
+		}
+		switch a.AppAction {
+		case "stop", "clear", "uninstall":
+		default:
+			return bad("an app step's action must be stop, clear or uninstall.")
+		}
+		if strings.TrimSpace(a.App) == "" {
+			return bad("%s takes app: an installed app's name or id, as phone_apps lists it.", a.AppAction)
+		}
 	case "tap":
 		if (a.Ref > 0) == (a.Point != nil) {
 			return bad("phone_tap takes either ref or x and y.")
@@ -192,6 +209,9 @@ func (a Action) check() *Result {
 	}
 	if a.Tool != "launch" && (a.Language != "" || a.Region != "") {
 		return bad("language and region go with phone_launch only.")
+	}
+	if a.Tool != "app" && a.AppAction != "" {
+		return bad("action goes with app steps only.")
 	}
 	if a.Tool != "drag" && (a.HoldMS != 0 || a.PauseMS != nil || len(a.Via) > 0) {
 		return bad("hold_ms, pause_ms and via go with phone_drag only.")
@@ -857,27 +877,31 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 // verdicts join (policy.Verdict.Join); p.decider records which element
 // decided.
 func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
+	pts := p.fingers()
+	var under []screen.Element
+	if len(pts) > 0 && cur != nil {
+		under = make([]screen.Element, 0, len(p.ocr)+8)
+		for _, e := range cur.Elements {
+			if e.Source == screen.SourceOCR || e.Bounds.Empty() || !containsAny(e.Bounds, pts) {
+				continue
+			}
+			if p.target != nil && e.Ref == p.target.Ref && e.Ref != 0 {
+				continue
+			}
+			under = append(under, e)
+		}
+		under = append(under, p.ocr...)
+	}
+	if p.input.Op == policy.OpTap && p.hasPt && p.target == nil && len(under) == 0 {
+		p.input.BlindTap = true
+	}
 	v := g.policy.Evaluate(p.input)
 	p.decider = p.target
-	pts := p.fingers()
-	if len(pts) == 0 {
-		return v
-	}
-	under := make([]screen.Element, 0, len(p.ocr)+8)
-	for _, e := range cur.Elements {
-		if e.Source == screen.SourceOCR || e.Bounds.Empty() || !containsAny(e.Bounds, pts) {
-			continue
-		}
-		if p.target != nil && e.Ref == p.target.Ref && e.Ref != 0 {
-			continue
-		}
-		under = append(under, e)
-	}
-	under = append(under, p.ocr...)
 	for i := range under {
 		e := under[i]
 		in := p.input
 		in.Target = &e
+		in.BlindTap = false
 		w := g.policy.Evaluate(in)
 		if w.Decision > v.Decision {
 			p.decider = &e
@@ -1045,6 +1069,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	}
 	g.mu.Lock()
 	apps := append([]string(nil), l.apps...)
+	stage := l.stage.Clone()
 	seen := l.baseline
 	fgAllowed := allowsLocked(l, fg)
 	front := frontLocked(d, fg)
@@ -1053,7 +1078,7 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	virtual := d.info.Virtual
 	g.mu.Unlock()
 	p.input = policy.Input{App: fg, Screen: cur, TaskApps: apps, LongPress: a.LongPress,
-		AllowBlocked: fgAllowed, Virtual: virtual}
+		AllowBlocked: fgAllowed, Virtual: virtual, Stage: stage}
 	if scope.Mode == ScopeApps {
 		p.input.Scoped, p.input.ScopeApps = true, scope.Apps
 	}
@@ -1967,7 +1992,13 @@ func (g *Gateway) cancelled(l *lease, id string) *Result {
 // waited on, an error result when the call is wrong, or an empty result
 // when the call should ask again.
 func (g *Gateway) checkApproval(id string, b approval.Binding) *Result {
-	err := g.approvals.Check(id, b)
+	return approvalError(id, g.approvals.Check(id, b))
+}
+
+// approvalError is checkApproval's answer to err: nil when the call may use
+// the approval, an empty result when it expired and the call asks again,
+// or else the error.
+func approvalError(id string, err error) *Result {
 	switch {
 	case err == nil:
 		return nil

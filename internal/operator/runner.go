@@ -41,6 +41,8 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
+	"github.com/zero-agentic/automan/internal/rpa/engine"
+	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -106,6 +108,13 @@ type Options struct {
 	// Templates are the batch tasks the person saved to start again; nil keeps
 	// them in memory only.
 	Templates *Templates
+	// RPA stores saved flow YAML files (~/.automan/rpa/).
+	RPA *store.Store
+	// RPAModel and VerifierModel are optional provider/model refs from
+	// Settings (Decision W3: Flow override > Settings > main model).
+	RPAModel       string
+	VerifierModel  string
+	VisualVerifier engine.VisualVerifier
 	// JobsDir is the folder where each batch task keeps its file
 	// (jobstore.go); empty keeps none.
 	JobsDir string
@@ -180,6 +189,8 @@ type Runner struct {
 	runs   map[string]*run
 	active map[string]string
 	claims map[string]*phoneClaim
+	// flows are the flows agents started over MCP, by task ID (rpa_task.go).
+	flows map[string]*flowTask
 	// index is every conversation on disk (index.go), opening those Open
 	// reads back now, and openFailed why it could not read others.
 	index      *index
@@ -222,7 +233,7 @@ func New(o Options) *Runner {
 		o.Templates, _ = OpenTemplates("")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, claims: map[string]*phoneClaim{}, index: newIndex(), opening: map[string]bool{}, openFailed: map[string]error{},
+	r := &Runner{opt: o, ctx: ctx, cancel: cancel, runs: map[string]*run{}, active: map[string]string{}, claims: map[string]*phoneClaim{}, flows: map[string]*flowTask{}, index: newIndex(), opening: map[string]bool{}, openFailed: map[string]error{},
 		jobs: map[string]*jobRun{}}
 	r.restore()
 	r.loadJobs()

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/rpa/engine"
 )
 
 // JobState is where a job stands.
@@ -96,6 +97,10 @@ type Job struct {
 	// Out are the phones the person took out of the job (RemovePhone, Stop
 	// on a row); only Rejoin brings one back.
 	Out []string `json:"out,omitempty"`
+	// Quarantined holds phones automatically isolated from taking further
+	// rows because flow preflight or teardown verification failed,
+	// mapped to the reason; Rejoin clears a phone once cleaned manually.
+	Quarantined map[string]string `json:"quarantined,omitempty"`
 	// Continued: the person ended the trial (ContinueJob).
 	Continued bool `json:"continued,omitempty"`
 	// NeedsGrant: the job cannot go on until the person authorizes it again.
@@ -109,8 +114,15 @@ type Job struct {
 	Subs []SubTask `json:"subs,omitempty"`
 }
 
-// isOut reports whether the person took the phone out of the job.
-func (j Job) isOut(device string) bool { return slices.Contains(j.Out, device) }
+// isOut reports whether the phone is removed or quarantined from the job.
+func (j Job) isOut(device string) bool {
+	return slices.Contains(j.Out, device) || j.Quarantined[device] != ""
+}
+
+// QuarantineReason returns why device is quarantined in j, or "" if not.
+func (j Job) QuarantineReason(device string) string {
+	return j.Quarantined[device]
+}
 
 // SubTask is one attempt at a row.
 type SubTask struct {
@@ -143,9 +155,12 @@ type SubTask struct {
 	// after.
 	Held *Held `json:"held,omitempty"`
 	// Allow is what the person allowed for this attempt (AnswerHeld).
-	Allow   *Allowance `json:"allow,omitempty"`
-	Started time.Time  `json:"started,omitzero"`
-	Ended   time.Time  `json:"ended,omitzero"`
+	Allow *Allowance `json:"allow,omitempty"`
+	// Flow holds the structured step/verification/teardown report when
+	// this row ran a flow.
+	Flow    *engine.Result `json:"flow,omitempty"`
+	Started time.Time      `json:"started,omitzero"`
+	Ended   time.Time      `json:"ended,omitzero"`
 }
 
 // Held is the approval an unattended row asked for that nobody answered.
@@ -175,6 +190,14 @@ func (s SubTask) clone() SubTask {
 	if s.Allow != nil {
 		a := *s.Allow
 		s.Allow = &a
+	}
+	if s.Flow != nil {
+		w := *s.Flow
+		w.PreflightChecks = slices.Clone(w.PreflightChecks)
+		w.Steps = slices.Clone(w.Steps)
+		w.TeardownSteps = slices.Clone(w.TeardownSteps)
+		w.Outputs = maps.Clone(w.Outputs)
+		s.Flow = &w
 	}
 	return s
 }
@@ -267,7 +290,7 @@ func (s jobStore) read(id string) (storedJob, error) {
 	if j.ID != id {
 		return storedJob{}, fmt.Errorf("the file holds job %q", j.ID)
 	}
-	if j.Spec.Dist == "" || len(j.Spec.Instructions) == 0 {
+	if j.Spec.Dist == "" || (len(j.Spec.Instructions) == 0 && j.Spec.Flow == nil && j.Spec.FlowID == "") {
 		return storedJob{}, errOldJob
 	}
 	data, err = os.ReadFile(s.rowsPath(id))

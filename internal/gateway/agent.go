@@ -11,8 +11,6 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
-	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -210,6 +208,8 @@ type Result struct {
 	// before what it waited for came, or a swipe with until before its text
 	// showed (batchstep.go). phone_batch stops there.
 	cut bool
+	// missed: a phone_batch step's find matched no element (findTarget).
+	missed bool
 	// unplaced is the note finish added on elements of the screen without
 	// a position (unplacedNoteLocked), for a swipe with until, which shows
 	// only its last read.
@@ -218,6 +218,31 @@ type Result struct {
 
 // IsError reports whether the result is an error rather than a status.
 func (r *Result) IsError() bool { return r.Error != "" }
+
+// Outcome is how a phone_batch step ended, for a program that drives the
+// batch: "pending" (approval_pending), "failed" (an error, or a status
+// other than settled), "skipped" (its condition), "cut" (the call's budget
+// cut it short), "unchanged" (its tap left a switch as it was), "missed"
+// (find, until or wait_for did not find its text) or "done".
+func (r *Result) Outcome() string {
+	switch {
+	case r.missed:
+		return "missed"
+	case r.Status == StatusPending:
+		return "pending"
+	case r.IsError() || r.Status != StatusSettled:
+		return "failed"
+	case r.Skipped:
+		return "skipped"
+	case r.cut:
+		return "cut"
+	case r.unchanged:
+		return "unchanged"
+	case r.Matched != nil && !*r.Matched:
+		return "missed"
+	}
+	return "done"
+}
 
 func errResult(code ErrorCode, format string, args ...any) *Result {
 	return &Result{Error: code, Message: fmt.Sprintf(format, args...)}
@@ -2027,16 +2052,17 @@ func quoteList(texts []string, last string) string {
 }
 
 // screenShows returns the first of texts, in the order given, that an
-// element's label or an event shows (containsText), or "" when none does.
-// With an area, an element counts only when its centre, the @x,y on its
-// line, lies inside; events have no place on the screen and do not count.
+// element's label or an event shows (screen.ContainsText), or "" when none
+// does. With an area, an element counts only when its centre, the @x,y on
+// its line, lies inside; events have no place on the screen and do not
+// count.
 func screenShows(s *screen.Screen, evs []screen.Event, texts []string, area *screen.Rect) string {
 	for _, t := range texts {
 		for _, e := range s.Elements {
 			if area != nil && (e.Bounds.Empty() || !area.Contains(e.Bounds.Center())) {
 				continue
 			}
-			if containsText(e.Label, t) {
+			if screen.ContainsText(e.Label, t) {
 				return t
 			}
 		}
@@ -2044,51 +2070,12 @@ func screenShows(s *screen.Screen, evs []screen.Event, texts []string, area *scr
 			continue
 		}
 		for _, ev := range evs {
-			if containsText(ev.Text, t) {
+			if screen.ContainsText(ev.Text, t) {
 				return t
 			}
 		}
 	}
 	return ""
-}
-
-// containsText reports whether label contains text, ignoring case. Where a
-// script puts spaces between words, the text must match whole words, so
-// waiting for "Stop" is not answered by the "Stopwatch" tab already on the
-// screen; Chinese, Japanese, Korean and Thai text matches anywhere, as
-// their words run together.
-func containsText(label, text string) bool {
-	l, t := strings.ToLower(label), strings.ToLower(text)
-	if t == "" {
-		return false
-	}
-	first, _ := utf8.DecodeRuneInString(t)
-	last, _ := utf8.DecodeLastRuneInString(t)
-	for i := 0; i <= len(l); {
-		j := strings.Index(l[i:], t)
-		if j < 0 {
-			return false
-		}
-		start, end := i+j, i+j+len(t)
-		before, _ := utf8.DecodeLastRuneInString(l[:start])
-		after, _ := utf8.DecodeRuneInString(l[end:])
-		if !(wordRune(before) && wordRune(first)) && !(wordRune(last) && wordRune(after)) {
-			return true
-		}
-		_, size := utf8.DecodeRuneInString(l[start:])
-		i = start + size
-	}
-	return false
-}
-
-// wordRune reports whether r is a letter or digit of a script that
-// separates its words with spaces.
-func wordRune(r rune) bool {
-	if !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-		return false
-	}
-	return !unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana, unicode.Hangul,
-		unicode.Thai, unicode.Lao, unicode.Khmer, unicode.Myanmar)
 }
 
 // Apps implements phone_apps: installed apps inside the agent's scope.
@@ -2517,8 +2504,8 @@ func (g *Gateway) unlockedHandoffResult(ctx context.Context, l *lease, r windowR
 	g.startShot(l.dev, cur)
 	res.Status = StatusSettled
 	res.Message = "Automan unlocked the phone with its saved PIN, as the person allows for now. Nobody was asked; go on with the task."
-	if r == fullUnlocked {
-		res.Message = "Automan unlocked the phone with its saved PIN, as Full access allows. Nobody was asked; go on with the task."
+	if r == modeUnlocked {
+		res.Message = "Automan unlocked the phone with its saved PIN, as the task's mode allows. Nobody was asked; go on with the task."
 	}
 	if r == windowNoNeed {
 		res.Message = "The phone is no longer locked. Nobody was asked; go on with the task."
@@ -2558,12 +2545,14 @@ func (g *Gateway) readBack(ctx context.Context, l *lease) (*screen.Screen, error
 // batch goes on. A wait_for step that ends without what it waited for, and
 // a swipe with until whose text does not show, stop it as a step that did
 // not take does (Result.Matched false), and so does one the call's budget
-// cut short (Result.cut).
+// cut short (Result.cut). An app step stops, clears or uninstalls an app
+// as phone_app does (appStep).
 //
 // A step that waits for the person (approval_pending) is finished by the
 // batch repeated from that step on, with its approval_id on it: the steps
 // before it ran already, and a step with find, a condition or until cannot
-// go alone (Session.Act).
+// go alone (Session.Act). An app step's approval is phone_app's, and is
+// finished the same way.
 func (s *Session) Batch(ctx context.Context, req BatchRequest) *Result {
 	res := s.batch(ctx, req)
 	if s.agent.Pilot {
@@ -2629,6 +2618,10 @@ func (s *Session) batch(ctx context.Context, req BatchRequest) *Result {
 			// A wait lasts as long as it is asked to, which tells nothing of
 			// how long the phone takes to answer: longest stays as it is.
 			r = g.waitStep(ctx, l, c, a)
+		case a.Tool == "app":
+			start := time.Now()
+			r = g.appStep(ctx, l, c, a)
+			longest = max(longest, time.Since(start))
 		case a.Until != "":
 			r = g.swipeUntil(ctx, l, c, a, &longest)
 		default:
@@ -2682,7 +2675,11 @@ func (s *Session) batch(ctx context.Context, req BatchRequest) *Result {
 	case n < total:
 		out.Message = fmt.Sprintf("Stopped at step %d of %d.", n, total)
 	}
-	return g.finish(l, out)
+	// A Stop or a pause puts its own result in place of the batch's; it
+	// still lists the steps that ran.
+	res = g.finish(l, out)
+	res.Steps = out.Steps
+	return res
 }
 
 // stepSpan names steps from to to: "step 3" or "steps 1-2".

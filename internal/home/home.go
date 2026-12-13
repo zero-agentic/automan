@@ -94,6 +94,7 @@ func (h Home) PhoneIdentities() string       { return h.join("phones", "identiti
 func (h Home) CompanionManualPhones() string { return h.join("phones", "companion-manual.json") }
 func (h Home) Agents() string                { return h.join("agents") }
 func (h Home) Skills() string                { return h.join("skills") }
+func (h Home) RPA() string                   { return h.join("rpa") }
 func (h Home) Memory() string                { return h.join("memory.json") }
 func (h Home) Datasets() string              { return h.join("datasets") }
 func (h Home) Templates() string             { return h.join("templates.json") }

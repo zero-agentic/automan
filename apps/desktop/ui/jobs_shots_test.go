@@ -98,16 +98,6 @@ func TestJobScreenshots(t *testing.T) {
 			refreshJobs(ta, tt)
 			settle(tt)
 			shot(tt, name("list"))
-			press(t, tt, locales.TasksHistory())
-			settle(tt)
-			shot(tt, name("history"))
-			if _, err := fp.templates.Save(operator.Template{Name: running.Spec.Title, Spec: againSpec(running)}); err != nil {
-				t.Fatal(err)
-			}
-			press(t, tt, locales.TasksTemplates())
-			settle(tt)
-			shot(tt, name("templates"))
-			press(t, tt, locales.JobsStateRunning())
 
 			ta.page.Set(pageActivity)
 			ta.waitFor(t, "Activity", func() bool { tt.Frame(); return len(ta.history.Peek()) > 0 })

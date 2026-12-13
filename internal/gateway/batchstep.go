@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/approval"
+	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -20,12 +22,14 @@ import (
 //   - a condition (if_shown, if_not_shown, if_on, if_off) runs the step
 //     only when the screen meets it, and skips it otherwise (stepGate);
 //   - a swipe with until swipes again until the text shows (swipeUntil);
-//   - wait_for waits as phone_wait_for does (waitStep).
+//   - wait_for waits as phone_wait_for does (waitStep);
+//   - app stops an app, clears its data or uninstalls it as phone_app does,
+//     asking the person as it would (appStep).
 //
-// Text matches as phone_wait_for's does (containsText), against the labels
-// of the elements in the read the step starts from. Every input still runs
-// through act, one at a time: the rules, approvals, history, Stop and the
-// person taking over treat it as any other step's.
+// Text matches as phone_wait_for's does (screen.ContainsText), against the
+// labels of the elements in the read the step starts from. Every input
+// still runs through act, one at a time: the rules, approvals, history,
+// Stop and the person taking over treat it as any other step's.
 
 // defaultUntilSwipes is how many times a swipe with until swipes at most
 // when it does not say (max_swipes).
@@ -122,52 +126,6 @@ func (a Action) waitRequest(c Call) WaitForRequest {
 	return WaitForRequest{Call: c, Text: a.Text, Any: a.Any, Gone: a.Gone, Area: a.Area, TimeoutMS: a.TimeoutMS}
 }
 
-// matchElements returns the elements of view whose label shows text, as
-// phone_wait_for matches it (containsText), of role unless that is "".
-// Never one that stands in for what Automan hid (Element.Hidden). Text read
-// from the screen's picture that lies on a matching element of the tree is
-// that element's text read again and does not count twice.
-func matchElements(view *screen.Screen, text, role string) []screen.Element {
-	var tree, ocr []screen.Element
-	for _, e := range view.Elements {
-		if e.Hidden || (role != "" && e.Role != role) || !containsText(e.Label, text) {
-			continue
-		}
-		if e.Source == screen.SourceOCR {
-			ocr = append(ocr, e)
-		} else {
-			tree = append(tree, e)
-		}
-	}
-	hits := tree
-	for _, o := range ocr {
-		on := false
-		for _, t := range tree {
-			if !o.Bounds.Empty() && t.Bounds.Contains(o.Bounds.Center()) {
-				on = true
-				break
-			}
-		}
-		if !on {
-			hits = append(hits, o)
-		}
-	}
-	return hits
-}
-
-// hitList lists elements as the agent reads them, the first ten.
-func hitList(hits []screen.Element) string {
-	var lines []string
-	for i, e := range hits {
-		if i == 10 {
-			lines = append(lines, fmt.Sprintf("and %d more", len(hits)-i))
-			break
-		}
-		lines = append(lines, e.Line())
-	}
-	return strings.Join(lines, "; ")
-}
-
 // findTarget finds the element a step names by its text (Action.Find) on
 // the screen it starts from, and returns the step with that element's ref,
 // or, for text read from the screen's picture, which has no ref, with its
@@ -187,14 +145,16 @@ func (g *Gateway) findTarget(l *lease, a Action, cur *screen.Screen) (Action, *R
 	if a.Role != "" {
 		what += " with role " + a.Role
 	}
-	hits := matchElements(view, a.Find, a.Role)
+	hits := screen.MatchElements(view, a.Find, a.Role)
 	switch {
 	case len(hits) == 0:
-		return a, g.attachScreen(l, errResult(ErrNotFound, "No element labelled %s is on the screen. Nothing was done.", what), cur)
+		res := errResult(ErrNotFound, "No element labelled %s is on the screen. Nothing was done.", what)
+		res.missed = true
+		return a, g.attachScreen(l, res, cur)
 	case len(hits) > 1:
 		return a, g.attachScreen(l, errResult(ErrInvalidArgument,
 			"%d elements labelled %s are on the screen, so Automan did not pick one. Nothing was done. "+
-				"Narrow find with role or a longer text, or use the ref: %s.", len(hits), what, hitList(hits)), cur)
+				"Narrow find with role or a longer text, or use the ref: %s.", len(hits), what, screen.HitList(hits)), cur)
 	}
 	e := hits[0]
 	if e.Ref > 0 {
@@ -260,7 +220,7 @@ func condNotMet(a Action, view *screen.Screen) (string, *Result) {
 		}
 	case c.On != "" || c.Off != "":
 		name := c.On + c.Off
-		hits := matchElements(view, name, screen.RoleSwitch)
+		hits := screen.MatchElements(view, name, screen.RoleSwitch)
 		switch {
 		case len(hits) == 0:
 			return "", errResult(ErrNotFound,
@@ -268,7 +228,7 @@ func condNotMet(a Action, view *screen.Screen) (string, *Result) {
 		case len(hits) > 1:
 			return "", errResult(ErrInvalidArgument,
 				"%d switches labelled “%s” are on the screen, so the step's condition cannot be checked. Nothing was done. "+
-					"Name one with a longer text: %s.", len(hits), name, hitList(hits))
+					"Name one with a longer text: %s.", len(hits), name, screen.HitList(hits))
 		}
 		sw := hits[0]
 		on := sw.Has(screen.StateChecked)
@@ -351,7 +311,7 @@ func untilShows(s *screen.Screen, text string) (shown, listed bool) {
 	for _, e := range s.Elements {
 		ocr := e.Source == screen.SourceOCR
 		places = places || (!ocr && !e.Bounds.Empty())
-		if !containsText(e.Label, text) {
+		if !screen.ContainsText(e.Label, text) {
 			continue
 		}
 		if ocr || !e.Bounds.Empty() {
@@ -402,6 +362,68 @@ func (g *Gateway) waitStep(ctx context.Context, l *lease, c Call, a Action) *Res
 			human(g.opt.CallBudget), human(timeout)))
 	}
 	return g.finish(l, res)
+}
+
+// appStep runs an app step of phone_batch: phone_app's stop, clear or
+// uninstall within the batch's call (appAct). Its condition is checked on
+// the screen the step starts from, as a wait_for step's is. Repeated with
+// the approval_id of its own approval (appApproval), the step goes on to
+// the person's answer, asked once the condition held.
+func (g *Gateway) appStep(ctx context.Context, l *lease, c Call, a Action) *Result {
+	if c.ApprovalID != "" {
+		ok, res := g.appApproval(l, c.ApprovalID, a)
+		if res != nil {
+			return g.finish(l, res)
+		}
+		if !ok {
+			c.ApprovalID = "" // it expired: ask again
+		}
+	}
+	if a.If.count() > 0 && c.ApprovalID == "" {
+		if res := g.gate(l, "", false); res != nil {
+			return g.finish(l, res)
+		}
+		g.readyScreen(ctx, l)
+		cur, err := g.startScreen(ctx, l, c)
+		if err != nil {
+			return g.finish(l, g.readError(l, err))
+		}
+		if res := g.stepGate(l, a, cur); res != nil {
+			return g.finish(l, res)
+		}
+	}
+	if a.AppAction == "clear" {
+		// Such a phone clears by installing the app again from its files,
+		// which a step does not take.
+		dev := g.driverOf(l.dev)
+		_, manages := dev.(driver.AppManager)
+		if _, inPlace := dev.(driver.AppClearer); manages && !inPlace {
+			return g.finish(l, errResult(ErrInvalidArgument, "%s cannot clear one app's data in place, and a phone_batch step cannot "+
+				"install the app again: call phone_app clear with paths, its .ipa or .app folder, instead. Nothing was done.", l.dev.name()))
+		}
+	}
+	return g.finish(l, g.appAct(ctx, l, AppRequest{Call: c, Action: a.AppAction, App: a.App}))
+}
+
+// appApproval checks the approval_id of an app step of phone_batch: it must
+// name the approval this lease opened for the same action on the same app.
+// ok is false when that approval expired, and the step asks again; res is
+// set when the id is unknown, used, or another call's.
+func (g *Gateway) appApproval(l *lease, id string, a Action) (ok bool, res *Result) {
+	info, err := g.approvals.Get(id)
+	if err == nil {
+		ask, _ := info.Data.(*appAsk)
+		b := info.Binding
+		if ask == nil || b.Session != l.session.id || b.Lease != l.id || b.Tool != "phone_app" ||
+			string(ask.op) != a.AppAction || ask.app != strings.TrimSpace(a.App) {
+			err = approval.ErrMismatch
+		}
+	}
+	res = approvalError(id, err)
+	if res != nil && res.Error == "" {
+		return false, nil
+	}
+	return res == nil, res
 }
 
 // swipeUntil runs a phone_batch swipe with until: it swipes until the text

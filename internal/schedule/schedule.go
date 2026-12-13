@@ -55,10 +55,14 @@ type Schedule struct {
 	// that needs the person waits for them Wait minutes (0 for the job's
 	// default), and they are told of it when Notify. Desktop only.
 	Template string `json:"template,omitempty"`
-	Target   Target `json:"target,omitzero"`
-	Wait     int    `json:"wait,omitempty"`
-	Notify   bool   `json:"notify,omitempty"`
-	Repeat   string `json:"repeat"`
+	// Flow is, in place of Task/Template, an RPA flow id
+	// (~/.automan/rpa/<id>.yaml) started as a job on Target's phones
+	// (empty Target runs on all idle phones). Desktop only.
+	Flow   string `json:"flow,omitempty"`
+	Target Target `json:"target,omitzero"`
+	Wait   int    `json:"wait,omitempty"`
+	Notify bool   `json:"notify,omitempty"`
+	Repeat string `json:"repeat"`
 	// Date is Once's day, "2006-01-02".
 	Date string `json:"date,omitempty"`
 	// Times are the times of day, "15:04", sorted: Once's one, the times
@@ -233,6 +237,7 @@ func clock(t string) (h, m int) {
 func (s Schedule) Normalize() Schedule {
 	s.Task = strings.TrimSpace(s.Task)
 	s.Template = strings.TrimSpace(s.Template)
+	s.Flow = strings.TrimSpace(s.Flow)
 	s.Target.Group = strings.TrimSpace(s.Target.Group)
 	s.Condition = strings.TrimSpace(s.Condition)
 	s.Zone = strings.TrimSpace(s.Zone)
@@ -269,12 +274,24 @@ func (s Schedule) Normalize() Schedule {
 // Validate checks a schedule the person saves, at now, in local for an
 // empty Zone. A Once in the past is an error.
 func (s Schedule) Validate(now time.Time, local *time.Location) error {
+	kinds := 0
+	if s.Task != "" {
+		kinds++
+	}
+	if s.Template != "" {
+		kinds++
+	}
+	if s.Flow != "" {
+		kinds++
+	}
 	switch {
-	case s.Task != "" && s.Template != "":
+	case kinds > 1:
 		return ErrTaskAndTemplate
-	case s.Task == "" && s.Template == "":
+	case kinds == 0:
 		return ErrNoTask
 	case s.Template != "" && (s.Target.IsZero() || s.Device != ""):
+		return ErrNoTarget
+	case s.Flow != "" && s.Device != "":
 		return ErrNoTarget
 	case s.Task != "" && (!s.Target.IsZero() || s.Wait != 0 || s.Notify):
 		return ErrTaskAndTemplate
