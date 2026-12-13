@@ -200,8 +200,8 @@ func TestQuitShimStartsTheSessionWithoutAutoman(t *testing.T) {
 	if !res.IsError || text != notRunning {
 		t.Fatalf("a call after the quit: %v %q", res.IsError, text)
 	}
-	if err := cs.Ping(ctx, nil); err != nil {
-		t.Fatalf("ping: %v", err)
+	if _, err := cs.ListTools(ctx, nil); err != nil {
+		t.Fatalf("list tools: %v", err)
 	}
 	if _, err := os.Stat(d.DaemonLog()); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("the shim started something: %v", err)

@@ -265,7 +265,7 @@ func newStack(host netip.Addr, mtu int) (*stack.Stack, *channel.Endpoint, tcpip.
 	}
 	addr := tcpip.ProtocolAddress{
 		Protocol:          ipv6.ProtocolNumber,
-		AddressWithPrefix: tcpip.AddressWithPrefix{Address: tcpip.AddrFrom16(host.As16()), PrefixLen: 64},
+		AddressWithPrefix: netip.PrefixFrom(host, 64),
 	}
 	if err := s.AddProtocolAddress(nic, addr, stack.AddressProperties{}); err != nil {
 		s.Close()

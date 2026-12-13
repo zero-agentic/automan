@@ -235,7 +235,7 @@ func TestSetToken(t *testing.T) {
 		t.Fatalf("the new token: %v", err)
 	}
 	for name, cs := range map[string]*sdk.ClientSession{"made with the old token": before, "made with the new one": after} {
-		if err := cs.Ping(context.Background(), nil); err != nil {
+		if _, err := cs.ListTools(context.Background(), nil); err != nil {
 			t.Fatalf("the connection %s: %v", name, err)
 		}
 	}
