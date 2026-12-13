@@ -574,6 +574,23 @@ type LanguageReporter interface {
 	Language() string
 }
 
+// OverlayChecker looks, just before a tap, at where system windows have
+// come over the app since the last read and take touches, such as a
+// notification banner that arrived after the read the tap was aimed on
+// (GitHub issue #330): the gateway then sends no touch that such a window
+// would take instead of what it was aimed at. A window the last read showed
+// is not new: the read left out the app's elements under it and listed the
+// window's own. An error means the driver could not tell in time, and the
+// tap goes ahead.
+type OverlayChecker interface {
+	// NewOverlays returns the places, in screen pixels as reads give them,
+	// of the system windows over the app that take touches and that the
+	// last read did not show: none while the system's own screen (the
+	// home screen, the lock screen) is in front. It returns by ctx's
+	// deadline.
+	NewOverlays(ctx context.Context) ([]screen.Rect, error)
+}
+
 // FrameShooter is a Device whose screenshots are slow where a frame of its
 // live video is not: an iPhone over Wi-Fi, whose screenshot is a PNG of up
 // to 15 MB. ScreenshotFromFrame returns the screen taken from frame (a

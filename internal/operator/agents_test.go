@@ -275,8 +275,8 @@ func TestAgentCancelsATask(t *testing.T) {
 	}
 	<-asked
 	text, _ = a.call(t, "phone_task_cancel", map[string]any{"task_id": id})
-	if !strings.Contains(text, "task_id: "+id) {
-		t.Fatalf("cancel:\n%s", text)
+	if !strings.HasPrefix(text, "cancelled · task_id: "+id) {
+		t.Fatalf("cancel answers before the task ended:\n%s", text)
 	}
 	text = a.waitEnd(t, id)
 	if !strings.HasPrefix(text, "cancelled") {
@@ -289,6 +289,40 @@ func TestAgentCancelsATask(t *testing.T) {
 	// The phone is free again.
 	if d := h.g.Devices()[0]; d.TaskID != "" {
 		t.Fatalf("the phone still runs %s", d.TaskID)
+	}
+}
+
+// TestAgentCancelsAWaitingTask: cancelling a task that waits for the person
+// answers that it is cancelled, takes the card back, and leaves the phone
+// free for the next task at once.
+func TestAgentCancelsAWaitingTask(t *testing.T) {
+	h := newHarness(t, func(o *gateway.Options) { o.TrustNewAgents = true })
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t1", "phone_request_approval", map[string]any{"summary": "Order lunch?"}))
+		},
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Looked."}))
+		},
+	}
+	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
+	text, _ := a.call(t, "phone_task_run", map[string]any{"task": "Order lunch"})
+	id := taskID(t, text)
+	if text, _ = a.call(t, "phone_task_wait", map[string]any{"task_id": id, "timeout_ms": 5000}); firstWord(text) != "waiting_for_person" {
+		t.Fatalf("wait:\n%s", text)
+	}
+	if text, _ = a.call(t, "phone_task_cancel", map[string]any{"task_id": id}); !strings.HasPrefix(text, "cancelled · task_id: "+id) {
+		t.Fatalf("cancel:\n%s", text)
+	}
+	if n := h.g.Needs(); len(n) != 0 {
+		t.Fatalf("cards left: %+v", n)
+	}
+	text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Look around"})
+	if isErr {
+		t.Fatalf("the next task:\n%s", text)
+	}
+	if text = a.waitEnd(t, taskID(t, text)); firstWord(text) != "done" {
+		t.Fatalf("the next task ended:\n%s", text)
 	}
 }
 

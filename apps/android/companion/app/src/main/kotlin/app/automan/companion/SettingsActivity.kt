@@ -717,7 +717,7 @@ class SettingsActivity : Activity() {
                 }
                 val clip = ClipData.newPlainText(
                     "Automan",
-                    "claude mcp add --transport http automan $url --header \"Authorization: Bearer $token\"",
+                    LocalAgents.command(url, token),
                 )
                 clip.description.extras = PersistableBundle().apply { putBoolean(TextSetter.EXTRA_IS_SENSITIVE, true) }
                 getSystemService(ClipboardManager::class.java)?.setPrimaryClip(clip)

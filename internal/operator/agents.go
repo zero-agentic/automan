@@ -136,14 +136,29 @@ func (r *Runner) Wait(ctx context.Context, agent, id string, version int) (Statu
 	return ru.withMode(statusOf(ru.s.Wait(ctx, version))), nil
 }
 
-// Cancel ends the task with the ID that agent handed Automan, as Cancelled.
-// The task's lease ends with it, so the phone is free.
+// cancelWait is how long Cancel waits for the task's end: less than the
+// 5 s `automan task` gives the call after Ctrl-C.
+const cancelWait = 3 * time.Second
+
+// Cancel ends the task with the ID that agent handed Automan, as Cancelled,
+// and returns its status once it ended, or as it is after cancelWait. The
+// task's lease ends with it, so the phone is free.
 func (r *Runner) Cancel(agent, id string) (Status, error) {
 	ru := r.find(agent, id)
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	r.cancelRun(ru)
+	if ru.s.Status().Running() {
+		r.cancelRun(ru)
+		ctx, done := context.WithTimeout(r.ctx, cancelWait)
+		defer done()
+		// Wait directly on ru.s: even if trimLocked forgets ru while it
+		// ends, ru.s.Wait still sees the final non-running status and
+		// never spins on a zero Status.
+		for s := ru.s.Status(); s.Running() && ctx.Err() == nil; {
+			s = ru.s.Wait(ctx, s.Version)
+		}
+	}
 	return ru.status(), nil
 }
 

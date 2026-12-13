@@ -140,17 +140,17 @@ func (e *Engine) Evaluate(in Input) Verdict {
 	system := contains(cats, CatSystem)
 
 	credAsk := false
-	if in.Op == OpType && IsCredentialField(in.Target) && !(in.Virtual && e.file.VirtualCredentials) {
+	if sign := credentialSignOf(in); sign != "" && !(in.Virtual && e.file.VirtualCredentials) {
 		switch {
 		case in.Virtual:
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Automan's Settings › Safety."}
+				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. On a virtual phone the person may allow it in Automan's Settings › Safety." + credentialWhy(sign)}
 		case !e.file.PhoneCredentials:
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Automan's Settings › Safety, and then approves it in each app."}
+				Reason: "Automan does not type into password or one-time-code fields unless the person allows it; call phone_handoff so the person can fill it. The person may allow it on phones in Automan's Settings › Safety, and then approves it in each app." + credentialWhy(sign)}
 		case PhoneLockScreen(in, cats):
 			return Verdict{Decision: Deny, Rule: RuleCredentials, Kinds: kinds,
-				Reason: "This field may take the phone's own passcode, which Automan never types, whatever its settings; call phone_handoff so the person can enter it."}
+				Reason: "This field may take the phone's own passcode, which Automan never types, whatever its settings; call phone_handoff so the person can enter it." + credentialWhy(sign)}
 		}
 		// A phone where the person allows it: the person approves, or
 		// always allows it in this app.
@@ -437,4 +437,28 @@ func kindList(kinds []Kind) string {
 		ks[i] = string(k)
 	}
 	return strings.Join(ks, ", ")
+}
+
+// credentialSignOf returns what makes the field a typing goes into a
+// credential field (CredentialSign), or "" for anything else.
+func credentialSignOf(in Input) string {
+	if in.Op != OpType {
+		return ""
+	}
+	return CredentialSign(in.Target)
+}
+
+// credentialWhy tells a refusal of the credentials rule what made the field
+// one, without its text, so that a person can tell a wrong guess apart in
+// a report (GitHub issue #67).
+func credentialWhy(sign string) string {
+	switch sign {
+	case SignSecure:
+		return " The phone marks this field as a secure one."
+	case SignName:
+		return " Automan took it for one by its name."
+	case SignID:
+		return " Automan took it for one by its identifier, which you do not see."
+	}
+	return ""
 }

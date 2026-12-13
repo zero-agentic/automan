@@ -31,20 +31,20 @@ class SteeringTest {
     @Test
     fun sendsWordsOrWhatGoesWithThemOneAtATime() {
         for (mode in listOf(Steering.Mode.NEW, Steering.Mode.STEER, Steering.Mode.CONTINUE)) {
-            assertTrue(Steering.canSend(mode, "tap OK instead", none, busy = false, computer = false))
+            assertTrue(Steering.canSend(mode, "tap OK instead", none, busy = false, others = false))
             // Continue needs words too.
-            assertFalse(Steering.canSend(mode, "  \n", none, busy = false, computer = false))
-            assertFalse(Steering.canSend(mode, "tap OK instead", none, busy = true, computer = false))
+            assertFalse(Steering.canSend(mode, "  \n", none, busy = false, others = false))
+            assertFalse(Steering.canSend(mode, "tap OK instead", none, busy = true, others = false))
             // Pictures or the screen without words: the default words go.
-            assertTrue(Steering.canSend(mode, "", Steering.Extra(screen = true), busy = false, computer = false))
-            assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), busy = false, computer = false))
+            assertTrue(Steering.canSend(mode, "", Steering.Extra(screen = true), busy = false, others = false))
+            assertTrue(Steering.canSend(mode, " ", Steering.Extra(listOf(picture)), busy = false, others = false))
         }
-        assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, busy = false, computer = false))
-        // An answer goes with words only, also while a computer holds the phone.
+        assertFalse(Steering.canSend(Steering.Mode.NONE, "tap OK", none, busy = false, others = false))
+        // An answer goes with words only, also while others hold the phone.
         for (mode in listOf(Steering.Mode.DENY, Steering.Mode.DONE)) {
-            assertTrue(Steering.canSend(mode, "use the other chat", none, busy = false, computer = true))
-            assertFalse(Steering.canSend(mode, " ", Steering.Extra(screen = true), busy = false, computer = false))
-            assertFalse(Steering.canSend(mode, "use the other chat", none, busy = true, computer = false))
+            assertTrue(Steering.canSend(mode, "use the other chat", none, busy = false, others = true))
+            assertFalse(Steering.canSend(mode, " ", Steering.Extra(screen = true), busy = false, others = false))
+            assertFalse(Steering.canSend(mode, "use the other chat", none, busy = true, others = false))
         }
     }
 
@@ -63,11 +63,11 @@ class SteeringTest {
     }
 
     @Test
-    fun waitsForTheComputerToStartOrGoOn() {
-        // Automan on a computer holds the phone: no start, no Continue; a running task still takes messages.
-        assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, busy = false, computer = true))
-        assertFalse(Steering.canSend(Steering.Mode.NEW, "open Clock", none, busy = false, computer = true))
-        assertTrue(Steering.canSend(Steering.Mode.STEER, "go back", none, busy = false, computer = true))
+    fun waitsForOthersToStartOrGoOn() {
+        // An agent on the phone or Automan on a computer holds it: no start, no Continue; a running task still takes messages.
+        assertFalse(Steering.canSend(Steering.Mode.CONTINUE, "go on", none, busy = false, others = true))
+        assertFalse(Steering.canSend(Steering.Mode.NEW, "open Clock", none, busy = false, others = true))
+        assertTrue(Steering.canSend(Steering.Mode.STEER, "go back", none, busy = false, others = true))
     }
 
     @Test
