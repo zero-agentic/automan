@@ -259,8 +259,21 @@ func TestDatasetStructureEdits(t *testing.T) {
 		tt.Key(0, mg.KeyEnter)
 	}
 
-	// New row chooses its first cell, which what is typed fills.
+	// New row appends an empty row without auto-selecting a cell; typing
+	// before clicking does not fill it, while clicking its first cell does.
 	press(t, tt, locales.DatasetsAddRow())
+	get(func(t dataset.Table) bool { return t.Rows == 3 })
+	tt.Type("Ignored")
+	tt.Frame()
+	if got, _ := p.Datasets().Get(info.ID); got.Rows != 3 || got.Cells[2][0] != "" {
+		t.Fatalf("addRow auto-selected a cell: rows=%d row 3 col 0 = %q", got.Rows, got.Cells[2][0])
+	}
+	r2, ok := tt.Find("Old Port")
+	if !ok {
+		t.Fatal("missing Old Port cell")
+	}
+	tt.ClickAt(mg.Point{X: r2.X + r2.W/2, Y: r2.Y + gridRowHeight + r2.H/2})
+	tt.Frame()
 	field("Harbor")
 	get(cellIs(2, 0, "Harbor"))
 
@@ -624,5 +637,30 @@ func TestDatasetsTabFollowsVisualColumnOrder(t *testing.T) {
 	want := []string{"Region", "Email", "Password"}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("orderedColumns = %v, want %v", got, want)
+	}
+}
+
+// TestDatasetHorizontalScrollbarClearsLastRow checks that the grid keeps a
+// dedicated bottom gutter below the last row so the horizontal scroll bar
+// never overlaps the last row.
+func TestDatasetHorizontalScrollbarClearsLastRow(t *testing.T) {
+	ta, p := newDatasetsApp(t)
+	wideCSV := "C1,C2,C3,C4,C5,C6,C7,C8\na1,a2,a3,a4,a5,a6,a7,a8\nb1,b2,b3,b4,b5,b6,b7,b8\n"
+	saveDataset(t, p, "Wide", wideCSV)
+	tt := newTester(t, ta.view, 960, 720)
+	frameUntil(t, ta, tt, "b1")
+
+	lastRow, ok := tt.AccessByRole(mg.RoleRow, locales.DatasetsRowLabel(2))
+	if !ok {
+		t.Fatal("missing last row")
+	}
+	addBtn, ok := tt.AccessByRole(mg.RoleButton, locales.DatasetsAddRow())
+	if !ok {
+		t.Fatal("missing add row button")
+	}
+	gap := addBtn.Bounds.Y - (lastRow.Bounds.Y + lastRow.Bounds.H)
+	if gap < gridScrollbarSpace-1 {
+		t.Fatalf("bottom gutter below last row = %v, want >= %v (addBtn=%+v lastRow=%+v)",
+			gap, gridScrollbarSpace, addBtn.Bounds, lastRow.Bounds)
 	}
 }

@@ -365,12 +365,13 @@ func nameField(name, label string, done func(name string, keep bool)) *mg.TextIn
 	return in
 }
 
-// The grid's sizes: its rows, the column of row numbers, and the column
-// of +.
+// The grid's sizes: its rows, the column of row numbers, the column of +,
+// and the bottom gutter kept clear for the horizontal scroll bar.
 const (
-	gridRowHeight = 36
-	numbersWidth  = 64
-	addWidth      = 40
+	gridRowHeight      = 36
+	gridScrollbarSpace = 14
+	numbersWidth       = 64
+	addWidth           = 40
 )
 
 // The IDs of the grid's columns other than the dataset's, which are by
@@ -438,8 +439,9 @@ func (d *datasetsView) makeGrid() {
 		CellMenu(func(m *mg.Menu, r gridRow, _ int) { d.rowMenu(m, r.id) }).
 		OnActivate(func(gridRow) { grid.EditChosen() }).
 		Label(func() string { return d.table.Get().Name }).
-		Style(s.Shrink(1), s.MinHeight(head+gridRowHeight),
-			s.Height(func() s.Length { return s.Px(head + gridRowHeight*float32(len(d.items.Get()))) }))
+		Style(s.Shrink(1), s.MinHeight(head+gridRowHeight+gridScrollbarSpace),
+			s.Height(func() s.Length { return s.Px(head + gridRowHeight*float32(len(d.items.Get())) + gridScrollbarSpace) }))
+	grid.Rows.Style(s.Padding(0, 0, gridScrollbarSpace, 0))
 	// The rows chosen whole take Delete and Escape, as after a click on
 	// the toolbar; a cell edited takes them first.
 	grid.OnKey(func(k mg.KeyEvent) bool {
@@ -599,8 +601,7 @@ func kindIcon(k dataset.Kind) *mg.SVG {
 	return icText
 }
 
-// newRowLine is New row, under the grid: it adds an empty row at the end
-// and chooses its first cell, for what is typed to fill it.
+// newRowLine is New row, under the grid: it adds an empty row at the end.
 func (d *datasetsView) newRowLine() {
 	mg.ButtonBase().Label(locales.DatasetsAddRow()).Style(newRow).OnClick(d.addRow).Children(func() {
 		mg.Row().Style(s.Width(numbersWidth), s.NoShrink(true), s.Justify(s.End), s.Padding(0, headPadX)).Children(func() {
@@ -729,20 +730,16 @@ func (d *datasetsView) clearRows() {
 	d.cells.Set(mg.ColumnRange{})
 }
 
-// addRow adds an empty row at the end and chooses its first cell, the grid
-// taking the keys.
+// addRow adds an empty row at the end and scrolls it into view without
+// selecting a cell.
 func (d *datasetsView) addRow() {
 	t := d.table.Peek()
 	n := len(t.Cells)
 	if !d.keepEdit(t.InsertRow(n)) {
 		return
 	}
-	first, id := t.Columns[0].Name, d.table.Peek().RowIDs[n]
-	d.picked.Replace(id)
-	d.cursor.Set(id)
-	d.cells.Set(mg.ColumnRange{Cursor: first, Anchor: first})
+	d.clearRows()
 	d.grid.Rows.ScrollTo(n, s.End)
-	d.grid.Rows.Focus()
 }
 
 // insertRow puts an empty row at position at and chooses it.

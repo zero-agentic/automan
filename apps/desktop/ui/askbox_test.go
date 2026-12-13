@@ -853,6 +853,17 @@ func TestComposerResize(t *testing.T) {
 	}
 	var reported Settings
 	ta.opt.OnSettings = func(_, s Settings) { reported = s }
+	fieldH := func() float32 {
+		t.Helper()
+		f, ok := tt.AccessByRole(mg.RoleTextField, locales.AskField())
+		if !ok {
+			t.Fatal("no text field")
+		}
+		return f.Bounds.H
+	}
+	if h := fieldH(); h < composerMinHeight-2 {
+		t.Fatalf("default composer text area height = %v, want at least ~%v (two lines)", h, composerMinHeight)
+	}
 	before := box()
 	drag(-120)
 	if h := box().H; h < before.H+110 || ta.settings.Peek().ComposerHeight == 0 || reported.ComposerHeight != ta.settings.Peek().ComposerHeight {

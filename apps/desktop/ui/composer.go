@@ -439,8 +439,8 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 				return false
 			})
 		dragH := mg.NewSignal(float32(-1))
-		a.composerSize(area, dragH)
 		area.Label(func() string { return words.Get().label }).Disabled(blocked).Style(composerText)
+		a.composerSize(area, dragH)
 		var stopFocus func()
 		mg.OnCleanup(func() {
 			if stopFocus != nil {
@@ -1175,15 +1175,22 @@ func (a *app) composerSize(area *mg.TextAreaElement, dragH *mg.Signal[float32]) 
 		}
 		return composerFit(h, size.Get().Height)
 	})
+	sizeLen := func() s.Length {
+		if h := fit.Get(); h > 0 {
+			return s.Px(h)
+		}
+		return s.Auto
+	}
+	minLen := func() s.Length {
+		if h := fit.Get(); h > 0 {
+			return s.Px(h)
+		}
+		return s.Px(0)
+	}
 	area.Style(
-		s.Height(func() s.Length {
-			if h := fit.Get(); h > 0 {
-				return s.Px(h)
-			}
-			return s.Auto
-		}),
-		s.MinHeight(func() float32 { return fit.Get() }),
-		s.MaxHeight(func() float32 { return fit.Get() }),
+		s.Height(sizeLen),
+		s.MinHeight(minLen),
+		s.MaxHeight(sizeLen),
 	)
 }
 
