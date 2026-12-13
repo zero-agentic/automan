@@ -42,7 +42,7 @@ Claude Code、Codex、Cursor など、どの MCP エージェントでも Automa
 | --- | --- |
 | **Mac** | macOS 13 以降 |
 | **Windows** | Windows 10 または 11、x64 |
-| **Linux** | x86-64、glibc 2.29 以降（Ubuntu 20.04、Debian 11 以降）と GTK 3 |
+| **Linux** | x86-64、glibc 2.29 以降と GTK 4.14 以降（Ubuntu 24.04、Debian 13 以降） |
 | **Android スマホ** | Android 10〜17 と USB ケーブル。adb は Automan に入っています。HarmonyOS 5 以降の Huawei のスマホは Android が動かないので使えません |
 | **iPhone または iPad** | iOS 16 以降と USB ケーブル（[iPhone](#iphone)） |
 | **または仮想スマホ** | iOS シミュレータ（Xcode のある Mac）か Android エミュレータ（Android Studio） |

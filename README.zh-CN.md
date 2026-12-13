@@ -41,7 +41,7 @@ Claude Code、Codex、Cursor 或任何 MCP 智能体通过 Automan 操作真实�
 | --- | --- |
 | **Mac** | macOS 13 或更高版本 |
 | **Windows** | Windows 10 或 11，x64 |
-| **Linux** | x86-64，glibc 2.29 或更高（Ubuntu 20.04、Debian 11 或更新），以及 GTK 3 |
+| **Linux** | x86-64，glibc 2.29 或更高，以及 GTK 4.14 或更高（Ubuntu 24.04、Debian 13 或更新） |
 | **Android 手机** | Android 10 到 17，一根 USB 线。Automan 自带 adb。不支持 HarmonyOS 5 及以后的华为手机，它们不再运行 Android |
 | **iPhone 或 iPad** | iOS 16 或更高版本，一根 USB 线（[iPhone](#iphone)） |
 | **或者虚拟手机** | iOS 模拟器（装了 Xcode 的 Mac）或 Android 模拟器（Android Studio） |

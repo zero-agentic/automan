@@ -41,7 +41,7 @@ Claude Code, Codex, Cursor or any MCP agent operates a real phone through Automa
 | --- | --- |
 | **Mac** | macOS 13 or later |
 | **Windows** | Windows 10 or 11, x64 |
-| **Linux** | x86-64 with glibc 2.29 or later (Ubuntu 20.04, Debian 11 or newer) and GTK 3 |
+| **Linux** | x86-64 with glibc 2.29 or later and GTK 4.14 or later (Ubuntu 24.04, Debian 13 or newer) |
 | **Android phone** | Android 10 to 17 and a USB cable. Automan brings its own adb. Not Huawei phones on HarmonyOS 5 or later, which run no Android |
 | **iPhone or iPad** | iOS 16 or later and a USB cable ([iPhone](#iphone)) |
 | **Or a virtual phone** | An iOS Simulator (Mac with Xcode) or an Android emulator (Android Studio) |
