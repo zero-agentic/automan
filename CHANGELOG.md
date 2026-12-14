@@ -4,6 +4,23 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+#### Features
+
+- RPA: save a phone procedure as a flow that runs the same way each time, on one phone or over a dataset's rows: preflight checks, ordered steps with their checks, and a teardown that cleans up however the steps ended. Rules, blocked apps and approvals apply at every step. A flow file that does not read shows in the list with why, to show in Finder or delete, and the other flows still list. The list filters scheduled flows and those to fix, shows each flow's last runs, and has a menu on ⋯ and on a right click (edit, trial, schedule, copy, YAML, delete); picked flows are copied or deleted together, and deleting asks first, naming the schedules that go with them. Run opens the run panel; a trial is in the menu.
+- RPA editor: an instruction list with a command library, drag and drop (ops move across groups), a searchable command palette (⇧↩), a right-click menu, keyboard shortcuts, undo and redo, and a problems tab that jumps to the field. Edits save as you go; an unfinished flow saves too, and runs wait until its problems are fixed.
+- RPA variables: write `{{name}}` in any instruction text, with `{{` completion; click a variable to see where its value comes from, jump to its uses or rename it. The run panel gives each variable a dataset column or a fixed value.
+- New flow: describe it in one sentence, pick a finished conversation, or start blank. The platform follows the conversation's phone, or the description when it names iPhone or Android.
+- `phone_batch` steps can stop, clear and uninstall apps (`tool: app`), asking first as `phone_app` does; a batch result gives each step's outcome.
+- RPA runs: a step, or a check, that finds the phone locked waits for it to be unlocked, on the phone or from the computer, and goes on where it stopped. Jobs in Auto or Full access start rows on locked phones. A row's drawer shows its whole run as a timeline under a summary of how it ended, how long it took and what it cost, with each step's time, AI steps and wait for an unlock; the run dims behind it, and a click there closes it.
+- Auto now unlocks a locked phone with its saved PIN, as Full access does, scheduled runs included, while Unlock from this computer is on.
+- MCP: `phone_rpa_list` lists saved flows, and `phone_rpa_run` starts one and returns a task id at once; follow it with `phone_task_wait`, `phone_task_status`, `phone_task_cancel` and `phone_task_list`. A flow needs a model only when it has agent steps, hands a mismatch to the agent, or checks the screen by picture.
+
+#### Improvements
+
+- Conversations: messages waiting for the agent show in a tray above the box, each marked to be read next or when it is done, to edit or take back one by one or all together.
+- Conversations: a message read during a run cuts the run there. The steps before it fold into one line of what it did and how long it took, a run opened stays open, and the run goes on under the message.
+- Stop is a solid red button in the send button's shape.
+
 #### Fixes
 
 - iPhone: find a paired iPhone on its own Personal Hotspot even when its mDNS records never arrive, and point to System Settings › Privacy & Security › Local Network in Checkup when macOS blocks local network access.
@@ -17,6 +34,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Rules: treat long editor text (> 2 lines or > 120 characters) in an accessibility label as content rather than a credential field name and explain why a field matched; reject unknown YAML fields in `rules.yaml` and `apps.yaml` instead of silently ignoring them.
 - Schedules: skip a schedule waiting on another running schedule as `busy` after 15 minutes rather than `not_running`, and count the 15-minute wait of a late schedule from when Automan finds it.
 - MCP, Operator & CLI: prevent a nil `Tasks` panic in `phone_task_steer` and `phone_task_wait` if Automan's window closes mid-call; wait for cancellation to finish in `phone_task_cancel` before replying; show approved steps in `automan task` and name unknown subcommands in usage errors.
+- Tasks: Write back shows on a task page opened before the task list has loaded.
+- Conversations and datasets: the message box opens two lines tall again; the horizontal scroll bar no longer covers a dataset's last row, and New row adds an empty row without choosing a cell.
 
 ## 0.1.0 (2026-12-13)
 
