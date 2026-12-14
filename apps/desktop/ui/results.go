@@ -183,13 +183,31 @@ func (v *jobView) resultButtons(state operator.JobState) {
 // writeBackBanner writes an ended task's fields into its dataset: the fields
 // to write, Write back, and Replace when the dataset has a column of a
 // field's name of its own. Once written it names the fields, with Open
-// dataset and, until the dataset changes, Undo.
+// dataset and, until the dataset changes, Undo. It follows the job, which
+// may arrive after the page opens.
 func (v *jobView) writeBackBanner() {
-	a := v.a
-	j := v.job.Peek()
+	mg.DynamicOn(func() string { return writeBackKey(v.job.Get()) }, func(k string) {
+		if k != "" {
+			v.writeBackFor(v.job.Peek())
+		}
+	})
+}
+
+// writeBackKey is what of j the banner shows: its id, dataset and fields, or
+// "" when it has nothing to write back.
+func writeBackKey(j operator.Job) string {
 	if j.Spec.Source.Kind != operator.SourceDataset || len(j.Spec.Outputs) == 0 {
-		return
+		return ""
 	}
+	key := []string{j.ID, j.Spec.Source.Dataset}
+	for _, f := range j.Spec.Outputs {
+		key = append(key, f.Name)
+	}
+	return strings.Join(key, "\x00")
+}
+
+func (v *jobView) writeBackFor(j operator.Job) {
+	a := v.a
 	readWhileShown(a.readDatasets)
 	info := mg.NewMemoFunc(func() *dataset.Info {
 		for _, d := range a.datasets.Get().List {
