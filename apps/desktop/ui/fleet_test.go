@@ -186,6 +186,23 @@ func TestWriteBackFlow(t *testing.T) {
 	}
 }
 
+// Write back follows the job on an open page: a page that mounted the
+// banner before the job's dataset was known, as when it opens before the
+// task list has the task, shows it once the job arrives.
+func TestWriteBackFollowsTheJob(t *testing.T) {
+	ta, fp, tt, job := newJobsApp(t)
+	info := saveDataset(t, fp, "Stores", "Name\nNorth Gate\n")
+	fp.setJob(job.ID, func(j *operator.Job) { j.State = operator.JobDone })
+	ta.openJob(job.ID)
+	refreshJobs(ta, tt)
+	fp.setJob(job.ID, func(j *operator.Job) {
+		j.Spec.Source = operator.Source{Kind: operator.SourceDataset, Dataset: info.ID}
+		j.Spec.Outputs = []operator.OutputField{{Name: "Price"}}
+	})
+	refreshJobs(ta, tt)
+	frameUntil(t, ta, tt, locales.JobsWriteBackTo("Stores"))
+}
+
 // Needs with one Merge key are one card; a request on its own or without a
 // key is a card of its own, in the order they came.
 func TestMergeNeeds(t *testing.T) {
