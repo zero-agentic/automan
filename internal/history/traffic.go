@@ -5,60 +5,6 @@ import (
 	"time"
 )
 
-// SetDeviceTraffic saves whether agents may read a phone's network traffic
-// (docs/notes/traffic-capture.md). Off removes the phone's row, and with
-// it the route switch (SetDeviceTrafficRoute).
-func (s *Store) SetDeviceTraffic(ctx context.Context, deviceID string, on bool) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	if !on {
-		_, err := s.db.ExecContext(ctx, `DELETE FROM traffic_devices WHERE device_id = ?`, deviceID)
-		return err
-	}
-	_, err := s.db.ExecContext(ctx, `INSERT INTO traffic_devices (device_id, on_at) VALUES (?, ?)
-		ON CONFLICT(device_id) DO NOTHING`, deviceID, ms(time.Now()))
-	return err
-}
-
-// SetDeviceTrafficRoute saves whether Automan points an Android phone's HTTP
-// proxy at itself during tasks. It applies to phones whose traffic agents
-// may read only.
-func (s *Store) SetDeviceTrafficRoute(ctx context.Context, deviceID string, on bool) error {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	v := 0
-	if on {
-		v = 1
-	}
-	_, err := s.db.ExecContext(ctx, `UPDATE traffic_devices SET route = ? WHERE device_id = ?`, v, deviceID)
-	return err
-}
-
-// TrafficDevices returns the phones whose network traffic agents may
-// read, and of those the ones Automan routes through itself during tasks.
-func (s *Store) TrafficDevices(ctx context.Context) (on, route map[string]bool, err error) {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	rows, err := s.db.QueryContext(ctx, `SELECT device_id, route FROM traffic_devices`)
-	if err != nil {
-		return nil, nil, err
-	}
-	defer rows.Close()
-	on, route = map[string]bool{}, map[string]bool{}
-	for rows.Next() {
-		var id string
-		var r int
-		if err := rows.Scan(&id, &r); err != nil {
-			return nil, nil, err
-		}
-		on[id] = true
-		if r != 0 {
-			route[id] = true
-		}
-	}
-	return on, route, rows.Err()
-}
-
 // TrafficRoute is a phone whose HTTP proxy Automan set, and what to put
 // back.
 type TrafficRoute struct {

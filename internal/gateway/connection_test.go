@@ -11,12 +11,15 @@ import (
 	"github.com/zero-agentic/automan/internal/driver"
 )
 
-// choosingProvider is the demo provider with a choice of connections.
+// choosingProvider is the demo provider with a choice of connections and
+// a default one, as the iOS driver.
 type choosingProvider struct {
 	driver.Provider
 
 	mu        sync.Mutex
-	ways      map[string]string
+	ways      map[string]string // own
+	def       string
+	openWays  []string // the way of each Open
 	opens     int
 	unplugged bool // List then lists nothing, as on a cable pull
 }
@@ -34,6 +37,7 @@ func (p *choosingProvider) List(ctx context.Context) ([]driver.Info, error) {
 func (p *choosingProvider) Open(ctx context.Context, id string) (driver.Device, error) {
 	p.mu.Lock()
 	p.opens++
+	p.openWays = append(p.openWays, p.wayLocked(id))
 	p.mu.Unlock()
 	return p.Provider.Open(ctx, id)
 }
@@ -51,16 +55,36 @@ func (p *choosingProvider) SetConnection(id, way string) error {
 	return nil
 }
 
+func (p *choosingProvider) SetDefaultConnection(way string) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.def = way
+	return nil
+}
+
+func (p *choosingProvider) FollowDefault(id string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	delete(p.ways, id)
+}
+
+func (p *choosingProvider) wayLocked(id string) string {
+	if w, ok := p.ways[id]; ok {
+		return w
+	}
+	return p.def
+}
+
 func (p *choosingProvider) Connections(_ context.Context, id string) driver.Connections {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return driver.Connections{Chosen: p.ways[id], Ways: []driver.Connection{{ID: "", Available: true}, {ID: "coredevice", Available: true}, {ID: "wda"}}}
+	return driver.Connections{Chosen: p.wayLocked(id), Ways: []driver.Connection{{ID: "", Available: true}, {ID: "coredevice", Available: true}, {ID: "wda"}}}
 }
 
 func (p *choosingProvider) state() (string, int) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.ways["pixel"], p.opens
+	return p.wayLocked("pixel"), p.opens
 }
 
 func TestSetConnection(t *testing.T) {

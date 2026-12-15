@@ -1060,7 +1060,7 @@ func (g *Gateway) newLeaseLocked(s *Session, d *device, title string, apps []str
 	s.leases[d.id] = l
 	s.used = appendUniq(s.used, d.id)
 	g.recordTaskLocked(t)
-	if g.trafficOn[d.id] {
+	if g.trafficLocked(d.id) {
 		g.captureSoon()
 	}
 	return l

@@ -30,9 +30,10 @@ const bgOpenTimeout = 20 * time.Second
 const personRecent = time.Minute
 
 // SetBackground sets whether agents work on a phone's background display
-// instead of its main screen. It applies from the next task (a running
-// one keeps the screen it started on) and is saved per phone. A phone whose driver has no background displays returns
-// driver.ErrUnsupported while it is connected.
+// instead of its main screen, the phone's own choice whatever the default
+// (SetDefaultBackground). It applies from the next task (a running one
+// keeps the screen it started on) and is saved. A phone whose driver has no
+// background displays returns driver.ErrUnsupported while it is connected.
 func (g *Gateway) SetBackground(deviceID string, on bool) error {
 	d, err := g.device(deviceID)
 	if err != nil {
@@ -45,32 +46,40 @@ func (g *Gateway) SetBackground(deviceID string, on bool) error {
 			return fmt.Errorf("%s cannot run apps on a background display: %w", d.name(), driver.ErrUnsupported)
 		}
 	}
-	g.background[d.id] = on
-	if g.store != nil {
-		id := d.id
-		g.rec.do(func(ctx context.Context) error { return g.store.SetDeviceBackground(ctx, id, on) })
-	}
+	g.ownBackground[d.id] = on
+	g.savePhoneSetting(d.id, string(SettingBackground), onOff(on))
 	g.mu.Unlock()
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
 	return nil
 }
 
 // Background reports whether agents work on a phone's background display:
-// the person's choice, else the driver's default (driver.BackgroundDefaulter).
+// the person's choice for the phone, else the default.
 func (g *Gateway) Background(deviceID string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	d := g.devices[deviceID]
 	if d == nil {
-		return g.background[deviceID]
+		if on, own := g.ownBackground[deviceID]; own {
+			return on
+		}
+		return g.defaults.Background == BackgroundOn
 	}
 	return g.backgroundLocked(d)
 }
 
-// backgroundLocked is Background for a known phone.
+// backgroundLocked is Background for a known phone: on only where
+// background displays work, and by default as the default says, or the
+// driver (driver.BackgroundDefaulter).
 func (g *Gateway) backgroundLocked(d *device) bool {
-	if on, ok := g.background[d.id]; ok {
+	if on, own := g.ownBackground[d.id]; own {
 		return on
+	}
+	switch g.defaults.Background {
+	case BackgroundOn:
+		return d.dev != nil && backgroundWorks(d.dev)
+	case BackgroundOff:
+		return false
 	}
 	if bd, ok := d.dev.(driver.BackgroundDefaulter); ok {
 		return backgroundWorks(d.dev) && bd.BackgroundByDefault()

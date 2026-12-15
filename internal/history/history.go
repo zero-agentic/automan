@@ -137,13 +137,11 @@ CREATE TABLE IF NOT EXISTS recordings (
 	size       INTEGER NOT NULL DEFAULT 0,
 	PRIMARY KEY (task_id, started)
 );
-CREATE TABLE IF NOT EXISTS device_settings (
-	device_id  TEXT PRIMARY KEY,
-	background INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS device_connections (
-	device_id TEXT PRIMARY KEY,
-	way       TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS phone_settings (
+	device_id TEXT NOT NULL,
+	key       TEXT NOT NULL,
+	value     TEXT NOT NULL,
+	PRIMARY KEY (device_id, key)
 );
 CREATE TABLE IF NOT EXISTS removed_devices (
 	device_id  TEXT PRIMARY KEY,
@@ -157,12 +155,6 @@ CREATE TABLE IF NOT EXISTS paused_devices (
 
 CREATE TABLE IF NOT EXISTS recording_removals (
 	path TEXT PRIMARY KEY
-);
-
-CREATE TABLE IF NOT EXISTS traffic_devices (
-	device_id TEXT PRIMARY KEY,
-	on_at     INTEGER NOT NULL DEFAULT 0,
-	route     INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS traffic_blocklist (

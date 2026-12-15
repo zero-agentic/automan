@@ -254,3 +254,33 @@ func TestLinkClosesRSDOnce(t *testing.T) {
 		t.Fatalf("closed %d times, want once", c.n)
 	}
 }
+
+// TestConnectionDefault: a phone goes its own way, Automatic too, else the
+// default; a new default has the phones that follow it inspected again,
+// not one with its own way.
+func TestConnectionDefault(t *testing.T) {
+	p := &Provider{known: map[string]known{"a": {}, "b": {}}}
+	if err := p.SetConnection("a", driver.ConnectionAuto); err != nil {
+		t.Fatal(err)
+	}
+	p.known["a"] = known{}
+	if err := p.SetDefaultConnection(backendWDA); err != nil {
+		t.Fatal(err)
+	}
+	if p.way("a") != driver.ConnectionAuto || p.way("b") != backendWDA || p.way("new") != backendWDA {
+		t.Fatalf("ways a %q, b %q, new %q", p.way("a"), p.way("b"), p.way("new"))
+	}
+	if _, ok := p.known["a"]; !ok {
+		t.Error("the phone with its own way was inspected again")
+	}
+	if _, ok := p.known["b"]; ok {
+		t.Error("the phone following the default was not inspected again")
+	}
+	p.FollowDefault("a")
+	if p.way("a") != backendWDA {
+		t.Fatalf("a following the default goes %q", p.way("a"))
+	}
+	if err := p.SetDefaultConnection("bogus"); !errors.Is(err, driver.ErrUnsupported) {
+		t.Fatalf("an unknown way: %v", err)
+	}
+}

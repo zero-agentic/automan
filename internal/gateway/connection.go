@@ -10,24 +10,23 @@ import (
 
 // How Automan connects to each phone, for drivers that can do it more than
 // one way (driver.ConnectionChooser; iPhone: CoreDevice or WebDriverAgent).
-// The person chooses in Settings › Phones; the choice is saved per phone and
-// applied by reconnecting the phone at once.
+// The person chooses in Settings › Phones, for every phone (the default,
+// phonesettings.go) or for one; the choice is saved and applied by
+// reconnecting the phones it changes at once.
 
-// applyConnections hands the saved choices to the providers that take them.
-// Ids are unique across platforms, so each provider just keeps the ones it
-// will see.
-func (g *Gateway) applyConnections(ways map[string]string) {
-	g.mu.Lock()
-	for id, way := range ways {
-		if way != driver.ConnectionAuto {
-			g.chosen[id] = way
-		}
-	}
-	g.mu.Unlock()
+// applyConnections hands the saved choices to the providers that take them:
+// the phones' own, and the default to those that take one. Ids are unique
+// across platforms, so each provider just keeps the ones it will see.
+func (g *Gateway) applyConnections(ways map[string]string, def string) {
 	for _, p := range g.opt.Providers {
 		cc, ok := p.(driver.ConnectionChooser)
 		if !ok {
 			continue
+		}
+		if cd, ok := p.(driver.ConnectionDefaulter); ok {
+			if err := cd.SetDefaultConnection(def); err != nil {
+				g.log.Warn("saved default connection", "way", def, "err", err)
+			}
 		}
 		for id, way := range ways {
 			if err := cc.SetConnection(id, way); err != nil {
@@ -68,12 +67,13 @@ func (g *Gateway) Connections(ctx context.Context, deviceID string) (driver.Conn
 // connection changed.
 const reconnectTimeout = 60 * time.Second
 
-// SetConnection chooses how Automan connects to a phone (a Connection ID,
-// driver.ConnectionAuto for the driver's own rule), saves it and
-// reconnects the phone that way now. A task on the phone survives the
-// switch like a short disconnection (Options.ReconnectGrace). A way the
-// phone cannot use is still kept: the phone then shows why, and how to fix
-// it, until it can, or the person chooses another.
+// SetConnection chooses how Automan connects to a phone, its own whatever
+// the default (a Connection ID, driver.ConnectionAuto for the driver's own
+// rule), saves it and reconnects the phone that way now. A task on the
+// phone survives the switch like a short disconnection
+// (Options.ReconnectGrace). A way the phone cannot use is still kept: the
+// phone then shows why, and how to fix it, until it can, or the person
+// chooses another.
 func (g *Gateway) SetConnection(deviceID, way string) error {
 	d, cc, err := g.chooser(deviceID)
 	if err != nil {
@@ -86,24 +86,36 @@ func (g *Gateway) SetConnection(deviceID, way string) error {
 		g.mu.Unlock()
 		return err
 	}
-	if g.store != nil {
-		id := d.id
-		g.rec.do(func(ctx context.Context) error { return g.store.SetDeviceConnection(ctx, id, way) })
-	}
-	if way == driver.ConnectionAuto {
-		delete(g.chosen, d.id)
-	} else {
-		g.chosen[d.id] = way
-	}
-	forgetTaskWay(d)                    // the person's choice beats a task's (taskconn.go)
-	d.moving = time.Now().Add(moveWait) // calls wait while it reconnects
+	g.ownWay[d.id] = way
+	g.savePhoneSetting(d.id, string(SettingConnection), wayValue(way))
+	g.rewayLocked(d)
 	g.mu.Unlock()
-	g.setOffline(d, "reconnecting the way you chose")
+	g.reconnect(d)
+	return nil
+}
+
+// rewayLocked follows a change of the connection the person chose for a
+// phone, which the provider has: it beats a task's (taskconn.go), and calls
+// wait while the phone reconnects. The caller holds g.mu, and calls
+// reconnect after.
+func (g *Gateway) rewayLocked(d *device) {
+	forgetTaskWay(d)
+	d.moving = time.Now().Add(moveWait)
+}
+
+// reconnect takes phones offline and discovers again, so that they come
+// back the way the person chose.
+func (g *Gateway) reconnect(ds ...*device) {
+	if len(ds) == 0 {
+		return
+	}
+	for _, d := range ds {
+		g.setOffline(d, "reconnecting the way you chose")
+		g.emit(Event{Kind: EventDevices, DeviceID: d.id})
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(g.ctx, reconnectTimeout)
 		defer cancel()
 		g.discover(ctx)
 	}()
-	g.emit(Event{Kind: EventDevices, DeviceID: d.id})
-	return nil
 }
