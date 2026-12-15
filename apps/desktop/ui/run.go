@@ -17,6 +17,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/secret"
@@ -181,6 +182,8 @@ type app struct {
 	// tests replace them.
 	exportTo func() (string, error)
 	reveal   func(path string)
+	// checkRoute is egress.Check; tests replace it.
+	checkRoute func(ctx context.Context, m egress.Mode, raw, target string) egress.Result
 	// openDialog and saveDialog are the system's dialogs
 	// (mygo.Dialog.Open and Save) when nil; tests replace them.
 	openDialog func(mygo.OpenDialogOptions) ([]string, error)
@@ -263,7 +266,7 @@ func newApp(api gateway.API, opt Options) *app {
 		settingsSec: mg.NewSignal(secSafety), agentTab: mg.NewSignal(tabConnected),
 		seenNeed: map[string]bool{}, notified: map[string]bool{},
 		callQueue: map[string]chan func(){},
-		awake:     keepAwake, exportTo: exportFolder, reveal: revealFile,
+		awake:     keepAwake, exportTo: exportFolder, reveal: revealFile, checkRoute: egress.Check,
 		link:  newLinkState(api),
 		float: newFloatState(), front: mg.NewSignal(false), upd: newUpdateState(), fb: newFeedbackForm(),
 	}

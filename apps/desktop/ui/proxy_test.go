@@ -1,12 +1,18 @@
 package ui
 
 import (
+	"context"
+	"slices"
+	"sync"
 	"testing"
+	"time"
 
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
+	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/automan/internal/egress"
 )
 
 // TestProxySetting: Custom proxy changes the mode once the form holds a
@@ -83,5 +89,59 @@ func TestProxyFormURL(t *testing.T) {
 	}
 	if f := proxyFormOf("https://h:1"); f != (proxyForm{}) {
 		t.Errorf("https is %+v, want an empty form", f)
+	}
+}
+
+// TestProxyCheck: Test connection asks Ask Automan's model's API and
+// GitHub the way the saved proxy routes them and says how each went; it
+// waits for a proxy while Custom has none, and what it found goes when the
+// proxy changes.
+func TestProxyCheck(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	saveTestKey(t, ta, providers.Anthropic)
+	useModel(ta, providers.Anthropic, providers.DefaultModel)
+	var mu sync.Mutex
+	var asked []string
+	ta.app.checkRoute = func(_ context.Context, m egress.Mode, raw, target string) egress.Result {
+		mu.Lock()
+		asked = append(asked, string(m)+" "+raw+" "+target)
+		mu.Unlock()
+		if target == "https://github.com" {
+			return egress.Result{Problem: egress.ProxyAuth}
+		}
+		return egress.Result{Took: 312 * time.Millisecond}
+	}
+	ta.sync()
+	ta.openSettings(secAdvanced)
+	tt := newTester(t, ta.view, 1280, 1400)
+	press(t, tt, "System proxy")
+	press(t, tt, "Custom proxy")
+	settle(tt)
+	if b, ok := tt.AccessByRole(mg.RoleButton, locales.ProxyTest()); !ok || !b.Disabled {
+		t.Fatalf("Test connection without a proxy: %+v", b)
+	}
+	tt.Type("socks5://127.0.0.1:10808")
+	settle(tt)
+	press(t, tt, locales.ProxyTest())
+	ta.sync()
+	settle(tt)
+	slices.Sort(asked)
+	if want := []string{"custom socks5://127.0.0.1:10808 https://api.anthropic.com", "custom socks5://127.0.0.1:10808 https://github.com"}; !slices.Equal(asked, want) {
+		t.Fatalf("asked %q, want %q", asked, want)
+	}
+	mustHave(t, tt, "api.anthropic.com", locales.ProxyTestTook(312), "github.com", locales.ProxyTestAuth())
+	press(t, tt, "HTTP")
+	settle(tt)
+	if tt.HasText("github.com") {
+		t.Errorf("results of another proxy: %q", tt.Texts())
+	}
+	press(t, tt, locales.ProxyTest())
+	ta.sync()
+	settle(tt)
+	press(t, tt, "Custom proxy")
+	press(t, tt, "No proxy")
+	settle(tt)
+	if tt.HasText("github.com") {
+		t.Errorf("results of another mode: %q", tt.Texts())
 	}
 }

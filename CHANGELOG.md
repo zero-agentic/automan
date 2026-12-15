@@ -2,6 +2,10 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; when a release has many entries or breaking changes, group them under `#### Breaking`, `#### Features`, `#### Improvements`, and `#### Fixes` (omit empty groups). See [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+- Settings › Advanced › Network proxy: Test connection reaches Ask Automan's model and GitHub the way the proxy setting routes them, and shows how long each took or why it failed.
+
 ## 0.1.1 (2026-12-15)
 
 #### Features

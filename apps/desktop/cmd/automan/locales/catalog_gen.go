@@ -29317,6 +29317,152 @@ func (msgs Messages) ProxyErrPort() string {
 	return Catalog.Format(msgs.locale, "proxyErrPort", nil)
 }
 
+// ProxyTest says "Test connection"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: the button under the proxy that
+// sends a request to Ask Automan's model and to GitHub the way the proxy
+// setting routes them.
+func ProxyTest() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTest() })
+}
+
+// ProxyTest says "Test connection"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: the button under the proxy that
+// sends a request to Ask Automan's model and to GitHub the way the proxy
+// setting routes them.
+func (msgs Messages) ProxyTest() string {
+	return Catalog.Format(msgs.locale, "proxyTest", nil)
+}
+
+// ProxyTesting says "Testing…"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: beside Test connection while its
+// requests run.
+func ProxyTesting() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTesting() })
+}
+
+// ProxyTesting says "Testing…"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: beside Test connection while its
+// requests run.
+func (msgs Messages) ProxyTesting() string {
+	return Catalog.Format(msgs.locale, "proxyTesting", nil)
+}
+
+// ProxyTestTook says "{ms} ms"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host Test connection
+// reached, how long the request took. ms is milliseconds.
+func ProxyTestTook(ms int) string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestTook(ms) })
+}
+
+// ProxyTestTook says "{ms} ms"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host Test connection
+// reached, how long the request took. ms is milliseconds.
+func (msgs Messages) ProxyTestTook(ms int) string {
+	return Catalog.Format(msgs.locale, "proxyTestTook", map[string]any{"ms": ms})
+}
+
+// ProxyTestRefused says "The proxy refused the connection"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host, when nothing
+// answers at the proxy's address and port.
+func ProxyTestRefused() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestRefused() })
+}
+
+// ProxyTestRefused says "The proxy refused the connection"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host, when nothing
+// answers at the proxy's address and port.
+func (msgs Messages) ProxyTestRefused() string {
+	return Catalog.Format(msgs.locale, "proxyTestRefused", nil)
+}
+
+// ProxyTestAuth says "The proxy rejected the user name or password"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy
+// refused its credentials or asks for some.
+func ProxyTestAuth() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestAuth() })
+}
+
+// ProxyTestAuth says "The proxy rejected the user name or password"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy
+// refused its credentials or asks for some.
+func (msgs Messages) ProxyTestAuth() string {
+	return Catalog.Format(msgs.locale, "proxyTestAuth", nil)
+}
+
+// ProxyTestNoHost says "Proxy host not found"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy's
+// host name does not resolve.
+func ProxyTestNoHost() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestNoHost() })
+}
+
+// ProxyTestNoHost says "Proxy host not found"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy's
+// host name does not resolve.
+func (msgs Messages) ProxyTestNoHost() string {
+	return Catalog.Format(msgs.locale, "proxyTestNoHost", nil)
+}
+
+// ProxyTestTimedOut says "Timed out"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host, when no answer
+// came within 10 seconds.
+func ProxyTestTimedOut() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestTimedOut() })
+}
+
+// ProxyTestTimedOut says "Timed out"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host, when no answer
+// came within 10 seconds.
+func (msgs Messages) ProxyTestTimedOut() string {
+	return Catalog.Format(msgs.locale, "proxyTestTimedOut", nil)
+}
+
+// ProxyTestUnreachable says "Couldn't connect"
+// in the language the app shows.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy, or
+// this computer without one, could not connect to it.
+func ProxyTestUnreachable() string {
+	return i18n.Say(func(l string) string { return In(l).ProxyTestUnreachable() })
+}
+
+// ProxyTestUnreachable says "Couldn't connect"
+// in the language of msgs.
+//
+// Settings › Advanced › Network proxy: after a host, when the proxy, or
+// this computer without one, could not connect to it.
+func (msgs Messages) ProxyTestUnreachable() string {
+	return Catalog.Format(msgs.locale, "proxyTestUnreachable", nil)
+}
+
 // SettingsAdvancedVideo says "Video"
 // in the language the app shows.
 //

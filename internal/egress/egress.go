@@ -63,26 +63,26 @@ var (
 // Parse accepts, requests fail with its error rather than leave another
 // way, and Set returns it.
 func Set(m Mode, raw string) error {
-	var r route
-	var err error
-	switch m {
-	case Off:
-		r = func(*http.Request) (*url.URL, error) { return nil, nil }
-	case Custom:
-		var u *url.URL
-		if u, err = Parse(raw); err != nil {
-			failed := err
-			r = func(*http.Request) (*url.URL, error) { return nil, failed }
-			break
-		}
-		f := (&httpproxy.Config{HTTPProxy: u.String(), HTTPSProxy: u.String(), NoProxy: direct}).ProxyFunc()
-		r = func(req *http.Request) (*url.URL, error) { return f(req.URL) }
-	default:
-		r = netproxy.Proxy
-	}
+	r, err := routeOf(m, raw)
 	current.Store(&r)
 	install.Do(func() { http.DefaultTransport.(*http.Transport).Proxy = Proxy })
 	return err
+}
+
+// routeOf is the route of m and raw, as Set describes it.
+func routeOf(m Mode, raw string) (route, error) {
+	switch m {
+	case Off:
+		return func(*http.Request) (*url.URL, error) { return nil, nil }, nil
+	case Custom:
+		u, err := Parse(raw)
+		if err != nil {
+			return func(*http.Request) (*url.URL, error) { return nil, err }, err
+		}
+		f := (&httpproxy.Config{HTTPProxy: u.String(), HTTPSProxy: u.String(), NoProxy: direct}).ProxyFunc()
+		return func(req *http.Request) (*url.URL, error) { return f(req.URL) }, nil
+	}
+	return netproxy.Proxy, nil
 }
 
 // Proxy is the proxy for req, or nil to connect directly: an

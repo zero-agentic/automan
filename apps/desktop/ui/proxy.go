@@ -1,11 +1,14 @@
 package ui
 
 import (
+	"context"
 	"errors"
 	"net"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 
 	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
@@ -152,11 +155,13 @@ func (v *settingsView) proxy() {
 		}
 		return mode.Get()
 	}
+	// invalid is a custom proxy's form that makes no proxy.
+	invalid := mg.NewSignal(false)
 	mg.Column().Style(s.Gap(10)).Label(locales.ProxyTitle()).Children(func() {
 		settingsHeading(locales.ProxyTitle(), locales.ProxyIntro())
 		group().Children(func() {
 			mg.DynamicOn(shown, func(m egress.Mode) {
-				settingRow(locales.ProxyMode(), proxyDesc(m), m != egress.Custom, func() {
+				settingRow(locales.ProxyMode(), proxyDesc(m), false, func() {
 					choiceSelect(locales.ProxyMode(), proxyModes, proxyLabel, shown, func(m egress.Mode) {
 						saved := a.settings.Peek()
 						pending.Set(m == egress.Custom && saved.ProxyURL == "")
@@ -166,11 +171,119 @@ func (v *settingsView) proxy() {
 					})
 				})
 				if m == egress.Custom {
-					groupRow(mg.Column().Style(s.Gap(sp3)), true).Children(func() { v.proxyForm(pending) })
+					groupRow(mg.Column().Style(s.Gap(sp3)), false).Children(func() { v.proxyForm(pending, invalid) })
+				}
+			})
+			v.proxyCheck(shown, func() bool { return pending.Get() || shown() == egress.Custom && invalid.Get() })
+		})
+	})
+}
+
+// proxyTarget is a place the proxy is for, and how a request there went.
+type proxyTarget struct {
+	url string
+	res egress.Result
+}
+
+// proxyTargets are where Automan's requests go: the API of Ask Automan's
+// model, then GitHub (updates, iPhone downloads).
+func (a *app) proxyTargets() []string {
+	var out []string
+	if cfg := a.pilotConfig(); !cfg.NoModel() {
+		if pr, ok := a.prov.list.Peek().Find(cfg.Provider); ok {
+			if u, err := url.Parse(pr.URL()); err == nil && u.Host != "" {
+				out = append(out, u.Scheme+"://"+u.Host)
+			}
+		}
+	}
+	return append(out, "https://github.com")
+}
+
+// proxyCheckWait is how long a target has to answer.
+const proxyCheckWait = 10 * time.Second
+
+// proxyCheck is Test connection: a request to each target the way the
+// saved settings route it. What it found goes when the mode shown or the
+// proxy changes.
+func (v *settingsView) proxyCheck(shown func() egress.Mode, off func() bool) {
+	a := v.a
+	route := a.settings.Select(func(s *Settings) [2]string { return [2]string{s.ProxyMode, s.ProxyURL} })
+	results := mg.NewSignalFunc([]proxyTarget(nil), nil)
+	running := mg.NewSignal(false)
+	seq := 0
+	mg.Watch(func() [3]string { r := route.Get(); return [3]string{string(shown()), r[0], r[1]} }, func(_, _ [3]string) {
+		seq++
+		results.Set(nil)
+		running.Set(false)
+	})
+	run := func() {
+		seq++
+		mine, r, targets := seq, route.Peek(), a.proxyTargets()
+		running.Set(true)
+		a.async.Go(func() {
+			out := make([]proxyTarget, len(targets))
+			var wg sync.WaitGroup
+			for i, t := range targets {
+				wg.Go(func() {
+					ctx, cancel := context.WithTimeout(a.ctx, proxyCheckWait)
+					defer cancel()
+					out[i] = proxyTarget{t, a.checkRoute(ctx, egress.Mode(r[0]), r[1], t)}
+				})
+			}
+			wg.Wait()
+			a.post(func() {
+				if seq == mine {
+					running.Set(false)
+					results.Set(out)
 				}
 			})
 		})
+	}
+	groupRow(mg.Row().Style(s.Gap(sp3), s.Align(s.Start)), true).Children(func() {
+		button(locales.ProxyTest(), btnOpt{}).Disabled(func() bool { return off() || running.Get() }).OnClick(run)
+		mg.Column().Style(s.Gap(sp1), s.Grow(1), s.MinWidth(0), s.MinHeight(buttonHeight), s.Justify(s.Center)).Role(mg.RoleStatus).Children(func() {
+			mg.Show(running.Get, func() { mg.Text(locales.ProxyTesting()).Style(secondary) })
+			mg.For(results, func(t proxyTarget) string { return t.url }, func(t proxyTarget) {
+				ok := t.res.Problem == egress.Reached
+				ic, col := icAlert, pal.red
+				if ok {
+					ic, col = icCheck, pal.green
+				}
+				mg.Row().Style(s.Gap(6), s.Align(s.Start)).Children(func() {
+					mg.Icon(ic).Style(s.FontSize(iconSmall), s.TextColor(col), s.NoShrink(true), s.MarginTop(2))
+					mg.Text(hostOf(t.url)).Style(s.FontWeight(fwMedium), s.NoShrink(true))
+					mg.Text(proxyOutcome(t.res)).Style(secondary, s.MinWidth(0))
+				})
+			})
+		})
 	})
+}
+
+// hostOf is a URL's host, or the URL.
+func hostOf(raw string) string {
+	if u, err := url.Parse(raw); err == nil && u.Host != "" {
+		return u.Host
+	}
+	return raw
+}
+
+// proxyOutcome is how a request went, in the person's words.
+func proxyOutcome(r egress.Result) string {
+	switch r.Problem {
+	case egress.Reached:
+		return locales.ProxyTestTook(int(r.Took.Milliseconds()))
+	case egress.ProxyRefused:
+		return locales.ProxyTestRefused()
+	case egress.ProxyAuth:
+		return locales.ProxyTestAuth()
+	case egress.ProxyNotFound:
+		return locales.ProxyTestNoHost()
+	case egress.TimedOut:
+		return locales.ProxyTestTimedOut()
+	case egress.Unreachable:
+		return locales.ProxyTestUnreachable()
+	}
+	return r.Err.Error()
 }
 
 // proxyLabelWidth lines up the custom proxy's fields.
@@ -188,7 +301,7 @@ func proxyLine(label string, fn func()) {
 // password, from the saved proxy, saved as they change once they make a
 // proxy. A form without a host keeps the saved proxy and says nothing:
 // its host is being typed.
-func (v *settingsView) proxyForm(pending *mg.Signal[bool]) {
+func (v *settingsView) proxyForm(pending, invalid *mg.Signal[bool]) {
 	a := v.a
 	f := proxyFormOf(a.settings.Peek().ProxyURL)
 	scheme := mg.NewSignal(f.scheme)
@@ -210,6 +323,7 @@ func (v *settingsView) proxyForm(pending *mg.Signal[bool]) {
 		return made{url: u}
 	})
 	mg.Watch(proxy.Get, func(m, _ made) {
+		invalid.Set(m.url == "")
 		saved := a.settings.Peek()
 		if m.url != "" && (m.url != saved.ProxyURL || saved.ProxyMode != string(egress.Custom)) {
 			pending.Set(false)
