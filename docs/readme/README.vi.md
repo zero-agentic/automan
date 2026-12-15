@@ -5,7 +5,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">Tải xuống</a> · <a href="#bắt-đầu">Bắt đầu</a> · <a href="#câu-hỏi-thường-gặp">Câu hỏi thường gặp</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · <a href="README.tr.md">Türkçe</a> · Tiếng Việt</p>
 <p align="center"><sub>README này là bản dịch của cộng đồng. Nội dung mới nhất xem ở bản tiếng Anh <a href="../../README.md">README.md</a>.</sub></p>
-<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan thanh toán một đơn cà phê trong một ứng dụng cửa hàng; Automan giữ lần chạm Pay $8.50 cho đến khi Allow được nhấp, rồi đơn hàng mới được đặt"><br><sub>Một trình giả lập Android với một cửa hàng bịa. Khoản thanh toán chờ Allow.</sub></p>
+<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan thanh toán một đơn cà phê trong một ứng dụng cửa hàng; Automan giữ lần chạm Pay $8.50 cho đến khi Allow được nhấp, rồi đơn hàng mới được đặt"></p>
 
 Claude Code, Codex, Cursor hoặc bất kỳ agent MCP nào điều khiển một điện thoại thật qua Automan. Các bước rủi ro chờ bạn phê duyệt, do Automan thực thi, không dựa vào những gì agent được dặn. Không có agent? Automan tự làm nhiệm vụ, với một mô hình bạn chọn.
 
@@ -62,8 +62,8 @@ Mở Automan và chọn **Add phone**. **Checkup** (⋯ bên dưới điện tho
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/add-android.png" width="100%" alt="Add phone › Android với Xiaomi được chọn: nơi bật Tùy chọn nhà phát triển và các công tắc Gỡ lỗi USB"><br><sub><b>Add phone › Android</b>, với Xiaomi được chọn.</sub></td>
-<td width="50%" valign="top"><img src="../../assets/readme/checkup.png" width="100%" alt="Checkup của một Redmi: adb, kết nối và gỡ lỗi đạt; Automan trên điện thoại và thao tác chạm cần sửa"><br><sub><b>Checkup</b> của một Redmi, với hai điều cần sửa.</sub></td>
+<td width="50%" valign="top"><img src="../../assets/readme/add-android.png" width="100%" alt="Add phone › Android với Xiaomi được chọn: nơi bật Tùy chọn nhà phát triển và các công tắc Gỡ lỗi USB"></td>
+<td width="50%" valign="top"><img src="../../assets/readme/checkup.png" width="100%" alt="Checkup của một Redmi: adb, kết nối và gỡ lỗi đạt; Automan trên điện thoại và thao tác chạm cần sửa"></td>
 </tr>
 </table>
 
