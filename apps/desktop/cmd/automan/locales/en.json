@@ -9750,6 +9750,44 @@
   "@proxyErrPort": {
     "description": "Settings › Advanced › Network proxy, with Custom proxy chosen: under the fields, when the port is not a number from 1 to 65535. Empty uses the protocol's own port."
   },
+  "proxyTest": "Test connection",
+  "@proxyTest": {
+    "description": "Settings › Advanced › Network proxy: the button under the proxy that sends a request to Ask Automan's model and to GitHub the way the proxy setting routes them."
+  },
+  "proxyTesting": "Testing…",
+  "@proxyTesting": {
+    "description": "Settings › Advanced › Network proxy: beside Test connection while its requests run."
+  },
+  "proxyTestTook": "{ms} ms",
+  "@proxyTestTook": {
+    "description": "Settings › Advanced › Network proxy: after a host Test connection reached, how long the request took. ms is milliseconds.",
+    "placeholders": {
+      "ms": {
+        "type": "int",
+        "example": "312"
+      }
+    }
+  },
+  "proxyTestRefused": "The proxy refused the connection",
+  "@proxyTestRefused": {
+    "description": "Settings › Advanced › Network proxy: after a host, when nothing answers at the proxy's address and port."
+  },
+  "proxyTestAuth": "The proxy rejected the user name or password",
+  "@proxyTestAuth": {
+    "description": "Settings › Advanced › Network proxy: after a host, when the proxy refused its credentials or asks for some."
+  },
+  "proxyTestNoHost": "Proxy host not found",
+  "@proxyTestNoHost": {
+    "description": "Settings › Advanced › Network proxy: after a host, when the proxy's host name does not resolve."
+  },
+  "proxyTestTimedOut": "Timed out",
+  "@proxyTestTimedOut": {
+    "description": "Settings › Advanced › Network proxy: after a host, when no answer came within 10 seconds."
+  },
+  "proxyTestUnreachable": "Couldn't connect",
+  "@proxyTestUnreachable": {
+    "description": "Settings › Advanced › Network proxy: after a host, when the proxy, or this computer without one, could not connect to it."
+  },
   "settingsAdvancedVideo": "Video",
   "@settingsAdvancedVideo": {
     "description": "Settings › Advanced, in Developer mode: the row of the video decoder in use."
