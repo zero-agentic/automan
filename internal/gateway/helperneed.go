@@ -112,7 +112,7 @@ func (g *Gateway) checkHelper(d *device) {
 // Automatic. The caller holds g.mu.
 func (g *Gateway) helperReadyLocked(d *device) bool {
 	_, ok := d.provider.(driver.ConnectionChooser)
-	return ok && d.helper && g.chosen[d.id] == "" && d.info.Platform == driver.IOS
+	return ok && d.helper && g.chosenLocked(d.id) == "" && d.info.Platform == driver.IOS
 }
 
 // personHelper moves the phone to the helper for the person's Rotate and

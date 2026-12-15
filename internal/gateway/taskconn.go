@@ -146,7 +146,7 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 	g.mu.Lock()
 	cc, ok := d.provider.(driver.ConnectionChooser)
 	platform, backend, online := d.info.Platform, d.info.Backend, d.online
-	chosen, moved := g.chosen[d.id], d.taskWay
+	chosen, moved := g.chosenLocked(d.id), d.taskWay
 	if d.switchBack != nil {
 		// A task uses the phone again: it stays where it is for now.
 		d.switchBack.Stop()
@@ -225,7 +225,7 @@ func (g *Gateway) useConnection(ctx context.Context, l *lease, way string, need 
 	}
 	g.mu.Lock()
 	now, there := d.info.Backend, d.online
-	overruled := d.taskWay != wayHelper || g.chosen[d.id] != ""
+	overruled := d.taskWay != wayHelper || g.chosenLocked(d.id) != ""
 	g.mu.Unlock()
 	if overruled {
 		// The person chose a connection in Settings › Phones meanwhile.
@@ -298,11 +298,13 @@ func (g *Gateway) switchTo(ctx context.Context, d *device, cc driver.ConnectionC
 	// The person's choice in Settings › Phones wins, also one made since
 	// the caller looked: Gateway.SetConnection gives it to the provider
 	// under g.mu too, so neither overwrites the other.
-	if g.chosen[d.id] != "" || way == "" && d.taskWay == "" {
+	if g.chosenLocked(d.id) != "" || way == "" && d.taskWay == "" {
 		g.mu.Unlock()
 		return nil
 	}
-	if err := cc.SetConnection(d.id, way); err != nil {
+	if way == "" {
+		g.giveWayLocked(cc, d.id) // back to the person's choice
+	} else if err := cc.SetConnection(d.id, way); err != nil {
 		g.mu.Unlock()
 		g.log.Warn("task connection", "device", d.id, "way", way, "err", err)
 		return nil
@@ -341,7 +343,7 @@ func (g *Gateway) switchTo(ctx context.Context, d *device, cc driver.ConnectionC
 	}
 	for g.waitMovingLocked(wctx, d) {
 	}
-	if wctx.Err() != nil && ctx.Err() == nil && d.taskWay == way && g.chosen[d.id] == "" &&
+	if wctx.Err() != nil && ctx.Err() == nil && d.taskWay == way && g.chosenLocked(d.id) == "" &&
 		!d.online && !waitingLocked(d) && time.Now().Before(backBy(d)) {
 		// Out of the call's time with the phone still on its way: the
 		// move ends in the background, and the next call waits for it
@@ -376,7 +378,7 @@ func (g *Gateway) finishSwitch(d *device, cc driver.ConnectionChooser, way, targ
 		return
 	}
 	res := g.endSwitchLocked(d, way, target)
-	back := res == nil && way == wayHelper && d.taskWay == way && g.chosen[d.id] == "" &&
+	back := res == nil && way == wayHelper && d.taskWay == way && g.chosenLocked(d.id) == "" &&
 		(!d.online || d.info.Backend != wayHelper)
 	g.mu.Unlock()
 	if back {
@@ -391,7 +393,7 @@ func (g *Gateway) finishSwitch(d *device, cc driver.ConnectionChooser, way, targ
 // over, or it waits for the person, whose result it returns. The caller
 // holds g.mu.
 func (g *Gateway) endSwitchLocked(d *device, way, target string) *Result {
-	if d.taskWay != way || g.chosen[d.id] != "" {
+	if d.taskWay != way || g.chosenLocked(d.id) != "" {
 		// The person chose a connection meanwhile: their move is under
 		// way (forgetTaskWay), and its wait is theirs.
 		return nil

@@ -109,28 +109,20 @@ func (g *Gateway) quietLocked(d *device, why uint8, on bool) {
 	}
 }
 
-// SetTraffic sets whether agents may read a phone's network traffic. It
-// applies from the next call and is saved per phone. Turning it off also
-// takes back what the person allowed in running tasks.
+// SetTraffic sets whether agents may read a phone's network traffic, the
+// phone's own choice whatever the default (SetDefaultTraffic). It applies
+// from the next call and is saved. Turning it off also takes back what the
+// person allowed in running tasks.
 func (g *Gateway) SetTraffic(deviceID string, on bool) error {
 	d, err := g.device(deviceID)
 	if err != nil {
 		return err
 	}
 	g.mu.Lock()
-	if on {
-		g.trafficOn[d.id] = true
-	} else {
-		delete(g.trafficOn, d.id)
-		delete(g.trafficRoute, d.id)
-		if l := d.lease; l != nil {
-			l.trafficGranted, l.trafficBodiesGranted = false, false
-		}
-		g.dropTraffic(d.id)
-	}
-	if g.store != nil {
-		id := d.id
-		g.rec.do(func(ctx context.Context) error { return g.store.SetDeviceTraffic(ctx, id, on) })
+	g.ownTraffic[d.id] = on
+	g.savePhoneSetting(d.id, string(SettingTraffic), onOff(on))
+	if !on {
+		g.trafficOffLocked(d)
 	}
 	g.mu.Unlock()
 	g.captureSoon()
@@ -138,11 +130,12 @@ func (g *Gateway) SetTraffic(deviceID string, on bool) error {
 	return nil
 }
 
-// Traffic reports whether agents may read a phone's network traffic.
+// Traffic reports whether agents may read a phone's network traffic: the
+// person's choice for the phone, else the default.
 func (g *Gateway) Traffic(deviceID string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	return g.trafficOn[deviceID]
+	return g.trafficLocked(deviceID)
 }
 
 // Traffic implements phone_traffic.
@@ -176,7 +169,7 @@ func (s *Session) Traffic(ctx context.Context, req TrafficRequest) *Result {
 	now := stamp() // after every request that started before the read (clock.go)
 	d := l.dev
 	g.mu.Lock()
-	on := g.trafficOn[d.id]
+	on := g.trafficLocked(d.id)
 	started := l.task.started
 	steps := make([]StepView, len(l.task.steps))
 	copy(steps, l.task.steps)
@@ -360,7 +353,7 @@ func (g *Gateway) askForTrafficOf(ctx context.Context, l *lease, c Call, phone, 
 	if out.Decision != approval.AllowOnce {
 		g.mu.Lock()
 		// Turning the switch off meanwhile takes it back (SetTraffic).
-		on := g.trafficOn[l.dev.id]
+		on := g.trafficLocked(l.dev.id)
 		l.trafficGranted = on
 		if bodies {
 			l.trafficBodiesGranted = on

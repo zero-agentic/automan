@@ -22,10 +22,7 @@ func TestForgetDevice(t *testing.T) {
 		if err := s.SaveDevice(ctx, Device{ID: id, Name: id, LastSeen: now}); err != nil {
 			t.Fatal(err)
 		}
-		if err := s.SetDeviceBackground(ctx, id, true); err != nil {
-			t.Fatal(err)
-		}
-		if err := s.SetDeviceConnection(ctx, id, "wda"); err != nil {
+		if err := s.SetPhoneSetting(ctx, id, "connection", "wda"); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -39,13 +36,9 @@ func TestForgetDevice(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM devices WHERE id = 'pixel'`).Scan(&devices); err != nil || devices != 0 {
 		t.Fatalf("pixel's record stayed: %d, %v", devices, err)
 	}
-	bg, err := s.BackgroundDevices(ctx)
-	if err != nil || len(bg) != 1 || !bg["iphone"] {
-		t.Fatalf("background %v, %v; want only the iPhone's", bg, err)
-	}
-	ways, err := s.DeviceConnections(ctx)
-	if err != nil || len(ways) != 1 || ways["iphone"] != "wda" {
-		t.Fatalf("connections %v, %v; want only the iPhone's", ways, err)
+	got, err := s.PhoneSettings(ctx)
+	if err != nil || len(got) != 1 || got["iphone"]["connection"] != "wda" {
+		t.Fatalf("settings %v, %v; want only the iPhone's", got, err)
 	}
 	// Its history stays until asked.
 	if _, ok, err := s.Task(ctx, "t1"); err != nil || !ok {

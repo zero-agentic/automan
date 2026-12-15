@@ -684,9 +684,9 @@ func TestRemoveDeviceForgetsConnection(t *testing.T) {
 		t.Errorf("the provider still connects it %q", way)
 	}
 	g.Flush()
-	ways, err := g.store.DeviceConnections(context.Background())
-	if err != nil || len(ways) != 0 {
-		t.Errorf("stored connections %v, %v", ways, err)
+	saved, err := g.store.PhoneSettings(context.Background())
+	if err != nil || len(saved["pixel"]) != 0 {
+		t.Errorf("stored settings %v, %v", saved, err)
 	}
 	// A demo phone counts as plugged in, and it was plugged in when
 	// removed: it stays off the list while it keeps being listed.

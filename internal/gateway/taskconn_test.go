@@ -211,7 +211,7 @@ func TestConnectAsksForTheHelper(t *testing.T) {
 		t.Fatalf("provider way %q", c.Chosen)
 	}
 	g.mu.Lock()
-	_, saved := g.chosen["iphone"]
+	_, saved := g.ownWay["iphone"]
 	g.mu.Unlock()
 	if saved {
 		t.Fatal("the task's connection was taken for the person's choice")
@@ -426,7 +426,7 @@ func TestPersonChoosesDuringSwitch(t *testing.T) {
 		t.Fatalf("provider way %q after the person chose CoreDevice", way)
 	}
 	g.mu.Lock()
-	chosen := g.chosen["iphone"]
+	chosen := g.ownWay["iphone"]
 	g.mu.Unlock()
 	if chosen != wayCoreDevice {
 		t.Fatalf("chosen %q", chosen)

@@ -116,9 +116,7 @@ func (g *Gateway) RemoveDevice(ctx context.Context, deviceID string, opt RemoveO
 	// WebDriverAgent helper waiting for the passcode. Not SetConnection,
 	// which would take the phone offline and discover it again.
 	if cc, ok := p.(driver.ConnectionChooser); ok {
-		if err := cc.SetConnection(id, driver.ConnectionAuto); err != nil {
-			g.log.Warn("remove device: connection", "device", id, "err", err)
-		}
+		followDefault(cc, id)
 	}
 	ctx, cancel := context.WithTimeout(ctx, removeTimeout)
 	defer cancel()
@@ -144,8 +142,8 @@ func (g *Gateway) RemoveDevice(ctx context.Context, deviceID string, opt RemoveO
 func (g *Gateway) dropSettingsLocked(id string) {
 	g.dropWindowLocked(id)
 	delete(g.devices, id)
-	delete(g.background, id)
-	delete(g.trafficOn, id)
+	delete(g.ownBackground, id)
+	delete(g.ownTraffic, id)
 	delete(g.trafficRoute, id)
 	g.dropTraffic(id)
 	g.cap.mu.Lock()
@@ -153,7 +151,7 @@ func (g *Gateway) dropSettingsLocked(id string) {
 	g.cap.mu.Unlock()
 	g.captureSoon()
 	delete(g.known, id)
-	delete(g.chosen, id)
+	delete(g.ownWay, id)
 }
 
 // forgetSettings deletes what is saved about a phone that left the list
@@ -172,9 +170,7 @@ func (g *Gateway) forgetSettings(p driver.Provider, id string) {
 		g.log.Warn("forget device: always allow", "device", id, "err", err)
 	}
 	if cc, ok := p.(driver.ConnectionChooser); ok {
-		if err := cc.SetConnection(id, driver.ConnectionAuto); err != nil {
-			g.log.Warn("forget device: connection", "device", id, "err", err)
-		}
+		followDefault(cc, id)
 	}
 }
 

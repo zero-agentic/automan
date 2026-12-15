@@ -15,16 +15,13 @@ import (
 // them) is not here: DeleteDeviceHistory deletes that.
 var deviceTables = []struct{ table, column string }{
 	{"devices", "id"},
-	{"device_settings", "device_id"},
-	{"device_connections", "device_id"},
+	{"phone_settings", "device_id"},
 	{"paused_devices", "device_id"},
-	{"traffic_devices", "device_id"},
 	{"traffic_blocklist", "device_id"},
 }
 
-// ForgetDevice deletes the phone's record and its settings: whether agents
-// work on its background display, and how Automan connects to it. Its
-// history stays.
+// ForgetDevice deletes the phone's record and its own settings
+// (SetPhoneSetting). Its history stays.
 func (s *Store) ForgetDevice(ctx context.Context, deviceID string) error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()

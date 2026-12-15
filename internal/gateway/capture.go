@@ -254,7 +254,7 @@ func (g *Gateway) recordTraffic(id string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	d := g.devices[id]
-	if d == nil || d.lease == nil || d.lease.ended || !g.trafficOn[id] {
+	if d == nil || d.lease == nil || d.lease.ended || !g.trafficLocked(id) {
 		return false
 	}
 	if d.quietWhy != 0 {
@@ -292,7 +292,7 @@ func (g *Gateway) syncCapture(ctx context.Context) {
 	g.mu.Lock()
 	if !g.closed {
 		for id, d := range g.devices {
-			if !g.trafficOn[id] || d.dev == nil {
+			if !g.trafficLocked(id) || d.dev == nil {
 				continue
 			}
 			running := d.lease != nil && !d.lease.ended
@@ -815,7 +815,7 @@ func (g *Gateway) SetTrafficRoute(deviceID string, on bool) error {
 		g.mu.Unlock()
 		return driver.ErrUnsupported
 	}
-	if on && !g.trafficOn[d.id] {
+	if on && !g.trafficLocked(d.id) {
 		g.mu.Unlock()
 		return ErrTrafficOff
 	}
@@ -824,10 +824,11 @@ func (g *Gateway) SetTrafficRoute(deviceID string, on bool) error {
 	} else {
 		delete(g.trafficRoute, d.id)
 	}
-	if g.store != nil {
-		id := d.id
-		g.rec.do(func(ctx context.Context) error { return g.store.SetDeviceTrafficRoute(ctx, id, on) })
+	value := ""
+	if on {
+		value = valueOn
 	}
+	g.savePhoneSetting(d.id, keyTrafficRoute, value)
 	g.mu.Unlock()
 	g.captureSoon()
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})

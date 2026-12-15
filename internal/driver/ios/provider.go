@@ -63,7 +63,8 @@ type Provider struct {
 	setup       func(ctx context.Context, e goios.DeviceEntry) (bool, error)
 	legacySetup func(ctx context.Context, e goios.DeviceEntry) (bool, error)
 	findRunner  func(e goios.DeviceEntry) (string, error)
-	ways        map[string]string    // by UDID: the connection the person chose (see SetConnection)
+	ways        map[string]string    // by UDID: the phone's own connection, ConnectionAuto too (see SetConnection)
+	defaultWay  string               // the connection of the phones without their own (SetDefaultConnection)
 	wdaWaits    map[string]*wdaStart // by UDID: a runner waiting for the passcode (see wdaState)
 	wdaHolds    map[string]wdaHold   // by UDID: no new runner until then
 
@@ -764,40 +765,94 @@ func coreDeviceTooOldState(info driver.Info) driver.Info {
 	return info
 }
 
-// way is the connection the person chose for a phone.
+// way is the connection a phone goes: its own, else the default.
 func (p *Provider) way(id string) string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.ways[id]
+	if w, ok := p.ways[id]; ok {
+		return w
+	}
+	return p.defaultWay
+}
+
+// validWay reports whether way names a connection SetConnection takes.
+func validWay(way string) error {
+	switch way {
+	case driver.ConnectionAuto, backendCoreDevice, backendWDA:
+		return nil
+	}
+	return fmt.Errorf("connection %q: %w", way, driver.ErrUnsupported)
 }
 
 // SetConnection implements driver.ConnectionChooser: "coredevice",
-// "wda" or driver.ConnectionAuto. The phone is inspected again at the next
-// List, and its next Open goes the chosen way.
+// "wda" or driver.ConnectionAuto, the phone's own whatever the default.
+// The phone is inspected again at the next List, and its next Open goes
+// the chosen way.
 func (p *Provider) SetConnection(id, way string) error {
-	switch way {
-	case driver.ConnectionAuto, backendCoreDevice, backendWDA:
-	default:
-		return fmt.Errorf("connection %q: %w", way, driver.ErrUnsupported)
+	if err := validWay(way); err != nil {
+		return err
 	}
 	p.mu.Lock()
 	if p.ways == nil {
 		p.ways = map[string]string{}
 	}
-	if way == driver.ConnectionAuto {
-		delete(p.ways, id)
-	} else {
-		p.ways[id] = way
+	p.ways[id] = way
+	stop := p.rewayLocked(id)
+	p.mu.Unlock()
+	stop()
+	return nil
+}
+
+// SetDefaultConnection implements driver.ConnectionDefaulter. The phones
+// that follow it are inspected again at the next List.
+func (p *Provider) SetDefaultConnection(way string) error {
+	if err := validWay(way); err != nil {
+		return err
 	}
+	p.mu.Lock()
+	if p.defaultWay == way {
+		p.mu.Unlock()
+		return nil
+	}
+	p.defaultWay = way
+	var stops []func()
+	for id := range p.known {
+		if _, own := p.ways[id]; !own {
+			stops = append(stops, p.rewayLocked(id))
+		}
+	}
+	p.mu.Unlock()
+	for _, stop := range stops {
+		stop()
+	}
+	return nil
+}
+
+// FollowDefault implements driver.ConnectionDefaulter.
+func (p *Provider) FollowDefault(id string) {
+	p.mu.Lock()
+	_, own := p.ways[id]
+	delete(p.ways, id)
+	stop := func() {}
+	if own {
+		stop = p.rewayLocked(id)
+	}
+	p.mu.Unlock()
+	stop()
+}
+
+// rewayLocked forgets what List found of a phone whose connection
+// changed, so that it is inspected again, and returns what stops a runner
+// that waits for its passcode. The caller holds p.mu.
+func (p *Provider) rewayLocked(id string) (stop func()) {
 	delete(p.known, id)
 	s := p.wdaWaits[id]
 	delete(p.wdaWaits, id)
 	delete(p.wdaHolds, id)
-	p.mu.Unlock()
-	if s != nil {
-		go s.stop()
+	if s == nil {
+		return func() {}
 	}
-	return nil
+	return func() { go s.stop() }
 }
 
 // Connections implements driver.ConnectionChooser: Automatic, CoreDevice
