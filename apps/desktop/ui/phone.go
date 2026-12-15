@@ -762,10 +762,10 @@ const pageLookFor = 10 * time.Second
 // look follows the person looking at a screen: the pointer on it, or the
 // pointer or their input on it less than pageLookFor ago.
 type look struct {
-	on    *mg.Signal[bool]
+	on     *mg.Signal[bool]
 	recent *mg.Signal[int]
-	c     *mg.Context
-	stop  func()
+	c      *mg.Context
+	stop   func()
 }
 
 func newLook() *look {

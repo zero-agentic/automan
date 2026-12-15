@@ -37,12 +37,12 @@ type stepEntry struct {
 	kind          stepKind
 	strong        bool
 	quotes        []string
-	thinking        string
-	before, after   string
-	deviceID        string
-	step            gateway.StepView
-	device, col     string
-	stepIdx         int
+	thinking      string
+	before, after string
+	deviceID      string
+	step          gateway.StepView
+	device, col   string
+	stepIdx       int
 }
 
 func entryKey(e stepEntry) string { return e.key }
