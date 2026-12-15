@@ -454,8 +454,15 @@ func TestWhatsNewAfterAnUpdate(t *testing.T) {
 	if st := ut.u.State(); st.NotesFrom != "" {
 		t.Errorf("state %+v", st)
 	}
-	// Settings › Advanced shows this version's notes again.
+	// Settings › Advanced shows this version's notes again, in Updates at
+	// the foot of the page.
 	ut.openSettings(secAdvanced)
+	settle(tt)
+	r, ok := tt.Find("Show what's new")
+	if !ok {
+		t.Fatalf("no Show what's new: %q", tt.Texts())
+	}
+	tt.Scroll(mg.Point{X: r.X, Y: 400}, 0, 1e5)
 	settle(tt)
 	press(t, tt, "Show what's new")
 	settle(tt)
