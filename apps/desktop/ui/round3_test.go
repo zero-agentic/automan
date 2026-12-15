@@ -76,7 +76,7 @@ func TestSavePINThenUnlock(t *testing.T) {
 		return len(ta.needs.Peek()) == 0 && ta.devices.Peek()[0].Status != gateway.DeviceLocked
 	})
 
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	tt.Frame()
 	if !tt.HasText("PIN saved") {
 		t.Fatalf("Settings › Phones does not show the saved PIN: %q", tt.Texts())
@@ -325,7 +325,7 @@ func TestCompanionInstallCard(t *testing.T) {
 	if tt.HasText("Install Automan on the phone") {
 		t.Errorf("the card stays after the install: %q", tt.Texts())
 	}
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	tt.Frame()
 	if !tt.HasText("Automan on the phone turns on only while an agent works") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
@@ -345,21 +345,21 @@ func TestCompanionNotNow(t *testing.T) {
 
 // --- background displays ---
 
-// TestBackgroundSwitch turns background work off and on in Settings ›
+// TestBackgroundSwitch turns a phone's background work off in Settings ›
 // Phones, which the gateway keeps.
 func TestBackgroundSwitch(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Background)
 	ta.sync()
 	ta.setBackgrounds(ta.readBackground(ta.devices.Peek()))
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabPhoneTasks)
 	tt := newTester(t, ta.view, 1280, 820)
 	if !tt.HasText("Work in the background") || !ta.phone.bg.on.Peek()["pixel-9"] {
-		t.Fatalf("no switch, or off: %q", tt.Texts())
+		t.Fatalf("no choice, or off: %q", tt.Texts())
 	}
-	press(t, tt, "Work in the background")
+	chooseOption(t, tt, locales.BackgroundTitle(), locales.SettingsPhoneOff())
 	ta.waitFor(t, "background off", func() bool { return !ta.api.Background("pixel-9") && !ta.phone.bg.busy["pixel-9"] })
 	if ta.phone.bg.on.Peek()["pixel-9"] {
-		t.Error("the switch stays on")
+		t.Error("the phone still works in the background")
 	}
 }
 

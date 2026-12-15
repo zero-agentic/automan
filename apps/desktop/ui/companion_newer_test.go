@@ -127,7 +127,10 @@ func TestCompanionLineAndCheckupForNewerElsewhere(t *testing.T) {
 	ta.api.SetCompanionSignedElsewhere("pixel-9", driver.CompanionNewerElsewhere)
 	ta.sync()
 	tt := newTester(t, ta.view, 1280, 820)
-	ta.waitFor(t, "the companion state", func() bool { settle(tt); return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionNewerElsewhere })
+	ta.waitFor(t, "the companion state", func() bool {
+		settle(tt)
+		return ta.phone.comp.state.Peek()["pixel-9"] == driver.CompanionNewerElsewhere
+	})
 	ta.openCheckup(*ta.device("pixel-9"))
 	checkedUp(t, ta, tt, "pixel-9")
 	textsLack(t, tt, "the checkup", locales.CheckCompanionNewerElsewhere())
@@ -139,7 +142,7 @@ func TestCompanionLineAndCheckupForNewerElsewhere(t *testing.T) {
 	if tt.HasText(locales.CompanionReinstallDeletes()) {
 		t.Errorf("the checkup speaks of a reinstall: %q", tt.Texts())
 	}
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	settle(tt)
 	textsLack(t, tt, "Settings › Phones", line)
 }

@@ -889,6 +889,16 @@ type (
 		Connections(ctx context.Context, deviceID string) (driver.Connections, error)
 		SetConnection(deviceID, way string) error
 	}
+	// phoneDefaulter keeps the defaults of the phone settings, and which
+	// phones have their own (phoneprefs.go).
+	phoneDefaulter interface {
+		PhoneDefaults() gateway.PhoneDefaults
+		OwnSettings(deviceID string) []gateway.PhoneSetting
+		SetDefaultBackground(v gateway.BackgroundDefault) error
+		SetDefaultTraffic(on bool) error
+		SetDefaultConnection(way string) error
+		FollowDefault(deviceID string, s gateway.PhoneSetting) error
+	}
 	agentStreamer interface {
 		AgentStream(ctx context.Context, deviceID string, opt driver.StreamOptions) (driver.Stream, error)
 	}

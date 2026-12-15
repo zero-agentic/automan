@@ -297,7 +297,8 @@ func (a *API) SetBackground(deviceID string, on bool) error {
 		a.mu.Unlock()
 		return fmt.Errorf("background displays: %w", driver.ErrUnsupported)
 	}
-	d.background = on
+	keepBgPhone(d)
+	d.background, d.ownBg = on, true
 	a.mu.Unlock()
 	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
 	return nil
@@ -349,6 +350,16 @@ func (a *API) SetConnection(deviceID, way string) error {
 		a.mu.Unlock()
 		return fmt.Errorf("connections: %w", driver.ErrUnsupported)
 	}
+	d.ownWay = true
+	goWay(d, way)
+	a.mu.Unlock()
+	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
+	return nil
+}
+
+// goWay connects an iPhone a way. The helper is not installed, so the
+// helper leaves the phone needing setup.
+func goWay(d *device, way string) {
 	d.way = way
 	if way == "wda" {
 		d.info.State, d.info.Setup = driver.StateNeedsSetup, driver.SetupInstallHelper
@@ -356,9 +367,6 @@ func (a *API) SetConnection(deviceID, way string) error {
 	} else {
 		d.info.State, d.info.Setup, d.info.Detail, d.info.Backend = driver.StateOnline, "", "", "coredevice"
 	}
-	a.mu.Unlock()
-	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
-	return nil
 }
 
 // AgentStream is the agent's display while a task runs on a phone that

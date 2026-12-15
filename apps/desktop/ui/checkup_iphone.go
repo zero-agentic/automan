@@ -309,11 +309,11 @@ func refusedOffersMirror(img *driver.DiskImage) bool {
 	return img != nil && (img.Source == driver.DiskImageFromXcode || img.Source == driver.DiskImageFromFolder)
 }
 
-// chooseConnection opens Settings › Phones, where an iPhone's connection
-// is chosen (connectionRows), for a phone whose chosen connection does
-// not work with it (driver.SetupConnection).
-func (a *app) chooseConnection() {
-	a.openSettings(secPhones)
+// chooseConnection opens Settings › Phones at an iPhone's Connection tab
+// (connectionRows), for a phone whose chosen connection does not work
+// with it (driver.SetupConnection).
+func (a *app) chooseConnection(id string) {
+	a.openPhoneSettings(id, tabConnection)
 }
 
 // needsHelper reports whether an iPhone waits for its helper to be
@@ -513,7 +513,7 @@ func (a *app) iphoneCheckAction(d gateway.DeviceView, ck driver.Check) bool {
 		return true
 	case driver.SetupConnection:
 		itemAction(func() {
-			button(locales.ConnectionChoose(), btnOpt{small: true}).OnClick(a.chooseConnection)
+			button(locales.ConnectionChoose(), btnOpt{small: true}).OnClick(func() { a.chooseConnection(d.Info.ID) })
 		})
 		return true
 	}

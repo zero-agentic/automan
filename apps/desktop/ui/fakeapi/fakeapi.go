@@ -175,6 +175,8 @@ type API struct {
 	vit *vitalsState // phones' battery and storage (vitals.go)
 
 	uw unlockWindows // unlock without asking (unlockwindow.go)
+
+	defaults gateway.PhoneDefaults // the phone settings' defaults (phonesettings.go)
 }
 
 type device struct {
@@ -189,8 +191,14 @@ type device struct {
 	task       *task                 // the task running on it, if any
 	companion  driver.CompanionState // Android only; "" is on
 	background bool                  // agents work on a background display
-	checkup    *driver.Checkup       // what its own checkup finds; nil for the default
-	installErr error                 // what installing the companion app fails with
+	// ownBg and ownWay: the person set background work and the connection
+	// for this phone, over the defaults (phonesettings.go); bgPhone is
+	// background work as the phone's driver has it, kept once a default or
+	// its own choice changes it.
+	ownBg, ownWay        bool
+	bgPhone, bgPhoneKept bool
+	checkup              *driver.Checkup // what its own checkup finds; nil for the default
+	installErr           error           // what installing the companion app fails with
 	// replace: the installed companion is signed with another key, so
 	// updates and installs leave it (driver.ErrNeedsReplace), and only
 	// ReplaceCompanion replaces it, unless it is newer than the bundled

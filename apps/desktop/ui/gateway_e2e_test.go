@@ -1095,10 +1095,15 @@ func TestGatewayRound3(t *testing.T) {
 		t.Errorf("a companion card for a phone without one: %q", tt.Texts())
 	}
 
-	ga.openSettings(secPhones)
+	ga.openPhoneSettings(pixel, tabUnlock)
 	tt.Frame()
-	if !tt.HasText("Work in the background") || !tt.HasText("Unlock from this computer") {
-		t.Errorf("Settings › Phones lacks controls the phones have: %q", tt.Texts())
+	if !tt.HasText("Unlock from this computer") {
+		t.Errorf("Settings › Phones lacks controls the phone has: %q", tt.Texts())
+	}
+	ga.phonePage.Set(int(tabPhoneTasks))
+	tt.Frame()
+	if !tt.HasText("Work in the background") {
+		t.Errorf("Settings › Phones lacks controls the phone has: %q", tt.Texts())
 	}
 
 	ga.page.Set(pageActivity)

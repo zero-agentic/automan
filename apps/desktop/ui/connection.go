@@ -73,20 +73,42 @@ func connectionReason(w driver.Connection, d gateway.DeviceView) string {
 	return w.Detail
 }
 
-// connectionRows is an iPhone's connection choice, read off the main
-// thread every connRefresh while it shows, and again after a change.
-func (a *app) connectionRows(id string) {
+// followWay is the choice, among an iPhone's ways, of following the
+// default (gateway.FollowDefault); not a way of the driver's.
+const followWay = "\x00default"
+
+// wayShort names a connection in a few words, for a default.
+func wayShort(way string) string {
+	if way == driver.ConnectionAuto {
+		return locales.ConnectionAuto()
+	}
+	return connectionShort(way)
+}
+
+// connectionRows is an iPhone's connection choice: the default, or a way
+// of its own. It is read off the main thread every connRefresh while it
+// shows, and again after a change; it returns whether it shows, followed.
+func (a *app) connectionRows(id string) (shown func() bool) {
 	cc, ok := a.api.(connectionChooser)
 	ph := a.phoneOf(id)
 	if !ok || ph.Peek().Info.Platform != driver.IOS {
-		return
+		return func() bool { return false }
 	}
+	_, defaults := a.api.(phoneDefaulter)
 	type read struct {
 		got  driver.Connections
 		have bool
 	}
 	got := mg.NewSignalFunc(read{}, nil)
 	busy := mg.NewSignal(false)
+	// chosen is the choice as the gateway has it: the default, or the
+	// phone's own way.
+	chosen := func() string {
+		if defaults && !a.ownsSetting(id, gateway.SettingConnection) {
+			return followWay
+		}
+		return got.Get().got.Chosen
+	}
 	// pick is the way the radio shows: the one chosen, or the one on its
 	// way to the gateway.
 	pick := mg.NewSignal("")
@@ -98,61 +120,86 @@ func (a *app) connectionRows(id string) {
 	}, func(r read) {
 		got.Set(r)
 		if !busy.Peek() {
-			pick.Set(r.got.Chosen)
+			pick.Set(mg.Untrack(chosen))
+		}
+	})
+	mg.Watch(chosen, func(v, _ string) {
+		if !busy.Peek() {
+			pick.Set(v)
 		}
 	})
 	choose := func() {
 		way := pick.Peek()
-		if busy.Peek() || way == got.Peek().got.Chosen {
+		if busy.Peek() || way == mg.Untrack(chosen) {
 			return
 		}
 		busy.Set(true)
 		name := ph.Peek().Info.Name
 		a.async.Go(func() {
-			err := cc.SetConnection(id, way)
+			var err error
+			if way == followWay {
+				err = a.api.(phoneDefaulter).FollowDefault(id, gateway.SettingConnection)
+			} else {
+				err = cc.SetConnection(id, way)
+			}
 			a.post(func() {
 				busy.Set(false)
 				if err != nil {
 					again()
-					pick.Set(got.Peek().got.Chosen)
+					pick.Set(mg.Untrack(chosen))
 					a.toast(locales.ConnectionChangeFailed(name, err.Error()))
 					return
 				}
-				r := got.Peek()
-				r.got.Chosen = way
-				got.Set(r)
 				again()
 				a.toast(locales.ConnectionReconnecting(name))
 			})
 		})
 	}
-	mg.Show(func() bool { return got.Get().have }, func() {
+	shown = func() bool { return got.Get().have }
+	mg.Show(shown, func() {
 		groupRow(mg.Column().Style(s.Gap(sp2)), false).Children(func() {
 			mg.Text(locales.ConnectionTitle()).Style(s.FontWeight(fwMedium))
 			mg.RadioGroup(func() {
+				if defaults {
+					a.connectionChoice(pick, busy, followWay, func() string {
+						return locales.ConnectionDefault(wayShort(a.phone.prefs.Get().defaults.Connection))
+					}, locales.ConnectionDefaultDesc, nil, choose)
+				}
 				ways := mg.NewMemoFunc(func() []driver.Connection { return got.Get().got.Ways }, nil)
 				mg.For(ways, func(w driver.Connection) driver.Connection { return w }, func(w driver.Connection) {
-					on := func() bool { return pick.Get() == w.ID }
-					mg.RadioBase(pick, w.ID).Label(connectionTitle(w.ID)).Disabled(busy).DimDisabled(false).Style(connChoice).
-						OnChange(choose).Children(func() {
-						mg.Box().Style(radioDot, s.When(on, radioDotOn))
-						mg.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
-							mg.Text(func() string {
-								c := got.Get().got
-								if now := connectionShort(c.Current); w.ID == driver.ConnectionAuto && now != "" && c.Chosen == driver.ConnectionAuto {
-									return locales.ConnectionAutoNow(now)
-								}
-								return connectionTitle(w.ID)
-							}).Style(s.FontWeight(fwMedium))
-							mg.Text(connectionDesc(w.ID)).Style(secondary, s.LineHeight(1.4))
-							if !w.Available {
-								mg.Text(func() string { return connectionReason(w, ph.Get()) }).
-									Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.TextColor(pal.amber))
-							}
-						})
-					})
+					title := func() string {
+						c := got.Get().got
+						if now := connectionShort(c.Current); w.ID == driver.ConnectionAuto && now != "" && pick.Get() == w.ID {
+							return locales.ConnectionAutoNow(now)
+						}
+						return connectionTitle(w.ID)
+					}
+					var reason func() string
+					if !w.Available {
+						reason = func() string { return connectionReason(w, ph.Get()) }
+					}
+					a.connectionChoice(pick, busy, w.ID, title, func() string { return connectionDesc(w.ID) }, reason, choose)
 				})
 			}).Style(s.Gap(sp2)).Label(locales.ConnectionTitle())
+		})
+	})
+	return shown
+}
+
+// connectionChoice is one of an iPhone's connection choices: a radio with
+// its title and words, and why it does not work with the phone, when
+// reason is given.
+func (a *app) connectionChoice(pick *mg.Signal[string], busy *mg.Signal[bool], id string, title, desc, reason func() string, choose func()) {
+	on := func() bool { return pick.Get() == id }
+	mg.RadioBase(pick, id).Label(title).Disabled(busy).DimDisabled(false).Style(connChoice).
+		OnChange(choose).Children(func() {
+		mg.Box().Style(radioDot, s.When(on, radioDotOn))
+		mg.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
+			mg.Text(title).Style(s.FontWeight(fwMedium))
+			mg.Text(desc).Style(secondary, s.LineHeight(1.4))
+			if reason != nil {
+				mg.Text(reason).Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.TextColor(pal.amber))
+			}
 		})
 	})
 }

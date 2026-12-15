@@ -36,8 +36,7 @@ func TestPhoneTasksCard(t *testing.T) {
 	if tt.HasText("Automan on the phone can work by itself") || !ta.phone.tasksSeen.Peek() {
 		t.Errorf("after Got it: %q", tt.Texts())
 	}
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings("pixel-9", tabPhoneTasks)
 	tt.Frame()
 	if !tt.HasText("Tasks on the phone") || !tt.HasText("Run simple tasks on Pixel 9") || !tt.HasText("How to set it up") {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
@@ -69,8 +68,7 @@ func TestPhoneTasksScreenshots(t *testing.T) {
 			inLanguage(t, lang, tt)
 			for _, page := range []string{"phone", "settings"} {
 				if page == "settings" {
-					ta.page.Set(pageSettings)
-					ta.settingsSec.Set(secPhones)
+					ta.openPhoneSettings("pixel-9", tabPhoneTasks)
 				} else {
 					ta.page.Set(pagePhones)
 				}

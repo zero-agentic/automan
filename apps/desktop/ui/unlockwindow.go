@@ -312,15 +312,17 @@ func (a *app) windowToggle(dev *mg.Memo[gateway.DeviceView], where string, sw *m
 
 // windowSettingsRow is the phone's Unlock without asking row in Settings ›
 // Phones: its switch, and the lengths to pick from once it is turned on.
-// Phones that Automan cannot unlock from here leave it out.
-func (a *app) windowSettingsRow(dev *mg.Memo[gateway.DeviceView]) {
+// Phones that Automan cannot unlock from here leave it out; it returns
+// whether the row shows, followed.
+func (a *app) windowSettingsRow(dev *mg.Memo[gateway.DeviceView]) (shown func() bool) {
 	if a.windower() == nil {
-		return
+		return func() bool { return false }
 	}
 	id := dev.Peek().Info.ID
 	left := a.windowLeft(dev)
 	sw := mg.NewMemo(func() windowSwitch { return a.switchOf(dev, uwSettings, left) })
-	mg.Show(func() bool { d := dev.Get(); return d.Features.Unlock || left() != "" }, func() {
+	shown = func() bool { d := dev.Get(); return d.Features.Unlock || left() != "" }
+	mg.Show(shown, func() {
 		groupRow(mg.Column().Style(s.Gap(sp3)), false).Children(func() {
 			mg.Row().Style(s.Gap(sp4), s.Align(s.Center)).Children(func() {
 				// Clicking the words flips the switch, as in the other rows.
@@ -338,6 +340,7 @@ func (a *app) windowSettingsRow(dev *mg.Memo[gateway.DeviceView]) {
 			mg.Show(func() bool { return a.phone.uw.choosing.Get() == pinEdit{id, uwSettings} }, func() { a.windowLengths(dev) })
 		})
 	})
+	return shown
 }
 
 // windowMenuRow is the phone's Unlock without asking switch in ⋯ under the

@@ -78,8 +78,7 @@ func (ta *testApp) openWindowNow(t *testing.T, length time.Duration) {
 // mirror says it too, and its End ends the window.
 func TestUnlockWindowOpenAndEnd(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled {
@@ -146,8 +145,7 @@ func TestUnlockWindowOpenAndEnd(t *testing.T) {
 // while the window is open ends the window.
 func TestUnlockWindowSwitchOff(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	clickMid(tt, uwSwitch(t, tt).Bounds)
@@ -211,8 +209,7 @@ func TestUnlockWindowExpires(t *testing.T) {
 	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("the strip stays once the time is up: %q", tt.Texts())
 	}
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || sw.Disabled || !tt.HasText(locales.UnlockWindowDesc()) {
 		t.Errorf("once the time is up the switch is %+v: %q", sw, tt.Texts())
@@ -224,8 +221,7 @@ func TestUnlockWindowExpires(t *testing.T) {
 // says only the time once that day has come.
 func TestUnlockWindowTomorrow(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
@@ -289,8 +285,7 @@ func TestUnlockWindowOpening(t *testing.T) {
 		ta.async.held(func() { err = <-answer })
 		return err
 	})
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.UnlockWindowTitle()); err != nil {
@@ -351,8 +346,7 @@ func TestUnlockWindowOpening(t *testing.T) {
 // ⋯ says so.
 func TestUnlockWindowNeeds(t *testing.T) {
 	ta := newWindowApp(t)
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	for _, c := range []struct {
 		name      string
@@ -470,8 +464,7 @@ func TestUnlockWindowEndsWithPIN(t *testing.T) {
 	}
 	ended := locales.UnlockWindowEndedToast(uwName)
 	ta.openWindowNow(t, time.Hour)
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if err := tt.Click(locales.PinChangeLabel(uwName)); err != nil {
@@ -545,8 +538,7 @@ func TestUnlockWindowRefusedPIN(t *testing.T) {
 	if tt.HasText(locales.UnlockWindowTitle()) {
 		t.Errorf("the strip stays: %q", tt.Texts())
 	}
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt.Frame()
 	if sw := uwSwitch(t, tt); sw.Checked || !sw.Disabled || !tt.HasText(locales.UnlockWindowWrongPIN()) {
 		t.Errorf("after the refusal the switch is %+v: %q", sw, tt.Texts())
@@ -578,8 +570,7 @@ func TestUnlockWindowNeedsTheGateway(t *testing.T) {
 	ta := newWindowApp(t)
 	ta.openWindowNow(t, time.Hour)
 	ta.app.api = struct{ gateway.API }{ta.api}
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings(uwPhone, tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
 	tt.Frame()
 	if tt.HasText(locales.UnlockWindowTitle()) {

@@ -35,6 +35,6 @@ func TestUseWiFiInstead(t *testing.T) {
 	}
 
 	// Settings › Phones says the same, and stops it.
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings(id, tabConnection)
 	ta.waitFor(t, "the row", func() bool { tt.Advance(wifiEvery); return tt.HasText("Pixel's Wi-Fi connection stopped") })
 }

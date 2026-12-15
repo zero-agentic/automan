@@ -58430,3 +58430,481 @@ func RpaPalette() string {
 func (msgs Messages) RpaPalette() string {
 	return Catalog.Format(msgs.locale, "rpaPalette", nil)
 }
+
+// SettingsPhonesAllSub says "Defaults and settings for every phone"
+// in the language the app shows.
+//
+// Settings › Phones: the line under All phones, the first row of the list
+// of phones, which shows the defaults and the settings of every phone.
+func SettingsPhonesAllSub() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesAllSub() })
+}
+
+// SettingsPhonesAllSub says "Defaults and settings for every phone"
+// in the language of msgs.
+//
+// Settings › Phones: the line under All phones, the first row of the list
+// of phones, which shows the defaults and the settings of every phone.
+func (msgs Messages) SettingsPhonesAllSub() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAllSub", nil)
+}
+
+// SettingsPhonesDefaults says "Defaults"
+// in the language the app shows.
+//
+// Settings › Phones › All phones: the heading of the settings every
+// phone follows unless it is set on its own.
+func SettingsPhonesDefaults() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesDefaults() })
+}
+
+// SettingsPhonesDefaults says "Defaults"
+// in the language of msgs.
+//
+// Settings › Phones › All phones: the heading of the settings every
+// phone follows unless it is set on its own.
+func (msgs Messages) SettingsPhonesDefaults() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesDefaults", nil)
+}
+
+// SettingsPhonesDefaultsDesc says "Every phone follows these unless you set it on its own. New phones follow them from the start."
+// in the language the app shows.
+//
+// Settings › Phones › All phones: under the Defaults heading.
+func SettingsPhonesDefaultsDesc() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesDefaultsDesc() })
+}
+
+// SettingsPhonesDefaultsDesc says "Every phone follows these unless you set it on its own. New phones follow them from the start."
+// in the language of msgs.
+//
+// Settings › Phones › All phones: under the Defaults heading.
+func (msgs Messages) SettingsPhonesDefaultsDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesDefaultsDesc", nil)
+}
+
+// SettingsPhonesShared says "For every phone"
+// in the language the app shows.
+//
+// Settings › Phones › All phones: the heading of the settings that have
+// no per-phone value, such as using iPhones over Wi-Fi.
+func SettingsPhonesShared() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesShared() })
+}
+
+// SettingsPhonesShared says "For every phone"
+// in the language of msgs.
+//
+// Settings › Phones › All phones: the heading of the settings that have
+// no per-phone value, such as using iPhones over Wi-Fi.
+func (msgs Messages) SettingsPhonesShared() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesShared", nil)
+}
+
+// SettingsPhonesOwnCount says "{count, plural, one {# set on its own} other {# set on their own}}"
+// in the language the app shows.
+//
+// Settings › Phones › All phones: a button beside a default that shows
+// the phones set on their own for it, how many.
+func SettingsPhonesOwnCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesOwnCount(count) })
+}
+
+// SettingsPhonesOwnCount says "{count, plural, one {# set on its own} other {# set on their own}}"
+// in the language of msgs.
+//
+// Settings › Phones › All phones: a button beside a default that shows
+// the phones set on their own for it, how many.
+func (msgs Messages) SettingsPhonesOwnCount(count int) string {
+	return Catalog.Format(msgs.locale, "settingsPhonesOwnCount", map[string]any{"count": count})
+}
+
+// SettingsPhonesUseDefault says "Use default"
+// in the language the app shows.
+//
+// Settings › Phones › All phones: the button beside a phone set on its
+// own for a default, which has it follow the default again.
+func SettingsPhonesUseDefault() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesUseDefault() })
+}
+
+// SettingsPhonesUseDefault says "Use default"
+// in the language of msgs.
+//
+// Settings › Phones › All phones: the button beside a phone set on its
+// own for a default, which has it follow the default again.
+func (msgs Messages) SettingsPhonesUseDefault() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesUseDefault", nil)
+}
+
+// SettingsPhonesAllUseDefault says "All use default"
+// in the language the app shows.
+//
+// Settings › Phones › All phones: the button under the phones set on
+// their own for a default, which has all of them follow it again.
+func SettingsPhonesAllUseDefault() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesAllUseDefault() })
+}
+
+// SettingsPhonesAllUseDefault says "All use default"
+// in the language of msgs.
+//
+// Settings › Phones › All phones: the button under the phones set on
+// their own for a default, which has all of them follow it again.
+func (msgs Messages) SettingsPhonesAllUseDefault() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAllUseDefault", nil)
+}
+
+// SettingsPhoneDefault says "Default ({value})"
+// in the language the app shows.
+//
+// Settings › Phones, a phone's setting: the choice that follows the
+// default, with what the default is now, such as On.
+func SettingsPhoneDefault(value string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhoneDefault(value) })
+}
+
+// SettingsPhoneDefault says "Default ({value})"
+// in the language of msgs.
+//
+// Settings › Phones, a phone's setting: the choice that follows the
+// default, with what the default is now, such as On.
+func (msgs Messages) SettingsPhoneDefault(value string) string {
+	return Catalog.Format(msgs.locale, "settingsPhoneDefault", map[string]any{"value": value})
+}
+
+// SettingsPhoneOn says "On"
+// in the language the app shows.
+//
+// Settings › Phones: a phone's own choice that turns a setting on, and
+// the default's value in settingsPhoneDefault.
+func SettingsPhoneOn() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhoneOn() })
+}
+
+// SettingsPhoneOn says "On"
+// in the language of msgs.
+//
+// Settings › Phones: a phone's own choice that turns a setting on, and
+// the default's value in settingsPhoneDefault.
+func (msgs Messages) SettingsPhoneOn() string {
+	return Catalog.Format(msgs.locale, "settingsPhoneOn", nil)
+}
+
+// SettingsPhoneOff says "Off"
+// in the language the app shows.
+//
+// Settings › Phones: a phone's own choice that turns a setting off, and
+// the default's value in settingsPhoneDefault.
+func SettingsPhoneOff() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhoneOff() })
+}
+
+// SettingsPhoneOff says "Off"
+// in the language of msgs.
+//
+// Settings › Phones: a phone's own choice that turns a setting off, and
+// the default's value in settingsPhoneDefault.
+func (msgs Messages) SettingsPhoneOff() string {
+	return Catalog.Format(msgs.locale, "settingsPhoneOff", nil)
+}
+
+// SettingsPhoneByVersion says "By Android version"
+// in the language the app shows.
+//
+// Settings › Phones: the default of Work in the background that leaves it
+// to each phone: on from Android 13, off before.
+func SettingsPhoneByVersion() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhoneByVersion() })
+}
+
+// SettingsPhoneByVersion says "By Android version"
+// in the language of msgs.
+//
+// Settings › Phones: the default of Work in the background that leaves it
+// to each phone: on from Android 13, off before.
+func (msgs Messages) SettingsPhoneByVersion() string {
+	return Catalog.Format(msgs.locale, "settingsPhoneByVersion", nil)
+}
+
+// SettingsPhoneByVersionHint says "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked."
+// in the language the app shows.
+//
+// Settings › Phones › All phones: under the default of Work in the
+// background while it is By Android version.
+func SettingsPhoneByVersionHint() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhoneByVersionHint() })
+}
+
+// SettingsPhoneByVersionHint says "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked."
+// in the language of msgs.
+//
+// Settings › Phones › All phones: under the default of Work in the
+// background while it is By Android version.
+func (msgs Messages) SettingsPhoneByVersionHint() string {
+	return Catalog.Format(msgs.locale, "settingsPhoneByVersionHint", nil)
+}
+
+// SettingsPhonePageUnlock says "Unlock"
+// in the language the app shows.
+//
+// Settings › Phones, a phone: the tab with its PIN and Unlock without
+// asking.
+func SettingsPhonePageUnlock() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonePageUnlock() })
+}
+
+// SettingsPhonePageUnlock says "Unlock"
+// in the language of msgs.
+//
+// Settings › Phones, a phone: the tab with its PIN and Unlock without
+// asking.
+func (msgs Messages) SettingsPhonePageUnlock() string {
+	return Catalog.Format(msgs.locale, "settingsPhonePageUnlock", nil)
+}
+
+// SettingsPhonePageTasks says "Screen and tasks"
+// in the language the app shows.
+//
+// Settings › Phones, a phone: the tab with the live picture or background
+// work, network traffic and tasks on the phone.
+func SettingsPhonePageTasks() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonePageTasks() })
+}
+
+// SettingsPhonePageTasks says "Screen and tasks"
+// in the language of msgs.
+//
+// Settings › Phones, a phone: the tab with the live picture or background
+// work, network traffic and tasks on the phone.
+func (msgs Messages) SettingsPhonePageTasks() string {
+	return Catalog.Format(msgs.locale, "settingsPhonePageTasks", nil)
+}
+
+// SettingsPhonePageConnection says "Connection"
+// in the language the app shows.
+//
+// Settings › Phones, a phone: the tab with how Automan connects to it,
+// Wi-Fi and use away from home.
+func SettingsPhonePageConnection() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonePageConnection() })
+}
+
+// SettingsPhonePageConnection says "Connection"
+// in the language of msgs.
+//
+// Settings › Phones, a phone: the tab with how Automan connects to it,
+// Wi-Fi and use away from home.
+func (msgs Messages) SettingsPhonePageConnection() string {
+	return Catalog.Format(msgs.locale, "settingsPhonePageConnection", nil)
+}
+
+// SettingsPhonePageEmpty says "Nothing to set here for this phone."
+// in the language the app shows.
+//
+// Settings › Phones, a phone: a tab with nothing that applies to the
+// phone.
+func SettingsPhonePageEmpty() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonePageEmpty() })
+}
+
+// SettingsPhonePageEmpty says "Nothing to set here for this phone."
+// in the language of msgs.
+//
+// Settings › Phones, a phone: a tab with nothing that applies to the
+// phone.
+func (msgs Messages) SettingsPhonePageEmpty() string {
+	return Catalog.Format(msgs.locale, "settingsPhonePageEmpty", nil)
+}
+
+// SettingsPhonePagesLabel says "Settings of {name}"
+// in the language the app shows.
+//
+// Settings › Phones, a phone: the name assistive technology reads for its
+// tabs.
+func SettingsPhonePagesLabel(name string) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonePagesLabel(name) })
+}
+
+// SettingsPhonePagesLabel says "Settings of {name}"
+// in the language of msgs.
+//
+// Settings › Phones, a phone: the name assistive technology reads for its
+// tabs.
+func (msgs Messages) SettingsPhonePagesLabel(name string) string {
+	return Catalog.Format(msgs.locale, "settingsPhonePagesLabel", map[string]any{"name": name})
+}
+
+// ConnectionDefault says "Default ({way})"
+// in the language the app shows.
+//
+// Settings › Phones, an iPhone's Connection: the choice that follows the
+// connection set for every phone, with which it is.
+func ConnectionDefault(way string) string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionDefault(way) })
+}
+
+// ConnectionDefault says "Default ({way})"
+// in the language of msgs.
+//
+// Settings › Phones, an iPhone's Connection: the choice that follows the
+// connection set for every phone, with which it is.
+func (msgs Messages) ConnectionDefault(way string) string {
+	return Catalog.Format(msgs.locale, "connectionDefault", map[string]any{"way": way})
+}
+
+// ConnectionDefaultDesc says "The connection set for every phone under All phones."
+// in the language the app shows.
+//
+// Settings › Phones, an iPhone's Connection: under connectionDefault.
+func ConnectionDefaultDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ConnectionDefaultDesc() })
+}
+
+// ConnectionDefaultDesc says "The connection set for every phone under All phones."
+// in the language of msgs.
+//
+// Settings › Phones, an iPhone's Connection: under connectionDefault.
+func (msgs Messages) ConnectionDefaultDesc() string {
+	return Catalog.Format(msgs.locale, "connectionDefaultDesc", nil)
+}
+
+// SettingsPhonesSearch says "{count, plural, one {Search # phone} other {Search # phones}}"
+// in the language the app shows.
+//
+// Settings › Phones: the search field above the list of phones, with how
+// many there are.
+func SettingsPhonesSearch(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesSearch(count) })
+}
+
+// SettingsPhonesSearch says "{count, plural, one {Search # phone} other {Search # phones}}"
+// in the language of msgs.
+//
+// Settings › Phones: the search field above the list of phones, with how
+// many there are.
+func (msgs Messages) SettingsPhonesSearch(count int) string {
+	return Catalog.Format(msgs.locale, "settingsPhonesSearch", map[string]any{"count": count})
+}
+
+// SettingsPhonesFilterAll says "All"
+// in the language the app shows.
+//
+// Settings › Phones: the filter above the list that shows every phone.
+func SettingsPhonesFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesFilterAll() })
+}
+
+// SettingsPhonesFilterAll says "All"
+// in the language of msgs.
+//
+// Settings › Phones: the filter above the list that shows every phone.
+func (msgs Messages) SettingsPhonesFilterAll() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesFilterAll", nil)
+}
+
+// SettingsPhonesFilterIPhone says "iPhone"
+// in the language the app shows.
+//
+// Settings › Phones: the filter above the list that shows iPhones and
+// iPads.
+func SettingsPhonesFilterIPhone() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesFilterIPhone() })
+}
+
+// SettingsPhonesFilterIPhone says "iPhone"
+// in the language of msgs.
+//
+// Settings › Phones: the filter above the list that shows iPhones and
+// iPads.
+func (msgs Messages) SettingsPhonesFilterIPhone() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesFilterIPhone", nil)
+}
+
+// SettingsPhonesFilterAndroid says "Android"
+// in the language the app shows.
+//
+// Settings › Phones: the filter above the list that shows Android phones.
+func SettingsPhonesFilterAndroid() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesFilterAndroid() })
+}
+
+// SettingsPhonesFilterAndroid says "Android"
+// in the language of msgs.
+//
+// Settings › Phones: the filter above the list that shows Android phones.
+func (msgs Messages) SettingsPhonesFilterAndroid() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesFilterAndroid", nil)
+}
+
+// SettingsPhonesFilterOffline says "Offline"
+// in the language the app shows.
+//
+// Settings › Phones: the filter above the list that shows the phones that
+// are offline.
+func SettingsPhonesFilterOffline() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesFilterOffline() })
+}
+
+// SettingsPhonesFilterOffline says "Offline"
+// in the language of msgs.
+//
+// Settings › Phones: the filter above the list that shows the phones that
+// are offline.
+func (msgs Messages) SettingsPhonesFilterOffline() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesFilterOffline", nil)
+}
+
+// SettingsPhonesFilterLabel says "Show phones"
+// in the language the app shows.
+//
+// Settings › Phones: the name assistive technology reads for the filters
+// above the list.
+func SettingsPhonesFilterLabel() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesFilterLabel() })
+}
+
+// SettingsPhonesFilterLabel says "Show phones"
+// in the language of msgs.
+//
+// Settings › Phones: the name assistive technology reads for the filters
+// above the list.
+func (msgs Messages) SettingsPhonesFilterLabel() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesFilterLabel", nil)
+}
+
+// SettingsPhonesListCount says "Phones · {count}"
+// in the language the app shows.
+//
+// Settings › Phones: the small heading over the phones in the list, with
+// how many it shows.
+func SettingsPhonesListCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesListCount(count) })
+}
+
+// SettingsPhonesListCount says "Phones · {count}"
+// in the language of msgs.
+//
+// Settings › Phones: the small heading over the phones in the list, with
+// how many it shows.
+func (msgs Messages) SettingsPhonesListCount(count int) string {
+	return Catalog.Format(msgs.locale, "settingsPhonesListCount", map[string]any{"count": count})
+}
+
+// SettingsPhonesNoMatch says "No phones match"
+// in the language the app shows.
+//
+// Settings › Phones: the list when the search or the filter leaves no
+// phone.
+func SettingsPhonesNoMatch() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesNoMatch() })
+}
+
+// SettingsPhonesNoMatch says "No phones match"
+// in the language of msgs.
+//
+// Settings › Phones: the list when the search or the filter leaves no
+// phone.
+func (msgs Messages) SettingsPhonesNoMatch() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesNoMatch", nil)
+}
