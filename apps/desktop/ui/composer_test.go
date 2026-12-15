@@ -364,7 +364,7 @@ func TestComposerAttachOnFollowUps(t *testing.T) {
 	press(t, tt, "Attach")
 	press(t, tt, locales.ComposerScreen())
 	press(t, tt, locales.AskSend())
-	frameUntil(t, ta, tt, locales.AskEditQueued())
+	frameUntil(t, ta, tt, locales.AskQueueTakeAll())
 	s, _ := fp.get(id)
 	if len(fp.extras) != 1 || len(fp.extras[0].Images) != 1 || !fp.extras[0].Screen || len(s.Steering) != 1 || s.Steering[0].Text != locales.AskScreenDefault() {
 		t.Fatalf("steered with %+v, steering %+v", fp.extras, s.Steering)
@@ -515,4 +515,37 @@ func gradientPNG(t *testing.T, from, to color.RGBA) []byte {
 		t.Fatal(err)
 	}
 	return b.Bytes()
+}
+
+// The tray over the box lists the queued messages with when Automan reads
+// them: Edit takes one back into the box, Withdraw drops another, and the
+// rest stay queued.
+func TestComposerQueueTray(t *testing.T) {
+	ta, fp, tt := newAskApp(t, true, true)
+	id := ta.devices.Peek()[0].Info.ID
+	conv, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "Find coffee"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	fp.Steer(conv, "Not fertilizer, coffee", nil, operator.Extra{})
+	fp.FollowUp(conv, "Then note the prices", nil, operator.Extra{})
+	fp.FollowUp(conv, "And the ratings", nil, operator.Extra{})
+	ta.pilotChanged()
+	frameUntil(t, ta, tt, locales.AskQueuedCount(3))
+	for _, want := range []string{locales.AskQueueNext(), locales.AskQueueWhenDone(), "Not fertilizer, coffee", "Then note the prices"} {
+		if !tt.HasText(want) {
+			t.Errorf("tray missing %q: %q", want, tt.Texts())
+		}
+	}
+	press(t, tt, locales.AskQueueEdit())
+	frameUntil(t, ta, tt, locales.AskQueuedCount(2))
+	if got := ta.draftOf(conv).text.Peek(); got != "Not fertilizer, coffee" {
+		t.Errorf("the box holds %q", got)
+	}
+	press(t, tt, locales.AskQueueWithdraw())
+	frameUntil(t, ta, tt, locales.AskQueuedCount(1))
+	s, _ := fp.get(id)
+	if len(s.Steering) != 0 || len(s.FollowUp) != 1 || s.FollowUp[0].Text != "And the ratings" {
+		t.Errorf("left queued: %+v %+v", s.Steering, s.FollowUp)
+	}
 }

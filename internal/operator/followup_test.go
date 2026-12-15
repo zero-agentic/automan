@@ -138,3 +138,41 @@ func TestFollowUpPicturesAndScreen(t *testing.T) {
 		t.Errorf("log: %+v", log)
 	}
 }
+
+// One of the person's queued messages comes back by its id, the others
+// staying queued; one read already, or another's, does not.
+func TestTakeQueued(t *testing.T) {
+	h := newHarness(t)
+	h.api.turns = []func(string, *http.Request) any{
+		func(string, *http.Request) any {
+			id := convID(t, h.r, "pixel")
+			first, _ := h.r.Steer(id, "Not this one", nil, Extra{})
+			h.r.FollowUp(id, "Then note the prices", nil, Extra{})
+			h.r.mu.Lock()
+			ru := h.r.runs[id]
+			h.r.mu.Unlock()
+			theirs, _ := ru.s.Steer(runtime.Message{From: "Claude Code", Text: "Take a screenshot"})
+			if m, ok := h.r.TakeQueued(id, first.ID); !ok || m.Text != "Not this one" {
+				t.Errorf("taken: %+v %v", m, ok)
+			}
+			if _, ok := h.r.TakeQueued(id, first.ID); ok {
+				t.Error("taken twice")
+			}
+			if _, ok := h.r.TakeQueued(id, theirs.ID); ok {
+				t.Error("took another's message")
+			}
+			st, _ := h.conv(t, "pixel")
+			if len(st.Steering) != 1 || st.Steering[0].From != "Claude Code" || len(st.FollowUp) != 1 {
+				t.Errorf("left queued: %+v %+v", st.Steering, st.FollowUp)
+			}
+			return message("tool_use", 100, use("t1", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
+		},
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t2", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
+		},
+		func(string, *http.Request) any {
+			return message("tool_use", 100, use("t3", finishName, map[string]any{"outcome": "done", "summary": "Done."}))
+		},
+	}
+	h.run(t, Config{Provider: providers.Anthropic}, "Find coffee")
+}

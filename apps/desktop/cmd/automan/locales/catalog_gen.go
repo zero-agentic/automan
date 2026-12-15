@@ -5277,6 +5277,110 @@ func (msgs Messages) AskSendMoreTip(action string, keys string) string {
 	return Catalog.Format(msgs.locale, "askSendMoreTip", map[string]any{"action": action, "keys": keys})
 }
 
+// AskQueuedCount says "{count, plural, one {# message waits for Automan} other {# messages wait for Automan}}"
+// in the language the app shows.
+//
+// The tray of queued messages above the message box: its heading, how many
+// wait for the running conversation.
+func AskQueuedCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).AskQueuedCount(count) })
+}
+
+// AskQueuedCount says "{count, plural, one {# message waits for Automan} other {# messages wait for Automan}}"
+// in the language of msgs.
+//
+// The tray of queued messages above the message box: its heading, how many
+// wait for the running conversation.
+func (msgs Messages) AskQueuedCount(count int) string {
+	return Catalog.Format(msgs.locale, "askQueuedCount", map[string]any{"count": count})
+}
+
+// AskQueueNext says "Read next"
+// in the language the app shows.
+//
+// The tray of queued messages: the tag of one Automan reads with its next
+// request.
+func AskQueueNext() string {
+	return i18n.Say(func(l string) string { return In(l).AskQueueNext() })
+}
+
+// AskQueueNext says "Read next"
+// in the language of msgs.
+//
+// The tray of queued messages: the tag of one Automan reads with its next
+// request.
+func (msgs Messages) AskQueueNext() string {
+	return Catalog.Format(msgs.locale, "askQueueNext", nil)
+}
+
+// AskQueueWhenDone says "When done"
+// in the language the app shows.
+//
+// The tray of queued messages: the tag of one Automan reads when it would
+// stop.
+func AskQueueWhenDone() string {
+	return i18n.Say(func(l string) string { return In(l).AskQueueWhenDone() })
+}
+
+// AskQueueWhenDone says "When done"
+// in the language of msgs.
+//
+// The tray of queued messages: the tag of one Automan reads when it would
+// stop.
+func (msgs Messages) AskQueueWhenDone() string {
+	return Catalog.Format(msgs.locale, "askQueueWhenDone", nil)
+}
+
+// AskQueueTakeAll says "Take all back"
+// in the language the app shows.
+//
+// The tray of queued messages: takes the person's queued messages back into
+// the box.
+func AskQueueTakeAll() string {
+	return i18n.Say(func(l string) string { return In(l).AskQueueTakeAll() })
+}
+
+// AskQueueTakeAll says "Take all back"
+// in the language of msgs.
+//
+// The tray of queued messages: takes the person's queued messages back into
+// the box.
+func (msgs Messages) AskQueueTakeAll() string {
+	return Catalog.Format(msgs.locale, "askQueueTakeAll", nil)
+}
+
+// AskQueueEdit says "Edit"
+// in the language the app shows.
+//
+// The tray of queued messages: takes this one back into the box to edit it.
+func AskQueueEdit() string {
+	return i18n.Say(func(l string) string { return In(l).AskQueueEdit() })
+}
+
+// AskQueueEdit says "Edit"
+// in the language of msgs.
+//
+// The tray of queued messages: takes this one back into the box to edit it.
+func (msgs Messages) AskQueueEdit() string {
+	return Catalog.Format(msgs.locale, "askQueueEdit", nil)
+}
+
+// AskQueueWithdraw says "Withdraw"
+// in the language the app shows.
+//
+// The tray of queued messages: drops this one before Automan reads it.
+func AskQueueWithdraw() string {
+	return i18n.Say(func(l string) string { return In(l).AskQueueWithdraw() })
+}
+
+// AskQueueWithdraw says "Withdraw"
+// in the language of msgs.
+//
+// The tray of queued messages: drops this one before Automan reads it.
+func (msgs Messages) AskQueueWithdraw() string {
+	return Catalog.Format(msgs.locale, "askQueueWithdraw", nil)
+}
+
 // AskQueued says "Messages waiting for Automan"
 // in the language the app shows.
 //
@@ -5293,26 +5397,6 @@ func AskQueued() string {
 // the box of messages Automan has not read yet.
 func (msgs Messages) AskQueued() string {
 	return Catalog.Format(msgs.locale, "askQueued", nil)
-}
-
-// AskEditQueued says "Edit queued"
-// in the language the app shows.
-//
-// Ask Automan while its task runs: a link under the messages waiting above
-// the box that takes the person's own back into the box to edit, as the
-// keys shown before it do.
-func AskEditQueued() string {
-	return i18n.Say(func(l string) string { return In(l).AskEditQueued() })
-}
-
-// AskEditQueued says "Edit queued"
-// in the language of msgs.
-//
-// Ask Automan while its task runs: a link under the messages waiting above
-// the box that takes the person's own back into the box to edit, as the
-// keys shown before it do.
-func (msgs Messages) AskEditQueued() string {
-	return Catalog.Format(msgs.locale, "askEditQueued", nil)
 }
 
 // AskSetup says "Automan can do simple tasks on your phone by itself, with an AI model you choose."
@@ -45915,6 +45999,24 @@ func ProvidersKeyOptionalDesc() string {
 // Beside the API key of a local provider or one the person added.
 func (msgs Messages) ProvidersKeyOptionalDesc() string {
 	return Catalog.Format(msgs.locale, "providersKeyOptionalDesc", nil)
+}
+
+// ThreadRunActions says "did {count, plural, one {# action} other {# actions}}"
+// in the language the app shows.
+//
+// Right panel: the line of the part of a run before a message the model
+// read during it, in place of the run's state, after "Automan".
+func ThreadRunActions(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ThreadRunActions(count) })
+}
+
+// ThreadRunActions says "did {count, plural, one {# action} other {# actions}}"
+// in the language of msgs.
+//
+// Right panel: the line of the part of a run before a message the model
+// read during it, in place of the run's state, after "Automan".
+func (msgs Messages) ThreadRunActions(count int) string {
+	return Catalog.Format(msgs.locale, "threadRunActions", map[string]any{"count": count})
 }
 
 // ThreadNoSteps says "No steps"

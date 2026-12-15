@@ -615,6 +615,33 @@ func (f *fakePilot) queue(id, text string, x operator.Extra, later bool) (runtim
 	return m, nil
 }
 
+// TakeQueued takes one of the person's queued messages, as the runner does.
+func (f *fakePilot) TakeQueued(id, msgID string) (runtime.Message, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	d, s, ok := f.byID(id)
+	if !ok {
+		return runtime.Message{}, false
+	}
+	var out runtime.Message
+	found := false
+	take := func(ms []runtime.Message) []runtime.Message {
+		var kept []runtime.Message
+		for _, m := range ms {
+			if m.ID == msgID && m.From == "" {
+				out, found = m, true
+				continue
+			}
+			kept = append(kept, m)
+		}
+		return kept
+	}
+	s.Steering = take(s.Steering)
+	s.FollowUp = take(s.FollowUp)
+	f.status[d] = s
+	return out, found
+}
+
 // ClearQueue takes the person's queued messages, as the runner does.
 func (f *fakePilot) ClearQueue(id string) []runtime.Message {
 	f.mu.Lock()

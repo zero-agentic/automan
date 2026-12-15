@@ -410,18 +410,18 @@ func TestAskAutomanSteerAndContinue(t *testing.T) {
 	if err := tt.Click("Send when done"); err != nil {
 		t.Fatal(err)
 	}
-	frameUntil(t, ta, tt, "Edit queued")
+	frameUntil(t, ta, tt, locales.AskQueueTakeAll())
 	if s, _ := fp.get(id); len(s.FollowUp) != 1 || s.FollowUp[0].Text != "Then say which" {
 		t.Fatalf("follow-up: %+v", s.FollowUp)
 	}
 	dr.text.Set("draft")
 	tt.Frame()
-	if err := tt.Click("Edit queued"); err != nil {
+	if err := tt.Click(locales.AskQueueTakeAll()); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	if s, _ := fp.get(id); len(s.Steering)+len(s.FollowUp) != 0 || dr.text.Peek() != "Use the red one\n\nThen say which\n\ndraft" {
-		t.Fatalf("after Edit queued: %+v, box %q", s, dr.text.Peek())
+		t.Fatalf("after Take all back: %+v, box %q", s, dr.text.Peek())
 	}
 	dr.text.Set("Use the blue one")
 	tt.Frame()

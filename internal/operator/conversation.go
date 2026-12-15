@@ -469,6 +469,23 @@ func (r *Runner) ClearQueue(id string) []runtime.Message {
 	return append(steering, followUp...)
 }
 
+// TakeQueued takes one of the person's queued messages back by its id, for
+// the message box or to drop it; false when Automan read it already, or it
+// is another's.
+func (r *Runner) TakeQueued(id, msgID string) (runtime.Message, bool) {
+	r.mu.Lock()
+	ru := r.runs[id]
+	r.mu.Unlock()
+	if ru == nil {
+		return runtime.Message{}, false
+	}
+	steering, followUp := ru.s.ClearQueue(func(m runtime.Message) bool { return m.From == "" && m.ID == msgID })
+	if ms := append(steering, followUp...); len(ms) > 0 {
+		return ms[0], true
+	}
+	return runtime.Message{}, false
+}
+
 // TakeReturned takes the person's messages the conversation gave back as it
 // stopped (Status.Returned), for the message box.
 func (r *Runner) TakeReturned(id string) ([]runtime.Message, error) {

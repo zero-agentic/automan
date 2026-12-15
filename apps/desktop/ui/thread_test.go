@@ -35,7 +35,7 @@ func TestBuildThread(t *testing.T) {
 		want want
 	}{
 		{
-			name: "a step at a stretch's start is that stretch's, and the continue's words open it",
+			name: "a step at a stretch's start is that stretch's, the continue's words open it, and a message read cuts the run",
 			in: threadInput{
 				Conv: &operator.Status{Task: "Add English", Started: at(0), Stretches: two},
 				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), step(1, 20, "b"), said(2, 30, "and German"), step(3, 40, "c"),
@@ -43,8 +43,8 @@ func TestBuildThread(t *testing.T) {
 				Now: at(200),
 			},
 			want: want{
-				ids:   []string{"open:0", "run:0", "m:s2", "reply:0", "m:s5", "run:1"},
-				steps: map[string]int{"run:0": 4, "run:1": 3},
+				ids:   []string{"open:0", "run:0", "m:s2", "run:0.1", "reply:0", "m:s5", "run:1"},
+				steps: map[string]int{"run:0": 2, "run:0.1": 1, "run:1": 3},
 			},
 		},
 		{
@@ -55,7 +55,7 @@ func TestBuildThread(t *testing.T) {
 				Task: &gateway.TaskView{Steps: []gateway.StepView{step(0, 1, "a"), said(2, 30, "and German"), connect, said(5, 101, "Now French")}},
 				Now:  at(200),
 			},
-			want: want{ids: []string{"open:0", "run:0", "model:0", "m:s2", "reply:0", "model:1", "m:s5", "run:1", "model:2"}},
+			want: want{ids: []string{"open:0", "run:0", "model:0", "m:s2", "run:0.1", "reply:0", "model:1", "m:s5", "run:1", "model:2"}},
 		},
 		{
 			name: "a task with no conversation is one run",
@@ -77,7 +77,7 @@ func TestBuildThread(t *testing.T) {
 			want: want{ids: []string{"open:0", "run:0"}, steps: map[string]int{"run:0": 0}},
 		},
 		{
-			name: "without a task, the conversation's log places what was said, and an answer by its time",
+			name: "without a task, the conversation's log places what was said, a run with nothing before a message after it, and an answer by its time",
 			in: threadInput{
 				Conv: &operator.Status{Device: "pixel", Task: "Add English", Started: at(0), Stretches: two,
 					Log: []operator.Step{{At: at(30), Tool: gateway.PersonStep, Note: "and German"}, {At: at(70), Tool: gateway.PersonStep, Note: "Now French"}}},
@@ -85,7 +85,7 @@ func TestBuildThread(t *testing.T) {
 				Now:      at(200),
 			},
 			want: want{
-				ids:   []string{"open:0", "run:0", "m:l" + itoa(at(30).UnixNano()), "reply:0", "m:l" + itoa(at(70).UnixNano()), "run:1", "rcpt:n1"},
+				ids:   []string{"open:0", "m:l" + itoa(at(30).UnixNano()), "run:0.1", "reply:0", "m:l" + itoa(at(70).UnixNano()), "run:1", "rcpt:n1"},
 				steps: map[string]int{"run:0": 0, "run:1": 0},
 			},
 		},
@@ -159,6 +159,17 @@ func TestThreadIDsStayAsItGoesOn(t *testing.T) {
 	}
 	if !after[1].Live || len(after[1].Steps) != 2 {
 		t.Errorf("the run: %+v", after[1])
+	}
+	// A message read cuts the run: the steps before it keep the run's id,
+	// and the run goes on under the message.
+	task.Steps = append(task.Steps, gateway.StepView{Index: 2, At: t0.Add(3 * time.Second), Tool: gateway.PersonStep, Args: `{"text":"too"}`},
+		gateway.StepView{Index: 3, At: t0.Add(4 * time.Second), Text: "c"})
+	var got []string
+	for _, it := range buildThread(threadInput{Conv: &conv, Task: &task, Now: t0}) {
+		got = append(got, it.ID+":"+strconv.FormatBool(it.Live))
+	}
+	if want := []string{"open:0:false", "run:0:false", "m:s2:false", "run:0.1:true"}; !reflect.DeepEqual(got, want) {
+		t.Errorf("items %q, want %q", got, want)
 	}
 }
 

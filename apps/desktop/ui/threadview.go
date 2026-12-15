@@ -321,6 +321,9 @@ type runState struct {
 
 // runStateOf is how a thread's run reads, followed.
 func (a *app) runStateOf(th thread, it item) runState {
+	if !it.Until.IsZero() {
+		return runState{word: locales.ThreadRunActions(actions(it.Steps, it.Calls)), col: pal.ink3}
+	}
 	if it.Live {
 		switch {
 		case th.task == nil && th.conv != nil && th.conv.Waiting != "":
@@ -353,10 +356,14 @@ func (a *app) runStateOf(th thread, it item) runState {
 	return r
 }
 
-// runMeta is how much a run did and used: "12 steps · US$0.18 · 2 min".
+// runMeta is how much a run did and used: "12 steps · US$0.18 · 2 min";
+// for a part a message cut off, only how long it took.
 // now is called only while the run is still active so finished runs do not
 // subscribe to the 1-second clock.
 func runMeta(th thread, it item, now func() time.Time) string {
+	if !it.Until.IsZero() {
+		return elapsed(it.Until.Sub(it.At))
+	}
 	if th.conv == nil {
 		if th.task == nil {
 			return ""
