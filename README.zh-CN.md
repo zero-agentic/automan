@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zero-agentic/automan?style=flat-square&color=orange" alt="License"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/github/v/release/zero-agentic/automan?style=flat-square&color=orange" alt="Release"></a> <a href="https://github.com/zero-agentic/automan/releases"><img src="https://img.shields.io/github/downloads/zero-agentic/automan/total?style=flat-square&color=brightgreen" alt="Downloads"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform: macOS, Windows, Linux"></a></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">下载</a> · <a href="#开始使用">开始使用</a> · <a href="#常见问题">常见问题</a></p>
 <p align="center"><a href="README.md">English</a> · 简体中文 · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
-<p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="「交给 Automan」在一个点单 App 里付咖啡订单，Automan 扣住“Pay $8.50”，等你点「允许」后才下单"><br><sub>Android 模拟器，店是编的。付款等你点「允许」。</sub></p>
+<p align="center"><img src="assets/readme/demo-zh.gif" width="760" alt="「交给 Automan」在一个点单 App 里付咖啡订单，Automan 扣住“Pay $8.50”，等你点「允许」后才下单"></p>
 
 Claude Code、Codex、Cursor 或任何 MCP 智能体通过 Automan 操作真实的手机。有风险的步骤等你批准，由 Automan 把关，不靠给智能体的指令。没有智能体？Automan 用你选的模型自己做。
 
@@ -61,8 +61,8 @@ Claude Code、Codex、Cursor 或任何 MCP 智能体通过 Automan 操作真实�
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="assets/readme/add-android-zh.png" width="100%" alt="「添加手机 › Android」选了小米：在哪里打开开发者选项和 USB 调试开关"><br><sub>「添加手机 › Android」，选了小米。</sub></td>
-<td width="50%" valign="top"><img src="assets/readme/checkup-zh.png" width="100%" alt="一台 Redmi 的「体检」：adb、连接和调试正常，手机上的 Automan 和点按需要修"><br><sub>一台 Redmi 的「体检」，有两项要修。</sub></td>
+<td width="50%" valign="top"><img src="assets/readme/add-android-zh.png" width="100%" alt="「添加手机 › Android」选了小米：在哪里打开开发者选项和 USB 调试开关"></td>
+<td width="50%" valign="top"><img src="assets/readme/checkup-zh.png" width="100%" alt="一台 Redmi 的「体检」：adb、连接和调试正常，手机上的 Automan 和点按需要修"></td>
 </tr>
 </table>
 

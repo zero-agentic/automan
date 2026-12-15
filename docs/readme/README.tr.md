@@ -5,7 +5,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">İndir</a> · <a href="#başlarken">Başlarken</a> · <a href="#sss">SSS</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · <a href="README.ja.md">日本語</a> · Türkçe · <a href="README.vi.md">Tiếng Việt</a></p>
 <p align="center"><sub>Bu README bir topluluk çevirisidir. En güncel içerik için İngilizce <a href="../../README.md">README.md</a> dosyasına bakın.</sub></p>
-<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan bir dükkân uygulamasında kahve siparişini ödüyor; Automan, Allow’a tıklanana kadar Pay $8.50 dokunuşunu bekletiyor, ardından sipariş veriliyor"><br><sub>Uydurma bir dükkânla bir Android emülatörü. Ödeme Allow’u bekler.</sub></p>
+<p align="center"><img src="../../assets/readme/demo.gif" width="760" alt="Ask Automan bir dükkân uygulamasında kahve siparişini ödüyor; Automan, Allow’a tıklanana kadar Pay $8.50 dokunuşunu bekletiyor, ardından sipariş veriliyor"></p>
 
 Claude Code, Codex, Cursor ya da herhangi bir MCP ajanı, Automan üzerinden gerçek bir telefonu kullanır. Riskli adımlar onayınızı bekler; bunu ajana söylenenler değil, Automan sağlar. Ajanınız yok mu? Automan görevi seçtiğiniz bir modelle kendisi yapar.
 
@@ -62,8 +62,8 @@ Automan’ı açın ve **Add phone**’u seçin. **Checkup** (telefonun altında
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/add-android.png" width="100%" alt="Xiaomi seçiliyken Add phone › Android: Geliştirici seçenekleri ve USB hata ayıklama anahtarlarının nerede açılacağı"><br><sub>Xiaomi seçiliyken <b>Add phone › Android</b>.</sub></td>
-<td width="50%" valign="top"><img src="../../assets/readme/checkup.png" width="100%" alt="Bir Redmi’nin Checkup’ı: adb, bağlantı ve hata ayıklama geçiyor; telefondaki Automan ve dokunma düzeltilmeli"><br><sub>Bir Redmi’nin <b>Checkup</b>’ı, düzeltilecek iki şeyle.</sub></td>
+<td width="50%" valign="top"><img src="../../assets/readme/add-android.png" width="100%" alt="Xiaomi seçiliyken Add phone › Android: Geliştirici seçenekleri ve USB hata ayıklama anahtarlarının nerede açılacağı"></td>
+<td width="50%" valign="top"><img src="../../assets/readme/checkup.png" width="100%" alt="Bir Redmi’nin Checkup’ı: adb, bağlantı ve hata ayıklama geçiyor; telefondaki Automan ve dokunma düzeltilmeli"></td>
 </tr>
 </table>
 

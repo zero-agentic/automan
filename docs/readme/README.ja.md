@@ -5,7 +5,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">ダウンロード</a> · <a href="#はじめに">はじめに</a> · <a href="#よくある質問">よくある質問</a></p>
 <p align="center"><a href="../../README.md">English</a> · <a href="../../README.zh-CN.md">简体中文</a> · 日本語 · <a href="README.tr.md">Türkçe</a> · <a href="README.vi.md">Tiếng Việt</a></p>
 <p align="center"><sub>この README はコミュニティによる翻訳です。最新の内容は英語版の <a href="../../README.md">README.md</a> を参照してください。</sub></p>
-<p align="center"><img src="../../assets/readme/demo-ja.gif" width="760" alt="「Automan に任せる」がショップアプリでコーヒーの注文を支払う。Automan は「許可」がクリックされるまで “Pay $8.50” のタップを保留し、そのあと注文が通る"><br><sub>架空のショップを入れた Android エミュレータ。支払いは「許可」を待ちます。</sub></p>
+<p align="center"><img src="../../assets/readme/demo-ja.gif" width="760" alt="「Automan に任せる」がショップアプリでコーヒーの注文を支払う。Automan は「許可」がクリックされるまで “Pay $8.50” のタップを保留し、そのあと注文が通る"></p>
 
 Claude Code、Codex、Cursor など、どの MCP エージェントでも Automan を通して本物のスマホを操作できます。危険な操作はあなたの承認を待ち、それを強制するのはエージェントへの指示ではなく Automan です。エージェントがない？ Automan があなたの選んだモデルで自分でタスクをこなします。
 
@@ -62,8 +62,8 @@ Automan を開いて「スマホを追加」を選びます。「チェック」
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="../../assets/readme/add-android-ja.png" width="100%" alt="「スマホを追加 › Android」で Xiaomi を選んだところ：開発者向けオプションと USB デバッグのスイッチの場所"><br><sub>「スマホを追加 › Android」、Xiaomi を選んだところ。</sub></td>
-<td width="50%" valign="top"><img src="../../assets/readme/checkup-ja.png" width="100%" alt="Pixel の「チェック」：adb、接続、デバッグ、タップと入力は問題なし。スマホの Automan はインストールが必要"><br><sub>Pixel（エミュレータ）の「チェック」。直すところが 1 つあります。</sub></td>
+<td width="50%" valign="top"><img src="../../assets/readme/add-android-ja.png" width="100%" alt="「スマホを追加 › Android」で Xiaomi を選んだところ：開発者向けオプションと USB デバッグのスイッチの場所"></td>
+<td width="50%" valign="top"><img src="../../assets/readme/checkup-ja.png" width="100%" alt="Pixel の「チェック」：adb、接続、デバッグ、タップと入力は問題なし。スマホの Automan はインストールが必要"></td>
 </tr>
 </table>
 

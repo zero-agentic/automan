@@ -4,7 +4,7 @@
 <p align="center"><a href="https://github.com/zero-agentic/automan/blob/main/LICENSE"><img src="https://img.shields.io/github/license/zero-agentic/automan?style=flat-square&color=orange" alt="License"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/github/v/release/zero-agentic/automan?style=flat-square&color=orange" alt="Release"></a> <a href="https://github.com/zero-agentic/automan/releases"><img src="https://img.shields.io/github/downloads/zero-agentic/automan/total?style=flat-square&color=brightgreen" alt="Downloads"></a> <a href="https://github.com/zero-agentic/automan/releases/latest"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey?style=flat-square" alt="Platform: macOS, Windows, Linux"></a></p>
 <p align="center"><a href="https://github.com/zero-agentic/automan/releases/latest">Download</a> · <a href="#get-started">Get started</a> · <a href="#faq">FAQ</a></p>
 <p align="center">English · <a href="README.zh-CN.md">简体中文</a> · <a href="docs/readme/README.ja.md">日本語</a> · <a href="docs/readme/README.tr.md">Türkçe</a> · <a href="docs/readme/README.vi.md">Tiếng Việt</a></p>
-<p align="center"><img src="assets/readme/demo.gif" width="760" alt="Ask Automan pays for a coffee order in a shop app; Automan holds the Pay $8.50 tap until Allow is clicked, then the order goes through"><br><sub>An Android emulator with a made-up shop. The payment waits for Allow.</sub></p>
+<p align="center"><img src="assets/readme/demo.gif" width="760" alt="Ask Automan pays for a coffee order in a shop app; Automan holds the Pay $8.50 tap until Allow is clicked, then the order goes through"></p>
 
 Claude Code, Codex, Cursor or any MCP agent operates a real phone through Automan. Risky steps wait for your approval, enforced by Automan, not by what the agent is told. No agent? Automan does the task itself, with a model you choose.
 
@@ -61,8 +61,8 @@ Open Automan and choose **Add phone**. **Checkup** (⋯ under the phone) shows w
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="assets/readme/add-android.png" width="100%" alt="Add phone › Android with Xiaomi picked: where to turn on Developer options and the USB debugging switches"><br><sub><b>Add phone › Android</b>, with a Xiaomi picked.</sub></td>
-<td width="50%" valign="top"><img src="assets/readme/checkup.png" width="100%" alt="A Redmi's Checkup: adb, the connection and debugging pass; Automan on the phone and tapping need fixing"><br><sub>A Redmi's <b>Checkup</b>, with two things to fix.</sub></td>
+<td width="50%" valign="top"><img src="assets/readme/add-android.png" width="100%" alt="Add phone › Android with Xiaomi picked: where to turn on Developer options and the USB debugging switches"></td>
+<td width="50%" valign="top"><img src="assets/readme/checkup.png" width="100%" alt="A Redmi's Checkup: adb, the connection and debugging pass; Automan on the phone and tapping need fixing"></td>
 </tr>
 </table>
 
