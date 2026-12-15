@@ -538,7 +538,7 @@ func (a *app) downloadDiskImage(down diskImageDownloader, legacy legacyDiskImage
 			dl.Set(st)
 		}
 	}
-	go func() {
+	a.async.Go(func() {
 		var last time.Time
 		progress := func(done, total int64) {
 			if now := time.Now(); now.Sub(last) >= 200*time.Millisecond || done == total {
@@ -555,7 +555,7 @@ func (a *app) downloadDiskImage(down diskImageDownloader, legacy legacyDiskImage
 		a.post(func() {
 			mine(func(st *diskDownload) { st.running, st.finished, st.err = false, err == nil, err })
 		})
-	}()
+	})
 }
 
 // megabytes says a size in megabytes, as downloads do: "32 MB".

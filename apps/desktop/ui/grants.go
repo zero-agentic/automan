@@ -52,10 +52,10 @@ func (v *settingsView) grantsGroup() {
 	}
 	readWhileShown(read)
 	revoke := func(job string) {
-		go func() {
+		a.async.Go(func() {
 			p.RevokeGrant(job)
 			a.post(read)
-		}()
+		})
 	}
 	mg.Show(func() bool { return len(rows.Get()) > 0 }, func() {
 		mg.Column().Style(s.Gap(10)).Label(locales.SettingsSafetyGrants()).Children(func() {

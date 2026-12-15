@@ -144,7 +144,7 @@ func (a *app) startHelperInstall(id, name, team string, done func()) {
 			a.setHelperRun(id, r)
 		}
 	}
-	go func() {
+	a.async.Go(func() {
 		defer cancel()
 		err := hi.InstallHelper(ctx, id, team, func(st driver.HelperStep) {
 			a.post(func() {
@@ -185,7 +185,7 @@ func (a *app) startHelperInstall(id, name, team string, done func()) {
 				}
 			})
 		})
-	}()
+	})
 }
 
 // helperErrorWords says why installing the helper on the phone named name

@@ -167,12 +167,12 @@ func (a *app) checkUpdate(manual bool) {
 		return
 	}
 	st.checking.Set(true)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		r, err := u.Check(ctx)
 		a.post(func() { a.checked(r, err) })
-	}()
+	})
 }
 
 func (a *app) checked(r *update.Release, err error) {
@@ -315,12 +315,12 @@ func (a *app) installUpdate(auto bool) {
 	st.err.Set("")
 	st.file.Set("")
 	a.logInfo("automan: updating", "version", r.Version, "automatic", auto)
-	go func() {
+	a.async.Go(func() {
 		p, err := u.Prepare(ctx, r, func(done, total int64) {
 			a.post(func() { st.prog.Set(updProgress{done, total}) })
 		})
 		a.post(func() { a.prepared(p, err) })
-	}()
+	})
 }
 
 func (a *app) prepared(p *update.Prepared, err error) {
@@ -631,11 +631,11 @@ func (a *app) updateActions(rel update.Release) {
 	})
 	if page := update.ReleasePage(rel.Tag); m == update.MethodDownload && page != "" {
 		linkButton(locales.UpdateReleasePage()).Label(locales.UpdateReleasePageLabel(rel.Version)).Style(s.AlignSelf(s.Start)).OnClick(func() {
-			go func() {
+			a.async.Go(func() {
 				if err := mygo.Shell.OpenExternal(page); err != nil {
 					a.post(func() { a.toast(locales.UpdateReleasePageFailed(err.Error())) })
 				}
-			}()
+			})
 		})
 	}
 }

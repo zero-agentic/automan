@@ -37,7 +37,7 @@ func TestRuleChoicesArePolicys(t *testing.T) {
 func TestGatewayRules(t *testing.T) {
 	ga := newGatewayApp(t, true)
 	g := ga.w.Gateway
-	late := &lateRules{Gateway: g}
+	late := &lateRules{Gateway: g, async: &ga.async}
 	ga.app.api = late
 	ga.openSettings(secSafety)
 	tt := newTester(t, ga.view, 1280, 2600)
@@ -197,8 +197,9 @@ func chooseDecision(t *testing.T, tt *mg.Tester, decision string) {
 // loaded machine runs late.
 type lateRules struct {
 	*gateway.Gateway
-	mu   sync.Mutex
-	wait chan struct{}
+	async *goroutines
+	mu    sync.Mutex
+	wait  chan struct{}
 }
 
 func (l *lateRules) SetRules(base, rules []gateway.RuleView) error {
@@ -207,7 +208,7 @@ func (l *lateRules) SetRules(base, rules []gateway.RuleView) error {
 	wait := l.wait
 	l.mu.Unlock()
 	if wait != nil {
-		<-wait
+		l.async.held(func() { <-wait })
 	}
 	return err
 }

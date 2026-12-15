@@ -867,7 +867,7 @@ func (d *datasetsView) keepNext() {
 	d.saving = true
 	next := d.saves[0]
 	d.saves = d.saves[1:]
-	go func() {
+	d.a.async.Go(func() {
 		info, err := d.store.Save(next)
 		d.a.post(func() {
 			same := func(t dataset.Table) bool { return t.ID == next.ID }
@@ -892,7 +892,7 @@ func (d *datasetsView) keepNext() {
 			d.a.readDatasets()
 			d.keepNext()
 		})
-	}()
+	})
 }
 
 // editFailed says why an edit failed and puts the grid back as the
@@ -951,7 +951,7 @@ func (d *datasetsView) pruneSelection(t dataset.Table) {
 func (d *datasetsView) undoWriteBack() {
 	id := d.table.Peek().ID
 	d.undoing.Set(true)
-	go func() {
+	d.a.async.Go(func() {
 		err := d.a.opt.Pilot.UndoWriteBack(id)
 		d.a.post(func() {
 			d.undoing.Set(false)
@@ -963,7 +963,7 @@ func (d *datasetsView) undoWriteBack() {
 				d.load(id)
 			}
 		})
-	}()
+	})
 }
 
 // deleteDataset deletes the dataset the question was about.
@@ -980,7 +980,7 @@ func (d *datasetsView) export() {
 	a := d.a
 	t := d.table.Peek()
 	data := t.CSV()
-	go func() {
+	a.async.Go(func() {
 		base, err := a.exportTo()
 		var path string
 		if err == nil {
@@ -995,7 +995,7 @@ func (d *datasetsView) export() {
 			d.c.Toast(locales.DatasetsExported(filepath.Base(path), filepath.Base(base)))
 			a.reveal(path)
 		})
-	}()
+	})
 }
 
 // freeFile is a name for a file in dir that does not exist yet: stem and

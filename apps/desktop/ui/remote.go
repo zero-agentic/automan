@@ -233,7 +233,7 @@ func (a *app) newAgentToken() {
 		return
 	}
 	r.renewing.Set(true)
-	go func() {
+	a.async.Go(func() {
 		tok, err := renew()
 		a.post(func() {
 			r.renewing.Set(false)
@@ -244,7 +244,7 @@ func (a *app) newAgentToken() {
 			r.token.Set(tok)
 			a.toast(locales.RemoteNewTokenMade())
 		})
-	}()
+	})
 }
 
 // remoteWarning is a warning in Remote agents and Web mirror, under the

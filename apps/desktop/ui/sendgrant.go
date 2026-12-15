@@ -53,14 +53,14 @@ func (a *app) specPlan(ask func() planAsk, rest time.Duration) *mg.Signal[planRe
 		}
 		mine := seq
 		run := func() {
-			go func() {
+			a.async.Go(func() {
 				plan, err := a.opt.Pilot.PlanJob(p.spec)
 				a.post(func() {
 					if seq == mine {
 						res.Set(planResult{plan, err})
 					}
 				})
-			}()
+			})
 		}
 		if rest <= 0 {
 			run()
@@ -76,14 +76,14 @@ func (a *app) jobPlan(j operator.Job) *mg.Signal[planResult] {
 	res := mg.NewSignalFunc(planResult{}, func(x, y planResult) bool { return reflect.DeepEqual(x, y) })
 	alive := true
 	mg.OnCleanup(func() { alive = false })
-	go func() {
+	a.async.Go(func() {
 		plan, err := a.opt.Pilot.PlanJob(j.Spec)
 		a.post(func() {
 			if alive {
 				res.Set(planResult{plan, err})
 			}
 		})
-	}()
+	})
 	return res
 }
 
@@ -119,7 +119,7 @@ func (a *app) pickInstall(then func()) {
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
-	go func() {
+	a.async.Go(func() {
 		paths, derr := open(mygo.OpenDialogOptions{Title: locales.JobsInstallTitle(), Filters: []mygo.FileFilter{{Name: "APK", Extensions: []string{"apk"}}}})
 		var in operator.InstallSpec
 		var err error
@@ -141,7 +141,7 @@ func (a *app) pickInstall(then func()) {
 				}
 			}
 		})
-	}()
+	})
 }
 
 // grantLine is a line of the authorization card: ticked for what the person

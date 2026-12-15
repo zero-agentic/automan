@@ -70,7 +70,7 @@ func (a *app) useMedia(id string) *mediaEntry {
 		}
 		e = &mediaEntry{now: mg.NewSignal(shotNow{loading: true})}
 		m.entries[id] = e
-		go func() {
+		a.async.Go(func() {
 			ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
 			defer cancel()
 			var img image.Image
@@ -89,7 +89,7 @@ func (a *app) useMedia(id string) *mediaEntry {
 				b := img.Bounds()
 				e.now.Set(shotNow{pic: mg.NewBitmap(img), w: b.Dx(), h: b.Dy()})
 			})
-		}()
+		})
 	}
 	e.uses++
 	mg.OnCleanup(func() {

@@ -187,7 +187,7 @@ func (a *app) openWindow(d gateway.DeviceView, length time.Duration) {
 	}
 	a.phone.uw.choosing.Set(pinEdit{})
 	a.setWindowBusy(id, true, false)
-	go func() {
+	a.async.Go(func() {
 		err := w.OpenUnlockWindow(id, length)
 		// The phone's view first (posts run in order), so that its switch
 		// does not show off between the two.
@@ -206,7 +206,7 @@ func (a *app) openWindow(d gateway.DeviceView, length time.Duration) {
 			}
 			a.toast(locales.UnlockWindowOnToast(untilWords(until, timeNow()), name))
 		})
-	}()
+	})
 }
 
 // endWindow ends the phone's unlock window.
@@ -217,7 +217,7 @@ func (a *app) endWindow(d gateway.DeviceView) {
 		return
 	}
 	a.setWindowBusy(id, false, false)
-	go func() {
+	a.async.Go(func() {
 		err := w.EndUnlockWindow(id)
 		a.refresh(true, false, false)
 		a.post(func() {
@@ -228,7 +228,7 @@ func (a *app) endWindow(d gateway.DeviceView) {
 			}
 			a.toast(locales.UnlockWindowEndedToast(name))
 		})
-	}()
+	})
 }
 
 // windowError says in plain words why the phone's unlock window did not

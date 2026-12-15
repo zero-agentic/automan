@@ -55,16 +55,12 @@ func TestRPAScreenshots(t *testing.T) {
 		settle(tt)
 		shot(tt, "02-new-typed-"+theme+".png")
 
-		fp.mu.Lock()
-		fp.genHold = true
-		fp.mu.Unlock()
+		fp.holdGen(ta, true)
 		press(t, tt, locales.RpaGenerate())
 		settle(tt)
 		shot(tt, "02-new-generating-"+theme+".png")
 		press(t, tt, locales.TasksStop())
-		fp.mu.Lock()
-		fp.genHold = false
-		fp.mu.Unlock()
+		fp.holdGen(ta, false)
 		ta.rpa.newOpen.Set(false)
 		settle(tt)
 		fp.older = nil

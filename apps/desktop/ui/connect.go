@@ -210,7 +210,7 @@ func (s *agentsShared) findSetup() {
 	s.finding = true
 	s.setupSeq++
 	seq := s.setupSeq
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 20*time.Second)
 		defer cancel()
 		list := setup.Find(ctx)
@@ -220,7 +220,7 @@ func (s *agentsShared) findSetup() {
 				s.setup.Set(setupList{list, true})
 			}
 		})
-	}()
+	})
 }
 
 func (s *agentsShared) anyBusy() bool {
@@ -259,7 +259,7 @@ func (a *app) changeAgent(id string, remove bool) {
 			name = st.Name
 		}
 	}
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 90*time.Second)
 		defer cancel()
 		var res agents.Result
@@ -291,7 +291,7 @@ func (a *app) changeAgent(id string, remove bool) {
 				a.toast(locales.ConnectToastConnected(name))
 			}
 		})
-	}()
+	})
 }
 
 // agentsConnected reports, followed, whether some agent can reach

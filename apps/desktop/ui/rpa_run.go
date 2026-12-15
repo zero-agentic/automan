@@ -603,7 +603,7 @@ func (a *app) startFlowFromPanel(st *rpaRunPanelState) {
 
 	cfg := a.pilotConfig()
 	st.starting.Set(true)
-	go func() {
+	a.async.Go(func() {
 		id, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.post(func() {
 			st.starting.Set(false)
@@ -615,7 +615,7 @@ func (a *app) startFlowFromPanel(st *rpaRunPanelState) {
 			a.readJobs()
 			a.openJob(id)
 		})
-	}()
+	})
 }
 
 // --- Flow Run Detail (Row × Step Matrix) ---

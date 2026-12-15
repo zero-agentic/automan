@@ -6,6 +6,8 @@ import (
 	"image/png"
 	"os"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -21,9 +23,62 @@ import (
 // and what goroutines post runs when the test syncs.
 type testApp struct {
 	*app
-	api *fakeapi.API
-	mu  sync.Mutex
-	q   []func()
+	t      *testing.T
+	api    *fakeapi.API
+	posted posts
+}
+
+// posts is what goroutines posted, for a test to run as the event loop would.
+type posts struct {
+	mu sync.Mutex
+	q  []func()
+}
+
+func (p *posts) add(fn func()) {
+	p.mu.Lock()
+	p.q = append(p.q, fn)
+	p.mu.Unlock()
+}
+
+// run runs what was posted and says how many.
+func (p *posts) run() int {
+	p.mu.Lock()
+	q := p.q
+	p.q = nil
+	p.mu.Unlock()
+	for _, fn := range q {
+		fn()
+	}
+	return len(q)
+}
+
+// runPosted waits for a's work in flight and runs what it posted, until
+// there is neither.
+func runPosted(t *testing.T, a *app, p *posts) {
+	t.Helper()
+	deadline := time.Now().Add(time.Minute)
+	for {
+		for a.async.running() > 0 {
+			if time.Now().After(deadline) {
+				t.Fatalf("background work still running:\n%s", asyncStacks())
+			}
+			time.Sleep(time.Millisecond)
+		}
+		if a.async.running() < 0 {
+			t.Fatal("held outside counted work")
+		}
+		if p.run() == 0 && a.async.running() == 0 {
+			return
+		}
+	}
+}
+
+// held waits for an answer the test holds back: the goroutine waiting is
+// not in flight meanwhile, so syncing does not wait for the test.
+func (g *goroutines) held(wait func()) {
+	g.n.Add(-1)
+	defer g.n.Add(1)
+	wait()
 }
 
 func newTestApp(t *testing.T, s fakeapi.Scenario) *testApp {
@@ -44,15 +99,12 @@ func newTestAppWith(t *testing.T, opt fakeapi.Options) *testApp {
 	// After the app has ended (cleanups run last first): the step
 	// screenshots the fake wrote for it.
 	t.Cleanup(api.Close)
-	ta := &testApp{api: api}
+	ta := &testApp{t: t, api: api}
 	ta.app = newApp(api, Options{NoTray: true, Shortcut: "-"})
 	testHooks(t, ta.app)
 	ta.app.videoErr = errors.New("no video in tests") // mirrors show their error instead of streaming
-	ta.app.postHook = func(fn func()) {
-		ta.mu.Lock()
-		ta.q = append(ta.q, fn)
-		ta.mu.Unlock()
-	}
+	ta.app.postHook = ta.posted.add
+	api.SetHeld(ta.async.held)
 	t.Cleanup(ta.app.end)
 	return ta
 }
@@ -67,20 +119,29 @@ func testHooks(t *testing.T, a *app) {
 	a.reveal = func(string) {}
 }
 
-// sync runs what was posted, then reads the fake's views, as the event
-// loop would.
+// sync waits for the work in flight, runs what it posted, then reads the
+// fake's views, as the event loop would.
 func (ta *testApp) sync() {
-	ta.mu.Lock()
-	q := ta.q
-	ta.q = nil
-	ta.mu.Unlock()
-	for _, fn := range q {
-		fn()
-	}
+	ta.t.Helper()
+	runPosted(ta.t, ta.app, &ta.posted)
 	if ta.opt.Pilot != nil {
 		ta.pilotChanged() // what the runner changed, as BindRedraw tells it
 	}
 	ta.load(ta.api.Devices(), ta.api.Tasks(), ta.api.Needs(), true, true, true)
+}
+
+// asyncStacks are the stacks of goroutines.Go's goroutines and of the
+// call queues.
+func asyncStacks() string {
+	buf := make([]byte, 1<<20)
+	buf = buf[:runtime.Stack(buf, true)]
+	var out []string
+	for _, g := range strings.Split(string(buf), "\n\n") {
+		if strings.Contains(g, "(*goroutines).Go") || strings.Contains(g, "(*app).call.func2") {
+			out = append(out, g)
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 // waitFor syncs until cond holds.
@@ -195,9 +256,9 @@ func shotWriter(t *testing.T) func(tt *mg.Tester, name string) {
 // phones, with scripted agents calling the gateway as MCP clients do.
 type gwApp struct {
 	*app
-	w  *demogw.World
-	mu sync.Mutex
-	q  []func()
+	t      *testing.T
+	w      *demogw.World
+	posted posts
 }
 
 func newGatewayApp(t *testing.T, trust bool, opts ...func(*demogw.Options)) *gwApp {
@@ -211,15 +272,11 @@ func newGatewayApp(t *testing.T, trust bool, opts ...func(*demogw.Options)) *gwA
 	if err != nil {
 		t.Fatal(err)
 	}
-	ga := &gwApp{w: w}
+	ga := &gwApp{t: t, w: w}
 	ga.app = newApp(w.Gateway, Options{NoTray: true, Shortcut: "-"})
 	testHooks(t, ga.app)
 	ga.app.videoErr = errors.New("no video in tests")
-	ga.app.postHook = func(fn func()) {
-		ga.mu.Lock()
-		ga.q = append(ga.q, fn)
-		ga.mu.Unlock()
-	}
+	ga.app.postHook = ga.posted.add
 	t.Cleanup(func() {
 		ga.app.end()
 		w.Gateway.Close()
@@ -227,16 +284,11 @@ func newGatewayApp(t *testing.T, trust bool, opts ...func(*demogw.Options)) *gwA
 	return ga
 }
 
-// sync runs what was posted, then reads the gateway's views, as the
-// event loop would.
+// sync waits for the work in flight, runs what it posted, then reads the
+// gateway's views, as the event loop would.
 func (ga *gwApp) sync() {
-	ga.mu.Lock()
-	q := ga.q
-	ga.q = nil
-	ga.mu.Unlock()
-	for _, fn := range q {
-		fn()
-	}
+	ga.t.Helper()
+	runPosted(ga.t, ga.app, &ga.posted)
 	g := ga.w.Gateway
 	ga.load(g.Devices(), g.Tasks(), g.Needs(), true, true, true)
 }

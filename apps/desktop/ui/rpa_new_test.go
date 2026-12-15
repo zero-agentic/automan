@@ -88,7 +88,7 @@ func TestNewFlowFromConversation(t *testing.T) {
 // Stop cancels the generation and keeps the dialog and its words.
 func TestNewFlowStop(t *testing.T) {
 	ta, fp, tt := newAskApp(t, true, true)
-	fp.genHold = true
+	fp.holdGen(ta, true)
 	openNewFlow(t, ta, tt)
 	tt.Type("Turn off Wi-Fi")
 	press(t, tt, locales.RpaGenerate())

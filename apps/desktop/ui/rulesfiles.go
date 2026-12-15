@@ -61,7 +61,7 @@ func (v *settingsView) watchGatewaySettings() {
 		}
 		reading = true
 		since, changes := version, a.settingsSeq
-		go func() {
+		a.async.Go(func() {
 			g, n, ok := read(since)
 			a.post(func() {
 				reading = false
@@ -72,7 +72,7 @@ func (v *settingsView) watchGatewaySettings() {
 					version = n
 				}
 			})
-		}()
+		})
 	})
 }
 

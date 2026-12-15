@@ -99,7 +99,7 @@ func (a *app) restartServer(id, name string) {
 		return
 	}
 	a.link.serverRestarting.Set(true)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := r.RestartServer(ctx, id)
@@ -111,7 +111,7 @@ func (a *app) restartServer(id, name string) {
 			}
 			a.toast(locales.PhoneServerRestarted(name))
 		})
-	}()
+	})
 }
 
 // restartServerAt asks the gateway to restart Android's adb server for Add
@@ -122,7 +122,7 @@ func (a *app) restartServerAt() {
 		return
 	}
 	a.link.serverRestarting.Set(true)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := r.RestartServerFor(ctx, driver.Android)
@@ -135,7 +135,7 @@ func (a *app) restartServerAt() {
 			bump(a.link.serverRestarts)
 			a.toast(locales.PairingServerRestarted())
 		})
-	}()
+	})
 }
 
 // afterServerRestart runs fn each time the adb server restarts from Add

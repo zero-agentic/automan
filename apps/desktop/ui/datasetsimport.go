@@ -63,7 +63,7 @@ func (im importer) pickFile() {
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
-	go func() {
+	a.async.Go(func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.DatasetsImportTitle()})
 		var src importSource
 		if err == nil && len(paths) > 0 {
@@ -86,7 +86,7 @@ func (im importer) pickFile() {
 				im.open.Set(true)
 			}
 		})
-	}()
+	})
 }
 
 // readImport reads a file, unless it is more than import takes.
@@ -321,7 +321,7 @@ func (f *importForm) tidy() {
 	text := f.text.Peek()
 	f.tidying.Set(true)
 	f.tidyErr.Set("")
-	go func() {
+	f.a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(f.a.ctx, checkWait)
 		defer cancel()
 		rule, res := tb.TableRule(ctx, cfg, dataset.Sample(text))
@@ -343,7 +343,7 @@ func (f *importForm) tidy() {
 				f.text.Set(out)
 			}
 		})
-	}()
+	})
 }
 
 // tidyProblem says why the model gave no rule, and where to fix it.
@@ -550,7 +550,7 @@ func (f *importForm) keep() {
 	if into := f.target.Peek(); into != nil {
 		in, key, id := f.table.Peek(), f.chosenKey(), into.ID
 		f.keeping.Set(true)
-		go func() {
+		f.a.async.Go(func() {
 			info, err := func() (dataset.Info, error) {
 				t, err := store.Get(id)
 				if err != nil {
@@ -563,7 +563,7 @@ func (f *importForm) keep() {
 				return store.Save(merged)
 			}()
 			f.a.post(func() { f.kept(info, err) })
-		}()
+		})
 		return
 	}
 	t, err := f.table.Peek().Rename(f.name.Peek())
@@ -577,10 +577,10 @@ func (f *importForm) keep() {
 		}
 	}
 	f.keeping.Set(true)
-	go func() {
+	f.a.async.Go(func() {
 		info, err := store.Save(t)
 		f.a.post(func() { f.kept(info, err) })
-	}()
+	})
 }
 
 // kept closes the sheet when its table was kept, and shows the dataset.

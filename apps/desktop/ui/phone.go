@@ -698,7 +698,7 @@ func (a *app) saveScreenshot(m *mirror, name string) {
 	}
 	now := time.Now()
 	path := filepath.Join(dir, locales.PhoneScreenshotName(name, now.Format("2006-01-02"), now.Format("15.04.05"))+".png")
-	go func() {
+	a.async.Go(func() {
 		img := turnRGBA(pic.RGBA(), turn)
 		f, err := os.Create(path)
 		if err == nil {
@@ -714,7 +714,7 @@ func (a *app) saveScreenshot(m *mirror, name string) {
 				a.toast(locales.PhoneScreenshotSaved(filepath.Base(path)))
 			}
 		})
-	}()
+	})
 }
 
 // reconnect opens Add phone at the steps for the phone's kind, following

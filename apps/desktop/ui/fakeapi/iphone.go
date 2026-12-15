@@ -169,10 +169,14 @@ func (a *API) DownloadDiskImage(ctx context.Context, progress func(done, total i
 			progress(fakeMirror.Size*int64(i)/steps, fakeMirror.Size)
 		}
 		if hold != nil && i == steps/2 {
-			select {
-			case <-ctx.Done():
+			a.wait(func() {
+				select {
+				case <-ctx.Done():
+				case <-hold:
+				}
+			})
+			if ctx.Err() != nil {
 				return ctx.Err()
-			case <-hold:
 			}
 		}
 	}
@@ -196,6 +200,26 @@ func (a *API) SetDownloadError(err error) {
 	a.mu.Lock()
 	a.dlErr = err
 	a.mu.Unlock()
+}
+
+// SetHeld wraps the waits for what the test holds back (HoldDownload,
+// HoldHelper): a client counting its work in flight does not count them.
+func (a *API) SetHeld(held func(wait func())) {
+	a.mu.Lock()
+	a.held = held
+	a.mu.Unlock()
+}
+
+// wait waits as SetHeld says.
+func (a *API) wait(fn func()) {
+	a.mu.Lock()
+	held := a.held
+	a.mu.Unlock()
+	if held == nil {
+		fn()
+		return
+	}
+	held(fn)
 }
 
 // HoldDownload(true) makes DownloadDiskImage wait halfway, after it

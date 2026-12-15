@@ -94,7 +94,7 @@ func (a *app) runCheckup(d gateway.DeviceView) {
 	run.seq++
 	seq := run.seq
 	a.setCheckup(id, run, "")
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
 		v, err := cr.Checkup(ctx, id)
@@ -113,7 +113,7 @@ func (a *app) runCheckup(d gateway.DeviceView) {
 			}
 			a.setCheckup(id, run, family)
 		})
-	}()
+	})
 }
 
 // keepChecked runs a phone's checkup, while the component making it shows,

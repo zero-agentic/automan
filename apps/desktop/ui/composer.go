@@ -665,7 +665,7 @@ func (a *app) pickFiles(dr *draft) {
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
-	go func() {
+	a.async.Go(func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.ComposerFiles(), Multiple: true})
 		files, why := checkFiles(paths)
 		a.post(func() {
@@ -675,7 +675,7 @@ func (a *app) pickFiles(dr *draft) {
 			}
 			dr.addFiles(files, why)
 		})
-	}()
+	})
 }
 
 // addDropped adds files dropped on the box: pictures as pictures, and the
@@ -690,7 +690,7 @@ func (a *app) addDropped(dr *draft, paths []string, files bool) {
 			pics = append(pics, p)
 		}
 	}
-	go func() {
+	a.async.Go(func() {
 		pp, pwhy := readPictures(pics)
 		ff, fwhy := checkFiles(others)
 		a.post(func() {
@@ -699,7 +699,7 @@ func (a *app) addDropped(dr *draft, paths []string, files bool) {
 				dr.addFiles(ff, nonEmpty(fwhy, pwhy))
 			}
 		})
-	}()
+	})
 }
 
 // checkFiles keeps the paths of the files a message takes, and says why
@@ -1063,7 +1063,7 @@ func (a *app) takeReturned(id string) {
 	a.right.taking[id] = true
 	dr := a.draftOf(id)
 	pilot := a.opt.Pilot
-	go func() {
+	a.async.Go(func() {
 		ms, err := pilot.TakeReturned(id)
 		a.post(func() {
 			delete(a.right.taking, id)
@@ -1073,7 +1073,7 @@ func (a *app) takeReturned(id string) {
 			}
 			a.intoBox(dr, ms)
 		})
-	}()
+	})
 }
 
 // intoBox puts messages back into a draft, before what it holds.

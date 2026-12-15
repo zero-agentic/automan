@@ -149,7 +149,7 @@ func (v *activityView) load() {
 	v.seq++
 	seq, q := v.seq, v.query.Peek()
 	v.readAt = time.Now()
-	go func() {
+	a.async.Go(func() {
 		tasks, err := a.api.History(a.ctx, gateway.HistoryQuery{Search: q, Limit: 200})
 		a.post(func() {
 			if seq != v.seq {
@@ -168,7 +168,7 @@ func (v *activityView) load() {
 				}
 			}
 		})
-	}()
+	})
 }
 
 // list is the finished tasks by day, under the day's heading.
@@ -348,19 +348,21 @@ func (v *activityView) detail(id string) {
 		return gateway.TaskView{ID: id}
 	}, func(x, y gateway.TaskView) bool { return reflect.DeepEqual(x, y) })
 	t := task.Peek()
-	recs := mg.NewAsync[struct{}, []gateway.RecordingView](nil, func(ctx context.Context, _ struct{}) ([]gateway.RecordingView, error) {
-		rf, ok := a.api.(recordingFinder)
-		if !ok {
-			return nil, nil
-		}
-		ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
-		defer cancel()
-		recs, err := rf.Recordings(ctx, id)
-		if err != nil {
-			return nil, nil // no recording to watch
-		}
-		return recs, nil
-	})
+	recs := mg.NewSignalFunc([]gateway.RecordingView(nil), nil)
+	read := mg.NewSignal(false)
+	if rf, ok := a.api.(recordingFinder); ok {
+		a.async.Go(func() {
+			ctx, cancel := context.WithTimeout(a.ctx, 10*time.Second)
+			defer cancel()
+			list, _ := rf.Recordings(ctx, id) // an error: no recording to watch
+			a.post(func() {
+				recs.Set(list)
+				read.Set(true)
+			})
+		})
+	} else {
+		read.Set(true)
+	}
 	app := appOf(t)
 	col := appColor(nonEmpty(app, t.Title))
 	mg.Row().Style(s.Gap(14), s.Align(s.Start), s.Wrap(true)).Children(func() {
@@ -377,7 +379,9 @@ func (v *activityView) detail(id string) {
 			}, func() {
 				button(locales.ActivityOpenConversation(), btnOpt{}).OnClick(func() { a.openConversation(t) })
 			})
-			mg.Dynamic(func() { v.watchButton(t, recs.Get()) })
+			mg.Show(read.Get, func() {
+				mg.Dynamic(func() { v.watchButton(t, recs.Get()) })
+			})
 			v.moreButton(t, func() bool { return len(recs.Get()) > 0 })
 		})
 	})
@@ -721,7 +725,7 @@ func (v *activityView) deleteTask(t gateway.TaskView) {
 	}
 	v.deleting.Set(t.ID)
 	conv := a.convOf(t.ID)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
 		err := d.DeleteTasks(ctx, []string{t.ID})
@@ -751,7 +755,7 @@ func (v *activityView) deleteTask(t gateway.TaskView) {
 			v.load()
 			v.c.Toast(locales.ActivityDeleted(t.Title))
 		})
-	}()
+	})
 }
 
 // reportHTML is a small, self-contained report of tasks, for a gateway

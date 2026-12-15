@@ -67,7 +67,7 @@ func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 		}
 		busy.Set(true)
 		name := d.Peek().Info.Name
-		go func() {
+		a.async.Go(func() {
 			err := ts.SetTraffic(id, want)
 			now := ts.Traffic(id) // what the gateway kept, after an error too
 			a.post(func() {
@@ -77,7 +77,7 @@ func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 					a.toast(locales.TrafficChangeFailed(name, err.Error()))
 				}
 			})
-		}()
+		})
 	})
 	if !canSetup {
 		return
@@ -140,7 +140,7 @@ func (v *settingsView) trafficSetup(d *mg.Store[gateway.DeviceView], last bool) 
 			setup.Set(r)
 		}
 		name := d.Peek().Info.Name
-		go func() {
+		a.async.Go(func() {
 			err := set()
 			a.post(func() {
 				busy.Set(false)
@@ -149,7 +149,7 @@ func (v *settingsView) trafficSetup(d *mg.Store[gateway.DeviceView], last bool) 
 					a.toast(failed(name, err.Error()))
 				}
 			})
-		}()
+		})
 	}
 	setBlocklist := func(hosts []string) {
 		change(blocking, func(st *gateway.TrafficSetup) { st.Blocklist = hosts }, func() error {

@@ -99,10 +99,14 @@ func (a *API) InstallHelper(ctx context.Context, deviceID, team string, progress
 		return err
 	}
 	if hold != nil {
-		select {
-		case <-ctx.Done():
+		a.wait(func() {
+			select {
+			case <-ctx.Done():
+			case <-hold:
+			}
+		})
+		if ctx.Err() != nil {
 			return ctx.Err()
-		case <-hold:
 		}
 	}
 	if fail != nil {

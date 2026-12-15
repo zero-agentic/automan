@@ -119,13 +119,13 @@ func (a *app) readCompanionAPK() {
 		return
 	}
 	st.apkReading = true
-	go func() {
+	a.async.Go(func() {
 		p, build := a.findCompanionAPK()
 		a.post(func() {
 			st.build, st.apkRead, st.apkReading = build, true, false
 			st.apk.Set(p)
 		})
-	}()
+	})
 }
 
 // refusals are the phones that refused a companion build over USB;
@@ -357,7 +357,7 @@ func (a *app) setUpCompanion(d gateway.DeviceView, replace bool) {
 	// data deleted then: installing it now completes that reinstall.
 	removed := st.removed.PeekHas(id)
 	family := a.link.checkups.Peek().family[id]
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute)
 		defer cancel()
 		var res driver.CompanionReplace
@@ -427,7 +427,7 @@ func (a *app) setUpCompanion(d gateway.DeviceView, replace bool) {
 				a.toast(locales.CompanionOnToast(name))
 			}
 		})
-	}()
+	})
 }
 
 // needsReinstall reports whether a phone's companion app is signed with

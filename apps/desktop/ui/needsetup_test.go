@@ -60,15 +60,11 @@ func newStepsAppIn(t *testing.T, dir string, ps ...driver.Provider) *gwApp {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ga := &gwApp{w: &demogw.World{Gateway: g}}
+	ga := &gwApp{t: t, w: &demogw.World{Gateway: g}}
 	ga.app = newApp(g, Options{NoTray: true, Shortcut: "-"})
 	testHooks(t, ga.app)
 	ga.app.videoErr = errors.New("no video in tests")
-	ga.app.postHook = func(fn func()) {
-		ga.mu.Lock()
-		ga.q = append(ga.q, fn)
-		ga.mu.Unlock()
-	}
+	ga.app.postHook = ga.posted.add
 	t.Cleanup(func() {
 		ga.app.end()
 		g.Close()

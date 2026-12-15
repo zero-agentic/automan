@@ -107,7 +107,8 @@ type Input struct {
 
 // API is the fake gateway. It is safe for concurrent use.
 type API struct {
-	opt Options
+	opt  Options
+	held func(wait func()) // SetHeld
 
 	mu        sync.Mutex
 	gen       int // bumped by every scenario start; scripts of older ones stop

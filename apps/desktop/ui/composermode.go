@@ -151,7 +151,7 @@ func (a *app) followedMode(agent string) (policy.Mode, bool) {
 // busy.
 func (a *app) setMode(id string, dr *draft, m policy.Mode) {
 	dr.err.Set("")
-	go func() {
+	a.async.Go(func() {
 		err := a.opt.Pilot.SetMode(id, m)
 		a.post(func() {
 			if err != nil {
@@ -159,5 +159,5 @@ func (a *app) setMode(id string, dr *draft, m policy.Mode) {
 			}
 			a.pilotChanged()
 		})
-	}()
+	})
 }

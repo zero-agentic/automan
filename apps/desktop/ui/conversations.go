@@ -52,12 +52,12 @@ func taskOutcome(t gateway.TaskView) (string, outcomeMark) {
 func (a *app) conversationsSheet(id string) {
 	history := mg.NewSignalFunc([]gateway.TaskView(nil), nil)
 	readWhileShown(func() {
-		go func() {
+		a.async.Go(func() {
 			tasks, err := a.api.History(a.ctx, gateway.HistoryQuery{Device: id, Limit: historyRows})
 			if err == nil {
 				a.post(func() { history.Set(tasks) })
 			}
-		}()
+		})
 	})
 	cur := mg.NewMemo(func() threadRef { return a.threadRefOf(id) })
 	rows := mg.NewMemoFunc(func() []historyEntry { return a.historyEntries(id, history.Get()) }, nil)

@@ -151,7 +151,7 @@ func (pl *recPlayer) open(from time.Duration, run bool) {
 	pl.bump()
 	// pic stays until advance shows a new one, so a jump does not flash.
 	a, rec := pl.a, pl.rec
-	go func() {
+	a.async.Go(func() {
 		var st driver.Stream
 		var err error
 		if rebase {
@@ -217,7 +217,7 @@ func (pl *recPlayer) open(from time.Duration, run bool) {
 				})
 			}()
 		})
-	}()
+	})
 }
 
 // feed is the main-thread side of a catch-up picture from OnFrame.
@@ -901,7 +901,7 @@ func (a *app) exportHistory(ids []string, name string) {
 			}
 		}
 	}
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		defer cancel()
 		base, err := a.exportTo()
@@ -927,7 +927,7 @@ func (a *app) exportHistory(ids []string, name string) {
 				a.reveal(path)
 			}
 		})
-	}()
+	})
 }
 
 // exportHere writes the report itself, for a gateway that does not.

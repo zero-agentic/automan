@@ -65,7 +65,7 @@ type fakePilot struct {
 	genSpec     spec.Flow
 	genErr      error
 	genReqs     []operator.FlowGenRequest
-	genHold     bool           // GenerateFlow answers only when its context ends
+	genHold     *goroutines    // non-nil: GenerateFlow answers only when its context ends (holdGen)
 	genStopped  int            // the held ones whose context ended
 	jobs        []fakeJob      // the batch tasks StartJob accepted
 	jobList     []operator.Job // the runner's jobs, newest first: StartJob adds, tests set
@@ -134,13 +134,23 @@ func (f *fakePilot) Templates() *operator.Templates { return f.templates }
 
 func (f *fakePilot) RPA() *store.Store { return f.flows }
 
+// holdGen makes GenerateFlow answer only when its context ends, or no longer.
+func (f *fakePilot) holdGen(ta *testApp, on bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.genHold = nil
+	if on {
+		f.genHold = &ta.async
+	}
+}
+
 func (f *fakePilot) GenerateFlow(ctx context.Context, _ operator.Config, req operator.FlowGenRequest) (spec.Flow, error) {
 	f.mu.Lock()
 	f.genReqs = append(f.genReqs, req)
 	hold := f.genHold
 	f.mu.Unlock()
-	if hold {
-		<-ctx.Done()
+	if hold != nil {
+		hold.held(func() { <-ctx.Done() })
 		f.mu.Lock()
 		f.genStopped++
 		f.mu.Unlock()

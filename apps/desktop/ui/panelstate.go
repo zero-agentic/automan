@@ -444,7 +444,7 @@ func (a *app) readTask(id string, version int) {
 		return
 	}
 	r.busy = true
-	go func() {
+	a.async.Go(func() {
 		v, found, err := tr.Task(a.ctx, id)
 		a.post(func() {
 			r.busy, r.version, r.err = false, version, err
@@ -453,5 +453,5 @@ func (a *app) readTask(id string, version int) {
 			}
 			st.read.Set(st.read.Peek() + 1)
 		})
-	}()
+	})
 }

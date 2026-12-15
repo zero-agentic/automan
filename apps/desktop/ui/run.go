@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -172,6 +173,7 @@ type app struct {
 	postWin  *mygo.Window // the main window, once ready made it; post waits for it
 	early    []func()     // posts made before that
 	postHook func(func()) // tests run posted functions themselves
+	async    goroutines   // work whose result comes back through post
 
 	awake   func(on bool) // keeps the computer awake while agent tasks run; tests replace it
 	awakeOn bool
@@ -411,6 +413,27 @@ func (a *app) post(fn func()) {
 	}
 	w.Update(fn)
 }
+
+// goroutines runs work off the main thread and counts what is in flight,
+// so tests can wait until every result has been posted.
+type goroutines struct{ n atomic.Int64 }
+
+// Go runs work on a goroutine of its own.
+func (g *goroutines) Go(work func()) {
+	done := g.hold()
+	go func() {
+		defer done()
+		work()
+	}()
+}
+
+// hold counts work handed to another goroutine until done is called.
+func (g *goroutines) hold() (done func()) {
+	g.n.Add(1)
+	return func() { g.n.Add(-1) }
+}
+
+func (g *goroutines) running() int64 { return g.n.Load() }
 
 // toast shows a message at the foot of the main window.
 func (a *app) toast(msg string) {
@@ -672,7 +695,9 @@ func (a *app) call(deviceID, what string, fn func() error) {
 		}()
 	}
 	a.callMu.Unlock()
+	done := a.async.hold()
 	job := func() {
+		defer done()
 		if err := fn(); err != nil && !errors.Is(err, context.Canceled) {
 			logf("automan: %s: %v", what, err)
 			msg := locales.ToastCouldNot(what, err.Error())
@@ -683,6 +708,7 @@ func (a *app) call(deviceID, what string, fn func() error) {
 	case q <- job:
 	default:
 		// The gateway stopped answering; drop rather than block the UI.
+		done()
 	}
 }
 
@@ -1013,7 +1039,7 @@ func poll[T any](a *app, every time.Duration, read func(ctx context.Context) T, 
 		next()
 		seq++
 		mine := seq
-		go func() {
+		a.async.Go(func() {
 			v := read(ctx)
 			a.post(func() {
 				if seq != mine || ctx.Err() != nil {
@@ -1024,7 +1050,7 @@ func poll[T any](a *app, every time.Duration, read func(ctx context.Context) T, 
 					next = c.After(every, again)
 				}
 			})
-		}()
+		})
 	}
 	mg.Watch(c.WindowHidden().Get, func(hidden, _ bool) {
 		if hidden {

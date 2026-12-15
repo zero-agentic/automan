@@ -42,7 +42,7 @@ func TestRemoteAgentsNewToken(t *testing.T) {
 		calls++
 		n, err := calls, fail
 		mu.Unlock()
-		<-release
+		ta.async.held(func() { <-release })
 		if err != nil {
 			return "", err
 		}
