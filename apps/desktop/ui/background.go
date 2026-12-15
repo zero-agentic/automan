@@ -110,9 +110,8 @@ func (a *app) backgroundSwitch(dev *mg.Memo[gateway.DeviceView]) (on *mg.Signal[
 	}
 }
 
-// backgroundRow is a phone's "Work in the background" in Settings ›
-// Phones: the default, or its own on or off. It returns whether it shows,
-// followed.
+// backgroundRow is a phone's Work in the background; it returns whether it
+// shows, followed.
 func (a *app) backgroundRow(dev *mg.Memo[gateway.DeviceView]) (shown func() bool) {
 	id := dev.Peek().Info.ID
 	shown = func() bool { return dev.Get().Features.Background }
@@ -124,7 +123,7 @@ func (a *app) backgroundRow(dev *mg.Memo[gateway.DeviceView]) (shown func() bool
 				case def == gateway.BackgroundByPhone && a.ownsSetting(id, gateway.SettingBackground):
 					return locales.SettingsPhoneByVersion()
 				case def == gateway.BackgroundByPhone:
-					return onOffWord(a.phone.bg.on.Get()[id]) // what the phone's version gives
+					return onOffWord(a.phone.bg.on.Get()[id])
 				}
 				return backgroundDefaultName(def)
 			},

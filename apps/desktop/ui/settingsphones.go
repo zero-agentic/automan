@@ -2,6 +2,7 @@ package ui
 
 import (
 	"maps"
+	"slices"
 
 	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
@@ -10,10 +11,7 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Settings › Phones (docs/notes/client.md, "Settings › Phones"): the
-// phones in a list beside the one chosen. All phones, first, has the
-// defaults and what every phone shares; a phone has its own settings on
-// tabs, and the tab stays as the person goes from phone to phone.
+// Settings › Phones (docs/notes/client.md, "Settings › Phones").
 
 // phoneTab is a tab of a phone in Settings › Phones.
 type phoneTab int
@@ -41,8 +39,7 @@ const (
 	phonesOffline
 )
 
-// listed reports whether the search and the filter leave a phone in the
-// list.
+// listed reports whether a phone passes the search and the filter.
 func listed(d gateway.DeviceView, query string, f phoneFilter) bool {
 	if !matches(query, d.Info.Name) {
 		return false
@@ -66,8 +63,7 @@ var (
 	phoneDetailW = s.Of(s.MaxWidth(720), s.Gap(sp4), s.Padding(sp5, 28, 28), swapIn)
 )
 
-// phones is Settings › Phones: the list, with its search and filters, and
-// beside it All phones or the phone chosen while it is on the list.
+// phones is the list beside All phones or the phone chosen.
 func (v *settingsView) phones() {
 	a := v.a
 	a.pollTailnet()
@@ -109,7 +105,6 @@ func (v *settingsView) phones() {
 						phoneListTile(icGrid)
 					}, func() {
 						mg.Text(locales.PhoneAllPhones()).Style(s.FontWeight(fwMedium), s.SingleLine(true))
-						mg.Text(locales.SettingsPhonesAllSub()).Style(caption, s.SingleLine(true))
 					})
 					mg.Text(func() string { return locales.SettingsPhonesListCount(count()) }).Style(eyebrow, s.Padding(10, sp2, sp1))
 					mg.ForStore(a.devices, deviceKey, func(d *mg.Store[gateway.DeviceView]) {
@@ -139,7 +134,7 @@ func (v *settingsView) phones() {
 	})
 }
 
-// listItem is a row of the list of phones: a picture, and its lines.
+// listItem is a row of the list.
 func (v *settingsView) listItem(on func() bool, label string, click, tile, words func()) {
 	mg.ButtonBase().Role(mg.RoleTab).AccessSelected(on).Label(label).Style(phoneItem, s.When(on, phoneItemOn)).
 		OnClick(click).Children(func() {
@@ -148,15 +143,13 @@ func (v *settingsView) listItem(on func() bool, label string, click, tile, words
 	})
 }
 
-// phoneListTile is the picture of a row of the list.
 func phoneListTile(ic *mg.SVG) {
 	mg.Box().Style(phoneTile, s.Size(30)).Children(func() {
 		mg.Icon(ic).Style(s.FontSize(iconBody), s.TextColor(pal.ink2))
 	})
 }
 
-// phoneListRow is a phone in the list: its name, and how it is and what
-// it is.
+// phoneListRow is a phone in the list.
 func (v *settingsView) phoneListRow(d *mg.Store[gateway.DeviceView], sel *mg.Selector[string]) {
 	a := v.a
 	dv := d.Peek()
@@ -167,7 +160,6 @@ func (v *settingsView) phoneListRow(d *mg.Store[gateway.DeviceView], sel *mg.Sel
 	}
 	found := d.Select(func(x *gateway.DeviceView) bool { return foundOnWiFi(*x) })
 	name := d.Select(func(x *gateway.DeviceView) string { return x.Info.Name })
-	// The model, unless the name already says it.
 	model := d.Select(func(x *gateway.DeviceView) string {
 		if x.Info.Model == x.Info.Name {
 			return ""
@@ -187,14 +179,10 @@ func (v *settingsView) phoneListRow(d *mg.Store[gateway.DeviceView], sel *mg.Sel
 	})
 }
 
-// allPhones is All phones: the defaults, what every phone shares, and Add
-// phone.
+// allPhones is the defaults, what every phone shares, and Add phone.
 func (v *settingsView) allPhones() {
 	a := v.a
-	mg.Column().Style(s.Gap(3)).Children(func() {
-		mg.Text(locales.PhoneAllPhones()).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold)).Role(mg.RoleHeading)
-		mg.Text(locales.SettingsPhonesAllSub()).Style(secondary)
-	})
+	mg.Text(locales.PhoneAllPhones()).Style(s.FontSize(fsTitle2), s.FontWeight(fwSemibold)).Role(mg.RoleHeading)
 	mg.Show(func() bool { return len(a.devices.Get()) == 0 }, func() {
 		group().Children(func() {
 			groupRow(mg.Row().Style(s.Align(s.Center)), true).Children(func() {
@@ -204,7 +192,7 @@ func (v *settingsView) allPhones() {
 	})
 	if _, ok := a.api.(phoneDefaulter); ok {
 		mg.Column().Style(s10gap).Children(func() {
-			settingsHeading(locales.SettingsPhonesDefaults(), locales.SettingsPhonesDefaultsDesc())
+			settingsHeading(locales.SettingsPhonesDefaults(), "")
 			v.defaults()
 		})
 	}
@@ -231,32 +219,32 @@ func (v *settingsView) allPhones() {
 	})
 }
 
-// defaultRow is a default in All phones: its words, its control, the
-// phones set on their own for it (followed), and what has one follow the
-// default again.
+// defaultRow is a default: its words, its control, the phones set on
+// their own (followed), and what puts one back on the default.
 type defaultRow struct {
-	key     string
-	title   string
-	desc    func() string
-	control func()
-	owners  func() []gateway.DeviceView
-	reset   func(d gateway.DeviceView)
+	key, title, desc string
+	control          func()
+	owners           func() []gateway.DeviceView
+	reset            func(d gateway.DeviceView)
 }
 
-// defaults is the group of the defaults the gateway and this app keep.
+// defaults is the group of the defaults.
 func (v *settingsView) defaults() {
 	a := v.a
 	prefs := a.phone.prefs
-	ownersOf := func(set gateway.PhoneSetting, applies func(gateway.DeviceView) bool) func() []gateway.DeviceView {
+	ownersOf := func(owns func(gateway.DeviceView) bool) func() []gateway.DeviceView {
 		return func() []gateway.DeviceView {
 			var out []gateway.DeviceView
 			for _, d := range a.devices.Get() {
-				if applies(d) && a.ownsSetting(d.Info.ID, set) {
+				if owns(d) {
 					out = append(out, d)
 				}
 			}
 			return out
 		}
+	}
+	owning := func(set gateway.PhoneSetting, applies func(gateway.DeviceView) bool) func() []gateway.DeviceView {
+		return ownersOf(func(d gateway.DeviceView) bool { return applies(d) && a.ownsSetting(d.Info.ID, set) })
 	}
 	follow := func(set gateway.PhoneSetting) func(gateway.DeviceView) {
 		return func(d gateway.DeviceView) { a.followDefault(d, set) }
@@ -265,13 +253,7 @@ func (v *settingsView) defaults() {
 	if _, ok := a.api.(backgroundSetter); ok {
 		choices := []gateway.BackgroundDefault{gateway.BackgroundByPhone, gateway.BackgroundOn, gateway.BackgroundOff}
 		rows = append(rows, defaultRow{
-			key: string(gateway.SettingBackground), title: locales.BackgroundTitle(),
-			desc: func() string {
-				if prefs.Get().defaults.Background == gateway.BackgroundByPhone {
-					return locales.SettingsPhoneByVersionHint()
-				}
-				return locales.BackgroundDesc()
-			},
+			key: string(gateway.SettingBackground), title: locales.BackgroundTitle(), desc: locales.BackgroundDesc(),
 			control: func() {
 				choiceSelect(locales.BackgroundTitle(), choices, backgroundDefaultName,
 					func() gateway.BackgroundDefault { return prefs.Get().defaults.Background },
@@ -279,19 +261,19 @@ func (v *settingsView) defaults() {
 						a.changeDefault(func(pd phoneDefaulter) error { return pd.SetDefaultBackground(b) })
 					})
 			},
-			owners: ownersOf(gateway.SettingBackground, func(d gateway.DeviceView) bool { return d.Features.Background }),
+			owners: owning(gateway.SettingBackground, func(d gateway.DeviceView) bool { return d.Features.Background }),
 			reset:  follow(gateway.SettingBackground),
 		})
 	}
 	if _, ok := a.api.(trafficSetter); ok {
 		rows = append(rows, defaultRow{
-			key: string(gateway.SettingTraffic), title: locales.TrafficTitle(), desc: locales.TrafficDesc,
+			key: string(gateway.SettingTraffic), title: locales.TrafficTitle(), desc: locales.TrafficDesc(),
 			control: func() {
 				defaultToggle(locales.TrafficTitle(), func() bool { return prefs.Get().defaults.Traffic }, func(on bool) {
 					a.changeDefault(func(pd phoneDefaulter) error { return pd.SetDefaultTraffic(on) })
 				})
 			},
-			owners: ownersOf(gateway.SettingTraffic, func(gateway.DeviceView) bool { return true }),
+			owners: owning(gateway.SettingTraffic, func(gateway.DeviceView) bool { return true }),
 			reset:  follow(gateway.SettingTraffic),
 		})
 	}
@@ -300,34 +282,27 @@ func (v *settingsView) defaults() {
 		ways := []string{driver.ConnectionAuto, "coredevice", "wda"}
 		rows = append(rows, defaultRow{
 			key: string(gateway.SettingConnection), title: locales.ConnectionTitle(),
-			desc: func() string { return connectionDesc(prefs.Get().defaults.Connection) },
 			control: func() {
 				choiceSelect(locales.ConnectionTitle(), ways, connectionTitle, func() string { return prefs.Get().defaults.Connection },
 					func(way string) {
 						a.changeDefault(func(pd phoneDefaulter) error { return pd.SetDefaultConnection(way) })
 					})
 			},
-			owners: ownersOf(gateway.SettingConnection, iphone),
+			owners: owning(gateway.SettingConnection, iphone),
 			reset:  follow(gateway.SettingConnection),
 		})
 	}
 	rows = append(rows, defaultRow{
-		key: "live", title: locales.SettingsLiveIdle(), desc: locales.SettingsLiveIdleDesc,
+		key: "live", title: locales.SettingsLiveIdle(), desc: locales.SettingsLiveIdleDesc(),
 		control: func() {
 			defaultToggle(locales.SettingsLiveIdle(), func() bool { return a.settings.Get().LiveIdle }, func(on bool) {
 				a.changeSettings(func(s *Settings) { s.LiveIdle = on })
 			})
 		},
-		owners: func() []gateway.DeviceView {
-			own := a.settings.Get().LiveOwn
-			var out []gateway.DeviceView
-			for _, d := range a.devices.Get() {
-				if _, ok := own[d.Info.ID]; ok && iphone(d) {
-					out = append(out, d)
-				}
-			}
-			return out
-		},
+		owners: ownersOf(func(d gateway.DeviceView) bool {
+			_, own := a.settings.Get().LiveOwn[d.Info.ID]
+			return own && iphone(d)
+		}),
 		reset: func(d gateway.DeviceView) { a.setLiveOwn(d.Info.ID, choiceDefault) },
 	})
 	open := mg.NewSignal("")
@@ -338,27 +313,16 @@ func (v *settingsView) defaults() {
 	})
 }
 
-// defaultRow is a row of the defaults; a click on how many phones are set
-// on their own lists them under it, each with Use default.
+// defaultRow is a row of the defaults; its count of phones set on their
+// own opens their list.
 func (v *settingsView) defaultRow(r defaultRow, last bool, open *mg.Signal[string]) {
 	owners := mg.NewMemoFunc(r.owners, func(x, y []gateway.DeviceView) bool {
-		if len(x) != len(y) {
-			return false
-		}
-		for i := range x {
-			if x[i].Info.ID != y[i].Info.ID || x[i].Info.Name != y[i].Info.Name {
-				return false
-			}
-		}
-		return true
+		return slices.EqualFunc(x, y, func(p, q gateway.DeviceView) bool { return p.Info.ID == q.Info.ID && p.Info.Name == q.Info.Name })
 	})
 	shows := func() bool { return open.Get() == r.key && len(owners.Get()) > 0 }
 	groupRow(mg.Column().Style(s.Gap(sp2), s.Justify(s.Center)), last).Children(func() {
 		mg.Row().Style(s.Gap(sp4), s.Align(s.Center)).Children(func() {
-			mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-				mg.Text(r.title).Style(s.FontWeight(fwMedium))
-				mg.Text(r.desc).Style(secondary, s.LineHeight(1.4))
-			})
+			rowWords(mg.Column(), r.title, r.desc)
 			mg.DynamicOn(func() int { return len(owners.Get()) }, func(n int) {
 				if n == 0 {
 					return
@@ -403,27 +367,21 @@ var (
 		s.BorderWidth(1), s.BorderColor(pal.amberLine), fade, s.Hover(s.BorderColor(pal.amberEdge)))
 )
 
-// defaultToggle is the switch of a default that is on or off: it shows
-// what cur says, and set runs as the person turns it.
+// defaultToggle is a switch that shows cur and runs set when turned.
 func defaultToggle(label string, cur func() bool, set func(on bool)) {
 	on := mg.NewSignal(mg.Untrack(cur))
 	mg.Watch(cur, func(v, _ bool) { on.Set(v) })
 	toggle(on, label).OnChange(func() { set(on.Peek()) })
 }
 
-// backgroundDefaultName is a default of Work in the background in words.
 func backgroundDefaultName(b gateway.BackgroundDefault) string {
-	switch b {
-	case gateway.BackgroundOn:
-		return locales.SettingsPhoneOn()
-	case gateway.BackgroundOff:
-		return locales.SettingsPhoneOff()
+	if b == gateway.BackgroundByPhone {
+		return locales.SettingsPhoneByVersion()
 	}
-	return locales.SettingsPhoneByVersion()
+	return onOffWord(b == gateway.BackgroundOn)
 }
 
-// setLiveOwn sets an iPhone's own live picture while idle, or has it follow
-// the default.
+// setLiveOwn sets an iPhone's own live picture while idle, or drops it.
 func (a *app) setLiveOwn(id string, c ownChoice) {
 	a.changeSettings(func(s *Settings) {
 		own := maps.Clone(s.LiveOwn)
@@ -439,9 +397,8 @@ func (a *app) setLiveOwn(id string, c ownChoice) {
 	})
 }
 
-// phoneDetail is a phone in Settings › Phones: its head, and its tabs. A
-// phone found on Wi-Fi has nothing to set until the person says it is
-// theirs.
+// phoneDetail is a phone's head and tabs; a phone found on Wi-Fi has only
+// Use and Ignore.
 func (v *settingsView) phoneDetail(d *mg.Store[gateway.DeviceView]) {
 	a := v.a
 	dv := d.Peek()
@@ -510,8 +467,7 @@ func (v *settingsView) phoneDetail(d *mg.Store[gateway.DeviceView]) {
 	})
 }
 
-// unlockPage is a phone's Unlock tab: its PIN, and Unlock without asking.
-// Each page returns whether each of its rows shows.
+// unlockPage is the Unlock tab. Each tab returns whether each row shows.
 func (v *settingsView) unlockPage(dev *mg.Memo[gateway.DeviceView]) []func() bool {
 	a := v.a
 	id := dev.Peek().Info.ID
@@ -528,32 +484,31 @@ func (v *settingsView) unlockPage(dev *mg.Memo[gateway.DeviceView]) []func() boo
 	return []func() bool{pin, a.windowSettingsRow(dev)}
 }
 
-// tasksPage is a phone's Screen and tasks tab: the live picture while idle
-// or work in the background, network traffic, and tasks on the phone.
+// tasksPage is the Screen and tasks tab.
 func (v *settingsView) tasksPage(d *mg.Store[gateway.DeviceView], dev *mg.Memo[gateway.DeviceView]) []func() bool {
 	a := v.a
+	always := func() bool { return true }
 	var shown []func() bool
 	if dev.Peek().Info.Platform == driver.IOS {
-		shown = append(shown, v.liveRow(dev.Peek().Info.ID))
+		v.liveRow(dev.Peek().Info.ID)
+		shown = append(shown, always)
 	}
 	shown = append(shown, a.backgroundRow(dev))
 	if _, ok := a.api.(trafficSetter); ok {
 		v.trafficRow(d, false)
-		shown = append(shown, func() bool { return true })
+		shown = append(shown, always)
 	}
 	return append(shown, a.phoneTasksRow(dev))
 }
 
-// connectionPage is a phone's Connection tab: how Automan connects to an
-// iPhone, and an Android phone's Wi-Fi and use away from home.
+// connectionPage is the Connection tab.
 func (v *settingsView) connectionPage(id string) []func() bool {
 	a := v.a
 	return []func() bool{a.connectionRows(id), a.awayRow(id), a.phoneWiFiRow(id)}
 }
 
-// liveRow keeps an iPhone's picture live while nothing runs on it, in All
-// phones and on its page (tileStill): the default, or its own.
-func (v *settingsView) liveRow(id string) func() bool {
+// liveRow is an iPhone's live picture while idle (tileStill).
+func (v *settingsView) liveRow(id string) {
 	a := v.a
 	ownChoiceRow(locales.SettingsLiveIdle(), locales.SettingsLiveIdleDesc(), false,
 		func() string { return onOffWord(a.settings.Get().LiveIdle) },
@@ -562,7 +517,6 @@ func (v *settingsView) liveRow(id string) func() bool {
 			return ownChoiceOf(own, on)
 		},
 		func(c ownChoice) { a.setLiveOwn(id, c) })
-	return func() bool { return true }
 }
 
 // phoneHead is the head of a phone in Settings › Phones: its kind's

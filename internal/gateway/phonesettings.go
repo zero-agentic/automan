@@ -9,11 +9,8 @@ import (
 	"github.com/zero-agentic/automan/internal/history"
 )
 
-// Phone settings with a default (docs/notes/gateway.md, "Phone settings"):
-// agents on a background display, reading network traffic, and the
-// connection. A phone follows the default of each until the person gives
-// it a value of its own (SetBackground, SetTraffic, SetConnection), and
-// again after FollowDefault. New phones follow the defaults from the start.
+// Phone settings with a default for every phone and a value of a phone's
+// own (docs/notes/gateway.md, "Phone settings").
 
 // PhoneSetting names a phone setting that has a default.
 type PhoneSetting string
@@ -24,17 +21,16 @@ const (
 	SettingConnection PhoneSetting = "connection"
 )
 
-// keyTrafficRoute is the saved key of a phone's route switch (capture.go),
-// which has no default.
+// keyTrafficRoute saves a phone's route switch (capture.go); no default.
 const keyTrafficRoute = "traffic_route"
 
 // BackgroundDefault is the default of SettingBackground.
 type BackgroundDefault string
 
 const (
-	BackgroundByPhone BackgroundDefault = ""    // as the phone's driver says (driver.BackgroundDefaulter)
-	BackgroundOn      BackgroundDefault = "on"  // wherever background displays work
-	BackgroundOff     BackgroundDefault = "off" //
+	BackgroundByPhone BackgroundDefault = ""   // driver.BackgroundDefaulter
+	BackgroundOn      BackgroundDefault = "on" // where background displays work
+	BackgroundOff     BackgroundDefault = "off"
 )
 
 // PhoneDefaults are the settings of the phones without their own.
@@ -44,8 +40,8 @@ type PhoneDefaults struct {
 	Connection string // driver.ConnectionAuto or a way of driver.ConnectionChooser
 }
 
-// Saved values: on and off, and the connection's way, with "auto" for
-// driver.ConnectionAuto, which the store would read as none.
+// Saved values; "auto" is driver.ConnectionAuto, which the store would
+// read as none.
 const (
 	valueOn   = "on"
 	valueOff  = "off"
@@ -73,9 +69,8 @@ func valueWay(v string) string {
 	return v
 }
 
-// loadPhoneSettings reads the defaults and the phones' own values, and
-// gives the connections to the providers before the first discovery opens
-// a phone.
+// loadPhoneSettings reads the saved settings and gives the connections to
+// the providers, before the first discovery.
 func (g *Gateway) loadPhoneSettings(st *history.Store) {
 	all, err := st.PhoneSettings(context.Background())
 	if err != nil {
@@ -110,9 +105,8 @@ func (g *Gateway) loadPhoneSettings(st *history.Store) {
 	g.applyConnections(ways, def)
 }
 
-// savePhoneSetting saves a phone's own value, or a default under
-// history.DefaultDevice; "" deletes it. Callers hold g.mu, so that saves
-// keep the order of the changes.
+// savePhoneSetting saves a value; "" deletes it. Callers hold g.mu, so
+// saves keep the order of the changes.
 func (g *Gateway) savePhoneSetting(id, key, value string) {
 	if g.store == nil {
 		return
@@ -127,8 +121,7 @@ func (g *Gateway) PhoneDefaults() PhoneDefaults {
 	return g.defaults
 }
 
-// OwnSettings returns the settings a phone has a value of its own for,
-// in the order of the constants.
+// OwnSettings returns the settings a phone has its own value for.
 func (g *Gateway) OwnSettings(deviceID string) []PhoneSetting {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -145,8 +138,8 @@ func (g *Gateway) OwnSettings(deviceID string) []PhoneSetting {
 	return out
 }
 
-// SetDefaultBackground sets whether agents of the phones without their own
-// choice work on a background display. It applies from their next task.
+// SetDefaultBackground sets the default of SettingBackground, from the
+// next task.
 func (g *Gateway) SetDefaultBackground(v BackgroundDefault) error {
 	switch v {
 	case BackgroundByPhone, BackgroundOn, BackgroundOff:
@@ -161,9 +154,8 @@ func (g *Gateway) SetDefaultBackground(v BackgroundDefault) error {
 	return nil
 }
 
-// SetDefaultTraffic sets whether agents may read the network traffic of
-// the phones without their own choice. Turning it off takes back what the
-// person allowed in their running tasks, as SetTraffic does.
+// SetDefaultTraffic sets the default of SettingTraffic; off takes back
+// what the person allowed, as SetTraffic does.
 func (g *Gateway) SetDefaultTraffic(on bool) error {
 	g.mu.Lock()
 	if g.defaults.Traffic == on {
@@ -171,11 +163,7 @@ func (g *Gateway) SetDefaultTraffic(on bool) error {
 		return nil
 	}
 	g.defaults.Traffic = on
-	value := ""
-	if on {
-		value = valueOn
-	}
-	g.savePhoneSetting(history.DefaultDevice, string(SettingTraffic), value)
+	g.savePhoneSetting(history.DefaultDevice, string(SettingTraffic), onOff(on))
 	if !on {
 		for id, d := range g.devices {
 			if _, own := g.ownTraffic[id]; !own {
@@ -189,10 +177,8 @@ func (g *Gateway) SetDefaultTraffic(on bool) error {
 	return nil
 }
 
-// SetDefaultConnection chooses how Automan connects to the phones without
-// a connection of their own, and reconnects those it changes now, as
-// SetConnection does. Providers without driver.ConnectionDefaulter keep
-// their own rule for them.
+// SetDefaultConnection sets the default of SettingConnection and
+// reconnects the phones that follow it, through driver.ConnectionDefaulter.
 func (g *Gateway) SetDefaultConnection(way string) error {
 	g.mu.Lock()
 	if g.defaults.Connection == way {
@@ -211,11 +197,7 @@ func (g *Gateway) SetDefaultConnection(way string) error {
 		}
 	}
 	g.defaults.Connection = way
-	value := ""
-	if way != driver.ConnectionAuto {
-		value = way
-	}
-	g.savePhoneSetting(history.DefaultDevice, string(SettingConnection), value)
+	g.savePhoneSetting(history.DefaultDevice, string(SettingConnection), wayValue(way))
 	for id, d := range g.devices {
 		if _, own := g.ownWay[id]; own {
 			continue
@@ -231,8 +213,8 @@ func (g *Gateway) SetDefaultConnection(way string) error {
 	return nil
 }
 
-// FollowDefault takes back a phone's own value of a setting: the phone
-// follows the default again, which applies as a change of its own would.
+// FollowDefault takes back a phone's own value of a setting; the change
+// applies as SetBackground, SetTraffic or SetConnection would.
 func (g *Gateway) FollowDefault(deviceID string, s PhoneSetting) error {
 	switch s {
 	case SettingBackground, SettingTraffic, SettingConnection:
@@ -278,8 +260,7 @@ func (g *Gateway) FollowDefault(deviceID string, s PhoneSetting) error {
 	return nil
 }
 
-// trafficLocked reports whether agents may read a phone's network
-// traffic: its own choice, else the default. The caller holds g.mu.
+// trafficLocked is Traffic; the caller holds g.mu.
 func (g *Gateway) trafficLocked(id string) bool {
 	if on, own := g.ownTraffic[id]; own {
 		return on
@@ -287,13 +268,12 @@ func (g *Gateway) trafficLocked(id string) bool {
 	return g.defaults.Traffic
 }
 
-// trafficOffLocked stops reading a phone's traffic: its route switch goes
-// with it, and what the person allowed in its running task. The caller
-// holds g.mu.
+// trafficOffLocked drops a phone's route switch, what the person allowed
+// and what was captured. The caller holds g.mu.
 func (g *Gateway) trafficOffLocked(d *device) {
 	if g.trafficRoute[d.id] {
 		delete(g.trafficRoute, d.id)
-		g.savePhoneSetting(d.id, keyTrafficRoute, "")
+		g.savePhoneSetting(d.id, keyTrafficRoute, onOff(false))
 	}
 	if l := d.lease; l != nil {
 		l.trafficGranted, l.trafficBodiesGranted = false, false
@@ -301,9 +281,9 @@ func (g *Gateway) trafficOffLocked(d *device) {
 	g.dropTraffic(d.id)
 }
 
-// chosenLocked is the connection a phone goes by the person's choice: its
-// own, else the default; driver.ConnectionAuto lets tasks move it
-// (taskconn.go). The caller holds g.mu.
+// chosenLocked is the person's connection for a phone, its own or the
+// default; only driver.ConnectionAuto lets tasks move it (taskconn.go). The
+// caller holds g.mu.
 func (g *Gateway) chosenLocked(id string) string {
 	if way, own := g.ownWay[id]; own {
 		return way
@@ -311,8 +291,8 @@ func (g *Gateway) chosenLocked(id string) string {
 	return g.defaults.Connection
 }
 
-// giveWayLocked gives the provider a phone's connection by the person's
-// choice: its own, else the default. The caller holds g.mu.
+// giveWayLocked gives the provider the person's connection for a phone.
+// The caller holds g.mu.
 func (g *Gateway) giveWayLocked(cc driver.ConnectionChooser, id string) {
 	if way, own := g.ownWay[id]; own {
 		if err := cc.SetConnection(id, way); err != nil {

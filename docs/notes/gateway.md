@@ -311,17 +311,17 @@ Everything Settings › Safety shows maps onto the policy engine (`g.Policy()`) 
 
 ## Phone settings
 
-Three phone settings have a default for every phone, which the person sets under All phones in Settings › Phones, and a value of a phone's own, which wins (`phonesettings.go`):
+`phonesettings.go`. A default for every phone, and a phone's own value, which wins.
 
-| Setting | Default (`PhoneDefaults`) | A phone's own | Applies |
+| Setting | Default (`PhoneDefaults`) | Own | Applies |
 | --- | --- | --- | --- |
-| `SettingBackground` | `SetDefaultBackground`: `BackgroundByPhone` (the driver's `BackgroundDefaulter`, Android 13 and later on), `BackgroundOn` (where background displays work), `BackgroundOff` | `SetBackground` | from the next task |
-| `SettingTraffic` | `SetDefaultTraffic`, off unless set | `SetTraffic` | at once; off takes back what the person allowed in running tasks, and the phone's route switch |
-| `SettingConnection` | `SetDefaultConnection`, `driver.ConnectionAuto` unless set | `SetConnection`, Automatic too | at once: the phones it changes reconnect |
+| `SettingBackground` | `SetDefaultBackground`: `BackgroundByPhone` (driver's `BackgroundDefaulter`), `BackgroundOn`, `BackgroundOff` | `SetBackground` | next task |
+| `SettingTraffic` | `SetDefaultTraffic`, off | `SetTraffic` | at once; off drops grants and the route switch |
+| `SettingConnection` | `SetDefaultConnection`, `driver.ConnectionAuto` | `SetConnection` | at once; changed phones reconnect |
 
-- `OwnSettings(id)` lists the settings a phone has its own value for; `FollowDefault(id, setting)` takes it back, which applies as a change would (a phone whose connection changes reconnects).
-- Saved in one table, `phone_settings (device_id, key, value)`, with `device_id` `""` for the defaults (`history.DefaultDevice`); a missing row is the default, or for a default the built-in one. A phone's traffic route switch (`traffic_route`) lives there too, without a default.
-- A connection other than Automatic, the phone's own or the default, is the person's choice: tasks do not move the phone (`chosenLocked`, `taskconn.go`). The default reaches the iOS provider through `driver.ConnectionDefaulter` (additive), before the first discovery, so a new iPhone opens the default way from the start. A task that moved a phone gives it back to the person's choice with `giveWayLocked`: its own way, else `FollowDefault` in the provider, so a later default still reaches it.
+- `OwnSettings(id)`, `FollowDefault(id, setting)`.
+- Table `phone_settings (device_id, key, value)`; `device_id` `""` holds the defaults (`history.DefaultDevice`); no row is the default. Also keeps `traffic_route`, without a default.
+- A connection other than Automatic, own or default, is the person's choice: tasks do not move the phone (`chosenLocked`). The default reaches the iOS provider through `driver.ConnectionDefaulter` before the first discovery. A task gives a phone back with `giveWayLocked`: its own way, else the provider's `FollowDefault`.
 
 ## Integration
 

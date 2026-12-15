@@ -1785,16 +1785,14 @@ type ConnectionChooser interface {
 	SetConnection(id, way string) error
 }
 
-// ConnectionDefaulter is a ConnectionChooser that takes, besides the ways
-// chosen per phone, the way for every other phone, including ones it has
-// not seen yet, so that a new phone is opened that way from the start.
+// ConnectionDefaulter is a ConnectionChooser with a way for the phones
+// without their own, new ones included.
 type ConnectionDefaulter interface {
 	ConnectionChooser
-	// SetDefaultConnection chooses the way for the phones without one of
-	// their own; ConnectionAuto goes back to the driver's own rule.
+	// SetDefaultConnection sets that way; ConnectionAuto is the driver's
+	// own rule.
 	SetDefaultConnection(way string) error
-	// FollowDefault takes back a phone's own way, which SetConnection gave;
-	// the phone goes the default way at its next Open.
+	// FollowDefault drops a phone's own way from its next Open.
 	FollowDefault(id string)
 }
 

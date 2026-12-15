@@ -7,10 +7,6 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Phone settings with a default for every phone, as the gateway keeps them
-// (internal/gateway/phonesettings.go), for background work and the
-// connection: the fake reads no network traffic.
-
 // PhoneDefaults returns the defaults.
 func (a *API) PhoneDefaults() gateway.PhoneDefaults {
 	a.mu.Lock()
@@ -36,8 +32,7 @@ func (a *API) OwnSettings(deviceID string) []gateway.PhoneSetting {
 	return out
 }
 
-// SetDefaultBackground sets background work of the phones without their
-// own.
+// SetDefaultBackground sets the default background work.
 func (a *API) SetDefaultBackground(v gateway.BackgroundDefault) error {
 	a.mu.Lock()
 	a.defaults.Background = v
@@ -60,8 +55,7 @@ func (a *API) SetDefaultTraffic(on bool) error {
 	return nil
 }
 
-// SetDefaultConnection connects the iPhones without their own way the
-// default way.
+// SetDefaultConnection sets the default connection.
 func (a *API) SetDefaultConnection(way string) error {
 	a.mu.Lock()
 	a.defaults.Connection = way
@@ -98,24 +92,10 @@ func (a *API) FollowDefault(deviceID string, s gateway.PhoneSetting) error {
 	return nil
 }
 
-// followBg gives a phone without its own choice background work as the
-// default says. The caller holds a.mu.
+// followBg gives a phone the default background work; By phone keeps what
+// it has. The caller holds a.mu.
 func (a *API) followBg(d *device) {
-	keepBgPhone(d)
-	switch a.defaults.Background {
-	case gateway.BackgroundOn:
-		d.background = true
-	case gateway.BackgroundOff:
-		d.background = false
-	default:
-		d.background = d.bgPhone
-	}
-}
-
-// keepBgPhone keeps background work as the phone's driver has it before
-// anything changes it.
-func keepBgPhone(d *device) {
-	if !d.bgPhoneKept && !d.ownBg {
-		d.bgPhone, d.bgPhoneKept = d.background, true
+	if a.defaults.Background != gateway.BackgroundByPhone {
+		d.background = a.defaults.Background == gateway.BackgroundOn
 	}
 }

@@ -297,7 +297,6 @@ func (a *API) SetBackground(deviceID string, on bool) error {
 		a.mu.Unlock()
 		return fmt.Errorf("background displays: %w", driver.ErrUnsupported)
 	}
-	keepBgPhone(d)
 	d.background, d.ownBg = on, true
 	a.mu.Unlock()
 	a.emit(gateway.Event{Kind: gateway.EventDevices, DeviceID: deviceID})
@@ -357,8 +356,7 @@ func (a *API) SetConnection(deviceID, way string) error {
 	return nil
 }
 
-// goWay connects an iPhone a way. The helper is not installed, so the
-// helper leaves the phone needing setup.
+// goWay connects an iPhone a way; the helper is not installed.
 func goWay(d *device, way string) {
 	d.way = way
 	if way == "wda" {

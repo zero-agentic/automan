@@ -18134,17 +18134,9 @@
   "@rpaDeleted": {"description": "Flow editor: toast after a line was deleted, with Undo.", "placeholders": {"name": {"type": "String"}}},
   "rpaPalette": "Add a command",
   "@rpaPalette": {"description": "Flow editor: accessible name of the command palette's search field."},
-  "settingsPhonesAllSub": "Defaults and settings for every phone",
-  "@settingsPhonesAllSub": {
-    "description": "Settings › Phones: the line under All phones, the first row of the list of phones, which shows the defaults and the settings of every phone."
-  },
   "settingsPhonesDefaults": "Defaults",
   "@settingsPhonesDefaults": {
     "description": "Settings › Phones › All phones: the heading of the settings every phone follows unless it is set on its own."
-  },
-  "settingsPhonesDefaultsDesc": "Every phone follows these unless you set it on its own. New phones follow them from the start.",
-  "@settingsPhonesDefaultsDesc": {
-    "description": "Settings › Phones › All phones: under the Defaults heading."
   },
   "settingsPhonesShared": "For every phone",
   "@settingsPhonesShared": {
@@ -18189,10 +18181,6 @@
   "@settingsPhoneByVersion": {
     "description": "Settings › Phones: the default of Work in the background that leaves it to each phone: on from Android 13, off before."
   },
-  "settingsPhoneByVersionHint": "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked.",
-  "@settingsPhoneByVersionHint": {
-    "description": "Settings › Phones › All phones: under the default of Work in the background while it is By Android version."
-  },
   "settingsPhonePageUnlock": "Unlock",
   "@settingsPhonePageUnlock": {
     "description": "Settings › Phones, a phone: the tab with its PIN and Unlock without asking."
@@ -18228,10 +18216,6 @@
         "example": "Automatic"
       }
     }
-  },
-  "connectionDefaultDesc": "The connection set for every phone under All phones.",
-  "@connectionDefaultDesc": {
-    "description": "Settings › Phones, an iPhone's Connection: under connectionDefault."
   },
   "settingsPhonesSearch": "{count, plural, one {Search # phone} other {Search # phones}}",
   "@settingsPhonesSearch": {

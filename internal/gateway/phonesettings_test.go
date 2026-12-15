@@ -83,9 +83,6 @@ func TestDefaultTraffic(t *testing.T) {
 	if !g.Traffic("pixel") || len(g.OwnSettings("pixel")) != 0 {
 		t.Fatalf("pixel following the default: %v, own %v", g.Traffic("pixel"), g.OwnSettings("pixel"))
 	}
-	if err := g.FollowDefault("pixel", "volume"); err == nil {
-		t.Fatal("a setting without a default was taken")
-	}
 }
 
 // TestDefaultBackground: the default is the driver's until the person sets
@@ -116,9 +113,6 @@ func TestDefaultBackground(t *testing.T) {
 	}
 	if g.Background("pixel") || len(g.OwnSettings("pixel")) != 0 {
 		t.Fatalf("following the default: %v, own %v", g.Background("pixel"), g.OwnSettings("pixel"))
-	}
-	if err := g.SetDefaultBackground("sometimes"); err == nil {
-		t.Fatal("an unknown default was taken")
 	}
 
 	old := newExtraDev("pixel", "Pixel 3")

@@ -10,13 +10,12 @@ import (
 
 // How Automan connects to each phone, for drivers that can do it more than
 // one way (driver.ConnectionChooser; iPhone: CoreDevice or WebDriverAgent).
-// The person chooses in Settings › Phones, for every phone (the default,
-// phonesettings.go) or for one; the choice is saved and applied by
-// reconnecting the phones it changes at once.
+// The person chooses in Settings › Phones, for every phone or for one
+// (phonesettings.go); a change reconnects the phones it changes.
 
-// applyConnections hands the saved choices to the providers that take them:
-// the phones' own, and the default to those that take one. Ids are unique
-// across platforms, so each provider just keeps the ones it will see.
+// applyConnections hands the saved ways, the phones' own and the default, to
+// the providers. Ids are unique across platforms, so each provider just
+// keeps the ones it will see.
 func (g *Gateway) applyConnections(ways map[string]string, def string) {
 	for _, p := range g.opt.Providers {
 		cc, ok := p.(driver.ConnectionChooser)
@@ -67,9 +66,9 @@ func (g *Gateway) Connections(ctx context.Context, deviceID string) (driver.Conn
 // connection changed.
 const reconnectTimeout = 60 * time.Second
 
-// SetConnection chooses how Automan connects to a phone, its own whatever
-// the default (a Connection ID, driver.ConnectionAuto for the driver's own
-// rule), saves it and reconnects the phone that way now. A task on the
+// SetConnection chooses the phone's own connection (a Connection ID,
+// driver.ConnectionAuto for the driver's own rule), saves it and reconnects
+// the phone that way now. A task on the
 // phone survives the switch like a short disconnection
 // (Options.ReconnectGrace). A way the phone cannot use is still kept: the
 // phone then shows why, and how to fix it, until it can, or the person
@@ -94,17 +93,14 @@ func (g *Gateway) SetConnection(deviceID, way string) error {
 	return nil
 }
 
-// rewayLocked follows a change of the connection the person chose for a
-// phone, which the provider has: it beats a task's (taskconn.go), and calls
-// wait while the phone reconnects. The caller holds g.mu, and calls
-// reconnect after.
+// rewayLocked drops a task's way (taskconn.go) and has calls wait while
+// the phone reconnects. The caller holds g.mu, and calls reconnect after.
 func (g *Gateway) rewayLocked(d *device) {
 	forgetTaskWay(d)
 	d.moving = time.Now().Add(moveWait)
 }
 
-// reconnect takes phones offline and discovers again, so that they come
-// back the way the person chose.
+// reconnect takes phones offline and discovers them again.
 func (g *Gateway) reconnect(ds ...*device) {
 	if len(ds) == 0 {
 		return

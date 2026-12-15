@@ -775,7 +775,7 @@ func (p *Provider) way(id string) string {
 	return p.defaultWay
 }
 
-// validWay reports whether way names a connection SetConnection takes.
+// validWay rejects a way the provider does not take.
 func validWay(way string) error {
 	switch way {
 	case driver.ConnectionAuto, backendCoreDevice, backendWDA:
@@ -784,10 +784,9 @@ func validWay(way string) error {
 	return fmt.Errorf("connection %q: %w", way, driver.ErrUnsupported)
 }
 
-// SetConnection implements driver.ConnectionChooser: "coredevice",
-// "wda" or driver.ConnectionAuto, the phone's own whatever the default.
-// The phone is inspected again at the next List, and its next Open goes
-// the chosen way.
+// SetConnection implements driver.ConnectionChooser: "coredevice", "wda"
+// or driver.ConnectionAuto, the phone's own. The phone is inspected again
+// at the next List, and its next Open goes that way.
 func (p *Provider) SetConnection(id, way string) error {
 	if err := validWay(way); err != nil {
 		return err
@@ -841,9 +840,8 @@ func (p *Provider) FollowDefault(id string) {
 	stop()
 }
 
-// rewayLocked forgets what List found of a phone whose connection
-// changed, so that it is inspected again, and returns what stops a runner
-// that waits for its passcode. The caller holds p.mu.
+// rewayLocked has List inspect a phone again and returns what stops its
+// runner waiting for the passcode. The caller holds p.mu.
 func (p *Provider) rewayLocked(id string) (stop func()) {
 	delete(p.known, id)
 	s := p.wdaWaits[id]

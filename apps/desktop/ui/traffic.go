@@ -39,10 +39,8 @@ type trafficSetuper interface {
 	SetTrafficBlocklist(deviceID string, hosts []string) ([]string, error)
 }
 
-// trafficRow is a phone's "Read network traffic", the default or its own
-// on or off, and, with it on, the phone's setup. What the gateway says of
-// the phone is read off the main thread as the row shows, again every
-// listRefresh, and after a default changes.
+// trafficRow is a phone's Read network traffic and, while on, its setup,
+// read off the main thread while it shows and after a default changes.
 func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 	a := v.a
 	ts := a.api.(trafficSetter)
@@ -63,8 +61,7 @@ func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 	mg.Watch(func() follows {
 		return follows{a.phone.prefs.Get().defaults.Traffic, a.ownsSetting(id, gateway.SettingTraffic)}
 	}, func(follows, follows) { read() })
-	// change runs a change in the gateway, then shows what it kept, after
-	// an error too.
+	// change shows what the gateway kept, after an error too.
 	change := func(set func() error) {
 		if busy.Peek() {
 			return // the gateway is still at the last change

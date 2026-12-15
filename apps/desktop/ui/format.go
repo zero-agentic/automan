@@ -889,8 +889,7 @@ type (
 		Connections(ctx context.Context, deviceID string) (driver.Connections, error)
 		SetConnection(deviceID, way string) error
 	}
-	// phoneDefaulter keeps the defaults of the phone settings, and which
-	// phones have their own (phoneprefs.go).
+	// phoneDefaulter: phoneprefs.go.
 	phoneDefaulter interface {
 		PhoneDefaults() gateway.PhoneDefaults
 		OwnSettings(deviceID string) []gateway.PhoneSetting

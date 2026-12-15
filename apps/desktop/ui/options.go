@@ -358,10 +358,8 @@ type Settings struct {
 	// KeepAwakeAway keeps the computer from idle sleep while a phone is
 	// connected through Tailscale, away from its network.
 	KeepAwakeAway bool
-	// LiveIdle has iPhones' tiles and pages show their live screen while
-	// idle too (tileStill): such an iPhone shows screen sharing and does
-	// not lock while Automan shows it. LiveOwn is an iPhone's own choice,
-	// by id, over this default (liveIdle).
+	// LiveIdle keeps iPhones' tiles and pages live while idle (tileStill),
+	// LiveOwn an iPhone's own choice by id (liveIdle).
 	LiveIdle bool
 	LiveOwn  map[string]bool `json:",omitempty"`
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
