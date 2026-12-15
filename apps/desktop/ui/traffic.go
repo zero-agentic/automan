@@ -39,17 +39,17 @@ type trafficSetuper interface {
 	SetTrafficBlocklist(deviceID string, hosts []string) ([]string, error)
 }
 
-// trafficRow is the "Read network traffic" switch with its words, and,
-// with it on, the phone's setup. What the gateway says of the phone is
-// read off the main thread as the row shows, and again every
-// listRefresh.
+// trafficRow is a phone's "Read network traffic", the default or its own
+// on or off, and, with it on, the phone's setup. What the gateway says of
+// the phone is read off the main thread as the row shows, again every
+// listRefresh, and after a default changes.
 func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 	a := v.a
 	ts := a.api.(trafficSetter)
 	id := d.Peek().Info.ID
 	on, busy := mg.NewSignal(false), mg.NewSignal(false)
 	seq := 0
-	readWhileShown(func() {
+	read := func() {
 		if !busy.Peek() {
 			readOff(a, &seq, func() bool { return ts.Traffic(id) }, func(v bool) {
 				if !busy.Peek() {
@@ -57,19 +57,23 @@ func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 				}
 			})
 		}
-	})
-	_, canSetup := a.api.(trafficSetuper)
-	toggleRow(locales.TrafficTitle(), locales.TrafficDesc(), last && !canSetup, on, func() {
-		want := on.Peek()
+	}
+	readWhileShown(read)
+	type follows struct{ def, own bool }
+	mg.Watch(func() follows {
+		return follows{a.phone.prefs.Get().defaults.Traffic, a.ownsSetting(id, gateway.SettingTraffic)}
+	}, func(follows, follows) { read() })
+	// change runs a change in the gateway, then shows what it kept, after
+	// an error too.
+	change := func(set func() error) {
 		if busy.Peek() {
-			on.Set(!want) // the gateway is still at the last change
-			return
+			return // the gateway is still at the last change
 		}
 		busy.Set(true)
 		name := d.Peek().Info.Name
 		a.async.Go(func() {
-			err := ts.SetTraffic(id, want)
-			now := ts.Traffic(id) // what the gateway kept, after an error too
+			err := set()
+			now := ts.Traffic(id)
 			a.post(func() {
 				busy.Set(false)
 				on.Set(now)
@@ -78,7 +82,20 @@ func (v *settingsView) trafficRow(d *mg.Store[gateway.DeviceView], last bool) {
 				}
 			})
 		})
-	})
+	}
+	_, canSetup := a.api.(trafficSetuper)
+	ownChoiceRow(locales.TrafficTitle(), locales.TrafficDesc(), last && !canSetup,
+		func() string { return onOffWord(a.phone.prefs.Get().defaults.Traffic) },
+		func() ownChoice { return ownChoiceOf(a.ownsSetting(id, gateway.SettingTraffic), on.Get()) },
+		func(c ownChoice) {
+			if c == choiceDefault {
+				if pd, ok := a.api.(phoneDefaulter); ok {
+					change(func() error { return pd.FollowDefault(id, gateway.SettingTraffic) })
+				}
+				return
+			}
+			change(func() error { return ts.SetTraffic(id, c == choiceOn) })
+		})
 	if !canSetup {
 		return
 	}

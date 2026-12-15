@@ -495,7 +495,7 @@ func TestCompanionLineAndCheckupForAnotherKey(t *testing.T) {
 			if ta.phone.comp.confirmOpen.Peek() || !ta.phone.comp.installing.Peek()["pixel-9"].IsZero() || len(ta.api.Replaces()) != 0 {
 				t.Errorf("after Escape: open %v, reinstalls %v", ta.phone.comp.confirmOpen.Peek(), ta.api.Replaces())
 			}
-			ta.openSettings(secPhones)
+			ta.openPhoneSettings("pixel-9", tabUnlock)
 			settle(tt)
 			mustHave(t, tt, tc.line)
 		})

@@ -109,16 +109,19 @@ func (a *app) phoneTasksCard(dev *mg.Memo[gateway.DeviceView]) {
 	})
 }
 
-// phoneTasksRow is the phone's row in Settings › Phones.
-func (a *app) phoneTasksRow(dev *mg.Memo[gateway.DeviceView]) {
+// phoneTasksRow is the phone's row in Settings › Phones; it returns whether
+// it shows, followed.
+func (a *app) phoneTasksRow(dev *mg.Memo[gateway.DeviceView]) (shown func() bool) {
 	a.followCompanion(dev)
-	mg.Show(func() bool { return a.phoneTasksFor(dev.Get()) }, func() {
+	shown = func() bool { return a.phoneTasksFor(dev.Get()) }
+	mg.Show(shown, func() {
 		groupRow(mg.Column().Style(s.Gap(sp2), s.Justify(s.Center)), false).Children(func() {
 			mg.Text(locales.PhoneTasksRow()).Style(s.FontWeight(fwMedium))
 			mg.Text(func() string { return phoneTasksWords(dev.Get()) }).Style(secondary, s.LineHeight(1.4))
 			a.phoneTasksActions(dev, false)
 		})
 	})
+	return shown
 }
 
 // phoneTasksActions: an iPhone's install from this Mac, how to set it up,

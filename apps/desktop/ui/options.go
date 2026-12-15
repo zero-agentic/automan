@@ -3,10 +3,10 @@ package ui
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -358,10 +358,12 @@ type Settings struct {
 	// KeepAwakeAway keeps the computer from idle sleep while a phone is
 	// connected through Tailscale, away from its network.
 	KeepAwakeAway bool
-	// LiveIPhones are the iPhones, by id, whose tile and page show their
-	// live screen while idle too (tileStill): such an iPhone shows screen
-	// sharing and does not lock while Automan shows it.
-	LiveIPhones []string `json:",omitempty"`
+	// LiveIdle has iPhones' tiles and pages show their live screen while
+	// idle too (tileStill): such an iPhone shows screen sharing and does
+	// not lock while Automan shows it. LiveOwn is an iPhone's own choice,
+	// by id, over this default (liveIdle).
+	LiveIdle bool
+	LiveOwn  map[string]bool `json:",omitempty"`
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
 	// them there (gateway.SetWiFi); off, only on a cable.
 	IOSWiFi bool
@@ -632,6 +634,6 @@ func DescribePilot(s operator.Status) string {
 // clone returns s with a list of blocked apps, and maps, of its own.
 func (s Settings) clone() Settings {
 	s.BlockedApps = append([]BlockedApp(nil), s.BlockedApps...)
-	s.LiveIPhones = slices.Clone(s.LiveIPhones)
+	s.LiveOwn = maps.Clone(s.LiveOwn)
 	return s
 }

@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -35,6 +34,7 @@ type phoneShared struct {
 	pins   pinState
 	uw     uwState
 	bg     bgState
+	prefs  *mg.Signal[phonePrefs]
 	comp   *companionState
 	rot    *rotateState
 	vitals *mg.Signal[map[string]gateway.PhoneVitals]
@@ -50,7 +50,7 @@ func newPhoneShared(a *app) *phoneShared {
 	p := &phoneShared{
 		mirrors: map[string]*mirror{}, wins: map[string]*phoneWin{}, winTop: map[string]bool{},
 		unlocks: mg.NewSignalFunc(map[string]bool{}, maps.Equal),
-		pins:    newPinState(), uw: newUWState(), bg: newBgState(), comp: newCompanionState(a.opt.Updates), rot: newRotateState(),
+		pins:    newPinState(), uw: newUWState(), bg: newBgState(), prefs: newPhonePrefs(), comp: newCompanionState(a.opt.Updates), rot: newRotateState(),
 		vitals:    mg.NewSignalFunc(map[string]gateway.PhoneVitals{}, func(a, b map[string]gateway.PhoneVitals) bool { return reflect.DeepEqual(a, b) }),
 		remove:    newRemoveAsk(),
 		tasksSeen: mg.NewSignal(a.opt.Updates != nil && a.opt.Updates.State().PhoneTasksSeen),
@@ -414,7 +414,7 @@ func (a *app) setupPage(dev *mg.Memo[gateway.DeviceView]) {
 					linkButton(locales.CheckHelperHow()).OnClick(func() { openURL(c, helperLink(dev.Peek()), func(error) {}) })
 				case d.Info.Setup == driver.SetupConnection:
 					// The fix is another connection, in Settings › Phones.
-					linkButton(locales.ConnectionChoose()).OnClick(a.chooseConnection)
+					linkButton(locales.ConnectionChoose()).OnClick(func() { a.chooseConnection(d.Info.ID) })
 				case d.Info.Platform == driver.IOS:
 					// An iPhone's steps are in Add phone, which follows a phone
 					// that waits for one (addiphone.go).
@@ -740,11 +740,11 @@ func (a *app) reconnect(d gateway.DeviceView) {
 // iPhone awake for as long as it shows. An Android phone's tile stays
 // live: its stream (scrcpy, which does not turn the screen on) costs the
 // phone nothing, and the phone sleeps and locks as usual. So does an
-// iPhone the person keeps live in Settings › Phones (Settings.LiveIPhones),
+// iPhone the person keeps live in Settings › Phones (liveIdle),
 // and its page while it is locked. A phone's own window that shows it live
 // keeps its one stream open anyway. Followed.
 func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
-	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl || slices.Contains(a.settings.Get().LiveIPhones, d.Info.ID) {
+	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl || a.liveIdle(d.Info.ID) {
 		return false
 	}
 	if t != nil && running(t.State) {

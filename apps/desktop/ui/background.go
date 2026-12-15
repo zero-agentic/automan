@@ -110,11 +110,36 @@ func (a *app) backgroundSwitch(dev *mg.Memo[gateway.DeviceView]) (on *mg.Signal[
 	}
 }
 
-// backgroundRow is the "Work in the background" switch with its words, in
-// Settings › Phones.
-func (a *app) backgroundRow(dev *mg.Memo[gateway.DeviceView], last bool) {
-	on, flipped := a.backgroundSwitch(dev)
-	toggleRow(locales.BackgroundTitle(), locales.BackgroundDesc(), last, on, flipped)
+// backgroundRow is a phone's "Work in the background" in Settings ›
+// Phones: the default, or its own on or off. It returns whether it shows,
+// followed.
+func (a *app) backgroundRow(dev *mg.Memo[gateway.DeviceView]) (shown func() bool) {
+	id := dev.Peek().Info.ID
+	shown = func() bool { return dev.Get().Features.Background }
+	mg.Show(shown, func() {
+		ownChoiceRow(locales.BackgroundTitle(), locales.BackgroundDesc(), false,
+			func() string {
+				def := a.phone.prefs.Get().defaults.Background
+				switch {
+				case def == gateway.BackgroundByPhone && a.ownsSetting(id, gateway.SettingBackground):
+					return locales.SettingsPhoneByVersion()
+				case def == gateway.BackgroundByPhone:
+					return onOffWord(a.phone.bg.on.Get()[id]) // what the phone's version gives
+				}
+				return backgroundDefaultName(def)
+			},
+			func() ownChoice {
+				return ownChoiceOf(a.ownsSetting(id, gateway.SettingBackground), a.phone.bg.on.Get()[id])
+			},
+			func(c ownChoice) {
+				if c == choiceDefault {
+					a.followDefault(dev.Peek(), gateway.SettingBackground)
+					return
+				}
+				a.setBackground(dev.Peek(), c == choiceOn)
+			})
+	})
+	return shown
 }
 
 // backgroundTask reports whether an agent works on the phone's background

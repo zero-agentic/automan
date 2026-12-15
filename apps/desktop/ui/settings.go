@@ -19,7 +19,6 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/agents"
-	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -230,12 +229,13 @@ func (v *settingsView) section(sh settingsShown) {
 	case sh.panes:
 		mg.Column().Style(panesPage).Children(v.a.settingsAgentPanes)
 		return
+	case sh.sec == secPhones:
+		v.phones()
+		return
 	}
 	mg.ScrollView().Style(sectionScroll).Children(func() {
 		mg.Column().Style(sectionColumn).Children(func() {
 			switch sh.sec {
-			case secPhones:
-				v.phones()
 			case secAgents:
 				v.agents()
 			case secPrivacy:
@@ -476,198 +476,6 @@ var (
 )
 
 // --- Phones ---
-
-// phones is Settings › Phones: a group for each phone, Add phone, and the
-// settings of all phones.
-func (v *settingsView) phones() {
-	a := v.a
-	settingsTitle(locales.SettingsSectionPhones(), "")
-	mg.Column().Style(s.Gap(sp4)).Label(locales.SettingsSectionPhones()).Children(func() {
-		mg.Show(func() bool { return len(a.devices.Get()) == 0 }, func() {
-			group().Children(func() {
-				groupRow(mg.Row().Style(s.Align(s.Center)), true).Children(func() {
-					mg.Text(locales.SettingsPhonesNone()).Style(secondary)
-				})
-			})
-		})
-		mg.ForStore(a.devices, deviceKey, v.phoneGroup)
-	})
-	mg.Row().Children(func() {
-		button(locales.SettingsPhonesAdd(), btnOpt{icon: icPlus}).OnClick(func() { a.addPhone(addChoose, "") })
-	})
-	a.pollTailnet()
-	type shown struct{ quiet, awake bool }
-	group().Children(func() {
-		mg.DynamicOn(func() shown { return shown{a.quietRestartShown(), a.awayKeepAwakeShown()} }, func(sh shown) {
-			a.settingToggle(locales.SettingsPhonesWiFi(), locales.SettingsPhonesWiFiDesc(), !sh.quiet && !sh.awake,
-				func(s *Settings) *bool { return &s.IOSWiFi }, a.applyWiFi)
-			if sh.quiet {
-				a.quietRestartRow(!sh.awake)
-			}
-			if sh.awake {
-				a.settingToggle(locales.AwayKeepAwake(), locales.AwayKeepAwakeDesc(), true,
-					func(s *Settings) *bool { return &s.KeepAwakeAway }, nil)
-			}
-		})
-	})
-	a.webMirrorSettings()
-}
-
-// phoneGroup is a phone's group: its name and state, then what can be set
-// for it.
-func (v *settingsView) phoneGroup(d *mg.Store[gateway.DeviceView]) {
-	a := v.a
-	dv := d.Peek()
-	found := d.Select(func(x *gateway.DeviceView) bool { return foundOnWiFi(*x) })
-	group().Label(d.Select(func(x *gateway.DeviceView) string { return x.Info.Name })).Children(func() {
-		mg.Show(found, func() {
-			// Found on Wi-Fi: nothing to set until the person says it is
-			// theirs.
-			groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), true).Children(func() {
-				phoneHead(d, func() string {
-					if l := foundLine(d.Get()); l != "" {
-						return l + " · " + locales.SettingsPhonesFound()
-					}
-					return locales.SettingsPhonesFound()
-				})
-				a.foundButtons(dv, true)
-			})
-		}, func() {
-			_, traffic := a.api.(trafficSetter)
-			ios := dv.Info.Platform == driver.IOS
-			dev := a.phoneMemo(dv.Info.ID)
-			groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), false).Children(func() {
-				phoneHead(d, func() string {
-					x := d.Get()
-					line := osLine(x)
-					if cl := companionLine(a.companionFor(x)); cl != "" {
-						line += " · " + cl
-					}
-					return line
-				})
-				phoneState(d)
-			})
-			// Unlocking from this computer: the phone's PIN. A saved one
-			// can be removed even with unlocking turned off.
-			mg.Show(func() bool {
-				return a.phone.pins.saved.Get()[dv.Info.ID] || (dev.Get().Features.Unlock && a.settings.Get().UnlockFromComputer)
-			}, func() {
-				groupRow(mg.Column().Style(s.Gap(sp2), s.Justify(s.Center)), false).Children(func() {
-					mg.Text(locales.SettingsUnlockFromComputer()).Style(s.FontWeight(fwMedium))
-					a.pinForm(dev, pinSettings)
-				})
-			})
-			a.windowSettingsRow(dev)
-			if ios {
-				v.liveRow(dv.Info.ID, false)
-			}
-			mg.Show(func() bool { return dev.Get().Features.Background }, func() {
-				a.backgroundRow(dev, false)
-			})
-			if traffic {
-				v.trafficRow(d, false)
-			}
-			a.connectionRows(dv.Info.ID)
-			a.awayRow(dv.Info.ID)
-			a.phoneWiFiRow(dv.Info.ID)
-			a.phoneTasksRow(dev)
-			mg.Row().Style(s.Padding(sp2, sp4), s.Gap(sp2), s.Align(s.Center), s.Justify(s.End)).Children(func() {
-				button(locales.PhoneCheckup(), btnOpt{small: true}).Label(locales.SettingsPhonesCheckupLabel(dv.Info.Name)).
-					OnClick(func() { a.openCheckup(d.Peek()) })
-				if a.canRemove() {
-					button(locales.RemovePhoneButton(), btnOpt{small: true}).
-						Label(locales.RemovePhoneButtonLabel(dv.Info.Name)).
-						OnClick(func() { a.askRemove(d.Peek()) })
-				}
-			})
-		})
-	})
-}
-
-// phoneHead is the head of a phone's group in Settings › Phones: its
-// kind's picture, its name, and a line on how it is connected.
-func phoneHead(d *mg.Store[gateway.DeviceView], line func() string) {
-	ic := icAndroid
-	if d.Peek().Info.Platform == driver.IOS {
-		ic = icIphone
-	}
-	mg.Box().Style(phoneTile).Children(func() {
-		mg.Icon(ic).Style(s.FontSize(iconLarge), s.TextColor(pal.ink2))
-	})
-	mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
-		mg.Text(d.Select(func(x *gateway.DeviceView) string { return x.Info.Name })).Style(headline)
-		mg.Text(line).Style(secondary)
-	})
-}
-
-var phoneTile = s.Of(s.Size(36), s.Radius(rControl), s.Background(pal.bg3), s.NoShrink(true), s.Align(s.Center), s.Justify(s.Center))
-
-// phoneConn is how a phone is, for the word and the dot beside its name.
-type phoneConn int
-
-const (
-	connOnline phoneConn = iota
-	connConnecting
-	connOffline
-	connSetup
-)
-
-// phoneState is the dot and the word of how a phone is connected.
-func phoneState(d *mg.Store[gateway.DeviceView]) {
-	conn := d.Select(func(x *gateway.DeviceView) phoneConn {
-		switch {
-		case x.Status == gateway.DeviceConnecting:
-			return connConnecting
-		case x.Status == gateway.DeviceOffline:
-			return connOffline
-		case x.Info.State != driver.StateOnline:
-			return connSetup
-		}
-		return connOnline
-	})
-	mg.Row().Style(s.Gap(6), s.Align(s.Center), s.NoShrink(true)).Children(func() {
-		mg.Show(func() bool { return conn.Get() == connOffline }, func() { hollowDot() }, func() {
-			dot(func() s.Color {
-				switch conn.Get() {
-				case connConnecting:
-					return pal.ink3
-				case connSetup:
-					return pal.amberDot
-				}
-				return pal.green
-			}, still)
-		})
-		mg.Text(func() string {
-			switch conn.Get() {
-			case connConnecting:
-				return locales.SettingsPhonesConnecting()
-			case connOffline:
-				return locales.SettingsPhonesOffline()
-			case connSetup:
-				return locales.SettingsPhonesNeedsSetup()
-			}
-			return locales.SettingsPhonesConnected()
-		}).Style(secondary)
-	})
-}
-
-// liveRow keeps an iPhone's picture live while nothing runs on it, in All
-// phones and on its page (tileStill).
-func (v *settingsView) liveRow(id string, last bool) {
-	a := v.a
-	live := a.settings.Select(func(s *Settings) bool { return slices.Contains(s.LiveIPhones, id) })
-	on := mg.NewSignal(live.Peek())
-	mg.Watch(live.Get, func(x, _ bool) { on.Set(x) })
-	toggleRow(locales.SettingsLiveIdle(), locales.SettingsLiveIdleDesc(), last, on, func() {
-		keep := on.Peek()
-		a.changeSettings(func(s *Settings) {
-			s.LiveIPhones = slices.DeleteFunc(slices.Clone(s.LiveIPhones), func(x string) bool { return x == id })
-			if keep {
-				s.LiveIPhones = append(s.LiveIPhones, id)
-			}
-		})
-	})
-}
 
 // --- Agents ---
 

@@ -127,7 +127,11 @@ func (ta *testApp) sync() {
 	if ta.opt.Pilot != nil {
 		ta.pilotChanged() // what the runner changed, as BindRedraw tells it
 	}
-	ta.load(ta.api.Devices(), ta.api.Tasks(), ta.api.Needs(), true, true, true)
+	devs := ta.api.Devices()
+	if prefs, ok := ta.readPhonePrefs(devs); ok {
+		ta.phone.prefs.Set(prefs) // as refresh reads them with the devices
+	}
+	ta.load(devs, ta.api.Tasks(), ta.api.Needs(), true, true, true)
 }
 
 // asyncStacks are the stacks of goroutines.Go's goroutines and of the

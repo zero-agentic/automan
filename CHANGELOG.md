@@ -4,6 +4,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+- Settings › Phones lists the phones, with a search and filters (All, iPhone, Android, Offline), beside the one chosen. All phones sets defaults for every phone (Work in the background, Read network traffic, Connection, Live picture while idle) and shows which phones are set on their own, to put back on the default one by one or all together; new phones follow the defaults from the start. A phone's own settings are on three tabs (Unlock, Screen and tasks, Connection), and the tab stays as you go from phone to phone. After this update every phone follows the defaults until you set it again.
 - Settings › Advanced › Network proxy: Test connection reaches Ask Automan's model and GitHub the way the proxy setting routes them, and shows how long each took or why it failed.
 
 ## 0.1.1 (2026-12-15)

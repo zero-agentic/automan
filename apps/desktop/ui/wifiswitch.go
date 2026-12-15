@@ -137,11 +137,13 @@ func (a *app) phoneWiFiMenu(id string, close func()) {
 	})
 }
 
-// phoneWiFiRow is a phone's Wi-Fi switch in Settings › Phones.
-func (a *app) phoneWiFiRow(id string) {
+// phoneWiFiRow is a phone's Wi-Fi switch in Settings › Phones; it returns
+// whether it shows, followed.
+func (a *app) phoneWiFiRow(id string) (shown func() bool) {
 	w := a.phoneWiFiOf(id)
 	ph := a.phoneOf(id)
-	mg.Show(func() bool { x := w.Get(); return x.have && (x.got.On || noWirelessDebugging(ph.Get())) }, func() {
+	shown = func() bool { x := w.Get(); return x.have && (x.got.On || noWirelessDebugging(ph.Get())) }
+	mg.Show(shown, func() {
 		groupRow(mg.Column().Style(s.Gap(sp1), s.Justify(s.Center)), false).Children(func() {
 			mg.Dynamic(func() {
 				x, d := w.Get(), ph.Get()
@@ -190,6 +192,7 @@ func (a *app) phoneWiFiRow(id string) {
 			})
 		})
 	})
+	return shown
 }
 
 // settingLine is a phone's setting in Settings › Phones: its title, what

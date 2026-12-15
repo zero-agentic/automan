@@ -53,41 +53,54 @@ func TestTileStill(t *testing.T) {
 		t.Error("an iPhone handed to the person shows a still")
 	}
 	ta.gw.Update(func(v *gwView) { v.Needs = nil })
-	ta.settings.Update(func(s *Settings) { s.LiveIPhones = []string{"iphone"} })
+	ta.settings.Update(func(s *Settings) { s.LiveIdle = true })
 	if tileStill(iphone, nil) {
-		t.Error("an iPhone kept live in Settings shows a still")
+		t.Error("an iPhone kept live by default shows a still")
+	}
+	ta.settings.Update(func(s *Settings) { s.LiveOwn = map[string]bool{"iphone": false} })
+	if !tileStill(iphone, nil) {
+		t.Error("an iPhone set still on its own is kept live by the default")
 	}
 }
 
-// Settings › Phones keeps an iPhone live while idle; an Android phone has
-// no such switch.
+// Settings › Phones keeps iPhones live while idle by default, under All
+// phones, and an iPhone on its own on its Screen and tasks tab; an Android
+// phone has no such choice.
 func TestLiveIdleSetting(t *testing.T) {
+	const iphone, pixel = "iphone-17", "pixel-9"
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
 	ta.page.Set(pageSettings)
 	ta.settingsSec.Set(secPhones)
-	tt := newTester(t, ta.view, 1280, 2400)
+	tt := newTester(t, ta.view, 1280, 1600)
 	tt.Frame()
-	n := 0
-	for _, d := range ta.devices.Peek() {
-		if d.Info.Platform == driver.IOS {
-			n++
-		}
+	clickRole(t, tt, mg.RoleSwitch, locales.SettingsLiveIdle())
+	settle(tt)
+	if !ta.settings.Peek().LiveIdle {
+		t.Fatal("the default did not turn on")
 	}
-	var switches []mg.AccessInfo
+	ta.phoneSel.Set(iphone)
+	ta.phonePage.Set(int(tabPhoneTasks))
+	settle(tt)
+	chooseOption(t, tt, locales.SettingsLiveIdle(), locales.SettingsPhoneOff())
+	settle(tt)
+	if on, own := ta.settings.Peek().LiveOwn[iphone]; !own || on {
+		t.Fatalf("own %v %v; want the iPhone's own off", own, on)
+	}
+	if !ta.tileStill(*ta.device(iphone), nil) {
+		t.Error("the iPhone set still on its own is live")
+	}
+	chooseOption(t, tt, locales.SettingsLiveIdle(), locales.SettingsPhoneDefault(locales.SettingsPhoneOn()))
+	settle(tt)
+	if _, own := ta.settings.Peek().LiveOwn[iphone]; own {
+		t.Fatal("the iPhone still has its own choice after Default")
+	}
+	ta.phoneSel.Set(pixel)
+	settle(tt)
 	for _, x := range tt.AccessAll() {
-		if x.Role == mg.RoleSwitch && x.Name == locales.SettingsLiveIdle() {
-			switches = append(switches, x)
+		if x.Name == locales.SettingsLiveIdle() {
+			t.Fatalf("an Android phone offers %v", x.Role)
 		}
-	}
-	if n == 0 || len(switches) != n {
-		t.Fatalf("%d switches for %d iPhones", len(switches), n)
-	}
-	tt.ClickAt(switches[0].Bounds.Center())
-	tt.Frame()
-	live := ta.settings.Peek().LiveIPhones
-	if len(live) != 1 || ta.device(live[0]).Info.Platform != driver.IOS {
-		t.Errorf("kept live: %v", live)
 	}
 }
 

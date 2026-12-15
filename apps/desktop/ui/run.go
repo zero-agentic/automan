@@ -109,6 +109,13 @@ type app struct {
 	// its Agents section: other screens open Settings at one.
 	settingsSec *mg.Signal[settingsSection]
 	agentTab    *mg.Signal[int]
+	// phoneSel is the phone Settings › Phones shows, "" for All phones,
+	// and phonePage its tab; phoneQuery and phoneFilter narrow its list
+	// (settingsphones.go).
+	phoneSel    *mg.Signal[string]
+	phonePage   *mg.Signal[int]
+	phoneQuery  *mg.Signal[string]
+	phoneFilter *mg.Signal[int]
 	// settingsSeq counts the changes of the settings (changeSettings), and
 	// setq takes those the gateway keeps to it.
 	settingsSeq int
@@ -263,7 +270,7 @@ func newApp(api gateway.API, opt Options) *app {
 		datasets: mg.NewSignalFunc(datasetList{}, datasetList.equal), datasetShown: mg.NewSignal(""),
 		page: mg.NewSignal(start), sel: mg.NewSignal(""), needsShown: mg.NewSignal(""),
 		keys: mg.NewSignal(""), keysTold: mg.NewSignal(false),
-		settingsSec: mg.NewSignal(secSafety), agentTab: mg.NewSignal(tabConnected),
+		settingsSec: mg.NewSignal(secSafety), agentTab: mg.NewSignal(tabConnected), phoneSel: mg.NewSignal(""), phonePage: mg.NewSignal(0), phoneQuery: mg.NewSignal(""), phoneFilter: mg.NewSignal(0),
 		seenNeed: map[string]bool{}, notified: map[string]bool{},
 		callQueue: map[string]chan func(){},
 		awake:     keepAwake, exportTo: exportFolder, reveal: revealFile, checkRoute: egress.Check,
@@ -298,6 +305,9 @@ func (a *app) ready() {
 	// phones rather than an empty sidebar; watch keeps them current.
 	devs := a.api.Devices()
 	a.setBackgrounds(a.readBackground(devs))
+	if prefs, ok := a.readPhonePrefs(devs); ok {
+		a.phone.prefs.Set(prefs)
+	}
 	a.load(devs, a.api.Tasks(), a.api.Needs(), true, true, true)
 	a.applySettings()
 	a.startSchedules()
@@ -494,9 +504,12 @@ func (a *app) refresh(devs, tasks, needs bool) {
 	var t []gateway.TaskView
 	var n []gateway.NeedView
 	var bg map[string]bool
+	var prefs phonePrefs
+	var hasPrefs bool
 	if devs {
 		d = a.api.Devices()
 		bg = a.readBackground(d)
+		prefs, hasPrefs = a.readPhonePrefs(d)
 	}
 	if tasks {
 		t = a.api.Tasks()
@@ -507,6 +520,9 @@ func (a *app) refresh(devs, tasks, needs bool) {
 	a.post(func() {
 		if devs {
 			a.setBackgrounds(bg)
+			if hasPrefs {
+				a.phone.prefs.Set(prefs)
+			}
 		}
 		a.load(d, t, n, devs, tasks, needs)
 	})

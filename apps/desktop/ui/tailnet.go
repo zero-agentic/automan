@@ -459,18 +459,21 @@ func (a *app) awayOf(id string) *mg.Memo[awayView] {
 	return view
 }
 
-// awayRow is a phone's Use away from home in Settings › Phones.
-func (a *app) awayRow(id string) {
+// awayRow is a phone's Use away from home in Settings › Phones; it returns
+// whether it shows, followed.
+func (a *app) awayRow(id string) (shown func() bool) {
 	ph := a.phoneOf(id)
 	if d := ph.Peek(); d.Info.Platform != driver.Android || d.Info.Virtual {
-		return
+		return func() bool { return false }
 	}
 	aw := a.awayOf(id)
-	mg.Show(func() bool { return aw.Get().have }, func() {
+	shown = func() bool { return aw.Get().have }
+	mg.Show(shown, func() {
 		groupRow(mg.Column().Style(s.Gap(sp1), s.Justify(s.Center)), false).Children(func() {
 			mg.Dynamic(func() { a.awayLine(ph.Get(), aw.Get()) })
 		})
 	})
+	return shown
 }
 
 // awayLine is what Use away from home says of a phone, and what can be

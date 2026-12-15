@@ -321,7 +321,7 @@ func (v *addView) prepareStep(d gateway.DeviceView, dl *mg.Signal[diskDownload])
 	case driver.SetupConnection:
 		// Set to a connection it cannot use: nothing to retry.
 		guideProblem(locales.ConnectionChosenNeedsIOS27(d.Info.OSVersion), "")
-		mg.Row().Children(func() { linkButton(locales.ConnectionChoose()).OnClick(a.chooseConnection) })
+		mg.Row().Children(func() { linkButton(locales.ConnectionChoose()).OnClick(func() { a.chooseConnection(d.Info.ID) }) })
 	case driver.SetupWDAUSB, driver.SetupWDAExternal:
 		title, text, _ := setupWords(d, d.Info.Setup, a.canInstallHelper())
 		guideProblem(title, text)

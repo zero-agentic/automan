@@ -45,7 +45,7 @@ func TestCompanionManual(t *testing.T) {
 		t.Errorf("the card's way to the switch after the checkup = %q", got)
 	}
 
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	settle(tt)
 	if !tt.HasText(locales.CompanionLineManual()) {
 		t.Errorf("Settings › Phones: %q", tt.Texts())
@@ -115,7 +115,7 @@ func TestCompanionManualOn(t *testing.T) {
 		t.Errorf("the checkup: %q", tt.Texts())
 	}
 
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	settle(tt)
 	if !tt.HasText(locales.CompanionLineManualOn()) {
 		t.Errorf("Settings › Phones: %q", tt.Texts())

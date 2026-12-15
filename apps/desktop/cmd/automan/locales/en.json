@@ -18133,5 +18133,146 @@
   "rpaDeleted": "Deleted “{name}”",
   "@rpaDeleted": {"description": "Flow editor: toast after a line was deleted, with Undo.", "placeholders": {"name": {"type": "String"}}},
   "rpaPalette": "Add a command",
-  "@rpaPalette": {"description": "Flow editor: accessible name of the command palette's search field."}
+  "@rpaPalette": {"description": "Flow editor: accessible name of the command palette's search field."},
+  "settingsPhonesAllSub": "Defaults and settings for every phone",
+  "@settingsPhonesAllSub": {
+    "description": "Settings › Phones: the line under All phones, the first row of the list of phones, which shows the defaults and the settings of every phone."
+  },
+  "settingsPhonesDefaults": "Defaults",
+  "@settingsPhonesDefaults": {
+    "description": "Settings › Phones › All phones: the heading of the settings every phone follows unless it is set on its own."
+  },
+  "settingsPhonesDefaultsDesc": "Every phone follows these unless you set it on its own. New phones follow them from the start.",
+  "@settingsPhonesDefaultsDesc": {
+    "description": "Settings › Phones › All phones: under the Defaults heading."
+  },
+  "settingsPhonesShared": "For every phone",
+  "@settingsPhonesShared": {
+    "description": "Settings › Phones › All phones: the heading of the settings that have no per-phone value, such as using iPhones over Wi-Fi."
+  },
+  "settingsPhonesOwnCount": "{count, plural, one {# set on its own} other {# set on their own}}",
+  "@settingsPhonesOwnCount": {
+    "description": "Settings › Phones › All phones: a button beside a default that shows the phones set on their own for it, how many.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPhonesUseDefault": "Use default",
+  "@settingsPhonesUseDefault": {
+    "description": "Settings › Phones › All phones: the button beside a phone set on its own for a default, which has it follow the default again."
+  },
+  "settingsPhonesAllUseDefault": "All use default",
+  "@settingsPhonesAllUseDefault": {
+    "description": "Settings › Phones › All phones: the button under the phones set on their own for a default, which has all of them follow it again."
+  },
+  "settingsPhoneDefault": "Default ({value})",
+  "@settingsPhoneDefault": {
+    "description": "Settings › Phones, a phone's setting: the choice that follows the default, with what the default is now, such as On.",
+    "placeholders": {
+      "value": {
+        "type": "String",
+        "example": "On"
+      }
+    }
+  },
+  "settingsPhoneOn": "On",
+  "@settingsPhoneOn": {
+    "description": "Settings › Phones: a phone's own choice that turns a setting on, and the default's value in settingsPhoneDefault."
+  },
+  "settingsPhoneOff": "Off",
+  "@settingsPhoneOff": {
+    "description": "Settings › Phones: a phone's own choice that turns a setting off, and the default's value in settingsPhoneDefault."
+  },
+  "settingsPhoneByVersion": "By Android version",
+  "@settingsPhoneByVersion": {
+    "description": "Settings › Phones: the default of Work in the background that leaves it to each phone: on from Android 13, off before."
+  },
+  "settingsPhoneByVersionHint": "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked.",
+  "@settingsPhoneByVersionHint": {
+    "description": "Settings › Phones › All phones: under the default of Work in the background while it is By Android version."
+  },
+  "settingsPhonePageUnlock": "Unlock",
+  "@settingsPhonePageUnlock": {
+    "description": "Settings › Phones, a phone: the tab with its PIN and Unlock without asking."
+  },
+  "settingsPhonePageTasks": "Screen and tasks",
+  "@settingsPhonePageTasks": {
+    "description": "Settings › Phones, a phone: the tab with the live picture or background work, network traffic and tasks on the phone."
+  },
+  "settingsPhonePageConnection": "Connection",
+  "@settingsPhonePageConnection": {
+    "description": "Settings › Phones, a phone: the tab with how Automan connects to it, Wi-Fi and use away from home."
+  },
+  "settingsPhonePageEmpty": "Nothing to set here for this phone.",
+  "@settingsPhonePageEmpty": {
+    "description": "Settings › Phones, a phone: a tab with nothing that applies to the phone."
+  },
+  "settingsPhonePagesLabel": "Settings of {name}",
+  "@settingsPhonePagesLabel": {
+    "description": "Settings › Phones, a phone: the name assistive technology reads for its tabs.",
+    "placeholders": {
+      "name": {
+        "type": "String",
+        "example": "Pixel 9"
+      }
+    }
+  },
+  "connectionDefault": "Default ({way})",
+  "@connectionDefault": {
+    "description": "Settings › Phones, an iPhone's Connection: the choice that follows the connection set for every phone, with which it is.",
+    "placeholders": {
+      "way": {
+        "type": "String",
+        "example": "Automatic"
+      }
+    }
+  },
+  "connectionDefaultDesc": "The connection set for every phone under All phones.",
+  "@connectionDefaultDesc": {
+    "description": "Settings › Phones, an iPhone's Connection: under connectionDefault."
+  },
+  "settingsPhonesSearch": "{count, plural, one {Search # phone} other {Search # phones}}",
+  "@settingsPhonesSearch": {
+    "description": "Settings › Phones: the search field above the list of phones, with how many there are.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPhonesFilterAll": "All",
+  "@settingsPhonesFilterAll": {
+    "description": "Settings › Phones: the filter above the list that shows every phone."
+  },
+  "settingsPhonesFilterIPhone": "iPhone",
+  "@settingsPhonesFilterIPhone": {
+    "description": "Settings › Phones: the filter above the list that shows iPhones and iPads."
+  },
+  "settingsPhonesFilterAndroid": "Android",
+  "@settingsPhonesFilterAndroid": {
+    "description": "Settings › Phones: the filter above the list that shows Android phones."
+  },
+  "settingsPhonesFilterOffline": "Offline",
+  "@settingsPhonesFilterOffline": {
+    "description": "Settings › Phones: the filter above the list that shows the phones that are offline."
+  },
+  "settingsPhonesFilterLabel": "Show phones",
+  "@settingsPhonesFilterLabel": {
+    "description": "Settings › Phones: the name assistive technology reads for the filters above the list."
+  },
+  "settingsPhonesListCount": "Phones · {count}",
+  "@settingsPhonesListCount": {
+    "description": "Settings › Phones: the small heading over the phones in the list, with how many it shows.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsPhonesNoMatch": "No phones match",
+  "@settingsPhonesNoMatch": {
+    "description": "Settings › Phones: the list when the search or the filter leaves no phone."
+  }
 }

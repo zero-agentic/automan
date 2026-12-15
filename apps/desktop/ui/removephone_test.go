@@ -102,10 +102,9 @@ func TestRemovePhoneHistory(t *testing.T) {
 func TestRemovePhoneCancel(t *testing.T) {
 	ta := newTestApp(t, fakeapi.ThreePhones)
 	ta.sync()
-	ta.page.Set(pageSettings)
-	ta.settingsSec.Set(secPhones)
+	ta.openPhoneSettings("galaxy-s25", tabUnlock)
 	tt := newTester(t, ta.view, 1280, 820)
-	clickSeen(t, tt, "Remove Galaxy S25") // the second phone's rows reach below the window
+	clickSeen(t, tt, "Remove Galaxy S25")
 	settle(tt)
 	mustHave(t, tt, "Remove Galaxy S25?")
 	if err := tt.Click("Cancel"); err != nil {

@@ -15,7 +15,7 @@ func TestConnectionScreenshot(t *testing.T) {
 	for _, lang := range testLanguages() {
 		ta := newTestApp(t, fakeapi.ThreePhones)
 		ta.sync()
-		ta.openSettings(secPhones)
+		ta.openPhoneSettings("iphone-17", tabConnection)
 		tt := shotTester(t, ta, lang, false, 1280, 1500)
 		waitText(t, ta, tt, "the iPhone's connections", locales.ConnectionTitle())
 		write(tt, "connection-"+lang+".png")

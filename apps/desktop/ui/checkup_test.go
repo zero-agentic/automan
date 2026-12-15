@@ -360,7 +360,7 @@ func TestNotSeenOnWiFiWords(t *testing.T) {
 func TestCheckupFromSettings(t *testing.T) {
 	ta := newTestApp(t, fakeapi.OnePhone)
 	ta.sync()
-	ta.openSettings(secPhones)
+	ta.openPhoneSettings("pixel-9", tabUnlock)
 	tt := newTester(t, ta.view, 1280, 1400)
 	press(t, tt, locales.SettingsPhonesCheckupLabel("Pixel 9"))
 	if ta.page.Peek() != pagePhones || ta.sel.Peek() != "pixel-9" || ta.link.checkupShown.Peek() != "pixel-9" {
