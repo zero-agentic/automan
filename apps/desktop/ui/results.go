@@ -247,7 +247,7 @@ func (v *jobView) writeBackFor(j operator.Job) {
 		busy.Set(true)
 		why.Set("")
 		taken.Set(nil)
-		go func() {
+		a.async.Go(func() {
 			w, err := a.opt.Pilot.WriteBack(j.ID, fields, replace)
 			a.post(func() {
 				busy.Set(false)
@@ -263,13 +263,13 @@ func (v *jobView) writeBackFor(j operator.Job) {
 					written.Set(&w)
 				}
 			})
-		}()
+		})
 	}
 	undo := func() {
 		busy.Set(true)
 		why.Set("")
 		ds := j.Spec.Source.Dataset
-		go func() {
+		a.async.Go(func() {
 			err := a.opt.Pilot.UndoWriteBack(ds)
 			a.post(func() {
 				busy.Set(false)
@@ -280,7 +280,7 @@ func (v *jobView) writeBackFor(j operator.Job) {
 				}
 				written.Set(nil)
 			})
-		}()
+		})
 	}
 	mg.Show(func() bool { return info.Get() != nil }, func() {
 		name := func() string { return info.Get().Name }
@@ -357,7 +357,7 @@ func (a *app) runAgain(j operator.Job) {
 // person to authorize it first, and opens its page.
 func (a *app) startJob(cfg operator.Config, spec operator.JobSpec) {
 	a.jobs.busy.Set(true)
-	go func() {
+	a.async.Go(func() {
 		id, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.post(func() {
 			a.jobs.busy.Set(false)
@@ -369,7 +369,7 @@ func (a *app) startJob(cfg operator.Config, spec operator.JobSpec) {
 			}
 			a.showJob(id)
 		})
-	}()
+	})
 }
 
 // saveAsTemplate asks in f for a name for the task as it ran, which Save

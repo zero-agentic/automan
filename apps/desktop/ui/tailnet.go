@@ -332,7 +332,7 @@ func (a *app) connectTailnet(key, addr, name string, conn *mg.Signal[tailnetConn
 		return
 	}
 	conn.Set(tailnetConn{busy: true})
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := tn.ConnectTailnet(ctx, addr)
@@ -359,7 +359,7 @@ func (a *app) connectTailnet(key, addr, name string, conn *mg.Signal[tailnetConn
 				a.openCheckup(*d)
 			}
 		})
-	}()
+	})
 }
 
 // tailnetError says in plain words why connecting through Tailscale failed.
@@ -562,7 +562,7 @@ func (a *app) setAway(id, name string, on bool) {
 	if d := a.device(id); d != nil {
 		key = awayKeyOf(*d)
 	}
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		aw, err := tn.SetAway(ctx, id, on)
@@ -578,7 +578,7 @@ func (a *app) setAway(id, name string, on bool) {
 				a.toast(locales.AwayTurnedOff(name))
 			}
 		})
-	}()
+	})
 }
 
 // awayDialog asks before a phone's adb listens on the network.
@@ -726,7 +726,7 @@ func (a *app) setAwayAt(id, name, addr string, done func(msg string)) {
 	if d := a.device(id); d != nil {
 		key = awayKeyOf(*d)
 	}
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		aw, err := tn.SetAwayAt(ctx, id, addr)
@@ -740,7 +740,7 @@ func (a *app) setAwayAt(id, name, addr string, done func(msg string)) {
 			done("")
 			a.toast(locales.AwayTurnedOn(name))
 		})
-	}()
+	})
 }
 
 // byHandAway is the tailnet address a phone is set up at by hand, "" when

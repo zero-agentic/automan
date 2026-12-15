@@ -66,7 +66,7 @@ func (a *app) rpaNewSheet() {
 			mine := run
 			ctx, c := context.WithCancel(a.ctx)
 			cancel = c
-			go func() {
+			a.async.Go(func() {
 				defer c()
 				flow, err := gen.GenerateFlow(ctx, cfg, req)
 				a.post(func() {
@@ -95,7 +95,7 @@ func (a *app) rpaNewSheet() {
 					a.openFlow(saved.ID, rpaTabSteps)
 					a.toast(locales.RpaSaved())
 				})
-			}()
+			})
 		}
 		generate := func() {
 			if d := strings.TrimSpace(desc.Peek()); d != "" {

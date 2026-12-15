@@ -397,9 +397,13 @@ func TestGatewayAgentAppsWait(t *testing.T) {
 	rec := &scopeRecorder{
 		Gateway: ga.w.Gateway,
 		appsFn: func(ctx context.Context) []gateway.InstalledApp {
-			select {
-			case <-release:
-			case <-ctx.Done():
+			ga.async.held(func() {
+				select {
+				case <-release:
+				case <-ctx.Done():
+				}
+			})
+			if ctx.Err() != nil {
 				return nil
 			}
 			mu.Lock()
@@ -524,6 +528,7 @@ func TestSettingsAgentAppsPicker(t *testing.T) {
 	}
 	openEditor := func(waitFor string) {
 		t.Helper()
+		settle(tt) // a sheet closing still covers the button
 		press(t, tt, locales.SettingsAgentsChangeLabel("Codex"))
 		ga.waitFor(t, waitFor, func() bool { tt.Frame(); return tt.HasText(waitFor) })
 		tt.Frame()
@@ -891,14 +896,10 @@ func newMirrorApp(t *testing.T, withVideo bool) (*gwApp, *scopeRecorder, *mg.Tes
 		t.Fatal(err)
 	}
 	rec := &scopeRecorder{Gateway: w.Gateway}
-	ga := &gwApp{w: w}
+	ga := &gwApp{t: t, w: w}
 	ga.app = newApp(rec, Options{NoTray: true, Shortcut: "-"})
 	testHooks(t, ga.app)
-	ga.app.postHook = func(fn func()) {
-		ga.mu.Lock()
-		ga.q = append(ga.q, fn)
-		ga.mu.Unlock()
-	}
+	ga.app.postHook = ga.posted.add
 	t.Cleanup(func() {
 		for _, m := range ga.phone.mirrors {
 			m.close()

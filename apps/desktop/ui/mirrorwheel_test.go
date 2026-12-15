@@ -130,13 +130,7 @@ func TestMirrorWheel(t *testing.T) {
 	// run runs the client's posted work for a while, as its window would.
 	run := func(d time.Duration) {
 		for end := time.Now().Add(d); ; time.Sleep(time.Millisecond) {
-			ta.mu.Lock()
-			q := ta.q
-			ta.q = nil
-			ta.mu.Unlock()
-			for _, fn := range q {
-				fn()
-			}
+			ta.posted.run()
 			if !time.Now().Before(end) {
 				return
 			}

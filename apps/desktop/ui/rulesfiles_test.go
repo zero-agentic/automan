@@ -163,7 +163,7 @@ func TestGatewaySettingsFollowHandEdits(t *testing.T) {
 		reads.Add(1)
 		if held.Load() {
 			started.Store(true)
-			<-release
+			ga.async.held(func() { <-release })
 			defer ended.Store(true)
 			return Settings{Mode: policy.ModeRules}, 999, true
 		}

@@ -382,7 +382,7 @@ func (p *skillsPane) pickFolder() {
 		open = mygo.Dialog.Open
 	}
 	store := p.store
-	go func() {
+	a.async.Go(func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.SettingsSkillsImportTitle(), Directory: true})
 		var prev skills.Preview
 		var perr error
@@ -400,7 +400,7 @@ func (p *skillsPane) pickFolder() {
 				p.impOpen.Set(true)
 			}
 		})
-	}()
+	})
 }
 
 // importSheet shows a folder as it would be kept: the name, the whole
@@ -420,7 +420,7 @@ func (p *skillsPane) importContent() {
 		keeping.Set(true)
 		failed.Set("")
 		prev := im.prev
-		go func() {
+		a.async.Go(func() {
 			err := p.store.Import(prev, prev.Exists)
 			a.post(func() {
 				keeping.Set(false)
@@ -432,7 +432,7 @@ func (p *skillsPane) importContent() {
 				a.readSkills()
 				p.show(prev.Skill.Name)
 			})
-		}()
+		})
 	}
 	mg.Text(locales.SettingsSkillsImportTitle()).Style(titleText).Role(mg.RoleHeading)
 	mg.Row().Style(skillSource).Children(func() {

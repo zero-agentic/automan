@@ -206,13 +206,13 @@ func (a *app) readUsage() {
 	}
 	p.usageBusy = true
 	since := time.Now().AddDate(0, 0, -29).Format(time.DateOnly)
-	go func() {
+	a.async.Go(func() {
 		rows := pu.Usage(since)
 		a.post(func() {
 			p.usage.Set(rows)
 			p.usageAt, p.usageBusy = time.Now(), false
 		})
-	}()
+	})
 }
 
 // followUsage reads the usage as the component making it shows, when it

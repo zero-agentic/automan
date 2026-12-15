@@ -124,14 +124,14 @@ func choiceSelect[T comparable](label string, choices []T, name func(T) string, 
 func readOff[T any](a *app, seq *int, read func() T, show func(T)) {
 	*seq++
 	n := *seq
-	go func() {
+	a.async.Go(func() {
 		v := read()
 		a.post(func() {
 			if *seq == n {
 				show(v)
 			}
 		})
-	}()
+	})
 }
 
 // settingsView is Settings while it shows, and what its sections share:
@@ -1046,10 +1046,10 @@ func (v *settingsView) agentEditor(r agentEntry, editing *mg.Signal[string]) {
 				return ""
 			}).OnClick(func() {
 			name, sc, m := r.name, scope.scope(), mode.Peek()
-			go func() {
+			a.async.Go(func() {
 				_ = a.setAgent(name, sc, m)
 				a.post(a.agents.readGateway)
-			}()
+			})
 			editing.Set("")
 		})
 	})
@@ -1198,7 +1198,7 @@ func (v *settingsView) chooseRecordingsFolder(picking *mg.Signal[bool]) {
 	}
 	checker, _ := a.api.(recordingsDirChecker)
 	cur := a.settings.Peek().RecordingsDir
-	go func() {
+	a.async.Go(func() {
 		paths, err := open(mygo.OpenDialogOptions{
 			Title: locales.SettingsPrivacyRecordFolder(), DefaultPath: cur, Directory: true, CreateDirectories: true,
 		})
@@ -1223,7 +1223,7 @@ func (v *settingsView) chooseRecordingsFolder(picking *mg.Signal[bool]) {
 				a.changeSettings(func(s *Settings) { s.RecordingsDir = paths[0] })
 			}
 		})
-	}()
+	})
 }
 
 // wipeHistory deletes the gateway's history, from Settings › Privacy.
@@ -1232,7 +1232,7 @@ func (a *app) wipeHistory() {
 	if !ok {
 		return
 	}
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
 		err := w.WipeHistory(ctx)
@@ -1243,7 +1243,7 @@ func (a *app) wipeHistory() {
 			}
 			a.toast(locales.SettingsPrivacyDeleted())
 		})
-	}()
+	})
 }
 
 // --- Advanced ---

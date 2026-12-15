@@ -201,7 +201,7 @@ func (a *app) removePhone(ph removing, history bool, failed *mg.Signal[string]) 
 	}
 	rm.busy.Set(true)
 	store := a.opt.PINs
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		defer cancel()
 		err := r.RemoveDevice(ctx, ph.id, gateway.RemoveOptions{History: history})
@@ -227,7 +227,7 @@ func (a *app) removePhone(ph removing, history bool, failed *mg.Signal[string]) 
 				a.toast(locales.RemovePhoneDone(ph.name))
 			}
 		})
-	}()
+	})
 }
 
 // forgetPhone drops what the client keeps about a removed phone, so it

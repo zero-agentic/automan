@@ -332,7 +332,7 @@ func (m *mirror) open() {
 	m.opening = true
 	m.openedAt, m.firstAt = time.Now(), time.Time{}
 	task, software := m.task, m.stalls > 1
-	go func() {
+	a.async.Go(func() {
 		logf("automan: mirror %s: opening the stream (gen %d, agent %v)", m.id, gen, m.agent)
 		if m.agent {
 			a.logInfo(fmt.Sprintf("automan: mirror %s: opening the stream", m.id), "agent", true)
@@ -397,7 +397,7 @@ func (m *mirror) open() {
 				})
 			}()
 		})
-	}()
+	})
 }
 
 // openFailed takes a stream that would not open: the mirror tries again in
@@ -1039,7 +1039,7 @@ func (a *app) recheckVideo(m *mirror) {
 	m.rechecking.Set(true)
 	m.stillHeld.Set(false)
 	id := m.id
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		err := vr.RecheckVideo(ctx, id)
 		cancel()
@@ -1050,7 +1050,7 @@ func (a *app) recheckVideo(m *mirror) {
 			m.rechecking.Set(false)
 			m.stillHeld.Set(err != nil)
 		})
-	}()
+	})
 }
 
 // setUSBCapture turns USB screen capture on or off; turning it on may wait
@@ -1063,7 +1063,7 @@ func (a *app) setUSBCapture(m *mirror, on bool) {
 	m.usbBusy.Set(true)
 	m.usbErr.Set("")
 	id := m.id
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		err := uc.SetUSBCapture(ctx, id, on)
 		cancel()
@@ -1076,7 +1076,7 @@ func (a *app) setUSBCapture(m *mirror, on bool) {
 				m.usbErr.Set(usbCaptureError(err))
 			}
 		})
-	}()
+	})
 }
 
 func usbCaptureError(err error) string {

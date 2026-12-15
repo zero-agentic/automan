@@ -71,7 +71,7 @@ func (a *app) removeAgent(rm agentRemoval, name string) {
 		return
 	}
 	rm.busy.Add(name)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 30*time.Second)
 		defer cancel()
 		err := r.RemoveAgent(ctx, name)
@@ -96,5 +96,5 @@ func (a *app) removeAgent(rm agentRemoval, name string) {
 			a.toast(locales.SettingsAgentsRemoveDone(name))
 			a.agents.readGateway()
 		})
-	}()
+	})
 }

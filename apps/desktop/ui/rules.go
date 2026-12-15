@@ -617,7 +617,7 @@ func (r *rulesView) save(ch rulesChange) {
 	} else {
 		a.safety.seq++ // a read under way has the old rules
 	}
-	go func() {
+	a.async.Go(func() {
 		err := r.ed.SetRules(ch.base, ch.list)
 		a.post(func() {
 			r.saving.Set(false)
@@ -640,5 +640,5 @@ func (r *rulesView) save(ch rulesChange) {
 			// Read the rules back.
 			a.readRules()
 		})
-	}()
+	})
 }

@@ -379,7 +379,7 @@ func (a *app) virtualAct(pf driver.Platform, v driver.VirtualPhone, op string) {
 	}
 	key := virtKey(pf, v.ID)
 	a.setVirtAct(key, virtAct{op: op})
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 2*time.Minute)
 		var err error
 		if op == "stop" {
@@ -400,7 +400,7 @@ func (a *app) virtualAct(pf driver.Platform, v driver.VirtualPhone, op string) {
 			a.setVirtAct(key, act)
 			bump(a.link.virtKick) // list them again now
 		})
-	}()
+	})
 }
 
 // canStartVirtual reports whether a phone's page can start the virtual

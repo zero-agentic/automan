@@ -107,7 +107,7 @@ func (a *app) useFound(id, name string) {
 		return
 	}
 	a.link.foundBusy.Add(id)
-	go func() {
+	a.async.Go(func() {
 		err := fc.UseFoundPhone(id)
 		a.post(func() {
 			a.link.foundBusy.Delete(id)
@@ -115,7 +115,7 @@ func (a *app) useFound(id, name string) {
 				a.toast(locales.FoundUseFailed(name, err.Error()))
 			}
 		})
-	}()
+	})
 }
 
 // ignoreFound tells the gateway to leave the phone alone: it goes off the
@@ -126,7 +126,7 @@ func (a *app) ignoreFound(id, name string) {
 		return
 	}
 	a.link.foundBusy.Add(id)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := fc.IgnoreFoundPhone(ctx, id)
@@ -139,7 +139,7 @@ func (a *app) ignoreFound(id, name string) {
 			a.forgetLinks(id)
 			a.toast(locales.FoundIgnored(name))
 		})
-	}()
+	})
 }
 
 // foundButtons are Use and Ignore for a phone found on Wi-Fi.
@@ -294,7 +294,7 @@ func (a *app) trustPhone(id, name string) {
 		return
 	}
 	a.link.foundBusy.Add(id)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		err := t.TrustPhone(ctx, id)
@@ -306,7 +306,7 @@ func (a *app) trustPhone(id, name string) {
 			}
 			a.toast(locales.ChangedTrusted(name))
 		})
-	}()
+	})
 }
 
 // connectingPage is the Phone screen while Automan opens the phone, or opens
@@ -418,7 +418,7 @@ func (a *app) restartDeviceService(id, name string) {
 	}
 	a.link.serviceRestarting.Set(true)
 	reason := locales.LostReason()
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute) // the person types a password
 		defer cancel()
 		err := r.RestartDeviceService(ctx, id, reason)
@@ -432,7 +432,7 @@ func (a *app) restartDeviceService(id, name string) {
 				a.toast(locales.LostRestartFailed(err.Error()))
 			}
 		})
-	}()
+	})
 }
 
 // quietRestartShown reports whether Settings › Phones shows the switch that
@@ -466,7 +466,7 @@ func (a *app) quietRestartRow(last bool) {
 		if want {
 			reason = locales.SettingsPhonesQuietRestartOnReason()
 		}
-		go func() {
+		a.async.Go(func() {
 			ctx, cancel := context.WithTimeout(a.ctx, 5*time.Minute) // the person types a password
 			defer cancel()
 			err := r.SetQuietRestart(ctx, want, reason)
@@ -477,6 +477,6 @@ func (a *app) quietRestartRow(last bool) {
 					a.toast(locales.SettingsPhonesQuietRestartFailed(err.Error()))
 				}
 			})
-		}()
+		})
 	})
 }

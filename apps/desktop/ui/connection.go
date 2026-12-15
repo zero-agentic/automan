@@ -108,7 +108,7 @@ func (a *app) connectionRows(id string) {
 		}
 		busy.Set(true)
 		name := ph.Peek().Info.Name
-		go func() {
+		a.async.Go(func() {
 			err := cc.SetConnection(id, way)
 			a.post(func() {
 				busy.Set(false)
@@ -124,7 +124,7 @@ func (a *app) connectionRows(id string) {
 				again()
 				a.toast(locales.ConnectionReconnecting(name))
 			})
-		}()
+		})
 	}
 	mg.Show(func() bool { return got.Get().have }, func() {
 		groupRow(mg.Column().Style(s.Gap(sp2)), false).Children(func() {

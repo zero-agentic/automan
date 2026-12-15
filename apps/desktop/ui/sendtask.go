@@ -354,7 +354,7 @@ func (a *app) sendTask() {
 	cfg := a.pilotConfig()
 	f.starting.Set(true)
 	seq := f.seq
-	go func() {
+	a.async.Go(func() {
 		id, err := a.opt.Pilot.StartJob(cfg, spec)
 		a.post(func() {
 			if f.seq != seq {
@@ -363,7 +363,7 @@ func (a *app) sendTask() {
 			f.starting.Set(false)
 			a.sendStarted(id, err)
 		})
-	}()
+	})
 }
 
 // startChat starts the task as a conversation on its phone, as the phone's
@@ -467,7 +467,7 @@ func (a *app) readFile() {
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
-	go func() {
+	a.async.Go(func() {
 		paths, derr := open(mygo.OpenDialogOptions{Title: locales.SendFileTitle(),
 			Filters: []mygo.FileFilter{{Name: locales.SendFileFilter(), Extensions: []string{"csv", "tsv", "txt", "json", "xlsx"}}}})
 		var t dataset.Table
@@ -489,7 +489,7 @@ func (a *app) readFile() {
 				a.useTable(t, filepath.Base(paths[0]))
 			}
 		})
-	}()
+	})
 }
 
 // maxEnded is how many ended tasks the data menu offers.

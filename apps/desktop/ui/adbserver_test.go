@@ -325,13 +325,14 @@ func TestAddAndroidServerNoNetwork(t *testing.T) {
 // the test says, as a gateway slow to answer.
 type lateHost struct {
 	*fakeapi.API
-	mu   *sync.Mutex
-	asks *[]chan map[driver.Platform]driver.HostCheck
-	done chan struct{}
+	async *goroutines
+	mu    *sync.Mutex
+	asks  *[]chan map[driver.Platform]driver.HostCheck
+	done  chan struct{}
 }
 
-func newLateHost(api *fakeapi.API) lateHost {
-	return lateHost{API: api, mu: &sync.Mutex{}, asks: new([]chan map[driver.Platform]driver.HostCheck), done: make(chan struct{})}
+func newLateHost(ta *testApp) lateHost {
+	return lateHost{API: ta.api, async: &ta.async, mu: &sync.Mutex{}, asks: new([]chan map[driver.Platform]driver.HostCheck), done: make(chan struct{})}
 }
 
 func (h lateHost) HostChecks() map[driver.Platform]driver.HostCheck {
@@ -339,12 +340,14 @@ func (h lateHost) HostChecks() map[driver.Platform]driver.HostCheck {
 	h.mu.Lock()
 	*h.asks = append(*h.asks, c)
 	h.mu.Unlock()
-	select {
-	case m := <-c:
-		return m
-	case <-h.done:
-		return nil
-	}
+	var m map[driver.Platform]driver.HostCheck
+	h.async.held(func() {
+		select {
+		case m = <-c:
+		case <-h.done:
+		}
+	})
+	return m
 }
 
 // answer answers the n-th question (from 1).
@@ -367,7 +370,7 @@ func (h lateHost) answer(t *testing.T, ta *testApp, n int, m map[driver.Platform
 // asks again.
 func TestAddAndroidLateHostAnswer(t *testing.T) {
 	ta := newTestAppWith(t, fakeapi.Options{Scenario: fakeapi.NoPhones, Speed: 50, HoldSetup: true})
-	h := newLateHost(ta.api)
+	h := newLateHost(ta)
 	t.Cleanup(func() { close(h.done) }) // a look still under way ends
 	ta.app.api = h
 	ta.sync()

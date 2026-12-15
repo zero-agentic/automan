@@ -214,7 +214,7 @@ func (a *app) setPhoneWiFi(id, name string, on bool) {
 		return
 	}
 	a.updateWiFi(id, func(w *phoneWiFi) { w.busy, w.err = true, "" })
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, time.Minute)
 		defer cancel()
 		st, err := ws.SetPhoneWiFi(ctx, id, on)
@@ -233,7 +233,7 @@ func (a *app) setPhoneWiFi(id, name string, on bool) {
 				a.toast(locales.WiFiOffToast(name))
 			}
 		})
-	}()
+	})
 }
 
 // phoneWiFiDialog asks before a phone's adb listens on the network.

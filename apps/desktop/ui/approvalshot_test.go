@@ -19,13 +19,8 @@ import (
 // drain runs what the views posted, without reading the fake's views
 // again: the tests here set the needs themselves.
 func (ta *testApp) drain() {
-	ta.mu.Lock()
-	q := ta.q
-	ta.q = nil
-	ta.mu.Unlock()
-	for _, fn := range q {
-		fn()
-	}
+	ta.t.Helper()
+	runPosted(ta.t, ta.app, &ta.posted)
 }
 
 // shotCase is an approval with a screenshot of the fake checkout, or

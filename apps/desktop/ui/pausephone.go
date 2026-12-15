@@ -34,7 +34,7 @@ func (a *app) setPaused(d gateway.DeviceView, paused bool) {
 		return
 	}
 	id, name := d.Info.ID, d.Info.Name
-	go func() {
+	a.async.Go(func() {
 		var err error
 		if paused {
 			err = pp.PauseDevice(id)
@@ -44,7 +44,7 @@ func (a *app) setPaused(d gateway.DeviceView, paused bool) {
 		if err != nil {
 			a.post(func() { a.toast(locales.PhonePauseFailed(name, err.Error())) })
 		}
-	}()
+	})
 }
 
 // phoneMenu is a phone's right-click menu, in the sidebar and on its tile

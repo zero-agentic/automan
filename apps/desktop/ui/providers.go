@@ -132,11 +132,11 @@ func (p *provShared) save(l models.List) {
 	p.list.Set(l)
 	p.gen++
 	gen, out, store, a := p.gen, l.Clone(), p.a.providers, p.a
-	go func() {
+	a.async.Go(func() {
 		if err := store.Save(gen, out); err != nil {
 			a.post(func() { a.toast(locales.SettingsErrSave(err.Error())) })
 		}
-	}()
+	})
 }
 
 // askKey reports whether an API key is saved under a name
@@ -159,13 +159,13 @@ func (a *app) lookUpKey(name string) {
 	}
 	p.looking[name] = true
 	store := a.opt.Auth
-	go func() {
+	a.async.Go(func() {
 		has := store.Has(name)
 		a.post(func() {
 			delete(p.looking, name)
 			setIn(p.keys, name, has)
 		})
-	}()
+	})
 }
 
 // forgetKey has the key looked up again, as after the API refused the
@@ -428,7 +428,7 @@ func (a *app) runProviderCheck(id, model string) {
 	}
 	cfg := modelConfig(pr.LLM(m))
 	setIn(p.checkRun, id, model)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
 		defer cancel()
 		r := ck.Check(ctx, cfg)
@@ -444,7 +444,7 @@ func (a *app) runProviderCheck(id, model string) {
 			}
 			a.readUsage() // the check used a few tokens
 		})
-	}()
+	})
 }
 
 // fetchModels adds the models a provider offers that it lacks, off; on
@@ -458,7 +458,7 @@ func (a *app) fetchModels(id string, all bool) {
 	}
 	cfg := modelConfig(pr.LLM(models.Model{ID: "-"}))
 	setIn(p.fetching, id, true)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), checkWait)
 		defer cancel()
 		ids, err := pm.ListModels(ctx, cfg)
@@ -482,7 +482,7 @@ func (a *app) fetchModels(id string, all bool) {
 				a.runProviderCheck(id, "")
 			}
 		})
-	}()
+	})
 }
 
 // saveProviderKey saves a provider's API key in auth.json off the main
@@ -497,7 +497,7 @@ func (a *app) saveProviderKey(id, key string, done func(error)) {
 	}
 	name := pr.KeyName()
 	store := a.opt.Auth
-	go func() {
+	a.async.Go(func() {
 		err := store.Save(name, key)
 		a.post(func() {
 			done(err)
@@ -520,7 +520,7 @@ func (a *app) saveProviderKey(id, key string, done func(error)) {
 			}
 			a.runProviderCheck(id, "")
 		})
-	}()
+	})
 }
 
 // removeProviderKey removes a provider's API key, which turns it off; done
@@ -533,7 +533,7 @@ func (a *app) removeProviderKey(id string, done func(error)) {
 	}
 	name := pr.KeyName()
 	store := a.opt.Auth
-	go func() {
+	a.async.Go(func() {
 		err := store.Delete(name)
 		if errors.Is(err, secret.ErrNotFound) {
 			err = nil
@@ -550,7 +550,7 @@ func (a *app) removeProviderKey(id string, done func(error)) {
 			}
 			a.toast(locales.SettingsAskKeyRemovedToast())
 		})
-	}()
+	})
 }
 
 // firstOn turns on a provider's first model when none is on.
@@ -713,7 +713,7 @@ func (a *app) addProvider(name, url string, api ai.API, key string) string {
 		return pr.ID
 	}
 	kn, store := pr.KeyName(), a.opt.Auth
-	go func() {
+	a.async.Go(func() {
 		err := store.Save(kn, k)
 		a.post(func() {
 			if err != nil {
@@ -723,7 +723,7 @@ func (a *app) addProvider(name, url string, api ai.API, key string) string {
 			setIn(p.keys, kn, true)
 			a.fetchModels(pr.ID, true)
 		})
-	}()
+	})
 	return pr.ID
 }
 
@@ -748,11 +748,11 @@ func (a *app) removeProvider(id string) {
 	p.save(l)
 	dropIn(p.checks, id)
 	name, store := pr.KeyName(), a.opt.Auth
-	go func() {
+	a.async.Go(func() {
 		if err := store.Delete(name); err != nil && !errors.Is(err, secret.ErrNotFound) {
 			a.post(func() { a.toast(locales.SettingsAskKeyErrRemove(err.Error())) })
 		}
-	}()
+	})
 	a.toast(locales.ProvidersRemoved(provName(pr)))
 	if len(l) > 0 {
 		p.shown.Set(l[0].ID)

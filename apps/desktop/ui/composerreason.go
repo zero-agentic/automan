@@ -116,7 +116,7 @@ var levelBadge = s.Of(s.Position(s.Absolute), s.Top(-1), s.Right(-5), s.Padding(
 // file is busy.
 func (a *app) setThinking(id string, dr *draft, l ai.ThinkingLevel) {
 	dr.err.Set("")
-	go func() {
+	a.async.Go(func() {
 		err := a.opt.Pilot.SetThinking(id, l)
 		a.post(func() {
 			if err != nil {
@@ -124,7 +124,7 @@ func (a *app) setThinking(id string, dr *draft, l ai.ThinkingLevel) {
 			}
 			a.pilotChanged()
 		})
-	}()
+	})
 }
 
 // levelRow is a level of the reasoning menu (pickLine).

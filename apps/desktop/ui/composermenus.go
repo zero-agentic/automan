@@ -218,7 +218,7 @@ func (a *app) pickPictures(dr *draft) {
 	if open == nil {
 		open = mygo.Dialog.Open
 	}
-	go func() {
+	a.async.Go(func() {
 		paths, err := open(mygo.OpenDialogOptions{Title: locales.ComposerPictures(), Multiple: true,
 			Filters: []mygo.FileFilter{{Name: locales.ComposerPictures(), Extensions: pictureTypes}}})
 		pics, why := readPictures(paths)
@@ -231,7 +231,7 @@ func (a *app) pickPictures(dr *draft) {
 				dr.addPictures(pics, why)
 			}
 		})
-	}()
+	})
 }
 
 // pastePicture adds the picture on the clipboard to the draft, and reports
@@ -242,14 +242,14 @@ func (a *app) pastePicture(dr *draft) bool {
 		return false
 	}
 	n := len(dr.pics.Peek()) + 1
-	go func() {
+	a.async.Go(func() {
 		pic, why := loadPicture(locales.ComposerPicture(n), png)
 		var pics []picture
 		if why == "" {
 			pics = append(pics, pic)
 		}
 		a.post(func() { dr.addPictures(pics, why) })
-	}()
+	})
 	return true
 }
 
@@ -375,7 +375,7 @@ func (a *app) modelChip(conv *mg.Memo[*operator.Status], dr *draft, open *mg.Sig
 func (a *app) switchModel(id string, dr *draft, g models.Provider, m models.Model) {
 	dr.err.Set("")
 	model := g.LLM(m)
-	go func() {
+	a.async.Go(func() {
 		err := a.opt.Pilot.SetModel(id, model)
 		a.post(func() {
 			if err != nil {
@@ -383,7 +383,7 @@ func (a *app) switchModel(id string, dr *draft, g models.Provider, m models.Mode
 			}
 			a.pilotChanged()
 		})
-	}()
+	})
 }
 
 // modelRow is a model of the box's menu: its name; whether it reads

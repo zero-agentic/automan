@@ -1733,7 +1733,7 @@ func (v *jobView) instructionSheet() {
 			id, words, again := v.id, text.Peek(), rerun.Peek() == 1
 			busy.Set(true)
 			why.Set("")
-			go func() {
+			a.async.Go(func() {
 				err := a.opt.Pilot.EditInstruction(id, words, again)
 				a.post(func() {
 					busy.Set(false)
@@ -1744,7 +1744,7 @@ func (v *jobView) instructionSheet() {
 					v.edit.Set(false)
 					a.readJobs()
 				})
-			}()
+			})
 		}
 		mg.Text(locales.JobsEditInstruction()).Style(titleText).Role(mg.RoleHeading)
 		mg.Column().Style(s.Width(560), s.Gap(sp3)).Children(func() {
@@ -1820,7 +1820,7 @@ func (v *jobView) addRowsSheet() {
 					rows := got.Peek().rows
 					busy.Set(true)
 					why.Set("")
-					go func() {
+					a.async.Go(func() {
 						err := a.opt.Pilot.AddRows(v.id, rows)
 						a.post(func() {
 							busy.Set(false)
@@ -1831,7 +1831,7 @@ func (v *jobView) addRowsSheet() {
 							}
 							v.add.Set(false)
 						})
-					}()
+					})
 				}).Children(func() { mg.Text(label).Style(s.NoWrap(true)) })
 		})
 	})
@@ -1882,7 +1882,7 @@ func (a *app) showRowFiles(s operator.SubTask) {
 // jobDo runs an operation on a job off the main thread, shows why it failed
 // and reads the jobs again.
 func (a *app) jobDo(what string, fn func() error) {
-	go func() {
+	a.async.Go(func() {
 		err := fn()
 		a.post(func() {
 			a.readJobs()
@@ -1893,7 +1893,7 @@ func (a *app) jobDo(what string, fn func() error) {
 				a.toast(locales.ToastCouldNot(what, text))
 			}
 		})
-	}()
+	})
 }
 
 // askingJob does what the person asked of a job, which may ask them to
@@ -1956,7 +1956,7 @@ func (a *app) exportJob(j operator.Job, format string) {
 	if save == nil {
 		save = mygo.Dialog.Save
 	}
-	go func() {
+	a.async.Go(func() {
 		data := j.CSV()
 		var err error
 		if format == "json" {
@@ -1977,7 +1977,7 @@ func (a *app) exportJob(j operator.Job, format string) {
 				a.toast(locales.DatasetsExported(filepath.Base(path), filepath.Base(filepath.Dir(path))))
 			}
 		})
-	}()
+	})
 }
 
 // runningCount is how many jobs run, followed: the count on the sidebar's

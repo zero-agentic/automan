@@ -386,7 +386,7 @@ func (p *pairing) start() {
 	p.cancel = cancel
 	p.a.link.pairing = true
 	p.qr.Set(qrState{state: "starting"})
-	go func() {
+	p.a.async.Go(func() {
 		pg, err := pr.StartPairing(ctx)
 		if err != nil {
 			p.a.post(func() {
@@ -396,7 +396,6 @@ func (p *pairing) start() {
 			})
 			return
 		}
-		defer pg.Close()
 		text := pg.QR()
 		code, qerr := qr.Encode(text, qr.M)
 		var progress func() driver.PairingProgress
@@ -416,14 +415,18 @@ func (p *pairing) start() {
 			p.qr.Set(qrState{state: "waiting", code: code, since: p.c.Now()})
 		})
 		if qerr != nil {
+			pg.Close()
 			return
 		}
-		info, err := pg.Wait(ctx)
-		if ctx.Err() != nil {
-			return // the person left
-		}
-		p.paired(seq, info, err, viaQR)
-	}()
+		go func() { // until the phone pairs: not counted as in flight
+			defer pg.Close()
+			info, err := pg.Wait(ctx)
+			if ctx.Err() != nil {
+				return // the person left
+			}
+			p.paired(seq, info, err, viaQR)
+		}()
+	})
 }
 
 // tick reads the pairing's progress every second while its code shows.
@@ -491,12 +494,12 @@ func (p *pairing) pairWithCode() {
 	p.busy.Set(true)
 	p.err.Set("")
 	seq := p.seq
-	go func() {
+	p.a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(p.a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := pr.PairWithCode(ctx, addr, code)
 		p.paired(seq, info, err, viaCode)
-	}()
+	})
 }
 
 // connectWiFi connects at the address typed in the connect step, to a
@@ -524,12 +527,12 @@ func (p *pairing) connectWiFi() {
 	p.busy.Set(true)
 	p.err.Set("")
 	seq := p.seq
-	go func() {
+	p.a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(p.a.ctx, 45*time.Second)
 		defer cancel()
 		info, err := wc.ConnectWiFi(ctx, addr)
 		p.paired(seq, info, err, via)
-	}()
+	})
 }
 
 // withADBPort adds adb's port, 5555, to an IP address typed without one.

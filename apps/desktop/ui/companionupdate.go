@@ -119,7 +119,7 @@ func (a *app) checkCompanionOnce(id string) {
 		return
 	}
 	a.phone.comp.checked[id] = time.Now()
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
 		defer cancel()
 		cs, err := ci.CompanionState(ctx, id)
@@ -127,7 +127,7 @@ func (a *app) checkCompanionOnce(id string) {
 			return
 		}
 		a.post(func() { a.setCompanionState(id, cs) })
-	}()
+	})
 }
 
 // phoneFree reports whether a phone has nothing going on that a companion
@@ -151,7 +151,7 @@ func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *com
 	id, name := d.Info.ID, d.Info.Name
 	ca.running = true
 	a.upd.compVer.Set(a.upd.compVer.Peek() + 1)
-	go func() {
+	a.async.Go(func() {
 		ctx, cancel := context.WithTimeout(a.ctx, 3*time.Minute)
 		defer cancel()
 		res, err := cu.UpdateCompanion(ctx, id)
@@ -195,7 +195,7 @@ func (a *app) updateCompanion(cu companionUpdater, d gateway.DeviceView, ca *com
 			}
 			a.upd.compVer.Set(a.upd.compVer.Peek() + 1)
 		})
-	}()
+	})
 }
 
 // companionUpdating reports whether Automan is updating a phone's companion

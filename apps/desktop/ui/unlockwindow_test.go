@@ -285,7 +285,9 @@ func TestUnlockWindowOpening(t *testing.T) {
 	t.Cleanup(func() { close(answer) })
 	ta.api.SetUnlockWindowConfirm(func(id string, length time.Duration) error {
 		asked <- fmt.Sprint(id, " ", length)
-		return <-answer
+		var err error
+		ta.async.held(func() { err = <-answer })
+		return err
 	})
 	ta.page.Set(pageSettings)
 	ta.settingsSec.Set(secPhones)

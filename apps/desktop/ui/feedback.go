@@ -65,7 +65,7 @@ func (a *app) openFeedback() {
 	}
 	extra := a.diagnosticLines()
 	tn, _ := a.api.(tailnetter)
-	go func() {
+	a.async.Go(func() {
 		if tn != nil {
 			ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
 			extra = append(extra, tailnetDiagnostics(ctx, tn, phones)...)
@@ -78,7 +78,7 @@ func (a *app) openFeedback() {
 				fb.reading.Set(false)
 			}
 		})
-	}()
+	})
 }
 
 // recordingSize names the recording size setting for the diagnostics.

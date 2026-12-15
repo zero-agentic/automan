@@ -72,7 +72,7 @@ func (a *app) loadPINs() {
 		return
 	}
 	store := a.opt.PINs
-	go func() {
+	a.async.Go(func() {
 		has := map[string]bool{}
 		for _, id := range ids {
 			has[id] = store.Has(id)
@@ -82,7 +82,7 @@ func (a *app) loadPINs() {
 			maps.Copy(all, has)
 			st.saved.Set(all)
 		})
-	}()
+	})
 }
 
 // setSaved notes whether a phone's PIN is saved.
@@ -334,7 +334,7 @@ func (a *app) savePIN(id, name string, value, failed *mg.Signal[string]) {
 	st.busy.Set(true)
 	store := a.opt.PINs
 	end, ended := a.windowEnder(id)
-	go func() {
+	a.async.Go(func() {
 		if end != nil {
 			end()
 		}
@@ -353,7 +353,7 @@ func (a *app) savePIN(id, name string, value, failed *mg.Signal[string]) {
 				a.toast(locales.UnlockWindowEndedToast(name))
 			}
 		})
-	}()
+	})
 }
 
 // removePIN deletes the phone's saved PIN, after ending its unlock window,
@@ -362,7 +362,7 @@ func (a *app) removePIN(id, name string) {
 	st := &a.phone.pins
 	store := a.opt.PINs
 	end, ended := a.windowEnder(id)
-	go func() {
+	a.async.Go(func() {
 		if end != nil {
 			end()
 		}
@@ -382,7 +382,7 @@ func (a *app) removePIN(id, name string) {
 			}
 			a.toast(locales.PinRemovedToast(name))
 		})
-	}()
+	})
 }
 
 // pinRow is the phone's PIN in Settings › Phones: a saved one can be

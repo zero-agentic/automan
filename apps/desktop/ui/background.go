@@ -79,7 +79,7 @@ func (a *app) setBackground(d gateway.DeviceView, on bool) {
 	}
 	set(on)
 	bg.busy[id] = true
-	go func() {
+	a.async.Go(func() {
 		err := bs.SetBackground(id, on)
 		now := bs.Background(id) // what the gateway kept, after an error too
 		a.post(func() {
@@ -93,7 +93,7 @@ func (a *app) setBackground(d gateway.DeviceView, on bool) {
 				a.toast(msg)
 			}
 		})
-	}()
+	})
 }
 
 // backgroundSwitch is a phone's Work in the background, as a switch's
