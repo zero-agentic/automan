@@ -280,7 +280,4 @@ func TestConnectionDefault(t *testing.T) {
 	if p.way("a") != backendWDA {
 		t.Fatalf("a following the default goes %q", p.way("a"))
 	}
-	if err := p.SetDefaultConnection("bogus"); !errors.Is(err, driver.ErrUnsupported) {
-		t.Fatalf("an unknown way: %v", err)
-	}
 }

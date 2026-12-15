@@ -824,11 +824,7 @@ func (g *Gateway) SetTrafficRoute(deviceID string, on bool) error {
 	} else {
 		delete(g.trafficRoute, d.id)
 	}
-	value := ""
-	if on {
-		value = valueOn
-	}
-	g.savePhoneSetting(d.id, keyTrafficRoute, value)
+	g.savePhoneSetting(d.id, keyTrafficRoute, onOff(on))
 	g.mu.Unlock()
 	g.captureSoon()
 	g.emit(Event{Kind: EventDevices, DeviceID: d.id})

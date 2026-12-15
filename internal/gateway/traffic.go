@@ -110,8 +110,7 @@ func (g *Gateway) quietLocked(d *device, why uint8, on bool) {
 }
 
 // SetTraffic sets whether agents may read a phone's network traffic, the
-// phone's own choice whatever the default (SetDefaultTraffic). It applies
-// from the next call and is saved. Turning it off also takes back what the
+// phone's own value. It applies from the next call and is saved. Turning it off also takes back what the
 // person allowed in running tasks.
 func (g *Gateway) SetTraffic(deviceID string, on bool) error {
 	d, err := g.device(deviceID)
@@ -130,8 +129,8 @@ func (g *Gateway) SetTraffic(deviceID string, on bool) error {
 	return nil
 }
 
-// Traffic reports whether agents may read a phone's network traffic: the
-// person's choice for the phone, else the default.
+// Traffic reports whether agents may read a phone's network traffic: its
+// own value, else the default.
 func (g *Gateway) Traffic(deviceID string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()

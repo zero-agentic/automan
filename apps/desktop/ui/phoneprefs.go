@@ -10,13 +10,10 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Phone settings with a default for every phone (docs/notes/gateway.md,
-// "Phone settings"): the gateway keeps background work, network traffic and
-// the connection; the live picture while idle, which only this app shows,
-// is kept in Settings (LiveIdle, LiveOwn).
-
-// phonePrefs is what the gateway says of its phone settings: the defaults,
-// and by phone the settings it has its own value for.
+// phonePrefs is the gateway's phone settings with a default
+// (docs/notes/gateway.md, "Phone settings"): the defaults, and by phone the
+// settings it has its own value for. The live picture while idle is this
+// app's (Settings.LiveIdle, LiveOwn).
 type phonePrefs struct {
 	defaults gateway.PhoneDefaults
 	own      map[string][]gateway.PhoneSetting
@@ -26,8 +23,7 @@ func newPhonePrefs() *mg.Signal[phonePrefs] {
 	return mg.NewSignalFunc(phonePrefs{}, func(x, y phonePrefs) bool { return reflect.DeepEqual(x, y) })
 }
 
-// readPhonePrefs asks the gateway, off the main thread, as Devices is
-// read; ok is false where the gateway has no defaults.
+// readPhonePrefs reads them off the main thread, with Devices.
 func (a *app) readPhonePrefs(devs []gateway.DeviceView) (phonePrefs, bool) {
 	pd, ok := a.api.(phoneDefaulter)
 	if !ok {
@@ -50,19 +46,11 @@ func (a *app) ownsSetting(id string, set gateway.PhoneSetting) bool {
 
 // followDefault has a phone follow the default of a setting again.
 func (a *app) followDefault(d gateway.DeviceView, set gateway.PhoneSetting) {
-	pd, ok := a.api.(phoneDefaulter)
-	if !ok {
-		return
-	}
-	a.async.Go(func() {
-		if err := pd.FollowDefault(d.Info.ID, set); err != nil {
-			a.post(func() { a.toast(locales.SettingsErrChange(err.Error())) })
-		}
-	})
+	a.changeDefault(func(pd phoneDefaulter) error { return pd.FollowDefault(d.Info.ID, set) })
 }
 
-// changeDefault runs a change of a default off the main thread, as one
-// may reconnect phones, and says why it failed.
+// changeDefault runs a change off the main thread, as one may reconnect
+// phones.
 func (a *app) changeDefault(change func(pd phoneDefaulter) error) {
 	pd, ok := a.api.(phoneDefaulter)
 	if !ok {
@@ -75,8 +63,8 @@ func (a *app) changeDefault(change func(pd phoneDefaulter) error) {
 	})
 }
 
-// liveIdle reports whether an iPhone shows its live picture while idle:
-// its own choice, else the default; followed.
+// liveIdle reports whether an iPhone shows its live picture while idle;
+// followed.
 func (a *app) liveIdle(id string) bool {
 	st := a.settings.Get()
 	if on, own := st.LiveOwn[id]; own {
@@ -85,8 +73,7 @@ func (a *app) liveIdle(id string) bool {
 	return st.LiveIdle
 }
 
-// ownChoice is what a phone setting with a default is on a phone: the
-// default, or the phone's own on or off.
+// ownChoice is a phone setting on a phone: the default, or its own.
 type ownChoice int
 
 const (
@@ -97,8 +84,6 @@ const (
 
 var ownChoices = []ownChoice{choiceDefault, choiceOn, choiceOff}
 
-// ownChoiceOf is the choice of a phone that owns the setting or not, with
-// the value it has.
 func ownChoiceOf(own, on bool) ownChoice {
 	switch {
 	case !own:
@@ -109,7 +94,6 @@ func ownChoiceOf(own, on bool) ownChoice {
 	return choiceOff
 }
 
-// onOffWord is a setting's value in words.
 func onOffWord(on bool) string {
 	if on {
 		return locales.SettingsPhoneOn()
@@ -117,20 +101,16 @@ func onOffWord(on bool) string {
 	return locales.SettingsPhoneOff()
 }
 
-// ownChoiceRow is a phone's setting with a default: its words, and a
-// select of the default (with what it is, def) and the phone's own on and
-// off, at cur; pick runs with the one the person picks.
+// ownChoiceRow is a setting row with a select of the default (def says
+// what it is) and the phone's own on and off.
 func ownChoiceRow(title, desc string, last bool, def func() string, cur func() ownChoice, pick func(ownChoice)) mg.Element {
 	return settingRow(title, desc, last, func() {
 		mg.DynamicOn(def, func(def string) {
 			name := func(c ownChoice) string {
-				switch c {
-				case choiceOn:
-					return locales.SettingsPhoneOn()
-				case choiceOff:
-					return locales.SettingsPhoneOff()
+				if c == choiceDefault {
+					return locales.SettingsPhoneDefault(def)
 				}
-				return locales.SettingsPhoneDefault(def)
+				return onOffWord(c == choiceOn)
 			}
 			choiceSelect(title, ownChoices, name, cur, pick).Style(s.NoShrink(true))
 		})

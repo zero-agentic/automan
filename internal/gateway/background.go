@@ -30,9 +30,8 @@ const bgOpenTimeout = 20 * time.Second
 const personRecent = time.Minute
 
 // SetBackground sets whether agents work on a phone's background display
-// instead of its main screen, the phone's own choice whatever the default
-// (SetDefaultBackground). It applies from the next task (a running one
-// keeps the screen it started on) and is saved. A phone whose driver has no
+// instead of its main screen, the phone's own value. It applies from the
+// next task (a running one keeps the screen it started on) and is saved. A phone whose driver has no
 // background displays returns driver.ErrUnsupported while it is connected.
 func (g *Gateway) SetBackground(deviceID string, on bool) error {
 	d, err := g.device(deviceID)
@@ -54,7 +53,7 @@ func (g *Gateway) SetBackground(deviceID string, on bool) error {
 }
 
 // Background reports whether agents work on a phone's background display:
-// the person's choice for the phone, else the default.
+// its own value, else the default.
 func (g *Gateway) Background(deviceID string) bool {
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -68,9 +67,7 @@ func (g *Gateway) Background(deviceID string) bool {
 	return g.backgroundLocked(d)
 }
 
-// backgroundLocked is Background for a known phone: on only where
-// background displays work, and by default as the default says, or the
-// driver (driver.BackgroundDefaulter).
+// backgroundLocked is Background for a known phone.
 func (g *Gateway) backgroundLocked(d *device) bool {
 	if on, own := g.ownBackground[d.id]; own {
 		return on

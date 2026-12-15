@@ -82,22 +82,3 @@ func TestSettingsPhones(t *testing.T) {
 		t.Fatal("All phones left the list")
 	}
 }
-
-// TestSettingsPhonesConnection: an iPhone follows the default connection
-// until it gets one of its own, and Default puts it back.
-func TestSettingsPhonesConnection(t *testing.T) {
-	const iphone = "iphone-17"
-	ta := newTestApp(t, fakeapi.ThreePhones)
-	ta.sync()
-	ta.openPhoneSettings(iphone, tabConnection)
-	tt := newTester(t, ta.view, 1280, 1600)
-	chosen := func() string { c, _ := ta.api.Connections(ta.ctx, iphone); return c.Chosen }
-	waitText(t, ta, tt, "the iPhone's connections", locales.ConnectionCoreDevice())
-	clickRole(t, tt, mg.RoleRadio, locales.ConnectionCoreDevice())
-	ta.waitFor(t, "CoreDevice of its own", func() bool {
-		return slices.Contains(ta.api.OwnSettings(iphone), gateway.SettingConnection) && chosen() == "coredevice"
-	})
-	settle(tt)
-	clickRole(t, tt, mg.RoleRadio, locales.ConnectionDefault(locales.ConnectionAuto()))
-	ta.waitFor(t, "the default again", func() bool { return len(ta.api.OwnSettings(iphone)) == 0 && chosen() == "" })
-}

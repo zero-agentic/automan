@@ -58431,24 +58431,6 @@ func (msgs Messages) RpaPalette() string {
 	return Catalog.Format(msgs.locale, "rpaPalette", nil)
 }
 
-// SettingsPhonesAllSub says "Defaults and settings for every phone"
-// in the language the app shows.
-//
-// Settings › Phones: the line under All phones, the first row of the list
-// of phones, which shows the defaults and the settings of every phone.
-func SettingsPhonesAllSub() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsPhonesAllSub() })
-}
-
-// SettingsPhonesAllSub says "Defaults and settings for every phone"
-// in the language of msgs.
-//
-// Settings › Phones: the line under All phones, the first row of the list
-// of phones, which shows the defaults and the settings of every phone.
-func (msgs Messages) SettingsPhonesAllSub() string {
-	return Catalog.Format(msgs.locale, "settingsPhonesAllSub", nil)
-}
-
 // SettingsPhonesDefaults says "Defaults"
 // in the language the app shows.
 //
@@ -58465,22 +58447,6 @@ func SettingsPhonesDefaults() string {
 // phone follows unless it is set on its own.
 func (msgs Messages) SettingsPhonesDefaults() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesDefaults", nil)
-}
-
-// SettingsPhonesDefaultsDesc says "Every phone follows these unless you set it on its own. New phones follow them from the start."
-// in the language the app shows.
-//
-// Settings › Phones › All phones: under the Defaults heading.
-func SettingsPhonesDefaultsDesc() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsPhonesDefaultsDesc() })
-}
-
-// SettingsPhonesDefaultsDesc says "Every phone follows these unless you set it on its own. New phones follow them from the start."
-// in the language of msgs.
-//
-// Settings › Phones › All phones: under the Defaults heading.
-func (msgs Messages) SettingsPhonesDefaultsDesc() string {
-	return Catalog.Format(msgs.locale, "settingsPhonesDefaultsDesc", nil)
 }
 
 // SettingsPhonesShared says "For every phone"
@@ -58627,24 +58593,6 @@ func (msgs Messages) SettingsPhoneByVersion() string {
 	return Catalog.Format(msgs.locale, "settingsPhoneByVersion", nil)
 }
 
-// SettingsPhoneByVersionHint says "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked."
-// in the language the app shows.
-//
-// Settings › Phones › All phones: under the default of Work in the
-// background while it is By Android version.
-func SettingsPhoneByVersionHint() string {
-	return i18n.Say(func(l string) string { return In(l).SettingsPhoneByVersionHint() })
-}
-
-// SettingsPhoneByVersionHint says "By Android version: on from Android 13, where the hidden screen keeps working while the phone is locked."
-// in the language of msgs.
-//
-// Settings › Phones › All phones: under the default of Work in the
-// background while it is By Android version.
-func (msgs Messages) SettingsPhoneByVersionHint() string {
-	return Catalog.Format(msgs.locale, "settingsPhoneByVersionHint", nil)
-}
-
 // SettingsPhonePageUnlock says "Unlock"
 // in the language the app shows.
 //
@@ -58751,22 +58699,6 @@ func ConnectionDefault(way string) string {
 // connection set for every phone, with which it is.
 func (msgs Messages) ConnectionDefault(way string) string {
 	return Catalog.Format(msgs.locale, "connectionDefault", map[string]any{"way": way})
-}
-
-// ConnectionDefaultDesc says "The connection set for every phone under All phones."
-// in the language the app shows.
-//
-// Settings › Phones, an iPhone's Connection: under connectionDefault.
-func ConnectionDefaultDesc() string {
-	return i18n.Say(func(l string) string { return In(l).ConnectionDefaultDesc() })
-}
-
-// ConnectionDefaultDesc says "The connection set for every phone under All phones."
-// in the language of msgs.
-//
-// Settings › Phones, an iPhone's Connection: under connectionDefault.
-func (msgs Messages) ConnectionDefaultDesc() string {
-	return Catalog.Format(msgs.locale, "connectionDefaultDesc", nil)
 }
 
 // SettingsPhonesSearch says "{count, plural, one {Search # phone} other {Search # phones}}"

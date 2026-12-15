@@ -109,9 +109,8 @@ type app struct {
 	// its Agents section: other screens open Settings at one.
 	settingsSec *mg.Signal[settingsSection]
 	agentTab    *mg.Signal[int]
-	// phoneSel is the phone Settings › Phones shows, "" for All phones,
-	// and phonePage its tab; phoneQuery and phoneFilter narrow its list
-	// (settingsphones.go).
+	// Settings › Phones (settingsphones.go): the phone shown, "" for All
+	// phones, its tab, and the list's search and filter.
 	phoneSel    *mg.Signal[string]
 	phonePage   *mg.Signal[int]
 	phoneQuery  *mg.Signal[string]

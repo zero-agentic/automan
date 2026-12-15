@@ -176,29 +176,24 @@ type API struct {
 
 	uw unlockWindows // unlock without asking (unlockwindow.go)
 
-	defaults gateway.PhoneDefaults // the phone settings' defaults (phonesettings.go)
+	defaults gateway.PhoneDefaults // phonesettings.go
 }
 
 type device struct {
-	info       driver.Info
-	width      int // the screen, in the pixels touches and targets use
-	height     int
-	codec      driver.Codec
-	source     string // ffmpeg lavfi test source
-	locked     bool
-	inControl  bool
-	statusLine string                // when an agent works on it
-	task       *task                 // the task running on it, if any
-	companion  driver.CompanionState // Android only; "" is on
-	background bool                  // agents work on a background display
-	// ownBg and ownWay: the person set background work and the connection
-	// for this phone, over the defaults (phonesettings.go); bgPhone is
-	// background work as the phone's driver has it, kept once a default or
-	// its own choice changes it.
-	ownBg, ownWay        bool
-	bgPhone, bgPhoneKept bool
-	checkup              *driver.Checkup // what its own checkup finds; nil for the default
-	installErr           error           // what installing the companion app fails with
+	info          driver.Info
+	width         int // the screen, in the pixels touches and targets use
+	height        int
+	codec         driver.Codec
+	source        string // ffmpeg lavfi test source
+	locked        bool
+	inControl     bool
+	statusLine    string                // when an agent works on it
+	task          *task                 // the task running on it, if any
+	companion     driver.CompanionState // Android only; "" is on
+	background    bool                  // agents work on a background display
+	ownBg, ownWay bool                  // its own background work and connection (phonesettings.go)
+	checkup       *driver.Checkup       // what its own checkup finds; nil for the default
+	installErr    error                 // what installing the companion app fails with
 	// replace: the installed companion is signed with another key, so
 	// updates and installs leave it (driver.ErrNeedsReplace), and only
 	// ReplaceCompanion replaces it, unless it is newer than the bundled

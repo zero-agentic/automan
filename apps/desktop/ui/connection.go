@@ -73,8 +73,7 @@ func connectionReason(w driver.Connection, d gateway.DeviceView) string {
 	return w.Detail
 }
 
-// followWay is the choice, among an iPhone's ways, of following the
-// default (gateway.FollowDefault); not a way of the driver's.
+// followWay is the choice of the default among an iPhone's ways.
 const followWay = "\x00default"
 
 // wayShort names a connection in a few words, for a default.
@@ -85,9 +84,9 @@ func wayShort(way string) string {
 	return connectionShort(way)
 }
 
-// connectionRows is an iPhone's connection choice: the default, or a way
-// of its own. It is read off the main thread every connRefresh while it
-// shows, and again after a change; it returns whether it shows, followed.
+// connectionRows is an iPhone's connection: the default, or its own way.
+// It is read off the main thread every connRefresh while it shows, and
+// after a change; it returns whether it shows, followed.
 func (a *app) connectionRows(id string) (shown func() bool) {
 	cc, ok := a.api.(connectionChooser)
 	ph := a.phoneOf(id)
@@ -101,8 +100,6 @@ func (a *app) connectionRows(id string) (shown func() bool) {
 	}
 	got := mg.NewSignalFunc(read{}, nil)
 	busy := mg.NewSignal(false)
-	// chosen is the choice as the gateway has it: the default, or the
-	// phone's own way.
 	chosen := func() string {
 		if defaults && !a.ownsSetting(id, gateway.SettingConnection) {
 			return followWay
@@ -163,7 +160,7 @@ func (a *app) connectionRows(id string) (shown func() bool) {
 				if defaults {
 					a.connectionChoice(pick, busy, followWay, func() string {
 						return locales.ConnectionDefault(wayShort(a.phone.prefs.Get().defaults.Connection))
-					}, locales.ConnectionDefaultDesc, nil, choose)
+					}, nil, nil, choose)
 				}
 				ways := mg.NewMemoFunc(func() []driver.Connection { return got.Get().got.Ways }, nil)
 				mg.For(ways, func(w driver.Connection) driver.Connection { return w }, func(w driver.Connection) {
@@ -186,9 +183,8 @@ func (a *app) connectionRows(id string) (shown func() bool) {
 	return shown
 }
 
-// connectionChoice is one of an iPhone's connection choices: a radio with
-// its title and words, and why it does not work with the phone, when
-// reason is given.
+// connectionChoice is a radio of a connection, with its words and why it
+// does not work with the phone, each when given.
 func (a *app) connectionChoice(pick *mg.Signal[string], busy *mg.Signal[bool], id string, title, desc, reason func() string, choose func()) {
 	on := func() bool { return pick.Get() == id }
 	mg.RadioBase(pick, id).Label(title).Disabled(busy).DimDisabled(false).Style(connChoice).
@@ -196,7 +192,9 @@ func (a *app) connectionChoice(pick *mg.Signal[string], busy *mg.Signal[bool], i
 		mg.Box().Style(radioDot, s.When(on, radioDotOn))
 		mg.Column().Style(s.Gap(2), s.Grow(1), s.MinWidth(0)).Children(func() {
 			mg.Text(title).Style(s.FontWeight(fwMedium))
-			mg.Text(desc).Style(secondary, s.LineHeight(1.4))
+			if desc != nil {
+				mg.Text(desc).Style(secondary, s.LineHeight(1.4))
+			}
 			if reason != nil {
 				mg.Text(reason).Style(s.FontSize(fsSmall), s.LineHeight(1.4), s.TextColor(pal.amber))
 			}
