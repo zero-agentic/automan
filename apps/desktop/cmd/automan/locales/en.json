@@ -1640,13 +1640,21 @@
       }
     }
   },
+  "askQueuedCount": "{count, plural, one {# message waits for Automan} other {# messages wait for Automan}}",
+  "@askQueuedCount": {"description": "The tray of queued messages above the message box: its heading, how many wait for the running conversation.", "placeholders": {"count": {"type": "int"}}},
+  "askQueueNext": "Read next",
+  "@askQueueNext": {"description": "The tray of queued messages: the tag of one Automan reads with its next request."},
+  "askQueueWhenDone": "When done",
+  "@askQueueWhenDone": {"description": "The tray of queued messages: the tag of one Automan reads when it would stop."},
+  "askQueueTakeAll": "Take all back",
+  "@askQueueTakeAll": {"description": "The tray of queued messages: takes the person's queued messages back into the box."},
+  "askQueueEdit": "Edit",
+  "@askQueueEdit": {"description": "The tray of queued messages: takes this one back into the box to edit it."},
+  "askQueueWithdraw": "Withdraw",
+  "@askQueueWithdraw": {"description": "The tray of queued messages: drops this one before Automan reads it."},
   "askQueued": "Messages waiting for Automan",
   "@askQueued": {
     "description": "Ask Automan while its task runs: the accessible name of the list above the box of messages Automan has not read yet."
-  },
-  "askEditQueued": "Edit queued",
-  "@askEditQueued": {
-    "description": "Ask Automan while its task runs: a link under the messages waiting above the box that takes the person's own back into the box to edit, as the keys shown before it do."
   },
   "askSetup": "Automan can do simple tasks on your phone by itself, with an AI model you choose.",
   "@askSetup": {
@@ -15043,6 +15051,16 @@
   "providersKeyOptionalDesc": "Only if the server requires one.",
   "@providersKeyOptionalDesc": {
     "description": "Beside the API key of a local provider or one the person added."
+  },
+  "threadRunActions": "did {count, plural, one {# action} other {# actions}}",
+  "@threadRunActions": {
+    "description": "Right panel: the line of the part of a run before a message the model read during it, in place of the run's state, after \"Automan\".",
+    "placeholders": {
+      "count": {
+        "type": "int",
+        "example": "4"
+      }
+    }
   },
   "threadNoSteps": "No steps",
   "@threadNoSteps": {

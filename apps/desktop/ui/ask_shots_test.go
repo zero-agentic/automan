@@ -606,3 +606,28 @@ func shotPictures(t *testing.T) []picture {
 	}
 	return out
 }
+
+// TestQueueTrayScreenshots captures the tray of queued messages over the
+// box, light and dark.
+func TestQueueTrayScreenshots(t *testing.T) {
+	shot := shotWriter(t)
+	for _, dark := range []bool{false, true} {
+		ta, fp, _ := newAskApp(t, true, true)
+		tt := shotTester(t, ta, "zh-Hans", dark, 1280, 820)
+		id := ta.devices.Peek()[0].Info.ID
+		conv, err := fp.Start(ta.pilotConfig(), operator.Request{Device: id, Task: "在地图里找附近的咖啡店"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fp.Steer(conv, "不是让你施肥，是找咖啡店", nil, operator.Extra{})
+		fp.FollowUp(conv, "再把前三家的评分记下来", nil, operator.Extra{})
+		ta.pilotChanged()
+		frameUntil(t, ta, tt, locales.AskQueuedCount(2))
+		settle(tt)
+		theme := "light"
+		if dark {
+			theme = "dark"
+		}
+		shot(tt, "queue-tray-"+theme+".png")
+	}
+}

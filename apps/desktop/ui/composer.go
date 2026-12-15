@@ -380,6 +380,7 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 		return ""
 	}, pal.accentInk)
 
+	mg.Show(func() bool { return mode() == modeRunning }, func() { a.queuedTray(th, dr) })
 	var area *mg.TextAreaElement
 	mg.Column().Label(locales.AskTitle()).Role(mg.RoleGroup).Style(composerStyle,
 		s.When(menus.any, composerFocus), s.When(blocked, s.Background(pal.bg2))).
@@ -388,7 +389,6 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 				a.addDropped(dr, files, tk.Peek().files)
 			}
 		}).Children(func() {
-		mg.Show(func() bool { return mode() == modeRunning }, func() { a.queuedRows(th, dr) })
 		mg.Show(func() bool { return !back() }, func() {
 			a.contextChips(dr, tk)
 			a.composerChips(dr)
@@ -508,7 +508,16 @@ var (
 		s.Background(pal.card), s.NoShrink(true), mg.Animate(&mg.Transition{Colors: true, Shadow: true, Animation: mg.Animation{Duration: motionQuick}}),
 		s.FocusWithin(composerFocus))
 	composerFocus = s.Of(s.BorderColor(pal.accent), s.Shadow(s.BoxShadow{Spread: 3, Color: pal.accent.Alpha(0.15)}))
-	composerText  = s.Of(s.MinHeight(0), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(sp1), s.FontSize(fsBody), s.LineHeight(1.5))
+	// queueTray sits on the box's top edge, inset from its sides, as a
+	// tray the box holds up.
+	queueTray = s.Of(s.Margin(sp2, sp3+sp3, -sp2-1, sp3+sp3), s.Padding(sp2, sp2, sp2+sp2, sp2), s.Gap(4), s.NoShrink(true),
+		s.Radius(rCard, rCard, 0, 0), s.BorderWidth(1, 1, 0, 1), s.BorderColor(pal.line2), s.Background(pal.bg2))
+	queueItem = s.Of(s.Gap(sp2), s.Align(s.Center), s.MinHeight(30), s.Padding(2, 4, 2, sp2), s.Radius(rControl), s.Background(pal.card),
+		s.BorderWidth(1), s.BorderColor(pal.line))
+	queueTag     = s.Of(s.FontSize(fsCaption), s.Padding(1, 6), s.Radius(5), s.NoShrink(true), s.SingleLine(true))
+	queueKey     = s.Of(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.Padding(0, 4), s.Radius(4), s.BorderWidth(1), s.BorderColor(pal.line))
+	queueActs    = s.Of(s.Gap(2), s.Align(s.Center), s.NoShrink(true), s.Opacity(0), s.GroupHover(s.Opacity(1)), s.FocusWithin(s.Opacity(1)), fade)
+	composerText = s.Of(s.MinHeight(0), s.Background(s.Transparent), s.BorderWidth(0), s.Padding(sp1), s.FontSize(fsBody), s.LineHeight(1.5))
 )
 
 // boxMenus are the box's menus, whether each shows.
@@ -782,16 +791,15 @@ var sendBtn = s.Of(s.Size(32), s.Radius(rControl), s.Align(s.Center), s.Justify(
 	s.Hover(s.Background(primaryHover)), s.Pressed(s.Background(primaryPressed)),
 	s.Disabled(s.Background(boxFill), s.TextColor(pal.ink3)))
 
-// stopButton is the round Stop that holds the send button's place while
-// something runs, as in pi's composer; Esc in the box stops too.
+// stopButton is the red Stop that holds the send button's place, in its
+// shape, while something runs; Esc in the box stops too.
 func stopButton(who func() string) mg.Element {
 	return mg.ButtonBase().Label(locales.TasksStop()).Tooltip(func() string { return locales.DockStop(who()) + "  " + stopKeys }).
-		Style(stopBtn).Children(func() { mg.Icon(icStopBox).Style(s.FontSize(iconBody)) })
+		Style(stopBtn).Children(func() { mg.Box().Style(s.Size(10), s.Radius(2.5), s.Background(pal.white)) })
 }
 
-var stopBtn = s.Of(s.Size(32), s.Radius(16), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(pal.card),
-	s.BorderWidth(1), s.BorderColor(pal.redLine), s.TextColor(pal.red), fade,
-	s.Hover(s.Background(pal.redTint)), s.Pressed(s.Background(redPressed)))
+var stopBtn = s.Of(s.Size(32), s.Radius(rControl), s.Align(s.Center), s.Justify(s.Center), s.NoShrink(true), s.Background(pal.redBtn), fade,
+	s.Hover(s.Background(redBtnHover)), s.Pressed(s.Background(redBtnPressed)))
 
 // stopKeys is the key that stops the conversation from the box.
 const stopKeys = "Esc"
@@ -959,16 +967,19 @@ func (a *app) queue(th thread, dr *draft, x operator.Extra, add func(id, text st
 	}
 }
 
-// queued is a message that waits for the running conversation.
+// queued is a message that waits for the running conversation: read with
+// its next request (next) or when it would stop.
 type queued struct {
-	id, label, text string
-	mine            bool
+	id, text   string
+	next, mine bool
 }
 
-// queuedRows shows the messages that wait for the running conversation above
-// the box's words, one line each, as pi's editor shows them, and the link
-// that takes the person's own back into the box.
-func (a *app) queuedRows(th *mg.Memo[thread], dr *draft) {
+// queuedTray shows the messages that wait for the running conversation in
+// a tray over the box, one line each with when Automan reads it; each of
+// the person's own goes back into the box to edit, or is withdrawn, and
+// Take all back (Alt+Up) takes them all, as pi's editor does. Another's
+// only shows.
+func (a *app) queuedTray(th *mg.Memo[thread], dr *draft) {
 	rows := mg.NewMemoFunc(func() []queued {
 		c := th.Get().conv
 		if c == nil {
@@ -976,36 +987,57 @@ func (a *app) queuedRows(th *mg.Memo[thread], dr *draft) {
 		}
 		var out []queued
 		for _, q := range []struct {
-			label string
-			ms    []hrt.Message
-		}{{locales.AskSend(), c.Steering}, {locales.AskSendWhenDone(), c.FollowUp}} {
+			next bool
+			ms   []hrt.Message
+		}{{true, c.Steering}, {false, c.FollowUp}} {
 			for _, m := range q.ms {
 				text := strings.Join(strings.Fields(m.Text), " ")
 				if m.From != "" {
 					text = m.From + ": " + text
 				}
-				out = append(out, queued{m.ID, q.label, text, m.From == ""})
+				out = append(out, queued{m.ID, text, q.next, m.From == ""})
 			}
 		}
 		return out
 	}, func(x, y []queued) bool { return slices.Equal(x, y) })
 	mine := func() bool { return slices.ContainsFunc(rows.Get(), func(q queued) bool { return q.mine }) }
+	take := func(q queued, edit bool) {
+		c := th.Peek().conv
+		if c == nil {
+			return
+		}
+		if m, ok := a.opt.Pilot.TakeQueued(c.ID, q.id); ok && edit {
+			a.intoBox(dr, []hrt.Message{m})
+		}
+		a.pilotChanged()
+	}
 	mg.Show(func() bool { return len(rows.Get()) > 0 }, func() {
-		mg.Column().Style(s.Gap(2), s.Padding(sp1, sp1, sp2, sp1)).Role(mg.RoleList).Label(locales.AskQueued()).Children(func() {
-			mg.For(rows, func(q queued) string { return q.id }, func(q queued) {
-				mg.Row().Style(s.Gap(6), s.Align(s.Center)).Role(mg.RoleListItem).Children(func() {
-					mg.Text(q.label).Style(caption, s.TextColor(pal.ink3), s.NoShrink(true))
-					mg.Text("·").Style(caption, s.TextColor(pal.ink3), s.NoShrink(true))
-					mg.Text(q.text).Style(caption, s.MaxLines(1), s.Grow(1), s.MinWidth(0))
-				})
-			})
-			mg.Show(mine, func() {
-				mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
-					mg.Text("↳ "+editQueuedKeys()).Style(caption, s.TextColor(pal.ink3))
-					quietLink(locales.AskEditQueued()).OnClick(func() {
+		mg.Column().Style(queueTray, bannerIn).Role(mg.RoleList).Label(locales.AskQueued()).Children(func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Padding(0, 2, 2, 2)).Children(func() {
+				mg.Text(func() string { return locales.AskQueuedCount(len(rows.Get())) }).Style(caption, s.TextColor(pal.ink2), s.Grow(1), s.MinWidth(0))
+				mg.Show(mine, func() {
+					quietLink(locales.AskQueueTakeAll()).Tooltip(editQueuedKeys()).OnClick(func() {
 						if c := th.Peek().conv; c != nil {
 							a.editQueued(c.ID, dr)
 						}
+					})
+					mg.Text(editQueuedKeys()).Style(queueKey)
+				})
+			})
+			mg.For(rows, func(q queued) string { return q.id }, func(q queued) {
+				mg.Row().Style(queueItem).Group().Role(mg.RoleListItem).Children(func() {
+					tag, ink, fill := locales.AskQueueWhenDone(), pal.ink2, pal.bg3
+					if q.next {
+						tag, ink, fill = locales.AskQueueNext(), pal.accentInk, pal.accentTint
+					}
+					mg.Text(tag).Style(queueTag, s.TextColor(ink), s.Background(fill))
+					mg.Text(q.text).Style(secondary, s.MaxLines(1), s.Grow(1), s.MinWidth(0), s.When(func() bool { return !q.mine }, s.TextColor(pal.ink3)))
+					if !q.mine {
+						return
+					}
+					mg.Row().Style(queueActs).Children(func() {
+						quietLink(locales.AskQueueEdit()).OnClick(func() { take(q, true) })
+						iconButton(icX, locales.AskQueueWithdraw(), locales.AskQueueWithdraw(), false).Style(s.Size(22)).OnClick(func() { take(q, false) })
 					})
 				})
 			})

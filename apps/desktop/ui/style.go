@@ -21,7 +21,7 @@ type palette struct {
 	accent, accentInk, accentBtn, accentTint, accentLine s.Color
 
 	amber, amberDot, amberTint, amberLine, amberEdge s.Color
-	red, redTint, redLine                            s.Color
+	red, redBtn, redTint, redLine                    s.Color
 	green                                            s.Color
 
 	ovl   s.Color // the agent's overlay on the mirror
@@ -53,7 +53,7 @@ var pal = palette{
 	ink: ld("#1d1d22", "#ededf2"), ink2: ld("#5b5b64", "#b3b3bc"), ink3: ld("#6c6c75", "#a3a3ad"), hint: ld("#a6a6ae", "#6e6e77"),
 	accent: ld("#5450d6", "#9895ff"), accentInk: ld("#4542c4", "#b0aeff"), accentBtn: ld("#5450d6", "#5b57e0"), accentTint: ld("#f1f0fd", "#262549"), accentLine: ld("#dad7fa", "#3d3b78"),
 	amber: ld("#975800", "#f7a74e"), amberDot: ld("#df8601", "#f7a74e"), amberTint: ld("#fff7ed", "#322a23"), amberLine: ld("#f4dcbc", "#5a4530"), amberEdge: ld("#e79733", "#b6762a"),
-	red: ld("#c32c18", "#f87a60"), redTint: ld("#fef0ed", "#3a1e19"), redLine: ld("#f0c6bd", "#723b31"),
+	red: ld("#c32c18", "#f87a60"), redBtn: ld("#d2341f", "#d9442e"), redTint: ld("#fef0ed", "#3a1e19"), redLine: ld("#f0c6bd", "#723b31"),
 	green: ld("#2f9e5a", "#4cc38a"), ovl: ld("#5048e5", "#7a73ff"), phone: ld("#131317", "#050506"),
 	brand:    ld("#ee4d6c", "#ff8a9b"),
 	shadowLo: s.LightDark(s.RGBA(18, 18, 28, 0.05), s.RGBA(0, 0, 0, 0.4)),
@@ -207,11 +207,14 @@ const (
 )
 
 // The fills of buttons that the palette has no name for: the primary
-// lighter under the pointer and darker pressed, and the red one pressed.
+// lighter under the pointer and darker pressed, the red one pressed, and
+// the solid red one's.
 var (
 	primaryHover   = pal.accentBtn.Mix(s.RGB(255, 255, 255), 0.08)
 	primaryPressed = pal.accentBtn.Mix(s.RGB(0, 0, 0), 0.12)
 	redPressed     = pal.redTint.Mix(pal.redLine, 0.5)
+	redBtnHover    = pal.redBtn.Mix(s.RGB(255, 255, 255), 0.08)
+	redBtnPressed  = pal.redBtn.Mix(s.RGB(0, 0, 0), 0.12)
 	overTile       = s.RGBA(20, 20, 24, 0.9)
 )
 

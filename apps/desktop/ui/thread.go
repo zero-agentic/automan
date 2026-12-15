@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -57,6 +58,9 @@ type item struct {
 	// conversation.
 	N       int
 	Stretch *runtime.Stretch
+	// Until is, for a part of a stretch's run that a message read during it
+	// cut off, when that part ended; zero for the stretch's last part.
+	Until time.Time
 	// Steps are a run's on the phone, and Live says the run goes on. Calls
 	// are the run's calls that are not the phone's (its files, datasets,
 	// tasks), and Card the call of a card.
@@ -154,8 +158,6 @@ func buildThread(in threadInput) []item {
 			}
 			add(open, 0, secOpening)
 		}
-		add(item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st, Steps: steps[k], Calls: calls[k],
-			Live: live && k == last}, k, secRun)
 		for _, s := range calls[k] {
 			if s.Call != "" || s.Job != "" {
 				add(item{ID: "card:" + s.Call + s.Job, Kind: itemCard, At: s.At, Card: &s}, k, secDuring)
@@ -201,6 +203,54 @@ func buildThread(in threadInput) []item {
 			add(it, k, sec)
 		}
 	}
+	// Each run, cut where a message was read during its stretch: the steps
+	// before it, the message, then the steps after it, the last part the
+	// one that goes on.
+	n := len(out)
+	for k := range stretches {
+		var cuts []time.Time
+		for _, p := range out[:n] {
+			if p.stretch == k && p.sec == secDuring && (p.it.Kind == itemPerson || p.it.Kind == itemAgent) {
+				cuts = append(cuts, p.it.At)
+			}
+		}
+		slices.SortFunc(cuts, time.Time.Compare)
+		st := &stretches[k]
+		part := func(at time.Time) int {
+			return sort.Search(len(cuts), func(j int) bool { return at.Before(cuts[j]) })
+		}
+		stepsOf := make([][]gateway.StepView, len(cuts)+1)
+		for _, x := range steps[k] {
+			if x.Tool == gateway.PersonStep && slices.ContainsFunc(cuts, x.At.Equal) {
+				continue // shows between the parts
+			}
+			i := part(x.At)
+			stepsOf[i] = append(stepsOf[i], x)
+		}
+		callsOf := make([][]operator.Step, len(cuts)+1)
+		for _, x := range calls[k] {
+			i := part(x.At)
+			callsOf[i] = append(callsOf[i], x)
+		}
+		// The first part keeps the run's id, so a run opened stays so
+		// when a message cuts it, and the part after opens folded.
+		for i := range len(cuts) + 1 {
+			end := i == len(cuts)
+			if !end && actions(stepsOf[i], callsOf[i]) == 0 {
+				continue
+			}
+			it := item{ID: fmt.Sprintf("run:%d", k), Kind: itemRun, At: st.Started, N: k, Stretch: st,
+				Steps: stepsOf[i], Calls: callsOf[i], Live: end && live && k == last}
+			if !end {
+				it.Until = cuts[i]
+			}
+			sec := secRun
+			if i > 0 {
+				it.ID, it.At, sec = fmt.Sprintf("run:%d.%d", k, i), cuts[i-1], secDuring
+			}
+			add(it, k, sec)
+		}
+	}
 	for _, r := range in.Receipts {
 		k, sec := placeAt(stretches, r.At, live)
 		add(item{ID: "rcpt:" + r.Need.ID, Kind: itemReceipt, At: r.At, Receipt: &r}, k, sec)
@@ -240,6 +290,18 @@ func buildThread(in threadInput) []item {
 		items = append(items, p.it)
 	}
 	return withDays(items, in.Now)
+}
+
+// actions counts what a part of a run did: its steps on the phone that are
+// not messages, and its other calls.
+func actions(steps []gateway.StepView, calls []operator.Step) int {
+	n := len(calls)
+	for _, s := range steps {
+		if _, msg := stepItem(s); !msg && s.Tool != "phone_connect" {
+			n++
+		}
+	}
+	return n
 }
 
 // assistantLogged reports an assistant conversation whose log has the person's first

@@ -201,7 +201,8 @@ type Pilot interface {
 	Unreached(device string) []operator.Status
 	// Steer and FollowUp queue the person's messages to a conversation
 	// while it runs, for its next request or for when it would stop;
-	// ClearQueue takes their queued ones back for the box, and
+	// ClearQueue takes their queued ones back for the box, TakeQueued
+	// one of them by its id (false once Automan read it), and
 	// TakeReturned those a stopped conversation gave back. Continue goes on
 	// with one that ended, with passages of Automan's reply the person
 	// quoted (text may be empty when quotes are not). Delete deletes one
@@ -209,6 +210,7 @@ type Pilot interface {
 	Steer(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
 	FollowUp(id, text string, quotes []string, x operator.Extra) (hrt.Message, error)
 	ClearQueue(id string) []hrt.Message
+	TakeQueued(id, msgID string) (hrt.Message, bool)
 	TakeReturned(id string) ([]hrt.Message, error)
 	Continue(id, text string, quotes []string, x operator.Extra) error
 	Delete(id string) error
