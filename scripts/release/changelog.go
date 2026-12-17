@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 // CHANGELOG.md is a short introduction, then a section per release, newest
@@ -48,6 +49,7 @@ func translationFile(lang string) (string, bool) {
 // section is one release's part of the changelog.
 type section struct {
 	version string // the heading's first word: a version or "Unreleased"
+	date    string // the heading's "(2006-01-02)", without its parentheses; "" when it has none
 	line    int    // the index of the heading line
 	notes   string // the Markdown under the heading, trimmed
 }
@@ -97,7 +99,14 @@ func sections(text string) []section {
 		if len(fields) > 0 {
 			v = strings.TrimPrefix(fields[0], "v")
 		}
-		out = append(out, section{version: v, line: i})
+		d := ""
+		if len(fields) > 1 {
+			d = strings.TrimSuffix(strings.TrimPrefix(fields[1], "("), ")")
+			if _, err := time.Parse(time.DateOnly, d); err != nil {
+				d = ""
+			}
+		}
+		out = append(out, section{version: v, date: d, line: i})
 		start = i
 	}
 	flush(len(lines))

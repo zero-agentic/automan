@@ -87,10 +87,11 @@ const DeviceTool = "phone_device"
 // DeviceArgs are the args of DeviceTool that change the phone; an action
 // step sets at least one. Its values are the ones phone_device takes.
 var (
-	DeviceArgs   = []string{"rotation", "appearance", "location", "reset"}
+	DeviceArgs   = []string{"rotation", "appearance", "location", "fold", "reset"}
 	Rotations    = []string{"portrait", "landscape", "upside_down", "reverse_landscape", "auto"}
 	Appearances  = []string{"light", "dark"}
-	DeviceResets = []string{"rotation", "appearance", "location", "language", "all"}
+	Folds        = []string{"closed", "half", "open"}
+	DeviceResets = []string{"rotation", "appearance", "location", "fold", "language", "all"}
 )
 
 // Action configures a deterministic gateway tool call.

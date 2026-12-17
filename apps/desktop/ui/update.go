@@ -68,6 +68,10 @@ type updateState struct {
 	// version's notes with newsAll (from Settings); confirm asks before a
 	// restart while something runs.
 	notesOpen, newsOpen, newsAll, confirm *mg.Signal[bool]
+	// notes is rel's changelog.json for its release notes; notesSeq counts
+	// its fetches, notesGen the times the release notes closed.
+	notes              *mg.Signal[relNotes]
+	notesSeq, notesGen uint64
 
 	lastInput time.Time // the person's last input in Automan's windows
 	// An automatic install that failed (the network, a damaged download)
@@ -88,7 +92,7 @@ func newUpdateState() *updateState {
 	return &updateState{rel: mg.NewSignal[*update.Release](nil), checking: mg.NewSignal(false), checkErr: mg.NewSignal(""),
 		phase: mg.NewSignal(updIdle), prog: mg.NewSignal(updProgress{}), err: mg.NewSignal(""), file: mg.NewSignal(""), state: mg.NewSignal(0),
 		notesOpen: mg.NewSignal(false), newsOpen: mg.NewSignal(false), newsAll: mg.NewSignal(false), confirm: mg.NewSignal(false),
-		comp: map[string]*compAuto{}, compVer: mg.NewSignal(0)}
+		notes: mg.NewSignalFunc(relNotes{}, nil), comp: map[string]*compAuto{}, compVer: mg.NewSignal(0)}
 }
 
 // retryDelays are the waits after automatic installs that failed in a row.
@@ -201,7 +205,12 @@ func (a *app) checked(r *update.Release, err error) {
 			st.phase.Set(updIdle)
 		}
 		if ph := st.phase.Peek(); ph == updIdle || ph == updFailed {
-			if old := st.rel.Peek(); r != nil && (old == nil || old.Version != r.Version) {
+			old := st.rel.Peek()
+			if r == nil || old == nil || old.Version != r.Version || !sameAsset(old.Changelog, r.Changelog) {
+				st.notesSeq++
+				st.notes.Set(relNotes{})
+			}
+			if r != nil && (old == nil || old.Version != r.Version) {
 				st.failures, st.retryAt = 0, time.Time{} // a new release starts afresh
 			}
 			st.rel.Set(r)
@@ -578,7 +587,7 @@ func (a *app) updateCard() {
 				// The version on a line of its own, under the title, which
 				// would otherwise break inside it in the narrow sidebar.
 				mg.Text(locales.UpdateAvailableVersion(v)).Style(secondary, s.Margin(-2, 0, 0, 22))
-				if k.rel.NotesIn(i18n.Locale()) != "" {
+				if k.rel.NotesIn(i18n.Locale()) != "" || k.rel.Changelog != nil {
 					linkButton(locales.UpdateWhatsNew()).Label(locales.UpdateWhatsNewIn(v)).Style(s.AlignSelf(s.Start)).
 						OnClick(func() { st.notesOpen.Set(true) })
 				}
@@ -739,19 +748,44 @@ func (a *app) updateDialogs() {
 	if a.opt.Updates == nil {
 		return
 	}
-	sheet(st.notesOpen, func() {
-		r := st.rel.Peek()
-		if r == nil {
-			return
+	mg.Watch(st.notesOpen.Get, func(open, was bool) {
+		if was && !open {
+			st.notesGen++
+			n := st.notes.Peek()
+			n.failed = ""
+			st.notes.Set(n)
 		}
-		a.notesDialog("Automan "+r.Version, releaseDay(r.Date), r.NotesIn(i18n.Locale()), func() {
-			if ph := st.phase.Peek(); ph == updIdle || ph == updFailed {
-				button(locales.UpdateNowButton(), btnOpt{kind: btnPrimary}).OnClick(func() {
-					st.notesOpen.Set(false)
-					a.updateNow()
-				})
+	})
+	mg.Watch(func() *update.Release {
+		if st.notesOpen.Get() {
+			return st.rel.Get()
+		}
+		return nil
+	}, func(r, _ *update.Release) {
+		if r != nil {
+			a.loadReleaseNotes()
+		}
+	})
+	sheet(st.notesOpen, func() {
+		mg.DynamicOn(func() notesShown {
+			r := st.rel.Get()
+			if r == nil {
+				return notesShown{}
 			}
-		}, func() { st.notesOpen.Set(false) })
+			return a.releaseNotes(*r, st.notes.Get())
+		}, func(n notesShown) {
+			if n.title == "" {
+				return
+			}
+			a.notesDialog(n.title, n.day, n.md, n.loading, func() {
+				if ph := st.phase.Peek(); ph == updIdle || ph == updFailed {
+					button(locales.UpdateNowButton(), btnOpt{kind: btnPrimary}).OnClick(func() {
+						st.notesOpen.Set(false)
+						a.updateNow()
+					})
+				}
+			}, func() { st.notesOpen.Set(false) })
+		})
 	})
 	// Closing What's new after an update, however it closes, dismisses
 	// its card.
@@ -763,7 +797,7 @@ func (a *app) updateDialogs() {
 	sheet(st.newsOpen, func() {
 		n := mg.NewMemo(func() newsShown { return a.news(st.newsAll.Get()) })
 		mg.DynamicOn(n.Get, func(n newsShown) {
-			a.notesDialog(n.title, time.Time{}, n.md, nil, func() { st.newsOpen.Set(false) })
+			a.notesDialog(n.title, time.Time{}, n.md, false, nil, func() { st.newsOpen.Set(false) })
 		})
 	})
 	mg.AlertDialog(st.confirm, locales.UpdateConfirmTitle(), func() string {
@@ -797,9 +831,96 @@ func releaseDay(date time.Time) time.Time {
 // without daylight saving time, so no time zone database is needed.
 var shanghai = time.FixedZone("Asia/Shanghai", 8*60*60)
 
+// relNotes is the changelog.json of version ver, or the fetch of rel's
+// under way, or the version whose fetch failed while the notes were open.
+type relNotes struct {
+	ver     string
+	entries []update.ChangelogEntry
+	loading bool
+	failed  string
+}
+
+// loadReleaseNotes fetches rel's changelog.json once per version, for the
+// release notes to show every release since the running version.
+func (a *app) loadReleaseNotes() {
+	u, st := a.opt.Updates, a.upd
+	rel, n := st.rel.Peek(), st.notes.Peek()
+	if u == nil || rel == nil || rel.Changelog == nil || n.ver == rel.Version || n.loading || n.failed == rel.Version {
+		return
+	}
+	r := *rel
+	st.notesSeq++
+	seq, gen := st.notesSeq, st.notesGen
+	n.loading = true
+	st.notes.Set(n)
+	a.async.Go(func() {
+		ctx, cancel := context.WithTimeout(a.ctx, 15*time.Second)
+		defer cancel()
+		entries, err := u.Changelog(ctx, r)
+		a.post(func() {
+			if st.notesSeq != seq {
+				return
+			}
+			if err == nil {
+				st.notes.Set(relNotes{ver: r.Version, entries: entries})
+				return
+			}
+			a.logWarn("automan: release notes changelog failed", "version", r.Version, "err", err)
+			n := st.notes.Peek()
+			n.loading = false
+			if st.notesOpen.Peek() && st.notesGen == gen {
+				n.failed = r.Version
+			}
+			st.notes.Set(n)
+			if st.notesOpen.Peek() && st.notesGen != gen {
+				a.loadReleaseNotes() // closed and opened again while it ran
+			}
+		})
+	})
+}
+
+func sameAsset(a, b *update.Asset) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+// notesShown is what the release notes show.
+type notesShown struct {
+	title, md string
+	day       time.Time
+	loading   bool
+}
+
+// releaseNotes is what the release notes of r show: every release since
+// the running version when n has more than one, else r's own notes.
+func (a *app) releaseNotes(r update.Release, n relNotes) notesShown {
+	title := "Automan " + r.Version
+	if n.loading && n.ver != r.Version {
+		return notesShown{title: title, day: releaseDay(r.Date), loading: true}
+	}
+	if n.ver == r.Version && len(n.entries) > 0 {
+		from := nonEmpty(a.opt.Version, a.opt.Updates.Version)
+		entries := update.Since(update.ChangelogEntriesIn(n.entries, i18n.Locale()), from, r.Version)
+		if len(entries) > 1 {
+			return notesShown{title: locales.UpdateWhatsNewIn(r.Version), md: update.Markdown(entries, locales.DayOtherYear)}
+		}
+		if len(entries) == 1 && entries[0].Body != "" {
+			day := entries[0].Date
+			if day.IsZero() {
+				day = releaseDay(r.Date)
+			}
+			return notesShown{title: title, md: entries[0].Body, day: day}
+		}
+	}
+	return notesShown{title: title, md: r.NotesIn(i18n.Locale()), day: releaseDay(r.Date)}
+}
+
 // notesDialog shows release notes: a title, the day (none when date is
-// zero), the Markdown, and Close with extra's buttons beside it.
-func (a *app) notesDialog(title string, date time.Time, md string, extra func(), done func()) {
+// zero), the Markdown or a progress bar while loading, and Close with
+// extra's buttons beside it.
+func (a *app) notesDialog(title string, date time.Time, md string, loading bool, extra func(), done func()) {
 	mg.Column().Style(s.Width(520), s.MaxWidth(640), s.Gap(sp4)).Children(func() {
 		mg.Column().Style(s.Gap(2)).Children(func() {
 			mg.Text(title).Style(titleText).Role(mg.RoleHeading)
@@ -807,7 +928,11 @@ func (a *app) notesDialog(title string, date time.Time, md string, extra func(),
 				mg.Text(locales.DayOtherYear(date)).Style(secondary)
 			}
 		})
-		mg.ScrollView().Style(s.MaxHeight(420)).Children(func() { markdown.View(md, nil) })
+		if loading {
+			mg.ProgressBar(-1).Style(s.Width(s.Fill)).Label(locales.UpdateWhatsNew())
+		} else {
+			mg.ScrollView().Style(s.MaxHeight(420)).Children(func() { markdown.View(md, nil) })
+		}
 		mg.Row().Style(s.Gap(sp2), s.Justify(s.End), s.Align(s.Center)).Children(func() {
 			button(locales.UpdateClose(), btnOpt{}).OnClick(done)
 			if extra != nil {
@@ -824,7 +949,10 @@ func mb(n int64) string {
 	case n >= 1<<20:
 		return fmt.Sprintf("%.1f MB", float64(n)/(1<<20))
 	}
-	return fmt.Sprintf("%d KB", (n+1023)>>10)
+	if kb := (n + 1023) >> 10; kb < 1024 {
+		return fmt.Sprintf("%d KB", kb)
+	}
+	return "1.0 MB"
 }
 
 // --- Settings › Advanced ---

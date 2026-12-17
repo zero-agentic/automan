@@ -324,6 +324,20 @@ func TestHelperFix(t *testing.T) {
 	if needsProvisioning("error: Developer Mode disabled") {
 		t.Error("Developer Mode asks for a profile")
 	}
+	// A paid team's wildcard profile lacks what the full app needs (#334):
+	// Xcode names the profile between the words.
+	for _, out := range []string{
+		`error: Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the Network Extensions capability. (in target 'AutomanTunnel' from project 'Automan')`,
+		`error: Provisioning profile "iOS Team Provisioning Profile: *" doesn't include the com.apple.developer.networking.networkextension entitlement. (in target 'AutomanTunnel' from project 'Automan')`,
+	} {
+		if !needsProvisioning(out) {
+			t.Errorf("%q does not ask for a profile", out)
+		}
+	}
+	// A personal team gets none from Apple: the lite build comes next.
+	if out := `error: Personal development teams, including "Ada", do not support the Network Extensions capability. (in target 'AutomanTunnel' from project 'Automan')`; needsProvisioning(out) {
+		t.Errorf("%q asks for a profile", out)
+	}
 }
 
 // TestXcodeRun runs a stand-in xcodebuild that waits for the phone, then

@@ -6,6 +6,7 @@ import (
 	hexenc "encoding/hex"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -13,6 +14,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -658,6 +660,209 @@ func TestAnUpdateErrorKeepsWholeCharacters(t *testing.T) {
 		if s := updateError(errors.New(pad + strings.Repeat("中", 100))); !utf8.ValidString(s) {
 			t.Errorf("the error ends in half a character: %q", s)
 		}
+	}
+}
+
+const testChangelogFeed = `{"entries": [
+	{"version": "0.1.3", "date": "2026-11-07", "notes": "- Third release", "localized_notes": {"zh-Hans": "- 第三版"}},
+	{"version": "0.1.2", "date": "2026-11-06", "notes": "- Second release"},
+	{"version": "0.1.1", "date": "2026-11-05", "notes": "- First release"},
+	{"version": "0.1.0", "date": "2026-11-04", "notes": "- Older release"}]}`
+
+// latestWith is latest.json offering version with notes and, with path,
+// its changelog.json there holding cl.
+func latestWith(srv, version, notes, path, cl string) string {
+	asset := sha256.Sum256([]byte("the zip of Automan.app"))
+	changelog := ""
+	if path != "" {
+		h := sha256.Sum256([]byte(cl))
+		changelog = fmt.Sprintf(`"changelog": {"url": %q, "sha256": %q, "size": %d}, `, srv+path, hexenc.EncodeToString(h[:]), len(cl))
+	}
+	return fmt.Sprintf(`{"version": %q, "tag": "v%s", "date": %q, "notes": %q, %s"assets": {%q: {"url": %q, "sha256": %q, "size": 22}}}`,
+		version, version, feedDate, notes, changelog, update.Platform(), srv+"/Automan.zip", hexenc.EncodeToString(asset[:]))
+}
+
+// notesTest is a client of version running with a feed serve answers.
+func notesTest(t *testing.T, running string, serve func(w http.ResponseWriter, r *http.Request, srv string)) *updateTest {
+	t.Helper()
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { serve(w, r, srv.URL) }))
+	t.Cleanup(srv.Close)
+	ut := newUpdateTest(t, fakeapi.Companion)
+	ut.u.Feed = srv.URL + "/latest.json"
+	ut.u.Version, ut.opt.Version = running, running
+	return ut
+}
+
+func notesLoaded(ut *updateTest, version string) func() bool {
+	return func() bool { n := ut.upd.notes.Peek(); return !n.loading && n.ver == version }
+}
+
+// TestUpdateNotesSinceTheRunningVersion: the update card's release notes
+// show every release since the running version from changelog.json, fetched
+// once, in the app's language; with one release ahead, its own notes.
+func TestUpdateNotesSinceTheRunningVersion(t *testing.T) {
+	var hits atomic.Int32
+	serve := func(w http.ResponseWriter, r *http.Request, srv string) {
+		switch r.URL.Path {
+		case "/latest.json":
+			io.WriteString(w, latestWith(srv, "0.1.3", "- Third release", "/changelog.json", testChangelogFeed))
+		case "/changelog.json":
+			hits.Add(1)
+			io.WriteString(w, testChangelogFeed)
+		default:
+			http.NotFound(w, r)
+		}
+	}
+	ut := notesTest(t, "0.1.1", serve)
+	ut.check(t)
+	tt := newTester(t, ut.view, 1280, 820)
+	settle(tt)
+	press(t, tt, "What's new in Automan 0.1.3")
+	ut.waitFor(t, "the changelog", notesLoaded(ut, "0.1.3"))
+	settle(tt)
+	if !tt.HasText("What's new in Automan 0.1.3") || !tt.HasText("Third release") || !tt.HasText("Second release") || !tt.HasText("Update now") {
+		t.Errorf("the release notes since 0.1.1: %q", tt.Texts())
+	}
+	if tt.HasText("First release") || tt.HasText("Older release") {
+		t.Errorf("the release notes show the running version or older: %q", tt.Texts())
+	}
+	inLanguage(t, "zh-Hans", tt)
+	settle(tt)
+	if !tt.HasText("第三版") || !tt.HasText("Second release") || tt.HasText("Third release") {
+		t.Errorf("the release notes in Chinese: %q", tt.Texts())
+	}
+	inLanguage(t, "en", tt)
+	settle(tt)
+	if n := hits.Load(); n != 1 {
+		t.Errorf("changelog.json fetched %d times, want 1", n)
+	}
+
+	ut = notesTest(t, "0.1.2", serve)
+	ut.check(t)
+	tt = newTester(t, ut.view, 1280, 820)
+	settle(tt)
+	press(t, tt, "What's new in Automan 0.1.3")
+	ut.waitFor(t, "the changelog", notesLoaded(ut, "0.1.3"))
+	settle(tt)
+	if !tt.HasText("Automan 0.1.3") || !tt.HasText(feedDay) || !tt.HasText("Third release") || tt.HasText("Second release") {
+		t.Errorf("the release notes of one release ahead: %q", tt.Texts())
+	}
+}
+
+// TestUpdateNotesFallBackToTheFeed: without changelog.json the release
+// notes are the feed's, and open again they try it anew.
+func TestUpdateNotesFallBackToTheFeed(t *testing.T) {
+	var fail atomic.Bool
+	fail.Store(true)
+	ut := notesTest(t, "0.1.1", func(w http.ResponseWriter, r *http.Request, srv string) {
+		switch {
+		case r.URL.Path == "/latest.json":
+			io.WriteString(w, latestWith(srv, "0.1.3", "- Third release", "/changelog.json", testChangelogFeed))
+		case r.URL.Path == "/changelog.json" && !fail.Load():
+			io.WriteString(w, testChangelogFeed)
+		case r.URL.Path == "/changelog.json":
+			http.Error(w, "unavailable", http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	ut.check(t)
+	tt := newTester(t, ut.view, 1280, 820)
+	settle(tt)
+	press(t, tt, "What's new in Automan 0.1.3")
+	ut.waitFor(t, "the failed changelog", func() bool { n := ut.upd.notes.Peek(); return !n.loading && n.failed == "0.1.3" })
+	settle(tt)
+	if !tt.HasText("Third release") || tt.HasText("Second release") {
+		t.Errorf("the feed's notes: %q", tt.Texts())
+	}
+	press(t, tt, "Close")
+	settle(tt)
+	fail.Store(false)
+	press(t, tt, "What's new in Automan 0.1.3")
+	ut.waitFor(t, "the changelog", notesLoaded(ut, "0.1.3"))
+	settle(tt)
+	if !tt.HasText("Third release") || !tt.HasText("Second release") {
+		t.Errorf("the release notes tried again: %q", tt.Texts())
+	}
+}
+
+// TestUpdateNotesCloseWhileLoadingAndStaleRefresh: a fetch that fails after
+// the notes closed and opened again fetches anew, and a fetch outlived by
+// a new check does not replace the newer release's notes.
+func TestUpdateNotesCloseWhileLoadingAndStaleRefresh(t *testing.T) {
+	clOld := strings.NewReplacer("Third", "Old third", "Second", "Old second").Replace(testChangelogFeed)
+	clNew := strings.NewReplacer("Third", "Fresh third", "Second", "Fresh second").Replace(testChangelogFeed)
+	var mode atomic.Value // "old", "none", "new"
+	mode.Store("old")
+	var hits atomic.Int32
+	var served atomic.Bool
+	holdFirst, holdSecond := make(chan struct{}), make(chan struct{})
+	started := make(chan struct{}, 2)
+	var ut *updateTest
+	ut = notesTest(t, "0.1.1", func(w http.ResponseWriter, r *http.Request, srv string) {
+		switch r.URL.Path {
+		case "/latest.json":
+			switch mode.Load() {
+			case "none":
+				io.WriteString(w, latestWith(srv, "0.1.1", "- Current", "", ""))
+			case "new":
+				io.WriteString(w, latestWith(srv, "0.1.3", "- Fresh third release", "/changelog-new.json", clNew))
+			default:
+				io.WriteString(w, latestWith(srv, "0.1.3", "- Old third release", "/changelog-old.json", clOld))
+			}
+		case "/changelog-old.json":
+			n := hits.Add(1)
+			started <- struct{}{}
+			if n == 1 {
+				ut.async.held(func() { <-holdFirst })
+				http.Error(w, "unavailable", http.StatusServiceUnavailable)
+				return
+			}
+			ut.async.held(func() { <-holdSecond })
+			served.Store(true)
+			io.WriteString(w, clOld)
+		case "/changelog-new.json":
+			io.WriteString(w, clNew)
+		default:
+			http.NotFound(w, r)
+		}
+	})
+	var once1, once2 sync.Once
+	release1 := func() { once1.Do(func() { close(holdFirst) }) }
+	release2 := func() { once2.Do(func() { close(holdSecond) }) }
+	t.Cleanup(func() { release1(); release2() })
+	ut.check(t)
+	tt := newTester(t, ut.view, 1280, 820)
+	settle(tt)
+
+	press(t, tt, "What's new in Automan 0.1.3")
+	<-started
+	settle(tt)
+	press(t, tt, "Close")
+	settle(tt)
+	press(t, tt, "What's new in Automan 0.1.3")
+	settle(tt)
+	release1()
+	ut.waitFor(t, "the second fetch", func() bool { return hits.Load() == 2 })
+	<-started
+	settle(tt)
+	press(t, tt, "Close")
+	settle(tt)
+	mode.Store("none")
+	ut.check(t)
+	mode.Store("new")
+	ut.check(t)
+	release2()
+	ut.waitFor(t, "the stale fetch", served.Load)
+	ut.sync()
+
+	settle(tt)
+	press(t, tt, "What's new in Automan 0.1.3")
+	ut.waitFor(t, "the fresh changelog", notesLoaded(ut, "0.1.3"))
+	settle(tt)
+	if !tt.HasText("Fresh third release") || !tt.HasText("Fresh second release") || tt.HasText("Old third release") || tt.HasText("Old second release") {
+		t.Errorf("the release notes after a new check: %q", tt.Texts())
 	}
 }
 

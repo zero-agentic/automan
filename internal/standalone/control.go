@@ -34,6 +34,7 @@ import (
 //	{"cmd":"history","before":<ms>,"limit":20}          → {"ok":true,"history":[...],"more":true}
 //	                                                      (History: PastTask, newest first; both fields optional)
 //	{"cmd":"history","id":"..."}                        → {"ok":true,"history":[the task, with its steps]}
+//	{"cmd":"history_delete","id":"..."}                 → {"ok":true}  (DeleteTask; "running" while it runs)
 //	{"cmd":"check","service":"...","key":"...",...}     → {"ok":true,"check":{...}}  (StartRequest; ai.CheckResult)
 //	{"cmd":"usage","since":"2006-01-02"}                → {"ok":true,"usage":[...]}  (runtime.UsageRow, newest first)
 //	{"cmd":"steer","text":"...","screen":true,"images":[...]} → {"ok":true,"id":"m1"}  (Steer: to the running task; screen and images optional)
@@ -169,6 +170,7 @@ const (
 	CodeBusy     = "busy"      // a task already runs
 	CodeComputer = "computer"  // ErrComputer: Automan on a computer uses the phone
 	CodeGone     = "gone"      // ErrGone: the task is no longer in the history
+	CodeRunning  = "running"   // gateway.ErrTaskRunning: history_delete of a task that runs
 	// The person's messages to the agent (steer, continue).
 	CodeEmpty          = "empty"           // no message
 	CodeNotRunning     = "not_running"     // no task runs to send it to
@@ -202,6 +204,8 @@ func codeOf(err error) string {
 		return CodeShared
 	case errors.Is(err, ErrGone):
 		return CodeGone
+	case errors.Is(err, gateway.ErrTaskRunning):
+		return CodeRunning
 	case errors.Is(err, operator.ErrEmpty):
 		return CodeEmpty
 	case errors.Is(err, operator.ErrNotRunning):
@@ -308,6 +312,10 @@ func (c *Core) handle(r request) reply {
 		err = c.OldHomeTold()
 	case "history":
 		return c.history(r)
+	case "history_delete":
+		ctx, cancel := context.WithTimeout(c.ctx, historyWait)
+		defer cancel()
+		err = c.DeleteTask(ctx, r.ID)
 	case "steer":
 		var m runtime.Message
 		switch r.DeliverAs {

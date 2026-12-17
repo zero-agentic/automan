@@ -81,9 +81,15 @@ jobs:
         run: |
           # For up to ten minutes: FFmpeg-Builds deletes its latest release
           # and makes it again with each new build, so it is missing while
-          # the builds upload, a few minutes.
+          # the builds upload, a few minutes, and sometimes far longer. Then
+          # the same build from its newest dated release (autobuild-*),
+          # whose archives carry the git version instead of "latest".
           for try in {1..20}; do
             gh release download latest --repo "$FFMPEG_REPO" --pattern "$FFMPEG" --dir "$RUNNER_TEMP/ffmpeg-archive" --clobber && exit 0
+            tag=$(gh api "repos/$FFMPEG_REPO/releases?per_page=10" --jq '[.[] | select(.tag_name | startswith("autobuild-"))][0].tag_name' || true)
+            if [ -n "$tag" ]; then
+              gh release download "$tag" --repo "$FFMPEG_REPO" --pattern "${FFMPEG/-latest/}" --dir "$RUNNER_TEMP/ffmpeg-archive" --clobber && exit 0
+            fi
             sleep 30
           done
           exit 1

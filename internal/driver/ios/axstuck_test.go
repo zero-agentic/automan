@@ -24,7 +24,7 @@ func (s *axStuck) count() int {
 // silent, the first three minutes ago and the other a minute ago.
 func (p *fallbackPhone) stuckRun() {
 	now := time.Now()
-	s := &p.d.stuck
+	s := p.d.stuck
 	s.mu.Lock()
 	s.reads, s.first, s.last = 2, now.Add(-3*time.Minute), now.Add(-time.Minute)
 	s.mu.Unlock()
@@ -34,10 +34,19 @@ func (p *fallbackPhone) stuckRun() {
 // that found the daemon stuck.
 func (p *fallbackPhone) stuckFound() {
 	now := time.Now()
-	s := &p.d.stuck
+	s := p.d.stuck
 	s.mu.Lock()
 	s.reads, s.first, s.last, s.cause = 4, now.Add(-4*time.Minute), now.Add(-time.Minute), errSilentWalk
 	s.since = now.Add(-2 * time.Minute)
+	s.mu.Unlock()
+}
+
+// retryDue moves the run back by stuckRetry, so that the next read asks
+// the phone again rather than being paced.
+func (p *fallbackPhone) retryDue() {
+	s := p.d.stuck
+	s.mu.Lock()
+	s.first, s.last = s.first.Add(-stuckRetry), s.last.Add(-stuckRetry)
 	s.mu.Unlock()
 }
 
@@ -47,7 +56,7 @@ func TestAXStuckRun(t *testing.T) {
 	var s axStuck
 	step := func(at time.Duration, want bool) {
 		t.Helper()
-		if due, _, _ := s.silent(t0.Add(at), errSilent); due != want {
+		if due, _, _ := s.silent(t0.Add(at), errSilent, false); due != want {
 			t.Fatalf("a silent read at %v: due = %v, want %v", at, due, want)
 		}
 	}
@@ -131,6 +140,7 @@ func TestStuckDaemonTellsTheAgent(t *testing.T) {
 	}
 	// A new session's handshake that timed out wraps the deadline.
 	p.insp.walkErr = fmt.Errorf("%w: %w", errAXDaemon, context.DeadlineExceeded)
+	p.retryDue()
 	_, _, next := p.read(t)
 	if !errors.As(next, &se) || !errors.Is(se.Cause, context.DeadlineExceeded) {
 		t.Fatalf("the next read error = %v, want the daemon stuck after a deadline", next)
@@ -158,6 +168,7 @@ func TestStuckDaemonTellsTheAgent(t *testing.T) {
 	}
 
 	p.insp.walkErr, p.insp.nodes = nil, []axNode{owned(951, "Shopping list, Heading")}
+	p.retryDue()
 	if s, _, err := p.read(t); err != nil || s.App != notesFront {
 		t.Fatalf("read = %+v, %v", s, err)
 	}
@@ -194,6 +205,7 @@ func TestStuckNeedsAPicture(t *testing.T) {
 	p.stuckRun()
 	var se *axStuckError
 	for range 2 {
+		p.retryDue()
 		if _, _, err := p.readBlind(t); errors.As(err, &se) || !errors.Is(err, errAXWalk) {
 			t.Fatalf("read error = %v, want the walk's", err)
 		}
@@ -205,6 +217,7 @@ func TestStuckNeedsAPicture(t *testing.T) {
 	p.d.stuck.mu.Lock()
 	p.d.stuck.shotAt = time.Time{}
 	p.d.stuck.mu.Unlock()
+	p.retryDue()
 	if _, _, err := p.readBlind(t); !errors.As(err, &se) {
 		t.Fatalf("read error = %v, want the daemon stuck", err)
 	}
@@ -380,13 +393,141 @@ func TestSilentDaemonWarnsEarly(t *testing.T) {
 	}
 
 	// A read that succeeded with the picture's text alone stays usable
-	// before stuckFor (ac2ee77f).
+	// before stuckFor (ac2ee77f), and the reads after it are not paced.
+	p.retryDue()
 	if s, _, err := p.read(t); err != nil || s == nil {
 		t.Errorf("OCR-only read after silent reads returned %+v, %v; want screen", s, err)
 	}
+	if s, st, err := p.read(t); err != nil || s == nil || st.Source == "paced" {
+		t.Errorf("a read right after an OCR-only read returned %+v, %v, source %q; want screen", s, err, st.Source)
+	}
 
 	p.insp.walkErr, p.insp.nodes = nil, []axNode{owned(951, "Shopping list, Heading")}
+	p.retryDue()
 	if _, _, err := p.read(t); err != nil || p.d.stuck.count() != 0 {
 		t.Fatalf("an answered read: %v, %d silent reads", err, p.d.stuck.count())
+	}
+}
+
+// TestStuckRunOutlivesTheConnection (GitHub issue #340): an iPhone 17 Pro
+// Max on iOS 27.2.1 stayed silent for over 25 minutes, but each
+// connection of it (phone_connect again, the cable, the tunnel) began the
+// count anew and none lasted the two minutes. A connection of the same
+// phone goes on with the reads of the one before; the checkup of a new
+// connection says nothing stuck until a read finds it so again (the
+// person may have restarted the iPhone meanwhile), and the first that
+// does says so at once. Another phone begins with nothing.
+func TestStuckRunOutlivesTheConnection(t *testing.T) {
+	info := driver.Info{ID: "00008150-0001STUCKAGAIN"}
+	p := newFallbackPhone()
+	p.d.stuck = newDevice(info, fakeLink(), nil).stuck
+	p.stuckFound()
+
+	again := newDevice(info, fakeLink(), nil)
+	if ck := again.checkReading(t.Context()); ck.Status != driver.CheckPass {
+		t.Errorf("the checkup of a new connection, before any read = %+v", ck)
+	}
+	q := newFallbackPhone()
+	q.d.stuck = again.stuck
+	q.insp.walkErr = errSilentWalk
+	q.d.lastShot.Store(time.Now().UnixNano())
+	_, _, err := q.read(t)
+	var se *axStuckError
+	if !errors.As(err, &se) || se.For < 4*time.Minute {
+		t.Fatalf("the first silent read of a new connection: %v", err)
+	}
+	if ck := again.checkReading(t.Context()); ck.Status != driver.CheckFail ||
+		!strings.Contains(ck.Detail, "answered none of 5 screen reads") {
+		t.Errorf("checkup = %+v", ck)
+	}
+
+	if n := newDevice(driver.Info{ID: "00008150-0002OTHERPHONE"}, fakeLink(), nil).stuck.count(); n != 0 {
+		t.Errorf("another phone begins with %d silent reads", n)
+	}
+}
+
+// TestSilentDaemonPacesReads (GitHub issue #273, an iPad mini on iPadOS
+// 27.3: 32 silent reads in a row over 3m15s, some 3 s apart): once two
+// reads in a row found the daemon silent, a read within stuckRetry of the
+// last asks the inspector nothing, does not count, and says so at once, in
+// the words of the run: the early warning, or the daemon stuck. The first
+// read after stuckRetry asks again; an answer then ends the run.
+func TestSilentDaemonPacesReads(t *testing.T) {
+	p := newFallbackPhone()
+	p.insp.walkErr = errSilentWalk
+	p.d.lastShot.Store(time.Now().UnixNano())
+	for range 2 {
+		p.readBlind(t)
+	}
+	walks, pings := p.insp.counts()
+	_, st, err := p.readBlind(t)
+	var se *axSilentError
+	if !errors.As(err, &se) || se.Wait <= 0 || se.Wait > stuckRetry || se.Reads != 2 {
+		t.Fatalf("a read within stuckRetry: %v", err)
+	}
+	if w, pg := p.insp.counts(); w != walks || pg != pings || p.d.stuck.count() != 2 || st.Source != "paced" {
+		t.Errorf("a paced read asked the phone: %d walks, %d pings (before %d, %d), %d silent reads, source %q",
+			w, pg, walks, pings, p.d.stuck.count(), st.Source)
+	}
+	for _, want := range []string{"Automan did not ask the phone again for this read", "at most every 15 seconds, next in 15 seconds"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the paced read's words lack %q: %s", want, err)
+		}
+	}
+	if logs := p.logs.String(); !strings.Contains(logs, "paced=15s") {
+		t.Errorf("the log does not mark the paced read: %s", logs)
+	}
+
+	p.retryDue()
+	if _, _, err := p.readBlind(t); !errors.As(err, &se) || se.Wait != 0 || se.Reads != 3 {
+		t.Fatalf("a read after stuckRetry: %v", err)
+	}
+	if w, _ := p.insp.counts(); w == walks {
+		t.Error("a read after stuckRetry did not ask the phone")
+	}
+
+	p.stuckFound()
+	p.d.stuck.mu.Lock()
+	p.d.stuck.last = time.Now()
+	p.d.stuck.mu.Unlock()
+	_, _, err = p.readBlind(t)
+	var stuck *axStuckError
+	if !errors.As(err, &stuck) || stuck.Wait <= 0 || !strings.Contains(err.Error(), "Automan did not ask the phone again") {
+		t.Fatalf("a paced read of a stuck daemon: %v", err)
+	}
+
+	p.insp.walkErr, p.insp.nodes = nil, []axNode{owned(951, "Shopping list, Heading")}
+	p.retryDue()
+	if _, _, err := p.read(t); err != nil || p.d.stuck.count() != 0 {
+		t.Fatalf("an answered read: %v, %d silent reads", err, p.d.stuck.count())
+	}
+}
+
+// TestStuckWordsNameTheIPad (GitHub issue #273): on an iPad the agent's
+// words and the checkup name the iPad.
+func TestStuckWordsNameTheIPad(t *testing.T) {
+	p := newFallbackPhone()
+	p.d.info.Model = "iPad14,1"
+	p.insp.walkErr = errSilentWalk
+	p.d.lastShot.Store(time.Now().UnixNano())
+	p.stuckRun()
+	_, _, err := p.read(t)
+	var se *axStuckError
+	if !errors.As(err, &se) {
+		t.Fatalf("read error = %v, want the daemon stuck", err)
+	}
+	ck := p.d.checkReading(t.Context())
+	for _, msg := range []string{err.Error(), ck.Detail} {
+		if strings.Contains(msg, "iPhone") || !strings.Contains(msg, "restarting the iPad") {
+			t.Errorf("words on an iPad: %s", msg)
+		}
+	}
+	for _, want := range []string{"the iPad's accessibility service", "reconnecting the iPad", "Do not try to restart the iPad yourself"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the agent's words lack %q: %s", want, err)
+		}
+	}
+	if w := (&axSilentError{Reads: 2, Cause: errSilentWalk, Device: "iPad"}).Error(); !strings.HasPrefix(w, "the iPad's accessibility service did not answer") {
+		t.Errorf("the early warning on an iPad: %s", w)
 	}
 }

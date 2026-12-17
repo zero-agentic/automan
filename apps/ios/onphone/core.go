@@ -19,6 +19,7 @@
 //	{"cmd":"ui","on":true}                  → {"ok":true}  (Automan's app came to the front or left)
 //	{"cmd":"history","before_ms":0,"limit":20} → {"ok":true,"history":[...],"more":true}  (standalone.PastTask, newest first)
 //	{"cmd":"history","id":"..."}             → {"ok":true,"history":[{...,"steps":[...]}]}, or the code gone
+//	{"cmd":"history_delete","id":"..."}      → {"ok":true}, or the code running while the task or its agent runs
 //	{"cmd":"info"}                          → {"ok":true,"info":{...}}
 //	{"cmd":"steer","text":"..."}             → {"ok":true,"id":"m1"}  (a message to the running task; "deliver_as":"follow_up" for when it would stop)
 //	{"cmd":"clear_queue"} / {"cmd":"take_returned"} → {"ok":true,"messages":[...]}  (standalone.Taken: the person's messages back for the box)
@@ -37,7 +38,8 @@
 // A failed command replies {"ok":false,"error":"...","code":"..."}, where
 // code, when set, is what Automan's screens put into words: no_device,
 // no_key, no_task, no_model, busy, computer (Automan on a computer uses the
-// phone: claims.go) or gone (the need was answered or expired), and for
+// phone: claims.go), gone (the need was answered or expired) or running
+// (history_delete of a task that runs), and for
 // the person's messages empty, not_running and cannot_continue, for model too_long, and for the notes memory_sensitive,
 // memory_long, memory_full, memory_empty or memory_gone (standalone's Code
 // constants).
@@ -312,6 +314,12 @@ func (c *Core) handle(r request) reply {
 		return reply{OK: true}
 	case "history":
 		return c.history(ctx, r)
+	case "history_delete":
+		ctx, cancel := context.WithTimeout(ctx, historyWait)
+		defer cancel()
+		if err := c.sc.DeleteTask(ctx, r.ID); err != nil {
+			return fail(standalone.Code(err), err)
+		}
 	case "info":
 		return reply{OK: true, Info: c.info()}
 	case "steer":

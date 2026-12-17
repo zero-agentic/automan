@@ -53,6 +53,9 @@ func (ed *rpaEditor) deviceFields(r spec.Ref, get func(spec.Flow) spec.Step, upd
 		func(f spec.Flow) string { return str(f, "appearance") }, set("appearance"))
 	ed.location(r.AtField("action.location"), func(f spec.Flow) any { return args(f)["location"] },
 		func(f spec.Flow, v any) spec.Flow { return put(f, "location", v) })
+	segments(ed, r.AtField("action.fold"), locales.GwSwitchFold(), append([]string{""}, spec.Folds...),
+		[]string{locales.RpaDeviceKeep(), locales.GwValueFoldClosed(), locales.GwValueFoldHalf(), locales.GwValueFoldOpen()},
+		func(f spec.Flow) string { return str(f, "fold") }, set("fold"))
 	choice(ed, r.AtField("action.reset"), locales.RpaFieldReset(), append([]string{""}, spec.DeviceResets...), rpaResetName,
 		func(f spec.Flow) string { return strings.Join(rpaStrings(args(f)["reset"]), ",") },
 		func(f spec.Flow, v string) spec.Flow {
@@ -127,6 +130,9 @@ func rpaDeviceSummary(a *spec.Action) []rpaArg {
 	}
 	if lat, lng, ok := rpaLatLng(args["location"]); ok {
 		out = append(out, w(locales.GwSwitchLocation()), rpaValue(strconv.FormatFloat(lat, 'f', -1, 64)+", "+strconv.FormatFloat(lng, 'f', -1, 64)))
+	}
+	if v, _ := args["fold"].(string); v != "" {
+		out = append(out, w(locales.GwSwitchFold()), rpaValue(rpaFoldName(v)))
 	}
 	if v := rpaStrings(args["reset"]); len(v) > 0 {
 		out = append(out, w(locales.RpaFieldReset()), rpaValue(rpaResetName(strings.Join(v, ","))))
@@ -212,6 +218,19 @@ func rpaAppearanceName(v string) string {
 	return v
 }
 
+// rpaFoldName is a fold as a choice says it.
+func rpaFoldName(v string) string {
+	switch v {
+	case "closed":
+		return locales.GwValueFoldClosed()
+	case "half":
+		return locales.GwValueFoldHalf()
+	case "open":
+		return locales.GwValueFoldOpen()
+	}
+	return v
+}
+
 // rpaResetName is what a device action puts back, its names joined by
 // commas, as one choice says it.
 func rpaResetName(v string) string {
@@ -229,6 +248,8 @@ func rpaResetName(v string) string {
 			names[i] = locales.GwSwitchAppearance()
 		case "location":
 			names[i] = locales.GwSwitchLocation()
+		case "fold":
+			names[i] = locales.GwSwitchFold()
 		case "language":
 			names[i] = locales.RpaDeviceLanguage()
 		}

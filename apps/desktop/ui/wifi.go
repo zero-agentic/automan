@@ -25,10 +25,15 @@ import (
 // that lacks the mark Automan left on the phone (driver.SetupPhoneChanged)
 // waits on its page for the person to trust it, which they do when they
 // reset the phone or set it up again, or to plug the phone in.
+//
+// With Settings › Phones' "Add new Android phones automatically" off, an
+// Android phone or emulator Automan has not used waits the same way
+// (driver.SetupConfirmNew, newPhone): its page, Settings › Phones and Add
+// phone › Android show Use and Ignore.
 
 type (
-	// foundChooser answers a phone found on Wi-Fi (gateway.UseFoundPhone,
-	// IgnoreFoundPhone).
+	// foundChooser answers a phone found on Wi-Fi or a new one
+	// (gateway.UseFoundPhone, IgnoreFoundPhone).
 	foundChooser interface {
 		UseFoundPhone(deviceID string) error
 		IgnoreFoundPhone(ctx context.Context, deviceID string) error
@@ -119,9 +124,10 @@ func (a *app) useFound(id, name string) {
 }
 
 // ignoreFound tells the gateway to leave the phone alone: it goes off the
-// list until it is plugged in.
-func (a *app) ignoreFound(id, name string) {
+// list until it is plugged in (a new one: plugged in again).
+func (a *app) ignoreFound(d gateway.DeviceView) {
 	fc, ok := a.api.(foundChooser)
+	id, name, isNew := d.Info.ID, d.Info.Name, newPhone(d)
 	if !ok || a.link.foundBusy.PeekHas(id) {
 		return
 	}
@@ -137,12 +143,16 @@ func (a *app) ignoreFound(id, name string) {
 				return
 			}
 			a.forgetLinks(id)
+			if isNew {
+				a.toast(locales.NewPhoneIgnored(name))
+				return
+			}
 			a.toast(locales.FoundIgnored(name))
 		})
 	})
 }
 
-// foundButtons are Use and Ignore for a phone found on Wi-Fi.
+// foundButtons are Use and Ignore for a phone found on Wi-Fi or a new one.
 func (a *app) foundButtons(d gateway.DeviceView, small bool) {
 	id, name := d.Info.ID, d.Info.Name
 	_, can := a.api.(foundChooser)
@@ -151,7 +161,7 @@ func (a *app) foundButtons(d gateway.DeviceView, small bool) {
 		button(locales.FoundUse(), btnOpt{kind: btnPrimary, small: small}).Label(locales.FoundUseLabel(name)).Disabled(off).
 			OnClick(func() { a.useFound(id, name) })
 		button(locales.FoundIgnore(), btnOpt{small: small}).Label(locales.FoundIgnoreLabel(name)).Disabled(off).
-			OnClick(func() { a.ignoreFound(id, name) })
+			OnClick(func() { a.ignoreFound(d) })
 		mg.Show(func() bool { return a.link.foundBusy.Has(id) }, func() { spinner() })
 	})
 }
@@ -170,26 +180,35 @@ func statePage(fn func()) mg.Element {
 
 var stateNote = s.Of(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.TextAlign(s.Center))
 
-// foundPage is the Phone screen of a phone found on Wi-Fi: what it is, why
-// Automan waits, and Use and Ignore.
+// foundPage is the Phone screen of a phone found on Wi-Fi, or of a new one:
+// what it is, why Automan waits, and Use and Ignore.
 func (a *app) foundPage(d gateway.DeviceView) {
+	icon, title := icWifi, locales.FoundTitle(d.Info.Name)
+	useNote, ignoreNote := locales.FoundUseNote(), locales.FoundIgnoreNote()
+	if newPhone(d) {
+		icon, title = icAndroid, locales.NewPhoneTitle(d.Info.Name)
+		useNote, ignoreNote = locales.NewPhoneUseNote(), locales.NewPhoneIgnoreNote()
+	}
 	statePage(func() {
-		stateIcon(icWifi, pal.accentInk)
-		stateTitle(locales.FoundTitle(d.Info.Name))
+		stateIcon(icon, pal.accentInk)
+		stateTitle(title)
 		if line := foundLine(d); line != "" {
 			mg.Text(line).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3))
 		}
 		mg.Text(foundDetail(d)).Style(secondary, s.TextAlign(s.Center))
 		mg.Box().Style(s.Height(4))
 		a.foundButtons(d, false)
-		mg.Text(locales.FoundUseNote()).Style(stateNote)
-		mg.Text(locales.FoundIgnoreNote()).Style(stateNote)
+		mg.Text(useNote).Style(stateNote)
+		mg.Text(ignoreNote).Style(stateNote)
 	})
 }
 
 // foundDetail says why Automan waits for the person to say whether a phone
-// it found is theirs.
+// it found, or a new one, is theirs.
 func foundDetail(d gateway.DeviceView) string {
+	if newPhone(d) {
+		return locales.NewPhoneDetail()
+	}
 	if d.Info.Platform == driver.Android {
 		return locales.FoundDetailAndroid()
 	}

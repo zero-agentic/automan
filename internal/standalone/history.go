@@ -6,6 +6,7 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/zero-agentic/automan/harness/runtime"
@@ -247,6 +248,9 @@ func (c *Core) record(device string, s operator.Status) {
 	}
 	c.runMu.Lock()
 	defer c.runMu.Unlock()
+	if c.taskOf(device, operator.Status{TaskID: t.ID}) == nil {
+		return // the person deleted it meanwhile (DeleteTask)
+	}
 	c.runs = keepRuns(c.runs, r, cutoff)
 	if !c.kept() {
 		return
@@ -270,6 +274,41 @@ func keepRuns(runs []runRecord, r runRecord, cutoff int64) []runRecord {
 		out = out[n-maxRuns:]
 	}
 	return out
+}
+
+// DeleteTask deletes a task that ended from the history, with its steps,
+// screenshots and the core's record of it, as the person asks in Activity.
+// A task the history no longer has is no error; one that still runs, or
+// whose agent has not ended yet, is gateway.ErrTaskRunning, and nothing is
+// deleted. The task the home screen still shows to continue goes from it
+// too: continuing a task that is gone would start one that is never
+// recorded.
+func (c *Core) DeleteTask(ctx context.Context, id string) error {
+	if id == "" {
+		return errors.New("no task to delete")
+	}
+	st := c.State()
+	shown := st.Task != nil && st.Task.ID == id
+	if shown && st.Agent != nil && st.Agent.Running {
+		return gateway.ErrTaskRunning
+	}
+	if err := c.G.DeleteTasks(ctx, []string{id}); err != nil {
+		return err
+	}
+	if shown {
+		c.Dismiss()
+	}
+	c.runMu.Lock()
+	defer c.runMu.Unlock()
+	i := slices.IndexFunc(c.runs, func(r runRecord) bool { return r.Task == id })
+	if i < 0 {
+		return nil
+	}
+	c.runs = slices.Delete(c.runs, i, i+1)
+	if !c.kept() {
+		return nil
+	}
+	return writeJSON(c.opt.Home.Runs(), c.runs)
 }
 
 // runIndex is the records by task.

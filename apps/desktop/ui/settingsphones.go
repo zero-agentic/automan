@@ -158,7 +158,15 @@ func (v *settingsView) phoneListRow(d *mg.Store[gateway.DeviceView], sel *mg.Sel
 	if dv.Info.Platform == driver.IOS {
 		ic = icIphone
 	}
-	found := d.Select(func(x *gateway.DeviceView) bool { return foundOnWiFi(*x) })
+	waiting := d.Select(func(x *gateway.DeviceView) string {
+		switch {
+		case newPhone(*x):
+			return locales.SettingsPhonesNew()
+		case foundOnWiFi(*x):
+			return locales.SettingsPhonesFound()
+		}
+		return ""
+	})
 	name := d.Select(func(x *gateway.DeviceView) string { return x.Info.Name })
 	model := d.Select(func(x *gateway.DeviceView) string {
 		if x.Info.Model == x.Info.Name {
@@ -169,8 +177,8 @@ func (v *settingsView) phoneListRow(d *mg.Store[gateway.DeviceView], sel *mg.Sel
 	v.listItem(func() bool { return sel.Is(id) }, dv.Info.Name, func() { a.phoneSel.Set(id) }, func() { phoneListTile(ic) }, func() {
 		mg.Text(name).Style(s.FontWeight(fwMedium), s.SingleLine(true), s.MinWidth(0))
 		mg.Row().Style(s.Gap(6), s.Align(s.Center), s.MinWidth(0)).Children(func() {
-			mg.Show(found, func() {
-				mg.Text(locales.SettingsPhonesFound()).Style(caption)
+			mg.Show(func() bool { return waiting.Get() != "" }, func() {
+				mg.Text(waiting).Style(caption)
 			}, func() { phoneState(d) })
 			mg.Show(func() bool { return model.Get() != "" }, func() {
 				mg.Text(func() string { return "· " + model.Get() }).Style(caption, s.SingleLine(true), s.MinWidth(0))
@@ -201,6 +209,8 @@ func (v *settingsView) allPhones() {
 		type shown struct{ quiet, awake bool }
 		group().Children(func() {
 			mg.DynamicOn(func() shown { return shown{a.quietRestartShown(), a.awayKeepAwakeShown()} }, func(sh shown) {
+				a.settingToggle(locales.SettingsPhonesAutoAdd(), locales.SettingsPhonesAutoAddDesc(), false,
+					func(s *Settings) *bool { return &s.AutoAddPhones }, a.applyAutoAdd)
 				a.settingToggle(locales.SettingsPhonesWiFi(), locales.SettingsPhonesWiFiDesc(), !sh.quiet && !sh.awake,
 					func(s *Settings) *bool { return &s.IOSWiFi }, a.applyWiFi)
 				if sh.quiet {
@@ -397,22 +407,27 @@ func (a *app) setLiveOwn(id string, c ownChoice) {
 	})
 }
 
-// phoneDetail is a phone's head and tabs; a phone found on Wi-Fi has only
-// Use and Ignore.
+// phoneDetail is a phone's head and tabs; a phone found on Wi-Fi, or a new
+// one, has only Use and Ignore.
 func (v *settingsView) phoneDetail(d *mg.Store[gateway.DeviceView]) {
 	a := v.a
 	dv := d.Peek()
-	found := d.Select(func(x *gateway.DeviceView) bool { return foundOnWiFi(*x) })
-	mg.Show(found, func() {
+	waiting := d.Select(func(x *gateway.DeviceView) bool { return waitsForUse(*x) })
+	mg.Show(waiting, func() {
 		group().Children(func() {
 			groupRow(mg.Row().Style(s.Gap(sp4), s.Align(s.Center)), true).Children(func() {
 				phoneHead(d, func() string {
-					if l := foundLine(d.Get()); l != "" {
-						return l + " · " + locales.SettingsPhonesFound()
+					x := d.Get()
+					line := locales.SettingsPhonesFound()
+					if newPhone(x) {
+						line = locales.SettingsPhonesNew()
 					}
-					return locales.SettingsPhonesFound()
+					if l := foundLine(x); l != "" {
+						return l + " · " + line
+					}
+					return line
 				})
-				a.foundButtons(dv, true)
+				a.foundButtons(d.Peek(), true)
 			})
 		})
 	}, func() {
