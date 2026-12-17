@@ -4,8 +4,37 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 ## Unreleased
 
+#### Features
+
+- Settings › Phones › Add new Android phones automatically (on by default). Turn it off and an Android phone or emulator Automan hasn't used waits in the list as a new phone until you choose Use: Automan installs nothing on it, changes nothing on it and lets no agent use it. Phones used before, and emulators started from Add phone, connect as before.
+- iPhone: agents can fold a foldable iPhone (iPhone Duo, iOS 27) with `phone_device` `fold` (closed, half open, open), and RPA device steps can too. Automan follows the phone to the screen in use as it folds, whoever folds it.
+- iPhone and iPad on iOS 27: turning the screen works without Automan on the iPhone where the phone supports it, for agents and for Rotate in the ⋯ menu.
+- What's new on the update card shows the notes of every release since the version you run, not only the newest.
+- iPhone app: swipe a task in Activity to delete it with its steps, screenshots and recordings, and touch and hold a task's words to select and copy them.
+
+#### Improvements
+
 - Settings › Phones lists the phones, with a search and filters (All, iPhone, Android, Offline), beside the one chosen. All phones sets defaults for every phone (Work in the background, Read network traffic, Connection, Live picture while idle) and shows which phones are set on their own, to put back on the default one by one or all together; new phones follow the defaults from the start. A phone's own settings are on three tabs (Unlock, Screen and tasks, Connection), and the tab stays as you go from phone to phone. After this update every phone follows the defaults until you set it again.
 - Settings › Advanced › Network proxy: Test connection reaches Ask Automan's model and GitHub the way the proxy setting routes them, and shows how long each took or why it failed.
+- An approval no longer comes twice on the computer, as the floating approval card and a notification that covered it: the card alone shows it.
+- Android: opening an app by name and showing app names no longer wait while Automan reads the phone's app list again.
+- iPhone: while the accessibility service does not answer, Automan asks it at most every 15 seconds and answers the reads in between at once, instead of making the agent wait seconds for each; the words name the iPad on an iPad.
+- iPhone: the count of silent screen reads carries across reconnections, so the advice to restart the iPhone shows up even if the phone reconnected meanwhile; when an agent's first look at a phone fails, it is told the phone stays with its task.
+
+#### Fixes
+
+- iPhone: a tap is not sent when a notification banner sliding in covers its target, and a tap at the top of the screen waits once when the banner check cannot tell; a tap that brings another app to the front says which app came up and returns uncertain, and the status bar's ◀ back link is named when it may have taken a tap.
+- Android: taps that open a permission dialog, the share sheet or the photo picker, or a button that closes its app, no longer come back as uncertain or stop a batch.
+- iPad in landscape: elements on the Home Screen, Dock, App Library and system alerts show where they really are.
+- iPhone and iPad mirror: no black strip at the right and bottom, and an iPad's rounded corners no longer cut into its status bar.
+- Installing Automan on an iPhone with a paid Apple developer team gets the full app with its own VPN instead of the lite one; installing an iPhone app from a `.app` path ending in a slash works.
+- Unlock without asking works on phones such as the Galaxy Z Flip4, whose touchscreen sends a key of its own when the phone wakes.
+- Android: with Route over the cable during tasks, a phone keeps its web when its connection drops for a moment or moves to Wi-Fi, and a phone that stops answering no longer stalls Read network traffic; a dual-stack phone on Wi-Fi is reached at its new address at once.
+- Android: the background screen no longer sticks when its Wireless debugging connection closes; listing the phone's Automan folder no longer hangs on a folder the phone refuses to read; an install interrupted by the phone going offline leaves no APK copy behind.
+- Network traffic agents read no longer shows a token in a link's fragment, nor a credential after "Bearer" on the next line or after a tab; Nano payment links (`nano:`, `xrb:`) ask under Payments.
+- Files an agent copies to the phone are refused when one is swapped for a link while it is copied.
+- A one-time schedule on a day the clocks go forward at midnight runs on that day; an approval withdrawn before you answered keeps no waiting time instead of a negative one; update and traffic sizes just under the next unit show in that unit (1.0 MB, not 1024 KB).
+- `automan app` with a word it does not take stops with its usage; pairing errors from an iPhone no longer cut a character in half.
 
 ## 0.1.1 (2026-12-15)
 

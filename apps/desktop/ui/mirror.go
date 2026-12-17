@@ -62,8 +62,12 @@ type mirror struct {
 	// once a still may hold its picture.
 	recheck func()
 
-	bitmap *mg.Bitmap   // the picture at its own size
-	frame  *video.Frame // the picture the bitmap shows
+	bitmap  *mg.Bitmap   // the picture at its own size
+	frame   *video.Frame // the picture the bitmap shows
+	visible video.YUV    // the frame without the stream's padding, sharing its planes
+	// screenW, screenH are the screen's size before rotation, without the
+	// stream's padding (driver.ScreenSizer); zero when unknown.
+	screenW, screenH int
 	// halves are the picture halved, once and more, for the screens that
 	// show it at half its size or less (mirrorLevel), made as they paint.
 	halves halvings
@@ -355,6 +359,10 @@ func (m *mirror) open() {
 		if ds, ok := st.(driver.DegradedStream); ok && err == nil {
 			degraded = ds.Degraded()
 		}
+		var screenW, screenH int
+		if ss, ok := st.(driver.ScreenSizer); ok && err == nil {
+			screenW, screenH = ss.ScreenSize()
+		}
 		if err == nil {
 			p, err = video.NewPlayer(st, video.PlayerOptions{YUV: true, SkipRepeats: true, OnFrame: m.onFrame,
 				StallAfter: mirrorStallAfter, Decoder: video.DecoderOptions{Software: software}})
@@ -382,6 +390,7 @@ func (m *mirror) open() {
 				return
 			}
 			m.player = p
+			m.screenW, m.screenH = screenW, screenH
 			m.state.Set(mirrorPlaying)
 			m.degraded.Set(degraded)
 			if degraded == "" {
@@ -560,10 +569,15 @@ func (m *mirror) show(f *video.Frame) {
 		m.lateAt = time.Now()
 		m.a.logInfo(fmt.Sprintf("automan: mirror %s: painted a picture late", m.id), "waited", late.Round(100*time.Millisecond))
 	}
-	m.bitmap = showPlanes(m.bitmap, f.YUV)
+	// An iPhone's stream pads the screen at the right and bottom.
 	m.frame = f
-	m.halves.next(f.YUV)
-	w, h := f.Width, f.Height
+	m.visible = *f.YUV
+	if m.screenW > 0 && m.screenH > 0 && m.screenW <= f.YUV.Width && m.screenH <= f.YUV.Height {
+		m.visible.Width, m.visible.Height = m.screenW, m.screenH
+	}
+	m.bitmap = showPlanes(m.bitmap, &m.visible)
+	m.halves.next(&m.visible)
+	w, h := m.visible.Width, m.visible.Height
 	if f.Turn%2 == 1 {
 		w, h = h, w
 	}
@@ -599,7 +613,7 @@ func (m *mirror) lastPicture() (pic *video.YUV, turn int) {
 	if m.frame == nil || m.frame.YUV == nil {
 		return nil, 0
 	}
-	return m.frame.YUV.Clone(), m.frame.Turn
+	return m.visible.Clone(), m.frame.Turn
 }
 
 // toPicture turns a point of the upright picture back into the picture as

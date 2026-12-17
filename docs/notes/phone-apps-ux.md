@@ -99,7 +99,7 @@ The same sections in the same order: **AI model** (Service, API key, Model, API 
 
 ### Activity
 
-The tasks that ended, newest first, grouped by day (Today, Yesterday, then the date), 20 at a time with Show more. A row: the task (two lines), how it ended in a word in its color (Done green, Stopped grey, the rest amber), its time and what it used. A task opens with its words, the end card and its steps. Both cores answer the same `history` command (standalone's `PastTask`). Neither app has search.
+The tasks that ended, newest first, grouped by day (Today, Yesterday, then the date), 20 at a time with Show more. A row: the task (two lines), how it ended in a word in its color (Done green, Stopped grey, the rest amber), its time and what it used. A task opens with its words, the end card and its steps. Both cores answer the same `history` command (standalone's `PastTask`). Neither app has search. On the iPhone a task's words and steps can be selected and copied, and a swipe on a row deletes the task, with its steps, screenshots and recordings, as Delete in desktop Automan's Activity does (the core's `history_delete`, `Core.DeleteTask`; a task that still runs stays). Android's core answers `history_delete` too, but its Activity has no Delete yet.
 
 ### Look
 

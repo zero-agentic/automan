@@ -1837,6 +1837,26 @@ func (msgs Messages) AddAndroidFoundAllow(name string) string {
 	return Catalog.Format(msgs.locale, "addAndroidFoundAllow", map[string]any{"name": name})
 }
 
+// AddAndroidFoundNew says "Found {name}. Adding new phones automatically is off, so Automan waits until you choose Use."
+// in the language the app shows.
+//
+// Add phone › Android: a plugged-in phone Automan has not used waits for
+// Use or Ignore, which follow, because adding new Android phones
+// automatically is off in Settings › Phones. name is the phone's name.
+func AddAndroidFoundNew(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AddAndroidFoundNew(name) })
+}
+
+// AddAndroidFoundNew says "Found {name}. Adding new phones automatically is off, so Automan waits until you choose Use."
+// in the language of msgs.
+//
+// Add phone › Android: a plugged-in phone Automan has not used waits for
+// Use or Ignore, which follow, because adding new Android phones
+// automatically is off in Settings › Phones. name is the phone's name.
+func (msgs Messages) AddAndroidFoundNew(name string) string {
+	return Catalog.Format(msgs.locale, "addAndroidFoundNew", map[string]any{"name": name})
+}
+
 // AddAndroidNamesDiffer says "Menu names change between models and system versions: where yours differ, go by the names on your phone."
 // in the language the app shows.
 //
@@ -9417,6 +9437,30 @@ func CheckReadingStuck() string {
 // English) follow.
 func (msgs Messages) CheckReadingStuck() string {
 	return Catalog.Format(msgs.locale, "checkReadingStuck", nil)
+}
+
+// CheckReadingStuckIPad says "The iPad's accessibility service has stopped answering, so Automan can't read the screen, though screenshots and taps…"
+// in the language the app shows.
+//
+// checkReadingStuck on an iPad: the checkup of an iPad on iPadOS 27 or
+// later, reading the screen, failed. The iPad's accessibility service
+// (axauditd) answered no read for minutes while the iPad still sent
+// pictures; only restarting the iPad brings it back, and Automan never
+// restarts a device itself. The driver's details (in English) follow.
+func CheckReadingStuckIPad() string {
+	return i18n.Say(func(l string) string { return In(l).CheckReadingStuckIPad() })
+}
+
+// CheckReadingStuckIPad says "The iPad's accessibility service has stopped answering, so Automan can't read the screen, though screenshots and taps…"
+// in the language of msgs.
+//
+// checkReadingStuck on an iPad: the checkup of an iPad on iPadOS 27 or
+// later, reading the screen, failed. The iPad's accessibility service
+// (axauditd) answered no read for minutes while the iPad still sent
+// pictures; only restarting the iPad brings it back, and Automan never
+// restarts a device itself. The driver's details (in English) follow.
+func (msgs Messages) CheckReadingStuckIPad() string {
+	return Catalog.Format(msgs.locale, "checkReadingStuckIPad", nil)
 }
 
 // CheckReadingTitle says "Reading the screen"
@@ -18457,6 +18501,26 @@ func (msgs Messages) GwStatusNeedsYou(title string) string {
 	return Catalog.Format(msgs.locale, "gwStatusNeedsYou", map[string]any{"title": title})
 }
 
+// GwStatusNewPhone says "New phone"
+// in the language the app shows.
+//
+// A phone's status: an Android phone or emulator Automan has not used,
+// which waits for the person to choose Use or Ignore because adding new
+// phones automatically is off.
+func GwStatusNewPhone() string {
+	return i18n.Say(func(l string) string { return In(l).GwStatusNewPhone() })
+}
+
+// GwStatusNewPhone says "New phone"
+// in the language of msgs.
+//
+// A phone's status: an Android phone or emulator Automan has not used,
+// which waits for the person to choose Use or Ignore because adding new
+// phones automatically is off.
+func (msgs Messages) GwStatusNewPhone() string {
+	return Catalog.Format(msgs.locale, "gwStatusNewPhone", nil)
+}
+
 // GwStatusNotSeenOnWiFi says "Not seen on Wi-Fi"
 // in the language the app shows.
 //
@@ -19841,6 +19905,28 @@ func (msgs Messages) GwSwitchLocation() string {
 	return Catalog.Format(msgs.locale, "gwSwitchLocation", nil)
 }
 
+// GwSwitchFold says "the fold"
+// in the language the app shows.
+//
+// Names a phone setting inside a step, such as “Set the fold to
+// closed”: how far a foldable phone is open, which an agent sets as if
+// the person folded it. Shown only in other languages; in English the
+// gateway's own words show.
+func GwSwitchFold() string {
+	return i18n.Say(func(l string) string { return In(l).GwSwitchFold() })
+}
+
+// GwSwitchFold says "the fold"
+// in the language of msgs.
+//
+// Names a phone setting inside a step, such as “Set the fold to
+// closed”: how far a foldable phone is open, which an agent sets as if
+// the person folded it. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwSwitchFold() string {
+	return Catalog.Format(msgs.locale, "gwSwitchFold", nil)
+}
+
 // GwSwitchRotation says "the screen's rotation"
 // in the language the app shows.
 //
@@ -20119,6 +20205,62 @@ func GwValueNoLocation() string {
 // words show.
 func (msgs Messages) GwValueNoLocation() string {
 	return Catalog.Format(msgs.locale, "gwValueNoLocation", nil)
+}
+
+// GwValueFoldClosed says "closed"
+// in the language the app shows.
+//
+// A value of a foldable phone's fold: folded shut, its outer screen in use.
+// Shown only in other languages; in English the gateway's own words show.
+func GwValueFoldClosed() string {
+	return i18n.Say(func(l string) string { return In(l).GwValueFoldClosed() })
+}
+
+// GwValueFoldClosed says "closed"
+// in the language of msgs.
+//
+// A value of a foldable phone's fold: folded shut, its outer screen in use.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwValueFoldClosed() string {
+	return Catalog.Format(msgs.locale, "gwValueFoldClosed", nil)
+}
+
+// GwValueFoldHalf says "half open"
+// in the language the app shows.
+//
+// A value of a foldable phone's fold: half open, as a laptop or a stand,
+// its inner screen in use. Shown only in other languages; in English the
+// gateway's own words show.
+func GwValueFoldHalf() string {
+	return i18n.Say(func(l string) string { return In(l).GwValueFoldHalf() })
+}
+
+// GwValueFoldHalf says "half open"
+// in the language of msgs.
+//
+// A value of a foldable phone's fold: half open, as a laptop or a stand,
+// its inner screen in use. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwValueFoldHalf() string {
+	return Catalog.Format(msgs.locale, "gwValueFoldHalf", nil)
+}
+
+// GwValueFoldOpen says "open"
+// in the language the app shows.
+//
+// A value of a foldable phone's fold: opened flat, its inner screen in use.
+// Shown only in other languages; in English the gateway's own words show.
+func GwValueFoldOpen() string {
+	return i18n.Say(func(l string) string { return In(l).GwValueFoldOpen() })
+}
+
+// GwValueFoldOpen says "open"
+// in the language of msgs.
+//
+// A value of a foldable phone's fold: opened flat, its inner screen in use.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwValueFoldOpen() string {
+	return Catalog.Format(msgs.locale, "gwValueFoldOpen", nil)
 }
 
 // GwValuePlace says "{place}"
@@ -22417,6 +22559,98 @@ func NeedsUnblockHow(app string, rule string, agent string) string {
 // such as Finance apps.
 func (msgs Messages) NeedsUnblockHow(app string, rule string, agent string) string {
 	return Catalog.Format(msgs.locale, "needsUnblockHow", map[string]any{"app": app, "rule": rule, "agent": agent})
+}
+
+// NewPhoneDetail says "It's connected to this computer, but Automan hasn't used it, and adding new phones automatically is off in Settings …"
+// in the language the app shows.
+//
+// The page of a new Android phone or emulator that waits for Use or Ignore:
+// why Automan waits.
+func NewPhoneDetail() string {
+	return i18n.Say(func(l string) string { return In(l).NewPhoneDetail() })
+}
+
+// NewPhoneDetail says "It's connected to this computer, but Automan hasn't used it, and adding new phones automatically is off in Settings …"
+// in the language of msgs.
+//
+// The page of a new Android phone or emulator that waits for Use or Ignore:
+// why Automan waits.
+func (msgs Messages) NewPhoneDetail() string {
+	return Catalog.Format(msgs.locale, "newPhoneDetail", nil)
+}
+
+// NewPhoneIgnoreNote says "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Automan."
+// in the language the app shows.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: how
+// an ignored one comes back.
+func NewPhoneIgnoreNote() string {
+	return i18n.Say(func(l string) string { return In(l).NewPhoneIgnoreNote() })
+}
+
+// NewPhoneIgnoreNote says "If you ignore it, it stays off the list until you plug it in again, start the emulator again or restart Automan."
+// in the language of msgs.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: how
+// an ignored one comes back.
+func (msgs Messages) NewPhoneIgnoreNote() string {
+	return Catalog.Format(msgs.locale, "newPhoneIgnoreNote", nil)
+}
+
+// NewPhoneIgnored says "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings …"
+// in the language the app shows.
+//
+// A notice after the person chose Ignore for a new Android phone or
+// emulator. name is the phone's name.
+func NewPhoneIgnored(name string) string {
+	return i18n.Say(func(l string) string { return In(l).NewPhoneIgnored(name) })
+}
+
+// NewPhoneIgnored says "Ignoring {name}. To use it after all, plug it in again, or turn on Add new Android phones automatically in Settings …"
+// in the language of msgs.
+//
+// A notice after the person chose Ignore for a new Android phone or
+// emulator. name is the phone's name.
+func (msgs Messages) NewPhoneIgnored(name string) string {
+	return Catalog.Format(msgs.locale, "newPhoneIgnored", map[string]any{"name": name})
+}
+
+// NewPhoneTitle says "Automan hasn't used {phone}"
+// in the language the app shows.
+//
+// The page of an Android phone or emulator Automan has not used, which
+// waits for Use or Ignore because adding new phones automatically is off.
+// phone is its name.
+func NewPhoneTitle(phone string) string {
+	return i18n.Say(func(l string) string { return In(l).NewPhoneTitle(phone) })
+}
+
+// NewPhoneTitle says "Automan hasn't used {phone}"
+// in the language of msgs.
+//
+// The page of an Android phone or emulator Automan has not used, which
+// waits for Use or Ignore because adding new phones automatically is off.
+// phone is its name.
+func (msgs Messages) NewPhoneTitle(phone string) string {
+	return Catalog.Format(msgs.locale, "newPhoneTitle", map[string]any{"phone": phone})
+}
+
+// NewPhoneUseNote says "Automan then sets it up and connects to it, as with any phone you add."
+// in the language the app shows.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: what
+// Use does.
+func NewPhoneUseNote() string {
+	return i18n.Say(func(l string) string { return In(l).NewPhoneUseNote() })
+}
+
+// NewPhoneUseNote says "Automan then sets it up and connects to it, as with any phone you add."
+// in the language of msgs.
+//
+// Under the Use and Ignore buttons of a new Android phone or emulator: what
+// Use does.
+func (msgs Messages) NewPhoneUseNote() string {
+	return Catalog.Format(msgs.locale, "newPhoneUseNote", nil)
 }
 
 // PairingAddrField says "IP address and port"
@@ -31661,6 +31895,42 @@ func (msgs Messages) SettingsPhonesAdd() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesAdd", nil)
 }
 
+// SettingsPhonesAutoAdd says "Add new Android phones automatically"
+// in the language the app shows.
+//
+// Settings › Phones: the switch that lets Automan set up and connect to
+// an Android phone or emulator it has not used as soon as it connects. Off,
+// such a phone waits for Use or Ignore.
+func SettingsPhonesAutoAdd() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesAutoAdd() })
+}
+
+// SettingsPhonesAutoAdd says "Add new Android phones automatically"
+// in the language of msgs.
+//
+// Settings › Phones: the switch that lets Automan set up and connect to
+// an Android phone or emulator it has not used as soon as it connects. Off,
+// such a phone waits for Use or Ignore.
+func (msgs Messages) SettingsPhonesAutoAdd() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAutoAdd", nil)
+}
+
+// SettingsPhonesAutoAddDesc says "When an Android phone or emulator Automan hasn't used connects to this computer, Automan sets it up and connects to i…"
+// in the language the app shows.
+//
+// Settings › Phones: under settingsPhonesAutoAdd.
+func SettingsPhonesAutoAddDesc() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesAutoAddDesc() })
+}
+
+// SettingsPhonesAutoAddDesc says "When an Android phone or emulator Automan hasn't used connects to this computer, Automan sets it up and connects to i…"
+// in the language of msgs.
+//
+// Settings › Phones: under settingsPhonesAutoAdd.
+func (msgs Messages) SettingsPhonesAutoAddDesc() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesAutoAddDesc", nil)
+}
+
 // SettingsPhonesCheckupLabel says "Checkup of {name}"
 // in the language the app shows.
 //
@@ -31747,6 +32017,26 @@ func SettingsPhonesNeedsSetup() string {
 // trusted…).
 func (msgs Messages) SettingsPhonesNeedsSetup() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesNeedsSetup", nil)
+}
+
+// SettingsPhonesNew says "New phone"
+// in the language the app shows.
+//
+// Settings › Phones: the status of an Android phone or emulator Automan
+// has not used, while adding new phones automatically is off; Use and
+// Ignore follow it.
+func SettingsPhonesNew() string {
+	return i18n.Say(func(l string) string { return In(l).SettingsPhonesNew() })
+}
+
+// SettingsPhonesNew says "New phone"
+// in the language of msgs.
+//
+// Settings › Phones: the status of an Android phone or emulator Automan
+// has not used, while adding new phones automatically is off; Use and
+// Ignore follow it.
+func (msgs Messages) SettingsPhonesNew() string {
+	return Catalog.Format(msgs.locale, "settingsPhonesNew", nil)
 }
 
 // SettingsLiveIdle says "Live picture while idle"

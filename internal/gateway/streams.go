@@ -578,6 +578,16 @@ func (v *viewer) Packets() <-chan driver.Packet { return v.out }
 // Degraded implements driver.DegradedStream.
 func (v *viewer) Degraded() string { <-v.h.ready; return v.h.degraded }
 
+// ScreenSize forwards the source's screen dimensions to the mirror.
+// When the source omits them, the mirror uses the whole frame.
+func (v *viewer) ScreenSize() (int, int) {
+	<-v.h.ready
+	if s, ok := v.h.src.(driver.ScreenSizer); ok {
+		return s.ScreenSize()
+	}
+	return 0, 0
+}
+
 // Err says why the stream ended: the device stream's error, or nil after
 // Close.
 func (v *viewer) Err() error {

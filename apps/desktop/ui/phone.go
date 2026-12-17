@@ -248,8 +248,8 @@ func (a *app) phoneViewOf(d gateway.DeviceView) phoneView {
 		return viewLockedWiFi
 	case d.Status == gateway.DeviceOffline || d.Info.State == driver.StateOffline:
 		return viewOffline
-	case foundOnWiFi(d):
-		// Found on Wi-Fi, and maybe not the person's (wifi.go).
+	case waitsForUse(d):
+		// Found on Wi-Fi, or new, and maybe not the person's (wifi.go).
 		return viewFound
 	case lostOnWiFi(d):
 		// The device service lost it on Wi-Fi (wifi.go).

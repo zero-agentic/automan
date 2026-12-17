@@ -96,7 +96,7 @@ func featuresOf(dev driver.Device) Features {
 	_, f.Files = dev.(driver.Files)
 	_, f.Companion = dev.(driver.CompanionInstaller)
 	_, f.Pinch = dev.(driver.MultiToucher)
-	_, f.Rotate = dev.(driver.Switcher)
+	f.Rotate = hasSwitch(dev, driver.SwitchRotation)
 	return f
 }
 
@@ -112,6 +112,11 @@ func (g *Gateway) statusLocked(d *device, open []approval.Info) (DeviceStatus, s
 		}
 		if d.opening && d.info.State == driver.StateOnline {
 			return DeviceConnecting, connectingLine(d)
+		}
+		if newLocked(d) {
+			// New while adding new phones automatically is off: the
+			// person chooses Use or Ignore (newphones.go).
+			return DeviceNeedsSetup, "New phone"
 		}
 		if foundLocked(d) {
 			// Found on Wi-Fi: the person says whether it is theirs (wifi.go).

@@ -365,6 +365,10 @@ type Settings struct {
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
 	// them there (gateway.SetWiFi); off, only on a cable.
 	IOSWiFi bool
+	// AutoAddPhones adds Android phones and emulators Automan has not used
+	// as they connect. Off, such a phone waits in the list for Use or
+	// Ignore, and Automan does nothing on it before Use.
+	AutoAddPhones bool
 	// ProxyMode is how Automan's requests to the internet leave this
 	// computer (egress.Mode): "system", "off" or "custom", through
 	// ProxyURL, such as socks5://127.0.0.1:1080, which may hold a user name
@@ -455,6 +459,7 @@ func DefaultSettings() Settings {
 		AutoUpdate:    true,
 		KeepAwakeAway: true,
 		IOSWiFi:       true,
+		AutoAddPhones: true,
 		StopADBOnQuit: true,
 		ProxyMode:     string(egress.System),
 		AskAutoman:    true,

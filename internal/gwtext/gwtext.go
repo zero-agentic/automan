@@ -46,7 +46,7 @@ var (
 	reOpenedIn   = re(`^Opened (.+) in ([a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*)$`)
 	reOpenedReg  = re(`^Opened (.+) with region ([A-Z]{2}|[0-9]{3})$`)
 	reOpened     = re(`^Opened (.+)$`)
-	reSetSwitch  = re(`^[Ss]et (the screen's rotation|the appearance|the location) to ([^;]+)$`)
+	reSetSwitch  = re(`^[Ss]et (the screen's rotation|the appearance|the location|the fold) to ([^;]+)$`)
 	reCopyOne    = re(`^[Cc]opy “(.*)” to (.+)$`)
 	reCopyMany   = re(`^[Cc]opy (\d+) files? to (.+)$`)
 	reListFolder = re(`^[Ll]ist the phone's Automan folder$`)
@@ -167,6 +167,7 @@ var switchNames = map[string]func() string{
 	"the screen's rotation": locales.GwSwitchRotation,
 	"the appearance":        locales.GwSwitchAppearance,
 	"the location":          locales.GwSwitchLocation,
+	"the fold":              locales.GwSwitchFold,
 }
 
 var switchValues = map[string]func() string{
@@ -174,7 +175,8 @@ var switchValues = map[string]func() string{
 	"reverse landscape": locales.GwValueReverseLandscape, "auto-rotate": locales.GwValueAutoRotate,
 	"light": locales.GwValueLight, "dark": locales.GwValueDark, "automatic": locales.GwValueAutomatic,
 	"custom": locales.GwValueCustom, "custom_schedule": locales.GwValueCustom, "custom_bedtime": locales.GwValueCustom,
-	"none": locales.GwValueNoLocation,
+	"none":   locales.GwValueNoLocation,
+	"closed": locales.GwValueFoldClosed, "half open": locales.GwValueFoldHalf, "open": locales.GwValueFoldOpen,
 }
 
 func switchName(s string) string {
@@ -750,9 +752,9 @@ func stepText(s string) string {
 // What Automan did when a task ended to put back the settings an agent
 // changed (gateway/switches.go).
 var (
-	reSwitchBack      = re(`^Put (the screen's rotation|the appearance|the location) back to (.+)$`)
-	reSwitchLeft      = re(`^Left (the screen's rotation|the appearance|the location) as the person set it$`)
-	reSwitchNotBack   = re(`^Could not put (the screen's rotation|the appearance|the location) back to (.+)$`)
+	reSwitchBack      = re(`^Put (the screen's rotation|the appearance|the location|the fold) back to (.+)$`)
+	reSwitchLeft      = re(`^Left (the screen's rotation|the appearance|the location|the fold) as the person set it$`)
+	reSwitchNotBack   = re(`^Could not put (the screen's rotation|the appearance|the location|the fold) back to (.+)$`)
 	reLanguageBack    = re(`^Put the language of (.+) back$`)
 	reLanguageLeft    = re(`^Left the language of (.+) as the person set it$`)
 	reLanguageNotBack = re(`^Could not put the language of (.+) back$`)
@@ -1159,6 +1161,8 @@ func statusLine(d gateway.DeviceView) string {
 		return locales.GwStatusBusyComputer()
 	case "Found on Wi-Fi":
 		return locales.GwStatusFoundOnWiFi()
+	case "New phone":
+		return locales.GwStatusNewPhone()
 	case "Not the same phone":
 		return locales.GwStatusPhoneChanged()
 	case "Locked on Wi-Fi":

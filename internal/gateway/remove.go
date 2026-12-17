@@ -172,6 +172,7 @@ func (g *Gateway) forgetSettings(p driver.Provider, id string) {
 	if cc, ok := p.(driver.ConnectionChooser); ok {
 		followDefault(cc, id)
 	}
+	unuse(p, id) // its next run is new (newphones.go)
 }
 
 // deleteDeviceHistory deletes the tasks of a removed phone that started
@@ -210,6 +211,7 @@ func (g *Gateway) unremove(id string) {
 	if g.removed[id] {
 		g.addedBackLocked(id)
 	}
+	delete(g.ignored, id) // a new phone the person ignored (newphones.go)
 	// Paired or connected by address: the person wants Automan to use it.
 	if g.resumeLocked(id) {
 		g.log.Info("paused device connected again: resuming", "device", id)

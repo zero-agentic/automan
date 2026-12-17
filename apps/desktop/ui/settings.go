@@ -1142,7 +1142,8 @@ func (a *app) applySettings() {
 	a.applyRetention(st.KeepDays)
 }
 
-// applyRecording, applyRecordingSize, applyRetention and applyWiFi pass a
+// applyRecording, applyRecordingSize, applyRetention, applyWiFi and
+// applyAutoAdd pass a
 // setting the gateway keeps to a gateway that takes it. The gateway may
 // stop recordings or delete old tasks then, so the change goes through
 // settingsQueue, off the main thread.
@@ -1172,6 +1173,17 @@ type wifiSetter interface {
 func (a *app) applyWiFi(on bool) {
 	if ws, ok := a.api.(wifiSetter); ok {
 		a.setq.push("wifi", func() { ws.SetWiFi(on) })
+	}
+}
+
+// autoAddSetter adds new phones automatically, or lets them wait for Use.
+type autoAddSetter interface {
+	SetAutoAdd(on bool)
+}
+
+func (a *app) applyAutoAdd(on bool) {
+	if as, ok := a.api.(autoAddSetter); ok {
+		a.setq.push("auto-add", func() { as.SetAutoAdd(on) })
 	}
 }
 

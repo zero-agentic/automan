@@ -32,7 +32,7 @@ func TestCatalogMatchesGateway(t *testing.T) {
 	if spec.MaxTimeoutMS != gateway.MaxWaitFor.Milliseconds() {
 		t.Errorf("spec.MaxTimeoutMS = %d, gateway = %d", spec.MaxTimeoutMS, gateway.MaxWaitFor.Milliseconds())
 	}
-	if !slices.Equal(spec.Rotations, rotations) || !slices.Equal(spec.Appearances, appearances) || !slices.Equal(spec.DeviceResets, deviceResets) {
+	if !slices.Equal(spec.Rotations, rotations) || !slices.Equal(spec.Appearances, appearances) || !slices.Equal(spec.Folds, folds) || !slices.Equal(spec.DeviceResets, deviceResets) {
 		t.Errorf("spec device values %v %v %v, phone_device %v %v %v", spec.Rotations, spec.Appearances, spec.DeviceResets, rotations, appearances, deviceResets)
 	}
 	for _, tool := range spec.Tools() {

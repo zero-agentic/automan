@@ -759,6 +759,16 @@ func foundOnWiFi(d gateway.DeviceView) bool {
 	return d.Status != gateway.DeviceOffline && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupConfirmWiFi
 }
 
+// newPhone reports whether a phone Automan has not used waits for the
+// person's Use or Ignore because adding new phones automatically is off.
+func newPhone(d gateway.DeviceView) bool {
+	return d.Status != gateway.DeviceOffline && d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupConfirmNew
+}
+
+// waitsForUse reports whether a phone waits for the person's Use or
+// Ignore: found on Wi-Fi, or new.
+func waitsForUse(d gateway.DeviceView) bool { return foundOnWiFi(d) || newPhone(d) }
+
 // lostOnWiFi reports whether the computer's device service lost the phone on
 // Wi-Fi though it is on the network (driver.SetupDeviceService).
 func lostOnWiFi(d gateway.DeviceView) bool {

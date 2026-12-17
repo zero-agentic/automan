@@ -263,6 +263,11 @@ func (v *addView) plugStatus(d gateway.DeviceView, waiting map[string]time.Time)
 			mg.OnCleanup(c.After(noPromptAfter-c.Now().Sub(since)+time.Millisecond, func() { late.Set(true) }))
 		}
 		mg.Show(late, func() { guideProblem(locales.AddAndroidNoPrompt(), "") })
+	case newPhone(d):
+		// New, and adding new phones automatically is off: Use or Ignore
+		// (wifi.go).
+		guideWaiting(locales.AddAndroidFoundNew(d.Info.Name))
+		v.a.foundButtons(d, false)
 	case d.Info.State == driver.StateNeedsSetup &&
 		(d.Info.Setup == driver.SetupUSBPermission || (d.Info.Setup == "" && runtime.GOOS == "linux")):
 		guideProblem(locales.CheckUSBPermission(), d.Info.Detail)

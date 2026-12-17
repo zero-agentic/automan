@@ -2178,7 +2178,7 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	}
 	// A notification may have come over the tap's target since the read
 	// (overlay.go).
-	if res := g.coveredTap(ctx, l, a, p); res != nil {
+	if res := g.coveredTap(ctx, l, a, p, cur); res != nil {
 		g.recordStep(l, step, a, c, p, res, start, before, "", "")
 		return res
 	}
@@ -2306,6 +2306,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	g.mu.Unlock()
 	res := g.screenResult(l, next, false)
 	res.Status = StatusSettled
+	if note := g.tapSwitched(l, a, p, from, next, onBG); note != "" {
+		// A notification may have come over the target as the touch went
+		// out, and opened its app (overlay.go).
+		res.Status = StatusUncertain
+		res.Message = strings.TrimSpace(note + " " + res.Message)
+	}
 	if next.TreeTooSlow {
 		// Not uncertain: the phone took the input, only its tree is slow.
 		res.Message = strings.TrimSpace("The action was delivered to the phone; the screen after it is read without its elements. " + res.Message)
