@@ -8,8 +8,8 @@ import (
 
 // The operator is where Automan's pieces meet: the loop (agent) and its extensions, the skills, the model
 // (ai, its APIs and providers), its own MCP server and the gateway's types behind it (the policy's
-// rules, an .apk for a job to install), and the notes and guides. It does not reach for the schedule, which calls it, nor
-// for the window or the drivers. What the packages under harness import is
+// rules, an .apk for a job to install), the schedule, whose host it is on the computer (schedhost.go), and the notes and
+// guides. It does not reach for the window or the drivers. What the packages under harness import is
 // tested in harness/imports_test.go.
 func TestImports(t *testing.T) {
 	const own = "github.com/zero-agentic/automan/"
@@ -38,6 +38,7 @@ func TestImports(t *testing.T) {
 		"internal/rpa/store":   true,
 		"internal/rpa/engine":  true,
 		"internal/rpa/ext":     true,
+		"internal/schedule":    true,
 		"guides":               true,
 	}
 	pkg, err := build.ImportDir(".", 0)

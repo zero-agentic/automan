@@ -77,7 +77,7 @@ func TestScheduleRunsChosenAgent(t *testing.T) {
 	defer cancel()
 	out := make(chan schedule.Run, 1)
 	go func() {
-		out <- schedHost{ta.app}.Run(ctx, s, schedule.Run{Due: time.Now(), End: schedule.Running})
+		out <- ta.sched.host.Run(ctx, s, schedule.Run{Due: time.Now(), End: schedule.Running})
 	}()
 	ta.waitFor(t, "the scheduled task", func() bool { return sp.running(id) })
 	sp.mu.Lock()

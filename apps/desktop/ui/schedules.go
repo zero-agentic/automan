@@ -16,7 +16,6 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
@@ -31,19 +30,12 @@ import (
 // panel's Schedules sheet lists a phone's, the composer's clock makes one,
 // and a dialog edits one, with its next times and last runs.
 
-// schedPilot is the Pilot that runs scheduled tasks (operator.Runner).
-type schedPilot interface {
-	StartScheduled(cfg operator.Config, req operator.Request, s operator.Scheduled) (string, error)
-	WaitJob(ctx context.Context, id string) (operator.Job, error)
-}
-
-var _ schedPilot = (*operator.Runner)(nil)
-
 // schedShared is the scheduled tasks': the scheduler, the schedules as the
 // store last said, and the dialog, which shows over any page (open) with
 // what it opened on (edit).
 type schedShared struct {
 	sc   *schedule.Scheduler
+	host *operator.ScheduleHost
 	list *mg.Signal[[]schedule.Schedule]
 	open *mg.Signal[bool]
 	edit schedEdit
@@ -66,7 +58,7 @@ func (s *schedShared) init() {
 // Automan is on and its runner runs them. Read in a binding, it follows the
 // settings.
 func (a *app) schedOn() bool {
-	_, ok := a.opt.Pilot.(schedPilot)
+	_, ok := a.opt.Pilot.(operator.SchedulePilot)
 	on := a.settings.Get().AskAutoman
 	return on && ok && a.opt.Schedules != nil && a.sched.sc != nil
 }
@@ -74,14 +66,38 @@ func (a *app) schedOn() bool {
 // startSchedules starts running the schedules, once the client is ready.
 func (a *app) startSchedules() {
 	st := a.opt.Schedules
-	if _, ok := a.opt.Pilot.(schedPilot); !ok || st == nil {
+	pilot, ok := a.opt.Pilot.(operator.SchedulePilot)
+	if !ok || st == nil {
 		return
 	}
 	a.sched.sc = schedule.New(st)
+	fleet, _ := a.api.(operator.ScheduleFleet)
+	a.sched.host = operator.NewScheduleHost(operator.ScheduleOptions{Pilot: pilot, Fleet: fleet, Scheduler: a.sched.sc, Ctx: a.ctx,
+		Settings: func(ctx context.Context) (on bool, cfg operator.Config, ok bool) {
+			ok = a.onMain(ctx, func() { on, cfg = a.settings.Peek().AskAutoman, a.pilotConfig() })
+			return on, cfg, ok
+		},
+		ErrorText: func(ctx context.Context, err error) string {
+			ch := make(chan string, 1)
+			if a.onMain(ctx, func() { ch <- a.errorText(err) }) {
+				return <-ch
+			}
+			return err.Error()
+		},
+		RowsDone: locales.SchedRowsDone,
+		Held: func(s schedule.Schedule, j operator.Job, sub operator.SubTask) {
+			a.post(func() { a.notifyHeld(s, j, sub) })
+		},
+		Notify: func(s schedule.Schedule, r schedule.Run) { a.post(func() { a.notifySchedule(s, r) }) },
+		Poll:   schedPoll,
+	})
 	st.OnChange(func() { a.post(a.readSchedules) })
 	a.readSchedules()
-	a.sched.sc.Loop(schedHost{a})
+	a.sched.sc.Loop(a.sched.host)
 }
+
+// schedPoll is how often a scheduled task's run is looked at.
+var schedPoll = 500 * time.Millisecond
 
 func (a *app) stopSchedules() {
 	if a.sched.sc != nil {
@@ -106,297 +122,6 @@ func (a *app) onMain(ctx context.Context, fn func()) bool {
 	case <-a.ctx.Done():
 	}
 	return false
-}
-
-// schedHost runs the schedules on the phones this computer reaches.
-type schedHost struct{ a *app }
-
-func (h schedHost) Check(s schedule.Schedule) string {
-	a := h.a
-	on := false
-	if !a.onMain(a.ctx, func() { on = a.settings.Peek().AskAutoman }) {
-		return schedule.SkipBusy
-	}
-	if !on {
-		return schedule.SkipOff
-	}
-	if s.Template != "" || s.Flow != "" {
-		if s.Flow != "" && s.Target.IsZero() {
-			if len(a.api.Devices()) == 0 {
-				return schedule.SkipNoPhone
-			}
-			return ""
-		}
-		return h.checkTarget(s.Target)
-	}
-	var d *gateway.DeviceView
-	devs := a.api.Devices()
-	for i := range devs {
-		if devs[i].Info.ID == s.Device {
-			d = &devs[i]
-		}
-	}
-	switch {
-	case d == nil:
-		return schedule.SkipNoPhone
-	case d.Paused || d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceConnecting || d.Status == gateway.DeviceNeedsSetup:
-		return schedule.SkipOffline
-	case d.Status == gateway.DeviceLocked:
-		return schedule.SkipLocked
-	case d.Status == gateway.DeviceInControl:
-		return schedule.SkipInUse
-	case d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceWorking:
-		return schedule.SkipBusy
-	}
-	if _, ok := a.opt.Pilot.Active(s.Device); ok {
-		return schedule.SkipBusy
-	}
-	return ""
-}
-
-// checkTarget says whether a template's phones are there: a group that
-// still is, or a phone of those listed. Busy phones take their rows later.
-func (h schedHost) checkTarget(t schedule.Target) string {
-	a := h.a
-	if t.Group != "" {
-		g, ok := a.api.(grouper)
-		if !ok {
-			return schedule.SkipNoPhone
-		}
-		if _, err := g.ResolveGroup(t.Group); err != nil {
-			return schedule.SkipNoPhone
-		}
-		return ""
-	}
-	for _, d := range a.api.Devices() {
-		if slices.Contains(t.Phones, d.Info.ID) {
-			return ""
-		}
-	}
-	return schedule.SkipNoPhone
-}
-
-// schedPoll is how often a scheduled task's run is looked at.
-var schedPoll = 500 * time.Millisecond
-
-func (h schedHost) Run(ctx context.Context, s schedule.Schedule, r schedule.Run) schedule.Run {
-	a := h.a
-	var cfg operator.Config
-	if !a.onMain(ctx, func() { cfg = a.pilotConfig() }) {
-		r.End = string(runtime.Stopped)
-		return r
-	}
-	if s.Template != "" {
-		return h.runTemplate(ctx, cfg, s, r)
-	}
-	if s.Flow != "" {
-		return h.runFlowSchedule(ctx, cfg, s, r)
-	}
-	loc, _ := s.Location(time.Local)
-	ps := operator.Scheduled{Unattended: !r.Manual, Condition: s.Condition, Zone: loc}
-	if l := s.LastDone(); l != nil {
-		ps.Last = &operator.Earlier{At: l.Due, Summary: l.Summary}
-	}
-	if m := s.LastMet; m != nil {
-		ps.LastMet = &operator.Earlier{At: m.Due, Summary: m.Summary}
-	}
-	id, err := a.opt.Pilot.(schedPilot).StartScheduled(cfg, operator.Request{Device: s.Device, Task: s.Task, Mode: s.Mode}, ps)
-	if err != nil {
-		switch {
-		case errors.Is(err, operator.ErrBusy):
-			r.End, r.Reason = schedule.Skipped, schedule.SkipBusy
-		case errors.Is(err, operator.ErrNoModel):
-			r.End = string(runtime.NoKey)
-		default:
-			r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
-		}
-		return r
-	}
-	r.Conv = id
-	t := time.NewTicker(schedPoll)
-	defer t.Stop()
-	for {
-		st, ok := a.opt.Pilot.Conversation(id)
-		if !ok {
-			r.End = string(runtime.Error)
-			return r
-		}
-		if !st.Running() {
-			r.End, r.Summary, r.Met = string(st.End), st.Summary, st.Met
-			r.Started, r.Ended = st.Started, st.Ended
-			r.Steps, r.Cost, r.Tokens, r.Priced = st.Steps, st.Cost, st.Tokens, st.Priced
-			return r
-		}
-		select {
-		case <-ctx.Done():
-			a.opt.Pilot.Stop(id)
-			r.End, r.Reason = string(runtime.Error), schedule.Interrupted
-			return r
-		case <-t.C:
-		}
-	}
-}
-
-// runTemplate starts the template as a job on the schedule's phones, with
-// nobody watching unless the person pressed Run now. It returns once the
-// job started; watchJob reports its end.
-func (h schedHost) runTemplate(ctx context.Context, cfg operator.Config, s schedule.Schedule, r schedule.Run) schedule.Run {
-	a := h.a
-	tp, ok := a.opt.Pilot.Templates().Get(s.Template)
-	if !ok {
-		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoTemplate)
-		return r
-	}
-	id, err := a.opt.Pilot.StartJob(cfg, templateSpec(tp.Spec, s, r.Manual))
-	if err != nil {
-		r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
-		if errors.Is(err, operator.ErrNoModel) {
-			r.End = string(runtime.NoKey)
-		}
-		return r
-	}
-	r.Job, r.End = id, schedule.Running
-	go h.watchJob(s, r)
-	return r
-}
-
-func (h schedHost) runFlowSchedule(ctx context.Context, cfg operator.Config, s schedule.Schedule, r schedule.Run) schedule.Run {
-	a := h.a
-	st := a.rpaStore()
-	if st == nil {
-		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoFlow)
-		return r
-	}
-	flow, err := st.Get(s.Flow)
-	if err != nil {
-		r.End, r.Summary = string(runtime.Error), h.errText(ctx, operator.ErrNoFlow)
-		return r
-	}
-	target := operator.Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group}
-	if len(target.Phones) == 0 && target.Group == "" {
-		target = a.opt.Pilot.TargetOf(nil, "")
-	}
-	sp := operator.JobSpec{
-		FlowID: flow.ID,
-		Dist:   operator.DistEach,
-		Target: target,
-		Mode:   s.Mode,
-	}
-	if !r.Manual {
-		sp.Unattended = &operator.Unattended{Wait: time.Duration(s.Wait) * time.Minute, Notify: s.Notify}
-	}
-	if sp.Mode == "" {
-		sp.Mode = policy.ModeRules
-	}
-	id, err := a.opt.Pilot.StartJob(cfg, sp)
-	if err != nil {
-		r.End, r.Summary = string(runtime.Error), h.errText(ctx, err)
-		if errors.Is(err, operator.ErrNoModel) {
-			r.End = string(runtime.NoKey)
-		}
-		return r
-	}
-	r.Job, r.End = id, schedule.Running
-	go h.watchJob(s, r)
-	return r
-}
-
-// errText is why a run did not start, in the app's words, for its summary.
-func (h schedHost) errText(ctx context.Context, err error) string {
-	ch := make(chan string, 1)
-	if h.a.onMain(ctx, func() { ch <- h.a.errorText(err) }) {
-		return <-ch
-	}
-	return err.Error()
-}
-
-// templateSpec is the job a template's schedule starts: the template on
-// the schedule's phones, unattended when the schedule, not the person,
-// starts it.
-func templateSpec(spec operator.JobSpec, s schedule.Schedule, manual bool) operator.JobSpec {
-	spec.Target = operator.Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group}
-	spec.Unattended = nil
-	if !manual {
-		spec.Unattended = &operator.Unattended{Wait: time.Duration(s.Wait) * time.Minute, Notify: s.Notify}
-	}
-	return spec
-}
-
-// watchJob waits for a template run's job to end and records how it went;
-// meanwhile, when the schedule says so, it tells the person of each row
-// that waits for them.
-func (h schedHost) watchJob(s schedule.Schedule, r schedule.Run) {
-	a := h.a
-	sp := a.opt.Pilot.(schedPilot)
-	ended := make(chan operator.Job, 1)
-	go func() {
-		if j, err := sp.WaitJob(a.ctx, r.Job); err == nil {
-			ended <- j
-		}
-		close(ended)
-	}()
-	told := map[int]bool{}
-	t := time.NewTicker(schedPoll)
-	defer t.Stop()
-	for {
-		select {
-		case j, ok := <-ended:
-			if !ok {
-				return // Automan quits: the store marks the run interrupted
-			}
-			a.sched.sc.Ended(h, s.ID, jobRun(r, j))
-			return
-		case <-t.C:
-			if !s.Notify || r.Manual {
-				continue
-			}
-			j, ok := a.opt.Pilot.Job(r.Job)
-			if !ok {
-				continue
-			}
-			for _, sub := range j.Subs {
-				if sub.State == operator.SubHeld && sub.Held != nil && !told[sub.Row*1000+sub.Attempt] {
-					told[sub.Row*1000+sub.Attempt] = true
-					a.post(func() { a.notifyHeld(s, j, sub) })
-				}
-			}
-		}
-	}
-}
-
-// jobRun is the run as its job ended: how, how many rows were done, and
-// what it cost.
-func jobRun(r schedule.Run, j operator.Job) schedule.Run {
-	switch j.State {
-	case operator.JobDone:
-		r.End = string(runtime.Done)
-	case operator.JobFailed:
-		r.End = string(runtime.Failed)
-	case operator.JobStopped:
-		r.End = string(runtime.Stopped)
-	default:
-		r.End, r.Reason = string(runtime.Error), schedule.Interrupted
-	}
-	done, rows := 0, map[int]bool{}
-	for _, sub := range j.Subs {
-		rows[sub.Row] = true
-		if sub.State == operator.SubDone || sub.State == operator.SubReview {
-			done++
-		}
-		r.Steps += int(sub.Steps)
-		r.Tokens += sub.Tokens
-		r.Cost += sub.Cost
-	}
-	r.Priced = r.Cost > 0
-	r.Summary = locales.SchedRowsDone(done, len(rows))
-	r.Ended = j.Ended
-	return r
-}
-
-func (h schedHost) Report(s schedule.Schedule, r schedule.Run) {
-	if r.Notify {
-		h.a.post(func() { h.a.notifySchedule(s, r) })
-	}
 }
 
 // notifySchedule tells the person how a scheduled task went: a system
@@ -1201,7 +926,7 @@ func (a *app) schedButtons(f *schedForm) {
 				f.paused.Set(!f.paused.Peek())
 			}).Children(func() { mg.Text(pause).Style(s.NoWrap(true)) })
 			button(locales.SchedRunNow(), btnOpt{small: true}).Disabled(blocked).OnClick(func() {
-				if err := a.sched.sc.RunNow(f.id, time.Now(), schedHost{a}); err != nil {
+				if err := a.sched.sc.RunNow(f.id, time.Now(), a.sched.host); err != nil {
 					f.err.Set(schedErr(err))
 					return
 				}
