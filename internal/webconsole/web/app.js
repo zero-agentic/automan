@@ -6,6 +6,7 @@ import { Wall, groupColor } from './phones.js';
 import { NeedsPanel } from './needs.js';
 import { TasksPage, SendTask } from './tasks.js';
 import { ChatPage } from './chat.js';
+import { FlowsPage, SchedulesPage, DatasetsPage, ActivityPage } from './automation.js';
 
 // The pages: main ones in the sidebar's first part and the bottom tabs,
 // automation below. runner: only where Automan runs tasks.
@@ -162,6 +163,10 @@ function Console({ me }) {
             <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} open=${drawer} setOpen=${setDrawer}
               openNeeds=${() => setNeeds(true)} onSend=${me.runner ? (ids) => setSend({ phones: ids }) : null} />`}
           ${cur.id === 'tasks' && html`<${TasksPage} key=${page.sub} sub=${page.sub} me=${me} onSend=${setSend} />`}
+          ${cur.id === 'flows' && html`<${FlowsPage} key=${page.sub} sub=${page.sub} phones=${list} groups=${groups} me=${me} />`}
+          ${cur.id === 'schedules' && html`<${SchedulesPage} phones=${list} groups=${groups} me=${me} />`}
+          ${cur.id === 'datasets' && html`<${DatasetsPage} key=${page.sub} sub=${page.sub} />`}
+          ${cur.id === 'activity' && html`<${ActivityPage} key=${page.sub} sub=${page.sub} />`}
           ${cur.id === 'chat' && html`<${ChatPage} sub=${page.sub} narrow=${narrow} phones=${list} me=${me} onSend=${setSend}
             openPhone=${openPhone} />`}
         </main>

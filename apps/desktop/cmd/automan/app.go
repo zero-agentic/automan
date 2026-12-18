@@ -281,20 +281,6 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.Console = newWebConsole(rg, webconsole.Options{
-		Jobs:      ask,
-		Assistant: ask,
-		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
-		CanUnlock: unlock.ready,
-		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },
-		Config: func() (operator.Config, bool) {
-			cfg := askCfg.Load().PilotConfig(provs.List())
-			return cfg, !cfg.NoModel()
-		},
-		Datasets: ask.Datasets(),
-	})
-	console.Store(rg.Console)
-	rg.Console.Set(settings.WebConsole)
 	rg.MCP.SetTasks(ask.ForAgents(func() (operator.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(provs.List()), s.AskAutoman
@@ -321,6 +307,35 @@ func runApp(args []string) error {
 	if err != nil {
 		c.Log.Warn("open the scheduled tasks", "err", err)
 	}
+	// The web console's, which runs a schedule now through the window's
+	// scheduler once it runs.
+	var runSchedule atomic.Pointer[func(id string) error]
+	rg.Console = newWebConsole(rg, webconsole.Options{
+		Jobs:      ask,
+		Assistant: ask,
+		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
+		CanUnlock: unlock.ready,
+		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },
+		Config: func() (operator.Config, bool) {
+			cfg := askCfg.Load().PilotConfig(provs.List())
+			return cfg, !cfg.NoModel()
+		},
+		Datasets:  ask.Datasets(),
+		Flows:     ask.RPA(),
+		Schedules: schedules,
+		RunSchedule: func(id string) error {
+			run := runSchedule.Load()
+			if run == nil {
+				return errSchedulesOff
+			}
+			return (*run)(id)
+		},
+	})
+	console.Store(rg.Console)
+	rg.Console.Set(settings.WebConsole)
+	if schedules != nil {
+		schedules.OnChange(rg.Console.SchedulesChanged)
+	}
 	// Whether the person quits Automan, or the system or a signal makes it
 	// quit (quitmark.go). MyGo quits on SIGINT and SIGTERM as from the
 	// menu; this channel hears them too.
@@ -335,16 +350,17 @@ func runApp(args []string) error {
 	defer signal.Stop(signals)
 	ready := false
 	err = ui.Run(clientAPI(rg, tel, c.Fake), ui.Options{
-		Providers:  provs,
-		BindShow:   func(f func()) { show.Store(&f) },
-		BindRedraw: func(f func()) { redraw.Store(&f) },
-		Version:    version,
-		Theme:      *theme,
-		Hidden:     *background,
-		Settings:   &settings,
-		PINs:       pins,
-		Auth:       auth,
-		OldHome:    oldHome,
+		Providers:       provs,
+		BindShow:        func(f func()) { show.Store(&f) },
+		BindRedraw:      func(f func()) { redraw.Store(&f) },
+		BindRunSchedule: func(f func(id string) error) { runSchedule.Store(&f) },
+		Version:         version,
+		Theme:           *theme,
+		Hidden:          *background,
+		Settings:        &settings,
+		PINs:            pins,
+		Auth:            auth,
+		OldHome:         oldHome,
 		OldHomeTold: func() {
 			oldHomeTold(h, c.Log)
 		},

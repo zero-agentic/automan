@@ -94,6 +94,10 @@ func (a *app) startSchedules() {
 	st.OnChange(func() { a.post(a.readSchedules) })
 	a.readSchedules()
 	a.sched.sc.Loop(a.sched.host)
+	if a.opt.BindRunSchedule != nil {
+		sc, host := a.sched.sc, a.sched.host
+		a.opt.BindRunSchedule(func(id string) error { return sc.RunNow(id, time.Now(), host) })
+	}
 }
 
 // schedPoll is how often a scheduled task's run is looked at.
