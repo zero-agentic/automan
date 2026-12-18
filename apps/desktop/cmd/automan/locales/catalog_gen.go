@@ -60536,3 +60536,387 @@ func ConsoleChatSend() string {
 func (msgs Messages) ConsoleChatSend() string {
 	return Catalog.Format(msgs.locale, "consoleChatSend", nil)
 }
+
+// ConsoleFlowsNone says "No flows yet. Make them in Automan on the computer."
+// in the language the app shows.
+//
+// Web console: the empty flows page.
+func ConsoleFlowsNone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFlowsNone() })
+}
+
+// ConsoleFlowsNone says "No flows yet. Make them in Automan on the computer."
+// in the language of msgs.
+//
+// Web console: the empty flows page.
+func (msgs Messages) ConsoleFlowsNone() string {
+	return Catalog.Format(msgs.locale, "consoleFlowsNone", nil)
+}
+
+// ConsoleFlowSteps says "{count, plural, one {# step} other {# steps}}"
+// in the language the app shows.
+//
+// Web console: a flow's step count.
+func ConsoleFlowSteps(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFlowSteps(count) })
+}
+
+// ConsoleFlowSteps says "{count, plural, one {# step} other {# steps}}"
+// in the language of msgs.
+//
+// Web console: a flow's step count.
+func (msgs Messages) ConsoleFlowSteps(count int) string {
+	return Catalog.Format(msgs.locale, "consoleFlowSteps", map[string]any{"count": count})
+}
+
+// ConsoleStepAction says "Action"
+// in the language the app shows.
+//
+// Web console: a flow step's kind.
+func ConsoleStepAction() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStepAction() })
+}
+
+// ConsoleStepAction says "Action"
+// in the language of msgs.
+//
+// Web console: a flow step's kind.
+func (msgs Messages) ConsoleStepAction() string {
+	return Catalog.Format(msgs.locale, "consoleStepAction", nil)
+}
+
+// ConsoleStepBatch says "Macro"
+// in the language the app shows.
+//
+// Web console: a flow step's kind: a batch of UI operations.
+func ConsoleStepBatch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStepBatch() })
+}
+
+// ConsoleStepBatch says "Macro"
+// in the language of msgs.
+//
+// Web console: a flow step's kind: a batch of UI operations.
+func (msgs Messages) ConsoleStepBatch() string {
+	return Catalog.Format(msgs.locale, "consoleStepBatch", nil)
+}
+
+// ConsoleStepAgent says "Agent"
+// in the language the app shows.
+//
+// Web console: a flow step's kind.
+func ConsoleStepAgent() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStepAgent() })
+}
+
+// ConsoleStepAgent says "Agent"
+// in the language of msgs.
+//
+// Web console: a flow step's kind.
+func (msgs Messages) ConsoleStepAgent() string {
+	return Catalog.Format(msgs.locale, "consoleStepAgent", nil)
+}
+
+// ConsoleStepHandoff says "Your turn"
+// in the language the app shows.
+//
+// Web console: a flow step's kind: the person acts.
+func ConsoleStepHandoff() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStepHandoff() })
+}
+
+// ConsoleStepHandoff says "Your turn"
+// in the language of msgs.
+//
+// Web console: a flow step's kind: the person acts.
+func (msgs Messages) ConsoleStepHandoff() string {
+	return Catalog.Format(msgs.locale, "consoleStepHandoff", nil)
+}
+
+// ConsoleFlowRun says "Run"
+// in the language the app shows.
+//
+// Web console: the flow's run form.
+func ConsoleFlowRun() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFlowRun() })
+}
+
+// ConsoleFlowRun says "Run"
+// in the language of msgs.
+//
+// Web console: the flow's run form.
+func (msgs Messages) ConsoleFlowRun() string {
+	return Catalog.Format(msgs.locale, "consoleFlowRun", nil)
+}
+
+// ConsoleFlowNoDataset says "No dataset"
+// in the language the app shows.
+//
+// Web console: the dataset menu's first item.
+func ConsoleFlowNoDataset() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFlowNoDataset() })
+}
+
+// ConsoleFlowNoDataset says "No dataset"
+// in the language of msgs.
+//
+// Web console: the dataset menu's first item.
+func (msgs Messages) ConsoleFlowNoDataset() string {
+	return Catalog.Format(msgs.locale, "consoleFlowNoDataset", nil)
+}
+
+// ConsoleFlowVars says "Variables"
+// in the language the app shows.
+//
+// Web console: the flow's variables.
+func ConsoleFlowVars() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFlowVars() })
+}
+
+// ConsoleFlowVars says "Variables"
+// in the language of msgs.
+//
+// Web console: the flow's variables.
+func (msgs Messages) ConsoleFlowVars() string {
+	return Catalog.Format(msgs.locale, "consoleFlowVars", nil)
+}
+
+// ConsoleSchedulesNone says "No schedules yet."
+// in the language the app shows.
+//
+// Web console: the empty schedules page.
+func ConsoleSchedulesNone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSchedulesNone() })
+}
+
+// ConsoleSchedulesNone says "No schedules yet."
+// in the language of msgs.
+//
+// Web console: the empty schedules page.
+func (msgs Messages) ConsoleSchedulesNone() string {
+	return Catalog.Format(msgs.locale, "consoleSchedulesNone", nil)
+}
+
+// ConsoleSchedule says "Schedule"
+// in the language the app shows.
+//
+// Web console: a schedule without words.
+func ConsoleSchedule() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSchedule() })
+}
+
+// ConsoleSchedule says "Schedule"
+// in the language of msgs.
+//
+// Web console: a schedule without words.
+func (msgs Messages) ConsoleSchedule() string {
+	return Catalog.Format(msgs.locale, "consoleSchedule", nil)
+}
+
+// ConsoleSchedulePaused says "Paused"
+// in the language the app shows.
+//
+// Web console: a paused schedule.
+func ConsoleSchedulePaused() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSchedulePaused() })
+}
+
+// ConsoleSchedulePaused says "Paused"
+// in the language of msgs.
+//
+// Web console: a paused schedule.
+func (msgs Messages) ConsoleSchedulePaused() string {
+	return Catalog.Format(msgs.locale, "consoleSchedulePaused", nil)
+}
+
+// ConsoleScheduleNext says "Next {time}"
+// in the language the app shows.
+//
+// Web console: a schedule's next run.
+func ConsoleScheduleNext(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleScheduleNext(time_) })
+}
+
+// ConsoleScheduleNext says "Next {time}"
+// in the language of msgs.
+//
+// Web console: a schedule's next run.
+func (msgs Messages) ConsoleScheduleNext(time_ string) string {
+	return Catalog.Format(msgs.locale, "consoleScheduleNext", map[string]any{"time": time_})
+}
+
+// ConsoleScheduleLast says "last {time} {end}"
+// in the language the app shows.
+//
+// Web console: a schedule's last run and how it ended.
+func ConsoleScheduleLast(time_ string, end string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleScheduleLast(time_, end) })
+}
+
+// ConsoleScheduleLast says "last {time} {end}"
+// in the language of msgs.
+//
+// Web console: a schedule's last run and how it ended.
+func (msgs Messages) ConsoleScheduleLast(time_ string, end string) string {
+	return Catalog.Format(msgs.locale, "consoleScheduleLast", map[string]any{"time": time_, "end": end})
+}
+
+// ConsoleScheduleEditTarget says "Change phones"
+// in the language the app shows.
+//
+// Web console: edits who a schedule goes to.
+func ConsoleScheduleEditTarget() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleScheduleEditTarget() })
+}
+
+// ConsoleScheduleEditTarget says "Change phones"
+// in the language of msgs.
+//
+// Web console: edits who a schedule goes to.
+func (msgs Messages) ConsoleScheduleEditTarget() string {
+	return Catalog.Format(msgs.locale, "consoleScheduleEditTarget", nil)
+}
+
+// ConsoleScheduleRunNow says "Run now"
+// in the language the app shows.
+//
+// Web console: runs a schedule now.
+func ConsoleScheduleRunNow() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleScheduleRunNow() })
+}
+
+// ConsoleScheduleRunNow says "Run now"
+// in the language of msgs.
+//
+// Web console: runs a schedule now.
+func (msgs Messages) ConsoleScheduleRunNow() string {
+	return Catalog.Format(msgs.locale, "consoleScheduleRunNow", nil)
+}
+
+// ConsoleCancel says "Cancel"
+// in the language the app shows.
+//
+// Web console: cancels an edit.
+func ConsoleCancel() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCancel() })
+}
+
+// ConsoleCancel says "Cancel"
+// in the language of msgs.
+//
+// Web console: cancels an edit.
+func (msgs Messages) ConsoleCancel() string {
+	return Catalog.Format(msgs.locale, "consoleCancel", nil)
+}
+
+// ConsoleSave says "Save"
+// in the language the app shows.
+//
+// Web console: saves an edit.
+func ConsoleSave() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSave() })
+}
+
+// ConsoleSave says "Save"
+// in the language of msgs.
+//
+// Web console: saves an edit.
+func (msgs Messages) ConsoleSave() string {
+	return Catalog.Format(msgs.locale, "consoleSave", nil)
+}
+
+// ConsoleDatasetsNone says "No datasets yet."
+// in the language the app shows.
+//
+// Web console: the empty datasets page.
+func ConsoleDatasetsNone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleDatasetsNone() })
+}
+
+// ConsoleDatasetsNone says "No datasets yet."
+// in the language of msgs.
+//
+// Web console: the empty datasets page.
+func (msgs Messages) ConsoleDatasetsNone() string {
+	return Catalog.Format(msgs.locale, "consoleDatasetsNone", nil)
+}
+
+// ConsolePrev says "Previous"
+// in the language the app shows.
+//
+// Web console: the previous rows.
+func ConsolePrev() string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePrev() })
+}
+
+// ConsolePrev says "Previous"
+// in the language of msgs.
+//
+// Web console: the previous rows.
+func (msgs Messages) ConsolePrev() string {
+	return Catalog.Format(msgs.locale, "consolePrev", nil)
+}
+
+// ConsoleNext says "Next"
+// in the language the app shows.
+//
+// Web console: the next rows.
+func ConsoleNext() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNext() })
+}
+
+// ConsoleNext says "Next"
+// in the language of msgs.
+//
+// Web console: the next rows.
+func (msgs Messages) ConsoleNext() string {
+	return Catalog.Format(msgs.locale, "consoleNext", nil)
+}
+
+// ConsoleActivitySearch says "Search tasks"
+// in the language the app shows.
+//
+// Web console: the activity search box.
+func ConsoleActivitySearch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleActivitySearch() })
+}
+
+// ConsoleActivitySearch says "Search tasks"
+// in the language of msgs.
+//
+// Web console: the activity search box.
+func (msgs Messages) ConsoleActivitySearch() string {
+	return Catalog.Format(msgs.locale, "consoleActivitySearch", nil)
+}
+
+// ConsoleActivityNone says "No tasks found."
+// in the language the app shows.
+//
+// Web console: activity without results.
+func ConsoleActivityNone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleActivityNone() })
+}
+
+// ConsoleActivityNone says "No tasks found."
+// in the language of msgs.
+//
+// Web console: activity without results.
+func (msgs Messages) ConsoleActivityNone() string {
+	return Catalog.Format(msgs.locale, "consoleActivityNone", nil)
+}
+
+// ConsoleLoadMore says "Load more"
+// in the language the app shows.
+//
+// Web console: loads older activity.
+func ConsoleLoadMore() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleLoadMore() })
+}
+
+// ConsoleLoadMore says "Load more"
+// in the language of msgs.
+//
+// Web console: loads older activity.
+func (msgs Messages) ConsoleLoadMore() string {
+	return Catalog.Format(msgs.locale, "consoleLoadMore", nil)
+}

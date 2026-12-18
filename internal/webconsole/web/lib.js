@@ -99,8 +99,8 @@ export async function get(path) {
   return answer(r);
 }
 
-export async function post(path, body = {}) {
-  const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+export async function post(path, body = {}, method = 'POST') {
+  const r = await fetch(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   return answer(r);
 }
 
@@ -183,9 +183,9 @@ export function useToast() {
 }
 
 // act runs a change, and toasts what went wrong.
-export async function act(path, body) {
+export async function act(path, body, method = 'POST') {
   try {
-    return await post(path, body);
+    return await post(path, body, method);
   } catch (e) {
     toast(e.reason === 'busy' ? t('consoleBusyRefused') : (e.detail || t('consoleFailed')));
     throw e;

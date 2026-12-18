@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"time"
@@ -19,6 +20,9 @@ func newWebConsole(rg *runningGateway, opt webconsole.Options) *webconsole.Serve
 	opt.Fleet, opt.Log = rg.G, rg.log
 	return webconsole.New(opt)
 }
+
+// errSchedulesOff answers Run now before the window's scheduler runs.
+var errSchedulesOff = errors.New("schedules are not running yet")
 
 // followedMode is the permission mode Automan's own tasks follow: its
 // agent's own, else the default of Settings.

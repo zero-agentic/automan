@@ -31,6 +31,8 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/store"
+	"github.com/zero-agentic/automan/internal/schedule"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/tailnet"
 )
@@ -59,6 +61,8 @@ type Fleet interface {
 	Touch(deviceID string, a driver.TouchAction, p screen.Point) error
 	Key(deviceID string, k driver.Key) error
 	Decide(needID string, d gateway.Decision, note string) error
+	History(ctx context.Context, q gateway.HistoryQuery) ([]gateway.TaskView, error)
+	Task(ctx context.Context, id string) (gateway.TaskView, bool, error)
 }
 
 // Options configure a Server.
@@ -76,6 +80,11 @@ type Options struct {
 	Config func() (operator.Config, bool)
 	// Datasets are the person's datasets, nil without the app.
 	Datasets *dataset.Store
+	// Flows are the saved flows, Schedules the schedules, nil without the
+	// app; RunSchedule runs a schedule now, as Settings' Run now does.
+	Flows       *store.Store
+	Schedules   *schedule.Store
+	RunSchedule func(id string) error
 	// Mode is the permission mode Automan's own tasks follow, which a
 	// task without one of its own runs in; set with Jobs.
 	Mode func() policy.Mode

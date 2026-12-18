@@ -58,6 +58,9 @@ type Options struct {
 	// BindRedraw receives, at start, a function that redraws the windows,
 	// as when Pilot's conversations change. Any goroutine may call it.
 	BindRedraw func(redraw func())
+	// BindRunSchedule receives, once schedules run, the function that runs
+	// one now, as Run now does: the web console's.
+	BindRunSchedule func(run func(id string) error)
 	// Settings are the Safety, Privacy and Advanced choices to start with;
 	// nil is the defaults. gateway.API has no settings methods yet, so the
 	// client keeps them and reports each change through OnSettings, with
