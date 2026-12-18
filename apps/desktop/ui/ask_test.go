@@ -245,12 +245,14 @@ func (f *fakePilot) Job(id string) (operator.Job, bool) {
 	return operator.Job{}, false
 }
 
-// setJob changes the job with that id, as the runner does on its own.
+// setJob changes the job with that id, as the runner does on its own: in
+// rows of its own, as the jobs handed out keep theirs.
 func (f *fakePilot) setJob(id string, change func(*operator.Job)) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for i := range f.jobList {
 		if f.jobList[i].ID == id {
+			f.jobList[i].Subs = slices.Clone(f.jobList[i].Subs)
 			change(&f.jobList[i])
 		}
 	}

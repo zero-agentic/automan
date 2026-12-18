@@ -466,7 +466,7 @@ func TestThreadScreenshots(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := ta.sched.sc.RunNow(s.ID, now, schedHost{ta.app}); err != nil {
+		if err := ta.sched.sc.RunNow(s.ID, now, ta.sched.host); err != nil {
 			t.Fatal(err)
 		}
 		ta.waitFor(t, "the scheduled task", func() bool { return sp.running(id) })

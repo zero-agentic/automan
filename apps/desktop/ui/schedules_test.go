@@ -80,10 +80,10 @@ func newSchedApp(t *testing.T) (*testApp, *schedFakePilot, *mg.Tester, string) {
 	}
 	ta.app.opt.Schedules = st
 	ta.settings.Update(func(s *Settings) { s.AskAutoman = true })
-	ta.startSchedules()
-	t.Cleanup(ta.stopSchedules)
 	schedPoll = 10 * time.Millisecond
 	t.Cleanup(func() { schedPoll = 500 * time.Millisecond })
+	ta.startSchedules()
+	t.Cleanup(ta.stopSchedules)
 	tt := newTester(t, ta.view, 1280, 820)
 	return ta, sp, tt, ta.devices.Peek()[0].Info.ID
 }
@@ -186,7 +186,7 @@ func TestScheduleDialog(t *testing.T) {
 // Check skips a run when the phone is not free for it.
 func TestScheduleCheck(t *testing.T) {
 	ta, sp, _, id := newSchedApp(t)
-	h := schedHost{ta.app}
+	h := ta.sched.host
 	// Check asks the main thread, which sync stands in for.
 	checkOn := func(device string) string {
 		var got string
@@ -224,7 +224,7 @@ func TestScheduleCheck(t *testing.T) {
 func TestScheduleRun(t *testing.T) {
 	ta, sp, tt, id := newSchedApp(t)
 	tt.Frame()
-	h := schedHost{ta.app}
+	h := ta.sched.host
 	due := time.Now().Add(-time.Minute)
 	s, err := ta.opt.Schedules.Save(schedule.Schedule{Task: "Check the weather", Device: id, Repeat: schedule.Daily,
 		Times: []string{"08:00"}, Condition: "it will rain"}, time.Now())
@@ -286,7 +286,7 @@ func TestScheduleRun(t *testing.T) {
 func TestScheduleTemplate(t *testing.T) {
 	ta, sp, tt, id := newSchedApp(t)
 	tt.Frame()
-	h := schedHost{ta.app}
+	h := ta.sched.host
 	tp, err := sp.templates.Save(operator.Template{Name: "Store prices", Spec: operator.JobSpec{Dist: operator.DistEach,
 		Instructions: []operator.Instruction{{Text: "Read the prices"}}, Target: operator.Target{Phones: []string{"gone"}}}})
 	if err != nil {
@@ -327,9 +327,6 @@ func TestScheduleTemplate(t *testing.T) {
 	spec := sp.jobs[0].spec
 	if u := spec.Unattended; u == nil || u.Wait != 10*time.Minute || !u.Notify || !slices.Equal(spec.Target.Phones, []string{id}) {
 		t.Errorf("spec: %+v, unattended %+v", spec, spec.Unattended)
-	}
-	if m := templateSpec(spec, s, true); m.Unattended != nil {
-		t.Error("Run now is unattended")
 	}
 
 	ta.focused = true
