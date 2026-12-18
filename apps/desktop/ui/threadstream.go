@@ -9,63 +9,28 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
-// streamed is the answer the model writes now: its thinking and its
-// words, as far as they came.
-func streamed(m ai.AssistantMessage) (thinking, text string) {
-	var th, tx []string
-	for _, c := range m.Content {
-		switch b := c.(type) {
-		case ai.ThinkingContent:
-			if s := strings.TrimSpace(b.Thinking); s != "" && !b.Redacted {
-				th = append(th, s)
-			}
-		case ai.TextContent:
-			if s := strings.TrimSpace(b.Text); s != "" {
-				tx = append(tx, s)
-			}
-		}
-	}
-	return strings.Join(th, "\n\n"), strings.Join(tx, "\n\n")
-}
-
-// liveNow is what a conversation's model does now, beyond its steps: the
-// summary of the earlier steps it writes, or its answer's thinking and
-// words as they come.
-type liveNow struct {
-	compacting     bool
-	thinking, text string
-}
-
 // liveAnswer is what conv's model does now, followed.
-func (a *app) liveAnswer(conv *operator.Status) liveNow {
-	if conv == nil || !conv.Running() {
-		return liveNow{}
-	}
-	if conv.Compacting != nil {
-		return liveNow{compacting: true}
-	}
-	var n liveNow
-	a.pilot.Get()
-	if m, ok := a.opt.Pilot.Streaming(conv.ID); ok {
-		n.thinking, n.text = streamed(m)
-	}
-	return n
+func (a *app) liveAnswer(conv *operator.Status) convview.Now {
+	return convview.NowOf(conv, func(id string) (ai.AssistantMessage, bool) {
+		a.pilot.Get()
+		return a.opt.Pilot.Streaming(id)
+	})
 }
 
-// line is the folded live run's line of what the model does now; ok is
+// nowLine is the folded live run's line of what the model does now; ok is
 // false when it does nothing the steps do not show.
-func (n liveNow) line() (line string, ok bool) {
+func nowLine(n convview.Now) (line string, ok bool) {
 	switch {
-	case n.compacting:
+	case n.Compacting:
 		return locales.ThreadCompacting(), true
-	case n.text != "":
-		lines := strings.Split(n.text, "\n")
+	case n.Text != "":
+		lines := strings.Split(n.Text, "\n")
 		return strings.TrimSpace(lines[len(lines)-1]), true
-	case n.thinking != "":
+	case n.Thinking != "":
 		return locales.ThreadThinkingNow(), true
 	}
 	return "", false
@@ -74,20 +39,20 @@ func (n liveNow) line() (line string, ok bool) {
 // liveSteps follow a live run's steps: the summary being written, or the
 // answer that streams in, its thinking folded (open on a click) above its
 // words.
-func liveSteps(now *mg.Memo[liveNow], key string, open *mg.Set[string]) {
-	mg.Show(func() bool { return now.Get().compacting }, func() {
+func liveSteps(now *mg.Memo[convview.Now], key string, open *mg.Set[string]) {
+	mg.Show(func() bool { return now.Get().Compacting }, func() {
 		mg.Row().Style(stepLine).Role(mg.RoleStatus).Children(func() {
 			stepMark(func() { spinner().Style(s.Size(12)) })
 			mg.Text(locales.ThreadCompacting()).Style(stepWords, s.TextColor(pal.ink))
 		})
 	}, func() {
-		mg.Show(func() bool { return now.Get().thinking != "" }, func() {
-			thinkingFold(func() string { return now.Get().thinking }, open, key+"/thinking", false)
+		mg.Show(func() bool { return now.Get().Thinking != "" }, func() {
+			thinkingFold(func() string { return now.Get().Thinking }, open, key+"/thinking", false)
 		})
-		mg.Show(func() bool { return now.Get().text != "" }, func() {
+		mg.Show(func() bool { return now.Get().Text != "" }, func() {
 			mg.Row().Style(stepLine).Children(func() {
 				stepMark(stepMarks[stepNow])
-				mg.Text(func() string { return now.Get().text }).Style(stepWords, s.TextColor(pal.ink), s.Grow(1), s.MinWidth(0)).Selectable()
+				mg.Text(func() string { return now.Get().Text }).Style(stepWords, s.TextColor(pal.ink), s.Grow(1), s.MinWidth(0)).Selectable()
 			})
 		})
 	})
@@ -171,27 +136,3 @@ var (
 	thinkingText = s.Of(s.FontSize(fsCaption), s.LineHeight(1.5), s.TextColor(pal.ink3), s.MarginLeft(22), s.PaddingLeft(sp2),
 		s.BorderWidth(0, 0, 0, 1), s.BorderColor(pal.line2))
 )
-
-// stepThoughts are the thinking of a conversation's calls of the phone's
-// tools by the gateway step it goes under: each call's under the first of
-// the task's steps that began after its answer came and by the time it
-// ended. The other calls show their own (callRow).
-func stepThoughts(conv *operator.Status, steps []gateway.StepView) map[int]string {
-	if conv == nil {
-		return nil
-	}
-	out := map[int]string{}
-	j := 0
-	for _, x := range conv.Log {
-		if !x.OnPhone() {
-			continue
-		}
-		for j < len(steps) && (steps[j].Tool == gateway.PersonStep || steps[j].At.Before(x.Answered)) {
-			j++
-		}
-		if x.Thinking != "" && j < len(steps) && !steps[j].At.After(x.At) {
-			out[steps[j].Index] = x.Thinking
-		}
-	}
-	return out
-}

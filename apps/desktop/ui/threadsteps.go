@@ -12,6 +12,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -51,7 +52,7 @@ func entryKey(e stepEntry) string { return e.key }
 // are not the phone's by when they happened, the last stepsShown unless
 // all: and how many earlier ones that leaves out.
 func (a *app) stepEntries(t gateway.TaskView, calls []operator.Step, all bool, thoughts map[int]string) ([]stepEntry, int) {
-	rows := runRows(t.Steps, calls)
+	rows := convview.Rows(t.Steps, calls)
 	from := 0
 	if !all {
 		from = max(0, len(rows)-stepsShown)
@@ -104,23 +105,6 @@ func (a *app) runSteps(rows func() ([]stepEntry, int), key string, all *mg.Set[s
 }
 
 var earlierButton = s.Of(s.Radius(rSmall), s.Padding(2, 0, 2, 22), s.Justify(s.Start))
-
-// runRows are a run's steps in the order they happened: the index of a
-// step on the phone, or past len(steps) that of a call.
-func runRows(steps []gateway.StepView, calls []operator.Step) []int {
-	rows := make([]int, 0, len(steps)+len(calls))
-	i, j := 0, 0
-	for i < len(steps) || j < len(calls) {
-		if j == len(calls) || i < len(steps) && !steps[i].At.After(calls[j].At) {
-			rows = append(rows, i)
-			i++
-		} else {
-			rows = append(rows, len(steps)+j)
-			j++
-		}
-	}
-	return rows
-}
 
 // fileTools are the tools whose subject is a file, which their step names
 // by the file's name.
