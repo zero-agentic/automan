@@ -732,28 +732,6 @@ func (a *app) reconnect(d gateway.DeviceView) {
 	}
 }
 
-// tileStill reports whether a phone's tile in All phones shows the
-// phone's last picture instead of its live screen: an iPhone that no task
-// runs on and the person does not hold. While a view of an iPhone's
-// display stream is open, iOS shows screen sharing and never locks the
-// phone by itself, so All phones, Automan's home page, would keep an idle
-// iPhone awake for as long as it shows. An Android phone's tile stays
-// live: its stream (scrcpy, which does not turn the screen on) costs the
-// phone nothing, and the phone sleeps and locks as usual. So does an
-// iPhone the person keeps live in Settings › Phones (liveIdle),
-// and its page while it is locked. A phone's own window that shows it live
-// keeps its one stream open anyway. Followed.
-func (a *app) tileStill(d gateway.DeviceView, t *gateway.TaskView) bool {
-	if d.Info.Platform != driver.IOS || d.Status == gateway.DeviceInControl || a.liveIdle(d.Info.ID) {
-		return false
-	}
-	if t != nil && running(t.State) {
-		return false
-	}
-	_, handoff := a.handoffFor(d.Info.ID)
-	return !handoff
-}
-
 // pageLookFor is how long a locked iPhone's page, or an idle iPhone's
 // tile, stays live after the pointer leaves or the last input, so manual
 // unlocking works without flapping the stream on brief pointer passes.
@@ -798,11 +776,12 @@ func (l *look) input() {
 func (l *look) looking() bool { return l.on.Get() || l.recent.Get() > 0 }
 
 // pageStill reports whether the phone's page shows a still picture instead
-// of a live stream: a locked iPhone matching tileStill, with no unlock
-// from this computer pending and no recent pointer or input on it. This
-// lets a woken lock screen turn off instead of staying lit. Followed.
+// of a live stream: a locked iPhone whose tile is still (gateway.TileLive),
+// with no unlock from this computer pending and no recent pointer or input
+// on it. This lets a woken lock screen turn off instead of staying lit.
+// Followed.
 func (a *app) pageStill(d gateway.DeviceView, t *gateway.TaskView, l *look) bool {
-	return d.Status == gateway.DeviceLocked && !a.phone.unlocks.Get()[d.Info.ID] && a.tileStill(d, t) && !l.looking()
+	return d.Status == gateway.DeviceLocked && !a.phone.unlocks.Get()[d.Info.ID] && !gateway.TileLive(d, t, a.needs.Get(), a.liveIdle(d.Info.ID)) && !l.looking()
 }
 
 // offlineIcon is what stands for an offline phone: its screen for a

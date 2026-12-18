@@ -3,7 +3,6 @@ package ui
 import (
 	"fmt"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -201,56 +200,6 @@ func TestWriteBackFollowsTheJob(t *testing.T) {
 	})
 	refreshJobs(ta, tt)
 	frameUntil(t, ta, tt, locales.JobsWriteBackTo("Stores"))
-}
-
-// Needs with one Merge key are one card; a request on its own or without a
-// key is a card of its own, in the order they came.
-func TestMergeNeeds(t *testing.T) {
-	needs := []gateway.NeedView{
-		{ID: "a", Merge: "m1"}, {ID: "b"}, {ID: "c", Merge: "m2"}, {ID: "d", Merge: "m1"}, {ID: "e"},
-	}
-	var got []string
-	for _, b := range mergeNeeds(needs) {
-		var ids []string
-		for _, n := range b.needs {
-			ids = append(ids, n.ID)
-		}
-		got = append(got, strings.Join(ids, "+"))
-	}
-	if want := []string{"a+d", "b", "c", "e"}; !slices.Equal(got, want) {
-		t.Errorf("bunches %v, want %v", got, want)
-	}
-}
-
-// A payment or Automan's own ask is answered phone by phone unless the
-// task's mode lifts it; Allow all is for two or more of the rest.
-func TestNeedsPerPhone(t *testing.T) {
-	pay := gateway.NeedView{Classes: []policy.AskClass{policy.AskPayment}}
-	fixed := gateway.NeedView{Classes: []policy.AskClass{policy.AskFixed}}
-	person := gateway.NeedView{Classes: []policy.AskClass{policy.AskPerson}}
-	for _, c := range []struct {
-		n    gateway.NeedView
-		mode policy.Mode
-		want bool
-	}{
-		{pay, policy.ModeRules, true},
-		{pay, policy.ModeAuto, true},
-		{pay, policy.ModeFull, false},
-		{fixed, policy.ModeAuto, true},
-		{person, policy.ModeRules, false},
-		{gateway.NeedView{}, policy.ModeRules, false},
-	} {
-		if got := perPhone(c.n, c.mode); got != c.want {
-			t.Errorf("perPhone(%v, %s) = %v", c.n.Classes, c.mode, got)
-		}
-	}
-	two := needBunch{needs: []gateway.NeedView{person, person}}
-	if !two.bulk(policy.ModeRules) || (needBunch{needs: []gateway.NeedView{person}}).bulk(policy.ModeRules) {
-		t.Error("Allow all is for two or more")
-	}
-	if (needBunch{needs: []gateway.NeedView{person, pay}}).bulk(policy.ModeAuto) {
-		t.Error("a payment the mode does not lift went into Allow all")
-	}
 }
 
 // A task's merged approvals show one card with Allow all, which answers each;

@@ -267,7 +267,7 @@ func TestAllPhonesLivePictures(t *testing.T) {
 	sa.mu.Lock()
 	again := len(sa.open) - opened
 	sa.mu.Unlock()
-	// An idle iPhone's tile may hold its picture by now (tileStill),
+	// An idle iPhone's tile may hold its picture by now (gateway.TileLive),
 	// which lets the stream go but opens none.
 	if ta.phone.mirrors[far] != m || (m.gen != gen && m.state.Peek() != mirrorStill) || again != 0 {
 		t.Errorf("scrolling opened streams again: %d more, the mirror's generation %d, was %d", again, m.gen, gen)
