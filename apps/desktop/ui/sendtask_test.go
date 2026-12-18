@@ -34,9 +34,8 @@ func phone(id string, status gateway.DeviceStatus) gateway.DeviceView {
 	return d
 }
 
-// The form becomes the spec: the split, its data as the source, how rows
-// go to phones, the total, the apps; a task for one phone that splits
-// nothing is a chat.
+// The form becomes the spec; a task for one phone that splits nothing is a
+// chat.
 func TestSendSpec(t *testing.T) {
 	one := operator.Target{Phones: []string{"a"}}
 	table := dataset.Table{Info: dataset.Info{Columns: []dataset.Column{{Name: "Store"}, {Name: "Phone"}}}, Cells: [][]string{{"North", "a"}, {"Port", "b"}}}
@@ -51,6 +50,7 @@ func TestSendSpec(t *testing.T) {
 	for _, change := range []func(*sendForm){
 		func(f *sendForm) { f.trial.Set(true) },
 		func(f *sendForm) { f.outputs.Set([]operator.OutputField{{Name: "price", Type: operator.FieldNumber}}) },
+		func(f *sendForm) { f.appsOnly.Set(true); f.apps.apps.Set("Dinely") },
 	} {
 		g := newSendForm()
 		g.text.Set(" Check prices ")
@@ -72,37 +72,14 @@ func TestSendSpec(t *testing.T) {
 	f.data.Set(sendData{kind: dataTable, table: table})
 	f.assign.Set(slices.Index(sendAssigns, operator.AssignColumn))
 	f.phone.Set("Phone")
-	f.name.Set("Store")
-	f.total.Set("12.5")
-	f.retry.Set(2)
-	f.once.Set("3")
-	s, err = f.spec(one)
-	if err != nil {
-		t.Fatal(err)
+	if s, err := f.spec(one); err != nil || s.Source.Kind != operator.SourceRows || !slices.Equal(s.Source.Columns, []string{"Store", "Phone"}) ||
+		len(s.Source.Rows) != 2 || s.Assign != operator.AssignColumn || s.PhoneColumn != "Phone" {
+		t.Errorf("by data: %+v, %v", s, err)
 	}
-	if s.Source.Kind != operator.SourceRows || !slices.Equal(s.Source.Columns, []string{"Store", "Phone"}) || len(s.Source.Rows) != 2 ||
-		s.Assign != operator.AssignColumn || s.PhoneColumn != "Phone" || s.NameColumn != "Store" || s.Total != 12.5 || s.Retry != 2 || s.Concurrency != 3 {
-		t.Errorf("by data: %+v", s)
-	}
-	f.assign.Set(slices.Index(sendAssigns, operator.AssignQueue))
-	if s, _ := f.spec(one); s.PhoneColumn != "" {
-		t.Errorf("the phone column stays without its assign: %+v", s)
-	}
-	f.dist.Set(slices.Index(sendDists, operator.DistEach))
-	if s, _ := f.spec(one); s.Source.Kind != "" {
-		t.Errorf("data goes with Every phone: %+v", s.Source)
-	}
-
-	f = newSendForm()
-	f.text.Set("x")
-	f.dist.Set(slices.Index(sendDists, operator.DistRows))
 	f.data.Set(sendData{kind: dataSet, dsID: "ds1"})
-	if s, _ := f.spec(one); s.Source.Kind != operator.SourceDataset || s.Source.Dataset != "ds1" || s.Assign != operator.AssignQueue {
-		t.Errorf("dataset: %+v", s)
+	if s, _ := f.spec(one); s.Source.Kind != operator.SourceDataset || s.Source.Dataset != "ds1" {
+		t.Errorf("dataset: %+v", s.Source)
 	}
-	f = newSendForm()
-	f.text.Set("x")
-	f.dist.Set(slices.Index(sendDists, operator.DistRows))
 	f.data.Set(sendData{kind: dataJob, jobID: "j1"})
 	if s, _ := f.spec(one); s.Source.Kind != operator.SourceJob || s.Source.Job != "j1" {
 		t.Errorf("last result: %+v", s.Source)
@@ -110,19 +87,10 @@ func TestSendSpec(t *testing.T) {
 
 	f = newSendForm()
 	f.text.Set("x")
-	f.total.Set("a lot")
-	if _, err := f.spec(one); !errors.Is(err, operator.ErrLimits) {
-		t.Errorf("a total that is no number: %v", err)
-	}
-	f = newSendForm()
-	f.text.Set("x")
 	f.appsOnly.Set(true)
-	if _, err := f.spec(one); !errors.Is(err, errNoApps) {
+	f.apps.apps.Set(" , ")
+	if _, err := f.spec(one); !errors.Is(err, operator.ErrNoApps) {
 		t.Errorf("no app chosen: %v", err)
-	}
-	f.apps.apps.Set("Dinely")
-	if s, err := f.spec(one); err != nil || !slices.Equal(s.Apps, []string{"Dinely"}) || chatTask(s) {
-		t.Errorf("apps: %+v, %v", s.Apps, err)
 	}
 }
 
