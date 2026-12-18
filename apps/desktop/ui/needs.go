@@ -19,74 +19,7 @@ import (
 // answer them together, its held rows and its rows in review. A task's page
 // sums its own up in a line; Needs you gathers every task's and phone's.
 
-// needBunch is requests of a task that one card answers: approvals with the
-// same task, rule, tool and title (NeedView.Merge), handoffs with the same
-// task and words, or a request on its own.
-type needBunch struct {
-	key   string
-	needs []gateway.NeedView
-}
-
-func bunchKey(b needBunch) string { return b.key }
-
-// mergeNeeds bunches needs by their Merge key, and a task's handoffs by what
-// they ask, in the order the first of each came; any other need is a bunch
-// of its own.
-func mergeNeeds(needs []gateway.NeedView) []needBunch {
-	var out []needBunch
-	at := map[string]int{}
-	for _, n := range needs {
-		key := n.Merge
-		if n.Kind == gateway.NeedHandoff && n.Job != "" {
-			key = "handoff\x00" + n.Job + "\x00" + n.Title
-		}
-		if key != "" {
-			if i, ok := at[key]; ok {
-				out[i].needs = append(out[i].needs, n)
-				continue
-			}
-			at[key] = len(out)
-		}
-		out = append(out, needBunch{key: cmp.Or(key, n.ID), needs: []gateway.NeedView{n}})
-	}
-	return out
-}
-
-// perPhone reports whether a request is answered phone by phone, never with
-// Allow all: it is a payment or one of Automan's own asks that the task's
-// current mode does not lift (D7).
-func perPhone(n gateway.NeedView, mode policy.Mode) bool {
-	for _, c := range n.Classes {
-		if (c == policy.AskPayment || c == policy.AskFixed) && !mode.Lifts(c) {
-			return true
-		}
-	}
-	return false
-}
-
-// bulk reports whether Allow all may answer the bunch under mode.
-func (b needBunch) bulk(mode policy.Mode) bool {
-	if len(b.needs) < 2 {
-		return false
-	}
-	for _, n := range b.needs {
-		if perPhone(n, mode) {
-			return false
-		}
-	}
-	return true
-}
-
-// earliest is the first deadline of a bunch.
-func (b needBunch) earliest() time.Time {
-	var t time.Time
-	for _, n := range b.needs {
-		if !n.Deadline.IsZero() && (t.IsZero() || n.Deadline.Before(t)) {
-			t = n.Deadline
-		}
-	}
-	return t
-}
+func bunchKey(b gateway.NeedGroup) string { return b.Key }
 
 // jobMode is the mode a task's next rows run in: its own, or the one
 // Automan's tasks follow (followedMode).
@@ -124,16 +57,19 @@ type subRow struct {
 
 func subRowKey(r subRow) int { return r.n }
 
-// jobAsks is what a task waits for: its requests merged, its handoffs
-// bunched by what they ask, its held rows and its rows in review.
+// jobAsks is what a task waits for: its requests grouped under its mode
+// (gateway.GroupNeeds), its held rows and its rows in review.
 type jobAsks struct {
-	bunches      []needBunch
+	bunches      []gateway.NeedGroup
 	held, review []subRow
 }
 
 // jobAsks is what j waits for, followed.
 func (a *app) jobAsks(j operator.Job) jobAsks {
-	k := jobAsks{bunches: mergeNeeds(a.needsOfJob(j.ID))}
+	var k jobAsks
+	if needs := a.needsOfJob(j.ID); len(needs) > 0 {
+		k.bunches = gateway.GroupNeeds(needs, a.jobMode(j.ID))
+	}
 	for i, sub := range latestSubs(j) {
 		switch sub.State {
 		case operator.SubHeld:
@@ -149,7 +85,7 @@ func (a *app) jobAsks(j operator.Job) jobAsks {
 func (k jobAsks) handoffs() []gateway.NeedView {
 	var out []gateway.NeedView
 	for _, b := range k.bunches {
-		for _, n := range b.needs {
+		for _, n := range b.Needs {
 			if n.Kind == gateway.NeedHandoff {
 				out = append(out, n)
 			}
@@ -206,12 +142,12 @@ func (j needsJob) row(n gateway.NeedView) string {
 // bunchCard is a bunch of a task's approvals: Deny all and Allow all answer
 // them together; a request the task's mode does not lift has a Deny and an
 // Allow on its phone's row instead.
-func (a *app) bunchCard(j needsJob, b *mg.Store[needBunch]) {
-	needs := func() []gateway.NeedView { return b.Get().needs }
-	first := b.Peek().needs[0]
+func (a *app) bunchCard(j needsJob, b *mg.Store[gateway.NeedGroup]) {
+	needs := func() []gateway.NeedView { return b.Get().Needs }
+	first := b.Peek().Needs[0]
 	now := wallClock(time.Second)
 	left := func() string {
-		if d := b.Get().earliest(); !d.IsZero() {
+		if d := b.Get().Deadline; !d.IsZero() {
 			return locales.PanelDeniesIn(elapsed(wholeSeconds(d.Sub(now()))))
 		}
 		return ""
@@ -222,7 +158,7 @@ func (a *app) bunchCard(j needsJob, b *mg.Store[needBunch]) {
 		}
 		return locales.NeedsApprovalEyebrow()
 	}
-	each := func() bool { x := b.Get(); return len(x.needs) > 1 && !x.bulk(a.jobMode(j.id)) }
+	each := func() bool { x := b.Get(); return len(x.Needs) > 1 && x.PerPhone }
 	mg.Column().Style(toneCards[toneAnswer], askBasis).Children(func() {
 		askHead(toneAnswer, head, left, nil)
 		askWhat(needTitle(first), joinDot(first.App, ruleName(first.Rule)))
@@ -243,7 +179,7 @@ func (a *app) bunchCard(j needsJob, b *mg.Store[needBunch]) {
 					return ""
 				}, func(id string) {
 					if id != "" {
-						ns := b.Peek().needs
+						ns := b.Peek().Needs
 						if len(ns) == 0 {
 							return
 						}
@@ -265,9 +201,9 @@ var askBasis = s.Of(s.Basis(300), s.Grow(1), s.MinWidth(260), s.MaxWidth(460))
 
 // allowAllButton is Allow all, with a menu for the rest of the task where
 // every request of the bunch takes that.
-func (a *app) allowAllButton(b *mg.Store[needBunch]) {
+func (a *app) allowAllButton(b *mg.Store[gateway.NeedGroup]) {
 	task := func() bool {
-		for _, n := range b.Get().needs {
+		for _, n := range b.Get().Needs {
 			if !n.AllowTask {
 				return false
 			}
@@ -288,9 +224,9 @@ func (a *app) allowAllButton(b *mg.Store[needBunch]) {
 // handoffsCard is what a task's agent asks the person to do on its phones,
 // the same on each: the phones, and One by one, which goes through them
 // (Go for one).
-func (a *app) handoffsCard(j needsJob, b *mg.Store[needBunch]) {
-	needs := func() []gateway.NeedView { return b.Get().needs }
-	first := b.Peek().needs[0]
+func (a *app) handoffsCard(j needsJob, b *mg.Store[gateway.NeedGroup]) {
+	needs := func() []gateway.NeedView { return b.Get().Needs }
+	first := b.Peek().Needs[0]
 	many := func() bool { return len(needs()) > 1 }
 	now := wallClock(time.Second)
 	head := func() string {
@@ -300,7 +236,7 @@ func (a *app) handoffsCard(j needsJob, b *mg.Store[needBunch]) {
 		return locales.NeedsAskEyebrow(agentOf(first))
 	}
 	left := func() string {
-		if d := b.Get().earliest(); !d.IsZero() {
+		if d := b.Get().Deadline; !d.IsZero() {
 			return locales.PanelEndsIn(elapsed(wholeSeconds(d.Sub(now()))))
 		}
 		return ""
@@ -317,14 +253,14 @@ func (a *app) handoffsCard(j needsJob, b *mg.Store[needBunch]) {
 		phoneRows(needs, j.row, nil)
 		mg.DynamicOn(act, func(label string) {
 			button(label, btnOpt{kind: btnPrimary}).Style(s.MarginTop(10), s.Width(s.Fill)).
-				OnClick(func() { a.startQueue(b.Peek().needs, needTitle(first)) })
+				OnClick(func() { a.startQueue(b.Peek().Needs, needTitle(first)) })
 		})
 	})
 }
 
 // decideAll answers every request of a bunch (Gateway.Decide for each).
-func (a *app) decideAll(b needBunch, d gateway.Decision) {
-	for _, n := range b.needs {
+func (a *app) decideAll(b gateway.NeedGroup, d gateway.Decision) {
+	for _, n := range b.Needs {
 		a.decide(n, d, "")
 	}
 }
@@ -401,8 +337,8 @@ func (a *app) reviewCard(j needsJob, r *mg.Store[subRow]) {
 func (a *app) jobNeedCards(j needsJob) {
 	k := mg.NewMemoFunc(func() jobAsks { return a.jobAsks(j.job()) }, sameAsks)
 	mg.Row().Style(s.Gap(sp3), s.Wrap(true), s.Align(s.Start), s.NoShrink(true)).Label(locales.NeedsSection()).Children(func() {
-		mg.ForStore(func() []needBunch { return k.Get().bunches }, bunchKey, func(b *mg.Store[needBunch]) {
-			switch n := b.Peek().needs[0]; n.Kind {
+		mg.ForStore(func() []gateway.NeedGroup { return k.Get().bunches }, bunchKey, func(b *mg.Store[gateway.NeedGroup]) {
+			switch n := b.Peek().Needs[0]; n.Kind {
 			case gateway.NeedApproval:
 				a.bunchCard(j, b)
 			case gateway.NeedHandoff:
@@ -430,7 +366,7 @@ func (a *app) jobNeedsLine(j needsJob) {
 		acts := k.handoffs()
 		approvals := -len(acts)
 		for _, b := range k.bunches {
-			approvals += len(b.needs)
+			approvals += len(b.Needs)
 		}
 		var kinds []string
 		if approvals > 0 {

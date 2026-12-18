@@ -138,7 +138,7 @@ type mirrorWant uint8
 
 const (
 	wantNone  mirrorWant = iota // nothing: its window does not show
-	wantStill                   // the phone's last picture (tileStill)
+	wantStill                   // the phone's last picture (gateway.TileLive)
 	wantLive                    // the live screen
 )
 
@@ -829,9 +829,9 @@ func (a *app) screenOver(m *mirror, dev *mg.Memo[gateway.DeviceView], o screenOp
 				return locales.MirrorScreenOff(dev.Get().Info.Name)
 			}, tile, hint)
 		case overStill:
-			// An idle iPhone's tile holds its last picture (tileStill): say
-			// so, or the phone seems to have frozen while it goes on
-			// changing.
+			// An idle iPhone's tile holds its last picture
+			// (gateway.TileLive): say so, or the phone seems to have frozen
+			// while it goes on changing.
 			mg.Row().Style(fullOver, s.Align(s.End), s.Justify(s.Center), s.PaddingBottom(10)).PassThrough(true).Children(func() {
 				mg.Text(locales.MirrorNotLiveTile()).Style(stillTag).PassThrough(true)
 			})

@@ -522,7 +522,7 @@ func (v *settingsView) connectionPage(id string) []func() bool {
 	return []func() bool{a.connectionRows(id), a.awayRow(id), a.phoneWiFiRow(id)}
 }
 
-// liveRow is an iPhone's live picture while idle (tileStill).
+// liveRow is an iPhone's live picture while idle (gateway.TileLive).
 func (v *settingsView) liveRow(id string) {
 	a := v.a
 	ownChoiceRow(locales.SettingsLiveIdle(), locales.SettingsLiveIdleDesc(), false,

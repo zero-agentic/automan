@@ -413,16 +413,16 @@ func (a *app) sameElsewhere(n gateway.NeedView) {
 		return
 	}
 	others := func() int {
-		b := needBunch{}
+		var same []gateway.NeedView
 		for _, x := range a.needs.Get() {
 			if x.Merge == n.Merge {
-				b.needs = append(b.needs, x)
+				same = append(same, x)
 			}
 		}
-		if !b.bulk(a.jobMode(n.Job)) {
+		if g := gateway.GroupNeeds(same, a.jobMode(n.Job)); len(g) != 1 || g[0].PerPhone {
 			return 0
 		}
-		return len(b.needs) - 1
+		return len(same) - 1
 	}
 	mg.Show(func() bool { return others() > 0 }, func() {
 		mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.MarginTop(10)).Children(func() {

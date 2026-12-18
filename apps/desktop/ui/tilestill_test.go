@@ -10,58 +10,8 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/internal/driver"
-	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/video"
 )
-
-// TestTileStill: an iPhone's tile shows a still while no task runs on it
-// and the person does not hold it; an Android phone's tile stays live.
-func TestTileStill(t *testing.T) {
-	ta := newTestApp(t, fakeapi.OnePhone)
-	iphone := gateway.DeviceView{Info: driver.Info{ID: "iphone", Platform: driver.IOS, State: driver.StateOnline}, Status: gateway.DeviceIdle}
-	android := gateway.DeviceView{Info: driver.Info{ID: "pixel", Platform: driver.Android, State: driver.StateOnline}, Status: gateway.DeviceIdle}
-	working := &gateway.TaskView{ID: "t1", State: gateway.TaskWorking}
-	paused := &gateway.TaskView{ID: "t2", State: gateway.TaskPaused}
-	done := &gateway.TaskView{ID: "t3", State: gateway.TaskDone}
-	inControl := iphone
-	inControl.Status = gateway.DeviceInControl
-	tileStill := func(d gateway.DeviceView, tk *gateway.TaskView) bool {
-		return mg.Untrack(func() bool { return ta.tileStill(d, tk) })
-	}
-	for _, tc := range []struct {
-		name string
-		d    gateway.DeviceView
-		t    *gateway.TaskView
-		want bool
-	}{
-		{"idle iPhone", iphone, nil, true},
-		{"iPhone after its task", iphone, done, true},
-		{"iPhone with a task", iphone, working, false},
-		{"iPhone with a paused task", iphone, paused, false},
-		{"iPhone the person holds", inControl, nil, false},
-		{"idle Android phone", android, nil, false},
-	} {
-		if got := tileStill(tc.d, tc.t); got != tc.want {
-			t.Errorf("%s: tileStill = %v, want %v", tc.name, got, tc.want)
-		}
-	}
-	ta.gw.Update(func(v *gwView) {
-		v.Needs = []gateway.NeedView{{ID: "n1", Kind: gateway.NeedHandoff, DeviceID: "iphone"}}
-	})
-	if tileStill(iphone, nil) {
-		t.Error("an iPhone handed to the person shows a still")
-	}
-	ta.gw.Update(func(v *gwView) { v.Needs = nil })
-	ta.settings.Update(func(s *Settings) { s.LiveIdle = true })
-	if tileStill(iphone, nil) {
-		t.Error("an iPhone kept live by default shows a still")
-	}
-	ta.settings.Update(func(s *Settings) { s.LiveOwn = map[string]bool{"iphone": false} })
-	if !tileStill(iphone, nil) {
-		t.Error("an iPhone set still on its own is kept live by the default")
-	}
-}
 
 // Settings › Phones keeps iPhones live while idle by default, under All
 // phones, and an iPhone on its own on its Screen and tasks tab; an Android
@@ -76,7 +26,7 @@ func TestLiveIdleSetting(t *testing.T) {
 	tt.Frame()
 	clickRole(t, tt, mg.RoleSwitch, locales.SettingsLiveIdle())
 	settle(tt)
-	if !ta.settings.Peek().LiveIdle {
+	if !ta.settings.Peek().LiveIdle || !ta.liveIdle(iphone) {
 		t.Fatal("the default did not turn on")
 	}
 	ta.phoneSel.Set(iphone)
@@ -87,7 +37,7 @@ func TestLiveIdleSetting(t *testing.T) {
 	if on, own := ta.settings.Peek().LiveOwn[iphone]; !own || on {
 		t.Fatalf("own %v %v; want the iPhone's own off", own, on)
 	}
-	if !ta.tileStill(*ta.device(iphone), nil) {
+	if ta.liveIdle(iphone) {
 		t.Error("the iPhone set still on its own is live")
 	}
 	chooseOption(t, tt, locales.SettingsLiveIdle(), locales.SettingsPhoneDefault(locales.SettingsPhoneOn()))

@@ -1121,7 +1121,10 @@ func (v *jobView) runTile(id string) {
 					sc := mg.NewMemo(func() screenShown { return a.screenFor(dev.Get(), task.Get(), true) })
 					a.keepAgentScreen(id, sc)
 					agentShown := mg.NewMemo(func() bool { x := sc.Get(); return x.agent && !a.agentMirror(id, x.task).missing() })
-					still := mg.NewMemo(func() bool { return a.tileStill(dev.Get(), task.Get()) && !tileLook.looking() })
+					still := mg.NewMemo(func() bool {
+						d := dev.Get()
+						return !gateway.TileLive(d, task.Get(), a.needs.Get(), a.liveIdle(d.Info.ID)) && !tileLook.looking()
+					})
 					mg.DynamicOn(agentShown.Get, func(agent bool) {
 						m := a.mirrorOf(id, false)
 						if agent {

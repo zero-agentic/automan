@@ -346,8 +346,8 @@ type Settings struct {
 	// KeepAwakeAway keeps the computer from idle sleep while a phone is
 	// connected through Tailscale, away from its network.
 	KeepAwakeAway bool
-	// LiveIdle keeps iPhones' tiles and pages live while idle (tileStill),
-	// LiveOwn an iPhone's own choice by id (liveIdle).
+	// LiveIdle keeps iPhones' tiles and pages live while idle
+	// (gateway.TileLive), LiveOwn an iPhone's own choice by id (liveIdle).
 	LiveIdle bool
 	LiveOwn  map[string]bool `json:",omitempty"`
 	// IOSWiFi uses iPhones and iPads over Wi-Fi when this computer reaches
