@@ -57894,3 +57894,947 @@ func WebConsoleListenFailed(detail string) string {
 func (msgs Messages) WebConsoleListenFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "webConsoleListenFailed", map[string]any{"detail": detail})
 }
+
+// ConsoleFilter says "Show"
+// in the language the app shows.
+//
+// Web console: the label of the wall's status filter menu.
+func ConsoleFilter() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilter() })
+}
+
+// ConsoleFilter says "Show"
+// in the language of msgs.
+//
+// Web console: the label of the wall's status filter menu.
+func (msgs Messages) ConsoleFilter() string {
+	return Catalog.Format(msgs.locale, "consoleFilter", nil)
+}
+
+// ConsoleFilterAll says "All phones"
+// in the language the app shows.
+//
+// Web console: status filter: every phone.
+func ConsoleFilterAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterAll() })
+}
+
+// ConsoleFilterAll says "All phones"
+// in the language of msgs.
+//
+// Web console: status filter: every phone.
+func (msgs Messages) ConsoleFilterAll() string {
+	return Catalog.Format(msgs.locale, "consoleFilterAll", nil)
+}
+
+// ConsoleFilterNeeds says "Needs you"
+// in the language the app shows.
+//
+// Web console: status filter: phones that wait for the person.
+func ConsoleFilterNeeds() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterNeeds() })
+}
+
+// ConsoleFilterNeeds says "Needs you"
+// in the language of msgs.
+//
+// Web console: status filter: phones that wait for the person.
+func (msgs Messages) ConsoleFilterNeeds() string {
+	return Catalog.Format(msgs.locale, "consoleFilterNeeds", nil)
+}
+
+// ConsoleFilterRunning says "Working"
+// in the language the app shows.
+//
+// Web console: status filter: phones an agent or the person uses.
+func ConsoleFilterRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterRunning() })
+}
+
+// ConsoleFilterRunning says "Working"
+// in the language of msgs.
+//
+// Web console: status filter: phones an agent or the person uses.
+func (msgs Messages) ConsoleFilterRunning() string {
+	return Catalog.Format(msgs.locale, "consoleFilterRunning", nil)
+}
+
+// ConsoleFilterIdle says "Idle"
+// in the language the app shows.
+//
+// Web console: status filter: idle phones.
+func ConsoleFilterIdle() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterIdle() })
+}
+
+// ConsoleFilterIdle says "Idle"
+// in the language of msgs.
+//
+// Web console: status filter: idle phones.
+func (msgs Messages) ConsoleFilterIdle() string {
+	return Catalog.Format(msgs.locale, "consoleFilterIdle", nil)
+}
+
+// ConsoleFilterOffline says "Offline"
+// in the language the app shows.
+//
+// Web console: status filter: offline phones.
+func ConsoleFilterOffline() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilterOffline() })
+}
+
+// ConsoleFilterOffline says "Offline"
+// in the language of msgs.
+//
+// Web console: status filter: offline phones.
+func (msgs Messages) ConsoleFilterOffline() string {
+	return Catalog.Format(msgs.locale, "consoleFilterOffline", nil)
+}
+
+// ConsolePhoneCount says "{count, plural, one {# phone} other {# phones}}"
+// in the language the app shows.
+//
+// Web console: how many phones the wall shows.
+func ConsolePhoneCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePhoneCount(count) })
+}
+
+// ConsolePhoneCount says "{count, plural, one {# phone} other {# phones}}"
+// in the language of msgs.
+//
+// Web console: how many phones the wall shows.
+func (msgs Messages) ConsolePhoneCount(count int) string {
+	return Catalog.Format(msgs.locale, "consolePhoneCount", map[string]any{"count": count})
+}
+
+// ConsoleTileSize says "Phone size"
+// in the language the app shows.
+//
+// Web console: the slider that sizes the wall's phones.
+func ConsoleTileSize() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileSize() })
+}
+
+// ConsoleTileSize says "Phone size"
+// in the language of msgs.
+//
+// Web console: the slider that sizes the wall's phones.
+func (msgs Messages) ConsoleTileSize() string {
+	return Catalog.Format(msgs.locale, "consoleTileSize", nil)
+}
+
+// ConsoleNoPhones says "No phones yet. Add them in Automan on the computer."
+// in the language the app shows.
+//
+// Web console: the wall without phones.
+func ConsoleNoPhones() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNoPhones() })
+}
+
+// ConsoleNoPhones says "No phones yet. Add them in Automan on the computer."
+// in the language of msgs.
+//
+// Web console: the wall without phones.
+func (msgs Messages) ConsoleNoPhones() string {
+	return Catalog.Format(msgs.locale, "consoleNoPhones", nil)
+}
+
+// ConsoleNoMatch says "No phones here."
+// in the language the app shows.
+//
+// Web console: the wall when the filter or group shows none.
+func ConsoleNoMatch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNoMatch() })
+}
+
+// ConsoleNoMatch says "No phones here."
+// in the language of msgs.
+//
+// Web console: the wall when the filter or group shows none.
+func (msgs Messages) ConsoleNoMatch() string {
+	return Catalog.Format(msgs.locale, "consoleNoMatch", nil)
+}
+
+// ConsoleTilePay says "Pay?"
+// in the language the app shows.
+//
+// Web console: a tile's label: a payment waits for the person's answer.
+func ConsoleTilePay() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTilePay() })
+}
+
+// ConsoleTilePay says "Pay?"
+// in the language of msgs.
+//
+// Web console: a tile's label: a payment waits for the person's answer.
+func (msgs Messages) ConsoleTilePay() string {
+	return Catalog.Format(msgs.locale, "consoleTilePay", nil)
+}
+
+// ConsoleTileApproval says "Needs approval"
+// in the language the app shows.
+//
+// Web console: a tile's label: an approval waits.
+func ConsoleTileApproval() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileApproval() })
+}
+
+// ConsoleTileApproval says "Needs approval"
+// in the language of msgs.
+//
+// Web console: a tile's label: an approval waits.
+func (msgs Messages) ConsoleTileApproval() string {
+	return Catalog.Format(msgs.locale, "consoleTileApproval", nil)
+}
+
+// ConsoleTileHandoff says "Your turn"
+// in the language the app shows.
+//
+// Web console: a tile's label: the agent handed the phone to the person.
+func ConsoleTileHandoff() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileHandoff() })
+}
+
+// ConsoleTileHandoff says "Your turn"
+// in the language of msgs.
+//
+// Web console: a tile's label: the agent handed the phone to the person.
+func (msgs Messages) ConsoleTileHandoff() string {
+	return Catalog.Format(msgs.locale, "consoleTileHandoff", nil)
+}
+
+// ConsoleTileLocked says "Locked"
+// in the language the app shows.
+//
+// Web console: a tile's label: the phone is locked.
+func ConsoleTileLocked() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileLocked() })
+}
+
+// ConsoleTileLocked says "Locked"
+// in the language of msgs.
+//
+// Web console: a tile's label: the phone is locked.
+func (msgs Messages) ConsoleTileLocked() string {
+	return Catalog.Format(msgs.locale, "consoleTileLocked", nil)
+}
+
+// ConsoleTileSetup says "Needs setup"
+// in the language the app shows.
+//
+// Web console: a tile's label: the phone needs a setup step.
+func ConsoleTileSetup() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileSetup() })
+}
+
+// ConsoleTileSetup says "Needs setup"
+// in the language of msgs.
+//
+// Web console: a tile's label: the phone needs a setup step.
+func (msgs Messages) ConsoleTileSetup() string {
+	return Catalog.Format(msgs.locale, "consoleTileSetup", nil)
+}
+
+// ConsoleTileInControl says "You're using it"
+// in the language the app shows.
+//
+// Web console: a tile's label: the person took over.
+func ConsoleTileInControl() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileInControl() })
+}
+
+// ConsoleTileInControl says "You're using it"
+// in the language of msgs.
+//
+// Web console: a tile's label: the person took over.
+func (msgs Messages) ConsoleTileInControl() string {
+	return Catalog.Format(msgs.locale, "consoleTileInControl", nil)
+}
+
+// ConsoleTileOffline says "Offline"
+// in the language the app shows.
+//
+// Web console: a tile's label: the phone is offline.
+func ConsoleTileOffline() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileOffline() })
+}
+
+// ConsoleTileOffline says "Offline"
+// in the language of msgs.
+//
+// Web console: a tile's label: the phone is offline.
+func (msgs Messages) ConsoleTileOffline() string {
+	return Catalog.Format(msgs.locale, "consoleTileOffline", nil)
+}
+
+// ConsoleTileConnecting says "Connecting…"
+// in the language the app shows.
+//
+// Web console: a tile's label: Automan is opening the phone.
+func ConsoleTileConnecting() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTileConnecting() })
+}
+
+// ConsoleTileConnecting says "Connecting…"
+// in the language of msgs.
+//
+// Web console: a tile's label: Automan is opening the phone.
+func (msgs Messages) ConsoleTileConnecting() string {
+	return Catalog.Format(msgs.locale, "consoleTileConnecting", nil)
+}
+
+// ConsoleVideoUnsupported says "This browser cannot play this phone's screen."
+// in the language the app shows.
+//
+// Web console: a screen the browser cannot decode (HEVC, or no WebCodecs).
+func ConsoleVideoUnsupported() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleVideoUnsupported() })
+}
+
+// ConsoleVideoUnsupported says "This browser cannot play this phone's screen."
+// in the language of msgs.
+//
+// Web console: a screen the browser cannot decode (HEVC, or no WebCodecs).
+func (msgs Messages) ConsoleVideoUnsupported() string {
+	return Catalog.Format(msgs.locale, "consoleVideoUnsupported", nil)
+}
+
+// ConsoleVideoFailed says "The screen did not open."
+// in the language the app shows.
+//
+// Web console: a screen whose stream failed to open.
+func ConsoleVideoFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleVideoFailed() })
+}
+
+// ConsoleVideoFailed says "The screen did not open."
+// in the language of msgs.
+//
+// Web console: a screen whose stream failed to open.
+func (msgs Messages) ConsoleVideoFailed() string {
+	return Catalog.Format(msgs.locale, "consoleVideoFailed", nil)
+}
+
+// ConsoleQueued says "+{count} queued"
+// in the language the app shows.
+//
+// Web console: a tile's count of rows or schedules waiting for the phone.
+func ConsoleQueued(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleQueued(count) })
+}
+
+// ConsoleQueued says "+{count} queued"
+// in the language of msgs.
+//
+// Web console: a tile's count of rows or schedules waiting for the phone.
+func (msgs Messages) ConsoleQueued(count string) string {
+	return Catalog.Format(msgs.locale, "consoleQueued", map[string]any{"count": count})
+}
+
+// ConsoleSelect says "Select"
+// in the language the app shows.
+//
+// Web console: the circle on a tile that selects it.
+func ConsoleSelect() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSelect() })
+}
+
+// ConsoleSelect says "Select"
+// in the language of msgs.
+//
+// Web console: the circle on a tile that selects it.
+func (msgs Messages) ConsoleSelect() string {
+	return Catalog.Format(msgs.locale, "consoleSelect", nil)
+}
+
+// ConsoleLive says "Live"
+// in the language the app shows.
+//
+// Web console: the badge on a live screen.
+func ConsoleLive() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleLive() })
+}
+
+// ConsoleLive says "Live"
+// in the language of msgs.
+//
+// Web console: the badge on a live screen.
+func (msgs Messages) ConsoleLive() string {
+	return Catalog.Format(msgs.locale, "consoleLive", nil)
+}
+
+// ConsoleKeyBack says "Back"
+// in the language the app shows.
+//
+// Web console: the Back key button.
+func ConsoleKeyBack() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleKeyBack() })
+}
+
+// ConsoleKeyBack says "Back"
+// in the language of msgs.
+//
+// Web console: the Back key button.
+func (msgs Messages) ConsoleKeyBack() string {
+	return Catalog.Format(msgs.locale, "consoleKeyBack", nil)
+}
+
+// ConsoleKeyHome says "Home"
+// in the language the app shows.
+//
+// Web console: the Home key button.
+func ConsoleKeyHome() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleKeyHome() })
+}
+
+// ConsoleKeyHome says "Home"
+// in the language of msgs.
+//
+// Web console: the Home key button.
+func (msgs Messages) ConsoleKeyHome() string {
+	return Catalog.Format(msgs.locale, "consoleKeyHome", nil)
+}
+
+// ConsoleKeyRecents says "Recent apps"
+// in the language the app shows.
+//
+// Web console: the Recents key button (Android).
+func ConsoleKeyRecents() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleKeyRecents() })
+}
+
+// ConsoleKeyRecents says "Recent apps"
+// in the language of msgs.
+//
+// Web console: the Recents key button (Android).
+func (msgs Messages) ConsoleKeyRecents() string {
+	return Catalog.Format(msgs.locale, "consoleKeyRecents", nil)
+}
+
+// ConsoleBigView says "Big view"
+// in the language the app shows.
+//
+// Web console: the button that opens the phone large.
+func ConsoleBigView() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleBigView() })
+}
+
+// ConsoleBigView says "Big view"
+// in the language of msgs.
+//
+// Web console: the button that opens the phone large.
+func (msgs Messages) ConsoleBigView() string {
+	return Catalog.Format(msgs.locale, "consoleBigView", nil)
+}
+
+// ConsoleFactTask says "Task"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: the task the phone runs.
+func ConsoleFactTask() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactTask() })
+}
+
+// ConsoleFactTask says "Task"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: the task the phone runs.
+func (msgs Messages) ConsoleFactTask() string {
+	return Catalog.Format(msgs.locale, "consoleFactTask", nil)
+}
+
+// ConsoleFactAgent says "Agent"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: the agent that runs it.
+func ConsoleFactAgent() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactAgent() })
+}
+
+// ConsoleFactAgent says "Agent"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: the agent that runs it.
+func (msgs Messages) ConsoleFactAgent() string {
+	return Catalog.Format(msgs.locale, "consoleFactAgent", nil)
+}
+
+// ConsoleFactStatus says "Status"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: the phone's status line.
+func ConsoleFactStatus() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactStatus() })
+}
+
+// ConsoleFactStatus says "Status"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: the phone's status line.
+func (msgs Messages) ConsoleFactStatus() string {
+	return Catalog.Format(msgs.locale, "consoleFactStatus", nil)
+}
+
+// ConsoleFactBattery says "Battery"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: battery.
+func ConsoleFactBattery() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactBattery() })
+}
+
+// ConsoleFactBattery says "Battery"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: battery.
+func (msgs Messages) ConsoleFactBattery() string {
+	return Catalog.Format(msgs.locale, "consoleFactBattery", nil)
+}
+
+// ConsoleCharging says "charging"
+// in the language the app shows.
+//
+// Web console: after the battery level while it charges.
+func ConsoleCharging() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCharging() })
+}
+
+// ConsoleCharging says "charging"
+// in the language of msgs.
+//
+// Web console: after the battery level while it charges.
+func (msgs Messages) ConsoleCharging() string {
+	return Catalog.Format(msgs.locale, "consoleCharging", nil)
+}
+
+// ConsoleFactStorage says "Storage"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: storage.
+func ConsoleFactStorage() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactStorage() })
+}
+
+// ConsoleFactStorage says "Storage"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: storage.
+func (msgs Messages) ConsoleFactStorage() string {
+	return Catalog.Format(msgs.locale, "consoleFactStorage", nil)
+}
+
+// ConsoleStorageFree says "{free} GB free of {total} GB"
+// in the language the app shows.
+//
+// Web console: free storage, in GB.
+func ConsoleStorageFree(free string, total string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStorageFree(free, total) })
+}
+
+// ConsoleStorageFree says "{free} GB free of {total} GB"
+// in the language of msgs.
+//
+// Web console: free storage, in GB.
+func (msgs Messages) ConsoleStorageFree(free string, total string) string {
+	return Catalog.Format(msgs.locale, "consoleStorageFree", map[string]any{"free": free, "total": total})
+}
+
+// ConsoleFactGroups says "Groups"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: the phone's groups.
+func ConsoleFactGroups() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactGroups() })
+}
+
+// ConsoleFactGroups says "Groups"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: the phone's groups.
+func (msgs Messages) ConsoleFactGroups() string {
+	return Catalog.Format(msgs.locale, "consoleFactGroups", nil)
+}
+
+// ConsoleFactTags says "Tags"
+// in the language the app shows.
+//
+// Web console: the drawer's fact: the phone's tags.
+func ConsoleFactTags() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFactTags() })
+}
+
+// ConsoleFactTags says "Tags"
+// in the language of msgs.
+//
+// Web console: the drawer's fact: the phone's tags.
+func (msgs Messages) ConsoleFactTags() string {
+	return Catalog.Format(msgs.locale, "consoleFactTags", nil)
+}
+
+// ConsoleRecentSteps says "Recent steps"
+// in the language the app shows.
+//
+// Web console: the drawer's list of the task's last steps.
+func ConsoleRecentSteps() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRecentSteps() })
+}
+
+// ConsoleRecentSteps says "Recent steps"
+// in the language of msgs.
+//
+// Web console: the drawer's list of the task's last steps.
+func (msgs Messages) ConsoleRecentSteps() string {
+	return Catalog.Format(msgs.locale, "consoleRecentSteps", nil)
+}
+
+// ConsoleHandBack says "Hand back"
+// in the language the app shows.
+//
+// Web console: hands the phone back to the agent.
+func ConsoleHandBack() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleHandBack() })
+}
+
+// ConsoleHandBack says "Hand back"
+// in the language of msgs.
+//
+// Web console: hands the phone back to the agent.
+func (msgs Messages) ConsoleHandBack() string {
+	return Catalog.Format(msgs.locale, "consoleHandBack", nil)
+}
+
+// ConsoleTakeOver says "Take over"
+// in the language the app shows.
+//
+// Web console: takes the phone over from the agent.
+func ConsoleTakeOver() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTakeOver() })
+}
+
+// ConsoleTakeOver says "Take over"
+// in the language of msgs.
+//
+// Web console: takes the phone over from the agent.
+func (msgs Messages) ConsoleTakeOver() string {
+	return Catalog.Format(msgs.locale, "consoleTakeOver", nil)
+}
+
+// ConsoleStop says "Stop"
+// in the language the app shows.
+//
+// Web console: stops the task on the phone(s).
+func ConsoleStop() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStop() })
+}
+
+// ConsoleStop says "Stop"
+// in the language of msgs.
+//
+// Web console: stops the task on the phone(s).
+func (msgs Messages) ConsoleStop() string {
+	return Catalog.Format(msgs.locale, "consoleStop", nil)
+}
+
+// ConsoleCalloutNeeds says "Answer it in Needs you."
+// in the language the app shows.
+//
+// Web console: the drawer's note on a phone that waits for an answer.
+func ConsoleCalloutNeeds() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCalloutNeeds() })
+}
+
+// ConsoleCalloutNeeds says "Answer it in Needs you."
+// in the language of msgs.
+//
+// Web console: the drawer's note on a phone that waits for an answer.
+func (msgs Messages) ConsoleCalloutNeeds() string {
+	return Catalog.Format(msgs.locale, "consoleCalloutNeeds", nil)
+}
+
+// ConsoleOpenNeeds says "Open Needs you"
+// in the language the app shows.
+//
+// Web console: opens the needs panel.
+func ConsoleOpenNeeds() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleOpenNeeds() })
+}
+
+// ConsoleOpenNeeds says "Open Needs you"
+// in the language of msgs.
+//
+// Web console: opens the needs panel.
+func (msgs Messages) ConsoleOpenNeeds() string {
+	return Catalog.Format(msgs.locale, "consoleOpenNeeds", nil)
+}
+
+// ConsoleCalloutLocked says "Automan can enter its saved PIN."
+// in the language the app shows.
+//
+// Web console: the drawer's note on a locked phone with a saved PIN.
+func ConsoleCalloutLocked() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCalloutLocked() })
+}
+
+// ConsoleCalloutLocked says "Automan can enter its saved PIN."
+// in the language of msgs.
+//
+// Web console: the drawer's note on a locked phone with a saved PIN.
+func (msgs Messages) ConsoleCalloutLocked() string {
+	return Catalog.Format(msgs.locale, "consoleCalloutLocked", nil)
+}
+
+// ConsoleCalloutLockedByHand says "Unlock it on the screen above."
+// in the language the app shows.
+//
+// Web console: the drawer's note on a locked phone without a saved PIN.
+func ConsoleCalloutLockedByHand() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCalloutLockedByHand() })
+}
+
+// ConsoleCalloutLockedByHand says "Unlock it on the screen above."
+// in the language of msgs.
+//
+// Web console: the drawer's note on a locked phone without a saved PIN.
+func (msgs Messages) ConsoleCalloutLockedByHand() string {
+	return Catalog.Format(msgs.locale, "consoleCalloutLockedByHand", nil)
+}
+
+// ConsoleUnlock says "Unlock"
+// in the language the app shows.
+//
+// Web console: enters the phone's saved PIN.
+func ConsoleUnlock() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleUnlock() })
+}
+
+// ConsoleUnlock says "Unlock"
+// in the language of msgs.
+//
+// Web console: enters the phone's saved PIN.
+func (msgs Messages) ConsoleUnlock() string {
+	return Catalog.Format(msgs.locale, "consoleUnlock", nil)
+}
+
+// ConsoleCalloutSetup says "Finish its setup in Automan on the computer."
+// in the language the app shows.
+//
+// Web console: the drawer's note on a phone that needs setup.
+func ConsoleCalloutSetup() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCalloutSetup() })
+}
+
+// ConsoleCalloutSetup says "Finish its setup in Automan on the computer."
+// in the language of msgs.
+//
+// Web console: the drawer's note on a phone that needs setup.
+func (msgs Messages) ConsoleCalloutSetup() string {
+	return Catalog.Format(msgs.locale, "consoleCalloutSetup", nil)
+}
+
+// ConsoleCalloutInControl says "The agent waits until you hand it back."
+// in the language the app shows.
+//
+// Web console: the drawer's note while the person uses the phone.
+func ConsoleCalloutInControl() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCalloutInControl() })
+}
+
+// ConsoleCalloutInControl says "The agent waits until you hand it back."
+// in the language of msgs.
+//
+// Web console: the drawer's note while the person uses the phone.
+func (msgs Messages) ConsoleCalloutInControl() string {
+	return Catalog.Format(msgs.locale, "consoleCalloutInControl", nil)
+}
+
+// ConsoleSelected says "{count} selected"
+// in the language the app shows.
+//
+// Web console: the selection toolbar's count.
+func ConsoleSelected(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSelected(count) })
+}
+
+// ConsoleSelected says "{count} selected"
+// in the language of msgs.
+//
+// Web console: the selection toolbar's count.
+func (msgs Messages) ConsoleSelected(count string) string {
+	return Catalog.Format(msgs.locale, "consoleSelected", map[string]any{"count": count})
+}
+
+// ConsoleAddToGroup says "Add to group"
+// in the language the app shows.
+//
+// Web console: the selection toolbar: adds the phones to a group.
+func ConsoleAddToGroup() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAddToGroup() })
+}
+
+// ConsoleAddToGroup says "Add to group"
+// in the language of msgs.
+//
+// Web console: the selection toolbar: adds the phones to a group.
+func (msgs Messages) ConsoleAddToGroup() string {
+	return Catalog.Format(msgs.locale, "consoleAddToGroup", nil)
+}
+
+// ConsoleAddTag says "Add tag"
+// in the language the app shows.
+//
+// Web console: the selection toolbar: tags the phones.
+func ConsoleAddTag() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAddTag() })
+}
+
+// ConsoleAddTag says "Add tag"
+// in the language of msgs.
+//
+// Web console: the selection toolbar: tags the phones.
+func (msgs Messages) ConsoleAddTag() string {
+	return Catalog.Format(msgs.locale, "consoleAddTag", nil)
+}
+
+// ConsoleClearSelection says "Clear selection"
+// in the language the app shows.
+//
+// Web console: clears the selection.
+func ConsoleClearSelection() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleClearSelection() })
+}
+
+// ConsoleClearSelection says "Clear selection"
+// in the language of msgs.
+//
+// Web console: clears the selection.
+func (msgs Messages) ConsoleClearSelection() string {
+	return Catalog.Format(msgs.locale, "consoleClearSelection", nil)
+}
+
+// ConsoleTagName says "Tag"
+// in the language the app shows.
+//
+// Web console: the tag field's placeholder.
+func ConsoleTagName() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleTagName() })
+}
+
+// ConsoleTagName says "Tag"
+// in the language of msgs.
+//
+// Web console: the tag field's placeholder.
+func (msgs Messages) ConsoleTagName() string {
+	return Catalog.Format(msgs.locale, "consoleTagName", nil)
+}
+
+// ConsoleFailed says "That did not work."
+// in the language the app shows.
+//
+// Web console: a change that failed without a reason.
+func ConsoleFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFailed() })
+}
+
+// ConsoleFailed says "That did not work."
+// in the language of msgs.
+//
+// Web console: a change that failed without a reason.
+func (msgs Messages) ConsoleFailed() string {
+	return Catalog.Format(msgs.locale, "consoleFailed", nil)
+}
+
+// ConsoleBusyRefused says "An agent is using this phone, so the console here can only watch."
+// in the language the app shows.
+//
+// Web console: a change refused because the browser's phone is busy.
+func ConsoleBusyRefused() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleBusyRefused() })
+}
+
+// ConsoleBusyRefused says "An agent is using this phone, so the console here can only watch."
+// in the language of msgs.
+//
+// Web console: a change refused because the browser's phone is busy.
+func (msgs Messages) ConsoleBusyRefused() string {
+	return Catalog.Format(msgs.locale, "consoleBusyRefused", nil)
+}
+
+// ConsoleBusyBanner says "An agent is using {phone}: you can watch, not change anything, from it."
+// in the language the app shows.
+//
+// Web console: the banner on a phone the agent uses.
+func ConsoleBusyBanner(phone string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleBusyBanner(phone) })
+}
+
+// ConsoleBusyBanner says "An agent is using {phone}: you can watch, not change anything, from it."
+// in the language of msgs.
+//
+// Web console: the banner on a phone the agent uses.
+func (msgs Messages) ConsoleBusyBanner(phone string) string {
+	return Catalog.Format(msgs.locale, "consoleBusyBanner", map[string]any{"phone": phone})
+}
+
+// ConsoleStopAll says "Stop all"
+// in the language the app shows.
+//
+// Web console: stops every phone's task.
+func ConsoleStopAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStopAll() })
+}
+
+// ConsoleStopAll says "Stop all"
+// in the language of msgs.
+//
+// Web console: stops every phone's task.
+func (msgs Messages) ConsoleStopAll() string {
+	return Catalog.Format(msgs.locale, "consoleStopAll", nil)
+}
+
+// ConsoleStopAllAsk says "Stop every task on every phone?"
+// in the language the app shows.
+//
+// Web console: the question before Stop all.
+func ConsoleStopAllAsk() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleStopAllAsk() })
+}
+
+// ConsoleStopAllAsk says "Stop every task on every phone?"
+// in the language of msgs.
+//
+// Web console: the question before Stop all.
+func (msgs Messages) ConsoleStopAllAsk() string {
+	return Catalog.Format(msgs.locale, "consoleStopAllAsk", nil)
+}
+
+// ConsoleNavGroups says "Groups"
+// in the language the app shows.
+//
+// Web console: the sidebar's groups section.
+func ConsoleNavGroups() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavGroups() })
+}
+
+// ConsoleNavGroups says "Groups"
+// in the language of msgs.
+//
+// Web console: the sidebar's groups section.
+func (msgs Messages) ConsoleNavGroups() string {
+	return Catalog.Format(msgs.locale, "consoleNavGroups", nil)
+}
+
+// ConsoleAllPhones says "All"
+// in the language the app shows.
+//
+// Web console: the group tab of every phone (narrow window).
+func ConsoleAllPhones() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllPhones() })
+}
+
+// ConsoleAllPhones says "All"
+// in the language of msgs.
+//
+// Web console: the group tab of every phone (narrow window).
+func (msgs Messages) ConsoleAllPhones() string {
+	return Catalog.Format(msgs.locale, "consoleAllPhones", nil)
+}

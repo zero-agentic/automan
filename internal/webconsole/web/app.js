@@ -1,7 +1,8 @@
 import { render } from './vendor/preact.mjs';
 import { useEffect, useState } from './vendor/hooks.mjs';
-import { html, t, get, loadStrings, connect } from './lib.js';
+import { html, t, get, act, loadStrings, connect, useData, useToast } from './lib.js';
 import { Icon } from './icons.js';
+import { Wall, groupColor } from './phones.js';
 
 // The pages: main ones in the sidebar's first part and the bottom tabs,
 // automation below. runner: only where Automan runs tasks.
@@ -42,6 +43,9 @@ function Console({ me }) {
   const [menu, setMenu] = useState(false);
   const [online, setOnline] = useState(true);
   const [mini, setMini] = useState(null);
+  const [group, setGroup] = useState('');
+  const phones = useData('/api/phones', ['phones', 'tasks', 'needs']);
+  const msg = useToast();
   const w = useWidth();
   const narrow = w < NARROW;
   const compact = w < COMPACT;
@@ -70,6 +74,13 @@ function Console({ me }) {
       <${Icon} name=${p.icon} /><span class="lbl">${t(p.label)}</span>
     </a>`;
   const automation = AUTOMATION.filter(shown);
+  const list = phones?.phones ?? [];
+  const groups = phones?.groups ?? [];
+  const needCount = list.filter((p) => p.need).length;
+  const stopAll = () => {
+    if (confirm(t('consoleStopAllAsk'))) act('/api/stop-all').catch(() => {});
+  };
+  const pickGroup = (id) => { setGroup(id); go('phones'); };
 
   return html`
     <div class=${'app' + (narrow ? ' narrow' : '') + (isMini ? ' mini' : '')}>
@@ -81,12 +92,29 @@ function Console({ me }) {
             onClick=${() => setMini(true)}><${Icon} name="side" /></button>
         </div>
         <nav class="sn">
-          ${item(MAIN[0])}
+          <a class=${'si' + (cur.id === 'phones' && !needs && !group ? ' on' : '')} href="#/phones" title=${isMini ? t('consoleNavPhones') : null}
+            onClick=${() => { setNeeds(false); setGroup(''); }}>
+            <${Icon} name="phone" /><span class="lbl">${t('consoleNavPhones')}</span>
+            ${list.length > 0 && html`<span class="cnt">${list.length}</span>`}
+          </a>
           <button class=${'si' + (needs ? ' on' : '')} title=${isMini ? t('consoleNavNeeds') : null}
             onClick=${() => setNeeds(!needs)}>
             <${Icon} name="bell" /><span class="lbl">${t('consoleNavNeeds')}</span>
+            ${needCount > 0 && html`<span class="cnt amb">${needCount}</span>`}
           </button>
           ${MAIN.slice(1).filter(shown).map(item)}
+          ${groups.length > 0 && html`
+            <div class="ssec">${t('consoleNavGroups')}</div>
+            ${groups.map((g, i) => {
+              const members = list.filter((p) => g.members.includes(p.id));
+              return html`
+                <button class=${'si' + (cur.id === 'phones' && !needs && group === g.id ? ' on' : '')} title=${isMini ? g.name : null}
+                  onClick=${() => pickGroup(g.id)}>
+                  <i class="gsw" style=${`background:${groupColor(i)}`}></i><span class="lbl ell">${g.name}</span>
+                  ${members.some((p) => p.need) && html`<span class="adot"></span>`}
+                  <span class="cnt">${members.length}</span>
+                </button>`;
+            })}`}
           ${automation.length > 0 && html`
             <div class="ssec">${t('consoleNavAutomation')}</div>
             ${automation.map(item)}`}
@@ -101,18 +129,32 @@ function Console({ me }) {
       </aside>
       <div class="shell">
         <header class="bar">
-          <div class="title">${t(cur.label)}</div>
+          <div class="title">${cur.id === 'phones' && group ? groups.find((g) => g.id === group)?.name ?? t(cur.label) : t(cur.label)}</div>
           <span class="sp"></span>
+          ${cur.id === 'phones' && list.some((p) => p.task) && html`
+            <button class=${narrow ? 'ibtn stop' : 'btn red'} title=${t('consoleStopAll')} aria-label=${t('consoleStopAll')}
+              disabled=${!!me.busy} onClick=${stopAll}>
+              <${Icon} name="stop" />${!narrow && t('consoleStopAll')}
+            </button>`}
           ${narrow && automation.length > 0 && html`
             <button class="ibtn" title=${t('consoleNavMore')} aria-label=${t('consoleNavMore')} aria-expanded=${menu}
               onClick=${() => setMenu(!menu)}><${Icon} name="more" /></button>`}
         </header>
-        ${narrow && !online && html`<div class="offline">${t('consoleReconnecting')}</div>`}
-        <main class="main scroll"></main>
+        ${narrow && !online && html`<div class="banner">${t('consoleReconnecting')}</div>`}
+        ${me.busy && html`<div class="banner">${t('consoleBusyBanner', { phone: me.busy })}</div>`}
+        <main class="main">
+          ${cur.id === 'phones' && html`
+            ${narrow && groups.length > 0 && html`
+              <div class="gtabs">
+                <button class=${group ? '' : 'on'} onClick=${() => setGroup('')}>${t('consoleAllPhones')}</button>
+                ${groups.map((g) => html`<button class=${group === g.id ? 'on' : ''} onClick=${() => setGroup(g.id)}>${g.name}</button>`)}
+              </div>`}
+            <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} openNeeds=${() => setNeeds(true)} />`}
+        </main>
         ${narrow && html`
           <nav class="btabs">
             ${MAIN.slice(0, 1).map((p) => tab(p, cur.id === p.id && !needs, () => go(p.id)))}
-            ${tab({ icon: 'bell', label: 'consoleNavNeeds' }, needs, () => setNeeds(true))}
+            ${tab({ icon: 'bell', label: 'consoleNavNeeds' }, needs, () => setNeeds(true), needCount)}
             ${MAIN.slice(1).filter(shown).map((p) => tab(p, cur.id === p.id && !needs, () => go(p.id)))}
           </nav>`}
       </div>
@@ -122,6 +164,7 @@ function Console({ me }) {
           ${automation.map((p) => html`
             <button class="mi" role="menuitem" onClick=${() => go(p.id)}><${Icon} name=${p.icon} />${t(p.label)}</button>`)}
         </div>`}
+      ${msg && html`<div class="toast" role="status">${msg}</div>`}
       ${needs && html`
         ${!narrow && html`<div class="scrim" onClick=${() => setNeeds(false)}></div>`}
         <section class="npanel" aria-label=${t('consoleNavNeeds')}>
@@ -136,8 +179,8 @@ function Console({ me }) {
     </div>`;
 }
 
-function tab(p, on, click) {
-  return html`<button class=${on ? 'on' : ''} onClick=${click}><${Icon} name=${p.icon} /><span>${t(p.label)}</span></button>`;
+function tab(p, on, click, count = 0) {
+  return html`<button class=${on ? 'on' : ''} onClick=${click}><${Icon} name=${p.icon} /><span>${t(p.label)}</span>${count > 0 && html`<em>${count}</em>`}</button>`;
 }
 
 function Refused({ me }) {

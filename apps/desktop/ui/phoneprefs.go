@@ -65,13 +65,7 @@ func (a *app) changeDefault(change func(pd phoneDefaulter) error) {
 
 // liveIdle reports whether an iPhone shows its live picture while idle;
 // followed.
-func (a *app) liveIdle(id string) bool {
-	st := a.settings.Get()
-	if on, own := st.LiveOwn[id]; own {
-		return on
-	}
-	return st.LiveIdle
-}
+func (a *app) liveIdle(id string) bool { return a.settings.Get().KeepsLive(id) }
 
 // ownChoice is a phone setting on a phone: the default, or its own.
 type ownChoice int

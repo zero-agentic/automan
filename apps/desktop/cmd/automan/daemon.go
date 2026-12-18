@@ -106,7 +106,7 @@ func runDaemon(args []string) error {
 		fmt.Fprintf(os.Stderr, "MCP over HTTP at %s\n", rg.Remote.URL())
 	}
 	if *console {
-		rg.Console = newWebConsole(rg, nil)
+		rg.Console = newWebConsole(rg, nil, nil, nil)
 		rg.Console.Set(true)
 		go printConsole(os.Stderr, rg.Console)
 	}

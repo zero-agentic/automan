@@ -402,6 +402,15 @@ type Settings struct {
 	VerifierModel string `json:",omitempty"`
 }
 
+// KeepsLive reports whether an iPhone's tile and page stay live while it
+// is idle: its own choice, else LiveIdle.
+func (s Settings) KeepsLive(id string) bool {
+	if on, own := s.LiveOwn[id]; own {
+		return on
+	}
+	return s.LiveIdle
+}
+
 // PilotConfig is the operator.Config of the settings, with the model they
 // pick of the providers l; one without a model (operator.Config.NoModel)
 // when the pick is none or off.

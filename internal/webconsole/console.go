@@ -26,7 +26,9 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
@@ -35,7 +37,24 @@ const Port = "7466"
 
 // Fleet is the gateway, as the console uses it.
 type Fleet interface {
+	Devices() []gateway.DeviceView
+	Tasks() []gateway.TaskView
+	Needs() []gateway.NeedView
+	Groups() []gateway.GroupView
 	Subscribe(ctx context.Context) <-chan gateway.Event
+	TakeOver(deviceID string) error
+	HandBack(deviceID, note string) error
+	Stop(deviceID string) error
+	StopAll() error
+	Unlock(deviceID string) error
+	AddMembers(ctx context.Context, group string, devices []string) error
+	RemoveMembers(ctx context.Context, group string, devices []string) error
+	SetTags(ctx context.Context, deviceID string, tags []string) error
+	PhoneVitals(ctx context.Context, deviceID string) (gateway.PhoneVitals, error)
+	Away(ctx context.Context, deviceID string) (driver.Away, error)
+	Stream(ctx context.Context, deviceID string, opt driver.StreamOptions) (driver.Stream, error)
+	Touch(deviceID string, a driver.TouchAction, p screen.Point) error
+	Key(deviceID string, k driver.Key) error
 }
 
 // Options configure a Server.
@@ -43,10 +62,12 @@ type Options struct {
 	Fleet Fleet
 	Jobs  Jobs
 	Log   *slog.Logger
-	// Strings returns the page's messages, in ICU MessageFormat by key, in
-	// the language that best suits the browser's Accept-Language, and
-	// that language's tag.
-	Strings func(acceptLanguage string) (lang string, msgs map[string]string)
+	// LiveIdle reports whether an iPhone's tile stays live while idle
+	// (Settings › Phones).
+	LiveIdle func(deviceID string) bool
+	// CanUnlock reports whether Automan may enter the phone's PIN: a PIN
+	// is saved and Settings allow unlocking from this computer.
+	CanUnlock func(deviceID string) bool
 	// Tailnet reads Tailscale's status, Cert has it get a certificate;
 	// nil runs Tailscale. Tests replace them.
 	Tailnet func(ctx context.Context) (tailnet.Status, error)
@@ -109,6 +130,14 @@ type Server struct {
 	done   chan struct{}
 	// host is the name the console answers at, "" while it does not.
 	host atomic.Pointer[string]
+
+	// sockets counts the video connections open.
+	sockets atomic.Int32
+	// pressing is the one session holding a finger down, by phone.
+	pressMu  sync.Mutex
+	pressing map[string]*session
+
+	aways awayCache
 }
 
 // New returns the console, off.
@@ -122,7 +151,7 @@ func New(opt Options) *Server {
 	if opt.Cert == nil {
 		opt.Cert = tailnet.Cert
 	}
-	s := &Server{opt: opt, log: opt.Log, events: newHub()}
+	s := &Server{opt: opt, log: opt.Log, events: newHub(), pressing: map[string]*session{}}
 	s.who = newIdentity(opt.Tailnet)
 	s.handler = s.routes()
 	return s

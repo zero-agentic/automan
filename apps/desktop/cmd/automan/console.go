@@ -5,19 +5,21 @@ import (
 	"io"
 	"time"
 
-	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/webconsole"
 )
 
 // newWebConsole returns the web console of the gateway's phones and, with
 // jobs, of the runner's tasks; off until Settings › Phones › Web console
-// or `automan daemon --console` turns it on.
-func newWebConsole(rg *runningGateway, jobs webconsole.Jobs) *webconsole.Server {
+// or `automan daemon --console` turns it on. liveIdle is Settings ›
+// Phones' choice of keeping an idle iPhone live, and canUnlock whether a
+// phone's PIN may be entered; both nil without the app.
+func newWebConsole(rg *runningGateway, jobs webconsole.Jobs, liveIdle, canUnlock func(deviceID string) bool) *webconsole.Server {
 	return webconsole.New(webconsole.Options{
-		Fleet:   rg.G,
-		Jobs:    jobs,
-		Log:     rg.log,
-		Strings: locales.Console,
+		Fleet:     rg.G,
+		Jobs:      jobs,
+		Log:       rg.log,
+		LiveIdle:  liveIdle,
+		CanUnlock: canUnlock,
 	})
 }
 

@@ -265,8 +265,6 @@ func runApp(args []string) error {
 		Extensions:      operator.Capabilities(),
 	})
 	defer ask.Close()
-	rg.Console = newWebConsole(rg, ask)
-	rg.Console.Set(settings.WebConsole)
 	// Agents may hand Automan's own agent a whole task (phone_task_run),
 	// with the model and limits of Ask Automan, while this window is open
 	// for the person to follow it.
@@ -274,6 +272,8 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
+	rg.Console = newWebConsole(rg, ask, func(id string) bool { return askCfg.Load().KeepsLive(id) }, unlock.ready)
+	rg.Console.Set(settings.WebConsole)
 	rg.MCP.SetTasks(ask.ForAgents(func() (operator.Config, bool) {
 		s := askCfg.Load()
 		return s.PilotConfig(provs.List()), s.AskAutoman
@@ -520,6 +520,10 @@ type pinSource struct {
 // errUnlockOff answers a PIN asked for while Settings › Unlock from this
 // computer is off.
 var errUnlockOff = errors.New("unlocking from this computer is off in Settings; unlock on the phone")
+
+// ready reports whether the phone's PIN may be entered: it is saved and
+// unlocking from this computer is on.
+func (p *pinSource) ready(deviceID string) bool { return p.on.Load() && p.store.Has(deviceID) }
 
 // pin hands out the phone's PIN (gateway's Options.PIN).
 func (p *pinSource) pin(ctx context.Context, deviceID string) (string, error) {
