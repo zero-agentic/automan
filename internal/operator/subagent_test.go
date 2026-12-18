@@ -380,7 +380,7 @@ func TestSubagentWaitSteerCancel(t *testing.T) {
 		<-r.Context().Done()
 		return nil
 	})}
-	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: assistantAgent},
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: AssistantAgent},
 		Request{Task: "Sign in there", Mode: policy.ModeAuto, Extra: Extra{Phones: []string{"pixel"}}})
 	if err != nil {
 		t.Fatal(err)

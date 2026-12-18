@@ -43,7 +43,7 @@ func (h *harness) startAssistant(t *testing.T, task string, mode policy.Mode) st
 	if h.r.opt.Ask == nil {
 		h.r.opt.Ask = h.g.Confirm
 	}
-	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: assistantAgent}, Request{Task: task, Mode: mode})
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: AssistantAgent}, Request{Task: task, Mode: mode})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestAssistantContext(t *testing.T) {
 		h.r.opt.Ask = h.g.Confirm
 	}
 	x := Extra{Files: []string{src, src}, Pasted: []string{"long text"}, Phones: []string{"pixel"}}
-	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: assistantAgent}, Request{Task: "Look at these", Extra: x})
+	id, err := h.r.Start(Config{Provider: providers.Anthropic, Agent: AssistantAgent}, Request{Task: "Look at these", Extra: x})
 	if err != nil {
 		t.Fatal(err)
 	}

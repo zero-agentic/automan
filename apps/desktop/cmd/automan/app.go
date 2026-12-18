@@ -283,6 +283,7 @@ func runApp(args []string) error {
 	askCfg.Store(&first)
 	rg.Console = newWebConsole(rg, webconsole.Options{
 		Jobs:      ask,
+		Assistant: ask,
 		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
 		CanUnlock: unlock.ready,
 		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },

@@ -186,13 +186,10 @@ func assistantAgents(defs []operator.Definition) []string {
 		}
 	}
 	if len(out) == 0 {
-		return []string{assistantAgent}
+		return []string{operator.AssistantAgent}
 	}
 	return out
 }
-
-// assistantAgent is the assistant's definition.
-const assistantAgent = "assistant"
 
 // assistantAgentOf is the agent a new conversation of dr runs: the one
 // chosen, while it is there, else the first.

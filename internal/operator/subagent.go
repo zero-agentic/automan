@@ -697,7 +697,7 @@ func (r *Runner) steerTask(p *run, id, text string, mode policy.Mode) (Status, e
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	m := runtime.Message{From: assistantAgent, Text: defang(text, quoteTags)}
+	m := runtime.Message{From: AssistantAgent, Text: defang(text, quoteTags)}
 	ru.setting.Lock()
 	s := ru.status()
 	if mode.StricterThan(s.Mode) {

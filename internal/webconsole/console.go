@@ -65,7 +65,9 @@ type Fleet interface {
 type Options struct {
 	Fleet Fleet
 	Jobs  Jobs
-	Log   *slog.Logger
+	// Assistant is the runner's conversations, nil without one.
+	Assistant Assistant
+	Log       *slog.Logger
 	// LiveIdle reports whether an iPhone's tile stays live while idle
 	// (Settings › Phones).
 	LiveIdle func(deviceID string) bool

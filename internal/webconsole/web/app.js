@@ -5,6 +5,7 @@ import { Icon } from './icons.js';
 import { Wall, groupColor } from './phones.js';
 import { NeedsPanel } from './needs.js';
 import { TasksPage, SendTask } from './tasks.js';
+import { ChatPage } from './chat.js';
 
 // The pages: main ones in the sidebar's first part and the bottom tabs,
 // automation below. runner: only where Automan runs tasks.
@@ -84,6 +85,7 @@ function Console({ me }) {
     if (confirm(t('consoleStopAllAsk'))) act('/api/stop-all').catch(() => {});
   };
   const pickGroup = (id) => { setGroup(id); go('phones'); };
+  const openPhone = (id) => { setNeeds(false); setGroup(''); go('phones'); setDrawer(id); };
 
   return html`
     <div class=${'app' + (narrow ? ' narrow' : '') + (isMini ? ' mini' : '')}>
@@ -160,6 +162,8 @@ function Console({ me }) {
             <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} open=${drawer} setOpen=${setDrawer}
               openNeeds=${() => setNeeds(true)} onSend=${me.runner ? (ids) => setSend({ phones: ids }) : null} />`}
           ${cur.id === 'tasks' && html`<${TasksPage} key=${page.sub} sub=${page.sub} me=${me} onSend=${setSend} />`}
+          ${cur.id === 'chat' && html`<${ChatPage} sub=${page.sub} narrow=${narrow} phones=${list} me=${me} onSend=${setSend}
+            openPhone=${openPhone} />`}
         </main>
         ${narrow && html`
           <nav class="btabs">
@@ -178,7 +182,7 @@ function Console({ me }) {
         onStarted=${(id) => { setSend(null); location.hash = '#/tasks/' + encodeURIComponent(id); }} />`}
       ${msg && html`<div class="toast" role="status">${msg}</div>`}
       ${needs && html`<${NeedsPanel} data=${needData} narrow=${narrow} me=${me} onClose=${() => setNeeds(false)}
-        openPhone=${(id) => { setNeeds(false); setGroup(''); go('phones'); setDrawer(id); }} />`}
+        openPhone=${openPhone} />`}
     </div>`;
 }
 

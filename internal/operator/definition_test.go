@@ -149,7 +149,7 @@ func TestDefinitionsList(t *testing.T) {
 	// No folder, or none yet: the built-ins, and nothing to report.
 	for _, d := range []string{"", filepath.Join(dir, "none")} {
 		defs, problems := OpenDefinitions(d).List()
-		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != assistantAgent || len(problems) != 0 {
+		if len(defs) != 2 || defs[0].Name != operatorName || defs[1].Name != AssistantAgent || len(problems) != 0 {
 			t.Errorf("%q: %v, %v", d, defs, problems)
 		}
 	}

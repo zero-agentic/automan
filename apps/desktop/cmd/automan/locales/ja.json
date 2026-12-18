@@ -3376,5 +3376,20 @@
   "consoleAddOutput": "項目を追加",
   "consoleMoreSettings": "詳細設定",
   "consoleAllPhonesAtOnce": "すべて",
-  "consoleRetry": "再試行回数"
+  "consoleRetry": "再試行回数",
+  "consoleChatNew": "新しいチャット",
+  "consoleChatUntitled": "チャット",
+  "consoleChatHistory": "チャット履歴",
+  "consoleChatHint": "アシスタントにスマートフォンでの作業を頼みましょう。",
+  "consoleChatOpening": "開いています…",
+  "consoleChatThinking": "考えています…",
+  "consoleChatCompacting": "これまでのステップを要約中…",
+  "consoleChatWorking": "作業中…",
+  "consoleChatCompacted": "これまでのステップを要約しました",
+  "consoleOpenTask": "タスクを開く",
+  "consoleChatReplyHint": "返信…",
+  "consoleChatAskHint": "すべてのスマートフォンで今日の価格を集めて…",
+  "consoleChatToAll": "すべてのスマートフォン",
+  "consoleChatToPhones": "{count} 台",
+  "consoleChatSend": "送信"
 }

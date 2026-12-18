@@ -121,7 +121,7 @@ func TestAssistantStartsAConversation(t *testing.T) {
 		t.Fatalf("started %+v", fp.started)
 	}
 	s := fp.started[0]
-	if s.device != "" || s.cfg.Agent != assistantAgent || s.task != "Check these stores" || !slices.Equal(s.extra.Phones, sel) ||
+	if s.device != "" || s.cfg.Agent != operator.AssistantAgent || s.task != "Check these stores" || !slices.Equal(s.extra.Phones, sel) ||
 		!slices.Equal(s.extra.Files, []string{file}) || len(s.extra.Pasted) != 1 {
 		t.Errorf("started %+v", s)
 	}
@@ -197,7 +197,7 @@ func TestAssistantRunsAndStops(t *testing.T) {
 	ta, fp := assistantApp(t)
 	tt := newTester(t, ta.view, 1440, 900)
 	cfg := ta.pilotConfig()
-	cfg.Agent = assistantAgent
+	cfg.Agent = operator.AssistantAgent
 	if _, err := fp.Start(cfg, operator.Request{Task: "Tidy the stores list"}); err != nil {
 		t.Fatal(err)
 	}
