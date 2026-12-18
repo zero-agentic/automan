@@ -99,6 +99,12 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/needs/decide", s.decide)
 	s.jobRoutes(mux)
 	mux.HandleFunc("GET /api/datasets", s.serveDatasets)
+	mux.HandleFunc("GET /api/chats", s.assistant(s.serveChats))
+	mux.HandleFunc("POST /api/chats", s.assistant(s.startChat))
+	mux.HandleFunc("GET /api/chats/{id}", s.assistant(s.serveChat))
+	mux.HandleFunc("GET /api/chats/{id}/live", s.assistant(s.serveLive))
+	mux.HandleFunc("POST /api/chats/{id}/messages", s.assistant(s.sendChat))
+	mux.HandleFunc("POST /api/chats/{id}/stop", s.assistant(s.stopChat))
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/answer", s.answerHeld)
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/accept", s.acceptRow)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

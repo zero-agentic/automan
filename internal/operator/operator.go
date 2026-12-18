@@ -386,7 +386,7 @@ func (s *stretch) open(ctx context.Context) (agent.Message, runtime.End, string)
 		text += "\n\n" + strings.TrimSuffix(c.text(), "\n")
 	}
 	if ru.req.parent != nil {
-		text += "\n\n" + fromAgent(assistantAgent)
+		text += "\n\n" + fromAgent(AssistantAgent)
 	}
 	if ru.req.Agent.Name != "" {
 		text += "\n\n" + fromAgent(ru.req.Agent.Name)

@@ -8,12 +8,12 @@ import (
 )
 
 // The built-in definitions: operatorName, the transcript header's agent of
-// a task on a phone, Automan's own; and assistantAgent, the main agent,
+// a task on a phone, Automan's own; and AssistantAgent, the main agent,
 // which hands tasks to operators (agents/assistant.md). A bare assistant
 // in this package's names is a model's reply.
 const (
 	operatorName   = "operator"
-	assistantAgent = "assistant"
+	AssistantAgent = "assistant"
 )
 
 // meta is Automan's part of a transcript's header (session.Header.Meta).

@@ -60296,3 +60296,243 @@ func ConsoleRetry() string {
 func (msgs Messages) ConsoleRetry() string {
 	return Catalog.Format(msgs.locale, "consoleRetry", nil)
 }
+
+// ConsoleChatNew says "New chat"
+// in the language the app shows.
+//
+// Web console: starts a new conversation.
+func ConsoleChatNew() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatNew() })
+}
+
+// ConsoleChatNew says "New chat"
+// in the language of msgs.
+//
+// Web console: starts a new conversation.
+func (msgs Messages) ConsoleChatNew() string {
+	return Catalog.Format(msgs.locale, "consoleChatNew", nil)
+}
+
+// ConsoleChatUntitled says "Chat"
+// in the language the app shows.
+//
+// Web console: a conversation without words yet.
+func ConsoleChatUntitled() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatUntitled() })
+}
+
+// ConsoleChatUntitled says "Chat"
+// in the language of msgs.
+//
+// Web console: a conversation without words yet.
+func (msgs Messages) ConsoleChatUntitled() string {
+	return Catalog.Format(msgs.locale, "consoleChatUntitled", nil)
+}
+
+// ConsoleChatHistory says "Chats"
+// in the language the app shows.
+//
+// Web console: opens the list of conversations (narrow window).
+func ConsoleChatHistory() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatHistory() })
+}
+
+// ConsoleChatHistory says "Chats"
+// in the language of msgs.
+//
+// Web console: opens the list of conversations (narrow window).
+func (msgs Messages) ConsoleChatHistory() string {
+	return Catalog.Format(msgs.locale, "consoleChatHistory", nil)
+}
+
+// ConsoleChatHint says "Ask the assistant to do something on your phones."
+// in the language the app shows.
+//
+// Web console: an empty new conversation.
+func ConsoleChatHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatHint() })
+}
+
+// ConsoleChatHint says "Ask the assistant to do something on your phones."
+// in the language of msgs.
+//
+// Web console: an empty new conversation.
+func (msgs Messages) ConsoleChatHint() string {
+	return Catalog.Format(msgs.locale, "consoleChatHint", nil)
+}
+
+// ConsoleChatOpening says "Opening…"
+// in the language the app shows.
+//
+// Web console: a conversation that loads.
+func ConsoleChatOpening() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatOpening() })
+}
+
+// ConsoleChatOpening says "Opening…"
+// in the language of msgs.
+//
+// Web console: a conversation that loads.
+func (msgs Messages) ConsoleChatOpening() string {
+	return Catalog.Format(msgs.locale, "consoleChatOpening", nil)
+}
+
+// ConsoleChatThinking says "Thinking…"
+// in the language the app shows.
+//
+// Web console: the model thinks.
+func ConsoleChatThinking() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatThinking() })
+}
+
+// ConsoleChatThinking says "Thinking…"
+// in the language of msgs.
+//
+// Web console: the model thinks.
+func (msgs Messages) ConsoleChatThinking() string {
+	return Catalog.Format(msgs.locale, "consoleChatThinking", nil)
+}
+
+// ConsoleChatCompacting says "Summarizing earlier steps…"
+// in the language the app shows.
+//
+// Web console: the conversation compacts.
+func ConsoleChatCompacting() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatCompacting() })
+}
+
+// ConsoleChatCompacting says "Summarizing earlier steps…"
+// in the language of msgs.
+//
+// Web console: the conversation compacts.
+func (msgs Messages) ConsoleChatCompacting() string {
+	return Catalog.Format(msgs.locale, "consoleChatCompacting", nil)
+}
+
+// ConsoleChatWorking says "Working…"
+// in the language the app shows.
+//
+// Web console: the run goes on.
+func ConsoleChatWorking() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatWorking() })
+}
+
+// ConsoleChatWorking says "Working…"
+// in the language of msgs.
+//
+// Web console: the run goes on.
+func (msgs Messages) ConsoleChatWorking() string {
+	return Catalog.Format(msgs.locale, "consoleChatWorking", nil)
+}
+
+// ConsoleChatCompacted says "Earlier steps were summarized"
+// in the language the app shows.
+//
+// Web console: where the conversation compacted.
+func ConsoleChatCompacted() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatCompacted() })
+}
+
+// ConsoleChatCompacted says "Earlier steps were summarized"
+// in the language of msgs.
+//
+// Web console: where the conversation compacted.
+func (msgs Messages) ConsoleChatCompacted() string {
+	return Catalog.Format(msgs.locale, "consoleChatCompacted", nil)
+}
+
+// ConsoleOpenTask says "Open task"
+// in the language the app shows.
+//
+// Web console: opens a task's page.
+func ConsoleOpenTask() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleOpenTask() })
+}
+
+// ConsoleOpenTask says "Open task"
+// in the language of msgs.
+//
+// Web console: opens a task's page.
+func (msgs Messages) ConsoleOpenTask() string {
+	return Catalog.Format(msgs.locale, "consoleOpenTask", nil)
+}
+
+// ConsoleChatReplyHint says "Reply…"
+// in the language the app shows.
+//
+// Web console: the box in a conversation.
+func ConsoleChatReplyHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatReplyHint() })
+}
+
+// ConsoleChatReplyHint says "Reply…"
+// in the language of msgs.
+//
+// Web console: the box in a conversation.
+func (msgs Messages) ConsoleChatReplyHint() string {
+	return Catalog.Format(msgs.locale, "consoleChatReplyHint", nil)
+}
+
+// ConsoleChatAskHint says "Collect today's prices on every phone…"
+// in the language the app shows.
+//
+// Web console: the box of a new conversation.
+func ConsoleChatAskHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatAskHint() })
+}
+
+// ConsoleChatAskHint says "Collect today's prices on every phone…"
+// in the language of msgs.
+//
+// Web console: the box of a new conversation.
+func (msgs Messages) ConsoleChatAskHint() string {
+	return Catalog.Format(msgs.locale, "consoleChatAskHint", nil)
+}
+
+// ConsoleChatToAll says "All phones"
+// in the language the app shows.
+//
+// Web console: the box sends to every phone.
+func ConsoleChatToAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatToAll() })
+}
+
+// ConsoleChatToAll says "All phones"
+// in the language of msgs.
+//
+// Web console: the box sends to every phone.
+func (msgs Messages) ConsoleChatToAll() string {
+	return Catalog.Format(msgs.locale, "consoleChatToAll", nil)
+}
+
+// ConsoleChatToPhones says "{count} phones"
+// in the language the app shows.
+//
+// Web console: the box sends to phones picked.
+func ConsoleChatToPhones(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatToPhones(count) })
+}
+
+// ConsoleChatToPhones says "{count} phones"
+// in the language of msgs.
+//
+// Web console: the box sends to phones picked.
+func (msgs Messages) ConsoleChatToPhones(count string) string {
+	return Catalog.Format(msgs.locale, "consoleChatToPhones", map[string]any{"count": count})
+}
+
+// ConsoleChatSend says "Send"
+// in the language the app shows.
+//
+// Web console: sends the box.
+func ConsoleChatSend() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleChatSend() })
+}
+
+// ConsoleChatSend says "Send"
+// in the language of msgs.
+//
+// Web console: sends the box.
+func (msgs Messages) ConsoleChatSend() string {
+	return Catalog.Format(msgs.locale, "consoleChatSend", nil)
+}

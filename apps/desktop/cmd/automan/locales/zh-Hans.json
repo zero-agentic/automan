@@ -3376,5 +3376,20 @@
   "consoleAddOutput": "添加字段",
   "consoleMoreSettings": "更多设置",
   "consoleAllPhonesAtOnce": "全部",
-  "consoleRetry": "重试次数"
+  "consoleRetry": "重试次数",
+  "consoleChatNew": "新对话",
+  "consoleChatUntitled": "对话",
+  "consoleChatHistory": "对话记录",
+  "consoleChatHint": "让助手在你的手机上做点事。",
+  "consoleChatOpening": "正在打开…",
+  "consoleChatThinking": "正在思考…",
+  "consoleChatCompacting": "正在总结之前的步骤…",
+  "consoleChatWorking": "进行中…",
+  "consoleChatCompacted": "之前的步骤已总结",
+  "consoleOpenTask": "打开任务",
+  "consoleChatReplyHint": "回复…",
+  "consoleChatAskHint": "让每台手机收集今天的价格…",
+  "consoleChatToAll": "所有手机",
+  "consoleChatToPhones": "{count} 台手机",
+  "consoleChatSend": "发送"
 }

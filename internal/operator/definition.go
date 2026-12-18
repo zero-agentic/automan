@@ -114,7 +114,7 @@ var builtins = sync.OnceValue(func() []Definition {
 		}
 	}
 	// The operator first, the agent people's own definitions are made like.
-	order := []string{operatorName, assistantAgent}
+	order := []string{operatorName, AssistantAgent}
 	slices.SortStableFunc(out, func(a, b Definition) int { return slices.Index(order, a.Name) - slices.Index(order, b.Name) })
 	return out
 })
