@@ -3,6 +3,7 @@ import { useEffect, useState } from './vendor/hooks.mjs';
 import { html, t, get, act, loadStrings, connect, useData, useToast } from './lib.js';
 import { Icon } from './icons.js';
 import { Wall, groupColor } from './phones.js';
+import { NeedsPanel } from './needs.js';
 
 // The pages: main ones in the sidebar's first part and the bottom tabs,
 // automation below. runner: only where Automan runs tasks.
@@ -44,7 +45,9 @@ function Console({ me }) {
   const [online, setOnline] = useState(true);
   const [mini, setMini] = useState(null);
   const [group, setGroup] = useState('');
-  const phones = useData('/api/phones', ['phones', 'tasks', 'needs']);
+  const [drawer, setDrawer] = useState('');
+  const phones = useData('/api/phones', ['phones', 'tasks', 'needs', 'jobs']);
+  const needData = useData('/api/needs', ['needs', 'jobs', 'phones']);
   const msg = useToast();
   const w = useWidth();
   const narrow = w < NARROW;
@@ -58,12 +61,6 @@ function Console({ me }) {
     return () => window.removeEventListener('hashchange', f);
   }, []);
   useEffect(() => setMini(null), [compact]);
-  useEffect(() => {
-    if (!needs) return;
-    const f = (e) => e.key === 'Escape' && setNeeds(false);
-    window.addEventListener('keydown', f);
-    return () => window.removeEventListener('keydown', f);
-  }, [needs]);
 
   const shown = (p) => !p.runner || me.runner;
   const cur = PAGES.find((p) => p.id === page && shown(p)) ?? MAIN[0];
@@ -76,7 +73,7 @@ function Console({ me }) {
   const automation = AUTOMATION.filter(shown);
   const list = phones?.phones ?? [];
   const groups = phones?.groups ?? [];
-  const needCount = list.filter((p) => p.need).length;
+  const needCount = needData?.items?.length ?? 0;
   const stopAll = () => {
     if (confirm(t('consoleStopAllAsk'))) act('/api/stop-all').catch(() => {});
   };
@@ -149,7 +146,8 @@ function Console({ me }) {
                 <button class=${group ? '' : 'on'} onClick=${() => setGroup('')}>${t('consoleAllPhones')}</button>
                 ${groups.map((g) => html`<button class=${group === g.id ? 'on' : ''} onClick=${() => setGroup(g.id)}>${g.name}</button>`)}
               </div>`}
-            <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} openNeeds=${() => setNeeds(true)} />`}
+            <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} open=${drawer} setOpen=${setDrawer}
+              openNeeds=${() => setNeeds(true)} />`}
         </main>
         ${narrow && html`
           <nav class="btabs">
@@ -165,17 +163,8 @@ function Console({ me }) {
             <button class="mi" role="menuitem" onClick=${() => go(p.id)}><${Icon} name=${p.icon} />${t(p.label)}</button>`)}
         </div>`}
       ${msg && html`<div class="toast" role="status">${msg}</div>`}
-      ${needs && html`
-        ${!narrow && html`<div class="scrim" onClick=${() => setNeeds(false)}></div>`}
-        <section class="npanel" aria-label=${t('consoleNavNeeds')}>
-          <div class="nlist">
-            <div class="nlh">
-              <span>${t('consoleNavNeeds')}</span><span class="sp"></span>
-              ${!narrow && html`<button class="ibtn" aria-label=${t('consoleClose')} onClick=${() => setNeeds(false)}><${Icon} name="x" /></button>`}
-            </div>
-          </div>
-          <div class="ndetail"></div>
-        </section>`}
+      ${needs && html`<${NeedsPanel} data=${needData} narrow=${narrow} me=${me} onClose=${() => setNeeds(false)}
+        openPhone=${(id) => { setNeeds(false); setGroup(''); go('phones'); setDrawer(id); }} />`}
     </div>`;
 }
 

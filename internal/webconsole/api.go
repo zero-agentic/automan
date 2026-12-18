@@ -18,6 +18,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // Jobs is the runner of batch tasks, nil without one (`automan daemon`).
@@ -25,6 +26,9 @@ type Jobs interface {
 	Jobs() []operator.Job
 	Queued(device string) int
 	StopAll()
+	JobMode(id string) (policy.Mode, bool)
+	AnswerHeld(id string, row int, allow bool) error
+	AcceptRow(id string, row int, values map[string]operator.Value) error
 }
 
 //go:embed web
@@ -76,6 +80,11 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("POST /api/phones/{id}/tags", s.setTags)
 	mux.HandleFunc("POST /api/groups/{id}/members", s.setMembers)
 	mux.HandleFunc("POST /api/stop-all", s.stopAll)
+	mux.HandleFunc("GET /api/needs", s.serveNeeds)
+	mux.HandleFunc("GET /api/needs/{id}/shot", s.serveShot)
+	mux.HandleFunc("POST /api/needs/decide", s.decide)
+	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/answer", s.answerHeld)
+	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/accept", s.acceptRow)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})

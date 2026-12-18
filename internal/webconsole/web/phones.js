@@ -59,11 +59,10 @@ export const groupColor = (i) => COLORS[i % COLORS.length];
 const SIZE_KEY = 'automan.tileWidth';
 
 // Wall is the phones page.
-export function Wall({ data, me, group, narrow, openNeeds }) {
+export function Wall({ data, me, group, narrow, open, setOpen, openNeeds }) {
   const [filter, setFilter] = useState('all');
   const [tw, setTw] = useState(() => Number(localStorage.getItem(SIZE_KEY)) || 150);
   const [sel, setSel] = useState(() => new Set());
-  const [open, setOpen] = useState('');
   const [big, setBig] = useState('');
   const phones = data?.phones ?? [];
   const groups = data?.groups ?? [];

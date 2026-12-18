@@ -12,7 +12,29 @@ const (
 	evPhones = "phones"
 	evTasks  = "tasks"
 	evNeeds  = "needs"
+	// evJobs: the runner's tasks or conversations changed, which may
+	// change what the phones and Needs you show too.
+	evJobs  = "jobs"
+	evChats = "chats"
+	// evStream: an answer of the assistant streams.
+	evStream = "stream"
+	// evSchedules: the schedules changed.
+	evSchedules = "schedules"
 )
+
+// RunnerChanged tells the pages that the runner's tasks or conversations
+// changed (operator.Options.Notify).
+func (s *Server) RunnerChanged() {
+	s.events.publish(evJobs)
+	s.events.publish(evChats)
+}
+
+// Streamed tells the pages that an answer streams
+// (operator.Options.Streamed).
+func (s *Server) Streamed() { s.events.publish(evStream) }
+
+// SchedulesChanged tells the pages that the schedules changed.
+func (s *Server) SchedulesChanged() { s.events.publish(evSchedules) }
 
 // Event stream timing.
 const (

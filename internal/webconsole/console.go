@@ -28,6 +28,7 @@ import (
 
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/tailnet"
 )
@@ -55,6 +56,7 @@ type Fleet interface {
 	Stream(ctx context.Context, deviceID string, opt driver.StreamOptions) (driver.Stream, error)
 	Touch(deviceID string, a driver.TouchAction, p screen.Point) error
 	Key(deviceID string, k driver.Key) error
+	Decide(needID string, d gateway.Decision, note string) error
 }
 
 // Options configure a Server.
@@ -65,6 +67,9 @@ type Options struct {
 	// LiveIdle reports whether an iPhone's tile stays live while idle
 	// (Settings › Phones).
 	LiveIdle func(deviceID string) bool
+	// Mode is the permission mode Automan's own tasks follow, which a
+	// task without one of its own runs in; set with Jobs.
+	Mode func() policy.Mode
 	// CanUnlock reports whether Automan may enter the phone's PIN: a PIN
 	// is saved and Settings allow unlocking from this computer.
 	CanUnlock func(deviceID string) bool
