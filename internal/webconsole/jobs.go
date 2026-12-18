@@ -82,6 +82,9 @@ type jobDetail struct {
 	// written back to; Undo reports whether the last write can be undone.
 	Dataset string `json:"dataset,omitempty"`
 	Undo    bool   `json:"undo,omitempty"`
+	// Compose is the send task form of a proposed task, for Edit; nil
+	// when the form cannot hold it.
+	Compose *operator.Compose `json:"compose,omitempty"`
 }
 
 type jobPhone struct {
@@ -144,6 +147,9 @@ func (s *Server) serveJob(w http.ResponseWriter, r *http.Request) {
 			}
 		}
 		out.List = append(out.List, row)
+	}
+	if c, ok := operator.ComposeOf(j.Spec); ok && j.State == operator.JobProposed {
+		out.Compose = &c
 	}
 	if j.Spec.Source.Kind == operator.SourceDataset {
 		out.Dataset = j.Spec.Source.Dataset

@@ -155,7 +155,7 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 				writeError(w, http.StatusUnsupportedMediaType, "content_type")
 				return
 			}
-			if s.busy(r.Context(), v) != nil {
+			if s.busy(v) != nil {
 				writeError(w, http.StatusForbidden, "busy")
 				return
 			}
@@ -190,7 +190,7 @@ func (s *Server) serveMe(w http.ResponseWriter, r *http.Request) {
 	v := who(r)
 	out := me{Device: v.Device.Name, Login: v.Device.Login, Computer: v.Computer, Refused: v.Refused, Runner: s.opt.Jobs != nil}
 	if v.Refused == "" {
-		if d := s.busy(r.Context(), v); d != nil {
+		if d := s.busy(v); d != nil {
 			out.Busy = d.Info.Name
 		}
 	}

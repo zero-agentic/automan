@@ -20,6 +20,8 @@ type Assistant interface {
 	Conversations(hasPhone bool) []operator.Status
 	Conversation(id string) (operator.Status, bool)
 	Open(id string)
+	OpenFailed(id string) error
+	Peek(id string) (operator.Status, bool)
 	Streaming(id string) (ai.AssistantMessage, bool)
 	Start(cfg operator.Config, req operator.Request) (string, error)
 	Steer(id, text string, quotes []string, x operator.Extra) (runtime.Message, error)
@@ -91,20 +93,37 @@ type chat struct {
 	Items   []chatItem `json:"items"`
 }
 
+// known reports whether id is one of the assistant's conversations, held
+// or on disk; a phone's conversation is not.
+func (s *Server) known(w http.ResponseWriter, id string) bool {
+	if st, ok := s.opt.Assistant.Peek(id); ok && st.Device == "" {
+		return true
+	}
+	writeError(w, http.StatusNotFound, "no_chat")
+	return false
+}
+
+// open asks the runner for a conversation it does not hold yet, and
+// answers why when an earlier opening failed.
+func (s *Server) open(w http.ResponseWriter, id string) bool {
+	if err := s.opt.Assistant.OpenFailed(id); err != nil {
+		answer(w, err)
+		return false
+	}
+	s.opt.Assistant.Open(id)
+	return true
+}
+
 func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	st, ok := s.opt.Assistant.Conversation(id)
-	if !ok {
-		if !slices.ContainsFunc(s.opt.Assistant.Conversations(false), func(c operator.Status) bool { return c.ID == id }) {
-			writeError(w, http.StatusNotFound, "no_chat")
-			return
-		}
-		s.opt.Assistant.Open(id)
-		writeJSON(w, chat{ID: id, Loading: true, Items: []chatItem{}})
+	if !s.known(w, id) {
 		return
 	}
-	if st.Device != "" {
-		writeError(w, http.StatusNotFound, "no_chat")
+	st, ok := s.opt.Assistant.Conversation(id)
+	if !ok {
+		if s.open(w, id) {
+			writeJSON(w, chat{ID: id, Loading: true, Items: []chatItem{}})
+		}
 		return
 	}
 	names := map[string]string{}
@@ -144,7 +163,11 @@ func (s *Server) serveChat(w http.ResponseWriter, r *http.Request) {
 
 // serveLive is what the model of a running conversation writes now.
 func (s *Server) serveLive(w http.ResponseWriter, r *http.Request) {
-	st, ok := s.opt.Assistant.Conversation(r.PathValue("id"))
+	id := r.PathValue("id")
+	if !s.known(w, id) {
+		return
+	}
+	st, ok := s.opt.Assistant.Conversation(id)
 	if !ok {
 		writeError(w, http.StatusNotFound, "no_chat")
 		return
@@ -189,10 +212,14 @@ func (s *Server) sendChat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	id := r.PathValue("id")
+	if !s.known(w, id) {
+		return
+	}
 	st, ok := s.opt.Assistant.Conversation(id)
 	if !ok {
-		s.opt.Assistant.Open(id)
-		answer(w, errChatLoading)
+		if s.open(w, id) {
+			answer(w, errChatLoading)
+		}
 		return
 	}
 	x := operator.Extra{Phones: body.Phones}
@@ -210,6 +237,9 @@ func (s *Server) sendChat(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) stopChat(w http.ResponseWriter, r *http.Request) {
+	if !s.known(w, r.PathValue("id")) {
+		return
+	}
 	s.opt.Assistant.Stop(r.PathValue("id"))
 	answer(w, nil)
 }

@@ -1,8 +1,10 @@
-import { useState } from './vendor/hooks.mjs';
+import { useEffect, useState } from './vendor/hooks.mjs';
 import { html, t, act, get, useData } from './lib.js';
 import { Icon } from './icons.js';
 
 const enc = encodeURIComponent;
+// PAGE is how many tasks a page of activity holds (activityPage).
+const PAGE = 50;
 const when = (at) => (at ? new Date(at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 // Targets picks phones, or a group.
@@ -111,7 +113,7 @@ export function SchedulesPage({ phones, groups, me }) {
             </div>
             <div class="row c3 f12">
               <span class="ell">${t('consoleSendTo')}: ${targetLine(s) || '—'}</span>
-              ${s.last && html`<span>· ${t('consoleScheduleLast', { time: when(s.last.Started || s.last.Due), end: s.last.End || '' })}</span>`}
+              ${s.last && html`<span>· ${t('consoleScheduleLast', { time: when(s.last.started || s.last.due), end: s.last.end || '' })}</span>`}
               <span class="sp"></span>
               ${!s.device && html`<button class="btn sm" disabled=${off} onClick=${() => setEdit(edit === s.id ? '' : s.id)}>${t('consoleScheduleEditTarget')}</button>`}
               <button class="btn sm" disabled=${off} onClick=${() => act(`/api/schedules/${enc(s.id)}/pause`, { paused: !s.paused }).catch(() => {})}>
@@ -186,12 +188,16 @@ export function ActivityPage({ sub }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [more, setMore] = useState([]);
+  const [end, setEnd] = useState(false);
   const data = useData(`/api/activity?q=${enc(query)}`, ['tasks']);
+  useEffect(() => { setMore([]); setEnd((data?.tasks?.length ?? 0) < PAGE); }, [data]);
   const tasks = [...(data?.tasks ?? []), ...more];
   const loadMore = async () => {
     const last = tasks[tasks.length - 1];
     const r = await get(`/api/activity?q=${enc(query)}&before=${enc(last.started)}`).catch(() => null);
-    if (r) setMore([...more, ...r.tasks]);
+    if (!r) return;
+    setMore([...more, ...r.tasks]);
+    if (r.tasks.length < PAGE) setEnd(true);
   };
   return html`
     <div class="page scroll">
@@ -208,7 +214,7 @@ export function ActivityPage({ sub }) {
             <span class=${'chip-s ' + (x.outcome || x.state)}>${x.outcome || x.state}</span>
           </a>`)}
       </div>
-      ${tasks.length >= 50 && html`<button class="btn" onClick=${loadMore}>${t('consoleLoadMore')}</button>`}
+      ${!end && tasks.length > 0 && html`<button class="btn" onClick=${loadMore}>${t('consoleLoadMore')}</button>`}
     </div>`;
 }
 

@@ -200,7 +200,7 @@ func (w *watcher) take(m clientMsg) {
 		if ss == nil {
 			return
 		}
-		if (m.Type == "key" || m.A == string(driver.TouchDown)) && w.s.busy(w.ctx, w.v) != nil {
+		if (m.Type == "key" || m.A == string(driver.TouchDown)) && w.s.busy(w.v) != nil {
 			w.send(videoMsg{Type: "busy"})
 			return
 		}

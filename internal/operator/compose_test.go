@@ -2,6 +2,7 @@ package operator
 
 import (
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -56,5 +57,26 @@ func TestComposeSpec(t *testing.T) {
 	}
 	if s, err := ComposeSpec(Compose{Text: "x", Dist: DistEach, Target: one, AppsOnly: true, Apps: []string{"Dinely"}}); err != nil || !slices.Equal(s.Apps, []string{"Dinely"}) {
 		t.Errorf("apps: %+v, %v", s.Apps, err)
+	}
+}
+
+// A task the form describes comes back from its spec as the same form,
+// and one it cannot hold does not.
+func TestComposeOf(t *testing.T) {
+	c := Compose{Text: "Search {{item}}", Title: "Prices", Dist: DistRows, Target: Target{Group: "g1"},
+		Data: Source{Kind: SourceDataset, Dataset: "d1"}, NameColumn: "item", Assign: AssignRoundRobin,
+		Outputs: []OutputField{{Name: "price", Type: FieldNumber}}, Trial: true, Once: "2", Retry: 1,
+		PerRow: Limits{Steps: 30}, Total: "1.5", Mode: policy.ModeAuto, AppsOnly: true, Apps: []string{"com.shop"}}
+	s, err := ComposeSpec(c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	back, ok := ComposeOf(s)
+	if !ok || !reflect.DeepEqual(back, c) {
+		t.Fatalf("ComposeOf(ComposeSpec(c)) = %+v, %v\nwant %+v", back, ok, c)
+	}
+	s.FlowID = "f1"
+	if _, ok := ComposeOf(s); ok {
+		t.Fatal("a flow's task in the form")
 	}
 }
