@@ -2,6 +2,7 @@ package webconsole
 
 import (
 	"context"
+	"errors"
 	"net/netip"
 	"slices"
 	"sync"
@@ -23,7 +24,7 @@ const (
 	awayMaxAge = 30 * time.Second
 )
 
-// awayCache keeps the phones' tailnet addresses.
+// awayCache keeps the phones' tailnet addresses that Automan read.
 type awayCache struct {
 	mu sync.Mutex
 	at map[string]awayEntry
@@ -34,15 +35,24 @@ type awayEntry struct {
 	at   time.Time
 }
 
-// addr returns the phone's tailnet address, "" when it has none.
-func (c *awayCache) addr(ctx context.Context, f Fleet, id string) string {
+// awayTimeout bounds one reading of a phone's tailnet address.
+const awayTimeout = 5 * time.Second
+
+// addr returns the phone's tailnet address, "" when it has none; an error
+// when Automan could not tell, which is not kept.
+func (c *awayCache) addr(f Fleet, id string) (string, error) {
 	c.mu.Lock()
 	e, ok := c.at[id]
 	c.mu.Unlock()
 	if ok && time.Since(e.at) < awayMaxAge {
-		return e.addr
+		return e.addr, nil
 	}
+	ctx, cancel := context.WithTimeout(context.Background(), awayTimeout)
+	defer cancel()
 	a, err := f.Away(ctx, id)
+	if err != nil && !errors.Is(err, driver.ErrUnsupported) {
+		return "", err
+	}
 	e = awayEntry{at: time.Now()}
 	if err == nil && a.On {
 		e.addr = a.Addr
@@ -53,27 +63,24 @@ func (c *awayCache) addr(ctx context.Context, f Fleet, id string) string {
 	}
 	c.at[id] = e
 	c.mu.Unlock()
-	return e.addr
+	return e.addr, nil
 }
 
-// busy returns the phone the visitor's device is, while an agent uses it;
-// nil otherwise.
-func (s *Server) busy(ctx context.Context, v visitor) *gateway.DeviceView {
+// busy returns a phone an agent uses now that the visitor's device is, or
+// may be: one whose tailnet address Automan could not read counts too.
+// nil when none is.
+func (s *Server) busy(v visitor) *gateway.DeviceView {
 	if s.opt.Fleet == nil || v.Device.OS != "android" {
 		return nil
 	}
 	for _, d := range s.opt.Fleet.Devices() {
-		if d.Info.Platform != driver.Android {
+		if d.Info.Platform != driver.Android || d.TaskID == "" && (d.LeaseEnded.IsZero() || time.Since(d.LeaseEnded) >= leaseCooldown) {
 			continue
 		}
-		a := s.aways.addr(ctx, s.opt.Fleet, d.Info.ID)
-		if a == "" || !slices.ContainsFunc(v.Device.Addrs, func(x netip.Addr) bool { return x.String() == a }) {
-			continue
-		}
-		if d.TaskID != "" || (!d.LeaseEnded.IsZero() && time.Since(d.LeaseEnded) < leaseCooldown) {
+		a, err := s.aways.addr(s.opt.Fleet, d.Info.ID)
+		if err != nil || a != "" && slices.ContainsFunc(v.Device.Addrs, func(x netip.Addr) bool { return x.String() == a }) {
 			return &d
 		}
-		return nil
 	}
 	return nil
 }

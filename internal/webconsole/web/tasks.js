@@ -95,7 +95,7 @@ function JobPage({ id, me, onSend }) {
         <div class="row wrap">
           ${j.state === 'proposed' && html`
             ${b('discard', 'consoleJobDiscard', () => jobPost(id, 'discard'))}
-            <button class="btn" disabled=${off} onClick=${() => onSend({ edit: j })}>${t('consoleJobEdit')}</button>
+            ${j.compose && html`<button class="btn" disabled=${off} onClick=${() => onSend({ edit: j })}>${t('consoleJobEdit')}</button>`}
             ${b('confirm', j.trial ? 'consoleJobStartTrial' : 'consoleJobStart', () => jobPost(id, 'confirm'), 'pri')}`}
           ${j.state === 'running' && j.trial && !j.continued && j.done > 0 && b('continue', 'consoleJobContinue', () => jobPost(id, 'continue'), 'pri')}
           ${j.state === 'running' && b('pause', 'consoleJobPause', () => jobPost(id, 'pause'))}
@@ -167,17 +167,18 @@ function parseTable(text) {
 // SendTask is the form that sends a task to phones.
 export function SendTask({ init, phones, groups, onClose, onStarted }) {
   const edit = init.edit;
-  const [text, setText] = useState(edit?.text ?? '');
-  const [target, setTarget] = useState(() => edit ? edit.members.map((p) => p.id) : init.phones ?? []);
-  const [group, setGroup] = useState(init.group ?? '');
-  const [dist, setDist] = useState(edit?.dist ?? 'each');
+  const base = edit?.compose ?? {};
+  const [text, setText] = useState(base.text ?? '');
+  const [target, setTarget] = useState(base.target?.phones ?? init.phones ?? []);
+  const [group, setGroup] = useState(base.target?.group ?? init.group ?? '');
+  const [dist, setDist] = useState(base.dist ?? 'each');
   const [source, setSource] = useState('dataset');
-  const [dsid, setDsid] = useState('');
+  const [dsid, setDsid] = useState(base.data?.dataset ?? '');
   const [paste, setPaste] = useState('');
-  const [assign, setAssign] = useState('queue');
-  const [outputs, setOutputs] = useState(edit?.outputs ?? []);
-  const [once, setOnce] = useState(edit?.concurrency ? String(edit.concurrency) : '');
-  const [retry, setRetry] = useState(edit?.retry ?? 0);
+  const [assign, setAssign] = useState(base.assign || 'queue');
+  const [outputs, setOutputs] = useState(base.outputs ?? []);
+  const [once, setOnce] = useState(base.once ?? '');
+  const [retry, setRetry] = useState(base.retry ?? 0);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -191,9 +192,9 @@ export function SendTask({ init, phones, groups, onClose, onStarted }) {
       : (() => { const tb = parseTable(paste); return tb ? { kind: 'rows', columns: tb.columns, rows: tb.rows } : null; })();
     if (data === null) { setErr(t('consoleSendNoRows')); return; }
     const body = {
-      text, title: '', dist, target: group ? { group } : { phones: target }, data,
+      ...base, text, dist, target: group ? { group } : { phones: target }, data,
       assign: dist === 'rows' ? assign : '', outputs: outputs.filter((o) => o.name.trim()), trial,
-      once, retry: Number(retry) || 0, per_row: {},
+      once, retry: Number(retry) || 0, per_row: base.per_row ?? {},
     };
     setBusy(true);
     try {

@@ -110,7 +110,7 @@ function JobCard({ id, me, onSend }) {
       <div class="row wrap">
         ${j.state === 'proposed' ? html`
           <button class="btn sm" disabled=${off} onClick=${run('discard', 'discard')}>${t('consoleJobDiscard')}</button>
-          <button class="btn sm" disabled=${off} onClick=${() => onSend({ edit: j })}>${t('consoleJobEdit')}</button>
+          ${j.compose && html`<button class="btn sm" disabled=${off} onClick=${() => onSend({ edit: j })}>${t('consoleJobEdit')}</button>`}
           <span class="sp"></span>
           <button class=${'btn sm pri' + (busy === 'confirm' ? ' busy' : '')} disabled=${off} onClick=${run('confirm', 'confirm')}>
             ${t(j.trial ? 'consoleJobStartTrial' : 'consoleJobStart')}</button>` : html`

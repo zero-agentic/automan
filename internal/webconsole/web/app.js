@@ -1,6 +1,6 @@
 import { render } from './vendor/preact.mjs';
-import { useEffect, useState } from './vendor/hooks.mjs';
-import { html, t, get, act, loadStrings, connect, useData, useToast } from './lib.js';
+import { useEffect, useRef, useState } from './vendor/hooks.mjs';
+import { html, t, get, on, act, loadStrings, connect, useData, useToast } from './lib.js';
 import { Icon } from './icons.js';
 import { Wall, groupColor } from './phones.js';
 import { NeedsPanel } from './needs.js';
@@ -42,7 +42,26 @@ function useWidth() {
   return w;
 }
 
-function Console({ me }) {
+// BUSY_EVERY is how often a page on a phone an agent uses asks again
+// whether it still is: the agent's lease ends a while after its task.
+const BUSY_EVERY = 10000;
+
+// useMe is who the page is, read again as the phones and tasks change.
+function useMe(first) {
+  const [me, setMe] = useState(first);
+  const busy = useRef(first.busy);
+  useEffect(() => {
+    let live = true;
+    const load = () => get('/api/me').then((m) => { if (live) { busy.current = m.busy; setMe(m); } }).catch(() => {});
+    const offs = ['phones', 'tasks'].map((k) => on(k, load));
+    const i = setInterval(() => busy.current && load(), BUSY_EVERY);
+    return () => { live = false; offs.forEach((f) => f()); clearInterval(i); };
+  }, []);
+  return me;
+}
+
+function Console({ me: first }) {
+  const me = useMe(first);
   const [page, setPage] = useState(route);
   const [needs, setNeeds] = useState(false);
   const [menu, setMenu] = useState(false);

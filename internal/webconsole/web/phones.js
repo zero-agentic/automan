@@ -191,11 +191,7 @@ function ScreenNote({ p }) {
 export function Screen({ id, focus }) {
   const ref = useRef();
   useEffect(() => hub.attach(id, ref.current), [id]);
-  useEffect(() => {
-    if (!focus) return;
-    hub.setFocus(id);
-    return () => hub.setFocus('');
-  }, [id, focus]);
+  useEffect(() => (focus ? hub.focus(id) : undefined), [id, focus]);
   return html`<canvas ref=${ref} class="video"></canvas>`;
 }
 

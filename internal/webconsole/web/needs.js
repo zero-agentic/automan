@@ -33,6 +33,7 @@ const unlock = (device) => act(`/api/phones/${encodeURIComponent(device)}/unlock
 
 // primary and secondary are an item's Enter and Backspace answers.
 function answers(it, picked) {
+  if (it.section === 'computer') return {};
   const ids = (picked ?? it.phones).map((p) => p.need).filter(Boolean);
   switch (it.kind) {
     case 'approval':
@@ -156,7 +157,7 @@ function Detail({ it, now, me, narrow, picked, setPicked, back, openPhone }) {
             </div>`)}
         </div>`}
     </div>
-    <div class="actbar">
+    ${it.section !== 'computer' && html`<div class="actbar">
       ${a.no && html`<button class="btn lg" disabled=${off || sel.length === 0} onClick=${a.no}>${t('consoleDeny')}<span class="kbd">⌫</span></button>`}
       <span class="sp"></span>
       ${(it.kind === 'approval' || it.kind === 'confirm') && it.allowTask && !it.perPhone && html`
@@ -165,7 +166,7 @@ function Detail({ it, now, me, narrow, picked, setPicked, back, openPhone }) {
         <button class="btn lg" disabled=${off} onClick=${() => decide([it.phones[0].need], 'take_over')}>${t('consoleTakeOver')}</button>`}
       ${a.yes && html`<button class="btn lg pri" disabled=${off || sel.length === 0} onClick=${a.yes}>
         ${yesLabel(it, many, picked)}<span class="kbd inv">⏎</span></button>`}
-    </div>`;
+    </div>`}`;
 }
 
 function yesLabel(it, many, picked) {

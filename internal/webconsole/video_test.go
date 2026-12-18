@@ -259,3 +259,31 @@ func TestVideoBusy(t *testing.T) {
 	case <-time.After(100 * time.Millisecond):
 	}
 }
+
+// A phone an agent uses whose tailnet address Automan cannot read may be
+// the visitor's; one that cannot be on the tailnet is not.
+func TestBusyUnknownAddress(t *testing.T) {
+	working := online("a1", driver.Android, gateway.DeviceWorking)
+	working.TaskID = "t1"
+	v := visitor{Device: tailnet.Device{OS: "android", Addrs: []netip.Addr{netip.MustParseAddr("100.64.0.2")}}}
+
+	f := newFakeFleet(working)
+	s := New(Options{Fleet: f})
+	if s.busy(v) == nil {
+		t.Fatal("unreadable address: not busy")
+	}
+	u := &unsupportedFleet{newFakeFleet(working)}
+	if s := New(Options{Fleet: u}); s.busy(v) != nil {
+		t.Fatal("a phone off the tailnet is busy for everyone")
+	}
+	f.away = map[string]string{"a1": "100.64.0.9"}
+	if s := New(Options{Fleet: f}); s.busy(v) != nil {
+		t.Fatal("another phone's agent makes this one busy")
+	}
+}
+
+type unsupportedFleet struct{ *fakeFleet }
+
+func (unsupportedFleet) Away(context.Context, string) (driver.Away, error) {
+	return driver.Away{}, fmt.Errorf("demo: %w", driver.ErrUnsupported)
+}

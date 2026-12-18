@@ -96,9 +96,19 @@ func (a *app) startSchedules() {
 	a.sched.sc.Loop(a.sched.host)
 	if a.opt.BindRunSchedule != nil {
 		sc, host := a.sched.sc, a.sched.host
-		a.opt.BindRunSchedule(func(id string) error { return sc.RunNow(id, time.Now(), host) })
+		a.opt.BindRunSchedule(func(id string) error {
+			if s, ok := st.Get(id); ok && s.Template != "" && !a.schedulable(s.Template) {
+				return errNeedsGrant
+			}
+			return sc.RunNow(id, time.Now(), host)
+		})
 	}
 }
+
+// errNeedsGrant answers Run now, from the web console, for a template that
+// installs or clears what only the person may authorize: the window's Run
+// now is off for it too.
+var errNeedsGrant = errors.New("this schedule's task needs your authorization, so it runs only from its task in Automan on the computer")
 
 // schedPoll is how often a scheduled task's run is looked at.
 var schedPoll = 500 * time.Millisecond

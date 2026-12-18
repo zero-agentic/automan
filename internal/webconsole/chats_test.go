@@ -1,6 +1,7 @@
 package webconsole
 
 import (
+	"errors"
 	"net/http"
 	"testing"
 
@@ -13,6 +14,7 @@ type fakeAssistant struct {
 	Assistant
 	all     []operator.Status
 	loaded  map[string]bool
+	failed  map[string]error
 	opened  []string
 	started []operator.Config
 }
@@ -26,7 +28,16 @@ func (f *fakeAssistant) Conversation(id string) (operator.Status, bool) {
 	}
 	return operator.Status{}, false
 }
-func (f *fakeAssistant) Open(id string) { f.opened = append(f.opened, id) }
+func (f *fakeAssistant) Open(id string)             { f.opened = append(f.opened, id) }
+func (f *fakeAssistant) OpenFailed(id string) error { return f.failed[id] }
+func (f *fakeAssistant) Peek(id string) (operator.Status, bool) {
+	for _, c := range f.all {
+		if c.ID == id {
+			return c, true
+		}
+	}
+	return operator.Status{}, false
+}
 func (f *fakeAssistant) Start(cfg operator.Config, req operator.Request) (string, error) {
 	f.started = append(f.started, cfg)
 	return "new", nil
@@ -42,6 +53,13 @@ func TestChats(t *testing.T) {
 	}
 	if w := request(s, "GET", "/api/chats/p1", owner, nil); w.Code != http.StatusNotFound {
 		t.Fatalf("a phone's conversation is not the assistant's: %d", w.Code)
+	}
+	if w := requestBody(s, "POST", "/api/chats/p1/messages", owner, `{"text":"hi"}`); w.Code != http.StatusNotFound {
+		t.Fatalf("a message to a phone's conversation: %d", w.Code)
+	}
+	a.failed = map[string]error{"c1": errors.New("transcript unreadable")}
+	if w := request(s, "GET", "/api/chats/c1", owner, nil); w.Code != http.StatusConflict || len(a.opened) != 1 {
+		t.Fatalf("a conversation that could not be read: %d, opened %v", w.Code, a.opened)
 	}
 	if w := requestBody(s, "POST", "/api/chats", owner, `{"text":"Collect prices"}`); w.Code != http.StatusOK || a.started[0].Agent != operator.AssistantAgent {
 		t.Fatalf("start: %d %+v", w.Code, a.started)

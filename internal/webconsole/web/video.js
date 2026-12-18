@@ -14,7 +14,7 @@ class Hub {
     this.streams = new Map(); // n -> stream
     this.states = new Map(); // id -> 'live' | 'still' | 'error' | 'unsupported'
     this.watchers = new Set(); // functions told when a state changes
-    this.focus = '';
+    this.focuses = []; // the phones views that take input ask for, the last one first
     this.ws = null;
     this.timer = 0;
     this.supported = 'VideoDecoder' in window && window.isSecureContext;
@@ -35,11 +35,19 @@ class Hub {
     };
   }
 
-  setFocus(id) {
-    if (this.focus === id) return;
-    this.focus = id;
+  // focus makes the phone the one the page uses, while no view asked for
+  // another since; it returns what gives that up.
+  focus(id) {
+    const ask = { id };
+    this.focuses.push(ask);
     this.schedule(0);
+    return () => {
+      this.focuses = this.focuses.filter((x) => x !== ask);
+      this.schedule(0);
+    };
   }
+
+  focused() { return this.focuses[this.focuses.length - 1]?.id ?? ''; }
 
   state(id) { return this.states.get(id) ?? ''; }
 
@@ -86,7 +94,8 @@ class Hub {
 
   sendWatch() {
     const ids = [...this.canvases.keys()];
-    this.send({ type: 'watch', ids, focus: ids.includes(this.focus) ? this.focus : '' });
+    const focus = this.focused();
+    this.send({ type: 'watch', ids, focus: ids.includes(focus) ? focus : '' });
   }
 
   onText(m) {

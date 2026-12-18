@@ -91,6 +91,29 @@ func ComposeSpec(c Compose) (JobSpec, error) {
 	return s, nil
 }
 
+// ComposeOf is the form that describes s, false when the form cannot hold
+// it: a flow, an install, clearing an app's data, rows pasted into the
+// job, or rows that name their phones.
+func ComposeOf(s JobSpec) (Compose, bool) {
+	if s.Flow != nil || s.FlowID != "" || s.Install != nil || s.ClearAfterRow || s.Assign == AssignColumn ||
+		s.Source.Kind != SourceNone && s.Source.Kind != SourceDataset {
+		return Compose{}, false
+	}
+	c := Compose{Text: s.Current().Text, Title: s.Title, Dist: s.Dist, Target: Target{Phones: slices.Clone(s.Target.Phones), Group: s.Target.Group},
+		Outputs: slices.Clone(s.Outputs), Trial: s.Trial, Retry: s.Retry, PerRow: s.PerRow, Agent: s.Agent, Mode: s.Mode,
+		AppsOnly: len(s.Apps) > 0, Apps: slices.Clone(s.Apps)}
+	if s.Dist == DistRows {
+		c.Data, c.NameColumn, c.Assign = Source{Kind: s.Source.Kind, Dataset: s.Source.Dataset}, s.NameColumn, s.Assign
+	}
+	if s.Concurrency > 0 {
+		c.Once = strconv.Itoa(s.Concurrency)
+	}
+	if s.Total > 0 {
+		c.Total = strconv.FormatFloat(s.Total, 'f', -1, 64)
+	}
+	return c, true
+}
+
 // onceOf is how many phones work at once, as typed: 0 is every phone.
 func onceOf(text string) int {
 	n, err := strconv.Atoi(strings.TrimSpace(text))
