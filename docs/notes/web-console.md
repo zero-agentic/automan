@@ -1,6 +1,6 @@
 # 网页控制台：实现计划
 
-状态：计划，待负责人过目（2026-12-18）。原型：[mockups/fleet-console-v3.html](mockups/fleet-console-v3.html)。调研：[web-console-ui.md](web-console-ui.md)。
+状态：W0–W5 已实现（2026-12-19），真机验收待做（§9）。原型：[mockups/fleet-console-v3.html](mockups/fleet-console-v3.html)。调研：[web-console-ui.md](web-console-ui.md)。
 
 在浏览器里管理一台电脑上连着的所有手机：看手机墙、处理待你处理、发任务和看任务、跟助手对话，以及流程、定时、数据集、活动。通过 Tailscale 访问，电脑和手机浏览器都能用。它取代现在的网页投屏页和网页审批页。桌面端的界面这次不改，只把网页也要用的逻辑从 `apps/desktop/ui` 移到共享包（§4），桌面端行为不变。
 
@@ -246,3 +246,24 @@ W1 的 `/ws` 沿用，原来的代码见 `189d350b:internal/webmirror/`（`codec
 - 删除 `docs/notes/webmirror.md`，有用的内容并入本文件（§2“从网页投屏留下的做法”，W0 已做）；改写 `docs/notes/remote-approvals.md`，去掉通行密钥部分，照实写 §7 的代价；`docs/away-from-home.md` 里“Automan 只读取 Tailscale 的状态”改为还会调用 `tailscale cert`。
 - 更新 `docs/DESIGN.md` 的功能表。
 - 每次推送都在 CHANGELOG 的 Unreleased 下写说明，中英两份。
+
+## 9. 实际实现
+
+和上面计划不同的地方：
+
+- **语言**：控制台用桌面端当前的显示语言（`i18n.Locale`），不按浏览器的 `Accept-Language`。原因是网关的文字（状态行、步骤、审批标题）由 `internal/gwtext` 按显示语言给出，按浏览器语言会出现一页两种语言。`automan daemon` 没有窗口，显示英文。
+- **视频的路径**是 `/api/video`，不是 `/ws`，这样身份检查和其他接口走同一处。帧前加两字节的流编号；页面切换关注的手机用“请求栈”，大图关掉后抽屉仍能操作。
+- **忙碌规则**：只查正在被智能体使用（或 30 秒冷却内）的 Android 手机的 tailnet 地址（`gateway.Away`），访问设备的 Tailscale OS 是 android 才查；读不到地址时按忙碌处理，`ErrUnsupported`（不能上 tailnet 的手机）不算。页面每 10 秒和每次手机、任务变化时重新取 `/api/me`。
+- **解锁**：抽屉和待你处理只在“保存了 PIN、开启了从电脑解锁”时给解锁按钮（`Options.CanUnlock`），只看 `Features.Unlock` 不够。
+- **需要授权的启动**：`confirm`、`resume`、`retry` 等接口等运行器返回再答复；运行器等授权时，授权请求在待你处理里，网页和桌面都能回答，按钮在此期间显示进行中。没有做成“立即返回已提交”，因为那样启动失败的原因会丢掉。
+- **编辑待启动的方案**：`operator.ComposeOf` 把方案还原成发任务表单（`ComposeSpec` 的逆），表单装不下的方案（流程、安装、清数据、粘贴的数据、按列分配）不给“编辑”。
+- **立即运行定时**：桌面端在调度器跑起来后通过 `ui.Options.BindRunSchedule` 把“立即运行”交给控制台，和窗口里的按钮走同一个调度器和 host，模板需要授权时同样拒绝。网页能改的只有“发给”和暂停。
+- **从桌面端移出的代码**：`gateway.GroupNeeds`、`gateway.TileLive`（多了 needs 参数，交接中的 iPhone 格子保持实时）、`operator.ComposeSpec`/`ComposeOf`、`operator.FlowSpec`（三份合一，顺带修好 rpa_propose 不收集智能体步骤输出）、`operator.ScheduleHost`（operator 因此可以引用 schedule）、`internal/convview`、`operator.Job.Latest`（桌面端的 `latestSubs` 和 operator 内部的同名函数合并）、`operator.AssistantAgent`、`ui.Settings.KeepsLive`。
+- **没做**：桌面侧栏里“有浏览器在看”的标记（原 `webMirrorBadge`）；网页上的发任务没有“用流程”和“从模板”，流程从流程页运行。
+
+### 测试和验收
+
+- Go：`internal/webconsole` 覆盖身份、Host 和 Origin 检查、忙碌规则（含读不到地址）、`/api/video` 的开关流和触控只给关注的手机、待你处理的分组和回答限制、任务和对话接口、改定时的“发给”和暂停，`-race` 通过。移出的函数带着原测试搬走，桌面端测试全部通过。
+- 页面：用 demo 假手机加假的运行器、对话、流程、数据集和定时，在 1440 和 390 宽度下走过每一片的主流程。截图没有放进 `docs/notes/webconsole/`。
+- 待做：真 Android 和真 iPhone 上走一遍；实测 30 台可见时的带宽、iPhone Safari 和 Android Chrome 能同时解几路、不支持 HEVC 的浏览器上 iPhone 格子的显示。
+

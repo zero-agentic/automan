@@ -6,7 +6,21 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 #### Breaking
 
-- The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). It answers on this computer's own tailnet address over HTTPS, and only to devices signed in to Tailscale as you; no links, tokens or passkeys. It needs HTTPS certificates turned on for your tailnet in Tailscale's admin console. This first version has the console's frame; the phones, Needs you, tasks and the assistant follow.
+- The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). It answers on this computer's own tailnet address over HTTPS, and only to devices signed in to Tailscale as you; no links, tokens or passkeys. It needs HTTPS certificates turned on for your tailnet in Tailscale's admin console; Settings has a button that opens that page.
+
+#### Features
+
+- Web console: a wall of every phone's live screen, sorted by what needs you, with groups, a status filter and tile sizes. Select phones to stop them, add them to a group, tag them or send them a task. A phone's drawer shows it live and takes your taps, Back, Home and Recents, with take over, hand back, stop, unlock, battery and its recent steps; double-click for a big view. An iPhone's tile stays on its last picture while it idles, as on the desktop.
+- Web console: Needs you, with approvals merged as on the desktop (allow some of the phones, or all; payments one phone at a time), handoffs, unlocking, held rows and rows to check, countdowns and keyboard answers (⏎, ⌫, ↑↓). What only the computer answers (an agent's first connection, opening a blocked app) is listed as such.
+- Web console: tasks with their progress, rows and results; start, edit or discard a proposed task, pause, resume, stop, retry rows, change how many phones work at once, take a phone out, write results back to the dataset and export CSV. Send a task to phones, or a group, each phone doing it or a row per data row.
+- Web console: the assistant of all phones, with its plans and the tasks it hands out, new chats, history, messages to a running chat and Stop.
+- Web console: flows (outline and run), schedules (change who a flow or template schedule goes to, pause, run now), datasets (table and CSV) and Activity (search and CSV).
+- A phone an agent uses can watch the console in its own browser but change nothing there, so the agent cannot answer its own approvals.
+
+#### Fixes
+
+- A flow proposed by the assistant (rpa_propose), and a flow schedule, now bring back what its agent steps collect, as a flow run from its panel does.
+- Editing a flow schedule keeps its flow and phones instead of turning it into a task schedule.
 
 ## 0.1.2 (2026-12-17)
 
