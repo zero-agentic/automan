@@ -853,7 +853,7 @@ func (r *Runner) resolveJob(id string, out *Resolved) error {
 			out.Columns = append(out.Columns, f.Name)
 		}
 	}
-	for i, s := range j.latestSubs() {
+	for i, s := range j.Latest() {
 		row := make([]string, len(out.Columns))
 		copy(row, j.Rows[i])
 		for _, f := range j.Spec.Outputs {

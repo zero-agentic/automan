@@ -82,7 +82,7 @@ func (r *Runner) WriteBack(id string, fields []string, replace bool) (dataset.Wr
 	for _, f := range outs {
 		kind := kindOf(f.Type)
 		w := dataset.Write{Column: f.Name, Kind: kind, Source: &dataset.Origin{Job: j.ID, Title: j.Spec.Heading(), At: at}, Values: map[string]string{}}
-		for _, s := range j.latestSubs() {
+		for _, s := range j.Latest() {
 			v, ok := s.Values[f.Name]
 			if s.State != SubDone || s.RowID == "" || !ok || v.Unsure {
 				continue

@@ -974,22 +974,6 @@ func (a *app) groupNamed(id string) (gateway.GroupView, bool) {
 	return gateway.GroupView{}, false
 }
 
-// latestSubs is the latest attempt of each row of a batch task, by row,
-// from 1; a row with none is the zero SubTask.
-func latestSubs(j operator.Job) []operator.SubTask {
-	n := len(j.Rows)
-	for _, s := range j.Subs {
-		n = max(n, s.Row)
-	}
-	out := make([]operator.SubTask, n)
-	for _, s := range j.Subs {
-		if s.Row >= 1 {
-			out[s.Row-1] = s
-		}
-	}
-	return out
-}
-
 // rowLabel is a row's number and name, or "Row N" when it has none.
 func rowLabel(n int, s operator.SubTask) string {
 	if s.Name == "" {

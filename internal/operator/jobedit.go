@@ -403,7 +403,7 @@ func (r *Runner) AcceptRow(id string, row int, values map[string]Value) error {
 		return ErrNoJob
 	}
 	jr.mu.Lock()
-	latest := jr.job.latestSubs()
+	latest := jr.job.Latest()
 	if row < 1 || row > len(latest) || latest[row-1].State != SubReview {
 		jr.mu.Unlock()
 		return ErrRowState

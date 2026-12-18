@@ -347,7 +347,7 @@ func instrVersion(j operator.Job) int { return max(1, j.Spec.Current().Version) 
 // the gateway's tasks.
 func (a *app) jobRows(j operator.Job) []jobRow {
 	at := a.jobs.at.Get()
-	latest := latestSubs(j)
+	latest := j.Latest()
 	prev := earlierValues(j, latest)
 	var tasks map[string]gateway.TaskView
 	rows := make([]jobRow, 0, len(latest))
@@ -2000,7 +2000,7 @@ func (a *app) runningCount() int {
 func (a *app) needsCount() int {
 	n := len(a.needs.Get())
 	for _, j := range a.jobs.list.Get() {
-		for _, s := range latestSubs(j) {
+		for _, s := range j.Latest() {
 			if s.State == operator.SubHeld || s.State == operator.SubReview {
 				n++
 			}
