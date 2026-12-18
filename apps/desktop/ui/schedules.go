@@ -502,10 +502,11 @@ type schedForm struct {
 	zone      *mg.Signal[string]
 	paused    *mg.Signal[bool]
 	mode      policy.Mode // the mode its runs have, kept as it was saved
-	// template is the template a template's schedule starts, target its
-	// phones; wait is how many minutes a row that needs the person waits,
-	// and notify tells them of it.
+	// template is the template a template's schedule starts, flow the flow
+	// a flow's, kept as it was saved; target is their phones, wait how many
+	// minutes a row that needs the person waits, and notify tells them of it.
 	template *mg.Signal[string]
+	flow     string
 	target   *mg.Signal[schedule.Target]
 	wait     *mg.Signal[int]
 	notify   *mg.Signal[bool]
@@ -514,14 +515,14 @@ type schedForm struct {
 
 func newSchedForm(e schedEdit) *schedForm {
 	sc := e.s
-	if sc.Template != "" && sc.Wait == 0 {
+	if (sc.Template != "" || sc.Flow != "") && sc.Wait == 0 {
 		sc.Wait = defaultWait
 	}
 	return &schedForm{id: sc.ID, draft: e.draft,
 		task: mg.NewSignal(sc.Task), device: mg.NewSignal(sc.Device), repeat: mg.NewSignal(sc.Repeat), date: mg.NewSignal(sc.Date),
 		times: mg.NewSignal(strings.Join(sc.Times, ", ")), days: mg.NewSignalFunc(slices.Clone(sc.Days), slices.Equal), every: mg.NewSignal(sc.Every),
 		cond: mg.NewSignal(sc.Condition), cooldown: mg.NewSignal(sc.Cooldown), zone: mg.NewSignal(sc.Zone), paused: mg.NewSignal(sc.Paused),
-		mode: sc.Mode, template: mg.NewSignal(sc.Template),
+		mode: sc.Mode, template: mg.NewSignal(sc.Template), flow: sc.Flow,
 		target: mg.NewSignalFunc(sc.Target, func(x, y schedule.Target) bool { return reflect.DeepEqual(x, y) }),
 		wait:   mg.NewSignal(sc.Wait), notify: mg.NewSignal(sc.Notify), err: mg.NewSignal("")}
 }
@@ -532,9 +533,9 @@ func (f *schedForm) schedule() schedule.Schedule {
 	sc := schedule.Schedule{ID: f.id, Task: f.task.Get(), Device: f.device.Get(), Repeat: f.repeat.Get(), Date: strings.TrimSpace(f.date.Get()),
 		Times: []string{f.times.Get()}, Days: f.days.Get(), Every: f.every.Get(), Zone: f.zone.Get(), Condition: f.cond.Get(),
 		Cooldown: f.cooldown.Get(), Paused: f.paused.Get(), Mode: f.mode}
-	if tp := f.template.Get(); tp != "" {
+	if tp := f.template.Get(); tp != "" || f.flow != "" {
 		sc.Task, sc.Device, sc.Condition, sc.Cooldown = "", "", "", 0
-		sc.Template, sc.Target, sc.Wait, sc.Notify = tp, f.target.Get(), f.wait.Get(), f.notify.Get()
+		sc.Template, sc.Flow, sc.Target, sc.Wait, sc.Notify = tp, f.flow, f.target.Get(), f.wait.Get(), f.notify.Get()
 	}
 	return sc.Normalize()
 }
@@ -560,6 +561,9 @@ func (a *app) schedDialog() {
 			switch {
 			case f.template.Peek() != "":
 				a.schedTemplateFields(f)
+			case f.flow != "":
+				field(locales.SendFlow(), func() { mg.Text(a.schedName(schedule.Schedule{Flow: f.flow})).Style(s.FontSize(fsSmall)) })
+				a.schedTargetField(f, true)
 			case f.draft == "":
 				field(locales.SchedTask(), func() {
 					mg.TextArea(f.task).Lines(2, 5).Placeholder(func() string { return locales.AskPlaceholder(a.phoneName(f.device.Get())) }).
@@ -571,7 +575,7 @@ func (a *app) schedDialog() {
 				choiceSelect(locales.SchedRepeat(), schedRepeats, repeatLabel, f.repeat.Get, f.repeat.Set)
 			})
 			a.schedWhenFields(f)
-			if f.template.Peek() != "" {
+			if f.template.Peek() != "" || f.flow != "" {
 				a.schedNeedsYou(f)
 			} else {
 				a.schedCondition(f)
@@ -627,13 +631,21 @@ func (a *app) schedTemplateFields(f *schedForm) {
 			return ""
 		})
 	})
-	// The phones: a group, every phone, or one phone; and what the
-	// schedule has, as it is.
+	a.schedTargetField(f, false)
+}
+
+// schedTargetField chooses a template's or a flow's phones: a group, every
+// phone, one phone, the idle phones when idle; and what the schedule has,
+// as it is.
+func (a *app) schedTargetField(f *schedForm, idle bool) {
 	type option struct {
 		label string
 		t     schedule.Target
 	}
 	var opts []option
+	if idle {
+		opts = append(opts, option{locales.RpaTargetIdle(), schedule.Target{}})
+	}
 	for _, g := range a.groups() {
 		opts = append(opts, option{locales.SendGroup(g.Name, len(g.Members)), schedule.Target{Group: g.ID}})
 	}
@@ -789,7 +801,7 @@ func (a *app) schedPreview(f *schedForm) {
 	local := a.opt.Schedules.Local()
 	lines := mg.NewMemoFunc(func() []string {
 		sc := f.schedule()
-		if sc.Task == "" && sc.Template == "" {
+		if sc.Task == "" && sc.Template == "" && sc.Flow == "" {
 			sc.Task = "-" // the times show before the task is typed
 		}
 		if err := sc.Validate(time.Now(), local); err != nil {
@@ -943,7 +955,7 @@ func (a *app) schedButtons(f *schedForm) {
 			return
 		}
 		button(locales.SettingsSave(), btnOpt{small: true, kind: btnPrimary}).Disabled(blocked).OnClick(func() {
-			if f.device.Peek() == "" && f.template.Peek() == "" {
+			if f.device.Peek() == "" && f.template.Peek() == "" && f.flow == "" {
 				f.err.Set(schedErr(schedule.ErrNoPhone))
 				return
 			}
