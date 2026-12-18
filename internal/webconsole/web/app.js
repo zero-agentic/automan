@@ -4,6 +4,7 @@ import { html, t, get, act, loadStrings, connect, useData, useToast } from './li
 import { Icon } from './icons.js';
 import { Wall, groupColor } from './phones.js';
 import { NeedsPanel } from './needs.js';
+import { TasksPage, SendTask } from './tasks.js';
 
 // The pages: main ones in the sidebar's first part and the bottom tabs,
 // automation below. runner: only where Automan runs tasks.
@@ -23,9 +24,10 @@ const PAGES = [...MAIN, ...AUTOMATION];
 const NARROW = 720;
 const COMPACT = 1100;
 
+// route is the page the hash names, and what in it: '#/tasks/<id>'.
 function route() {
-  const id = location.hash.replace(/^#\/?/, '');
-  return PAGES.some((p) => p.id === id) ? id : 'phones';
+  const [id, ...rest] = location.hash.replace(/^#\/?/, '').split('/');
+  return PAGES.some((p) => p.id === id) ? { id, sub: decodeURIComponent(rest.join('/')) } : { id: 'phones', sub: '' };
 }
 
 function useWidth() {
@@ -48,6 +50,8 @@ function Console({ me }) {
   const [drawer, setDrawer] = useState('');
   const phones = useData('/api/phones', ['phones', 'tasks', 'needs', 'jobs']);
   const needData = useData('/api/needs', ['needs', 'jobs', 'phones']);
+  const jobData = useData(me.runner ? '/api/jobs' : null, ['jobs']);
+  const [send, setSend] = useState(null);
   const msg = useToast();
   const w = useWidth();
   const narrow = w < NARROW;
@@ -63,17 +67,19 @@ function Console({ me }) {
   useEffect(() => setMini(null), [compact]);
 
   const shown = (p) => !p.runner || me.runner;
-  const cur = PAGES.find((p) => p.id === page && shown(p)) ?? MAIN[0];
+  const cur = PAGES.find((p) => p.id === page.id && shown(p)) ?? MAIN[0];
   const go = (id) => { location.hash = '#/' + id; setNeeds(false); setMenu(false); };
   const item = (p) => html`
     <a class=${'si' + (cur.id === p.id && !needs ? ' on' : '')} href=${'#/' + p.id} title=${isMini ? t(p.label) : null}
       onClick=${() => setNeeds(false)}>
       <${Icon} name=${p.icon} /><span class="lbl">${t(p.label)}</span>
+      ${p.id === 'tasks' && runningCount > 0 && html`<span class="cnt">${runningCount}</span>`}
     </a>`;
   const automation = AUTOMATION.filter(shown);
   const list = phones?.phones ?? [];
   const groups = phones?.groups ?? [];
   const needCount = needData?.items?.length ?? 0;
+  const runningCount = (jobData?.jobs ?? []).filter((j) => j.state === 'running').length;
   const stopAll = () => {
     if (confirm(t('consoleStopAllAsk'))) act('/api/stop-all').catch(() => {});
   };
@@ -128,6 +134,11 @@ function Console({ me }) {
         <header class="bar">
           <div class="title">${cur.id === 'phones' && group ? groups.find((g) => g.id === group)?.name ?? t(cur.label) : t(cur.label)}</div>
           <span class="sp"></span>
+          ${me.runner && (cur.id === 'phones' || cur.id === 'tasks') && html`
+            <button class=${narrow ? 'ibtn' : 'btn pri'} title=${t('consoleSendTask')} aria-label=${t('consoleSendTask')}
+              disabled=${!!me.busy} onClick=${() => setSend({ group })}>
+              <${Icon} name="plus" />${!narrow && t('consoleSendTask')}
+            </button>`}
           ${cur.id === 'phones' && list.some((p) => p.task) && html`
             <button class=${narrow ? 'ibtn stop' : 'btn red'} title=${t('consoleStopAll')} aria-label=${t('consoleStopAll')}
               disabled=${!!me.busy} onClick=${stopAll}>
@@ -147,7 +158,8 @@ function Console({ me }) {
                 ${groups.map((g) => html`<button class=${group === g.id ? 'on' : ''} onClick=${() => setGroup(g.id)}>${g.name}</button>`)}
               </div>`}
             <${Wall} data=${phones} me=${me} group=${group} narrow=${narrow} open=${drawer} setOpen=${setDrawer}
-              openNeeds=${() => setNeeds(true)} />`}
+              openNeeds=${() => setNeeds(true)} onSend=${me.runner ? (ids) => setSend({ phones: ids }) : null} />`}
+          ${cur.id === 'tasks' && html`<${TasksPage} key=${page.sub} sub=${page.sub} me=${me} onSend=${setSend} />`}
         </main>
         ${narrow && html`
           <nav class="btabs">
@@ -162,6 +174,8 @@ function Console({ me }) {
           ${automation.map((p) => html`
             <button class="mi" role="menuitem" onClick=${() => go(p.id)}><${Icon} name=${p.icon} />${t(p.label)}</button>`)}
         </div>`}
+      ${send && html`<${SendTask} init=${send} phones=${list} groups=${groups} onClose=${() => setSend(null)}
+        onStarted=${(id) => { setSend(null); location.hash = '#/tasks/' + encodeURIComponent(id); }} />`}
       ${msg && html`<div class="toast" role="status">${msg}</div>`}
       ${needs && html`<${NeedsPanel} data=${needData} narrow=${narrow} me=${me} onClose=${() => setNeeds(false)}
         openPhone=${(id) => { setNeeds(false); setGroup(''); go('phones'); setDrawer(id); }} />`}

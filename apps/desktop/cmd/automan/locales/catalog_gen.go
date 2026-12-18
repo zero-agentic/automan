@@ -59192,3 +59192,1107 @@ func ConsoleLooksRight() string {
 func (msgs Messages) ConsoleLooksRight() string {
 	return Catalog.Format(msgs.locale, "consoleLooksRight", nil)
 }
+
+// ConsoleJobProposed says "Waiting to start"
+// in the language the app shows.
+//
+// Web console: a task state: an agent proposed it.
+func ConsoleJobProposed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobProposed() })
+}
+
+// ConsoleJobProposed says "Waiting to start"
+// in the language of msgs.
+//
+// Web console: a task state: an agent proposed it.
+func (msgs Messages) ConsoleJobProposed() string {
+	return Catalog.Format(msgs.locale, "consoleJobProposed", nil)
+}
+
+// ConsoleJobRunning says "Running"
+// in the language the app shows.
+//
+// Web console: a task state.
+func ConsoleJobRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRunning() })
+}
+
+// ConsoleJobRunning says "Running"
+// in the language of msgs.
+//
+// Web console: a task state.
+func (msgs Messages) ConsoleJobRunning() string {
+	return Catalog.Format(msgs.locale, "consoleJobRunning", nil)
+}
+
+// ConsoleJobPaused says "Paused"
+// in the language the app shows.
+//
+// Web console: a task state.
+func ConsoleJobPaused() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobPaused() })
+}
+
+// ConsoleJobPaused says "Paused"
+// in the language of msgs.
+//
+// Web console: a task state.
+func (msgs Messages) ConsoleJobPaused() string {
+	return Catalog.Format(msgs.locale, "consoleJobPaused", nil)
+}
+
+// ConsoleJobInterrupted says "Interrupted"
+// in the language the app shows.
+//
+// Web console: a task state: Automan closed while it ran.
+func ConsoleJobInterrupted() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobInterrupted() })
+}
+
+// ConsoleJobInterrupted says "Interrupted"
+// in the language of msgs.
+//
+// Web console: a task state: Automan closed while it ran.
+func (msgs Messages) ConsoleJobInterrupted() string {
+	return Catalog.Format(msgs.locale, "consoleJobInterrupted", nil)
+}
+
+// ConsoleJobDone says "Done"
+// in the language the app shows.
+//
+// Web console: a task state.
+func ConsoleJobDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobDone() })
+}
+
+// ConsoleJobDone says "Done"
+// in the language of msgs.
+//
+// Web console: a task state.
+func (msgs Messages) ConsoleJobDone() string {
+	return Catalog.Format(msgs.locale, "consoleJobDone", nil)
+}
+
+// ConsoleJobFailed says "Not all done"
+// in the language the app shows.
+//
+// Web console: a task state: it ended with a row not done.
+func ConsoleJobFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobFailed() })
+}
+
+// ConsoleJobFailed says "Not all done"
+// in the language of msgs.
+//
+// Web console: a task state: it ended with a row not done.
+func (msgs Messages) ConsoleJobFailed() string {
+	return Catalog.Format(msgs.locale, "consoleJobFailed", nil)
+}
+
+// ConsoleJobStopped says "Stopped"
+// in the language the app shows.
+//
+// Web console: a task state.
+func ConsoleJobStopped() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobStopped() })
+}
+
+// ConsoleJobStopped says "Stopped"
+// in the language of msgs.
+//
+// Web console: a task state.
+func (msgs Messages) ConsoleJobStopped() string {
+	return Catalog.Format(msgs.locale, "consoleJobStopped", nil)
+}
+
+// ConsoleJobNeedsGrant says "Needs your OK"
+// in the language the app shows.
+//
+// Web console: a task state: it waits for the person's authorization.
+func ConsoleJobNeedsGrant() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobNeedsGrant() })
+}
+
+// ConsoleJobNeedsGrant says "Needs your OK"
+// in the language of msgs.
+//
+// Web console: a task state: it waits for the person's authorization.
+func (msgs Messages) ConsoleJobNeedsGrant() string {
+	return Catalog.Format(msgs.locale, "consoleJobNeedsGrant", nil)
+}
+
+// ConsoleJobRowsDone says "{done} of {rows} done"
+// in the language the app shows.
+//
+// Web console: a task's progress.
+func ConsoleJobRowsDone(done string, rows string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRowsDone(done, rows) })
+}
+
+// ConsoleJobRowsDone says "{done} of {rows} done"
+// in the language of msgs.
+//
+// Web console: a task's progress.
+func (msgs Messages) ConsoleJobRowsDone(done string, rows string) string {
+	return Catalog.Format(msgs.locale, "consoleJobRowsDone", map[string]any{"done": done, "rows": rows})
+}
+
+// ConsoleJobRowsFailed says "{count} not done"
+// in the language the app shows.
+//
+// Web console: a task's rows that ended not done.
+func ConsoleJobRowsFailed(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRowsFailed(count) })
+}
+
+// ConsoleJobRowsFailed says "{count} not done"
+// in the language of msgs.
+//
+// Web console: a task's rows that ended not done.
+func (msgs Messages) ConsoleJobRowsFailed(count string) string {
+	return Catalog.Format(msgs.locale, "consoleJobRowsFailed", map[string]any{"count": count})
+}
+
+// ConsoleJobRowsAsk says "{count} wait for you"
+// in the language the app shows.
+//
+// Web console: a task's rows waiting for the person.
+func ConsoleJobRowsAsk(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRowsAsk(count) })
+}
+
+// ConsoleJobRowsAsk says "{count} wait for you"
+// in the language of msgs.
+//
+// Web console: a task's rows waiting for the person.
+func (msgs Messages) ConsoleJobRowsAsk(count string) string {
+	return Catalog.Format(msgs.locale, "consoleJobRowsAsk", map[string]any{"count": count})
+}
+
+// ConsoleJobsProposed says "Waiting to start"
+// in the language the app shows.
+//
+// Web console: tasks page section: proposed tasks.
+func ConsoleJobsProposed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobsProposed() })
+}
+
+// ConsoleJobsProposed says "Waiting to start"
+// in the language of msgs.
+//
+// Web console: tasks page section: proposed tasks.
+func (msgs Messages) ConsoleJobsProposed() string {
+	return Catalog.Format(msgs.locale, "consoleJobsProposed", nil)
+}
+
+// ConsoleJobsLive says "Running"
+// in the language the app shows.
+//
+// Web console: tasks page section.
+func ConsoleJobsLive() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobsLive() })
+}
+
+// ConsoleJobsLive says "Running"
+// in the language of msgs.
+//
+// Web console: tasks page section.
+func (msgs Messages) ConsoleJobsLive() string {
+	return Catalog.Format(msgs.locale, "consoleJobsLive", nil)
+}
+
+// ConsoleJobsEnded says "Ended"
+// in the language the app shows.
+//
+// Web console: tasks page section.
+func ConsoleJobsEnded() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobsEnded() })
+}
+
+// ConsoleJobsEnded says "Ended"
+// in the language of msgs.
+//
+// Web console: tasks page section.
+func (msgs Messages) ConsoleJobsEnded() string {
+	return Catalog.Format(msgs.locale, "consoleJobsEnded", nil)
+}
+
+// ConsoleJobsNone says "No tasks yet."
+// in the language the app shows.
+//
+// Web console: the empty tasks page.
+func ConsoleJobsNone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobsNone() })
+}
+
+// ConsoleJobsNone says "No tasks yet."
+// in the language of msgs.
+//
+// Web console: the empty tasks page.
+func (msgs Messages) ConsoleJobsNone() string {
+	return Catalog.Format(msgs.locale, "consoleJobsNone", nil)
+}
+
+// ConsoleJobTrial says "Trial run"
+// in the language the app shows.
+//
+// Web console: a task that runs one row first.
+func ConsoleJobTrial() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobTrial() })
+}
+
+// ConsoleJobTrial says "Trial run"
+// in the language of msgs.
+//
+// Web console: a task that runs one row first.
+func (msgs Messages) ConsoleJobTrial() string {
+	return Catalog.Format(msgs.locale, "consoleJobTrial", nil)
+}
+
+// ConsoleJobDiscard says "Discard"
+// in the language the app shows.
+//
+// Web console: discards a proposed task.
+func ConsoleJobDiscard() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobDiscard() })
+}
+
+// ConsoleJobDiscard says "Discard"
+// in the language of msgs.
+//
+// Web console: discards a proposed task.
+func (msgs Messages) ConsoleJobDiscard() string {
+	return Catalog.Format(msgs.locale, "consoleJobDiscard", nil)
+}
+
+// ConsoleJobEdit says "Edit task"
+// in the language the app shows.
+//
+// Web console: edits a proposed task.
+func ConsoleJobEdit() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobEdit() })
+}
+
+// ConsoleJobEdit says "Edit task"
+// in the language of msgs.
+//
+// Web console: edits a proposed task.
+func (msgs Messages) ConsoleJobEdit() string {
+	return Catalog.Format(msgs.locale, "consoleJobEdit", nil)
+}
+
+// ConsoleJobStart says "Start"
+// in the language the app shows.
+//
+// Web console: starts a task.
+func ConsoleJobStart() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobStart() })
+}
+
+// ConsoleJobStart says "Start"
+// in the language of msgs.
+//
+// Web console: starts a task.
+func (msgs Messages) ConsoleJobStart() string {
+	return Catalog.Format(msgs.locale, "consoleJobStart", nil)
+}
+
+// ConsoleJobStartTrial says "Start trial run"
+// in the language the app shows.
+//
+// Web console: starts a task with one row first.
+func ConsoleJobStartTrial() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobStartTrial() })
+}
+
+// ConsoleJobStartTrial says "Start trial run"
+// in the language of msgs.
+//
+// Web console: starts a task with one row first.
+func (msgs Messages) ConsoleJobStartTrial() string {
+	return Catalog.Format(msgs.locale, "consoleJobStartTrial", nil)
+}
+
+// ConsoleJobContinue says "Run the rest"
+// in the language the app shows.
+//
+// Web console: after a trial row: runs the rest.
+func ConsoleJobContinue() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobContinue() })
+}
+
+// ConsoleJobContinue says "Run the rest"
+// in the language of msgs.
+//
+// Web console: after a trial row: runs the rest.
+func (msgs Messages) ConsoleJobContinue() string {
+	return Catalog.Format(msgs.locale, "consoleJobContinue", nil)
+}
+
+// ConsoleJobPause says "Pause"
+// in the language the app shows.
+//
+// Web console: pauses a task.
+func ConsoleJobPause() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobPause() })
+}
+
+// ConsoleJobPause says "Pause"
+// in the language of msgs.
+//
+// Web console: pauses a task.
+func (msgs Messages) ConsoleJobPause() string {
+	return Catalog.Format(msgs.locale, "consoleJobPause", nil)
+}
+
+// ConsoleJobResume says "Resume"
+// in the language the app shows.
+//
+// Web console: resumes a task.
+func ConsoleJobResume() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobResume() })
+}
+
+// ConsoleJobResume says "Resume"
+// in the language of msgs.
+//
+// Web console: resumes a task.
+func (msgs Messages) ConsoleJobResume() string {
+	return Catalog.Format(msgs.locale, "consoleJobResume", nil)
+}
+
+// ConsoleJobRetryFailed says "Retry rows not done"
+// in the language the app shows.
+//
+// Web console: runs the rows not done again.
+func ConsoleJobRetryFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRetryFailed() })
+}
+
+// ConsoleJobRetryFailed says "Retry rows not done"
+// in the language of msgs.
+//
+// Web console: runs the rows not done again.
+func (msgs Messages) ConsoleJobRetryFailed() string {
+	return Catalog.Format(msgs.locale, "consoleJobRetryFailed", nil)
+}
+
+// ConsoleJobRetryPicked says "Retry picked rows"
+// in the language the app shows.
+//
+// Web console: runs the rows picked again.
+func ConsoleJobRetryPicked() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRetryPicked() })
+}
+
+// ConsoleJobRetryPicked says "Retry picked rows"
+// in the language of msgs.
+//
+// Web console: runs the rows picked again.
+func (msgs Messages) ConsoleJobRetryPicked() string {
+	return Catalog.Format(msgs.locale, "consoleJobRetryPicked", nil)
+}
+
+// ConsoleJobWriteBack says "Write back to dataset"
+// in the language the app shows.
+//
+// Web console: writes the results into the task's dataset.
+func ConsoleJobWriteBack() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobWriteBack() })
+}
+
+// ConsoleJobWriteBack says "Write back to dataset"
+// in the language of msgs.
+//
+// Web console: writes the results into the task's dataset.
+func (msgs Messages) ConsoleJobWriteBack() string {
+	return Catalog.Format(msgs.locale, "consoleJobWriteBack", nil)
+}
+
+// ConsoleJobUndoWriteBack says "Undo write back"
+// in the language the app shows.
+//
+// Web console: undoes the last write back.
+func ConsoleJobUndoWriteBack() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobUndoWriteBack() })
+}
+
+// ConsoleJobUndoWriteBack says "Undo write back"
+// in the language of msgs.
+//
+// Web console: undoes the last write back.
+func (msgs Messages) ConsoleJobUndoWriteBack() string {
+	return Catalog.Format(msgs.locale, "consoleJobUndoWriteBack", nil)
+}
+
+// ConsoleExportCSV says "Export CSV"
+// in the language the app shows.
+//
+// Web console: downloads a CSV.
+func ConsoleExportCSV() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleExportCSV() })
+}
+
+// ConsoleExportCSV says "Export CSV"
+// in the language of msgs.
+//
+// Web console: downloads a CSV.
+func (msgs Messages) ConsoleExportCSV() string {
+	return Catalog.Format(msgs.locale, "consoleExportCSV", nil)
+}
+
+// ConsoleJobOnce says "Phones at once"
+// in the language the app shows.
+//
+// Web console: a task's concurrency.
+func ConsoleJobOnce() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobOnce() })
+}
+
+// ConsoleJobOnce says "Phones at once"
+// in the language of msgs.
+//
+// Web console: a task's concurrency.
+func (msgs Messages) ConsoleJobOnce() string {
+	return Catalog.Format(msgs.locale, "consoleJobOnce", nil)
+}
+
+// ConsoleApply says "Apply"
+// in the language the app shows.
+//
+// Web console: applies a changed value.
+func ConsoleApply() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleApply() })
+}
+
+// ConsoleApply says "Apply"
+// in the language of msgs.
+//
+// Web console: applies a changed value.
+func (msgs Messages) ConsoleApply() string {
+	return Catalog.Format(msgs.locale, "consoleApply", nil)
+}
+
+// ConsoleJobRemovePhone says "Take this phone out"
+// in the language the app shows.
+//
+// Web console: removes a phone from a task.
+func ConsoleJobRemovePhone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobRemovePhone() })
+}
+
+// ConsoleJobRemovePhone says "Take this phone out"
+// in the language of msgs.
+//
+// Web console: removes a phone from a task.
+func (msgs Messages) ConsoleJobRemovePhone() string {
+	return Catalog.Format(msgs.locale, "consoleJobRemovePhone", nil)
+}
+
+// ConsoleJobColState says "State"
+// in the language the app shows.
+//
+// Web console: rows table column.
+func ConsoleJobColState() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobColState() })
+}
+
+// ConsoleJobColState says "State"
+// in the language of msgs.
+//
+// Web console: rows table column.
+func (msgs Messages) ConsoleJobColState() string {
+	return Catalog.Format(msgs.locale, "consoleJobColState", nil)
+}
+
+// ConsoleJobColPhone says "Phone"
+// in the language the app shows.
+//
+// Web console: rows table column.
+func ConsoleJobColPhone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobColPhone() })
+}
+
+// ConsoleJobColPhone says "Phone"
+// in the language of msgs.
+//
+// Web console: rows table column.
+func (msgs Messages) ConsoleJobColPhone() string {
+	return Catalog.Format(msgs.locale, "consoleJobColPhone", nil)
+}
+
+// ConsoleJobColResult says "Result"
+// in the language the app shows.
+//
+// Web console: rows table column: the row's summary or why it failed.
+func ConsoleJobColResult() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleJobColResult() })
+}
+
+// ConsoleJobColResult says "Result"
+// in the language of msgs.
+//
+// Web console: rows table column: the row's summary or why it failed.
+func (msgs Messages) ConsoleJobColResult() string {
+	return Catalog.Format(msgs.locale, "consoleJobColResult", nil)
+}
+
+// ConsoleRowQueued says "Queued"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowQueued() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowQueued() })
+}
+
+// ConsoleRowQueued says "Queued"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowQueued() string {
+	return Catalog.Format(msgs.locale, "consoleRowQueued", nil)
+}
+
+// ConsoleRowRunning says "Running"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowRunning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowRunning() })
+}
+
+// ConsoleRowRunning says "Running"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowRunning() string {
+	return Catalog.Format(msgs.locale, "consoleRowRunning", nil)
+}
+
+// ConsoleRowWaiting says "Waiting"
+// in the language the app shows.
+//
+// Web console: a row state: waits for its phone.
+func ConsoleRowWaiting() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowWaiting() })
+}
+
+// ConsoleRowWaiting says "Waiting"
+// in the language of msgs.
+//
+// Web console: a row state: waits for its phone.
+func (msgs Messages) ConsoleRowWaiting() string {
+	return Catalog.Format(msgs.locale, "consoleRowWaiting", nil)
+}
+
+// ConsoleRowHeld says "Needs you"
+// in the language the app shows.
+//
+// Web console: a row state: held for the person's answer.
+func ConsoleRowHeld() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowHeld() })
+}
+
+// ConsoleRowHeld says "Needs you"
+// in the language of msgs.
+//
+// Web console: a row state: held for the person's answer.
+func (msgs Messages) ConsoleRowHeld() string {
+	return Catalog.Format(msgs.locale, "consoleRowHeld", nil)
+}
+
+// ConsoleRowReview says "To check"
+// in the language the app shows.
+//
+// Web console: a row state: done with unsure values.
+func ConsoleRowReview() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowReview() })
+}
+
+// ConsoleRowReview says "To check"
+// in the language of msgs.
+//
+// Web console: a row state: done with unsure values.
+func (msgs Messages) ConsoleRowReview() string {
+	return Catalog.Format(msgs.locale, "consoleRowReview", nil)
+}
+
+// ConsoleRowDone says "Done"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowDone() })
+}
+
+// ConsoleRowDone says "Done"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowDone() string {
+	return Catalog.Format(msgs.locale, "consoleRowDone", nil)
+}
+
+// ConsoleRowFailed says "Failed"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowFailed() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowFailed() })
+}
+
+// ConsoleRowFailed says "Failed"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowFailed() string {
+	return Catalog.Format(msgs.locale, "consoleRowFailed", nil)
+}
+
+// ConsoleRowSkipped says "Skipped"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowSkipped() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowSkipped() })
+}
+
+// ConsoleRowSkipped says "Skipped"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowSkipped() string {
+	return Catalog.Format(msgs.locale, "consoleRowSkipped", nil)
+}
+
+// ConsoleRowStopped says "Stopped"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowStopped() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowStopped() })
+}
+
+// ConsoleRowStopped says "Stopped"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowStopped() string {
+	return Catalog.Format(msgs.locale, "consoleRowStopped", nil)
+}
+
+// ConsoleRowInterrupted says "Interrupted"
+// in the language the app shows.
+//
+// Web console: a row state.
+func ConsoleRowInterrupted() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRowInterrupted() })
+}
+
+// ConsoleRowInterrupted says "Interrupted"
+// in the language of msgs.
+//
+// Web console: a row state.
+func (msgs Messages) ConsoleRowInterrupted() string {
+	return Catalog.Format(msgs.locale, "consoleRowInterrupted", nil)
+}
+
+// ConsoleSendTask says "Send task"
+// in the language the app shows.
+//
+// Web console: opens the send task form.
+func ConsoleSendTask() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendTask() })
+}
+
+// ConsoleSendTask says "Send task"
+// in the language of msgs.
+//
+// Web console: opens the send task form.
+func (msgs Messages) ConsoleSendTask() string {
+	return Catalog.Format(msgs.locale, "consoleSendTask", nil)
+}
+
+// ConsoleSendTo says "Send to"
+// in the language the app shows.
+//
+// Web console: the form's phones or group.
+func ConsoleSendTo() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendTo() })
+}
+
+// ConsoleSendTo says "Send to"
+// in the language of msgs.
+//
+// Web console: the form's phones or group.
+func (msgs Messages) ConsoleSendTo() string {
+	return Catalog.Format(msgs.locale, "consoleSendTo", nil)
+}
+
+// ConsoleSendWhat says "What to do"
+// in the language the app shows.
+//
+// Web console: the form's instructions.
+func ConsoleSendWhat() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendWhat() })
+}
+
+// ConsoleSendWhat says "What to do"
+// in the language of msgs.
+//
+// Web console: the form's instructions.
+func (msgs Messages) ConsoleSendWhat() string {
+	return Catalog.Format(msgs.locale, "consoleSendWhat", nil)
+}
+
+// ConsoleSendWhatHint says "Open Douyin and like the first three videos"
+// in the language the app shows.
+//
+// Web console: the instructions' placeholder.
+func ConsoleSendWhatHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendWhatHint() })
+}
+
+// ConsoleSendWhatHint says "Open Douyin and like the first three videos"
+// in the language of msgs.
+//
+// Web console: the instructions' placeholder.
+func (msgs Messages) ConsoleSendWhatHint() string {
+	return Catalog.Format(msgs.locale, "consoleSendWhatHint", nil)
+}
+
+// ConsoleSendSplit says "How to split"
+// in the language the app shows.
+//
+// Web console: the form's distribution.
+func ConsoleSendSplit() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendSplit() })
+}
+
+// ConsoleSendSplit says "How to split"
+// in the language of msgs.
+//
+// Web console: the form's distribution.
+func (msgs Messages) ConsoleSendSplit() string {
+	return Catalog.Format(msgs.locale, "consoleSendSplit", nil)
+}
+
+// ConsoleSendEach says "Each phone does it"
+// in the language the app shows.
+//
+// Web console: distribution: one row on every phone.
+func ConsoleSendEach() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendEach() })
+}
+
+// ConsoleSendEach says "Each phone does it"
+// in the language of msgs.
+//
+// Web console: distribution: one row on every phone.
+func (msgs Messages) ConsoleSendEach() string {
+	return Catalog.Format(msgs.locale, "consoleSendEach", nil)
+}
+
+// ConsoleSendByData says "By data"
+// in the language the app shows.
+//
+// Web console: distribution: a row per data row.
+func ConsoleSendByData() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendByData() })
+}
+
+// ConsoleSendByData says "By data"
+// in the language of msgs.
+//
+// Web console: distribution: a row per data row.
+func (msgs Messages) ConsoleSendByData() string {
+	return Catalog.Format(msgs.locale, "consoleSendByData", nil)
+}
+
+// ConsoleSendDataset says "Dataset"
+// in the language the app shows.
+//
+// Web console: data from a dataset.
+func ConsoleSendDataset() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendDataset() })
+}
+
+// ConsoleSendDataset says "Dataset"
+// in the language of msgs.
+//
+// Web console: data from a dataset.
+func (msgs Messages) ConsoleSendDataset() string {
+	return Catalog.Format(msgs.locale, "consoleSendDataset", nil)
+}
+
+// ConsoleSendPaste says "Paste"
+// in the language the app shows.
+//
+// Web console: data pasted.
+func ConsoleSendPaste() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendPaste() })
+}
+
+// ConsoleSendPaste says "Paste"
+// in the language of msgs.
+//
+// Web console: data pasted.
+func (msgs Messages) ConsoleSendPaste() string {
+	return Catalog.Format(msgs.locale, "consoleSendPaste", nil)
+}
+
+// ConsoleSendPickDataset says "Choose a dataset"
+// in the language the app shows.
+//
+// Web console: the dataset menu's first item.
+func ConsoleSendPickDataset() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendPickDataset() })
+}
+
+// ConsoleSendPickDataset says "Choose a dataset"
+// in the language of msgs.
+//
+// Web console: the dataset menu's first item.
+func (msgs Messages) ConsoleSendPickDataset() string {
+	return Catalog.Format(msgs.locale, "consoleSendPickDataset", nil)
+}
+
+// ConsoleSendPasteHint says "name,keyword\nAlice,coffee\nBob,tea"
+// in the language the app shows.
+//
+// Web console: the paste box's placeholder: a header line, then rows.
+func ConsoleSendPasteHint() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendPasteHint() })
+}
+
+// ConsoleSendPasteHint says "name,keyword\nAlice,coffee\nBob,tea"
+// in the language of msgs.
+//
+// Web console: the paste box's placeholder: a header line, then rows.
+func (msgs Messages) ConsoleSendPasteHint() string {
+	return Catalog.Format(msgs.locale, "consoleSendPasteHint", nil)
+}
+
+// ConsoleSendNoRows says "Paste a header line and at least one row."
+// in the language the app shows.
+//
+// Web console: pasted data without rows.
+func ConsoleSendNoRows() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendNoRows() })
+}
+
+// ConsoleSendNoRows says "Paste a header line and at least one row."
+// in the language of msgs.
+//
+// Web console: pasted data without rows.
+func (msgs Messages) ConsoleSendNoRows() string {
+	return Catalog.Format(msgs.locale, "consoleSendNoRows", nil)
+}
+
+// ConsoleRows says "{count, plural, one {# row} other {# rows}}"
+// in the language the app shows.
+//
+// Web console: a dataset's rows.
+func ConsoleRows(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRows(count) })
+}
+
+// ConsoleRows says "{count, plural, one {# row} other {# rows}}"
+// in the language of msgs.
+//
+// Web console: a dataset's rows.
+func (msgs Messages) ConsoleRows(count int) string {
+	return Catalog.Format(msgs.locale, "consoleRows", map[string]any{"count": count})
+}
+
+// ConsoleAssignQueue says "A free phone takes the next row"
+// in the language the app shows.
+//
+// Web console: rows assignment: queue.
+func ConsoleAssignQueue() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAssignQueue() })
+}
+
+// ConsoleAssignQueue says "A free phone takes the next row"
+// in the language of msgs.
+//
+// Web console: rows assignment: queue.
+func (msgs Messages) ConsoleAssignQueue() string {
+	return Catalog.Format(msgs.locale, "consoleAssignQueue", nil)
+}
+
+// ConsoleAssignRoundRobin says "Rows go to phones in turn"
+// in the language the app shows.
+//
+// Web console: rows assignment: round robin.
+func ConsoleAssignRoundRobin() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAssignRoundRobin() })
+}
+
+// ConsoleAssignRoundRobin says "Rows go to phones in turn"
+// in the language of msgs.
+//
+// Web console: rows assignment: round robin.
+func (msgs Messages) ConsoleAssignRoundRobin() string {
+	return Catalog.Format(msgs.locale, "consoleAssignRoundRobin", nil)
+}
+
+// ConsoleSendOutputs says "Bring back"
+// in the language the app shows.
+//
+// Web console: the form's output fields.
+func ConsoleSendOutputs() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSendOutputs() })
+}
+
+// ConsoleSendOutputs says "Bring back"
+// in the language of msgs.
+//
+// Web console: the form's output fields.
+func (msgs Messages) ConsoleSendOutputs() string {
+	return Catalog.Format(msgs.locale, "consoleSendOutputs", nil)
+}
+
+// ConsoleOutputName says "Field name"
+// in the language the app shows.
+//
+// Web console: an output field's name.
+func ConsoleOutputName() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleOutputName() })
+}
+
+// ConsoleOutputName says "Field name"
+// in the language of msgs.
+//
+// Web console: an output field's name.
+func (msgs Messages) ConsoleOutputName() string {
+	return Catalog.Format(msgs.locale, "consoleOutputName", nil)
+}
+
+// ConsoleFieldText says "Text"
+// in the language the app shows.
+//
+// Web console: an output field type.
+func ConsoleFieldText() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFieldText() })
+}
+
+// ConsoleFieldText says "Text"
+// in the language of msgs.
+//
+// Web console: an output field type.
+func (msgs Messages) ConsoleFieldText() string {
+	return Catalog.Format(msgs.locale, "consoleFieldText", nil)
+}
+
+// ConsoleFieldNumber says "Number"
+// in the language the app shows.
+//
+// Web console: an output field type.
+func ConsoleFieldNumber() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFieldNumber() })
+}
+
+// ConsoleFieldNumber says "Number"
+// in the language of msgs.
+//
+// Web console: an output field type.
+func (msgs Messages) ConsoleFieldNumber() string {
+	return Catalog.Format(msgs.locale, "consoleFieldNumber", nil)
+}
+
+// ConsoleFieldBool says "Yes or no"
+// in the language the app shows.
+//
+// Web console: an output field type.
+func ConsoleFieldBool() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFieldBool() })
+}
+
+// ConsoleFieldBool says "Yes or no"
+// in the language of msgs.
+//
+// Web console: an output field type.
+func (msgs Messages) ConsoleFieldBool() string {
+	return Catalog.Format(msgs.locale, "consoleFieldBool", nil)
+}
+
+// ConsoleRemove says "Remove"
+// in the language the app shows.
+//
+// Web console: removes an item.
+func ConsoleRemove() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRemove() })
+}
+
+// ConsoleRemove says "Remove"
+// in the language of msgs.
+//
+// Web console: removes an item.
+func (msgs Messages) ConsoleRemove() string {
+	return Catalog.Format(msgs.locale, "consoleRemove", nil)
+}
+
+// ConsoleAddOutput says "Add field"
+// in the language the app shows.
+//
+// Web console: adds an output field.
+func ConsoleAddOutput() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAddOutput() })
+}
+
+// ConsoleAddOutput says "Add field"
+// in the language of msgs.
+//
+// Web console: adds an output field.
+func (msgs Messages) ConsoleAddOutput() string {
+	return Catalog.Format(msgs.locale, "consoleAddOutput", nil)
+}
+
+// ConsoleMoreSettings says "More settings"
+// in the language the app shows.
+//
+// Web console: shows the form's other settings.
+func ConsoleMoreSettings() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleMoreSettings() })
+}
+
+// ConsoleMoreSettings says "More settings"
+// in the language of msgs.
+//
+// Web console: shows the form's other settings.
+func (msgs Messages) ConsoleMoreSettings() string {
+	return Catalog.Format(msgs.locale, "consoleMoreSettings", nil)
+}
+
+// ConsoleAllPhonesAtOnce says "All"
+// in the language the app shows.
+//
+// Web console: concurrency placeholder: every phone at once.
+func ConsoleAllPhonesAtOnce() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllPhonesAtOnce() })
+}
+
+// ConsoleAllPhonesAtOnce says "All"
+// in the language of msgs.
+//
+// Web console: concurrency placeholder: every phone at once.
+func (msgs Messages) ConsoleAllPhonesAtOnce() string {
+	return Catalog.Format(msgs.locale, "consoleAllPhonesAtOnce", nil)
+}
+
+// ConsoleRetry says "Retries"
+// in the language the app shows.
+//
+// Web console: retries after a system error.
+func ConsoleRetry() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRetry() })
+}
+
+// ConsoleRetry says "Retries"
+// in the language of msgs.
+//
+// Web console: retries after a system error.
+func (msgs Messages) ConsoleRetry() string {
+	return Catalog.Format(msgs.locale, "consoleRetry", nil)
+}
