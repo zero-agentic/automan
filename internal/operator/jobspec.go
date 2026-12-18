@@ -51,6 +51,7 @@ var (
 	ErrConcurrency     = errors.New("harness: more phones at once than the job has")
 	ErrLimits          = errors.New("harness: a limit is not a number of at least 0")
 	ErrApp             = errors.New("harness: an app is named by its id")
+	ErrNoApps          = errors.New("harness: a job limited to apps names none")
 	ErrNoDataset       = errors.New("harness: the job's dataset is gone")
 	ErrDatasetChanged  = errors.New("harness: the job's dataset changed after the job started")
 	ErrEmptyDataset    = errors.New("harness: the job's data has no rows")

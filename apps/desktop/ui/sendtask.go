@@ -232,6 +232,19 @@ func (d sendData) rows() int {
 	return 0
 }
 
+// source is the data as a job takes it.
+func (d sendData) source() operator.Source {
+	switch d.kind {
+	case dataTable:
+		return operator.Source{Kind: operator.SourceRows, Columns: d.columns(), Rows: d.table.Cells}
+	case dataSet:
+		return operator.Source{Kind: operator.SourceDataset, Dataset: d.dsID}
+	case dataJob:
+		return operator.Source{Kind: operator.SourceJob, Job: d.jobID}
+	}
+	return operator.Source{}
+}
+
 // name is the data in a chip: its name and rows.
 func (d sendData) name() string {
 	switch d.kind {
@@ -248,64 +261,14 @@ func (d sendData) name() string {
 // spec is the task the form describes for target. It fails on what only
 // the form knows. Read in a binding, it follows the form.
 func (f *sendForm) spec(target operator.Target) (operator.JobSpec, error) {
-	dist := sendDists[f.dist.Get()]
-	s := operator.JobSpec{Title: strings.TrimSpace(f.title.Get()), Dist: dist, Target: target, Outputs: slices.Clone(f.outputs.Get()),
-		Trial: f.trial.Get(), Concurrency: onceOf(f.once.Get()), Retry: f.retry.Get(), Agent: f.agent.Get(), Mode: f.mode.Get(),
-		PerRow: f.limits.Get(), ClearAfterRow: f.clearData.Get()}
-	if text := strings.TrimSpace(f.text.Get()); text != "" {
-		s.Instructions = []operator.Instruction{{Text: text}}
+	c := operator.Compose{Text: f.text.Get(), FlowID: f.flowID.Get(), Flow: f.flow.Get(), Title: f.title.Get(), Dist: sendDists[f.dist.Get()],
+		Target: target, Data: f.data.Get().source(), NameColumn: f.name.Get(), Assign: sendAssigns[f.assign.Get()], PhoneColumn: f.phone.Get(),
+		Outputs: f.outputs.Get(), Trial: f.trial.Get(), Once: f.once.Get(), Retry: f.retry.Get(), PerRow: f.limits.Get(), Total: f.total.Get(),
+		Agent: f.agent.Get(), Mode: f.mode.Get(), AppsOnly: f.appsOnly.Get(), Install: f.install.Get(), ClearAfterRow: f.clearData.Get()}
+	if c.AppsOnly {
+		c.Apps = splitApps(f.apps.apps.Get())
 	}
-	if rpaID := strings.TrimSpace(f.flowID.Get()); rpaID != "" {
-		s.FlowID = rpaID
-	}
-	if flow := f.flow.Get(); flow != nil {
-		cp := flow.Clone()
-		s.Flow = &cp
-	}
-	if in := f.install.Get(); in != nil {
-		c := *in
-		s.Install = &c
-	}
-	if dist == operator.DistRows {
-		s.Assign, s.NameColumn = sendAssigns[f.assign.Get()], f.name.Get()
-		if s.Assign == operator.AssignColumn {
-			s.PhoneColumn = f.phone.Get()
-		}
-		switch d := f.data.Get(); d.kind {
-		case dataTable:
-			src := operator.Source{Kind: operator.SourceRows, Columns: d.columns()}
-			for _, row := range d.table.Cells {
-				src.Rows = append(src.Rows, slices.Clone(row))
-			}
-			s.Source = src
-		case dataSet:
-			s.Source = operator.Source{Kind: operator.SourceDataset, Dataset: d.dsID}
-		case dataJob:
-			s.Source = operator.Source{Kind: operator.SourceJob, Job: d.jobID}
-		}
-	}
-	if t := strings.TrimSpace(f.total.Get()); t != "" {
-		v, err := strconv.ParseFloat(t, 64)
-		if err != nil {
-			return s, operator.ErrLimits
-		}
-		s.Total = v
-	}
-	if f.appsOnly.Get() {
-		if s.Apps = splitApps(f.apps.apps.Get()); len(s.Apps) == 0 {
-			return s, errNoApps
-		}
-	}
-	return s, nil
-}
-
-// onceOf is how many phones work at once, as typed: 0 is every phone.
-func onceOf(text string) int {
-	n, err := strconv.Atoi(strings.TrimSpace(text))
-	if err != nil || n < 0 {
-		return 0
-	}
-	return n
+	return operator.ComposeSpec(c)
 }
 
 // chatTask reports whether a spec is an ordinary task on one phone: split
