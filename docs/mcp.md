@@ -125,7 +125,7 @@ Remote agents then shows the address as **Public URL (Tailscale Funnel)**, with 
 - **Access rules.** Your tailnet's access rules don't apply to requests through Funnel. And on the tailnet, a new tailnet's default rules let every device on it reach every port of this computer.
 - **Turn Funnel off** when your agent is done, with the command Remote agents shows: `tailscale funnel --https=443 off`, with the port you used (and `--set-path=/automan` for Automan served under a path). Then check with `tailscale funnel status`. The command stops Tailscale serving Automan to your tailnet too; `tailscale serve --bg 7465` serves it there again. A `tailscale funnel 7465` without `--bg` runs until you stop it in its terminal.
 - **A token that may have leaked:** click **New token** ([above](#over-http)) and give the new one to your agents.
-- The web mirror, with its page for approvals, refuses requests that come through Funnel.
+- The web console listens on this computer's tailnet addresses only, so Funnel never reaches it.
 
 #### What HTTP clients may do
 

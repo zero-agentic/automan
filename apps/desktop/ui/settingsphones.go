@@ -223,7 +223,7 @@ func (v *settingsView) allPhones() {
 			})
 		})
 	})
-	a.webMirrorSettings()
+	a.webConsoleSettings()
 	mg.Row().Children(func() {
 		button(locales.SettingsPhonesAdd(), btnOpt{icon: icPlus}).OnClick(func() { a.addPhone(addChoose, "") })
 	})

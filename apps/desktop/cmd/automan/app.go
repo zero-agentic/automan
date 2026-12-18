@@ -265,10 +265,8 @@ func runApp(args []string) error {
 		Extensions:      operator.Capabilities(),
 	})
 	defer ask.Close()
-	// Held rows of the person's tasks show on the approvals page too.
-	if rg.Mirror != nil {
-		rg.Mirror.Approvals.SetHeld(webHeld{r: ask, phones: rg.G})
-	}
+	rg.Console = newWebConsole(rg, ask)
+	rg.Console.Set(settings.WebConsole)
 	// Agents may hand Automan's own agent a whole task (phone_task_run),
 	// with the model and limits of Ask Automan, while this window is open
 	// for the person to follow it.
@@ -362,8 +360,7 @@ func runApp(args []string) error {
 		// For phones that refuse installs over USB.
 		CompanionAPK:  bundledCompanion,
 		RemoteTailnet: remoteTailnet,
-		WebMirror:     rg.Mirror,
-		WebApprovals:  webApprovals(rg),
+		WebConsole:    rg.Console,
 		// What's new in the app's language.
 		ChangelogTranslations: automan.ChangelogTranslations,
 		// The window is up: an update that just swapped this version in
@@ -503,26 +500,6 @@ func startSettings(rg *runningGateway, s ui.Settings, log *slog.Logger) {
 			log.Warn("settings: remote agents", "err", err)
 		}
 	}
-	if rg.Mirror != nil {
-		rg.Mirror.SetControl(s.WebMirrorControl)
-	}
-	if s.WebMirror && rg.Mirror != nil {
-		if err := rg.Mirror.Set(true); err != nil {
-			log.Warn("settings: web mirror", "err", err)
-		}
-	}
-	if rg.Mirror != nil {
-		rg.Mirror.Approvals.Set(s.WebMirror && s.WebApprovals)
-	}
-}
-
-// webApprovals is what Settings uses to add phones that answer approvals
-// in the browser, nil without a web mirror.
-func webApprovals(rg *runningGateway) ui.WebApprovals {
-	if rg.Mirror == nil {
-		return nil
-	}
-	return rg.Mirror.Approvals
 }
 
 func remoteAddr(s ui.Settings) string {
@@ -609,15 +586,8 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	if rg.Remote != nil && (s.RemoteAgents != old.RemoteAgents || remoteAddr(s) != remoteAddr(old)) {
 		warn("remote agents", rg.Remote.Set(s.RemoteAgents, remoteAddr(s)))
 	}
-	if rg.Mirror != nil && s.WebMirrorControl != old.WebMirrorControl {
-		rg.Mirror.SetControl(s.WebMirrorControl)
-	}
-	if rg.Mirror != nil && s.WebMirror != old.WebMirror {
-		warn("web mirror", rg.Mirror.Set(s.WebMirror))
-	}
-	if rg.Mirror != nil && (s.WebMirror && s.WebApprovals) != (old.WebMirror && old.WebApprovals) {
-		// Off, with the switch or the mirror, forgets every phone added.
-		rg.Mirror.Approvals.Set(s.WebMirror && s.WebApprovals)
+	if rg.Console != nil && s.WebConsole != old.WebConsole {
+		rg.Console.Set(s.WebConsole)
 	}
 	if s.Mode != old.Mode && s.Mode.Valid() {
 		warn("mode", rg.G.SetDefaultMode(s.Mode))

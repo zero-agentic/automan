@@ -23,19 +23,21 @@ const statusJSON = `{
     "ID": "nSelf", "UserID": 42, "HostName": "Someone's MacBook", "DNSName": "macbook.tail1234.ts.net.", "OS": "macOS",
     "TailscaleIPs": ["fd7a:115c:a1e0::1", "100.101.1.1"], "Online": true
   },
-  "User": {"42": {"ID": 42, "LoginName": "someone@example.com", "DisplayName": "Someone"}},
+  "User": {"42": {"ID": 42, "LoginName": "someone@example.com", "DisplayName": "Someone"},
+           "43": {"ID": 43, "LoginName": "friend@example.com"}},
+  "CertDomains": ["macbook.tail1234.ts.net"],
   "Peer": {
     "nodekey:bb": {
-      "ID": "nPixel", "HostName": "pixel-9", "DNSName": "pixel-9.tail1234.ts.net.", "OS": "android",
+      "ID": "nPixel", "UserID": 42, "HostName": "pixel-9", "DNSName": "pixel-9.tail1234.ts.net.", "OS": "android",
       "TailscaleIPs": ["100.101.2.2", "fd7a:115c:a1e0::2"], "Online": true, "CurAddr": "203.0.113.7:41641",
       "Relay": "sin", "RxBytes": 1200, "TxBytes": 3400, "LastSeen": "2026-11-08T06:00:00Z"
     },
     "nodekey:aa": {
-      "ID": "nMi", "HostName": "Mi 10 Pro", "DNSName": "mi-10-pro.tail1234.ts.net.", "OS": "android",
+      "ID": "nMi", "UserID": 43, "HostName": "Mi 10 Pro", "DNSName": "mi-10-pro.tail1234.ts.net.", "OS": "android",
       "TailscaleIPs": ["100.101.3.3"], "Online": false, "Relay": "hkg"
     },
     "nodekey:cc": {
-      "ID": "nNAS", "HostName": "nas", "DNSName": "nas.tail1234.ts.net.", "OS": "linux",
+      "ID": "nNAS", "UserID": 42, "Tags": ["tag:server"], "HostName": "nas", "DNSName": "nas.tail1234.ts.net.", "OS": "linux",
       "TailscaleIPs": ["100.101.4.4"], "Online": true
     },
     "nodekey:dd": {
@@ -65,8 +67,17 @@ func TestParse(t *testing.T) {
 		px.RxBytes != 1200 || px.TxBytes != 3400 || px.LastSeen.IsZero() {
 		t.Fatalf("pixel = %+v, %v", px, ok)
 	}
-	if d, ok := st.Device("nMi"); !ok || d.Name != "Mi 10 Pro" {
+	if d, ok := st.Device("nMi"); !ok || d.Name != "Mi 10 Pro" || d.UserID != 43 || d.Login != "friend@example.com" || d.Tagged() {
 		t.Fatalf("by id: %+v, %v", d, ok)
+	}
+	if px.UserID != st.Self.UserID || px.Login != "someone@example.com" || px.Tagged() {
+		t.Fatalf("pixel's person = %+v", px)
+	}
+	if nas, _ := st.Device("nNAS"); !nas.Tagged() || !slices.Equal(nas.Tags, []string{"tag:server"}) {
+		t.Fatalf("nas = %+v", nas)
+	}
+	if !slices.Equal(st.CertDomains, []string{"macbook.tail1234.ts.net"}) {
+		t.Fatalf("cert domains = %v", st.CertDomains)
 	}
 	if _, ok := st.Device("100.101.9.9"); ok {
 		t.Fatal("found an address no device has")
@@ -193,5 +204,31 @@ func TestParseTaggedOwner(t *testing.T) {
 	}
 	if st.Owner != "" {
 		t.Fatalf("Owner = %q, want none", st.Owner)
+	}
+}
+
+func TestCert(t *testing.T) {
+	var ran []string
+	r := &Reader{
+		Find: func() (string, error) { return "/usr/bin/tailscale", nil },
+		Run: func(ctx context.Context, path string, args ...string) ([]byte, error) {
+			ran = args
+			return []byte("PEM"), nil
+		},
+	}
+	st, err := Parse([]byte(statusJSON))
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if out, err := r.Cert(ctx, st, "macbook.tail1234.ts.net"); err != nil || string(out) != "PEM" {
+		t.Fatalf("%q, %v", out, err)
+	}
+	if want := []string{"cert", "--cert-file", "-", "--key-file", "-", "macbook.tail1234.ts.net"}; !slices.Equal(ran, want) {
+		t.Fatalf("ran %v", ran)
+	}
+	ran = nil
+	if _, err := r.Cert(ctx, Status{}, "macbook.tail1234.ts.net"); !errors.Is(err, ErrNoCertDomain) || ran != nil {
+		t.Fatalf("without HTTPS certificates: %v, ran %v", err, ran)
 	}
 }

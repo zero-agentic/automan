@@ -53,14 +53,14 @@ func TestParseServe(t *testing.T) {
 		"192.168.1.5:7465": "", // it forwards to 127.0.0.1, where nothing listens
 		"nonsense":         "",
 	} {
-		if got := s.Forwarding(addr); got != url {
-			t.Errorf("Forwarding(%q) = %q, want %q", addr, got, url)
+		if w, _ := s.ForwardingWeb(addr); w.URL != url {
+			t.Errorf("ForwardingWeb(%q) = %q, want %q", addr, w.URL, url)
 		}
 	}
 
 	// Nothing shared: Tailscale prints null without a config.
 	for _, empty := range []string{`{}`, `null`} {
-		if s, err := ParseServe([]byte(empty)); err != nil || len(s.Web) != 0 || s.Forwarding("127.0.0.1:7465") != "" {
+		if s, err := ParseServe([]byte(empty)); err != nil || len(s.Web) != 0 {
 			t.Fatalf("%s: %+v, %v", empty, s, err)
 		}
 	}
@@ -113,8 +113,7 @@ func TestParseServeFunnel(t *testing.T) {
 	}
 
 	// Automan on the tailnet at 443 and on the internet at 8443 under /automan:
-	// the public URL comes first, but the web mirror's Forwarding still
-	// picks by URL.
+	// the public URL comes first.
 	s, err := ParseServe([]byte(`{
   "TCP": {"443": {"HTTPS": true}, "8443": {"HTTPS": true}},
   "Web": {
@@ -132,9 +131,6 @@ func TestParseServeFunnel(t *testing.T) {
 	}
 	if got, want := w.FunnelOff(), "tailscale funnel --https=8443 --set-path=/automan off"; got != want {
 		t.Errorf("FunnelOff = %q, want %q", got, want)
-	}
-	if got := s.Forwarding("127.0.0.1:7465"); got != "https://macbook.tail1234.ts.net" {
-		t.Errorf("Forwarding = %q", got)
 	}
 	for _, w := range s.Web {
 		if w.URL == "https://macbook.tail1234.ts.net:8443/files" && !w.Funnel {
@@ -175,7 +171,7 @@ func TestReaderServe(t *testing.T) {
 		},
 	}
 	s, err := r.Serve(context.Background())
-	if err != nil || s.Forwarding("127.0.0.1:7465") != "https://macbook.tail1234.ts.net" {
+	if w, _ := s.ForwardingWeb("127.0.0.1:7465"); err != nil || w.URL != "https://macbook.tail1234.ts.net" {
 		t.Fatalf("serve = %+v, %v", s, err)
 	}
 	if len(args) != 3 || args[0] != "serve" || args[1] != "status" || args[2] != "--json" {

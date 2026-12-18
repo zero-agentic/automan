@@ -67,8 +67,8 @@ type device struct {
 	openErr error
 	lease   *lease
 	// leaseGen counts leases started and ended on the device, and
-	// leaseEnded is when the last one ended: the approvals page refuses an
-	// answer from this phone's browser across any lease (webapproval).
+	// leaseEnded is when the last one ended, so that a browser on this phone
+	// can be told from the agent that drives it across any lease.
 	leaseGen   uint64
 	leaseEnded time.Time
 	// person is true while the person is in control (took over). It belongs

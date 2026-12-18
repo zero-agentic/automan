@@ -60,6 +60,9 @@ type Status struct {
 	// Self is this computer on the tailnet; Peers the other devices.
 	Self  Device
 	Peers []Device
+	// CertDomains are the names Tailscale can get an HTTPS certificate for
+	// (Cert), none until the tailnet's admin turns HTTPS certificates on.
+	CertDomains []string
 	// Command is the Tailscale command line that was run.
 	Command string
 }
@@ -67,6 +70,12 @@ type Status struct {
 // Device is a device on the tailnet.
 type Device struct {
 	ID string // Tailscale's stable node id
+	// UserID is the person it belongs to, Login their login, such as
+	// "someone@example.com". A tagged device belongs to its tags instead,
+	// and Tailscale still names the person who tagged it.
+	UserID int64
+	Login  string
+	Tags   []string
 	// Name is the device's host name, such as "pixel-9" or "Mi 10 Pro".
 	Name string
 	// DNSName is its MagicDNS name without the final dot, such as
@@ -113,6 +122,9 @@ func (d Device) Android() bool { return strings.EqualFold(d.OS, "android") }
 func (d Device) Has(addr netip.Addr) bool {
 	return addr.IsValid() && slices.Contains(d.Addrs, addr.Unmap())
 }
+
+// Tagged reports whether the device belongs to tags rather than a person.
+func (d Device) Tagged() bool { return len(d.Tags) > 0 }
 
 // Running reports whether Tailscale is connected to the tailnet here.
 func (s Status) Running() bool { return s.State == Running }
@@ -297,6 +309,7 @@ type rawStatus struct {
 	Self           *rawPeer
 	Peer           map[string]*rawPeer
 	User           map[string]rawUser
+	CertDomains    []string
 	MagicDNSSuffix string
 	CurrentTailnet *struct {
 		Name            string
@@ -335,19 +348,19 @@ func Parse(b []byte) (Status, error) {
 	if raw.BackendState == "" {
 		return Status{}, errors.New("no backend state")
 	}
-	st := Status{State: backendState(raw.BackendState)}
+	st := Status{State: backendState(raw.BackendState), CertDomains: raw.CertDomains}
 	if raw.CurrentTailnet != nil {
 		st.Tailnet = raw.CurrentTailnet.Name
 	}
 	if raw.Self != nil {
-		st.Self = raw.Self.device()
-		if len(raw.Self.Tags) == 0 && raw.Self.UserID != 0 {
-			st.Owner = raw.User[strconv.FormatInt(raw.Self.UserID, 10)].LoginName
+		st.Self = raw.Self.device(raw.User)
+		if !st.Self.Tagged() {
+			st.Owner = st.Self.Login
 		}
 	}
 	for _, p := range raw.Peer {
 		if p != nil {
-			st.Peers = append(st.Peers, p.device())
+			st.Peers = append(st.Peers, p.device(raw.User))
 		}
 	}
 	slices.SortFunc(st.Peers, func(a, b Device) int { return strings.Compare(a.ID, b.ID) })
@@ -379,11 +392,14 @@ func backendState(s string) State {
 	return NotRunning
 }
 
-func (p *rawPeer) device() Device {
+func (p *rawPeer) device(users map[string]rawUser) Device {
 	d := Device{
-		ID: p.ID, Name: p.HostName, DNSName: strings.TrimSuffix(p.DNSName, "."), OS: p.OS,
+		ID: p.ID, UserID: p.UserID, Tags: p.Tags, Name: p.HostName, DNSName: strings.TrimSuffix(p.DNSName, "."), OS: p.OS,
 		Online: p.Online, LastSeen: p.LastSeen, Active: p.Active, Direct: p.CurAddr, Relay: p.Relay,
 		RxBytes: p.RxBytes, TxBytes: p.TxBytes,
+	}
+	if p.UserID != 0 {
+		d.Login = users[strconv.FormatInt(p.UserID, 10)].LoginName
 	}
 	for _, s := range p.TailscaleIPs {
 		if a, err := netip.ParseAddr(s); err == nil {

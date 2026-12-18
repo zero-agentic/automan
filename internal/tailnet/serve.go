@@ -79,22 +79,12 @@ func shellWord(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
-// Forwarding returns the URL at which `tailscale serve` forwards requests
-// to a plain HTTP server on this computer listening at addr (such as
-// "127.0.0.1:7465"), "" when it does not. An HTTPS URL comes first.
-func (s Serve) Forwarding(addr string) string {
-	w, _ := s.forwarding(addr, false)
-	return w.URL
-}
-
-// ForwardingWeb is Forwarding's ServeWeb, and whether there is one; one
-// Tailscale Funnel gives to the internet comes first, so that whoever
-// shows it can say the server is public.
+// ForwardingWeb returns where `tailscale serve` forwards requests to a
+// plain HTTP server on this computer listening at addr (such as
+// "127.0.0.1:7465"), and whether it does. One Tailscale Funnel gives to
+// the internet comes first, so that whoever shows it can say the server
+// is public; then an HTTPS one.
 func (s Serve) ForwardingWeb(addr string) (ServeWeb, bool) {
-	return s.forwarding(addr, true)
-}
-
-func (s Serve) forwarding(addr string, funnelFirst bool) (ServeWeb, bool) {
 	lhost, lport, err := net.SplitHostPort(addr)
 	if err != nil {
 		return ServeWeb{}, false
@@ -110,7 +100,7 @@ func (s Serve) forwarding(addr string, funnelFirst bool) (ServeWeb, bool) {
 		if strings.HasPrefix(w.URL, "https://") {
 			rank = 2
 		}
-		if funnelFirst && w.Funnel {
+		if w.Funnel {
 			rank = 3
 		}
 		if rank > best {

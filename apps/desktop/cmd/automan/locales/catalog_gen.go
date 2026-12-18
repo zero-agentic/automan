@@ -39881,1882 +39881,6 @@ func (msgs Messages) UpdateWhereUnsigned() string {
 	return Catalog.Format(msgs.locale, "updateWhereUnsigned", nil)
 }
 
-// WebApprovalsTooMany says "At most {count} phones can answer approvals. Remove one first."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a toast when the person allows
-// another phone while the most are added.
-func WebApprovalsTooMany(count int) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsTooMany(count) })
-}
-
-// WebApprovalsTooMany says "At most {count} phones can answer approvals. Remove one first."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a toast when the person allows
-// another phone while the most are added.
-func (msgs Messages) WebApprovalsTooMany(count int) string {
-	return Catalog.Format(msgs.locale, "webApprovalsTooMany", map[string]any{"count": count})
-}
-
-// WebApprovalsToggle says "Answer approvals in the browser"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the switch that lets the person allow
-// or deny a held step from a browser on their phone, through Tailscale.
-func WebApprovalsToggle() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsToggle() })
-}
-
-// WebApprovalsToggle says "Answer approvals in the browser"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the switch that lets the person allow
-// or deny a held step from a browser on their phone, through Tailscale.
-func (msgs Messages) WebApprovalsToggle() string {
-	return Catalog.Format(msgs.locale, "webApprovalsToggle", nil)
-}
-
-// WebApprovalsDesc says "Allow or deny a held step from your phone, through Tailscale. Each answer asks for Face ID, a fingerprint or the phon…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the line under the switch Answer
-// approvals in the browser.
-func WebApprovalsDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsDesc() })
-}
-
-// WebApprovalsDesc says "Allow or deny a held step from your phone, through Tailscale. Each answer asks for Face ID, a fingerprint or the phon…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the line under the switch Answer
-// approvals in the browser.
-func (msgs Messages) WebApprovalsDesc() string {
-	return Catalog.Format(msgs.locale, "webApprovalsDesc", nil)
-}
-
-// WebApprovalsNeedsTailnet says "Works only through the tailnet link: run the tailscale serve command above first."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: shown under Answer approvals in the
-// browser while Tailscale does not serve the web mirror yet.
-func WebApprovalsNeedsTailnet() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsNeedsTailnet() })
-}
-
-// WebApprovalsNeedsTailnet says "Works only through the tailnet link: run the tailscale serve command above first."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: shown under Answer approvals in the
-// browser while Tailscale does not serve the web mirror yet.
-func (msgs Messages) WebApprovalsNeedsTailnet() string {
-	return Catalog.Format(msgs.locale, "webApprovalsNeedsTailnet", nil)
-}
-
-// WebApprovalsAdd says "Add a phone"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row that makes a link to open on
-// the phone that should answer approvals.
-func WebApprovalsAdd() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsAdd() })
-}
-
-// WebApprovalsAdd says "Add a phone"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row that makes a link to open on
-// the phone that should answer approvals.
-func (msgs Messages) WebApprovalsAdd() string {
-	return Catalog.Format(msgs.locale, "webApprovalsAdd", nil)
-}
-
-// WebApprovalsAddDesc says "Makes a link to open on your phone. It works once, for 5 minutes."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the line under Add a phone.
-func WebApprovalsAddDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsAddDesc() })
-}
-
-// WebApprovalsAddDesc says "Makes a link to open on your phone. It works once, for 5 minutes."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the line under Add a phone.
-func (msgs Messages) WebApprovalsAddDesc() string {
-	return Catalog.Format(msgs.locale, "webApprovalsAddDesc", nil)
-}
-
-// WebApprovalsAddButton says "Make a link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button of the row Add a phone,
-// which makes the link.
-func WebApprovalsAddButton() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsAddButton() })
-}
-
-// WebApprovalsAddButton says "Make a link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button of the row Add a phone,
-// which makes the link.
-func (msgs Messages) WebApprovalsAddButton() string {
-	return Catalog.Format(msgs.locale, "webApprovalsAddButton", nil)
-}
-
-// WebApprovalsLink says "Link for your phone"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row with the link that adds a
-// phone, once made.
-func WebApprovalsLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsLink() })
-}
-
-// WebApprovalsLink says "Link for your phone"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row with the link that adds a
-// phone, once made.
-func (msgs Messages) WebApprovalsLink() string {
-	return Catalog.Format(msgs.locale, "webApprovalsLink", nil)
-}
-
-// WebApprovalsLinkDesc says "Open it on your phone, then come back here to allow it."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the line under Link for your phone.
-func WebApprovalsLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsLinkDesc() })
-}
-
-// WebApprovalsLinkDesc says "Open it on your phone, then come back here to allow it."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the line under Link for your phone.
-func (msgs Messages) WebApprovalsLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webApprovalsLinkDesc", nil)
-}
-
-// WebApprovalsRequest says "A browser asks to answer approvals"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the title of a request from a browser
-// that opened the link and made a passkey, waiting for the person to allow
-// it.
-func WebApprovalsRequest() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsRequest() })
-}
-
-// WebApprovalsRequest says "A browser asks to answer approvals"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the title of a request from a browser
-// that opened the link and made a passkey, waiting for the person to allow
-// it.
-func (msgs Messages) WebApprovalsRequest() string {
-	return Catalog.Format(msgs.locale, "webApprovalsRequest", nil)
-}
-
-// WebApprovalsRequestDesc says "{browser} · {login}. Allow it only if your phone shows this code:"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the line under A browser asks to
-// answer approvals, followed by the six-digit code in large type. browser
-// is as "iPhone · Safari", login the Tailscale login.
-func WebApprovalsRequestDesc(browser string, login string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsRequestDesc(browser, login) })
-}
-
-// WebApprovalsRequestDesc says "{browser} · {login}. Allow it only if your phone shows this code:"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the line under A browser asks to
-// answer approvals, followed by the six-digit code in large type. browser
-// is as "iPhone · Safari", login the Tailscale login.
-func (msgs Messages) WebApprovalsRequestDesc(browser string, login string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsRequestDesc", map[string]any{"browser": browser, "login": login})
-}
-
-// WebApprovalsUnknownBrowser says "A browser"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: stands for the browser's name in a
-// request to answer approvals when Automan can't tell which browser it is.
-func WebApprovalsUnknownBrowser() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsUnknownBrowser() })
-}
-
-// WebApprovalsUnknownBrowser says "A browser"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: stands for the browser's name in a
-// request to answer approvals when Automan can't tell which browser it is.
-func (msgs Messages) WebApprovalsUnknownBrowser() string {
-	return Catalog.Format(msgs.locale, "webApprovalsUnknownBrowser", nil)
-}
-
-// WebApprovalsWhich says "Which phone is this browser on?"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: in a request to answer approvals, the
-// label of a menu of the phones connected to Automan, and Another device.
-// The person picks one before Allow.
-func WebApprovalsWhich() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsWhich() })
-}
-
-// WebApprovalsWhich says "Which phone is this browser on?"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: in a request to answer approvals, the
-// label of a menu of the phones connected to Automan, and Another device.
-// The person picks one before Allow.
-func (msgs Messages) WebApprovalsWhich() string {
-	return Catalog.Format(msgs.locale, "webApprovalsWhich", nil)
-}
-
-// WebApprovalsWhichDesc says "While an agent uses that phone, and for 30 seconds after, Automan refuses answers from it: whoever drives the phone c…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webApprovalsWhich, why Automan
-// asks.
-func WebApprovalsWhichDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsWhichDesc() })
-}
-
-// WebApprovalsWhichDesc says "While an agent uses that phone, and for 30 seconds after, Automan refuses answers from it: whoever drives the phone c…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webApprovalsWhich, why Automan
-// asks.
-func (msgs Messages) WebApprovalsWhichDesc() string {
-	return Catalog.Format(msgs.locale, "webApprovalsWhichDesc", nil)
-}
-
-// WebApprovalsChoose says "Choose…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the menu of webApprovalsWhich before
-// the person picks a phone.
-func WebApprovalsChoose() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsChoose() })
-}
-
-// WebApprovalsChoose says "Choose…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the menu of webApprovalsWhich before
-// the person picks a phone.
-func (msgs Messages) WebApprovalsChoose() string {
-	return Catalog.Format(msgs.locale, "webApprovalsChoose", nil)
-}
-
-// WebApprovalsOther says "Another device"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: in the menu of webApprovalsWhich, a
-// device that is not a phone connected to Automan.
-func WebApprovalsOther() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsOther() })
-}
-
-// WebApprovalsOther says "Another device"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: in the menu of webApprovalsWhich, a
-// device that is not a phone connected to Automan.
-func (msgs Messages) WebApprovalsOther() string {
-	return Catalog.Format(msgs.locale, "webApprovalsOther", nil)
-}
-
-// WebApprovalsOtherIPhone says "This browser says it runs on an iPhone, and an iPhone is connected to Automan. If it is that phone, choose it: otherw…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a warning under webApprovalsWhich
-// when the person picks webApprovalsOther for a browser that says it runs
-// on an iPhone while an iPhone is connected.
-func WebApprovalsOtherIPhone() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsOtherIPhone() })
-}
-
-// WebApprovalsOtherIPhone says "This browser says it runs on an iPhone, and an iPhone is connected to Automan. If it is that phone, choose it: otherw…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a warning under webApprovalsWhich
-// when the person picks webApprovalsOther for a browser that says it runs
-// on an iPhone while an iPhone is connected.
-func (msgs Messages) WebApprovalsOtherIPhone() string {
-	return Catalog.Format(msgs.locale, "webApprovalsOtherIPhone", nil)
-}
-
-// WebApprovalsOtherAndroid says "This browser says it runs on an Android phone, and an Android phone is connected to Automan. If it is that phone, cho…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: as webApprovalsOtherIPhone, for
-// Android.
-func WebApprovalsOtherAndroid() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsOtherAndroid() })
-}
-
-// WebApprovalsOtherAndroid says "This browser says it runs on an Android phone, and an Android phone is connected to Automan. If it is that phone, cho…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: as webApprovalsOtherIPhone, for
-// Android.
-func (msgs Messages) WebApprovalsOtherAndroid() string {
-	return Catalog.Format(msgs.locale, "webApprovalsOtherAndroid", nil)
-}
-
-// WebApprovalsNoDevice says "That phone is no longer connected to Automan. Choose again."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a toast when the phone chosen in
-// webApprovalsWhich went away before Allow.
-func WebApprovalsNoDevice() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsNoDevice() })
-}
-
-// WebApprovalsNoDevice says "That phone is no longer connected to Automan. Choose again."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a toast when the phone chosen in
-// webApprovalsWhich went away before Allow.
-func (msgs Messages) WebApprovalsNoDevice() string {
-	return Catalog.Format(msgs.locale, "webApprovalsNoDevice", nil)
-}
-
-// WebApprovalsAllow says "Allow"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button that adds the browser of a
-// request.
-func WebApprovalsAllow() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsAllow() })
-}
-
-// WebApprovalsAllow says "Allow"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button that adds the browser of a
-// request.
-func (msgs Messages) WebApprovalsAllow() string {
-	return Catalog.Format(msgs.locale, "webApprovalsAllow", nil)
-}
-
-// WebApprovalsCopyLink says "Copy the link for your phone"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the accessible name of the copy
-// button on the row Link for your phone.
-func WebApprovalsCopyLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsCopyLink() })
-}
-
-// WebApprovalsCopyLink says "Copy the link for your phone"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the accessible name of the copy
-// button on the row Link for your phone.
-func (msgs Messages) WebApprovalsCopyLink() string {
-	return Catalog.Format(msgs.locale, "webApprovalsCopyLink", nil)
-}
-
-// WebApprovalsDeny says "Deny"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button that turns a request down.
-func WebApprovalsDeny() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsDeny() })
-}
-
-// WebApprovalsDeny says "Deny"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button that turns a request down.
-func (msgs Messages) WebApprovalsDeny() string {
-	return Catalog.Format(msgs.locale, "webApprovalsDeny", nil)
-}
-
-// WebApprovalsPhones says "Phones that answer approvals"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the title of the list of browsers
-// added to answer approvals.
-func WebApprovalsPhones() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPhones() })
-}
-
-// WebApprovalsPhones says "Phones that answer approvals"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the title of the list of browsers
-// added to answer approvals.
-func (msgs Messages) WebApprovalsPhones() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPhones", nil)
-}
-
-// WebApprovalsNoPhones says "None yet."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under Phones that answer approvals
-// when there are none.
-func WebApprovalsNoPhones() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsNoPhones() })
-}
-
-// WebApprovalsNoPhones says "None yet."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under Phones that answer approvals
-// when there are none.
-func (msgs Messages) WebApprovalsNoPhones() string {
-	return Catalog.Format(msgs.locale, "webApprovalsNoPhones", nil)
-}
-
-// WebApprovalsPhone says "{browser} · {login}"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a browser added to answer approvals.
-// browser is as "iPhone · Safari", login the Tailscale login.
-func WebApprovalsPhone(browser string, login string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPhone(browser, login) })
-}
-
-// WebApprovalsPhone says "{browser} · {login}"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a browser added to answer approvals.
-// browser is as "iPhone · Safari", login the Tailscale login.
-func (msgs Messages) WebApprovalsPhone(browser string, login string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPhone", map[string]any{"browser": browser, "login": login})
-}
-
-// WebApprovalsPhoneOn says "{browser} · {login} · on {phone}"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a browser added to answer approvals
-// that runs on a phone connected to Automan. browser is as "iPhone ·
-// Safari", login the Tailscale login, phone the phone's name.
-func WebApprovalsPhoneOn(browser string, login string, phone string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPhoneOn(browser, login, phone) })
-}
-
-// WebApprovalsPhoneOn says "{browser} · {login} · on {phone}"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a browser added to answer approvals
-// that runs on a phone connected to Automan. browser is as "iPhone ·
-// Safari", login the Tailscale login, phone the phone's name.
-func (msgs Messages) WebApprovalsPhoneOn(browser string, login string, phone string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPhoneOn", map[string]any{"browser": browser, "login": login, "phone": phone})
-}
-
-// WebApprovalsRemove says "Remove"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button that takes a phone's right
-// to answer approvals away.
-func WebApprovalsRemove() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsRemove() })
-}
-
-// WebApprovalsRemove says "Remove"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button that takes a phone's right
-// to answer approvals away.
-func (msgs Messages) WebApprovalsRemove() string {
-	return Catalog.Format(msgs.locale, "webApprovalsRemove", nil)
-}
-
-// WebApprovalsRemoved says "The phone can no longer answer approvals"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: a toast after Remove.
-func WebApprovalsRemoved() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsRemoved() })
-}
-
-// WebApprovalsRemoved says "The phone can no longer answer approvals"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: a toast after Remove.
-func (msgs Messages) WebApprovalsRemoved() string {
-	return Catalog.Format(msgs.locale, "webApprovalsRemoved", nil)
-}
-
-// WebApprovalsPageTitle says "Automan approvals"
-// in the language the app shows.
-//
-// The approvals page in the browser: its title.
-func WebApprovalsPageTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageTitle() })
-}
-
-// WebApprovalsPageTitle says "Automan approvals"
-// in the language of msgs.
-//
-// The approvals page in the browser: its title.
-func (msgs Messages) WebApprovalsPageTitle() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageTitle", nil)
-}
-
-// WebApprovalsPageTailnet says "Open this page through Tailscale, on a device signed in as the owner of the computer running Automan."
-// in the language the app shows.
-//
-// The approvals page: the request did not come through Tailscale from the
-// owner of the computer.
-func WebApprovalsPageTailnet() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageTailnet() })
-}
-
-// WebApprovalsPageTailnet says "Open this page through Tailscale, on a device signed in as the owner of the computer running Automan."
-// in the language of msgs.
-//
-// The approvals page: the request did not come through Tailscale from the
-// owner of the computer.
-func (msgs Messages) WebApprovalsPageTailnet() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageTailnet", nil)
-}
-
-// WebApprovalsPageNotAdded says "This browser can't answer approvals yet. In Automan on your computer, open Settings › Phones › Web mirror and cli…"
-// in the language the app shows.
-//
-// The approvals page in a browser that was not added.
-func WebApprovalsPageNotAdded() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageNotAdded() })
-}
-
-// WebApprovalsPageNotAdded says "This browser can't answer approvals yet. In Automan on your computer, open Settings › Phones › Web mirror and cli…"
-// in the language of msgs.
-//
-// The approvals page in a browser that was not added.
-func (msgs Messages) WebApprovalsPageNotAdded() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageNotAdded", nil)
-}
-
-// WebApprovalsPageNoPasskeys says "This browser can't use passkeys. Use Safari on iPhone or iPad, or Chrome on Android."
-// in the language the app shows.
-//
-// The approvals page in a browser without passkeys (WebAuthn).
-func WebApprovalsPageNoPasskeys() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageNoPasskeys() })
-}
-
-// WebApprovalsPageNoPasskeys says "This browser can't use passkeys. Use Safari on iPhone or iPad, or Chrome on Android."
-// in the language of msgs.
-//
-// The approvals page in a browser without passkeys (WebAuthn).
-func (msgs Messages) WebApprovalsPageNoPasskeys() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageNoPasskeys", nil)
-}
-
-// WebApprovalsPageAddTitle says "Answer Automan's approvals on this phone"
-// in the language the app shows.
-//
-// The approvals page opened with the link that adds a phone: its title.
-func WebApprovalsPageAddTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAddTitle() })
-}
-
-// WebApprovalsPageAddTitle says "Answer Automan's approvals on this phone"
-// in the language of msgs.
-//
-// The approvals page opened with the link that adds a phone: its title.
-func (msgs Messages) WebApprovalsPageAddTitle() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAddTitle", nil)
-}
-
-// WebApprovalsPageAddBody says "The phone keeps a passkey for your computer, and asks for Face ID, a fingerprint or its passcode each time you answer."
-// in the language the app shows.
-//
-// The approvals page opened with the link that adds a phone: the text under
-// its title.
-func WebApprovalsPageAddBody() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAddBody() })
-}
-
-// WebApprovalsPageAddBody says "The phone keeps a passkey for your computer, and asks for Face ID, a fingerprint or its passcode each time you answer."
-// in the language of msgs.
-//
-// The approvals page opened with the link that adds a phone: the text under
-// its title.
-func (msgs Messages) WebApprovalsPageAddBody() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAddBody", nil)
-}
-
-// WebApprovalsPageAddButton says "Add this phone"
-// in the language the app shows.
-//
-// The approvals page: the button that makes the passkey.
-func WebApprovalsPageAddButton() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAddButton() })
-}
-
-// WebApprovalsPageAddButton says "Add this phone"
-// in the language of msgs.
-//
-// The approvals page: the button that makes the passkey.
-func (msgs Messages) WebApprovalsPageAddButton() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAddButton", nil)
-}
-
-// WebApprovalsPageLinkUsed says "This link was already used, or is more than 5 minutes old. Make a new one in Automan's Settings."
-// in the language the app shows.
-//
-// The approvals page: the link that adds a phone does not work.
-func WebApprovalsPageLinkUsed() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageLinkUsed() })
-}
-
-// WebApprovalsPageLinkUsed says "This link was already used, or is more than 5 minutes old. Make a new one in Automan's Settings."
-// in the language of msgs.
-//
-// The approvals page: the link that adds a phone does not work.
-func (msgs Messages) WebApprovalsPageLinkUsed() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageLinkUsed", nil)
-}
-
-// WebApprovalsPagePasskeyFailed says "No passkey was made: {detail}"
-// in the language the app shows.
-//
-// The approvals page: making the passkey failed or was cancelled. detail is
-// the browser's own message, in English.
-func WebApprovalsPagePasskeyFailed(detail string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPagePasskeyFailed(detail) })
-}
-
-// WebApprovalsPagePasskeyFailed says "No passkey was made: {detail}"
-// in the language of msgs.
-//
-// The approvals page: making the passkey failed or was cancelled. detail is
-// the browser's own message, in English.
-func (msgs Messages) WebApprovalsPagePasskeyFailed(detail string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPagePasskeyFailed", map[string]any{"detail": detail})
-}
-
-// WebApprovalsPageCompareTitle says "Check the code on your computer"
-// in the language the app shows.
-//
-// The approvals page after the passkey was made: its title.
-func WebApprovalsPageCompareTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageCompareTitle() })
-}
-
-// WebApprovalsPageCompareTitle says "Check the code on your computer"
-// in the language of msgs.
-//
-// The approvals page after the passkey was made: its title.
-func (msgs Messages) WebApprovalsPageCompareTitle() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageCompareTitle", nil)
-}
-
-// WebApprovalsPageCompare says "Click Allow in Automan's Settings only if it shows this code."
-// in the language the app shows.
-//
-// The approvals page after the passkey was made: under the code.
-func WebApprovalsPageCompare() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageCompare() })
-}
-
-// WebApprovalsPageCompare says "Click Allow in Automan's Settings only if it shows this code."
-// in the language of msgs.
-//
-// The approvals page after the passkey was made: under the code.
-func (msgs Messages) WebApprovalsPageCompare() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageCompare", nil)
-}
-
-// WebApprovalsPageTurnedDown says "Automan on your computer turned this browser down."
-// in the language the app shows.
-//
-// The approvals page: the person clicked Deny on the request in Automan's
-// Settings.
-func WebApprovalsPageTurnedDown() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageTurnedDown() })
-}
-
-// WebApprovalsPageTurnedDown says "Automan on your computer turned this browser down."
-// in the language of msgs.
-//
-// The approvals page: the person clicked Deny on the request in Automan's
-// Settings.
-func (msgs Messages) WebApprovalsPageTurnedDown() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageTurnedDown", nil)
-}
-
-// WebApprovalsPageAdded says "This phone can answer approvals now. Keep this page open: approvals show here as they come."
-// in the language the app shows.
-//
-// The approvals page right after the person allowed the phone.
-func WebApprovalsPageAdded() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAdded() })
-}
-
-// WebApprovalsPageAdded says "This phone can answer approvals now. Keep this page open: approvals show here as they come."
-// in the language of msgs.
-//
-// The approvals page right after the person allowed the phone.
-func (msgs Messages) WebApprovalsPageAdded() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAdded", nil)
-}
-
-// WebApprovalsPageNone says "Nothing waits for you."
-// in the language the app shows.
-//
-// The approvals page when no approval is open.
-func WebApprovalsPageNone() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageNone() })
-}
-
-// WebApprovalsPageNone says "Nothing waits for you."
-// in the language of msgs.
-//
-// The approvals page when no approval is open.
-func (msgs Messages) WebApprovalsPageNone() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageNone", nil)
-}
-
-// WebApprovalsPageRemoved says "This browser can no longer answer approvals: it was removed in Automan, or Automan quit. Add it again from Settings …"
-// in the language the app shows.
-//
-// The approvals page when its session no longer works.
-func WebApprovalsPageRemoved() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageRemoved() })
-}
-
-// WebApprovalsPageRemoved says "This browser can no longer answer approvals: it was removed in Automan, or Automan quit. Add it again from Settings …"
-// in the language of msgs.
-//
-// The approvals page when its session no longer works.
-func (msgs Messages) WebApprovalsPageRemoved() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageRemoved", nil)
-}
-
-// WebApprovalsPageAllow says "Allow"
-// in the language the app shows.
-//
-// The approvals page: the button that allows the step once.
-func WebApprovalsPageAllow() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAllow() })
-}
-
-// WebApprovalsPageAllow says "Allow"
-// in the language of msgs.
-//
-// The approvals page: the button that allows the step once.
-func (msgs Messages) WebApprovalsPageAllow() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAllow", nil)
-}
-
-// WebApprovalsPageDeny says "Deny"
-// in the language the app shows.
-//
-// The approvals page: the button that denies the step.
-func WebApprovalsPageDeny() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageDeny() })
-}
-
-// WebApprovalsPageDeny says "Deny"
-// in the language of msgs.
-//
-// The approvals page: the button that denies the step.
-func (msgs Messages) WebApprovalsPageDeny() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageDeny", nil)
-}
-
-// WebApprovalsPageConfirmAllow says "Tap again to allow"
-// in the language the app shows.
-//
-// The approvals page: the Allow button after the first tap; the second tap
-// opens the passkey sheet.
-func WebApprovalsPageConfirmAllow() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageConfirmAllow() })
-}
-
-// WebApprovalsPageConfirmAllow says "Tap again to allow"
-// in the language of msgs.
-//
-// The approvals page: the Allow button after the first tap; the second tap
-// opens the passkey sheet.
-func (msgs Messages) WebApprovalsPageConfirmAllow() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageConfirmAllow", nil)
-}
-
-// WebApprovalsPageConfirmDeny says "Tap again to deny"
-// in the language the app shows.
-//
-// The approvals page: as webApprovalsPageConfirmAllow, for Deny.
-func WebApprovalsPageConfirmDeny() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageConfirmDeny() })
-}
-
-// WebApprovalsPageConfirmDeny says "Tap again to deny"
-// in the language of msgs.
-//
-// The approvals page: as webApprovalsPageConfirmAllow, for Deny.
-func (msgs Messages) WebApprovalsPageConfirmDeny() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageConfirmDeny", nil)
-}
-
-// WebApprovalsPageOnComputer says "Answer this one in Automan on your computer."
-// in the language the app shows.
-//
-// The approvals page: on a card it cannot answer (an agent's first
-// connection, opening a blocked app).
-func WebApprovalsPageOnComputer() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageOnComputer() })
-}
-
-// WebApprovalsPageOnComputer says "Answer this one in Automan on your computer."
-// in the language of msgs.
-//
-// The approvals page: on a card it cannot answer (an agent's first
-// connection, opening a blocked app).
-func (msgs Messages) WebApprovalsPageOnComputer() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageOnComputer", nil)
-}
-
-// WebApprovalsPageLeft says "{seconds} s left"
-// in the language the app shows.
-//
-// The approvals page: the time left to answer a card.
-func WebApprovalsPageLeft(seconds string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageLeft(seconds) })
-}
-
-// WebApprovalsPageLeft says "{seconds} s left"
-// in the language of msgs.
-//
-// The approvals page: the time left to answer a card.
-func (msgs Messages) WebApprovalsPageLeft(seconds string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageLeft", map[string]any{"seconds": seconds})
-}
-
-// WebApprovalsPageTimedOut says "No answer in time: it counted as Deny."
-// in the language the app shows.
-//
-// The approvals page: a card's time ran out.
-func WebApprovalsPageTimedOut() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageTimedOut() })
-}
-
-// WebApprovalsPageTimedOut says "No answer in time: it counted as Deny."
-// in the language of msgs.
-//
-// The approvals page: a card's time ran out.
-func (msgs Messages) WebApprovalsPageTimedOut() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageTimedOut", nil)
-}
-
-// WebApprovalsPageAlready says "Already answered, on the computer or another device."
-// in the language the app shows.
-//
-// The approvals page: someone answered the card elsewhere first.
-func WebApprovalsPageAlready() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAlready() })
-}
-
-// WebApprovalsPageAlready says "Already answered, on the computer or another device."
-// in the language of msgs.
-//
-// The approvals page: someone answered the card elsewhere first.
-func (msgs Messages) WebApprovalsPageAlready() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAlready", nil)
-}
-
-// WebApprovalsPageLate says "Too late: the time ran out, and it counted as Deny."
-// in the language the app shows.
-//
-// The approvals page: the answer came after the card's time ran out.
-func WebApprovalsPageLate() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageLate() })
-}
-
-// WebApprovalsPageLate says "Too late: the time ran out, and it counted as Deny."
-// in the language of msgs.
-//
-// The approvals page: the answer came after the card's time ran out.
-func (msgs Messages) WebApprovalsPageLate() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageLate", nil)
-}
-
-// WebApprovalsPageVerifyFailed says "Automan couldn't check the passkey. Try again."
-// in the language the app shows.
-//
-// The approvals page: the answer's passkey check failed.
-func WebApprovalsPageVerifyFailed() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageVerifyFailed() })
-}
-
-// WebApprovalsPageVerifyFailed says "Automan couldn't check the passkey. Try again."
-// in the language of msgs.
-//
-// The approvals page: the answer's passkey check failed.
-func (msgs Messages) WebApprovalsPageVerifyFailed() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageVerifyFailed", nil)
-}
-
-// WebApprovalsPageNotAnswered says "Not answered."
-// in the language the app shows.
-//
-// The approvals page: the person cancelled the passkey sheet.
-func WebApprovalsPageNotAnswered() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageNotAnswered() })
-}
-
-// WebApprovalsPageNotAnswered says "Not answered."
-// in the language of msgs.
-//
-// The approvals page: the person cancelled the passkey sheet.
-func (msgs Messages) WebApprovalsPageNotAnswered() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageNotAnswered", nil)
-}
-
-// WebApprovalsPageAllowed says "Allowed."
-// in the language the app shows.
-//
-// The approvals page: the card was allowed from this phone.
-func WebApprovalsPageAllowed() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageAllowed() })
-}
-
-// WebApprovalsPageAllowed says "Allowed."
-// in the language of msgs.
-//
-// The approvals page: the card was allowed from this phone.
-func (msgs Messages) WebApprovalsPageAllowed() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageAllowed", nil)
-}
-
-// WebApprovalsPageDenied says "Denied."
-// in the language the app shows.
-//
-// The approvals page: the card was denied from this phone.
-func WebApprovalsPageDenied() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageDenied() })
-}
-
-// WebApprovalsPageDenied says "Denied."
-// in the language of msgs.
-//
-// The approvals page: the card was denied from this phone.
-func (msgs Messages) WebApprovalsPageDenied() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageDenied", nil)
-}
-
-// WebApprovalsPageRule says "Rule: {rule}"
-// in the language the app shows.
-//
-// The approvals page: the rule that asked, on a card.
-func WebApprovalsPageRule(rule string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageRule(rule) })
-}
-
-// WebApprovalsPageRule says "Rule: {rule}"
-// in the language of msgs.
-//
-// The approvals page: the rule that asked, on a card.
-func (msgs Messages) WebApprovalsPageRule(rule string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageRule", map[string]any{"rule": rule})
-}
-
-// WebApprovalsPageBusy says "An agent is using this phone, or just did, so it can't answer approvals now. Answer on the computer or on another phone."
-// in the language the app shows.
-//
-// The approvals page, on a phone Automan drives, while an agent uses it.
-func WebApprovalsPageBusy() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageBusy() })
-}
-
-// WebApprovalsPageBusy says "An agent is using this phone, or just did, so it can't answer approvals now. Answer on the computer or on another phone."
-// in the language of msgs.
-//
-// The approvals page, on a phone Automan drives, while an agent uses it.
-func (msgs Messages) WebApprovalsPageBusy() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageBusy", nil)
-}
-
-// WebApprovalsPageSlowDown says "Too many tries. Wait a minute, then make a new link in Automan."
-// in the language the app shows.
-//
-// The approvals page: adding a phone was refused because of too many tries
-// in a minute.
-func WebApprovalsPageSlowDown() string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageSlowDown() })
-}
-
-// WebApprovalsPageSlowDown says "Too many tries. Wait a minute, then make a new link in Automan."
-// in the language of msgs.
-//
-// The approvals page: adding a phone was refused because of too many tries
-// in a minute.
-func (msgs Messages) WebApprovalsPageSlowDown() string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageSlowDown", nil)
-}
-
-// WebMirrorControlDesc says "Tap, swipe, Back and Home from the page. Pauses an agent's task."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorControlToggle, what
-// control from the browser does.
-func WebMirrorControlDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlDesc() })
-}
-
-// WebMirrorControlDesc says "Tap, swipe, Back and Home from the page. Pauses an agent's task."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorControlToggle, what
-// control from the browser does.
-func (msgs Messages) WebMirrorControlDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlDesc", nil)
-}
-
-// WebMirrorControlLink says "Control link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row of the link that can also use
-// the phone, on this computer.
-func WebMirrorControlLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlLink() })
-}
-
-// WebMirrorControlLink says "Control link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row of the link that can also use
-// the phone, on this computer.
-func (msgs Messages) WebMirrorControlLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlLink", nil)
-}
-
-// WebMirrorControlLinkDesc says "For this computer."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorControlLink.
-func WebMirrorControlLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlLinkDesc() })
-}
-
-// WebMirrorControlLinkDesc says "For this computer."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorControlLink.
-func (msgs Messages) WebMirrorControlLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlLinkDesc", nil)
-}
-
-// WebMirrorControlTailnetLink says "Control link on your tailnet"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row of the link that can also use
-// the phone, through Tailscale.
-func WebMirrorControlTailnetLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlTailnetLink() })
-}
-
-// WebMirrorControlTailnetLink says "Control link on your tailnet"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row of the link that can also use
-// the phone, through Tailscale.
-func (msgs Messages) WebMirrorControlTailnetLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlTailnetLink", nil)
-}
-
-// WebMirrorControlTailnetLinkDesc says "Only for you, signed in to Tailscale as this computer's owner."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorControlTailnetLink.
-// Through Tailscale, only the tailnet login this computer is signed in as
-// may use the phone.
-func WebMirrorControlTailnetLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlTailnetLinkDesc() })
-}
-
-// WebMirrorControlTailnetLinkDesc says "Only for you, signed in to Tailscale as this computer's owner."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorControlTailnetLink.
-// Through Tailscale, only the tailnet login this computer is signed in as
-// may use the phone.
-func (msgs Messages) WebMirrorControlTailnetLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlTailnetLinkDesc", nil)
-}
-
-// WebMirrorControlToggle says "Let the browser use the phone"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the switch that lets pages opened
-// with the control link use the phone.
-func WebMirrorControlToggle() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlToggle() })
-}
-
-// WebMirrorControlToggle says "Let the browser use the phone"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the switch that lets pages opened
-// with the control link use the phone.
-func (msgs Messages) WebMirrorControlToggle() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlToggle", nil)
-}
-
-// WebMirrorControlWarning says "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it on…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the amber warning while control from
-// the browser is on.
-func WebMirrorControlWarning() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControlWarning() })
-}
-
-// WebMirrorControlWarning says "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it on…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the amber warning while control from
-// the browser is on.
-func (msgs Messages) WebMirrorControlWarning() string {
-	return Catalog.Format(msgs.locale, "webMirrorControlWarning", nil)
-}
-
-// WebMirrorControllers says "{count, plural, one {# can use the phone} other {# can use the phone}}"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: after webMirrorViewers, how many of
-// those browsers can use the phone.
-func WebMirrorControllers(count int) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorControllers(count) })
-}
-
-// WebMirrorControllers says "{count, plural, one {# can use the phone} other {# can use the phone}}"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: after webMirrorViewers, how many of
-// those browsers can use the phone.
-func (msgs Messages) WebMirrorControllers(count int) string {
-	return Catalog.Format(msgs.locale, "webMirrorControllers", map[string]any{"count": count})
-}
-
-// WebMirrorPageBack says "Back"
-// in the language the app shows.
-//
-// The web mirror's page: the button that presses Back on the phone.
-func WebMirrorPageBack() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageBack() })
-}
-
-// WebMirrorPageBack says "Back"
-// in the language of msgs.
-//
-// The web mirror's page: the button that presses Back on the phone.
-func (msgs Messages) WebMirrorPageBack() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageBack", nil)
-}
-
-// WebMirrorPageControlOff says "Using the phone from the browser is off. Turn it on in Automan: Settings › Phones › Web mirror."
-// in the language the app shows.
-//
-// The web mirror's page opened with the control link while control is off
-// in Settings.
-func WebMirrorPageControlOff() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageControlOff() })
-}
-
-// WebMirrorPageControlOff says "Using the phone from the browser is off. Turn it on in Automan: Settings › Phones › Web mirror."
-// in the language of msgs.
-//
-// The web mirror's page opened with the control link while control is off
-// in Settings.
-func (msgs Messages) WebMirrorPageControlOff() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageControlOff", nil)
-}
-
-// WebMirrorPageFullScreen says "Full screen"
-// in the language the app shows.
-//
-// The web mirror's page: the button that shows the page full screen, and
-// its tooltip.
-func WebMirrorPageFullScreen() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageFullScreen() })
-}
-
-// WebMirrorPageFullScreen says "Full screen"
-// in the language of msgs.
-//
-// The web mirror's page: the button that shows the page full screen, and
-// its tooltip.
-func (msgs Messages) WebMirrorPageFullScreen() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageFullScreen", nil)
-}
-
-// WebMirrorPageHome says "Home"
-// in the language the app shows.
-//
-// The web mirror's page: the button that goes to the phone's home screen.
-func WebMirrorPageHome() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageHome() })
-}
-
-// WebMirrorPageHome says "Home"
-// in the language of msgs.
-//
-// The web mirror's page: the button that goes to the phone's home screen.
-func (msgs Messages) WebMirrorPageHome() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageHome", nil)
-}
-
-// WebMirrorPageInControl says "You're in control: the agent's task is paused. Hand it back in Automan."
-// in the language the app shows.
-//
-// The web mirror's page, in the bar at the top, while the person's input
-// paused an agent's task.
-func WebMirrorPageInControl() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageInControl() })
-}
-
-// WebMirrorPageInControl says "You're in control: the agent's task is paused. Hand it back in Automan."
-// in the language of msgs.
-//
-// The web mirror's page, in the bar at the top, while the person's input
-// paused an agent's task.
-func (msgs Messages) WebMirrorPageInControl() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageInControl", nil)
-}
-
-// WebMirrorPageTailnetUser says "Through Tailscale, only the owner of the computer running Automan can use the phone: sign in to Tailscale on this dev…"
-// in the language the app shows.
-//
-// The web mirror's page: the control link was opened through Tailscale
-// without a signed-in user (a tagged device, or Tailscale Funnel). tailnet
-// is Tailscale's word: keep it.
-func WebMirrorPageTailnetUser() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageTailnetUser() })
-}
-
-// WebMirrorPageTailnetUser says "Through Tailscale, only the owner of the computer running Automan can use the phone: sign in to Tailscale on this dev…"
-// in the language of msgs.
-//
-// The web mirror's page: the control link was opened through Tailscale
-// without a signed-in user (a tagged device, or Tailscale Funnel). tailnet
-// is Tailscale's word: keep it.
-func (msgs Messages) WebMirrorPageTailnetUser() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageTailnetUser", nil)
-}
-
-// WebMirrorCopiedLink says "Link copied"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the toast after a Copy button copies
-// a link to the web mirror.
-func WebMirrorCopiedLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorCopiedLink() })
-}
-
-// WebMirrorCopiedLink says "Link copied"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the toast after a Copy button copies
-// a link to the web mirror.
-func (msgs Messages) WebMirrorCopiedLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorCopiedLink", nil)
-}
-
-// WebMirrorCopyLink says "Copy the link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the accessibility label of the Copy
-// button of the link on this computer.
-func WebMirrorCopyLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorCopyLink() })
-}
-
-// WebMirrorCopyLink says "Copy the link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the accessibility label of the Copy
-// button of the link on this computer.
-func (msgs Messages) WebMirrorCopyLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorCopyLink", nil)
-}
-
-// WebMirrorCopyTailnetLink says "Copy the tailnet link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the accessibility label of the Copy
-// button of the tailnet link. tailnet is Tailscale's word for the person's
-// private network: keep it.
-func WebMirrorCopyTailnetLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorCopyTailnetLink() })
-}
-
-// WebMirrorCopyTailnetLink says "Copy the tailnet link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the accessibility label of the Copy
-// button of the tailnet link. tailnet is Tailscale's word for the person's
-// private network: keep it.
-func (msgs Messages) WebMirrorCopyTailnetLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorCopyTailnetLink", nil)
-}
-
-// WebMirrorFailed says "Couldn't turn on the web mirror: {error}"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: in red under the switch when the
-// mirror could not start, as when another program uses its port. error is
-// the system's own words, in English.
-func WebMirrorFailed(error string) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorFailed(error) })
-}
-
-// WebMirrorFailed says "Couldn't turn on the web mirror: {error}"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: in red under the switch when the
-// mirror could not start, as when another program uses its port. error is
-// the system's own words, in English.
-func (msgs Messages) WebMirrorFailed(error string) string {
-	return Catalog.Format(msgs.locale, "webMirrorFailed", map[string]any{"error": error})
-}
-
-// WebMirrorIntro says "Watch phones in a browser, on this computer or your devices on Tailscale."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under the heading webMirrorTitle,
-// what the web mirror is. Tailscale is a product name: keep it.
-func WebMirrorIntro() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorIntro() })
-}
-
-// WebMirrorIntro says "Watch phones in a browser, on this computer or your devices on Tailscale."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under the heading webMirrorTitle,
-// what the web mirror is. Tailscale is a product name: keep it.
-func (msgs Messages) WebMirrorIntro() string {
-	return Catalog.Format(msgs.locale, "webMirrorIntro", nil)
-}
-
-// WebMirrorLink says "On this computer"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row of the mirror's link on this
-// computer (http://127.0.0.1:7466/).
-func WebMirrorLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorLink() })
-}
-
-// WebMirrorLink says "On this computer"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row of the mirror's link on this
-// computer (http://127.0.0.1:7466/).
-func (msgs Messages) WebMirrorLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorLink", nil)
-}
-
-// WebMirrorLinkDesc says "Open it in Safari, Chrome or Edge."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorLink: the browsers
-// that can show the phone's video. Product names: keep them.
-func WebMirrorLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorLinkDesc() })
-}
-
-// WebMirrorLinkDesc says "Open it in Safari, Chrome or Edge."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorLink: the browsers
-// that can show the phone's video. Product names: keep them.
-func (msgs Messages) WebMirrorLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorLinkDesc", nil)
-}
-
-// WebMirrorNewLink says "Replace the link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row with the button that makes a
-// new key for the links, so old links stop working.
-func WebMirrorNewLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorNewLink() })
-}
-
-// WebMirrorNewLink says "Replace the link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row with the button that makes a
-// new key for the links, so old links stop working.
-func (msgs Messages) WebMirrorNewLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorNewLink", nil)
-}
-
-// WebMirrorNewLinkButton says "New link"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button on the webMirrorNewLink
-// row.
-func WebMirrorNewLinkButton() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorNewLinkButton() })
-}
-
-// WebMirrorNewLinkButton says "New link"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button on the webMirrorNewLink
-// row.
-func (msgs Messages) WebMirrorNewLinkButton() string {
-	return Catalog.Format(msgs.locale, "webMirrorNewLinkButton", nil)
-}
-
-// WebMirrorNewLinkDesc says "Old links stop working and their viewers are cut off. Links also change each time Automan starts."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorNewLink: what making a
-// new link does.
-func WebMirrorNewLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorNewLinkDesc() })
-}
-
-// WebMirrorNewLinkDesc says "Old links stop working and their viewers are cut off. Links also change each time Automan starts."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorNewLink: what making a
-// new link does.
-func (msgs Messages) WebMirrorNewLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorNewLinkDesc", nil)
-}
-
-// WebMirrorNewLinkDone says "New link made. Copy it again."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the toast after New link.
-func WebMirrorNewLinkDone() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorNewLinkDone() })
-}
-
-// WebMirrorNewLinkDone says "New link made. Copy it again."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the toast after New link.
-func (msgs Messages) WebMirrorNewLinkDone() string {
-	return Catalog.Format(msgs.locale, "webMirrorNewLinkDone", nil)
-}
-
-// WebMirrorNoViewers says "No one is watching"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: next to New link, while no browser
-// shows the mirror.
-func WebMirrorNoViewers() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorNoViewers() })
-}
-
-// WebMirrorNoViewers says "No one is watching"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: next to New link, while no browser
-// shows the mirror.
-func (msgs Messages) WebMirrorNoViewers() string {
-	return Catalog.Format(msgs.locale, "webMirrorNoViewers", nil)
-}
-
-// WebMirrorOpen says "Open"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the button that opens the mirror in
-// the computer's web browser.
-func WebMirrorOpen() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorOpen() })
-}
-
-// WebMirrorOpen says "Open"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the button that opens the mirror in
-// the computer's web browser.
-func (msgs Messages) WebMirrorOpen() string {
-	return Catalog.Format(msgs.locale, "webMirrorOpen", nil)
-}
-
-// WebMirrorPageBadToken says "This link no longer works: its key was replaced. Copy it again in Automan: Settings › Phones › Web mirror."
-// in the language the app shows.
-//
-// The web mirror's page in a browser: the link's key is wrong, as after New
-// link. Settings › Phones › Web mirror is the place in Automan;
-// translate it with the app's names.
-func WebMirrorPageBadToken() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageBadToken() })
-}
-
-// WebMirrorPageBadToken says "This link no longer works: its key was replaced. Copy it again in Automan: Settings › Phones › Web mirror."
-// in the language of msgs.
-//
-// The web mirror's page in a browser: the link's key is wrong, as after New
-// link. Settings › Phones › Web mirror is the place in Automan;
-// translate it with the app's names.
-func (msgs Messages) WebMirrorPageBadToken() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageBadToken", nil)
-}
-
-// WebMirrorPageConnecting says "Connecting to Automan…"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: while it connects.
-func WebMirrorPageConnecting() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageConnecting() })
-}
-
-// WebMirrorPageConnecting says "Connecting to Automan…"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: while it connects.
-func (msgs Messages) WebMirrorPageConnecting() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageConnecting", nil)
-}
-
-// WebMirrorPageEnded says "The phone's picture stopped. Reconnecting…"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: the phone's video ended, as when the
-// phone was unplugged.
-func WebMirrorPageEnded() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageEnded() })
-}
-
-// WebMirrorPageEnded says "The phone's picture stopped. Reconnecting…"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: the phone's video ended, as when the
-// phone was unplugged.
-func (msgs Messages) WebMirrorPageEnded() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageEnded", nil)
-}
-
-// WebMirrorPageInsecure says "Browsers decode video only on secure pages. Open the tailnet link (https://…) that Automan shows."
-// in the language the app shows.
-//
-// The web mirror's page in a browser opened over plain HTTP from another
-// device, where WebCodecs is not available. tailnet is Tailscale's word:
-// keep it.
-func WebMirrorPageInsecure() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageInsecure() })
-}
-
-// WebMirrorPageInsecure says "Browsers decode video only on secure pages. Open the tailnet link (https://…) that Automan shows."
-// in the language of msgs.
-//
-// The web mirror's page in a browser opened over plain HTTP from another
-// device, where WebCodecs is not available. tailnet is Tailscale's word:
-// keep it.
-func (msgs Messages) WebMirrorPageInsecure() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageInsecure", nil)
-}
-
-// WebMirrorPageNoPhone says "No phone is connected to Automan. Waiting for one…"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: no phone is online.
-func WebMirrorPageNoPhone() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageNoPhone() })
-}
-
-// WebMirrorPageNoPhone says "No phone is connected to Automan. Waiting for one…"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: no phone is online.
-func (msgs Messages) WebMirrorPageNoPhone() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageNoPhone", nil)
-}
-
-// WebMirrorPageNoToken says "This link has no key. Copy it again in Automan: Settings › Phones › Web mirror."
-// in the language the app shows.
-//
-// The web mirror's page in a browser: opened without the key after the # of
-// the link.
-func WebMirrorPageNoToken() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageNoToken() })
-}
-
-// WebMirrorPageNoToken says "This link has no key. Copy it again in Automan: Settings › Phones › Web mirror."
-// in the language of msgs.
-//
-// The web mirror's page in a browser: opened without the key after the # of
-// the link.
-func (msgs Messages) WebMirrorPageNoToken() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageNoToken", nil)
-}
-
-// WebMirrorPageNoWebCodecs says "This browser can't decode video for the web mirror. Use a recent Safari, Chrome or Edge."
-// in the language the app shows.
-//
-// The web mirror's page in a browser without WebCodecs.
-func WebMirrorPageNoWebCodecs() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageNoWebCodecs() })
-}
-
-// WebMirrorPageNoWebCodecs says "This browser can't decode video for the web mirror. Use a recent Safari, Chrome or Edge."
-// in the language of msgs.
-//
-// The web mirror's page in a browser without WebCodecs.
-func (msgs Messages) WebMirrorPageNoWebCodecs() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageNoWebCodecs", nil)
-}
-
-// WebMirrorPagePhone says "Phone"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: the accessibility label of the list
-// that picks which phone to show.
-func WebMirrorPagePhone() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPagePhone() })
-}
-
-// WebMirrorPagePhone says "Phone"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: the accessibility label of the list
-// that picks which phone to show.
-func (msgs Messages) WebMirrorPagePhone() string {
-	return Catalog.Format(msgs.locale, "webMirrorPagePhone", nil)
-}
-
-// WebMirrorPageReconnecting says "Lost the connection to Automan. Reconnecting…"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: the connection dropped.
-func WebMirrorPageReconnecting() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageReconnecting() })
-}
-
-// WebMirrorPageReconnecting says "Lost the connection to Automan. Reconnecting…"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: the connection dropped.
-func (msgs Messages) WebMirrorPageReconnecting() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageReconnecting", nil)
-}
-
-// WebMirrorPageStreamFailed says "Couldn't get the phone's picture: {detail}. Trying again…"
-// in the language the app shows.
-//
-// The web mirror's page in a browser: the phone's video did not open.
-// detail is Automan's own words, in English.
-func WebMirrorPageStreamFailed(detail string) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageStreamFailed(detail) })
-}
-
-// WebMirrorPageStreamFailed says "Couldn't get the phone's picture: {detail}. Trying again…"
-// in the language of msgs.
-//
-// The web mirror's page in a browser: the phone's video did not open.
-// detail is Automan's own words, in English.
-func (msgs Messages) WebMirrorPageStreamFailed(detail string) string {
-	return Catalog.Format(msgs.locale, "webMirrorPageStreamFailed", map[string]any{"detail": detail})
-}
-
-// WebMirrorPageTitle says "Phone screen · Automan"
-// in the language the app shows.
-//
-// The web mirror's page: the browser tab's title.
-func WebMirrorPageTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageTitle() })
-}
-
-// WebMirrorPageTitle says "Phone screen · Automan"
-// in the language of msgs.
-//
-// The web mirror's page: the browser tab's title.
-func (msgs Messages) WebMirrorPageTitle() string {
-	return Catalog.Format(msgs.locale, "webMirrorPageTitle", nil)
-}
-
-// WebMirrorPageUnsupported says "This browser can't decode the phone's {codec} video. Try Safari, or Chrome or Edge on a Mac or a Windows PC."
-// in the language the app shows.
-//
-// The web mirror's page in a browser that cannot decode the phone's codec.
-// codec is "HEVC (H.265)" or "H.264".
-func WebMirrorPageUnsupported(codec string) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorPageUnsupported(codec) })
-}
-
-// WebMirrorPageUnsupported says "This browser can't decode the phone's {codec} video. Try Safari, or Chrome or Edge on a Mac or a Windows PC."
-// in the language of msgs.
-//
-// The web mirror's page in a browser that cannot decode the phone's codec.
-// codec is "HEVC (H.265)" or "H.264".
-func (msgs Messages) WebMirrorPageUnsupported(codec string) string {
-	return Catalog.Format(msgs.locale, "webMirrorPageUnsupported", map[string]any{"codec": codec})
-}
-
-// WebMirrorTailnetCommandLabel says "Command to serve the web mirror on your tailnet"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the accessibility label of the
-// tailscale serve command. tailnet is Tailscale's word: keep it.
-func WebMirrorTailnetCommandLabel() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTailnetCommandLabel() })
-}
-
-// WebMirrorTailnetCommandLabel says "Command to serve the web mirror on your tailnet"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the accessibility label of the
-// tailscale serve command. tailnet is Tailscale's word: keep it.
-func (msgs Messages) WebMirrorTailnetCommandLabel() string {
-	return Catalog.Format(msgs.locale, "webMirrorTailnetCommandLabel", nil)
-}
-
-// WebMirrorTailnetHint says "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on y…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: above the tailscale serve command,
-// while Tailscale is connected here but does not serve the mirror yet. url
-// is as https://macbook.tail1234.ts.net:8443/. Tailscale is a product name:
-// keep it.
-func WebMirrorTailnetHint(url string) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTailnetHint(url) })
-}
-
-// WebMirrorTailnetHint says "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on y…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: above the tailscale serve command,
-// while Tailscale is connected here but does not serve the mirror yet. url
-// is as https://macbook.tail1234.ts.net:8443/. Tailscale is a product name:
-// keep it.
-func (msgs Messages) WebMirrorTailnetHint(url string) string {
-	return Catalog.Format(msgs.locale, "webMirrorTailnetHint", map[string]any{"url": url})
-}
-
-// WebMirrorTailnetLink says "On your tailnet"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the row of the mirror's link through
-// Tailscale. tailnet is Tailscale's word: keep it.
-func WebMirrorTailnetLink() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTailnetLink() })
-}
-
-// WebMirrorTailnetLink says "On your tailnet"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the row of the mirror's link through
-// Tailscale. tailnet is Tailscale's word: keep it.
-func (msgs Messages) WebMirrorTailnetLink() string {
-	return Catalog.Format(msgs.locale, "webMirrorTailnetLink", nil)
-}
-
-// WebMirrorTailnetLinkDesc says "For your devices on Tailscale."
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: under webMirrorTailnetLink.
-func WebMirrorTailnetLinkDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTailnetLinkDesc() })
-}
-
-// WebMirrorTailnetLinkDesc says "For your devices on Tailscale."
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: under webMirrorTailnetLink.
-func (msgs Messages) WebMirrorTailnetLinkDesc() string {
-	return Catalog.Format(msgs.locale, "webMirrorTailnetLinkDesc", nil)
-}
-
-// WebMirrorTailnetTitle says "Your other devices"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the heading of the tailscale serve
-// command.
-func WebMirrorTailnetTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTailnetTitle() })
-}
-
-// WebMirrorTailnetTitle says "Your other devices"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the heading of the tailscale serve
-// command.
-func (msgs Messages) WebMirrorTailnetTitle() string {
-	return Catalog.Format(msgs.locale, "webMirrorTailnetTitle", nil)
-}
-
-// WebMirrorTitle says "Web mirror"
-// in the language the app shows.
-//
-// Settings › Phones: the heading of the part that shows phones in a web
-// browser, and its accessibility label.
-func WebMirrorTitle() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorTitle() })
-}
-
-// WebMirrorTitle says "Web mirror"
-// in the language of msgs.
-//
-// Settings › Phones: the heading of the part that shows phones in a web
-// browser, and its accessibility label.
-func (msgs Messages) WebMirrorTitle() string {
-	return Catalog.Format(msgs.locale, "webMirrorTitle", nil)
-}
-
-// WebMirrorToggle says "Show phones in a web browser"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the switch that turns the web mirror
-// on.
-func WebMirrorToggle() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorToggle() })
-}
-
-// WebMirrorToggle says "Show phones in a web browser"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the switch that turns the web mirror
-// on.
-func (msgs Messages) WebMirrorToggle() string {
-	return Catalog.Format(msgs.locale, "webMirrorToggle", nil)
-}
-
-// WebMirrorViewers says "{count, plural, one {# browser is watching} other {# browsers are watching}}"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: next to New link, how many browsers
-// show the mirror now (1 or more).
-func WebMirrorViewers(count int) string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorViewers(count) })
-}
-
-// WebMirrorViewers says "{count, plural, one {# browser is watching} other {# browsers are watching}}"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: next to New link, how many browsers
-// show the mirror now (1 or more).
-func (msgs Messages) WebMirrorViewers(count int) string {
-	return Catalog.Format(msgs.locale, "webMirrorViewers", map[string]any{"count": count})
-}
-
-// WebMirrorWarning says "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on y…"
-// in the language the app shows.
-//
-// Settings › Phones › Web mirror: the amber warning while the web
-// mirror is on.
-func WebMirrorWarning() string {
-	return i18n.Say(func(l string) string { return In(l).WebMirrorWarning() })
-}
-
-// WebMirrorWarning says "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on y…"
-// in the language of msgs.
-//
-// Settings › Phones › Web mirror: the amber warning while the web
-// mirror is on.
-func (msgs Messages) WebMirrorWarning() string {
-	return Catalog.Format(msgs.locale, "webMirrorWarning", nil)
-}
-
 // WiFiAlsoAway says "Stopping it also stops Use away from home."
 // in the language the app shows.
 //
@@ -52489,24 +50613,6 @@ func (msgs Messages) DatasetsErrStale() string {
 	return Catalog.Format(msgs.locale, "datasetsErrStale", nil)
 }
 
-// WebApprovalsPageLeftMinutes says "{minutes} min left"
-// in the language the app shows.
-//
-// The approvals page: the time left to answer a held row of a task, in
-// minutes.
-func WebApprovalsPageLeftMinutes(minutes string) string {
-	return i18n.Say(func(l string) string { return In(l).WebApprovalsPageLeftMinutes(minutes) })
-}
-
-// WebApprovalsPageLeftMinutes says "{minutes} min left"
-// in the language of msgs.
-//
-// The approvals page: the time left to answer a held row of a task, in
-// minutes.
-func (msgs Messages) WebApprovalsPageLeftMinutes(minutes string) string {
-	return Catalog.Format(msgs.locale, "webApprovalsPageLeftMinutes", map[string]any{"minutes": minutes})
-}
-
 // GwConfirmOverwrite says "Overwrite {file}?"
 // in the language the app shows.
 //
@@ -59129,4 +57235,662 @@ func SettingsPhonesNoMatch() string {
 // phone.
 func (msgs Messages) SettingsPhonesNoMatch() string {
 	return Catalog.Format(msgs.locale, "settingsPhonesNoMatch", nil)
+}
+
+// ConsoleNavPhones says "Phones"
+// in the language the app shows.
+//
+// The web console: the sidebar row and bottom tab that open the wall of
+// phones, and that page's title.
+func ConsoleNavPhones() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavPhones() })
+}
+
+// ConsoleNavPhones says "Phones"
+// in the language of msgs.
+//
+// The web console: the sidebar row and bottom tab that open the wall of
+// phones, and that page's title.
+func (msgs Messages) ConsoleNavPhones() string {
+	return Catalog.Format(msgs.locale, "consoleNavPhones", nil)
+}
+
+// ConsoleNavNeeds says "Needs you"
+// in the language the app shows.
+//
+// The web console: the sidebar row and bottom tab that open what needs the
+// person (approvals, takeovers, rows to decide), and that panel's title.
+func ConsoleNavNeeds() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavNeeds() })
+}
+
+// ConsoleNavNeeds says "Needs you"
+// in the language of msgs.
+//
+// The web console: the sidebar row and bottom tab that open what needs the
+// person (approvals, takeovers, rows to decide), and that panel's title.
+func (msgs Messages) ConsoleNavNeeds() string {
+	return Catalog.Format(msgs.locale, "consoleNavNeeds", nil)
+}
+
+// ConsoleNavTasks says "Tasks"
+// in the language the app shows.
+//
+// The web console: the sidebar row and bottom tab that open the batch
+// tasks, and that page's title.
+func ConsoleNavTasks() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavTasks() })
+}
+
+// ConsoleNavTasks says "Tasks"
+// in the language of msgs.
+//
+// The web console: the sidebar row and bottom tab that open the batch
+// tasks, and that page's title.
+func (msgs Messages) ConsoleNavTasks() string {
+	return Catalog.Format(msgs.locale, "consoleNavTasks", nil)
+}
+
+// ConsoleNavChat says "Chat"
+// in the language the app shows.
+//
+// The web console: the sidebar row and bottom tab that open the
+// conversation with Automan's assistant, and that page's title.
+func ConsoleNavChat() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavChat() })
+}
+
+// ConsoleNavChat says "Chat"
+// in the language of msgs.
+//
+// The web console: the sidebar row and bottom tab that open the
+// conversation with Automan's assistant, and that page's title.
+func (msgs Messages) ConsoleNavChat() string {
+	return Catalog.Format(msgs.locale, "consoleNavChat", nil)
+}
+
+// ConsoleNavAutomation says "Automation"
+// in the language the app shows.
+//
+// The web console: the heading of the sidebar's section with Flows,
+// Schedules, Datasets and Activity.
+func ConsoleNavAutomation() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavAutomation() })
+}
+
+// ConsoleNavAutomation says "Automation"
+// in the language of msgs.
+//
+// The web console: the heading of the sidebar's section with Flows,
+// Schedules, Datasets and Activity.
+func (msgs Messages) ConsoleNavAutomation() string {
+	return Catalog.Format(msgs.locale, "consoleNavAutomation", nil)
+}
+
+// ConsoleNavFlows says "Flows"
+// in the language the app shows.
+//
+// The web console: the sidebar row that opens the recorded flows (RPA), and
+// that page's title.
+func ConsoleNavFlows() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavFlows() })
+}
+
+// ConsoleNavFlows says "Flows"
+// in the language of msgs.
+//
+// The web console: the sidebar row that opens the recorded flows (RPA), and
+// that page's title.
+func (msgs Messages) ConsoleNavFlows() string {
+	return Catalog.Format(msgs.locale, "consoleNavFlows", nil)
+}
+
+// ConsoleNavSchedules says "Schedules"
+// in the language the app shows.
+//
+// The web console: the sidebar row that opens the scheduled tasks, and that
+// page's title.
+func ConsoleNavSchedules() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavSchedules() })
+}
+
+// ConsoleNavSchedules says "Schedules"
+// in the language of msgs.
+//
+// The web console: the sidebar row that opens the scheduled tasks, and that
+// page's title.
+func (msgs Messages) ConsoleNavSchedules() string {
+	return Catalog.Format(msgs.locale, "consoleNavSchedules", nil)
+}
+
+// ConsoleNavDatasets says "Datasets"
+// in the language the app shows.
+//
+// The web console: the sidebar row that opens the datasets, the tables
+// batch tasks run over, and that page's title.
+func ConsoleNavDatasets() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavDatasets() })
+}
+
+// ConsoleNavDatasets says "Datasets"
+// in the language of msgs.
+//
+// The web console: the sidebar row that opens the datasets, the tables
+// batch tasks run over, and that page's title.
+func (msgs Messages) ConsoleNavDatasets() string {
+	return Catalog.Format(msgs.locale, "consoleNavDatasets", nil)
+}
+
+// ConsoleNavActivity says "Activity"
+// in the language the app shows.
+//
+// The web console: the sidebar row that opens the history of what agents
+// did on the phones, and that page's title.
+func ConsoleNavActivity() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavActivity() })
+}
+
+// ConsoleNavActivity says "Activity"
+// in the language of msgs.
+//
+// The web console: the sidebar row that opens the history of what agents
+// did on the phones, and that page's title.
+func (msgs Messages) ConsoleNavActivity() string {
+	return Catalog.Format(msgs.locale, "consoleNavActivity", nil)
+}
+
+// ConsoleNavMore says "More"
+// in the language the app shows.
+//
+// The web console on a phone: the button at the top right that lists the
+// pages without a bottom tab.
+func ConsoleNavMore() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNavMore() })
+}
+
+// ConsoleNavMore says "More"
+// in the language of msgs.
+//
+// The web console on a phone: the button at the top right that lists the
+// pages without a bottom tab.
+func (msgs Messages) ConsoleNavMore() string {
+	return Catalog.Format(msgs.locale, "consoleNavMore", nil)
+}
+
+// ConsoleSidebarCollapse says "Collapse sidebar"
+// in the language the app shows.
+//
+// The web console: the button that narrows the sidebar to its icons.
+func ConsoleSidebarCollapse() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSidebarCollapse() })
+}
+
+// ConsoleSidebarCollapse says "Collapse sidebar"
+// in the language of msgs.
+//
+// The web console: the button that narrows the sidebar to its icons.
+func (msgs Messages) ConsoleSidebarCollapse() string {
+	return Catalog.Format(msgs.locale, "consoleSidebarCollapse", nil)
+}
+
+// ConsoleSidebarExpand says "Expand sidebar"
+// in the language the app shows.
+//
+// The web console: the button that widens the sidebar back to its names.
+func ConsoleSidebarExpand() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSidebarExpand() })
+}
+
+// ConsoleSidebarExpand says "Expand sidebar"
+// in the language of msgs.
+//
+// The web console: the button that widens the sidebar back to its names.
+func (msgs Messages) ConsoleSidebarExpand() string {
+	return Catalog.Format(msgs.locale, "consoleSidebarExpand", nil)
+}
+
+// ConsoleClose says "Close"
+// in the language the app shows.
+//
+// The web console: the button that closes a panel.
+func ConsoleClose() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleClose() })
+}
+
+// ConsoleClose says "Close"
+// in the language of msgs.
+//
+// The web console: the button that closes a panel.
+func (msgs Messages) ConsoleClose() string {
+	return Catalog.Format(msgs.locale, "consoleClose", nil)
+}
+
+// ConsoleConnected says "Connected"
+// in the language the app shows.
+//
+// The web console: the sidebar's footer after the computer's name, while
+// the page hears from Automan.
+func ConsoleConnected() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleConnected() })
+}
+
+// ConsoleConnected says "Connected"
+// in the language of msgs.
+//
+// The web console: the sidebar's footer after the computer's name, while
+// the page hears from Automan.
+func (msgs Messages) ConsoleConnected() string {
+	return Catalog.Format(msgs.locale, "consoleConnected", nil)
+}
+
+// ConsoleReconnecting says "Reconnecting…"
+// in the language the app shows.
+//
+// The web console: while the page has lost Automan and tries again.
+func ConsoleReconnecting() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReconnecting() })
+}
+
+// ConsoleReconnecting says "Reconnecting…"
+// in the language of msgs.
+//
+// The web console: while the page has lost Automan and tries again.
+func (msgs Messages) ConsoleReconnecting() string {
+	return Catalog.Format(msgs.locale, "consoleReconnecting", nil)
+}
+
+// ConsoleUnreachable says "Can't reach Automan"
+// in the language the app shows.
+//
+// The web console: the page could not load from Automan.
+func ConsoleUnreachable() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleUnreachable() })
+}
+
+// ConsoleUnreachable says "Can't reach Automan"
+// in the language of msgs.
+//
+// The web console: the page could not load from Automan.
+func (msgs Messages) ConsoleUnreachable() string {
+	return Catalog.Format(msgs.locale, "consoleUnreachable", nil)
+}
+
+// ConsoleReload says "Reload"
+// in the language the app shows.
+//
+// The web console: the button that loads the page again.
+func ConsoleReload() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReload() })
+}
+
+// ConsoleReload says "Reload"
+// in the language of msgs.
+//
+// The web console: the button that loads the page again.
+func (msgs Messages) ConsoleReload() string {
+	return Catalog.Format(msgs.locale, "consoleReload", nil)
+}
+
+// ConsoleRefusedTitle says "This device can't use the console"
+// in the language the app shows.
+//
+// The web console: the heading of the page shown to a device that may not
+// use it; the reason follows.
+func ConsoleRefusedTitle() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedTitle() })
+}
+
+// ConsoleRefusedTitle says "This device can't use the console"
+// in the language of msgs.
+//
+// The web console: the heading of the page shown to a device that may not
+// use it; the reason follows.
+func (msgs Messages) ConsoleRefusedTitle() string {
+	return Catalog.Format(msgs.locale, "consoleRefusedTitle", nil)
+}
+
+// ConsoleRefusedSelf says "This is the computer Automan runs on. Use Automan's window here, or open the console on your phone or another computer."
+// in the language the app shows.
+//
+// The web console opened on the computer Automan runs on.
+func ConsoleRefusedSelf() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedSelf() })
+}
+
+// ConsoleRefusedSelf says "This is the computer Automan runs on. Use Automan's window here, or open the console on your phone or another computer."
+// in the language of msgs.
+//
+// The web console opened on the computer Automan runs on.
+func (msgs Messages) ConsoleRefusedSelf() string {
+	return Catalog.Format(msgs.locale, "consoleRefusedSelf", nil)
+}
+
+// ConsoleRefusedOtherUser says "This device is signed in to Tailscale as {login}, not as the person the computer running Automan is signed in as."
+// in the language the app shows.
+//
+// The web console opened on a device of another person on the tailnet.
+// login is that device's Tailscale login, such as someone@example.com.
+// Tailscale is a product name: keep it.
+func ConsoleRefusedOtherUser(login string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedOtherUser(login) })
+}
+
+// ConsoleRefusedOtherUser says "This device is signed in to Tailscale as {login}, not as the person the computer running Automan is signed in as."
+// in the language of msgs.
+//
+// The web console opened on a device of another person on the tailnet.
+// login is that device's Tailscale login, such as someone@example.com.
+// Tailscale is a product name: keep it.
+func (msgs Messages) ConsoleRefusedOtherUser(login string) string {
+	return Catalog.Format(msgs.locale, "consoleRefusedOtherUser", map[string]any{"login": login})
+}
+
+// ConsoleRefusedTagged says "This device is tagged in Tailscale, so it belongs to no person. Open the console on a device signed in to Tailscale a…"
+// in the language the app shows.
+//
+// The web console opened on a tagged device (a server, say). Tailscale and
+// tag are Tailscale's words: keep them.
+func ConsoleRefusedTagged() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedTagged() })
+}
+
+// ConsoleRefusedTagged says "This device is tagged in Tailscale, so it belongs to no person. Open the console on a device signed in to Tailscale a…"
+// in the language of msgs.
+//
+// The web console opened on a tagged device (a server, say). Tailscale and
+// tag are Tailscale's words: keep them.
+func (msgs Messages) ConsoleRefusedTagged() string {
+	return Catalog.Format(msgs.locale, "consoleRefusedTagged", nil)
+}
+
+// ConsoleRefusedUnknown says "Automan can't tell which device this is on your tailnet. Check that Tailscale is on here, then reload."
+// in the language the app shows.
+//
+// The web console: no device on the tailnet has the address the request
+// came from. tailnet is Tailscale's word: keep it.
+func ConsoleRefusedUnknown() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedUnknown() })
+}
+
+// ConsoleRefusedUnknown says "Automan can't tell which device this is on your tailnet. Check that Tailscale is on here, then reload."
+// in the language of msgs.
+//
+// The web console: no device on the tailnet has the address the request
+// came from. tailnet is Tailscale's word: keep it.
+func (msgs Messages) ConsoleRefusedUnknown() string {
+	return Catalog.Format(msgs.locale, "consoleRefusedUnknown", nil)
+}
+
+// ConsoleRefusedNoOwner says "The computer running Automan isn't signed in to Tailscale as a person right now."
+// in the language the app shows.
+//
+// The web console: the computer Automan runs on is tagged, or Tailscale
+// there is not running, so nobody may use the console.
+func ConsoleRefusedNoOwner() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedNoOwner() })
+}
+
+// ConsoleRefusedNoOwner says "The computer running Automan isn't signed in to Tailscale as a person right now."
+// in the language of msgs.
+//
+// The web console: the computer Automan runs on is tagged, or Tailscale
+// there is not running, so nobody may use the console.
+func (msgs Messages) ConsoleRefusedNoOwner() string {
+	return Catalog.Format(msgs.locale, "consoleRefusedNoOwner", nil)
+}
+
+// WebConsoleTitle says "Web console"
+// in the language the app shows.
+//
+// Settings › Phones: the heading of the section that turns the web
+// console on.
+func WebConsoleTitle() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleTitle() })
+}
+
+// WebConsoleTitle says "Web console"
+// in the language of msgs.
+//
+// Settings › Phones: the heading of the section that turns the web
+// console on.
+func (msgs Messages) WebConsoleTitle() string {
+	return Catalog.Format(msgs.locale, "webConsoleTitle", nil)
+}
+
+// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser on your phone or other computers, through Tail…"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: what the section is for. Tailscale
+// is a product name: keep it.
+func WebConsoleIntro() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleIntro() })
+}
+
+// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser on your phone or other computers, through Tail…"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: what the section is for. Tailscale
+// is a product name: keep it.
+func (msgs Messages) WebConsoleIntro() string {
+	return Catalog.Format(msgs.locale, "webConsoleIntro", nil)
+}
+
+// WebConsoleToggle says "Web console"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the switch that turns it on.
+func WebConsoleToggle() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleToggle() })
+}
+
+// WebConsoleToggle says "Web console"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the switch that turns it on.
+func (msgs Messages) WebConsoleToggle() string {
+	return Catalog.Format(msgs.locale, "webConsoleToggle", nil)
+}
+
+// WebConsoleWarning says "Every device signed in to Tailscale as you can use the console, approvals and payments included."
+// in the language the app shows.
+//
+// Settings › Phones › Web console, while it is on: who can use it.
+func WebConsoleWarning() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleWarning() })
+}
+
+// WebConsoleWarning says "Every device signed in to Tailscale as you can use the console, approvals and payments included."
+// in the language of msgs.
+//
+// Settings › Phones › Web console, while it is on: who can use it.
+func (msgs Messages) WebConsoleWarning() string {
+	return Catalog.Format(msgs.locale, "webConsoleWarning", nil)
+}
+
+// WebConsoleAddress says "Address"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the row with the console's address.
+func WebConsoleAddress() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleAddress() })
+}
+
+// WebConsoleAddress says "Address"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the row with the console's address.
+func (msgs Messages) WebConsoleAddress() string {
+	return Catalog.Format(msgs.locale, "webConsoleAddress", nil)
+}
+
+// WebConsoleAddressDesc says "Open it on your phone or another computer signed in to Tailscale as you."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: under the address.
+func WebConsoleAddressDesc() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleAddressDesc() })
+}
+
+// WebConsoleAddressDesc says "Open it on your phone or another computer signed in to Tailscale as you."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: under the address.
+func (msgs Messages) WebConsoleAddressDesc() string {
+	return Catalog.Format(msgs.locale, "webConsoleAddressDesc", nil)
+}
+
+// WebConsoleCopy says "Copy address"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the button that copies the console's
+// address.
+func WebConsoleCopy() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleCopy() })
+}
+
+// WebConsoleCopy says "Copy address"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the button that copies the console's
+// address.
+func (msgs Messages) WebConsoleCopy() string {
+	return Catalog.Format(msgs.locale, "webConsoleCopy", nil)
+}
+
+// WebConsoleCopied says "Address copied"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the toast after copying the address.
+func WebConsoleCopied() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleCopied() })
+}
+
+// WebConsoleCopied says "Address copied"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the toast after copying the address.
+func (msgs Messages) WebConsoleCopied() string {
+	return Catalog.Format(msgs.locale, "webConsoleCopied", nil)
+}
+
+// WebConsoleStarting says "Starting…"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: switched on, before it answers.
+func WebConsoleStarting() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleStarting() })
+}
+
+// WebConsoleStarting says "Starting…"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: switched on, before it answers.
+func (msgs Messages) WebConsoleStarting() string {
+	return Catalog.Format(msgs.locale, "webConsoleStarting", nil)
+}
+
+// WebConsoleTailscaleOff says "Tailscale isn't running on this computer, or isn't signed in."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer.
+func WebConsoleTailscaleOff() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleTailscaleOff() })
+}
+
+// WebConsoleTailscaleOff says "Tailscale isn't running on this computer, or isn't signed in."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer.
+func (msgs Messages) WebConsoleTailscaleOff() string {
+	return Catalog.Format(msgs.locale, "webConsoleTailscaleOff", nil)
+}
+
+// WebConsoleTagged says "This computer is tagged in Tailscale, so it belongs to no person and nobody can use the console."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer.
+func WebConsoleTagged() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleTagged() })
+}
+
+// WebConsoleTagged says "This computer is tagged in Tailscale, so it belongs to no person and nobody can use the console."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer.
+func (msgs Messages) WebConsoleTagged() string {
+	return Catalog.Format(msgs.locale, "webConsoleTagged", nil)
+}
+
+// WebConsoleNoHTTPS says "HTTPS certificates are off for your tailnet. In Tailscale's admin console, under DNS, click Enable HTTPS."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer. tailnet is
+// Tailscale's word: keep it.
+func WebConsoleNoHTTPS() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleNoHTTPS() })
+}
+
+// WebConsoleNoHTTPS says "HTTPS certificates are off for your tailnet. In Tailscale's admin console, under DNS, click Enable HTTPS."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer. tailnet is
+// Tailscale's word: keep it.
+func (msgs Messages) WebConsoleNoHTTPS() string {
+	return Catalog.Format(msgs.locale, "webConsoleNoHTTPS", nil)
+}
+
+// WebConsoleOpenTailscale says "Open Tailscale admin console"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the button under the HTTPS message
+// that opens Tailscale's admin console on its DNS page. Tailscale is a
+// product name: keep it.
+func WebConsoleOpenTailscale() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleOpenTailscale() })
+}
+
+// WebConsoleOpenTailscale says "Open Tailscale admin console"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the button under the HTTPS message
+// that opens Tailscale's admin console on its DNS page. Tailscale is a
+// product name: keep it.
+func (msgs Messages) WebConsoleOpenTailscale() string {
+	return Catalog.Format(msgs.locale, "webConsoleOpenTailscale", nil)
+}
+
+// WebConsoleCertFailed says "Tailscale couldn't get the HTTPS certificate: {detail}"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer. detail is
+// Tailscale's error.
+func WebConsoleCertFailed(detail string) string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleCertFailed(detail) })
+}
+
+// WebConsoleCertFailed says "Tailscale couldn't get the HTTPS certificate: {detail}"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer. detail is
+// Tailscale's error.
+func (msgs Messages) WebConsoleCertFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "webConsoleCertFailed", map[string]any{"detail": detail})
+}
+
+// WebConsoleListenFailed says "Couldn't listen on this computer's tailnet address: {detail}"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer. detail is
+// the system's error.
+func WebConsoleListenFailed(detail string) string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleListenFailed(detail) })
+}
+
+// WebConsoleListenFailed says "Couldn't listen on this computer's tailnet address: {detail}"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer. detail is
+// the system's error.
+func (msgs Messages) WebConsoleListenFailed(detail string) string {
+	return Catalog.Format(msgs.locale, "webConsoleListenFailed", map[string]any{"detail": detail})
 }

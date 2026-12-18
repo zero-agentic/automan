@@ -13094,492 +13094,6 @@
   "@updateWhereUnsigned": {
     "description": "Why this Automan cannot update itself: it is a local build. Shown only in other languages; in English internal/update's own words show."
   },
-  "webApprovalsTooMany": "At most {count} phones can answer approvals. Remove one first.",
-  "@webApprovalsTooMany": {
-    "description": "Settings › Phones › Web mirror: a toast when the person allows another phone while the most are added.",
-    "placeholders": {
-      "count": {
-        "type": "int",
-        "example": "8"
-      }
-    }
-  },
-  "webApprovalsToggle": "Answer approvals in the browser",
-  "@webApprovalsToggle": {
-    "description": "Settings › Phones › Web mirror: the switch that lets the person allow or deny a held step from a browser on their phone, through Tailscale."
-  },
-  "webApprovalsDesc": "Allow or deny a held step from your phone, through Tailscale. Each answer asks for Face ID, a fingerprint or the phone's passcode. Automan forgets the phones you add when it quits.",
-  "@webApprovalsDesc": {
-    "description": "Settings › Phones › Web mirror: the line under the switch Answer approvals in the browser."
-  },
-  "webApprovalsNeedsTailnet": "Works only through the tailnet link: run the tailscale serve command above first.",
-  "@webApprovalsNeedsTailnet": {
-    "description": "Settings › Phones › Web mirror: shown under Answer approvals in the browser while Tailscale does not serve the web mirror yet."
-  },
-  "webApprovalsAdd": "Add a phone",
-  "@webApprovalsAdd": {
-    "description": "Settings › Phones › Web mirror: the row that makes a link to open on the phone that should answer approvals."
-  },
-  "webApprovalsAddDesc": "Makes a link to open on your phone. It works once, for 5 minutes.",
-  "@webApprovalsAddDesc": {
-    "description": "Settings › Phones › Web mirror: the line under Add a phone."
-  },
-  "webApprovalsAddButton": "Make a link",
-  "@webApprovalsAddButton": {
-    "description": "Settings › Phones › Web mirror: the button of the row Add a phone, which makes the link."
-  },
-  "webApprovalsLink": "Link for your phone",
-  "@webApprovalsLink": {
-    "description": "Settings › Phones › Web mirror: the row with the link that adds a phone, once made."
-  },
-  "webApprovalsLinkDesc": "Open it on your phone, then come back here to allow it.",
-  "@webApprovalsLinkDesc": {
-    "description": "Settings › Phones › Web mirror: the line under Link for your phone."
-  },
-  "webApprovalsRequest": "A browser asks to answer approvals",
-  "@webApprovalsRequest": {
-    "description": "Settings › Phones › Web mirror: the title of a request from a browser that opened the link and made a passkey, waiting for the person to allow it."
-  },
-  "webApprovalsRequestDesc": "{browser} · {login}. Allow it only if your phone shows this code:",
-  "@webApprovalsRequestDesc": {
-    "description": "Settings › Phones › Web mirror: the line under A browser asks to answer approvals, followed by the six-digit code in large type. browser is as \"iPhone · Safari\", login the Tailscale login.",
-    "placeholders": {
-      "browser": {
-        "type": "String",
-        "example": "iPhone · Safari"
-      },
-      "login": {
-        "type": "String",
-        "example": "alex@example.com"
-      }
-    }
-  },
-  "webApprovalsUnknownBrowser": "A browser",
-  "@webApprovalsUnknownBrowser": {
-    "description": "Settings › Phones › Web mirror: stands for the browser's name in a request to answer approvals when Automan can't tell which browser it is."
-  },
-  "webApprovalsWhich": "Which phone is this browser on?",
-  "@webApprovalsWhich": {
-    "description": "Settings › Phones › Web mirror: in a request to answer approvals, the label of a menu of the phones connected to Automan, and Another device. The person picks one before Allow."
-  },
-  "webApprovalsWhichDesc": "While an agent uses that phone, and for 30 seconds after, Automan refuses answers from it: whoever drives the phone could tap Allow.",
-  "@webApprovalsWhichDesc": {
-    "description": "Settings › Phones › Web mirror: under webApprovalsWhich, why Automan asks."
-  },
-  "webApprovalsChoose": "Choose…",
-  "@webApprovalsChoose": {
-    "description": "Settings › Phones › Web mirror: the menu of webApprovalsWhich before the person picks a phone."
-  },
-  "webApprovalsOther": "Another device",
-  "@webApprovalsOther": {
-    "description": "Settings › Phones › Web mirror: in the menu of webApprovalsWhich, a device that is not a phone connected to Automan."
-  },
-  "webApprovalsOtherIPhone": "This browser says it runs on an iPhone, and an iPhone is connected to Automan. If it is that phone, choose it: otherwise an agent using it could answer.",
-  "@webApprovalsOtherIPhone": {
-    "description": "Settings › Phones › Web mirror: a warning under webApprovalsWhich when the person picks webApprovalsOther for a browser that says it runs on an iPhone while an iPhone is connected."
-  },
-  "webApprovalsOtherAndroid": "This browser says it runs on an Android phone, and an Android phone is connected to Automan. If it is that phone, choose it: otherwise an agent using it could answer.",
-  "@webApprovalsOtherAndroid": {
-    "description": "Settings › Phones › Web mirror: as webApprovalsOtherIPhone, for Android."
-  },
-  "webApprovalsNoDevice": "That phone is no longer connected to Automan. Choose again.",
-  "@webApprovalsNoDevice": {
-    "description": "Settings › Phones › Web mirror: a toast when the phone chosen in webApprovalsWhich went away before Allow."
-  },
-  "webApprovalsAllow": "Allow",
-  "@webApprovalsAllow": {
-    "description": "Settings › Phones › Web mirror: the button that adds the browser of a request."
-  },
-  "webApprovalsCopyLink": "Copy the link for your phone",
-  "@webApprovalsCopyLink": {
-    "description": "Settings › Phones › Web mirror: the accessible name of the copy button on the row Link for your phone."
-  },
-  "webApprovalsDeny": "Deny",
-  "@webApprovalsDeny": {
-    "description": "Settings › Phones › Web mirror: the button that turns a request down."
-  },
-  "webApprovalsPhones": "Phones that answer approvals",
-  "@webApprovalsPhones": {
-    "description": "Settings › Phones › Web mirror: the title of the list of browsers added to answer approvals."
-  },
-  "webApprovalsNoPhones": "None yet.",
-  "@webApprovalsNoPhones": {
-    "description": "Settings › Phones › Web mirror: under Phones that answer approvals when there are none."
-  },
-  "webApprovalsPhone": "{browser} · {login}",
-  "@webApprovalsPhone": {
-    "description": "Settings › Phones › Web mirror: a browser added to answer approvals. browser is as \"iPhone · Safari\", login the Tailscale login.",
-    "placeholders": {
-      "browser": {
-        "type": "String",
-        "example": "iPhone · Safari"
-      },
-      "login": {
-        "type": "String",
-        "example": "alex@example.com"
-      }
-    }
-  },
-  "webApprovalsPhoneOn": "{browser} · {login} · on {phone}",
-  "@webApprovalsPhoneOn": {
-    "description": "Settings › Phones › Web mirror: a browser added to answer approvals that runs on a phone connected to Automan. browser is as \"iPhone · Safari\", login the Tailscale login, phone the phone's name.",
-    "placeholders": {
-      "browser": {
-        "type": "String",
-        "example": "iPhone · Safari"
-      },
-      "login": {
-        "type": "String",
-        "example": "alex@example.com"
-      },
-      "phone": {
-        "type": "String",
-        "example": "Alex's iPhone"
-      }
-    }
-  },
-  "webApprovalsRemove": "Remove",
-  "@webApprovalsRemove": {
-    "description": "Settings › Phones › Web mirror: the button that takes a phone's right to answer approvals away."
-  },
-  "webApprovalsRemoved": "The phone can no longer answer approvals",
-  "@webApprovalsRemoved": {
-    "description": "Settings › Phones › Web mirror: a toast after Remove."
-  },
-  "webApprovalsPageTitle": "Automan approvals",
-  "@webApprovalsPageTitle": {
-    "description": "The approvals page in the browser: its title."
-  },
-  "webApprovalsPageTailnet": "Open this page through Tailscale, on a device signed in as the owner of the computer running Automan.",
-  "@webApprovalsPageTailnet": {
-    "description": "The approvals page: the request did not come through Tailscale from the owner of the computer."
-  },
-  "webApprovalsPageNotAdded": "This browser can't answer approvals yet. In Automan on your computer, open Settings › Phones › Web mirror and click Make a link next to Add a phone.",
-  "@webApprovalsPageNotAdded": {
-    "description": "The approvals page in a browser that was not added."
-  },
-  "webApprovalsPageNoPasskeys": "This browser can't use passkeys. Use Safari on iPhone or iPad, or Chrome on Android.",
-  "@webApprovalsPageNoPasskeys": {
-    "description": "The approvals page in a browser without passkeys (WebAuthn)."
-  },
-  "webApprovalsPageAddTitle": "Answer Automan's approvals on this phone",
-  "@webApprovalsPageAddTitle": {
-    "description": "The approvals page opened with the link that adds a phone: its title."
-  },
-  "webApprovalsPageAddBody": "The phone keeps a passkey for your computer, and asks for Face ID, a fingerprint or its passcode each time you answer.",
-  "@webApprovalsPageAddBody": {
-    "description": "The approvals page opened with the link that adds a phone: the text under its title."
-  },
-  "webApprovalsPageAddButton": "Add this phone",
-  "@webApprovalsPageAddButton": {
-    "description": "The approvals page: the button that makes the passkey."
-  },
-  "webApprovalsPageLinkUsed": "This link was already used, or is more than 5 minutes old. Make a new one in Automan's Settings.",
-  "@webApprovalsPageLinkUsed": {
-    "description": "The approvals page: the link that adds a phone does not work."
-  },
-  "webApprovalsPagePasskeyFailed": "No passkey was made: {detail}",
-  "@webApprovalsPagePasskeyFailed": {
-    "description": "The approvals page: making the passkey failed or was cancelled. detail is the browser's own message, in English.",
-    "placeholders": {
-      "detail": {
-        "type": "String",
-        "example": "The operation either timed out or was not allowed."
-      }
-    }
-  },
-  "webApprovalsPageCompareTitle": "Check the code on your computer",
-  "@webApprovalsPageCompareTitle": {
-    "description": "The approvals page after the passkey was made: its title."
-  },
-  "webApprovalsPageCompare": "Click Allow in Automan's Settings only if it shows this code.",
-  "@webApprovalsPageCompare": {
-    "description": "The approvals page after the passkey was made: under the code."
-  },
-  "webApprovalsPageTurnedDown": "Automan on your computer turned this browser down.",
-  "@webApprovalsPageTurnedDown": {
-    "description": "The approvals page: the person clicked Deny on the request in Automan's Settings."
-  },
-  "webApprovalsPageAdded": "This phone can answer approvals now. Keep this page open: approvals show here as they come.",
-  "@webApprovalsPageAdded": {
-    "description": "The approvals page right after the person allowed the phone."
-  },
-  "webApprovalsPageNone": "Nothing waits for you.",
-  "@webApprovalsPageNone": {
-    "description": "The approvals page when no approval is open."
-  },
-  "webApprovalsPageRemoved": "This browser can no longer answer approvals: it was removed in Automan, or Automan quit. Add it again from Settings › Phones › Web mirror.",
-  "@webApprovalsPageRemoved": {
-    "description": "The approvals page when its session no longer works."
-  },
-  "webApprovalsPageAllow": "Allow",
-  "@webApprovalsPageAllow": {
-    "description": "The approvals page: the button that allows the step once."
-  },
-  "webApprovalsPageDeny": "Deny",
-  "@webApprovalsPageDeny": {
-    "description": "The approvals page: the button that denies the step."
-  },
-  "webApprovalsPageConfirmAllow": "Tap again to allow",
-  "@webApprovalsPageConfirmAllow": {
-    "description": "The approvals page: the Allow button after the first tap; the second tap opens the passkey sheet."
-  },
-  "webApprovalsPageConfirmDeny": "Tap again to deny",
-  "@webApprovalsPageConfirmDeny": {
-    "description": "The approvals page: as webApprovalsPageConfirmAllow, for Deny."
-  },
-  "webApprovalsPageOnComputer": "Answer this one in Automan on your computer.",
-  "@webApprovalsPageOnComputer": {
-    "description": "The approvals page: on a card it cannot answer (an agent's first connection, opening a blocked app)."
-  },
-  "webApprovalsPageLeft": "{seconds} s left",
-  "@webApprovalsPageLeft": {
-    "description": "The approvals page: the time left to answer a card.",
-    "placeholders": {
-      "seconds": {
-        "type": "String",
-        "example": "42"
-      }
-    }
-  },
-  "webApprovalsPageTimedOut": "No answer in time: it counted as Deny.",
-  "@webApprovalsPageTimedOut": {
-    "description": "The approvals page: a card's time ran out."
-  },
-  "webApprovalsPageAlready": "Already answered, on the computer or another device.",
-  "@webApprovalsPageAlready": {
-    "description": "The approvals page: someone answered the card elsewhere first."
-  },
-  "webApprovalsPageLate": "Too late: the time ran out, and it counted as Deny.",
-  "@webApprovalsPageLate": {
-    "description": "The approvals page: the answer came after the card's time ran out."
-  },
-  "webApprovalsPageVerifyFailed": "Automan couldn't check the passkey. Try again.",
-  "@webApprovalsPageVerifyFailed": {
-    "description": "The approvals page: the answer's passkey check failed."
-  },
-  "webApprovalsPageNotAnswered": "Not answered.",
-  "@webApprovalsPageNotAnswered": {
-    "description": "The approvals page: the person cancelled the passkey sheet."
-  },
-  "webApprovalsPageAllowed": "Allowed.",
-  "@webApprovalsPageAllowed": {
-    "description": "The approvals page: the card was allowed from this phone."
-  },
-  "webApprovalsPageDenied": "Denied.",
-  "@webApprovalsPageDenied": {
-    "description": "The approvals page: the card was denied from this phone."
-  },
-  "webApprovalsPageRule": "Rule: {rule}",
-  "@webApprovalsPageRule": {
-    "description": "The approvals page: the rule that asked, on a card.",
-    "placeholders": {
-      "rule": {
-        "type": "String",
-        "example": "Payments"
-      }
-    }
-  },
-  "webApprovalsPageBusy": "An agent is using this phone, or just did, so it can't answer approvals now. Answer on the computer or on another phone.",
-  "@webApprovalsPageBusy": {
-    "description": "The approvals page, on a phone Automan drives, while an agent uses it."
-  },
-  "webApprovalsPageSlowDown": "Too many tries. Wait a minute, then make a new link in Automan.",
-  "@webApprovalsPageSlowDown": {
-    "description": "The approvals page: adding a phone was refused because of too many tries in a minute."
-  },
-  "webMirrorControlDesc": "Tap, swipe, Back and Home from the page. Pauses an agent's task.",
-  "@webMirrorControlDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorControlToggle, what control from the browser does."
-  },
-  "webMirrorControlLink": "Control link",
-  "@webMirrorControlLink": {
-    "description": "Settings › Phones › Web mirror: the row of the link that can also use the phone, on this computer."
-  },
-  "webMirrorControlLinkDesc": "For this computer.",
-  "@webMirrorControlLinkDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorControlLink."
-  },
-  "webMirrorControlTailnetLink": "Control link on your tailnet",
-  "@webMirrorControlTailnetLink": {
-    "description": "Settings › Phones › Web mirror: the row of the link that can also use the phone, through Tailscale."
-  },
-  "webMirrorControlTailnetLinkDesc": "Only for you, signed in to Tailscale as this computer's owner.",
-  "@webMirrorControlTailnetLinkDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorControlTailnetLink. Through Tailscale, only the tailnet login this computer is signed in as may use the phone."
-  },
-  "webMirrorControlToggle": "Let the browser use the phone",
-  "@webMirrorControlToggle": {
-    "description": "Settings › Phones › Web mirror: the switch that lets pages opened with the control link use the phone."
-  },
-  "webMirrorControlWarning": "Anyone with the control link can use the phone in any app, blocked ones included, without Automan's rules. Open it only on your own devices.",
-  "@webMirrorControlWarning": {
-    "description": "Settings › Phones › Web mirror: the amber warning while control from the browser is on."
-  },
-  "webMirrorControllers": "{count, plural, one {# can use the phone} other {# can use the phone}}",
-  "@webMirrorControllers": {
-    "description": "Settings › Phones › Web mirror: after webMirrorViewers, how many of those browsers can use the phone."
-  },
-  "webMirrorPageBack": "Back",
-  "@webMirrorPageBack": {
-    "description": "The web mirror's page: the button that presses Back on the phone."
-  },
-  "webMirrorPageControlOff": "Using the phone from the browser is off. Turn it on in Automan: Settings › Phones › Web mirror.",
-  "@webMirrorPageControlOff": {
-    "description": "The web mirror's page opened with the control link while control is off in Settings."
-  },
-  "webMirrorPageFullScreen": "Full screen",
-  "@webMirrorPageFullScreen": {
-    "description": "The web mirror's page: the button that shows the page full screen, and its tooltip."
-  },
-  "webMirrorPageHome": "Home",
-  "@webMirrorPageHome": {
-    "description": "The web mirror's page: the button that goes to the phone's home screen."
-  },
-  "webMirrorPageInControl": "You're in control: the agent's task is paused. Hand it back in Automan.",
-  "@webMirrorPageInControl": {
-    "description": "The web mirror's page, in the bar at the top, while the person's input paused an agent's task."
-  },
-  "webMirrorPageTailnetUser": "Through Tailscale, only the owner of the computer running Automan can use the phone: sign in to Tailscale on this device as them. Tagged devices and public links can't.",
-  "@webMirrorPageTailnetUser": {
-    "description": "The web mirror's page: the control link was opened through Tailscale without a signed-in user (a tagged device, or Tailscale Funnel). tailnet is Tailscale's word: keep it."
-  },
-  "webMirrorCopiedLink": "Link copied",
-  "@webMirrorCopiedLink": {
-    "description": "Settings › Phones › Web mirror: the toast after a Copy button copies a link to the web mirror."
-  },
-  "webMirrorCopyLink": "Copy the link",
-  "@webMirrorCopyLink": {
-    "description": "Settings › Phones › Web mirror: the accessibility label of the Copy button of the link on this computer."
-  },
-  "webMirrorCopyTailnetLink": "Copy the tailnet link",
-  "@webMirrorCopyTailnetLink": {
-    "description": "Settings › Phones › Web mirror: the accessibility label of the Copy button of the tailnet link. tailnet is Tailscale's word for the person's private network: keep it."
-  },
-  "webMirrorFailed": "Couldn't turn on the web mirror: {error}",
-  "@webMirrorFailed": {
-    "description": "Settings › Phones › Web mirror: in red under the switch when the mirror could not start, as when another program uses its port. error is the system's own words, in English."
-  },
-  "webMirrorIntro": "Watch phones in a browser, on this computer or your devices on Tailscale.",
-  "@webMirrorIntro": {
-    "description": "Settings › Phones › Web mirror: under the heading webMirrorTitle, what the web mirror is. Tailscale is a product name: keep it."
-  },
-  "webMirrorLink": "On this computer",
-  "@webMirrorLink": {
-    "description": "Settings › Phones › Web mirror: the row of the mirror's link on this computer (http://127.0.0.1:7466/)."
-  },
-  "webMirrorLinkDesc": "Open it in Safari, Chrome or Edge.",
-  "@webMirrorLinkDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorLink: the browsers that can show the phone's video. Product names: keep them."
-  },
-  "webMirrorNewLink": "Replace the link",
-  "@webMirrorNewLink": {
-    "description": "Settings › Phones › Web mirror: the row with the button that makes a new key for the links, so old links stop working."
-  },
-  "webMirrorNewLinkButton": "New link",
-  "@webMirrorNewLinkButton": {
-    "description": "Settings › Phones › Web mirror: the button on the webMirrorNewLink row."
-  },
-  "webMirrorNewLinkDesc": "Old links stop working and their viewers are cut off. Links also change each time Automan starts.",
-  "@webMirrorNewLinkDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorNewLink: what making a new link does."
-  },
-  "webMirrorNewLinkDone": "New link made. Copy it again.",
-  "@webMirrorNewLinkDone": {
-    "description": "Settings › Phones › Web mirror: the toast after New link."
-  },
-  "webMirrorNoViewers": "No one is watching",
-  "@webMirrorNoViewers": {
-    "description": "Settings › Phones › Web mirror: next to New link, while no browser shows the mirror."
-  },
-  "webMirrorOpen": "Open",
-  "@webMirrorOpen": {
-    "description": "Settings › Phones › Web mirror: the button that opens the mirror in the computer's web browser."
-  },
-  "webMirrorPageBadToken": "This link no longer works: its key was replaced. Copy it again in Automan: Settings › Phones › Web mirror.",
-  "@webMirrorPageBadToken": {
-    "description": "The web mirror's page in a browser: the link's key is wrong, as after New link. Settings › Phones › Web mirror is the place in Automan; translate it with the app's names."
-  },
-  "webMirrorPageConnecting": "Connecting to Automan…",
-  "@webMirrorPageConnecting": {
-    "description": "The web mirror's page in a browser: while it connects."
-  },
-  "webMirrorPageEnded": "The phone's picture stopped. Reconnecting…",
-  "@webMirrorPageEnded": {
-    "description": "The web mirror's page in a browser: the phone's video ended, as when the phone was unplugged."
-  },
-  "webMirrorPageInsecure": "Browsers decode video only on secure pages. Open the tailnet link (https://…) that Automan shows.",
-  "@webMirrorPageInsecure": {
-    "description": "The web mirror's page in a browser opened over plain HTTP from another device, where WebCodecs is not available. tailnet is Tailscale's word: keep it."
-  },
-  "webMirrorPageNoPhone": "No phone is connected to Automan. Waiting for one…",
-  "@webMirrorPageNoPhone": {
-    "description": "The web mirror's page in a browser: no phone is online."
-  },
-  "webMirrorPageNoToken": "This link has no key. Copy it again in Automan: Settings › Phones › Web mirror.",
-  "@webMirrorPageNoToken": {
-    "description": "The web mirror's page in a browser: opened without the key after the # of the link."
-  },
-  "webMirrorPageNoWebCodecs": "This browser can't decode video for the web mirror. Use a recent Safari, Chrome or Edge.",
-  "@webMirrorPageNoWebCodecs": {
-    "description": "The web mirror's page in a browser without WebCodecs."
-  },
-  "webMirrorPagePhone": "Phone",
-  "@webMirrorPagePhone": {
-    "description": "The web mirror's page in a browser: the accessibility label of the list that picks which phone to show."
-  },
-  "webMirrorPageReconnecting": "Lost the connection to Automan. Reconnecting…",
-  "@webMirrorPageReconnecting": {
-    "description": "The web mirror's page in a browser: the connection dropped."
-  },
-  "webMirrorPageStreamFailed": "Couldn't get the phone's picture: {detail}. Trying again…",
-  "@webMirrorPageStreamFailed": {
-    "description": "The web mirror's page in a browser: the phone's video did not open. detail is Automan's own words, in English."
-  },
-  "webMirrorPageTitle": "Phone screen · Automan",
-  "@webMirrorPageTitle": {
-    "description": "The web mirror's page: the browser tab's title."
-  },
-  "webMirrorPageUnsupported": "This browser can't decode the phone's {codec} video. Try Safari, or Chrome or Edge on a Mac or a Windows PC.",
-  "@webMirrorPageUnsupported": {
-    "description": "The web mirror's page in a browser that cannot decode the phone's codec. codec is \"HEVC (H.265)\" or \"H.264\"."
-  },
-  "webMirrorTailnetCommandLabel": "Command to serve the web mirror on your tailnet",
-  "@webMirrorTailnetCommandLabel": {
-    "description": "Settings › Phones › Web mirror: the accessibility label of the tailscale serve command. tailnet is Tailscale's word: keep it."
-  },
-  "webMirrorTailnetHint": "Browsers need HTTPS to play the video, which Tailscale provides. Run this once on this computer, then open {url} on your devices.",
-  "@webMirrorTailnetHint": {
-    "description": "Settings › Phones › Web mirror: above the tailscale serve command, while Tailscale is connected here but does not serve the mirror yet. url is as https://macbook.tail1234.ts.net:8443/. Tailscale is a product name: keep it."
-  },
-  "webMirrorTailnetLink": "On your tailnet",
-  "@webMirrorTailnetLink": {
-    "description": "Settings › Phones › Web mirror: the row of the mirror's link through Tailscale. tailnet is Tailscale's word: keep it."
-  },
-  "webMirrorTailnetLinkDesc": "For your devices on Tailscale.",
-  "@webMirrorTailnetLinkDesc": {
-    "description": "Settings › Phones › Web mirror: under webMirrorTailnetLink."
-  },
-  "webMirrorTailnetTitle": "Your other devices",
-  "@webMirrorTailnetTitle": {
-    "description": "Settings › Phones › Web mirror: the heading of the tailscale serve command."
-  },
-  "webMirrorTitle": "Web mirror",
-  "@webMirrorTitle": {
-    "description": "Settings › Phones: the heading of the part that shows phones in a web browser, and its accessibility label."
-  },
-  "webMirrorToggle": "Show phones in a web browser",
-  "@webMirrorToggle": {
-    "description": "Settings › Phones › Web mirror: the switch that turns the web mirror on."
-  },
-  "webMirrorViewers": "{count, plural, one {# browser is watching} other {# browsers are watching}}",
-  "@webMirrorViewers": {
-    "description": "Settings › Phones › Web mirror: next to New link, how many browsers show the mirror now (1 or more)."
-  },
-  "webMirrorWarning": "Anyone with the link sees every connected phone's screen, blocked apps and one-time codes included. Open it only on your own devices.",
-  "@webMirrorWarning": {
-    "description": "Settings › Phones › Web mirror: the amber warning while the web mirror is on."
-  },
   "wiFiAlsoAway": "Stopping it also stops Use away from home.",
   "@wiFiAlsoAway": {
     "description": "After wiFiOnDesc when the phone is used away from home too. Use away from home is awayTitle."
@@ -17248,16 +16762,6 @@
   "@datasetsErrStale": {
     "description": "Datasets: in red when an edit is refused because the dataset was saved since the grid read it (a task wrote back); the grid reads it again."
   },
-  "webApprovalsPageLeftMinutes": "{minutes} min left",
-  "@webApprovalsPageLeftMinutes": {
-    "description": "The approvals page: the time left to answer a held row of a task, in minutes.",
-    "placeholders": {
-      "minutes": {
-        "type": "String",
-        "example": "28"
-      }
-    }
-  },
   "gwConfirmOverwrite": "Overwrite {file}?",
   "@gwConfirmOverwrite": {
     "description": "The title of Automan's question before it overwrites a file on the computer, in a conversation on All phones. Shown only in other languages; in English the gateway's own words show.",
@@ -18336,5 +17840,81 @@
   "settingsPhonesNoMatch": "No phones match",
   "@settingsPhonesNoMatch": {
     "description": "Settings › Phones: the list when the search or the filter leaves no phone."
-  }
+  },
+  "consoleNavPhones": "Phones",
+  "@consoleNavPhones": {"description": "The web console: the sidebar row and bottom tab that open the wall of phones, and that page's title."},
+  "consoleNavNeeds": "Needs you",
+  "@consoleNavNeeds": {"description": "The web console: the sidebar row and bottom tab that open what needs the person (approvals, takeovers, rows to decide), and that panel's title."},
+  "consoleNavTasks": "Tasks",
+  "@consoleNavTasks": {"description": "The web console: the sidebar row and bottom tab that open the batch tasks, and that page's title."},
+  "consoleNavChat": "Chat",
+  "@consoleNavChat": {"description": "The web console: the sidebar row and bottom tab that open the conversation with Automan's assistant, and that page's title."},
+  "consoleNavAutomation": "Automation",
+  "@consoleNavAutomation": {"description": "The web console: the heading of the sidebar's section with Flows, Schedules, Datasets and Activity."},
+  "consoleNavFlows": "Flows",
+  "@consoleNavFlows": {"description": "The web console: the sidebar row that opens the recorded flows (RPA), and that page's title."},
+  "consoleNavSchedules": "Schedules",
+  "@consoleNavSchedules": {"description": "The web console: the sidebar row that opens the scheduled tasks, and that page's title."},
+  "consoleNavDatasets": "Datasets",
+  "@consoleNavDatasets": {"description": "The web console: the sidebar row that opens the datasets, the tables batch tasks run over, and that page's title."},
+  "consoleNavActivity": "Activity",
+  "@consoleNavActivity": {"description": "The web console: the sidebar row that opens the history of what agents did on the phones, and that page's title."},
+  "consoleNavMore": "More",
+  "@consoleNavMore": {"description": "The web console on a phone: the button at the top right that lists the pages without a bottom tab."},
+  "consoleSidebarCollapse": "Collapse sidebar",
+  "@consoleSidebarCollapse": {"description": "The web console: the button that narrows the sidebar to its icons."},
+  "consoleSidebarExpand": "Expand sidebar",
+  "@consoleSidebarExpand": {"description": "The web console: the button that widens the sidebar back to its names."},
+  "consoleClose": "Close",
+  "@consoleClose": {"description": "The web console: the button that closes a panel."},
+  "consoleConnected": "Connected",
+  "@consoleConnected": {"description": "The web console: the sidebar's footer after the computer's name, while the page hears from Automan."},
+  "consoleReconnecting": "Reconnecting…",
+  "@consoleReconnecting": {"description": "The web console: while the page has lost Automan and tries again."},
+  "consoleUnreachable": "Can't reach Automan",
+  "@consoleUnreachable": {"description": "The web console: the page could not load from Automan."},
+  "consoleReload": "Reload",
+  "@consoleReload": {"description": "The web console: the button that loads the page again."},
+  "consoleRefusedTitle": "This device can't use the console",
+  "@consoleRefusedTitle": {"description": "The web console: the heading of the page shown to a device that may not use it; the reason follows."},
+  "consoleRefusedSelf": "This is the computer Automan runs on. Use Automan's window here, or open the console on your phone or another computer.",
+  "@consoleRefusedSelf": {"description": "The web console opened on the computer Automan runs on."},
+  "consoleRefusedOtherUser": "This device is signed in to Tailscale as {login}, not as the person the computer running Automan is signed in as.",
+  "@consoleRefusedOtherUser": {"description": "The web console opened on a device of another person on the tailnet. login is that device's Tailscale login, such as someone@example.com. Tailscale is a product name: keep it.", "placeholders": {"login": {"type": "String"}}},
+  "consoleRefusedTagged": "This device is tagged in Tailscale, so it belongs to no person. Open the console on a device signed in to Tailscale as you.",
+  "@consoleRefusedTagged": {"description": "The web console opened on a tagged device (a server, say). Tailscale and tag are Tailscale's words: keep them."},
+  "consoleRefusedUnknown": "Automan can't tell which device this is on your tailnet. Check that Tailscale is on here, then reload.",
+  "@consoleRefusedUnknown": {"description": "The web console: no device on the tailnet has the address the request came from. tailnet is Tailscale's word: keep it."},
+  "consoleRefusedNoOwner": "The computer running Automan isn't signed in to Tailscale as a person right now.",
+  "@consoleRefusedNoOwner": {"description": "The web console: the computer Automan runs on is tagged, or Tailscale there is not running, so nobody may use the console."},
+  "webConsoleTitle": "Web console",
+  "@webConsoleTitle": {"description": "Settings › Phones: the heading of the section that turns the web console on."},
+  "webConsoleIntro": "Use the phones, what needs you, tasks and the assistant from a browser on your phone or other computers, through Tailscale.",
+  "@webConsoleIntro": {"description": "Settings › Phones › Web console: what the section is for. Tailscale is a product name: keep it."},
+  "webConsoleToggle": "Web console",
+  "@webConsoleToggle": {"description": "Settings › Phones › Web console: the switch that turns it on."},
+  "webConsoleWarning": "Every device signed in to Tailscale as you can use the console, approvals and payments included.",
+  "@webConsoleWarning": {"description": "Settings › Phones › Web console, while it is on: who can use it."},
+  "webConsoleAddress": "Address",
+  "@webConsoleAddress": {"description": "Settings › Phones › Web console: the row with the console's address."},
+  "webConsoleAddressDesc": "Open it on your phone or another computer signed in to Tailscale as you.",
+  "@webConsoleAddressDesc": {"description": "Settings › Phones › Web console: under the address."},
+  "webConsoleCopy": "Copy address",
+  "@webConsoleCopy": {"description": "Settings › Phones › Web console: the button that copies the console's address."},
+  "webConsoleCopied": "Address copied",
+  "@webConsoleCopied": {"description": "Settings › Phones › Web console: the toast after copying the address."},
+  "webConsoleStarting": "Starting…",
+  "@webConsoleStarting": {"description": "Settings › Phones › Web console: switched on, before it answers."},
+  "webConsoleTailscaleOff": "Tailscale isn't running on this computer, or isn't signed in.",
+  "@webConsoleTailscaleOff": {"description": "Settings › Phones › Web console: why it does not answer."},
+  "webConsoleTagged": "This computer is tagged in Tailscale, so it belongs to no person and nobody can use the console.",
+  "@webConsoleTagged": {"description": "Settings › Phones › Web console: why it does not answer."},
+  "webConsoleNoHTTPS": "HTTPS certificates are off for your tailnet. In Tailscale's admin console, under DNS, click Enable HTTPS.",
+  "@webConsoleNoHTTPS": {"description": "Settings › Phones › Web console: why it does not answer. tailnet is Tailscale's word: keep it."},
+  "webConsoleOpenTailscale": "Open Tailscale admin console",
+  "@webConsoleOpenTailscale": {"description": "Settings › Phones › Web console: the button under the HTTPS message that opens Tailscale's admin console on its DNS page. Tailscale is a product name: keep it."},
+  "webConsoleCertFailed": "Tailscale couldn't get the HTTPS certificate: {detail}",
+  "@webConsoleCertFailed": {"description": "Settings › Phones › Web console: why it does not answer. detail is Tailscale's error.", "placeholders": {"detail": {"type": "String"}}},
+  "webConsoleListenFailed": "Couldn't listen on this computer's tailnet address: {detail}",
+  "@webConsoleListenFailed": {"description": "Settings › Phones › Web console: why it does not answer. detail is the system's error.", "placeholders": {"detail": {"type": "String"}}}
 }
