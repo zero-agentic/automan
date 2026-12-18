@@ -403,7 +403,7 @@ const (
 func (jr *jobRun) lookAt(share int, values bool) waitItem {
 	snap := jr.snapshot()
 	it := waitItem{id: snap.ID}
-	latest := snap.latestSubs()
+	latest := snap.Latest()
 	var done, failed int
 	for _, s := range latest {
 		switch s.State {
@@ -564,7 +564,7 @@ func (r *Runner) resume(jr *jobRun, gr *grantRun) error {
 // requeueLocked queues a new attempt of each row whose latest attempt is one
 // that pick takes. The caller holds jr.mu.
 func (jr *jobRun) requeueLocked(pick func(SubTask) bool) {
-	for _, s := range jr.job.latestSubs() {
+	for _, s := range jr.job.Latest() {
 		if s.Row > 0 && pick(s) {
 			jr.job.Subs = append(jr.job.Subs, s.next())
 		}

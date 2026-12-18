@@ -70,7 +70,7 @@ func (a *app) jobAsks(j operator.Job) jobAsks {
 	if needs := a.needsOfJob(j.ID); len(needs) > 0 {
 		k.bunches = gateway.GroupNeeds(needs, a.jobMode(j.ID))
 	}
-	for i, sub := range latestSubs(j) {
+	for i, sub := range j.Latest() {
 		switch sub.State {
 		case operator.SubHeld:
 			k.held = append(k.held, subRow{i + 1, sub})
@@ -133,7 +133,7 @@ type needsJob struct {
 
 // row is the row of the task a request is for, or "".
 func (j needsJob) row(n gateway.NeedView) string {
-	if subs := latestSubs(j.job()); n.Row >= 1 && n.Row <= len(subs) {
+	if subs := j.job().Latest(); n.Row >= 1 && n.Row <= len(subs) {
 		return rowLabel(n.Row, subs[n.Row-1])
 	}
 	return ""
@@ -267,7 +267,7 @@ func (a *app) decideAll(b gateway.NeedGroup, d gateway.Decision) {
 
 // subOf is a row's latest attempt in the task as it is now.
 func (j needsJob) subOf(row int) operator.SubTask {
-	if subs := latestSubs(j.job()); row >= 1 && row <= len(subs) {
+	if subs := j.job().Latest(); row >= 1 && row <= len(subs) {
 		return subs[row-1]
 	}
 	return operator.SubTask{}
@@ -540,7 +540,7 @@ func (a *app) needsJobGroup(j needsJob) {
 func (a *app) heldCount(jobs []operator.Job) int {
 	n := 0
 	for _, j := range jobs {
-		for _, sub := range latestSubs(j) {
+		for _, sub := range j.Latest() {
 			if sub.State == operator.SubHeld || sub.State == operator.SubReview {
 				n++
 			}

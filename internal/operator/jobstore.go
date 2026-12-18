@@ -395,7 +395,7 @@ func sweepable(j Job, last time.Time) ([]string, bool) {
 		}
 	}
 	waits := len(tasks) == 0 && (j.State == JobProposed || j.State == JobInterrupted) ||
-		slices.ContainsFunc(j.latestSubs(), func(s SubTask) bool { return s.State == SubReview || s.State == SubHeld })
+		slices.ContainsFunc(j.Latest(), func(s SubTask) bool { return s.State == SubReview || s.State == SubHeld })
 	if j.State.Live() || waits || len(tasks) == 0 && time.Since(last) < noTaskAfter {
 		return nil, false
 	}

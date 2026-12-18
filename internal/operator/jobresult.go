@@ -27,8 +27,9 @@ func (j Job) rowCount() int {
 	return n
 }
 
-// latestSubs is the latest attempt of each row, by row, from 1.
-func (j Job) latestSubs() []SubTask {
+// Latest is the latest attempt of each row, by row, from 1; a row with
+// none is the zero SubTask.
+func (j Job) Latest() []SubTask {
 	out := make([]SubTask, j.rowCount())
 	for _, s := range j.Subs {
 		if s.Row >= 1 && s.Row <= len(out) {
@@ -51,7 +52,7 @@ type exportRow struct {
 
 func (j Job) export() []exportRow {
 	out := make([]exportRow, j.rowCount())
-	for i, s := range j.latestSubs() {
+	for i, s := range j.Latest() {
 		values := make(map[string]string, len(j.Columns))
 		for c, name := range j.Columns {
 			if i < len(j.Rows) && c < len(j.Rows[i]) {
@@ -169,7 +170,7 @@ func (jr *jobRun) retryStateLocked(rows []int) (JobState, error) {
 	if state == JobInterrupted || state == JobProposed || state.Live() && jr.stopping {
 		return "", ErrJobState
 	}
-	latest := jr.job.latestSubs()
+	latest := jr.job.Latest()
 	for i, row := range rows {
 		if row < 1 || row > len(latest) || slices.Index(rows, row) != i || !retryState(latest[row-1].State) {
 			return "", ErrRowState
