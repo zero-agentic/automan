@@ -14,6 +14,8 @@ import (
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/schedule"
 )
 
@@ -376,6 +378,33 @@ func TestScheduleTemplateDialog(t *testing.T) {
 	ta.sync()
 	if got := ta.schedulesOf(id); len(got) != 1 {
 		t.Errorf("the phone's schedules: %+v", got)
+	}
+}
+
+// A flow's schedule opens with the flow and its phones, and Save keeps
+// the flow.
+func TestScheduleFlowDialog(t *testing.T) {
+	ta, sp, tt, id := newSchedApp(t)
+	flow, err := sp.flows.Save(spec.Flow{Version: 1, Name: "Daily prices", Steps: []spec.Step{{ID: "s", Kind: spec.KindBatch, Batch: []spec.Op{{Tool: "key", Key: "home"}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sc, err := ta.opt.Schedules.Save(schedule.Schedule{Flow: flow.ID, Target: schedule.Target{Phones: []string{id}}, Repeat: schedule.Daily,
+		Times: []string{"09:30"}, Mode: policy.ModeRules}, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	ta.openSchedule(sc.ID)
+	frameUntil(t, ta, tt, "Daily prices")
+	if _, ok := tt.AccessByRole(mg.RoleTextField, locales.SchedTask()); ok || tt.HasText(locales.SchedCondition()) {
+		t.Errorf("a task's fields: %q", tt.Texts())
+	}
+	chooseOption(t, tt, locales.SendTarget(), locales.RpaTargetIdle())
+	press(t, tt, locales.SettingsSave())
+	tt.Frame()
+	got, _ := ta.opt.Schedules.Get(sc.ID)
+	if ta.sched.open.Peek() || got.Flow != flow.ID || !got.Target.IsZero() || got.Task != "" || got.Device != "" || got.Mode != policy.ModeRules {
+		t.Errorf("open %v, saved %+v", ta.sched.open.Peek(), got)
 	}
 }
 
