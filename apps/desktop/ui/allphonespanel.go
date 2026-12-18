@@ -10,6 +10,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
@@ -192,12 +193,12 @@ func (a *app) deleteAssistantConversation(id string) {
 func (a *app) assistantThreadPane(pp *phonePanel, th *mg.Memo[thread]) {
 	now := ticking(func() bool { return th.Get().running() })
 	mg.DynamicOn(func() string { return th.Get().ref.key() }, func(tkey string) {
-		items := mg.NewMemoFunc(func() []item {
+		items := mg.NewMemoFunc(func() []convview.Item {
 			t := th.Get()
 			if t.conv == nil {
 				return nil
 			}
-			return buildThread(threadInput{Conv: t.conv, Now: time.Now()})
+			return convview.Build(convview.Input{Conv: t.conv, Now: time.Now()})
 		}, nil)
 		mg.ScrollView().FollowEnd().Style(threadScroll).Label(locales.ThreadLabel()).Children(func() {
 			mg.Show(func() bool { return th.Get().failed != nil }, func() { a.threadFailed(th) })
@@ -205,7 +206,7 @@ func (a *app) assistantThreadPane(pp *phonePanel, th *mg.Memo[thread]) {
 				mg.Box().Style(s.Grow(1), s.Align(s.Center), s.Justify(s.Center), s.Padding(sp6)).Children(func() { spinner() })
 			})
 			mg.Show(func() bool { t := th.Get(); return !t.loading && t.failed == nil && len(items.Get()) == 0 }, a.assistantEmpty)
-			mg.ForStore(items, itemKey, func(it *mg.Store[item]) { a.threadItem(pp, nil, th, it, tkey, now) })
+			mg.ForStore(items, itemKey, func(it *mg.Store[convview.Item]) { a.threadItem(pp, nil, th, it, tkey, now) })
 		})
 	})
 }
@@ -248,13 +249,13 @@ func (a *app) assistantAgentButton(dr *draft) {
 // assistantRunBody is an opened run of the assistant's: what Automan wrote
 // between its calls, whole, each call with how it went, and while it runs what
 // the model writes now.
-func (a *app) assistantRunBody(pp *phonePanel, th *mg.Memo[thread], it *mg.Store[item], live *mg.Memo[liveNow], key string) {
+func (a *app) assistantRunBody(pp *phonePanel, it *mg.Store[convview.Item], live *mg.Memo[convview.Now], key string) {
 	type stepRows struct {
 		entries []stepEntry
 		earlier int
 	}
 	rows := mg.NewMemoFunc(func() stepRows {
-		steps := it.Get().Calls
+		steps := it.Get().Run.Calls
 		from := 0
 		if !pp.all.Has(key) {
 			from = max(0, len(steps)-stepsShown)
@@ -279,12 +280,12 @@ func (a *app) assistantRunBody(pp *phonePanel, th *mg.Memo[thread], it *mg.Store
 			a.callRow(e, key, true)
 		})
 		mg.Show(func() bool {
-			_, hasLive := live.Get().line()
-			return len(entries.Get()) == 0 && !(it.Get().Live && hasLive)
+			_, hasLive := nowLine(live.Get())
+			return len(entries.Get()) == 0 && !(it.Get().Run.Live && hasLive)
 		}, func() {
 			mg.Text(locales.ThreadNoSteps()).Style(caption, s.TextColor(pal.ink3))
 		})
-		mg.Show(func() bool { return it.Get().Live }, func() {
+		mg.Show(func() bool { return it.Get().Run.Live }, func() {
 			liveSteps(live, key, pp.open)
 		})
 	})
@@ -294,15 +295,16 @@ func (a *app) assistantRunBody(pp *phonePanel, th *mg.Memo[thread], it *mg.Store
 
 // cardItem is what a call of the assistant's started: tasks on phones, or a
 // batch task, proposed or running.
-func (a *app) cardItem(th *mg.Memo[thread], st operator.Step) {
-	if st.Call != "" {
-		a.tasksCard(th, st.Call)
+func (a *app) cardItem(it *mg.Store[convview.Item]) {
+	card := it.Peek().Card
+	if card.Call != "" {
+		a.tasksCard(it)
 		return
 	}
 	a.followJobs()
 	job := mg.NewMemoFunc(func() operator.Job {
 		for _, j := range a.jobs.list.Get() {
-			if j.ID == st.Job {
+			if j.ID == card.Job {
 				return j
 			}
 		}
@@ -339,20 +341,8 @@ func (a *app) cardItem(th *mg.Memo[thread], st operator.Step) {
 // tasksCard is the tasks a subagent call of conv's started: for each, its
 // phone, its step in a chain, how it stands and its last step or summary;
 // a click opens one that started in its phone's thread.
-func (a *app) tasksCard(th *mg.Memo[thread], call string) {
-	tasks := mg.NewMemoFunc(func() []operator.Task {
-		c := th.Get().conv
-		if c == nil {
-			return nil
-		}
-		var out []operator.Task
-		for _, t := range c.Tasks {
-			if t.Call == call {
-				out = append(out, t)
-			}
-		}
-		return out
-	}, nil)
+func (a *app) tasksCard(it *mg.Store[convview.Item]) {
+	tasks := mg.NewMemoFunc(func() []operator.Task { return it.Get().Card.Tasks }, nil)
 	mg.Column().Style(s.Radius(rCard), s.BorderWidth(1), s.BorderColor(pal.line), s.Background(pal.card), s.Overflow(s.Clip)).Children(func() {
 		mg.For(tasks, func(t operator.Task) string { return t.ID }, func(t operator.Task) {
 			first := func() bool {

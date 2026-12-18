@@ -10,12 +10,13 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
 
-func itemKey(it item) string { return it.ID }
+func itemKey(it convview.Item) string { return it.ID }
 
 // threadPane is a phone's thread: the phone's notices, then the items of
 // its conversation or task, oldest first. It follows the end while the
@@ -24,12 +25,12 @@ func (a *app) threadPane(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *m
 	now := ticking(func() bool { return th.Get().running() })
 	a.runCards(dev)
 	mg.DynamicOn(func() string { return th.Get().ref.key() }, func(tkey string) {
-		items := mg.NewMemoFunc(func() []item {
+		items := mg.NewMemoFunc(func() []convview.Item {
 			t := th.Get()
 			if t.conv == nil && t.task == nil {
 				return nil
 			}
-			return buildThread(threadInput{Conv: t.conv, Task: t.task, Receipts: a.receiptsOf(t), Now: time.Now()})
+			return convview.Build(convview.Input{Conv: t.conv, Task: t.task, Receipts: a.receiptsOf(t), Now: time.Now()})
 		}, nil)
 		mg.ScrollView().FollowEnd().Style(threadScroll).Label(locales.ThreadLabel()).Children(func() {
 			a.companionCard(dev)
@@ -41,7 +42,7 @@ func (a *app) threadPane(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *m
 			mg.Show(func() bool { t := th.Get(); return !t.loading && t.failed == nil && len(items.Get()) == 0 }, func() {
 				a.threadEmpty(dev, th)
 			})
-			mg.ForStore(items, itemKey, func(it *mg.Store[item]) { a.threadItem(pp, dev, th, it, tkey, now) })
+			mg.ForStore(items, itemKey, func(it *mg.Store[convview.Item]) { a.threadItem(pp, dev, th, it, tkey, now) })
 		})
 	})
 }
@@ -79,31 +80,31 @@ func (a *app) threadFailed(th *mg.Memo[thread]) {
 
 // threadItem is an item of a thread in panel pp, on phone dev (nil for the
 // assistant's).
-func (a *app) threadItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[item], tkey string, now func() time.Time) {
+func (a *app) threadItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[convview.Item], tkey string, now func() time.Time) {
 	x := it.Peek()
 	switch x.Kind {
-	case itemDay:
+	case convview.KindDay:
 		daySeparator(x.At)
-	case itemPerson:
-		a.personBubble(th.Peek(), x)
-	case itemAgent:
-		agentBubble(x)
-	case itemRun:
+	case convview.KindPerson:
+		a.personBubble(th.Peek(), *x.Message)
+	case convview.KindAgent:
+		agentBubble(*x.Message)
+	case convview.KindRun:
 		a.runItem(pp, dev, th, it, tkey, now)
-	case itemReply:
+	case convview.KindReply:
 		a.replyItem(th, x, tkey)
-	case itemMemory:
+	case convview.KindMemory:
 		a.memoryCard(th)
-	case itemReceipt:
+	case convview.KindReceipt:
 		a.receiptItem(dev, *x.Receipt)
-	case itemModel:
+	case convview.KindModel:
 		a.modelSwitched(*x.Switch)
-	case itemCompaction:
+	case convview.KindCompaction:
 		if c := th.Peek().conv; c != nil {
 			compactionItem(*c, *x.Compaction)
 		}
-	case itemCard:
-		a.cardItem(th, *x.Card)
+	case convview.KindCard:
+		a.cardItem(it)
 	}
 }
 
@@ -220,15 +221,14 @@ var (
 // personBubble is what the person said, or the task an agent handed over:
 // to the phone (an outside agent's task) or to Automan. The first message of
 // a conversation says where it came from.
-func (a *app) personBubble(th thread, it item) {
-	m := it.Msg
+func (a *app) personBubble(th thread, m convview.Message) {
 	outside := th.conv == nil
-	handed := it.Opening && m.From != ""
+	handed := m.Opening && m.From != ""
 	bubble(true, outside || handed).Children(func() {
-		if it.Opening {
-			a.openingChips(th, m.From)
+		if m.Opening {
+			a.openingChips(th, m)
 		}
-		messageChips(it)
+		messageChips(m)
 		for _, q := range m.Quotes {
 			quoteText(q, fsSmall, 3)
 		}
@@ -241,27 +241,26 @@ func (a *app) personBubble(th thread, it item) {
 // openingChips say where a conversation came from: an outside agent's task
 // for the phone, a task an agent handed Automan, a scheduled task, a row of
 // a batch task.
-func (a *app) openingChips(th thread, from string) {
+func (a *app) openingChips(th thread, m convview.Message) {
 	if th.conv == nil {
-		threadChip(icRobot, locales.ThreadHandedToPhone(nonEmpty(from, locales.AgentGeneric())), false)
+		threadChip(icRobot, locales.ThreadHandedToPhone(nonEmpty(m.From, locales.AgentGeneric())), false)
 		return
 	}
-	conv := th.conv
-	if from != "" {
-		threadChip(icRobot, locales.AskByAgent(from), false)
+	if m.From != "" {
+		threadChip(icRobot, locales.AskByAgent(m.From), false)
 	}
-	if conv.Scheduled != nil {
+	if m.Scheduled {
 		threadChip(icCalendar, locales.ThreadScheduled(), true)
 	}
-	if conv.Job != "" {
-		title := conv.Job
-		if j, ok := a.opt.Pilot.Job(conv.Job); ok {
+	if m.Job != "" {
+		title := m.Job
+		if j, ok := a.opt.Pilot.Job(m.Job); ok {
 			title = j.Spec.Heading()
 		}
-		text := locales.AskOfJob(conv.Row, title)
+		text := locales.AskOfJob(m.Row, title)
 		mg.ButtonBase().Label(text).Style(threadChipStyle, accentChip, fade, s.Hover(s.Background(pal.accent.Alpha(0.22)))).
 			OnClick(func() {
-				a.showJob(conv.Job)
+				a.showJob(m.Job)
 			}).Children(func() {
 			mg.Text(text).Style(s.FontSize(fsCaption), s.SingleLine(true), s.MinWidth(0))
 		})
@@ -270,34 +269,34 @@ func (a *app) openingChips(th thread, from string) {
 
 // messageChips say what went with a message: the phones selected, the
 // files attached, how many pictures, and a question about the screen.
-func messageChips(it item) {
-	if it.Pictures == 0 && !it.Screen && it.Phones == 0 && len(it.Files) == 0 {
+func messageChips(m convview.Message) {
+	if m.Pictures == 0 && !m.Screen && m.Phones == 0 && len(m.Files) == 0 {
 		return
 	}
 	mg.Row().Style(s.Wrap(true), s.Gap(sp1)).Children(func() {
-		if it.Phones > 0 {
-			threadChip(icGrid, locales.WallSelected(it.Phones), true)
+		if m.Phones > 0 {
+			threadChip(icGrid, locales.WallSelected(m.Phones), true)
 		}
-		for _, f := range it.Files {
+		for _, f := range m.Files {
 			threadChip(icAttach, f, true)
 		}
-		if it.Pictures > 0 {
-			threadChip(icPicture, locales.AskPictures(it.Pictures), true)
+		if m.Pictures > 0 {
+			threadChip(icPicture, locales.AskPictures(m.Pictures), true)
 		}
-		if it.Screen {
+		if m.Screen {
 			threadChip(icEye, locales.AskScreen(), true)
 		}
 	})
 }
 
 // agentBubble is a message from the agent that handed Automan the task.
-func agentBubble(it item) {
+func agentBubble(m convview.Message) {
 	bubble(false, true).Children(func() {
 		mg.Row().Style(s.Gap(6), s.Align(s.Center)).Children(func() {
 			mg.Icon(icRobot).Style(s.FontSize(iconSmall), s.TextColor(pal.ink2))
-			mg.Text(it.Msg.From).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink2))
+			mg.Text(m.From).Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink2))
 		})
-		mg.Text(it.Msg.Text).Style(bubbleText).Selectable()
+		mg.Text(m.Text).Style(bubbleText).Selectable()
 	})
 }
 
@@ -320,11 +319,12 @@ type runState struct {
 }
 
 // runStateOf is how a thread's run reads, followed.
-func (a *app) runStateOf(th thread, it item) runState {
-	if !it.Until.IsZero() {
-		return runState{word: locales.ThreadRunActions(actions(it.Steps, it.Calls)), col: pal.ink3}
+func (a *app) runStateOf(th thread, it convview.Item) runState {
+	r := it.Run
+	if !r.Until.IsZero() {
+		return runState{word: locales.ThreadRunActions(r.Actions), col: pal.ink3}
 	}
-	if it.Live {
+	if r.Live {
 		switch {
 		case th.task == nil && th.conv != nil && th.conv.Waiting != "":
 			return runState{word: locales.TasksStatusWaiting(), col: pal.amberDot, live: true}
@@ -343,26 +343,27 @@ func (a *app) runStateOf(th thread, it item) runState {
 	}
 	st := it.Stretch
 	title, reason := pilotEnd(operator.Status{End: st.End, Summary: st.Summary, By: st.By, Config: th.conv.Config, Priced: th.conv.Priced})
-	if replyOf(*st) {
+	if r.Replied {
 		reason = ""
 	}
-	r := runState{word: title, reason: reason, col: pal.amberDot}
+	rs := runState{word: title, reason: reason, col: pal.amberDot}
 	switch st.End {
 	case runtime.Done:
-		r.check, r.col = true, pal.green
+		rs.check, rs.col = true, pal.green
 	case runtime.Stopped:
-		r.col = pal.ink3
+		rs.col = pal.ink3
 	}
-	return r
+	return rs
 }
 
 // runMeta is how much a run did and used: "12 steps · US$0.18 · 2 min";
 // for a part a message cut off, only how long it took.
 // now is called only while the run is still active so finished runs do not
 // subscribe to the 1-second clock.
-func runMeta(th thread, it item, now func() time.Time) string {
-	if !it.Until.IsZero() {
-		return elapsed(it.Until.Sub(it.At))
+func runMeta(th thread, it convview.Item, now func() time.Time) string {
+	r := it.Run
+	if r != nil && !r.Until.IsZero() {
+		return elapsed(r.Until.Sub(it.At))
 	}
 	if th.conv == nil {
 		if th.task == nil {
@@ -377,7 +378,7 @@ func runMeta(th thread, it item, now func() time.Time) string {
 		return locales.AskSteps(len(th.task.Steps)) + " · " + elapsed(d)
 	}
 	st := *it.Stretch
-	if it.Live {
+	if r != nil && r.Live {
 		st.Steps, st.Cost, st.Tokens = runCounts(*th.conv)
 	}
 	parts := []string{locales.AskSteps(st.Steps)}
@@ -412,7 +413,7 @@ type liveLine struct {
 
 // runItem is a run of the model: a line with its state, which opens on its
 // steps. While it runs, the folded line shows the step it is on.
-func (a *app) runItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[item], tkey string, now func() time.Time) {
+func (a *app) runItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[convview.Item], tkey string, now func() time.Time) {
 	key := tkey + "/" + it.Peek().ID
 	open := func() bool { return pp.open.Has(key) }
 	rs := mg.NewMemo(func() runState { return a.runStateOf(th.Get(), it.Get()) })
@@ -424,13 +425,13 @@ func (a *app) runItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 	})
 	meta := func() string { return runMeta(th.Get(), it.Get(), now) }
 	run := mg.NewMemoFunc(func() gateway.TaskView { return runTask(th.Get(), it.Get()) }, nil)
-	live := mg.NewMemo(func() liveNow { return a.liveAnswer(th.Get().conv) })
+	live := mg.NewMemo(func() convview.Now { return a.liveAnswer(th.Get().conv) })
 	line := mg.NewMemo(func() liveLine {
-		if text, ok := live.Get().line(); ok {
+		if text, ok := nowLine(live.Get()); ok {
 			return liveLine{text: text}
 		}
-		t, calls := run.Get(), it.Get().Calls
-		rows := runRows(t.Steps, calls)
+		t, calls := run.Get(), it.Get().Run.Calls
+		rows := convview.Rows(t.Steps, calls)
 		if n := len(rows); n > 0 && rows[n-1] >= len(t.Steps) {
 			return liveLine{text: a.stepText(calls[rows[n-1]-len(t.Steps)])}
 		}
@@ -484,7 +485,7 @@ func (a *app) runItem(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 		}, compactFailed)
 		mg.Show(open, func() {
 			if dev == nil {
-				a.assistantRunBody(pp, th, it, live, key)
+				a.assistantRunBody(pp, it, live, key)
 				return
 			}
 			a.runBody(pp, dev, th, it, run, agent, live, key)
@@ -496,12 +497,12 @@ var runHead = s.Of(s.Gap(7), s.Align(s.Center), s.Justify(s.Start), s.Padding(2,
 
 // runTask is a run's steps as a task of their own, which reads as running
 // while the run does.
-func runTask(th thread, it item) gateway.TaskView {
-	t := gateway.TaskView{State: gateway.TaskDone, Steps: it.Steps}
+func runTask(th thread, it convview.Item) gateway.TaskView {
+	t := gateway.TaskView{State: gateway.TaskDone, Steps: it.Run.Steps}
 	if th.task != nil {
 		t.ID, t.DeviceID, t.DeviceName, t.Agent, t.Title = th.task.ID, th.task.DeviceID, th.task.DeviceName, th.task.Agent, th.task.Title
 		t.Mode, t.ModeFrom = th.task.Mode, th.task.ModeFrom
-		if it.Live {
+		if it.Run.Live {
 			t.State = th.task.State
 		}
 	}
@@ -510,8 +511,8 @@ func runTask(th thread, it item) gateway.TaskView {
 
 // runBody is an opened run: who ran it where and for how long, why it is
 // read only, its steps, and in Developer mode the switch to its tool calls.
-func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[item],
-	run *mg.Memo[gateway.TaskView], agent *mg.Memo[string], live *mg.Memo[liveNow], key string) {
+func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread], it *mg.Store[convview.Item],
+	run *mg.Memo[gateway.TaskView], agent *mg.Memo[string], live *mg.Memo[convview.Now], key string) {
 	devMode := func() bool { return a.settings.Get().DeveloperMode }
 	tech := mg.NewSignal(pp.tech.PeekHas(key))
 	mg.Column().Style(runBodyStyle).Children(func() {
@@ -523,7 +524,7 @@ func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 			return strings.Join(append(meta, dev.Get().Info.Name), " · ")
 		}).Style(caption, s.TextColor(pal.ink3), s.MarginBottom(sp1))
 		note := func() string {
-			if !it.Get().Live || th.Get().task == nil {
+			if !it.Get().Run.Live || th.Get().task == nil {
 				return ""
 			}
 			return readOnlyNote(run.Get())
@@ -533,14 +534,10 @@ func (a *app) runBody(pp *phonePanel, dev *mg.Memo[gateway.DeviceView], th *mg.M
 		})
 		mg.Show(func() bool { return devMode() && tech.Get() }, func() { techSteps(run.Get) }, func() {
 			a.runSteps(func() ([]stepEntry, int) {
-				t := th.Get()
-				var thoughts map[int]string
-				if t.task != nil {
-					thoughts = stepThoughts(t.conv, t.task.Steps)
-				}
-				return a.stepEntries(run.Get(), it.Get().Calls, pp.all.Has(key), thoughts)
-			}, key, pp.all, func() bool { _, ok := live.Get().line(); return it.Get().Live && ok })
-			mg.Show(func() bool { return it.Get().Live }, func() { liveSteps(live, key, pp.open) })
+				r := it.Get().Run
+				return a.stepEntries(run.Get(), r.Calls, pp.all.Has(key), r.Thoughts)
+			}, key, pp.all, func() bool { _, ok := nowLine(live.Get()); return it.Get().Run.Live && ok })
+			mg.Show(func() bool { return it.Get().Run.Live }, func() { liveSteps(live, key, pp.open) })
 		})
 		mg.Show(devMode, func() {
 			mg.Row().Style(s.Gap(sp2), s.Align(s.Center), s.Margin(6, 0, 0, 0), s.PaddingTop(6), s.BorderWidth(1, 0, 0, 0), s.BorderColor(pal.line)).
@@ -564,7 +561,7 @@ var replyMarkdown = markdown.Options{Theme: &markdown.Theme{FontSize: fsBody, Li
 
 // replyItem is how a run ended, in the model's words: Automan's message,
 // which the person may copy, and select and quote to carry on.
-func (a *app) replyItem(th *mg.Memo[thread], it item, tkey string) {
+func (a *app) replyItem(th *mg.Memo[thread], it convview.Item, tkey string) {
 	conv := th.Peek().conv
 	if conv == nil {
 		return
@@ -647,8 +644,8 @@ func copyButton(text string) {
 
 // receiptItem is the person's answer to a need of the task, as the
 // floating panel confirms it for a moment; another phone's says which.
-func (a *app) receiptItem(dev *mg.Memo[gateway.DeviceView], r receipt) {
-	title, detail, yes := answerWords(r.Need, r.D, r.Note)
+func (a *app) receiptItem(dev *mg.Memo[gateway.DeviceView], r convview.Receipt) {
+	title, detail, yes := answerWords(r.Need, r.Decision, r.Note)
 	if r.Need.DeviceID != "" && (dev == nil || r.Need.DeviceID != dev.Peek().Info.ID) {
 		detail = nonEmpty(r.Need.DeviceName, r.Need.DeviceID) + " · " + detail
 	}

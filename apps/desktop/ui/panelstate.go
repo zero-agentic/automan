@@ -9,6 +9,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 )
@@ -20,7 +21,7 @@ type panelState struct {
 	phones map[string]*phonePanel
 	// receipts are the person's answers to needs, which the threads of
 	// their tasks keep while Automan runs.
-	receipts *mg.Signal[[]receipt]
+	receipts *mg.Signal[[]convview.Receipt]
 	// reads are the gateway's tasks read for threads (taskReader), by
 	// id, and read counts the reads that landed.
 	reads map[string]*taskRead
@@ -37,7 +38,7 @@ type panelState struct {
 }
 
 func newPanelState() *panelState {
-	return &panelState{phones: map[string]*phonePanel{}, receipts: mg.NewSignalFunc([]receipt(nil), nil),
+	return &panelState{phones: map[string]*phonePanel{}, receipts: mg.NewSignalFunc([]convview.Receipt(nil), nil),
 		reads: map[string]*taskRead{}, read: mg.NewSignal(0), opening: map[string]bool{}, taking: map[string]bool{}, previews: mg.NewSet[string]()}
 }
 
@@ -368,7 +369,7 @@ func (a *app) keepReceipt(n gateway.NeedView, d gateway.Decision, note string) {
 	if d == gateway.TakeOver || n.TaskID == "" {
 		return
 	}
-	rs := append(a.right.receipts.Peek(), receipt{Need: n, D: d, Note: note, At: time.Now()})
+	rs := append(a.right.receipts.Peek(), convview.Receipt{Need: n, Decision: d, Note: note, At: time.Now()})
 	if len(rs) > maxReceipts {
 		rs = rs[len(rs)-maxReceipts:]
 	}
@@ -377,11 +378,11 @@ func (a *app) keepReceipt(n gateway.NeedView, d gateway.Decision, note string) {
 
 // receiptsOf are the person's answers to the needs of the thread's task,
 // followed.
-func (a *app) receiptsOf(th thread) []receipt {
+func (a *app) receiptsOf(th thread) []convview.Receipt {
 	if th.task == nil {
 		return nil
 	}
-	var out []receipt
+	var out []convview.Receipt
 	for _, r := range a.right.receipts.Get() {
 		if r.Need.TaskID == th.task.ID {
 			out = append(out, r)
