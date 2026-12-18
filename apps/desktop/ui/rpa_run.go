@@ -544,45 +544,13 @@ func (a *app) startFlowFromPanel(st *rpaRunPanelState) {
 		return
 	}
 
-	rpaCopy := st.flow.Clone()
-	spec := operator.JobSpec{
-		Title:  rpaCopy.Name,
-		FlowID: rpaCopy.ID,
-		Flow:   &rpaCopy,
-		Target: operator.Target{Phones: phones},
-		Trial:  st.trial.Peek(),
-		Retry:  st.retry.Peek(),
-		Mode:   st.mode.Peek(),
-	}
-	seenOut := map[string]bool{}
-	for _, step := range rpaCopy.Steps {
-		if step.Agent == nil {
-			continue
-		}
-		for _, name := range step.Agent.Outputs {
-			name = strings.TrimSpace(name)
-			if name == "" || seenOut[name] {
-				continue
-			}
-			seenOut[name] = true
-			spec.Outputs = append(spec.Outputs, operator.OutputField{Name: name, Type: operator.FieldText})
-		}
-	}
+	run := operator.FlowRun{Flow: st.flow, Title: st.flow.Name, Target: operator.Target{Phones: phones}, Dataset: st.datasetID.Peek(),
+		Trial: st.trial.Peek(), Retry: st.retry.Peek(), Mode: st.mode.Peek()}
 	if len(st.vars) > 0 {
-		spec.Vars = map[string]operator.FlowVar{}
+		run.Vars = map[string]operator.FlowVar{}
 		for _, v := range st.vars {
-			spec.Vars[v.name] = v.source()
+			run.Vars[v.name] = v.source()
 		}
-	}
-	if dsID := st.datasetID.Peek(); dsID != "" {
-		spec.Dist = operator.DistRows
-		spec.Source = operator.Source{Kind: operator.SourceDataset, Dataset: dsID}
-	} else if len(rpaCopy.StepDatasets()) > 0 {
-		spec.Dist = operator.DistRows
-		spec.Source = operator.Source{Kind: operator.SourceNone}
-	} else {
-		spec.Dist = operator.DistEach
-		spec.Source = operator.Source{Kind: operator.SourceNone}
 	}
 	if raw := strings.TrimSpace(st.concurrency.Peek()); raw != "" {
 		n, err := strconv.Atoi(raw)
@@ -590,7 +558,7 @@ func (a *app) startFlowFromPanel(st *rpaRunPanelState) {
 			st.err.Set(locales.JobsAtOnce())
 			return
 		}
-		spec.Concurrency = n
+		run.Concurrency = n
 	}
 	if raw := strings.TrimSpace(st.costLimit.Peek()); raw != "" {
 		v, err := strconv.ParseFloat(raw, 64)
@@ -598,8 +566,9 @@ func (a *app) startFlowFromPanel(st *rpaRunPanelState) {
 			st.err.Set(locales.JobsLimitCost())
 			return
 		}
-		spec.PerRow.Cost = v
+		run.Cost = v
 	}
+	spec := operator.FlowSpec(run)
 
 	cfg := a.pilotConfig()
 	st.starting.Set(true)

@@ -2,6 +2,7 @@ package operator
 
 import (
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -78,5 +79,36 @@ func TestAssistantProposesAndInspectsFlows(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Errorf("expected tool output containing %q", want)
 		}
+	}
+}
+
+// A proposed run of a saved flow brings back what its agent steps output.
+func TestProposedFlowOutputs(t *testing.T) {
+	rpaStore := store.OpenStore(filepath.Join(t.TempDir(), "flows"))
+	h := assistantHarness(t, func(o *Options) { o.RPA = rpaStore })
+	h.r.opt.Phones = h.g
+	if _, err := rpaStore.Save(spec.Flow{Version: 1, ID: "prices", Name: "Prices",
+		Steps: []spec.Step{
+			{ID: "read", Kind: spec.KindAgent, Guards: spec.Guard{Apps: []string{"Dinely"}}, Agent: &spec.Agent{Goal: "Read the price", Outputs: []string{"price", " store "}}},
+			{ID: "again", Kind: spec.KindAgent, Guards: spec.Guard{Apps: []string{"Dinely"}}, Agent: &spec.Agent{Goal: "Read it again", Outputs: []string{"price"}}},
+		},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	h.api.turns = []turn{
+		calls(tool("c1", ext.ProposeName, map[string]any{"flow_id": "prices", "phones": []any{"pixel"}})),
+		writes("Proposed."),
+	}
+	id := h.startAssistant(t, "Run the prices flow on pixel", policy.ModeAuto)
+	if st := h.ended(t, id); st.End != runtime.Done {
+		t.Fatalf("assistant ended %s: %s", st.End, st.Summary)
+	}
+	jobs := h.r.Jobs()
+	if len(jobs) != 1 {
+		t.Fatalf("%d jobs", len(jobs))
+	}
+	want := []OutputField{{Name: "price", Type: FieldText}, {Name: "store", Type: FieldText}}
+	if got := jobs[0].Spec.Outputs; !slices.Equal(got, want) {
+		t.Errorf("outputs %+v, want %+v", got, want)
 	}
 }
