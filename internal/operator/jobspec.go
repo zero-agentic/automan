@@ -15,7 +15,6 @@ import (
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/lint"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
-	"github.com/zero-agentic/automan/internal/rpa/store"
 )
 
 // Limits of a job's spec.
@@ -599,15 +598,9 @@ func (r *Runner) Resolve(s JobSpec) (Resolved, error) {
 		cp := s.Flow.Clone()
 		out.Flow = &cp
 	} else if id := strings.TrimSpace(s.FlowID); id != "" {
-		if r.opt.RPA == nil {
-			return Resolved{}, ErrNoFlow
-		}
-		loaded, err := r.opt.RPA.Get(id)
+		loaded, err := r.savedFlow(id)
 		if err != nil {
-			if errors.Is(err, store.ErrNotFound) {
-				return Resolved{}, fmt.Errorf("%w: %s", ErrNoFlow, id)
-			}
-			return Resolved{}, fmt.Errorf("%w: %v", ErrFlow, err)
+			return Resolved{}, err
 		}
 		out.Flow = &loaded
 	}

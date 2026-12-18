@@ -113,10 +113,8 @@ func (d rpaDeps) Propose(api *extensions.API, p ext.Proposal) agent.AgentToolRes
 	if !ok {
 		return res
 	}
-	spec := JobSpec{
+	run := FlowRun{
 		Title:       strings.TrimSpace(argString(args, "title")),
-		FlowID:      p.FlowID,
-		Flow:        p.Flow,
 		Target:      target,
 		Assign:      Assign(argString(args, "assign")),
 		PhoneColumn: argString(args, "phone_column"),
@@ -125,25 +123,34 @@ func (d rpaDeps) Propose(api *extensions.API, p ext.Proposal) agent.AgentToolRes
 		Trial:       p.Trial,
 		Mode:        p.Mode,
 	}
-
 	if name := argString(args, "dataset"); name != "" {
 		in, found := r.tableNamed(name)
 		if !found {
 			return fail("not_found", fmt.Sprintf("No dataset %q. Call dataset_list.", name))
 		}
-		spec.Source = Source{Kind: SourceDataset, Dataset: in.ID}
+		run.Dataset = in.ID
 	}
 	switch split := argString(args, "split"); {
-	case split == "" && spec.Source.Kind == SourceDataset, split == string(DistRows):
-		spec.Dist = DistRows
+	case split == "" && run.Dataset != "", split == string(DistRows):
+		run.Dist = DistRows
 	case split == "", split == string(DistEach):
-		spec.Dist = DistEach
+		run.Dist = DistEach
 	default:
 		return fail("invalid_argument", "split is each or rows.")
 	}
-	if spec.Dist == DistRows && spec.Assign == "" {
-		spec.Assign = AssignQueue
+	if run.Dist == DistRows && run.Assign == "" {
+		run.Assign = AssignQueue
 	}
+	if p.Flow != nil {
+		run.Flow = *p.Flow
+	} else {
+		saved, err := r.savedFlow(p.FlowID)
+		if err != nil {
+			return fail("invalid_argument", strings.TrimPrefix(err.Error(), "harness: ")+".")
+		}
+		run.Flow = saved
+	}
+	spec := FlowSpec(run)
 
 	id, err := r.startJob(s.taskConfig(), spec, true)
 	if err != nil {
