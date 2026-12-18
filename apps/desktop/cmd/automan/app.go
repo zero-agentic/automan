@@ -37,6 +37,7 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/update"
+	"github.com/zero-agentic/automan/internal/webconsole"
 )
 
 // runApp runs the desktop app: the gateway, the socket agents connect to,
@@ -194,18 +195,26 @@ func runApp(args []string) error {
 	if err != nil {
 		c.Log.Error("providers", "err", err)
 	}
-	// The window redraws when a conversation changes, once it is there.
+	// The window redraws when a conversation changes, once it is there,
+	// and the web console's pages hear of it.
 	var redraw atomic.Pointer[func()]
+	var console atomic.Pointer[webconsole.Server]
 	ask := operator.New(operator.Options{
 		Server: rg.MCP,
 		Notify: func() {
 			if f := redraw.Load(); f != nil {
 				(*f)()
 			}
+			if c := console.Load(); c != nil {
+				c.RunnerChanged()
+			}
 		},
 		Streamed: func() {
 			if f := redraw.Load(); f != nil {
 				(*f)()
+			}
+			if c := console.Load(); c != nil {
+				c.Streamed()
 			}
 		},
 		Version: version,
@@ -272,7 +281,13 @@ func runApp(args []string) error {
 	// A copy: the client changes settings on its own thread.
 	first := settings
 	askCfg.Store(&first)
-	rg.Console = newWebConsole(rg, ask, func(id string) bool { return askCfg.Load().KeepsLive(id) }, unlock.ready)
+	rg.Console = newWebConsole(rg, webconsole.Options{
+		Jobs:      ask,
+		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
+		CanUnlock: unlock.ready,
+		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },
+	})
+	console.Store(rg.Console)
 	rg.Console.Set(settings.WebConsole)
 	rg.MCP.SetTasks(ask.ForAgents(func() (operator.Config, bool) {
 		s := askCfg.Load()

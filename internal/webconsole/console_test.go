@@ -100,7 +100,13 @@ func TestIdentityMiss(t *testing.T) {
 
 func testServer(t *testing.T) *Server {
 	t.Helper()
-	s := New(Options{Tailnet: func(context.Context) (tailnet.Status, error) { return testStatus(), nil }})
+	return testServerWith(t, Options{})
+}
+
+func testServerWith(t *testing.T, opt Options) *Server {
+	t.Helper()
+	opt.Tailnet = func(context.Context) (tailnet.Status, error) { return testStatus(), nil }
+	s := New(opt)
 	s.who.local = func(netip.Addr, tailnet.Device) bool { return false }
 	name := host
 	s.host.Store(&name)
@@ -108,7 +114,16 @@ func testServer(t *testing.T) *Server {
 }
 
 func request(s *Server, method, target, from string, header map[string]string) *httptest.ResponseRecorder {
-	r := httptest.NewRequest(method, "https://"+host+":"+Port+target, strings.NewReader("{}"))
+	return send(s, method, target, from, "{}", header)
+}
+
+// requestBody sends a change from the console's own page.
+func requestBody(s *Server, method, target, from, body string) *httptest.ResponseRecorder {
+	return send(s, method, target, from, body, map[string]string{"Origin": "https://" + host + ":" + Port, "Content-Type": "application/json"})
+}
+
+func send(s *Server, method, target, from, body string, header map[string]string) *httptest.ResponseRecorder {
+	r := httptest.NewRequest(method, "https://"+host+":"+Port+target, strings.NewReader(body))
 	r.RemoteAddr = from + ":51234"
 	for k, v := range header {
 		r.Header.Set(k, v)

@@ -58838,3 +58838,357 @@ func ConsoleAllPhones() string {
 func (msgs Messages) ConsoleAllPhones() string {
 	return Catalog.Format(msgs.locale, "consoleAllPhones", nil)
 }
+
+// ConsoleNeedsApprove says "Approvals"
+// in the language the app shows.
+//
+// Web console: Needs you's section of approvals.
+func ConsoleNeedsApprove() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsApprove() })
+}
+
+// ConsoleNeedsApprove says "Approvals"
+// in the language of msgs.
+//
+// Web console: Needs you's section of approvals.
+func (msgs Messages) ConsoleNeedsApprove() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsApprove", nil)
+}
+
+// ConsoleNeedsAct says "Your turn on a phone"
+// in the language the app shows.
+//
+// Web console: Needs you's section of handoffs, unlocking and setup steps.
+func ConsoleNeedsAct() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsAct() })
+}
+
+// ConsoleNeedsAct says "Your turn on a phone"
+// in the language of msgs.
+//
+// Web console: Needs you's section of handoffs, unlocking and setup steps.
+func (msgs Messages) ConsoleNeedsAct() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsAct", nil)
+}
+
+// ConsoleNeedsRows says "Rows to decide"
+// in the language the app shows.
+//
+// Web console: Needs you's section of a task's held rows and rows to check.
+func ConsoleNeedsRows() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsRows() })
+}
+
+// ConsoleNeedsRows says "Rows to decide"
+// in the language of msgs.
+//
+// Web console: Needs you's section of a task's held rows and rows to check.
+func (msgs Messages) ConsoleNeedsRows() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsRows", nil)
+}
+
+// ConsoleNeedsComputer says "On the computer"
+// in the language the app shows.
+//
+// Web console: Needs you's section of what only Automan on the computer
+// answers.
+func ConsoleNeedsComputer() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsComputer() })
+}
+
+// ConsoleNeedsComputer says "On the computer"
+// in the language of msgs.
+//
+// Web console: Needs you's section of what only Automan on the computer
+// answers.
+func (msgs Messages) ConsoleNeedsComputer() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsComputer", nil)
+}
+
+// ConsoleNeedsNothing says "Nothing needs you."
+// in the language the app shows.
+//
+// Web console: Needs you when empty.
+func ConsoleNeedsNothing() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsNothing() })
+}
+
+// ConsoleNeedsNothing says "Nothing needs you."
+// in the language of msgs.
+//
+// Web console: Needs you when empty.
+func (msgs Messages) ConsoleNeedsNothing() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsNothing", nil)
+}
+
+// ConsoleOnPhones says "{count} phones"
+// in the language the app shows.
+//
+// Web console: a card on several phones.
+func ConsoleOnPhones(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleOnPhones(count) })
+}
+
+// ConsoleOnPhones says "{count} phones"
+// in the language of msgs.
+//
+// Web console: a card on several phones.
+func (msgs Messages) ConsoleOnPhones(count string) string {
+	return Catalog.Format(msgs.locale, "consoleOnPhones", map[string]any{"count": count})
+}
+
+// ConsoleBack says "Back"
+// in the language the app shows.
+//
+// Web console: goes back to the list (narrow window).
+func ConsoleBack() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleBack() })
+}
+
+// ConsoleBack says "Back"
+// in the language of msgs.
+//
+// Web console: goes back to the list (narrow window).
+func (msgs Messages) ConsoleBack() string {
+	return Catalog.Format(msgs.locale, "consoleBack", nil)
+}
+
+// ConsoleEndsIn says "ends in {time}"
+// in the language the app shows.
+//
+// Web console: time before a handoff ends.
+func ConsoleEndsIn(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleEndsIn(time_) })
+}
+
+// ConsoleEndsIn says "ends in {time}"
+// in the language of msgs.
+//
+// Web console: time before a handoff ends.
+func (msgs Messages) ConsoleEndsIn(time_ string) string {
+	return Catalog.Format(msgs.locale, "consoleEndsIn", map[string]any{"time": time_})
+}
+
+// ConsoleDeniesIn says "denied in {time}"
+// in the language the app shows.
+//
+// Web console: time before no answer means Deny.
+func ConsoleDeniesIn(time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleDeniesIn(time_) })
+}
+
+// ConsoleDeniesIn says "denied in {time}"
+// in the language of msgs.
+//
+// Web console: time before no answer means Deny.
+func (msgs Messages) ConsoleDeniesIn(time_ string) string {
+	return Catalog.Format(msgs.locale, "consoleDeniesIn", map[string]any{"time": time_})
+}
+
+// ConsoleNeedsPayEach says "Payments are answered phone by phone."
+// in the language the app shows.
+//
+// Web console: on a card of payments on several phones.
+func ConsoleNeedsPayEach() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsPayEach() })
+}
+
+// ConsoleNeedsPayEach says "Payments are answered phone by phone."
+// in the language of msgs.
+//
+// Web console: on a card of payments on several phones.
+func (msgs Messages) ConsoleNeedsPayEach() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsPayEach", nil)
+}
+
+// ConsoleNeedsOnComputer says "Answer this in Automan on the computer."
+// in the language the app shows.
+//
+// Web console: a card only the computer answers.
+func ConsoleNeedsOnComputer() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNeedsOnComputer() })
+}
+
+// ConsoleNeedsOnComputer says "Answer this in Automan on the computer."
+// in the language of msgs.
+//
+// Web console: a card only the computer answers.
+func (msgs Messages) ConsoleNeedsOnComputer() string {
+	return Catalog.Format(msgs.locale, "consoleNeedsOnComputer", nil)
+}
+
+// ConsoleReviewFields says "Unsure: {fields}"
+// in the language the app shows.
+//
+// Web console: a row to check: the values the model was unsure of.
+func ConsoleReviewFields(fields string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReviewFields(fields) })
+}
+
+// ConsoleReviewFields says "Unsure: {fields}"
+// in the language of msgs.
+//
+// Web console: a row to check: the values the model was unsure of.
+func (msgs Messages) ConsoleReviewFields(fields string) string {
+	return Catalog.Format(msgs.locale, "consoleReviewFields", map[string]any{"fields": fields})
+}
+
+// ConsoleReviewTyped says "A value must be typed in: check this row in Automan on the computer."
+// in the language the app shows.
+//
+// Web console: a row whose unsure value must be typed.
+func ConsoleReviewTyped() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReviewTyped() })
+}
+
+// ConsoleReviewTyped says "A value must be typed in: check this row in Automan on the computer."
+// in the language of msgs.
+//
+// Web console: a row whose unsure value must be typed.
+func (msgs Messages) ConsoleReviewTyped() string {
+	return Catalog.Format(msgs.locale, "consoleReviewTyped", nil)
+}
+
+// ConsoleRow says "Row {row}"
+// in the language the app shows.
+//
+// Web console: a phone's row of the task.
+func ConsoleRow(row string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleRow(row) })
+}
+
+// ConsoleRow says "Row {row}"
+// in the language of msgs.
+//
+// Web console: a phone's row of the task.
+func (msgs Messages) ConsoleRow(row string) string {
+	return Catalog.Format(msgs.locale, "consoleRow", map[string]any{"row": row})
+}
+
+// ConsoleUnlockOnPhone says "Unlock it on the phone"
+// in the language the app shows.
+//
+// Web console: a locked phone without a saved PIN.
+func ConsoleUnlockOnPhone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleUnlockOnPhone() })
+}
+
+// ConsoleUnlockOnPhone says "Unlock it on the phone"
+// in the language of msgs.
+//
+// Web console: a locked phone without a saved PIN.
+func (msgs Messages) ConsoleUnlockOnPhone() string {
+	return Catalog.Format(msgs.locale, "consoleUnlockOnPhone", nil)
+}
+
+// ConsoleDeny says "Deny"
+// in the language the app shows.
+//
+// Web console: denies a request.
+func ConsoleDeny() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleDeny() })
+}
+
+// ConsoleDeny says "Deny"
+// in the language of msgs.
+//
+// Web console: denies a request.
+func (msgs Messages) ConsoleDeny() string {
+	return Catalog.Format(msgs.locale, "consoleDeny", nil)
+}
+
+// ConsoleAllow says "Allow"
+// in the language the app shows.
+//
+// Web console: allows a request.
+func ConsoleAllow() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllow() })
+}
+
+// ConsoleAllow says "Allow"
+// in the language of msgs.
+//
+// Web console: allows a request.
+func (msgs Messages) ConsoleAllow() string {
+	return Catalog.Format(msgs.locale, "consoleAllow", nil)
+}
+
+// ConsoleAllowAll says "Allow all"
+// in the language the app shows.
+//
+// Web console: allows every phone's request.
+func ConsoleAllowAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllowAll() })
+}
+
+// ConsoleAllowAll says "Allow all"
+// in the language of msgs.
+//
+// Web console: allows every phone's request.
+func (msgs Messages) ConsoleAllowAll() string {
+	return Catalog.Format(msgs.locale, "consoleAllowAll", nil)
+}
+
+// ConsoleAllowPicked says "Allow {count}"
+// in the language the app shows.
+//
+// Web console: allows the phones picked.
+func ConsoleAllowPicked(count string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllowPicked(count) })
+}
+
+// ConsoleAllowPicked says "Allow {count}"
+// in the language of msgs.
+//
+// Web console: allows the phones picked.
+func (msgs Messages) ConsoleAllowPicked(count string) string {
+	return Catalog.Format(msgs.locale, "consoleAllowPicked", map[string]any{"count": count})
+}
+
+// ConsoleAllowTask says "Allow for this task"
+// in the language the app shows.
+//
+// Web console: allows for the rest of the task.
+func ConsoleAllowTask() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAllowTask() })
+}
+
+// ConsoleAllowTask says "Allow for this task"
+// in the language of msgs.
+//
+// Web console: allows for the rest of the task.
+func (msgs Messages) ConsoleAllowTask() string {
+	return Catalog.Format(msgs.locale, "consoleAllowTask", nil)
+}
+
+// ConsoleDone says "Done"
+// in the language the app shows.
+//
+// Web console: answers a handoff: the person did it.
+func ConsoleDone() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleDone() })
+}
+
+// ConsoleDone says "Done"
+// in the language of msgs.
+//
+// Web console: answers a handoff: the person did it.
+func (msgs Messages) ConsoleDone() string {
+	return Catalog.Format(msgs.locale, "consoleDone", nil)
+}
+
+// ConsoleLooksRight says "Looks right"
+// in the language the app shows.
+//
+// Web console: accepts a row to check.
+func ConsoleLooksRight() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleLooksRight() })
+}
+
+// ConsoleLooksRight says "Looks right"
+// in the language of msgs.
+//
+// Web console: accepts a row to check.
+func (msgs Messages) ConsoleLooksRight() string {
+	return Catalog.Format(msgs.locale, "consoleLooksRight", nil)
+}
