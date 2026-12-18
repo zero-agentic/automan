@@ -25,18 +25,19 @@ func (f *needsFleet) Decide(id string, d gateway.Decision, note string) error {
 	return nil
 }
 
+// runner is Jobs, under a name a fake can embed beside its Jobs method.
+type runner = Jobs
+
 // needsJobs is a runner with one task.
 type needsJobs struct {
+	runner
 	list []operator.Job
 	mode policy.Mode
 }
 
-func (j needsJobs) Jobs() []operator.Job                                   { return j.list }
-func (j needsJobs) JobMode(string) (policy.Mode, bool)                     { return j.mode, true }
-func (j needsJobs) Queued(string) int                                      { return 0 }
-func (j needsJobs) StopAll()                                               {}
-func (j needsJobs) AnswerHeld(string, int, bool) error                     { return nil }
-func (j needsJobs) AcceptRow(string, int, map[string]operator.Value) error { return nil }
+func (j needsJobs) Jobs() []operator.Job               { return j.list }
+func (j needsJobs) JobMode(string) (policy.Mode, bool) { return j.mode, true }
+func (j needsJobs) Queued(string) int                  { return 0 }
 
 func TestNeedsItems(t *testing.T) {
 	approve := func(id, dev string, classes ...policy.AskClass) gateway.NeedView {

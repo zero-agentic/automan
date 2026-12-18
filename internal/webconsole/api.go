@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 )
@@ -26,9 +27,22 @@ type Jobs interface {
 	Jobs() []operator.Job
 	Queued(device string) int
 	StopAll()
+	Job(id string) (operator.Job, bool)
 	JobMode(id string) (policy.Mode, bool)
 	AnswerHeld(id string, row int, allow bool) error
 	AcceptRow(id string, row int, values map[string]operator.Value) error
+	StartJob(cfg operator.Config, spec operator.JobSpec) (string, error)
+	ConfirmJob(id string) error
+	StopJob(id string)
+	PauseJob(id string) error
+	ResumeJob(id string) error
+	ContinueJob(id string) error
+	RetryRows(id string, rows []int) error
+	AddPhones(id string, devices []string) error
+	RemovePhone(id, device string) error
+	SetConcurrency(id string, n int) error
+	WriteBack(id string, fields []string, replace bool) (dataset.Written, error)
+	UndoWriteBack(ds string) error
 }
 
 //go:embed web
@@ -83,6 +97,8 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/needs", s.serveNeeds)
 	mux.HandleFunc("GET /api/needs/{id}/shot", s.serveShot)
 	mux.HandleFunc("POST /api/needs/decide", s.decide)
+	s.jobRoutes(mux)
+	mux.HandleFunc("GET /api/datasets", s.serveDatasets)
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/answer", s.answerHeld)
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/accept", s.acceptRow)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {

@@ -59,7 +59,7 @@ export const groupColor = (i) => COLORS[i % COLORS.length];
 const SIZE_KEY = 'automan.tileWidth';
 
 // Wall is the phones page.
-export function Wall({ data, me, group, narrow, open, setOpen, openNeeds }) {
+export function Wall({ data, me, group, narrow, open, setOpen, openNeeds, onSend }) {
   const [filter, setFilter] = useState('all');
   const [tw, setTw] = useState(() => Number(localStorage.getItem(SIZE_KEY)) || 150);
   const [sel, setSel] = useState(() => new Set());
@@ -121,7 +121,7 @@ export function Wall({ data, me, group, narrow, open, setOpen, openNeeds }) {
                 onOpen=${() => setOpen(p.id)} onBig=${() => !narrow && setBig(p.id)} onPick=${() => toggle(p.id)} />`)}
             </div>`}
       </div>
-      ${sel.size > 0 && html`<${SelBar} ids=${[...sel]} phones=${phones} groups=${groups} me=${me} onClear=${() => setSel(new Set())} />`}
+      ${sel.size > 0 && html`<${SelBar} ids=${[...sel]} phones=${phones} groups=${groups} me=${me} onSend=${onSend} onClear=${() => setSel(new Set())} />`}
       ${open && byId(open) && html`<${Drawer} key=${open} p=${byId(open)} groups=${groups} me=${me} narrow=${narrow}
         onClose=${() => setOpen('')} onBig=${() => { setBig(open); }} openNeeds=${openNeeds} />`}
       ${big && byId(big) && html`<${Big} p=${byId(big)} me=${me} onClose=${() => setBig('')} />`}
@@ -387,7 +387,7 @@ function Big({ p, me, onClose }) {
     </div>`;
 }
 
-function SelBar({ ids, phones, groups, me, onClear }) {
+function SelBar({ ids, phones, groups, me, onSend, onClear }) {
   const [menu, setMenu] = useState('');
   const [tag, setTag] = useState('');
   const stop = async () => {
@@ -416,6 +416,7 @@ function SelBar({ ids, phones, groups, me, onClear }) {
   return html`
     <div class="selbar" role="toolbar">
       <span>${t('consoleSelected', { count: ids.length })}</span>
+      ${onSend && html`<button class="p" disabled=${!!me.busy} onClick=${() => onSend(ids)}>${t('consoleSendTask')}</button>`}
       ${ids.some((id) => phones.find((p) => p.id === id)?.task) && html`
         <button class="r" disabled=${!!me.busy} onClick=${stop}>${t('consoleStop')}</button>`}
       ${groups.length > 0 && html`<button disabled=${!!me.busy} onClick=${() => setMenu(menu === 'group' ? '' : 'group')}>${t('consoleAddToGroup')}</button>`}

@@ -286,6 +286,11 @@ func runApp(args []string) error {
 		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
 		CanUnlock: unlock.ready,
 		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },
+		Config: func() (operator.Config, bool) {
+			cfg := askCfg.Load().PilotConfig(provs.List())
+			return cfg, !cfg.NoModel()
+		},
+		Datasets: ask.Datasets(),
 	})
 	console.Store(rg.Console)
 	rg.Console.Set(settings.WebConsole)

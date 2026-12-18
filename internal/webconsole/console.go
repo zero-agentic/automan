@@ -26,8 +26,10 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/tailnet"
@@ -67,6 +69,11 @@ type Options struct {
 	// LiveIdle reports whether an iPhone's tile stays live while idle
 	// (Settings › Phones).
 	LiveIdle func(deviceID string) bool
+	// Config is the model and limits Automan's tasks run with, false
+	// while no model is chosen; set with Jobs.
+	Config func() (operator.Config, bool)
+	// Datasets are the person's datasets, nil without the app.
+	Datasets *dataset.Store
 	// Mode is the permission mode Automan's own tasks follow, which a
 	// task without one of its own runs in; set with Jobs.
 	Mode func() policy.Mode
