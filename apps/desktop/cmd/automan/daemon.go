@@ -24,7 +24,7 @@ import (
 	"github.com/zero-agentic/automan/internal/tailnet"
 	"github.com/zero-agentic/automan/internal/telemetry"
 	"github.com/zero-agentic/automan/internal/update"
-	"github.com/zero-agentic/automan/internal/webmirror"
+	"github.com/zero-agentic/automan/internal/webconsole"
 )
 
 func runDaemon(args []string) error {
@@ -34,8 +34,7 @@ func runDaemon(args []string) error {
 	verbose := fs.Bool("v", false, "log debug messages")
 	noUpdates := fs.Bool("no-update-check", false, "do not look for new versions of Automan")
 	httpAddr := fs.String("http", "", `also serve MCP over Streamable HTTP at this address, such as "`+ui.DefaultRemoteAddr+`"; each request needs the agent token (`+"`automan token`"+`)`)
-	mirror := fs.Bool("mirror", false, "also show the phones in a web browser at "+webmirror.URL()+"; its secret link is printed to a terminal only")
-	mirrorControl := fs.Bool("mirror-control", false, "with --mirror, also let the browser use the phones; the control link is printed to a terminal only")
+	console := fs.Bool("console", false, "also serve the web console to your own devices on your tailnet, at https://<this computer's MagicDNS name>:"+webconsole.Port)
 	if err := fs.Parse(args); err != nil {
 		return flagError(err)
 	}
@@ -106,12 +105,10 @@ func runDaemon(args []string) error {
 		}
 		fmt.Fprintf(os.Stderr, "MCP over HTTP at %s\n", rg.Remote.URL())
 	}
-	if *mirror {
-		if err := rg.Mirror.Set(true); err != nil {
-			return err
-		}
-		rg.Mirror.SetControl(*mirrorControl)
-		printMirrorLinks(os.Stderr, rg.Mirror.Server)
+	if *console {
+		rg.Console = newWebConsole(rg, nil)
+		rg.Console.Set(true)
+		go printConsole(os.Stderr, rg.Console)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -175,8 +172,9 @@ type runningGateway struct {
 	Remote *remoteAgents
 	// MCP serves agents, over the socket and HTTP.
 	MCP *mcp.Server
-	// Mirror shows the phones in a web browser while the web mirror is on.
-	Mirror *webMirror
+	// Console is the web console, once the app or `automan daemon
+	// --console` makes it.
+	Console *webconsole.Server
 
 	ln  net.Listener
 	srv *api.Server
@@ -244,7 +242,7 @@ func startGateway(c gatewayConfig) (*runningGateway, error) {
 	// Automan runs again, however it started (quitmark.go).
 	gatewayUp(h, c.Fake, log)
 	return &runningGateway{Home: h, Policy: pol, G: g, Remote: newRemoteAgents(m, tok, log), MCP: m,
-		Mirror: newWebMirror(g, log), ln: ln, srv: srv, log: log}, nil
+		ln: ln, srv: srv, log: log}, nil
 }
 
 // Serve answers agents and clients on the socket until ctx ends.
@@ -275,8 +273,8 @@ func (r *runningGateway) Close() {
 	if r.Remote != nil {
 		r.Remote.Close()
 	}
-	if r.Mirror != nil {
-		r.Mirror.Close()
+	if r.Console != nil {
+		r.Console.Close()
 	}
 	r.G.Close()
 	r.ln.Close()

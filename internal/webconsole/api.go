@@ -1,0 +1,188 @@
+package webconsole
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"io/fs"
+	"mime"
+	"net"
+	"net/http"
+	"net/netip"
+	"path"
+	"strings"
+	"time"
+
+	"github.com/zero-agentic/automan/internal/operator"
+)
+
+// Jobs is the runner of batch tasks, nil without one (`automan daemon`).
+type Jobs interface {
+	Jobs() []operator.Job
+}
+
+//go:embed web
+var webFiles embed.FS
+
+// file is one of the page's files, with its ETag.
+type file struct {
+	body []byte
+	etag string
+}
+
+var files = func() map[string]file {
+	out := map[string]file{}
+	fs.WalkDir(webFiles, "web", func(p string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return err
+		}
+		b, err := webFiles.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		sum := sha256.Sum256(b)
+		out[strings.TrimPrefix(p, "web")] = file{body: b, etag: `"` + hex.EncodeToString(sum[:8]) + `"`}
+		return nil
+	})
+	return out
+}()
+
+type ctxKey struct{}
+
+// who returns the request's visitor.
+func who(r *http.Request) visitor {
+	v, _ := r.Context().Value(ctxKey{}).(visitor)
+	return v
+}
+
+func (s *Server) routes() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/me", s.serveMe)
+	mux.HandleFunc("GET /api/strings", s.serveStrings)
+	mux.HandleFunc("GET /api/events", s.serveEvents)
+	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
+		writeError(w, http.StatusNotFound, "not_found")
+	})
+	mux.HandleFunc("/", serveFile)
+	return s.guard(mux)
+}
+
+// open are the paths a refused device may read: the page, and what it
+// needs to say why it is refused.
+func open(p string) bool {
+	return !strings.HasPrefix(p, "/api/") || p == "/api/me" || p == "/api/strings"
+}
+
+// guard checks every request before mux: that it names this computer,
+// who it comes from, and that a change comes from the console's own
+// page.
+func (s *Server) guard(mux http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "DENY")
+		h.Set("Referrer-Policy", "no-referrer")
+		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+		host := s.host.Load()
+		if host == nil || !strings.EqualFold(hostName(r.Host), *host) {
+			writeError(w, http.StatusMisdirectedRequest, "host")
+			return
+		}
+		ap, err := netip.ParseAddrPort(r.RemoteAddr)
+		if err != nil {
+			writeError(w, http.StatusForbidden, string(RefusedUnknown))
+			return
+		}
+		v := s.who.of(r.Context(), ap.Addr())
+		if v.Refused != "" && !open(r.URL.Path) {
+			writeError(w, http.StatusForbidden, string(v.Refused))
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			if r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+				writeError(w, http.StatusForbidden, "origin")
+				return
+			}
+			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+				writeError(w, http.StatusUnsupportedMediaType, "content_type")
+				return
+			}
+			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+		}
+		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, v)))
+	})
+}
+
+func hostName(host string) string {
+	if h, _, err := net.SplitHostPort(host); err == nil {
+		host = h
+	}
+	return strings.TrimSuffix(host, ".")
+}
+
+// me is who the page's device is.
+type me struct {
+	Device   string  `json:"device,omitempty"`
+	Login    string  `json:"login,omitempty"`
+	Computer string  `json:"computer"`
+	Refused  Refusal `json:"refused,omitempty"`
+	// Runner reports whether this Automan runs tasks and the assistant,
+	// which `automan daemon` does not.
+	Runner bool `json:"runner"`
+}
+
+func (s *Server) serveMe(w http.ResponseWriter, r *http.Request) {
+	v := who(r)
+	writeJSON(w, me{Device: v.Device.Name, Login: v.Device.Login, Computer: v.Computer, Refused: v.Refused, Runner: s.opt.Jobs != nil})
+}
+
+func (s *Server) serveStrings(w http.ResponseWriter, r *http.Request) {
+	lang, msgs := "en", map[string]string{}
+	if s.opt.Strings != nil {
+		lang, msgs = s.opt.Strings(r.Header.Get("Accept-Language"))
+	}
+	writeJSON(w, struct {
+		Lang     string            `json:"lang"`
+		Messages map[string]string `json:"messages"`
+	}{lang, msgs})
+}
+
+// serveFile serves the page's files; every other path is the page, which
+// routes itself.
+func serveFile(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeError(w, http.StatusMethodNotAllowed, "method")
+		return
+	}
+	name := path.Clean(r.URL.Path)
+	f, ok := files[name]
+	if !ok {
+		name = "/index.html"
+		f = files[name]
+	}
+	h := w.Header()
+	h.Set("Cache-Control", "no-cache")
+	h.Set("ETag", f.etag)
+	if ct := mime.TypeByExtension(path.Ext(name)); ct != "" {
+		h.Set("Content-Type", ct)
+	}
+	http.ServeContent(w, r, name, time.Time{}, bytes.NewReader(f.body))
+}
+
+func writeJSON(w http.ResponseWriter, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	json.NewEncoder(w).Encode(v)
+}
+
+func writeError(w http.ResponseWriter, code int, reason string) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(struct {
+		Error string `json:"error"`
+	}{reason})
+}

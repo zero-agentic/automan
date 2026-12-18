@@ -214,7 +214,6 @@ func (a *app) sidebarPhones() {
 							textSwap(mg.Text(line).Style(caption, s.SingleLine(true)))
 						})
 					})
-					a.webMirrorBadge(id)
 				})
 			})
 		})

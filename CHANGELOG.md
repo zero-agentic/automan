@@ -2,6 +2,12 @@
 
 What changed for people in each release of Automan, newest first. Versions are semver, MAJOR.MINOR.PATCH, starting at 0.0.1. Notes wait under "Unreleased" until the next release takes them; when a release has many entries or breaking changes, group them under `#### Breaking`, `#### Features`, `#### Improvements`, and `#### Fixes` (omit empty groups). See [docs/RELEASING.md](docs/RELEASING.md).
 
+## Unreleased
+
+#### Breaking
+
+- The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). It answers on this computer's own tailnet address over HTTPS, and only to devices signed in to Tailscale as you; no links, tokens or passkeys. It needs HTTPS certificates turned on for your tailnet in Tailscale's admin console. This first version has the console's frame; the phones, Needs you, tasks and the assistant follow.
+
 ## 0.1.2 (2026-12-17)
 
 #### Features

@@ -30,8 +30,7 @@ import (
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/telemetry"
 	"github.com/zero-agentic/automan/internal/update"
-	"github.com/zero-agentic/automan/internal/webapproval"
-	"github.com/zero-agentic/automan/internal/webmirror"
+	"github.com/zero-agentic/automan/internal/webconsole"
 )
 
 // Options configure the client.
@@ -130,13 +129,9 @@ type Options struct {
 	// agents listening at addr (Settings › Agents › Remote agents); nil
 	// leaves that out.
 	RemoteTailnet func(ctx context.Context, addr string) RemoteTailnet
-	// WebMirror shows the phones in a web browser (Settings › Phones ›
-	// Web mirror); nil leaves it out.
-	WebMirror WebMirror
-	// WebApprovals answers approvals in a browser on the person's phone,
-	// through the web mirror (Settings › Phones › Web mirror); nil leaves
-	// it out.
-	WebApprovals WebApprovals
+	// WebConsole is the console in a web browser (Settings › Phones › Web
+	// console); nil leaves it out.
+	WebConsole WebConsole
 	// Log writes what the client does, and what failed for it (an update,
 	// a notification, the tray icon, the Stop all shortcut, FFmpeg), to
 	// the app's log: the log the person's feedback carries, and the one
@@ -339,16 +334,9 @@ type Settings struct {
 	// that cannot start `automan mcp`; each request needs the agent token.
 	RemoteAgents bool
 	RemoteAddr   string
-	// WebMirror shows the phones' screens in a web browser, on this
-	// computer and through Tailscale; each viewer needs the mirror's token.
-	WebMirror bool
-	// WebMirrorControl lets pages opened with the mirror's control token
-	// use the phone: taps, drags, Back and Home, as on the window mirror.
-	WebMirrorControl bool
-	// WebApprovals lets phones the person added answer approvals in a
-	// browser, through the web mirror and Tailscale, each answer confirmed
-	// with the phone's passkey (internal/webapproval). Off by default.
-	WebApprovals bool
+	// WebConsole serves the console in a web browser to the person's own
+	// devices on their tailnet (internal/webconsole).
+	WebConsole bool
 	// UsageStats shares anonymous usage statistics and crash reports
 	// (docs/TELEMETRY.md).
 	UsageStats bool
@@ -491,49 +479,11 @@ type RemoteTailnet struct {
 	// `tailscale funnel` command running in a terminal turns it on, which
 	// only stopping that command turns off.
 	FunnelOff string
-	// ServePort is the HTTPS port for the web mirror's `tailscale serve`
-	// command, one Tailscale does not serve on yet, while URL is ""; ""
-	// when it is not known or none is free.
-	ServePort string
 }
 
-// WebApprovals lets the person answer approvals in a browser on their
-// phone, through the web mirror and Tailscale (internal/webapproval). A
-// phone is added only here: its browser opens a link made here, makes a
-// passkey and shows a code, and the person allows it here after comparing
-// the code. Everything is kept in memory only.
-type WebApprovals interface {
-	// NewLink makes the token of the link that adds a phone, good once
-	// and for a few minutes.
-	NewLink() string
-	// Requests are the browsers waiting for the person to allow them.
-	Requests() []webapproval.Request
-	// Allow adds a request's browser; device is the phone connected to
-	// Automan it runs on, "" for another device.
-	Allow(id, device string) error
-	Deny(id string)
-	// Phones are the browsers that may answer approvals.
-	Phones() []webapproval.Phone
-	Remove(id string)
-}
-
-// WebMirror shows the phones' screens in a web browser: on this computer
-// at webmirror.URL, and on the person's other devices through `tailscale
-// serve`, which the person runs. Each link carries one of the mirror's
-// tokens, kept in memory only: Token's can only watch, ControlToken's can
-// also use the phone, and is "" unless Settings.WebMirrorControl is on.
-type WebMirror interface {
-	Token() string
-	ControlToken() string
-	// NewToken replaces both tokens, cutting off every browser.
-	NewToken()
-	// Watchers are the browsers that watch now.
-	Watchers() []webmirror.Watcher
-	// Err says why the mirror could not turn on.
-	Err() error
-	// Tailnet says where `tailscale serve` gives the mirror to the
-	// tailnet; URL is the page without its token.
-	Tailnet(ctx context.Context) RemoteTailnet
+// WebConsole is the console in a web browser (internal/webconsole).
+type WebConsole interface {
+	State() webconsole.State
 }
 
 // agentProgram is the program that agents on this computer run to reach
