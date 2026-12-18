@@ -1,4 +1,5 @@
 import { h } from './vendor/preact.mjs';
+import { useEffect, useState } from './vendor/hooks.mjs';
 import htm from './vendor/htm.mjs';
 
 export const html = htm.bind(h);
@@ -85,10 +86,11 @@ function parseCases(s) {
 }
 
 export class HTTPError extends Error {
-  constructor(status, reason) {
+  constructor(status, reason, detail) {
     super(reason || String(status));
     this.status = status;
     this.reason = reason;
+    this.detail = detail;
   }
 }
 
@@ -104,11 +106,14 @@ export async function post(path, body = {}) {
 
 async function answer(r) {
   const body = await r.json().catch(() => null);
-  if (!r.ok) throw new HTTPError(r.status, body?.error);
+  if (!r.ok) throw new HTTPError(r.status, body?.error, body?.detail);
   return body;
 }
 
 const listeners = {};
+
+// KINDS are the changes the event stream tells of.
+const KINDS = ['phones', 'tasks', 'needs', 'jobs', 'chats', 'schedules', 'stream'];
 
 // on calls fn whenever the console says kind changed; it returns what
 // stops that.
@@ -127,10 +132,62 @@ export function connect(online) {
       online(false);
       if (es.readyState === EventSource.CLOSED && !closed) retry = setTimeout(open, 5000);
     };
-    for (const kind of ['phones', 'tasks', 'needs']) {
+    for (const kind of KINDS) {
       es.addEventListener(kind, () => listeners[kind]?.forEach((fn) => fn()));
     }
   };
   open();
   return () => { closed = true; clearTimeout(retry); es.close(); };
+}
+
+// useData returns what path answers, fetched again whenever one of kinds
+// changes, and undefined until the first answer. A fetch that fails keeps
+// the last answer.
+export function useData(path, kinds = []) {
+  const [data, setData] = useState(undefined);
+  useEffect(() => {
+    if (!path) { setData(undefined); return; }
+    let live = true, again = false, busy = false;
+    const load = async () => {
+      if (busy) { again = true; return; }
+      busy = true;
+      try {
+        const d = await get(path);
+        if (live) setData(d);
+      } catch {}
+      busy = false;
+      if (again && live) { again = false; load(); }
+    };
+    load();
+    const offs = kinds.map((k) => on(k, load));
+    return () => { live = false; offs.forEach((f) => f()); };
+  }, [path, kinds.join()]);
+  return data;
+}
+
+const toasts = new Set();
+
+// toast shows msg for a few seconds.
+export function toast(msg) { toasts.forEach((fn) => fn(msg)); }
+
+// useToast returns the message to show now, '' for none.
+export function useToast() {
+  const [msg, setMsg] = useState('');
+  useEffect(() => {
+    let timer;
+    const fn = (m) => { setMsg(m); clearTimeout(timer); timer = setTimeout(() => setMsg(''), 3500); };
+    toasts.add(fn);
+    return () => { toasts.delete(fn); clearTimeout(timer); };
+  }, []);
+  return msg;
+}
+
+// act runs a change, and toasts what went wrong.
+export async function act(path, body) {
+  try {
+    return await post(path, body);
+  } catch (e) {
+    toast(e.reason === 'busy' ? t('consoleBusyRefused') : (e.detail || t('consoleFailed')));
+    throw e;
+  }
 }

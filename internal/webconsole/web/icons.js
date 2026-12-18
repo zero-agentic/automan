@@ -13,6 +13,12 @@ const paths = {
   more: () => html`<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>`,
   reload: () => html`<path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/>`,
   x: () => html`<path d="M18 6 6 18M6 6l12 12"/>`,
+  back: () => html`<path d="M15 18l-6-6 6-6"/>`,
+  home: () => html`<circle cx="12" cy="12" r="7"/>`,
+  recents: () => html`<rect x="5" y="5" width="14" height="14" rx="2.5"/>`,
+  expand: () => html`<path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"/>`,
+  stop: () => html`<rect x="6" y="6" width="12" height="12" rx="2"/>`,
+  plus: () => html`<path d="M12 5v14M5 12h14"/>`,
 };
 
 export function Icon({ name }) {

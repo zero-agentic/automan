@@ -6,7 +6,6 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo/i18n"
-	"golang.org/x/text/language"
 )
 
 // consoleKeys are the keys of the web console's messages, those that
@@ -30,18 +29,12 @@ var consoleKeys = sync.OnceValue(func() []string {
 })
 
 // Console returns the web console's messages in ICU MessageFormat, by
-// key, in the catalog's language that best suits a browser's
-// Accept-Language, as "fr-FR,fr;q=0.9,ja;q=0.8", and that language's tag.
-func Console(acceptLanguage string) (lang string, msgs map[string]string) {
-	var preferred []string
-	tags, _, _ := language.ParseAcceptLanguage(acceptLanguage)
-	for _, t := range tags {
-		preferred = append(preferred, t.String())
-	}
-	locale := i18n.Match(preferred, Catalog.Languages())
+// key, in the language the app shows (i18n.Locale), and that language's
+// tag.
+func Console() (lang string, msgs map[string]string) {
 	msgs = map[string]string{}
 	for _, k := range consoleKeys() {
-		m, l, ok := Catalog.Message(locale, k)
+		m, l, ok := Catalog.Message(i18n.Locale(), k)
 		if !ok {
 			continue
 		}
@@ -49,9 +42,6 @@ func Console(acceptLanguage string) (lang string, msgs map[string]string) {
 		if k == "consoleNavPhones" {
 			lang = l
 		}
-	}
-	if lang == "" {
-		lang = "en"
 	}
 	return lang, msgs
 }

@@ -16,12 +16,15 @@ import (
 	"strings"
 	"time"
 
+	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // Jobs is the runner of batch tasks, nil without one (`automan daemon`).
 type Jobs interface {
 	Jobs() []operator.Job
+	Queued(device string) int
+	StopAll()
 }
 
 //go:embed web
@@ -63,6 +66,16 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/me", s.serveMe)
 	mux.HandleFunc("GET /api/strings", s.serveStrings)
 	mux.HandleFunc("GET /api/events", s.serveEvents)
+	mux.HandleFunc("GET "+videoPath, s.serveVideo)
+	mux.HandleFunc("GET /api/phones", s.servePhones)
+	mux.HandleFunc("GET /api/phones/{id}", s.servePhone)
+	mux.HandleFunc("POST /api/phones/{id}/stop", s.phoneAction(func(id string) error { return s.opt.Fleet.Stop(id) }))
+	mux.HandleFunc("POST /api/phones/{id}/takeover", s.phoneAction(func(id string) error { return s.opt.Fleet.TakeOver(id) }))
+	mux.HandleFunc("POST /api/phones/{id}/handback", s.phoneAction(func(id string) error { return s.opt.Fleet.HandBack(id, "") }))
+	mux.HandleFunc("POST /api/phones/{id}/unlock", s.phoneAction(func(id string) error { return s.opt.Fleet.Unlock(id) }))
+	mux.HandleFunc("POST /api/phones/{id}/tags", s.setTags)
+	mux.HandleFunc("POST /api/groups/{id}/members", s.setMembers)
+	mux.HandleFunc("POST /api/stop-all", s.stopAll)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found")
 	})
@@ -110,6 +123,10 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 				writeError(w, http.StatusUnsupportedMediaType, "content_type")
 				return
 			}
+			if s.busy(r.Context(), v) != nil {
+				writeError(w, http.StatusForbidden, "busy")
+				return
+			}
 			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
 		}
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, v)))
@@ -132,18 +149,24 @@ type me struct {
 	// Runner reports whether this Automan runs tasks and the assistant,
 	// which `automan daemon` does not.
 	Runner bool `json:"runner"`
+	// Busy names the phone the device is while an agent uses it: it may
+	// then change nothing.
+	Busy string `json:"busy,omitempty"`
 }
 
 func (s *Server) serveMe(w http.ResponseWriter, r *http.Request) {
 	v := who(r)
-	writeJSON(w, me{Device: v.Device.Name, Login: v.Device.Login, Computer: v.Computer, Refused: v.Refused, Runner: s.opt.Jobs != nil})
+	out := me{Device: v.Device.Name, Login: v.Device.Login, Computer: v.Computer, Refused: v.Refused, Runner: s.opt.Jobs != nil}
+	if v.Refused == "" {
+		if d := s.busy(r.Context(), v); d != nil {
+			out.Busy = d.Info.Name
+		}
+	}
+	writeJSON(w, out)
 }
 
 func (s *Server) serveStrings(w http.ResponseWriter, r *http.Request) {
-	lang, msgs := "en", map[string]string{}
-	if s.opt.Strings != nil {
-		lang, msgs = s.opt.Strings(r.Header.Get("Accept-Language"))
-	}
+	lang, msgs := locales.Console()
 	writeJSON(w, struct {
 		Lang     string            `json:"lang"`
 		Messages map[string]string `json:"messages"`
