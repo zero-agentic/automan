@@ -332,7 +332,7 @@ func runApp(args []string) error {
 		},
 	})
 	console.Store(rg.Console)
-	rg.Console.Set(settings.WebConsole)
+	rg.Console.Set(settings.WebConsole, settings.WebConsoleLAN)
 	if schedules != nil {
 		schedules.OnChange(rg.Console.SchedulesChanged)
 	}
@@ -627,8 +627,8 @@ func applySettings(rg *runningGateway, old, s ui.Settings, log *slog.Logger) {
 	if rg.Remote != nil && (s.RemoteAgents != old.RemoteAgents || remoteAddr(s) != remoteAddr(old)) {
 		warn("remote agents", rg.Remote.Set(s.RemoteAgents, remoteAddr(s)))
 	}
-	if rg.Console != nil && s.WebConsole != old.WebConsole {
-		rg.Console.Set(s.WebConsole)
+	if rg.Console != nil && (s.WebConsole != old.WebConsole || s.WebConsoleLAN != old.WebConsoleLAN) {
+		rg.Console.Set(s.WebConsole, s.WebConsoleLAN)
 	}
 	if s.Mode != old.Mode && s.Mode.Valid() {
 		warn("mode", rg.G.SetDefaultMode(s.Mode))

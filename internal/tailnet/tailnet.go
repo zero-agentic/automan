@@ -427,6 +427,9 @@ func runCommand(ctx context.Context, path string, args ...string) ([]byte, error
 		cmd.Env = append(cmd.Environ(), "TERM=dumb")
 	}
 	hideWindow(cmd)
+	// A command ctx ends may leave a process of its own holding the
+	// output open.
+	cmd.WaitDelay = 2 * time.Second
 	return cmd.Output()
 }
 

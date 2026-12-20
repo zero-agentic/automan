@@ -6,7 +6,7 @@ What changed for people in each release of Automan, newest first. Versions are s
 
 #### Breaking
 
-- The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). It answers on this computer's own tailnet address over HTTPS, and only to devices signed in to Tailscale as you; no links, tokens or passkeys. It needs HTTPS certificates turned on for your tailnet in Tailscale's admin console; Settings has a button that opens that page.
+- The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). No links, tokens or passkeys: a browser on this computer opens http://localhost:7466; devices signed in to Tailscale as you open this computer's tailnet address over HTTPS, once HTTPS certificates are on for your tailnet in Tailscale's admin console (Settings has a button that opens that page; the first certificate takes about a minute, and the console works on this computer meanwhile); with **Devices on the local network too** (or `--console-lan`), any device on the same network opens it without saying who it is, after the browser's warning about the certificate the first time.
 
 #### Features
 

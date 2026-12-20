@@ -121,7 +121,7 @@ func videoConnStatus(t *testing.T, f *fakeFleet, from string, st tailnet.Status)
 	hs := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.RemoteAddr = from + ":51234"
 		r.Host = host + ":" + Port
-		s.handler.ServeHTTP(w, r)
+		s.handler.ServeHTTP(w, at(r, self))
 	}))
 	t.Cleanup(hs.Close)
 	cfg, err := websocket.NewConfig(strings.Replace(hs.URL, "https", "wss", 1)+videoPath, "https://"+host+":"+Port)
@@ -265,7 +265,7 @@ func TestVideoBusy(t *testing.T) {
 func TestBusyUnknownAddress(t *testing.T) {
 	working := online("a1", driver.Android, gateway.DeviceWorking)
 	working.TaskID = "t1"
-	v := visitor{Device: tailnet.Device{OS: "android", Addrs: []netip.Addr{netip.MustParseAddr("100.64.0.2")}}}
+	v := visitor{Via: viaTailnet, Device: tailnet.Device{OS: "android", Addrs: []netip.Addr{netip.MustParseAddr("100.64.0.2")}}}
 
 	f := newFakeFleet(working)
 	s := New(Options{Fleet: f})
@@ -279,6 +279,26 @@ func TestBusyUnknownAddress(t *testing.T) {
 	f.away = map[string]string{"a1": "100.64.0.9"}
 	if s := New(Options{Fleet: f}); s.busy(v) != nil {
 		t.Fatal("another phone's agent makes this one busy")
+	}
+}
+
+// On the local network, a phone Automan reaches over Wi-Fi is known by
+// its adb serial's address.
+func TestBusyOnLAN(t *testing.T) {
+	working := online("192.168.1.30:5555", driver.Android, gateway.DeviceWorking)
+	working.TaskID = "t1"
+	s := New(Options{Fleet: newFakeFleet(working)})
+	lan := func(a string) visitor {
+		return visitor{Via: viaLAN, Device: tailnet.Device{Addrs: []netip.Addr{netip.MustParseAddr(a)}}}
+	}
+	if s.busy(lan("192.168.1.30")) == nil {
+		t.Fatal("the working phone's own address: not busy")
+	}
+	if s.busy(lan("192.168.1.31")) != nil {
+		t.Fatal("another device on the network is busy")
+	}
+	if s.busy(visitor{Via: viaLocal}) != nil {
+		t.Fatal("this computer is busy")
 	}
 }
 

@@ -337,9 +337,11 @@ type Settings struct {
 	// that cannot start `automan mcp`; each request needs the agent token.
 	RemoteAgents bool
 	RemoteAddr   string
-	// WebConsole serves the console in a web browser to the person's own
-	// devices on their tailnet (internal/webconsole).
-	WebConsole bool
+	// WebConsole serves the console in a web browser on this computer and
+	// to the person's own devices on their tailnet (internal/webconsole);
+	// WebConsoleLAN to every device on the local network too.
+	WebConsole    bool
+	WebConsoleLAN bool
 	// UsageStats shares anonymous usage statistics and crash reports
 	// (docs/TELEMETRY.md).
 	UsageStats bool

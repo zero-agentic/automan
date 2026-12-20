@@ -20,6 +20,7 @@ import (
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/automan/internal/tailnet"
 )
 
 // Jobs is the runner of batch tasks, nil without one (`automan daemon`).
@@ -121,9 +122,9 @@ func open(p string) bool {
 	return !strings.HasPrefix(p, "/api/") || p == "/api/me" || p == "/api/strings"
 }
 
-// guard checks every request before mux: that it names this computer,
-// who it comes from, and that a change comes from the console's own
-// page.
+// guard checks every request before mux: that it names this computer as
+// it reached it, who it comes from, and that a change comes from the
+// console's own page.
 func (s *Server) guard(mux http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
@@ -131,8 +132,9 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
 		h.Set("Content-Security-Policy", "default-src 'self'; img-src 'self' blob: data:; style-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
-		host := s.host.Load()
-		if host == nil || !strings.EqualFold(hostName(r.Host), *host) {
+		local, _ := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+		la, ok := addrOf(local)
+		if !ok || !s.names(la, hostName(r.Host)) {
 			writeError(w, http.StatusMisdirectedRequest, "host")
 			return
 		}
@@ -141,13 +143,13 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 			writeError(w, http.StatusForbidden, string(RefusedUnknown))
 			return
 		}
-		v := s.who.of(r.Context(), ap.Addr())
+		v := s.who.of(r.Context(), la, ap.Addr(), s.lan.Load())
 		if v.Refused != "" && !open(r.URL.Path) {
 			writeError(w, http.StatusForbidden, string(v.Refused))
 			return
 		}
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
-			if r.Header.Get("Origin") != "https://"+r.Host || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
+			if r.Header.Get("Origin") != origin(r) || r.Header.Get("Sec-Fetch-Site") == "cross-site" {
 				writeError(w, http.StatusForbidden, "origin")
 				return
 			}
@@ -163,6 +165,31 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 		}
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, v)))
 	})
+}
+
+// names reports whether host is a name of this computer at local, the
+// address the request reached: localhost on this computer, the MagicDNS
+// name on the tailnet, the address itself on the local network. Any
+// other name is another site's that points at the address (DNS
+// rebinding).
+func (s *Server) names(local netip.Addr, host string) bool {
+	switch {
+	case local.IsLoopback():
+		return strings.EqualFold(host, "localhost") || host == "127.0.0.1" || host == "::1"
+	case tailnet.Contains(local):
+		name := s.host.Load()
+		return name != nil && strings.EqualFold(host, *name)
+	}
+	a, err := netip.ParseAddr(host)
+	return err == nil && a.Unmap() == local
+}
+
+// origin is the console's own page's origin, as the request reached it.
+func origin(r *http.Request) string {
+	if r.TLS == nil {
+		return "http://" + r.Host
+	}
+	return "https://" + r.Host
 }
 
 func hostName(host string) string {

@@ -72,9 +72,12 @@ func (s *Server) serveVideo(w http.ResponseWriter, r *http.Request) {
 	v := who(r)
 	ws := websocket.Server{
 		Handshake: func(cfg *websocket.Config, r *http.Request) error {
-			o, err := url.Parse(r.Header.Get("Origin"))
-			if err != nil || o.Scheme != "https" || o.Host != r.Host {
+			if r.Header.Get("Origin") != origin(r) {
 				return errors.New("cross-origin WebSocket")
+			}
+			o, err := url.Parse(origin(r))
+			if err != nil {
+				return err
 			}
 			cfg.Origin = o
 			return nil

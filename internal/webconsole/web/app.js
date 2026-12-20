@@ -216,7 +216,6 @@ function tab(p, on, click, count = 0) {
 
 function Refused({ me }) {
   const key = {
-    self: 'consoleRefusedSelf',
     other_user: 'consoleRefusedOtherUser',
     tagged: 'consoleRefusedTagged',
     unknown: 'consoleRefusedUnknown',

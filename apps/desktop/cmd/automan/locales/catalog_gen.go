@@ -57549,22 +57549,6 @@ func (msgs Messages) ConsoleRefusedTitle() string {
 	return Catalog.Format(msgs.locale, "consoleRefusedTitle", nil)
 }
 
-// ConsoleRefusedSelf says "This is the computer Automan runs on. Use Automan's window here, or open the console on your phone or another computer."
-// in the language the app shows.
-//
-// The web console opened on the computer Automan runs on.
-func ConsoleRefusedSelf() string {
-	return i18n.Say(func(l string) string { return In(l).ConsoleRefusedSelf() })
-}
-
-// ConsoleRefusedSelf says "This is the computer Automan runs on. Use Automan's window here, or open the console on your phone or another computer."
-// in the language of msgs.
-//
-// The web console opened on the computer Automan runs on.
-func (msgs Messages) ConsoleRefusedSelf() string {
-	return Catalog.Format(msgs.locale, "consoleRefusedSelf", nil)
-}
-
 // ConsoleRefusedOtherUser says "This device is signed in to Tailscale as {login}, not as the person the computer running Automan is signed in as."
 // in the language the app shows.
 //
@@ -57657,7 +57641,7 @@ func (msgs Messages) WebConsoleTitle() string {
 	return Catalog.Format(msgs.locale, "webConsoleTitle", nil)
 }
 
-// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser on your phone or other computers, through Tail…"
+// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser: on this computer, on your devices through Tai…"
 // in the language the app shows.
 //
 // Settings › Phones › Web console: what the section is for. Tailscale
@@ -57666,7 +57650,7 @@ func WebConsoleIntro() string {
 	return i18n.Say(func(l string) string { return In(l).WebConsoleIntro() })
 }
 
-// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser on your phone or other computers, through Tail…"
+// WebConsoleIntro says "Use the phones, what needs you, tasks and the assistant from a browser: on this computer, on your devices through Tai…"
 // in the language of msgs.
 //
 // Settings › Phones › Web console: what the section is for. Tailscale
@@ -57705,38 +57689,6 @@ func WebConsoleWarning() string {
 // Settings › Phones › Web console, while it is on: who can use it.
 func (msgs Messages) WebConsoleWarning() string {
 	return Catalog.Format(msgs.locale, "webConsoleWarning", nil)
-}
-
-// WebConsoleAddress says "Address"
-// in the language the app shows.
-//
-// Settings › Phones › Web console: the row with the console's address.
-func WebConsoleAddress() string {
-	return i18n.Say(func(l string) string { return In(l).WebConsoleAddress() })
-}
-
-// WebConsoleAddress says "Address"
-// in the language of msgs.
-//
-// Settings › Phones › Web console: the row with the console's address.
-func (msgs Messages) WebConsoleAddress() string {
-	return Catalog.Format(msgs.locale, "webConsoleAddress", nil)
-}
-
-// WebConsoleAddressDesc says "Open it on your phone or another computer signed in to Tailscale as you."
-// in the language the app shows.
-//
-// Settings › Phones › Web console: under the address.
-func WebConsoleAddressDesc() string {
-	return i18n.Say(func(l string) string { return In(l).WebConsoleAddressDesc() })
-}
-
-// WebConsoleAddressDesc says "Open it on your phone or another computer signed in to Tailscale as you."
-// in the language of msgs.
-//
-// Settings › Phones › Web console: under the address.
-func (msgs Messages) WebConsoleAddressDesc() string {
-	return Catalog.Format(msgs.locale, "webConsoleAddressDesc", nil)
 }
 
 // WebConsoleCopy says "Copy address"
@@ -57859,40 +57811,216 @@ func (msgs Messages) WebConsoleOpenTailscale() string {
 	return Catalog.Format(msgs.locale, "webConsoleOpenTailscale", nil)
 }
 
-// WebConsoleCertFailed says "Tailscale couldn't get the HTTPS certificate: {detail}"
+// WebConsoleCertFailed says "Couldn't get the HTTPS certificate: {detail}"
 // in the language the app shows.
 //
-// Settings › Phones › Web console: why it does not answer. detail is
-// Tailscale's error.
+// Settings › Phones › Web console: why it does not answer on a network.
+// detail is the error.
 func WebConsoleCertFailed(detail string) string {
 	return i18n.Say(func(l string) string { return In(l).WebConsoleCertFailed(detail) })
 }
 
-// WebConsoleCertFailed says "Tailscale couldn't get the HTTPS certificate: {detail}"
+// WebConsoleCertFailed says "Couldn't get the HTTPS certificate: {detail}"
 // in the language of msgs.
 //
-// Settings › Phones › Web console: why it does not answer. detail is
-// Tailscale's error.
+// Settings › Phones › Web console: why it does not answer on a network.
+// detail is the error.
 func (msgs Messages) WebConsoleCertFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "webConsoleCertFailed", map[string]any{"detail": detail})
 }
 
-// WebConsoleListenFailed says "Couldn't listen on this computer's tailnet address: {detail}"
+// WebConsoleListenFailed says "Couldn't listen on this computer: {detail}"
 // in the language the app shows.
 //
-// Settings › Phones › Web console: why it does not answer. detail is
-// the system's error.
+// Settings › Phones › Web console: why it does not answer on a network.
+// detail is the system's error.
 func WebConsoleListenFailed(detail string) string {
 	return i18n.Say(func(l string) string { return In(l).WebConsoleListenFailed(detail) })
 }
 
-// WebConsoleListenFailed says "Couldn't listen on this computer's tailnet address: {detail}"
+// WebConsoleListenFailed says "Couldn't listen on this computer: {detail}"
 // in the language of msgs.
 //
-// Settings › Phones › Web console: why it does not answer. detail is
-// the system's error.
+// Settings › Phones › Web console: why it does not answer on a network.
+// detail is the system's error.
 func (msgs Messages) WebConsoleListenFailed(detail string) string {
 	return Catalog.Format(msgs.locale, "webConsoleListenFailed", map[string]any{"detail": detail})
+}
+
+// WebConsoleLocal says "This computer"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the row with the console's address
+// on this computer.
+func WebConsoleLocal() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLocal() })
+}
+
+// WebConsoleLocal says "This computer"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the row with the console's address
+// on this computer.
+func (msgs Messages) WebConsoleLocal() string {
+	return Catalog.Format(msgs.locale, "webConsoleLocal", nil)
+}
+
+// WebConsoleLocalDesc says "Open it in a browser on this computer."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: under the address on this computer.
+func WebConsoleLocalDesc() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLocalDesc() })
+}
+
+// WebConsoleLocalDesc says "Open it in a browser on this computer."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: under the address on this computer.
+func (msgs Messages) WebConsoleLocalDesc() string {
+	return Catalog.Format(msgs.locale, "webConsoleLocalDesc", nil)
+}
+
+// WebConsoleTailnet says "Tailscale"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the row with the console's address
+// on the person's tailnet. Tailscale is a product name: keep it.
+func WebConsoleTailnet() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleTailnet() })
+}
+
+// WebConsoleTailnet says "Tailscale"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the row with the console's address
+// on the person's tailnet. Tailscale is a product name: keep it.
+func (msgs Messages) WebConsoleTailnet() string {
+	return Catalog.Format(msgs.locale, "webConsoleTailnet", nil)
+}
+
+// WebConsoleTailnetDesc says "Open it on your phone or another computer signed in to Tailscale as you."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: under the tailnet address. Tailscale
+// is a product name: keep it.
+func WebConsoleTailnetDesc() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleTailnetDesc() })
+}
+
+// WebConsoleTailnetDesc says "Open it on your phone or another computer signed in to Tailscale as you."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: under the tailnet address. Tailscale
+// is a product name: keep it.
+func (msgs Messages) WebConsoleTailnetDesc() string {
+	return Catalog.Format(msgs.locale, "webConsoleTailnetDesc", nil)
+}
+
+// WebConsoleCertPending says "Tailscale is getting the HTTPS certificate. The first time takes about a minute."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer on the
+// tailnet yet. Tailscale is a product name: keep it.
+func WebConsoleCertPending() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleCertPending() })
+}
+
+// WebConsoleCertPending says "Tailscale is getting the HTTPS certificate. The first time takes about a minute."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer on the
+// tailnet yet. Tailscale is a product name: keep it.
+func (msgs Messages) WebConsoleCertPending() string {
+	return Catalog.Format(msgs.locale, "webConsoleCertPending", nil)
+}
+
+// WebConsoleLANToggle says "Devices on the local network too"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the switch that lets every device on
+// the local network use it.
+func WebConsoleLANToggle() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLANToggle() })
+}
+
+// WebConsoleLANToggle says "Devices on the local network too"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the switch that lets every device on
+// the local network use it.
+func (msgs Messages) WebConsoleLANToggle() string {
+	return Catalog.Format(msgs.locale, "webConsoleLANToggle", nil)
+}
+
+// WebConsoleLANWarning says "Any device on the same network can open the console without saying who it is, and use the phones, approvals and payme…"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: beside the local network switch, the
+// risk of turning it on.
+func WebConsoleLANWarning() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLANWarning() })
+}
+
+// WebConsoleLANWarning says "Any device on the same network can open the console without saying who it is, and use the phones, approvals and payme…"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: beside the local network switch, the
+// risk of turning it on.
+func (msgs Messages) WebConsoleLANWarning() string {
+	return Catalog.Format(msgs.locale, "webConsoleLANWarning", nil)
+}
+
+// WebConsoleLAN says "Local network"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: the row with the console's addresses
+// on the local network.
+func WebConsoleLAN() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLAN() })
+}
+
+// WebConsoleLAN says "Local network"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: the row with the console's addresses
+// on the local network.
+func (msgs Messages) WebConsoleLAN() string {
+	return Catalog.Format(msgs.locale, "webConsoleLAN", nil)
+}
+
+// WebConsoleLANDesc says "Open it on a phone or computer on the same network. The first time, the browser warns that the certificate isn't trus…"
+// in the language the app shows.
+//
+// Settings › Phones › Web console: under the local network addresses.
+func WebConsoleLANDesc() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleLANDesc() })
+}
+
+// WebConsoleLANDesc says "Open it on a phone or computer on the same network. The first time, the browser warns that the certificate isn't trus…"
+// in the language of msgs.
+//
+// Settings › Phones › Web console: under the local network addresses.
+func (msgs Messages) WebConsoleLANDesc() string {
+	return Catalog.Format(msgs.locale, "webConsoleLANDesc", nil)
+}
+
+// WebConsoleNoNetwork says "This computer isn't on a local network."
+// in the language the app shows.
+//
+// Settings › Phones › Web console: why it does not answer on the local
+// network.
+func WebConsoleNoNetwork() string {
+	return i18n.Say(func(l string) string { return In(l).WebConsoleNoNetwork() })
+}
+
+// WebConsoleNoNetwork says "This computer isn't on a local network."
+// in the language of msgs.
+//
+// Settings › Phones › Web console: why it does not answer on the local
+// network.
+func (msgs Messages) WebConsoleNoNetwork() string {
+	return Catalog.Format(msgs.locale, "webConsoleNoNetwork", nil)
 }
 
 // ConsoleFilter says "Show"

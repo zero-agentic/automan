@@ -19,11 +19,11 @@ There is no passkey, password or token: being one of the person's devices is the
 
 ## What this gives up
 
-- **An agent can approve its own step from the web console** (accepted 2026-12-17). Any program on any of the person's other devices on the tailnet can call the console, approvals and payments included: Claude Code on the person's laptop connected to Automan over remote MCP, a script, a browser extension. The old page's rule, "no agent approves itself", no longer holds for the web.
-- **The busy rule covers only some phones.** A write from a phone that an agent's task drives, or drove in the last 30 s (`DeviceView.LeaseGen`, `LeaseEnded`), is refused (from W1), so an agent driving the phone on which the console is open cannot tap Allow there. This works only for phones whose tailnet address Automan knows: Android phones with Away from home on.
+- **An agent can approve its own step from the web console** (accepted 2026-12-17, extended to this computer 2026-12-20). Any program on this computer or on any of the person's other devices on the tailnet can call the console, approvals and payments included: Claude Code here or on the person's laptop, a script, a browser extension. With **Devices on the local network too** on, so can any device on that network. The old page's rule, "no agent approves itself", no longer holds for the web.
+- **The busy rule covers only some phones.** A write from a phone that an agent's task drives, or drove in the last 30 s (`DeviceView.LeaseGen`, `LeaseEnded`), is refused (from W1), so an agent driving the phone on which the console is open cannot tap Allow there. This works only for phones whose address Automan knows: on the tailnet, Android phones with Away from home on; on the local network, Android phones it reaches over Wi-Fi.
 - Someone holding the person's unlocked phone with the console open can answer.
 
-On this computer nothing changes: agents here are refused by the console, and the panel in Automan's window is answered as before.
+On this computer the console answers anyone at http://localhost:7466; the panel in Automan's window is answered as before.
 
 ## What only the computer answers
 

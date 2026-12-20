@@ -43,11 +43,11 @@
 
 | 操作 | 需要 |
 |---|---|
-| 所有查看 | 来自电脑主人账号下的设备（D1） |
+| 所有查看 | 这台电脑本身；电脑主人账号下的 tailnet 设备（D1）；打开“局域网设备也能使用”时，局域网里的任何设备 |
 | 所有写操作，包括批准、操作手机 | 同上，且这台设备不是智能体正在操作、或 30 秒内操作过的手机（忙碌规则，沿用审批页的做法） |
 | 智能体首次连接、手机设置、解除屏蔽、改规则、改默认权限模式 | 只能在电脑上；待你处理里显示“在电脑上处理” |
 
-没有登录页。打开地址就能用；不满足条件时，页面只写原因：不是电脑主人的账号、来自本机、这台手机正被智能体使用。
+没有登录页。打开地址就能用；不满足条件时，页面只写原因：不是电脑主人的账号、这台手机正被智能体使用。
 
 ### 需要先授权的操作
 
@@ -178,7 +178,7 @@ type Assistant interface { // *operator.Runner
 - 取证书：`tailscale cert --cert-file - --key-file - <MagicDNS 名>`，从输出读，只放在内存里（Mac 上 App Store 版的命令行只能写进自己的沙盒）。Tailscale 自己保存证书、快到期时自己续，Automan 每天要一次，失败后每 5 分钟再试；名字变了而新证书没拿到时报“取证书失败”，不拿旧证书顶上。
 - 在本机的 tailnet IPv4 和 IPv6 地址上监听 `:7466`。地址是 `https://<MagicDNS 名>:7466`。
 - 每个连接接受时，按来源地址查设备。tailscale 状态缓存 30 秒，查不到时立即刷新一次（同一地址最多每 5 秒一次）。
-- 放行：设备的 `UserID` 等于本机的 `UserID`，而且没有 tag。拒绝：打了 tag 的设备、本机自己的地址、查不到的地址，以及落在 Tailscale 以外某个网卡网段里的地址（局域网也用 100.64.0.0/10 时，那里的设备可以冒用 tailnet 地址）。
+- 放行：设备的 `UserID` 等于本机的 `UserID`，而且没有 tag；本机自己的 tailnet 地址也放行（2026-12-20 起）。拒绝：打了 tag 的设备、查不到的地址，以及落在 Tailscale 以外某个网卡网段里的地址（局域网也用 100.64.0.0/10 时，那里的设备可以冒用 tailnet 地址）。
 - 前提不满足时（Tailscale 没运行、tailnet 没开 HTTPS 证书），设置里的开关下面直接写原因，不监听；没开 HTTPS 证书时另给一个按钮，打开 Tailscale 管理后台的 DNS 页面（`tailscale cert` 此时只返回 “does not support getting TLS certs”，不给开启链接）。
 - W0 第一件事：在 macOS（独立安装版和 App Store 版）、Windows、Linux 上验证能否在 tailnet 地址上监听、能否调用 `tailscale cert`。哪个平台不行，就回来重新定 D1。
 - 已验证（2026-12-18，macOS 独立安装版 Tailscale 1.106.7，系统防火墙关闭）：能在 tailnet IPv4 上监听；`status --json` 有 `Self.UserID`、peer 的 `UserID` 和 `Tags`；iPhone 走 relay 连进来，来源地址就是它的 tailnet 地址；本机连进来，来源地址是本机的 tailnet 地址。2026-12-19 开启 HTTPS 证书后：`tailscale cert --cert-file - --key-file -` 从输出给出 Let's Encrypt 证书链和私钥，第一次签发约 80 秒，之后几秒内返回；控制台在 tailnet IPv4 和 IPv6 上用它监听，本机连进来被拒（`self`），用 IP 当 Host 得 421。
@@ -236,7 +236,8 @@ W1 的 `/ws` 沿用，原来的代码见 `189d350b:internal/webmirror/`（`codec
 - **智能体能在网页上批准自己的操作**（负责人接受）。主人账号下任何其他 tailnet 设备上的程序都能用控制台，包括批准付款，例如笔记本上通过远程 MCP 连进来的 Claude Code，或者一段脚本。`remote-approvals.md` 里“智能体不能自己批准自己”这条对网页端不再成立，文档要照实改写。
 - **忙碌规则覆盖不全**：只对 Automan 知道 tailnet 地址的手机有效，也就是打开了“离家使用”的 Android 手机。
 - **墙用实时视频**：带宽和手机浏览器解码能力在 W1 实测；一台手机只有一路流，分辨率由先打开的一方决定。
-- **前提**：Tailscale 在运行、tailnet 开启 HTTPS 证书。电脑本机的浏览器用不了控制台。
+- **本机和局域网不认人**（负责人决定，2026-12-20）：这台电脑上的任何程序，包括 Automan 管着的智能体，都能通过 localhost 使用控制台，批准付款、直接点按手机；设置里不写这条风险。打开“局域网设备也能使用”后，同一网络的任何设备也一样，开关旁写明风险；正被智能体操作的手机只在 Automan 知道它局域网地址时（Wi‑Fi 连接的 Android，adb 序列号就是地址）拦下写操作。
+- **前提**：tailnet 访问需要 Tailscale 在运行、tailnet 开启 HTTPS 证书；本机和局域网不需要。
 - **未验证**：App Store 版 Tailscale 下能否在 tailnet 地址上监听、能否调用 `tailscale cert`（W0 第一件事）。
 - 自带的 Preact 文件要手动跟进版本。
 
@@ -259,11 +260,18 @@ W1 的 `/ws` 沿用，原来的代码见 `189d350b:internal/webmirror/`（`codec
 - **编辑待启动的方案**：`operator.ComposeOf` 把方案还原成发任务表单（`ComposeSpec` 的逆），表单装不下的方案（流程、安装、清数据、粘贴的数据、按列分配）不给“编辑”。
 - **立即运行定时**：桌面端在调度器跑起来后通过 `ui.Options.BindRunSchedule` 把“立即运行”交给控制台，和窗口里的按钮走同一个调度器和 host，模板需要授权时同样拒绝。网页能改的只有“发给”和暂停。
 - **从桌面端移出的代码**：`gateway.GroupNeeds`、`gateway.TileLive`（多了 needs 参数，交接中的 iPhone 格子保持实时）、`operator.ComposeSpec`/`ComposeOf`、`operator.FlowSpec`（三份合一，顺带修好 rpa_propose 不收集智能体步骤输出）、`operator.ScheduleHost`（operator 因此可以引用 schedule）、`internal/convview`、`operator.Job.Latest`（桌面端的 `latestSubs` 和 operator 内部的同名函数合并）、`operator.AssistantAgent`、`ui.Settings.KeepsLive`。
+- **访问方式（2026-12-20 改）**：控制台开着时总在 `127.0.0.1` 和 `::1` 上用明文 HTTP 监听（`http://localhost:7466`，localhost 是安全上下文，WebCodecs 能用）；tailnet 照旧；打开“局域网设备也能使用”（`Settings.WebConsoleLAN`、`daemon --console-lan`）后，再在默认路由那块网卡的私有 IPv4 地址上用自签证书监听（没有默认路由时用所有在线网卡的私有 IPv4，排除回环、点对点和 Tailscale），只接受私有地址来的连接。身份按连接到达的本地地址分三类（`visitor.Via`）；Host 检查也按它：本机只认 localhost、`127.0.0.1`、`::1`，tailnet 只认 MagicDNS 名，局域网只认那个 IP。`Origin` 按请求的协议比较。
+- **自签证书**（`lancert.go`）：ECDSA P-256，有效期 397 天，剩 30 天时换新；存在 `~/.automan/webconsole/`（0600），重启后不换，浏览器不用再确认一次；换网络时新证书保留旧地址（最多 16 个）。
+- **申请证书不再挡住别的**：`tailscale cert` 放到后台单独跑，期间 Tailscale 一行显示“正在申请证书”，本机和局域网照常可用。`Server.Set(on, lan)` 不等后台退出（原来关掉时在界面线程上等 `tailscale cert`，第一次申请证书时会卡住整个窗口约一分钟）；重新打开时新的一轮等上一轮的监听关掉再开始。`tailnet.runCommand` 加了 `WaitDelay`，命令被取消后最多再等 2 秒。
+- **明文和 TLS 分两个 `http.Server`**：同一个 server 先跑明文 `Serve` 再跑 `ServeTLS` 时，TLS 上协商出 h2 却不会说 HTTP/2，浏览器报协议错误。
+- **TLS 地址上的明文请求**（手输地址没写 https://）：Host 是本机在这个地址上的名字时 308 跳到 https，否则 421（`upgrade.go`）。
+- **关掉一个地址会结束它上面的连接**：每个地址一个 context，连接的 context 跟着它（`ConnContext`），关掉局域网后，已打开页面的事件流和视频随之断开，后续请求按身份拒绝。
 - **没做**：桌面侧栏里“有浏览器在看”的标记（原 `webMirrorBadge`）；网页上的发任务没有“用流程”和“从模板”，流程从流程页运行。
 
 ### 测试和验收
 
 - Go：`internal/webconsole` 覆盖身份、Host 和 Origin 检查、忙碌规则（含读不到地址）、`/api/video` 的开关流和触控只给关注的手机、待你处理的分组和回答限制、任务和对话接口、改定时的“发给”和暂停，`-race` 通过。移出的函数带着原测试搬走，桌面端测试全部通过。
 - 页面：用 demo 假手机加假的运行器、对话、流程、数据集和定时，在 1440 和 390 宽度下走过每一片的主流程。截图没有放进 `docs/notes/webconsole/`。
-- 待做：真 Android 和真 iPhone 上走一遍；实测 30 台可见时的带宽、iPhone Safari 和 Android Chrome 能同时解几路、不支持 HEVC 的浏览器上 iPhone 格子的显示。
+- 2026-12-20：本机 `http://localhost:7466` 和局域网自签 HTTPS 在 Chrome 里都是安全上下文、有 `VideoDecoder`，假 Pixel 的实时画面在两处都能播；tailnet 上 HTTP/2 正常；用 60 秒的假 `tailscale cert` 在桌面端开关控制台，界面不再卡住（原来点“关”会让主线程停在 `webconsole.(*Server).Set` 的 `<-done` 上）。
+- 待做：手机上点过自签证书的警告后能否播放（iPhone Safari、Android Chrome）；真 Android 和真 iPhone 上走一遍；实测 30 台可见时的带宽、iPhone Safari 和 Android Chrome 能同时解几路、不支持 HEVC 的浏览器上 iPhone 格子的显示。
 

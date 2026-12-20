@@ -118,6 +118,7 @@ func (h Home) ADBCache() string              { return h.join("cache", "adb") }
 func (h Home) WebDriverAgent() string        { return h.join("cache", "WebDriverAgent") }
 func (h Home) DeveloperDiskImages() string   { return h.join("cache", "DeveloperDiskImages") }
 func (h Home) Run() string                   { return h.join("run") }
+func (h Home) WebConsole() string            { return h.join("webconsole") }
 func (h Home) Lock() string                  { return h.join("run", "automan.lock") }
 func (h Home) Socket() string                { return h.join("run", "automan.sock") }
 func (h Home) HelperRuns() string            { return h.join("run", "HelperRuns") }

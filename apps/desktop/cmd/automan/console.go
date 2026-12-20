@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -17,7 +18,7 @@ import (
 // off until Settings › Phones › Web console or `automan daemon --console`
 // turns it on.
 func newWebConsole(rg *runningGateway, opt webconsole.Options) *webconsole.Server {
-	opt.Fleet, opt.Log = rg.G, rg.log
+	opt.Fleet, opt.Log, opt.Dir = rg.G, rg.log, rg.Home.WebConsole()
 	return webconsole.New(opt)
 }
 
@@ -39,20 +40,31 @@ func followedMode(g *gateway.Gateway, fallback policy.Mode) policy.Mode {
 }
 
 // printConsole waits a while for the console to answer, and prints where
-// it does, or why not.
-func printConsole(w io.Writer, c *webconsole.Server) {
-	deadline := time.Now().Add(20 * time.Second)
+// it does, or why not, on each network: the tailnet until its
+// certificate comes.
+func printConsole(w io.Writer, c *webconsole.Server, lan bool) {
+	settled := func(r webconsole.Reach) bool {
+		return len(r.URLs) > 0 || r.Problem != "" && r.Problem != webconsole.CertPending
+	}
+	deadline := time.Now().Add(3 * time.Minute)
 	st := c.State()
-	for st.URL == "" && st.Problem == "" && time.Now().Before(deadline) {
+	for !(settled(st.Local) && settled(st.Tailnet) && (!lan || settled(st.LAN))) && time.Now().Before(deadline) {
 		time.Sleep(200 * time.Millisecond)
 		st = c.State()
 	}
-	switch {
-	case st.URL != "":
-		fmt.Fprintf(w, "Web console at %s\n", st.URL)
-	case st.Problem != "":
-		fmt.Fprintf(w, "Web console not answering yet (%s) %s\n", st.Problem, st.Detail)
-	default:
-		fmt.Fprintln(w, "Web console starting")
+	line := func(where string, r webconsole.Reach) {
+		switch {
+		case len(r.URLs) > 0:
+			fmt.Fprintf(w, "Web console %s at %s\n", where, strings.Join(r.URLs, ", "))
+		case r.Problem != "":
+			fmt.Fprintf(w, "Web console %s not answering (%s) %s\n", where, r.Problem, r.Detail)
+		default:
+			fmt.Fprintf(w, "Web console %s starting\n", where)
+		}
+	}
+	line("on this computer", st.Local)
+	line("on your tailnet", st.Tailnet)
+	if lan {
+		line("on the local network", st.LAN)
 	}
 }

@@ -34,7 +34,8 @@ func runDaemon(args []string) error {
 	verbose := fs.Bool("v", false, "log debug messages")
 	noUpdates := fs.Bool("no-update-check", false, "do not look for new versions of Automan")
 	httpAddr := fs.String("http", "", `also serve MCP over Streamable HTTP at this address, such as "`+ui.DefaultRemoteAddr+`"; each request needs the agent token (`+"`automan token`"+`)`)
-	console := fs.Bool("console", false, "also serve the web console to your own devices on your tailnet, at https://<this computer's MagicDNS name>:"+webconsole.Port)
+	console := fs.Bool("console", false, "also serve the web console on this computer, at http://localhost:"+webconsole.Port+", and to your own devices on your tailnet, at https://<this computer's MagicDNS name>:"+webconsole.Port)
+	consoleLAN := fs.Bool("console-lan", false, "with --console, also serve it to every device on the local network, without asking who they are")
 	if err := fs.Parse(args); err != nil {
 		return flagError(err)
 	}
@@ -107,8 +108,8 @@ func runDaemon(args []string) error {
 	}
 	if *console {
 		rg.Console = newWebConsole(rg, webconsole.Options{})
-		rg.Console.Set(true)
-		go printConsole(os.Stderr, rg.Console)
+		rg.Console.Set(true, *consoleLAN)
+		go printConsole(os.Stderr, rg.Console, *consoleLAN)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)

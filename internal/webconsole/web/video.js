@@ -66,7 +66,7 @@ class Hub {
 
   open() {
     if (this.ws || !this.supported) return;
-    const ws = new WebSocket(`wss://${location.host}/api/video`);
+    const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/video`);
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
     let ping;

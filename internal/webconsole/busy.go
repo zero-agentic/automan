@@ -67,18 +67,29 @@ func (c *awayCache) addr(f Fleet, id string) (string, error) {
 }
 
 // busy returns a phone an agent uses now that the visitor's device is, or
-// may be: one whose tailnet address Automan could not read counts too.
-// nil when none is.
+// may be, nil when none is. On the tailnet, an Android phone whose tailnet
+// address Automan could not read counts too. On the local network,
+// Automan knows the address only of an Android phone it reaches over
+// Wi-Fi (its adb serial).
 func (s *Server) busy(v visitor) *gateway.DeviceView {
-	if s.opt.Fleet == nil || v.Device.OS != "android" {
+	if s.opt.Fleet == nil || v.Via == viaLocal || v.Via == viaTailnet && v.Device.OS != "android" {
 		return nil
+	}
+	has := func(a string) bool {
+		return slices.ContainsFunc(v.Device.Addrs, func(x netip.Addr) bool { return x.String() == a })
 	}
 	for _, d := range s.opt.Fleet.Devices() {
 		if d.Info.Platform != driver.Android || d.TaskID == "" && (d.LeaseEnded.IsZero() || time.Since(d.LeaseEnded) >= leaseCooldown) {
 			continue
 		}
+		if v.Via == viaLAN {
+			if ap, err := netip.ParseAddrPort(d.Info.ID); err == nil && has(ap.Addr().Unmap().String()) {
+				return &d
+			}
+			continue
+		}
 		a, err := s.aways.addr(s.opt.Fleet, d.Info.ID)
-		if err != nil || a != "" && slices.ContainsFunc(v.Device.Addrs, func(x netip.Addr) bool { return x.String() == a }) {
+		if err != nil || a != "" && has(a) {
 			return &d
 		}
 	}
