@@ -72,7 +72,8 @@ a { color: inherit; text-decoration: none; }
 .mi:hover { background: var(--bg2); }
 
 .scrim { position: absolute; inset: 0; left: var(--sw); z-index: 70; background: rgba(15,15,20,.28); }
-.npanel { position: absolute; z-index: 71; top: 64px; right: 10px; bottom: 10px; width: min(940px, calc(100% - var(--sw) - 20px)); background: var(--bg); border-radius: 18px; box-shadow: var(--floating); display: flex; overflow: hidden; animation: slideIn .22s cubic-bezier(.2,.8,.2,1); }
+.npanel { position: absolute; z-index: 71; inset: 0 0 0 var(--sw); margin: auto; width: min(940px, calc(100% - var(--sw) - 48px)); height: min(720px, calc(100% - 48px)); background: var(--bg); border-radius: 18px; box-shadow: var(--floating); display: flex; overflow: hidden; animation: popIn .18s cubic-bezier(.2,.8,.2,1); }
+@keyframes popIn { from { transform: scale(.97); opacity: 0; } }
 @keyframes slideIn { from { transform: translateX(24px); opacity: 0; } }
 .nlist { width: 340px; flex: none; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; }
 .nlh { display: flex; align-items: center; gap: 8px; padding: 14px 14px 8px 18px; font-weight: 700; font-size: 15px; }
@@ -90,7 +91,7 @@ a { color: inherit; text-decoration: none; }
 
 .app.narrow .side { display: none; }
 .app.narrow .bar { height: 50px; padding: 0 10px 0 18px; gap: 6px; }
-.app.narrow .npanel { inset: 50px 0 calc(62px + env(safe-area-inset-bottom)) 0; width: auto; border-radius: 0; box-shadow: none; animation: none; }
+.app.narrow .npanel { inset: 50px 0 calc(62px + env(safe-area-inset-bottom)) 0; margin: 0; width: auto; height: auto; border-radius: 0; box-shadow: none; animation: none; }
 .app.narrow .nlist { width: 100%; border-right: 0; }
 .app.narrow .ndetail { display: none; }
 
