@@ -2,6 +2,7 @@ package locales
 
 import (
 	"encoding/json"
+	"io/fs"
 	"strings"
 	"sync"
 
@@ -11,7 +12,8 @@ import (
 // consoleKeys are the keys of the web console's messages, those that
 // start with "console".
 var consoleKeys = sync.OnceValue(func() []string {
-	data, err := files.ReadFile("en.json")
+	// mygo build makes files a zip archive.
+	data, err := fs.ReadFile(files, "en.json")
 	if err != nil {
 		panic(err)
 	}
