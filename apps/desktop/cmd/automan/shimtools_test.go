@@ -436,17 +436,35 @@ func TestShimSubscribeWhileAutomanIsClosed(t *testing.T) {
 	next()
 
 	t.Cleanup(startSDKGateway(t, d, "2026.1110.27", "task", "connection"))
-	for {
-		l := next()
-		if strings.Contains(l, `"gone"`) {
-			t.Fatalf("a message for a cancelled subscription: %s", l)
-		}
-		if strings.Contains(l, "notifications/tools/list_changed") {
-			if !strings.Contains(l, `"io.modelcontextprotocol/subscriptionId":"kept"`) {
-				t.Fatalf("list_changed without the subscription's id: %s", l)
+	changed := func(id string) {
+		t.Helper()
+		for {
+			l := next()
+			if strings.Contains(l, `"gone"`) {
+				t.Fatalf("a message for a cancelled subscription: %s", l)
 			}
-			return
+			if strings.Contains(l, "notifications/tools/list_changed") {
+				if !strings.Contains(l, `"io.modelcontextprotocol/subscriptionId":"`+id+`"`) {
+					t.Fatalf("list_changed without the subscription's id: %s", l)
+				}
+				return
+			}
 		}
+	}
+	changed("kept")
+	// A subscription that arrives after the change hears of it too.
+	send(`"late"`, "subscriptions/listen", `"notifications":{"toolsListChanged":true},`)
+	changed("late")
+	// Not one of an agent that listed the new tools.
+	send("100", "tools/list", "")
+	next()
+	send(`"current"`, "subscriptions/listen", `"notifications":{"toolsListChanged":true},`)
+	if l := next(); !strings.Contains(l, "notifications/subscriptions/acknowledged") {
+		t.Fatalf("subscribing with the current tools: %s", l)
+	}
+	send("101", "tools/list", "")
+	if l := next(); !strings.Contains(l, `"id":101`) {
+		t.Fatalf("a message on a subscription with the current tools: %s", l)
 	}
 }
 

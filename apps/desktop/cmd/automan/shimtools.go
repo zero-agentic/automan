@@ -294,32 +294,49 @@ func withNote(line []byte, note string) []byte {
 // tools again.
 var toolsListChanged = []byte(`{"jsonrpc":"2.0","method":"notifications/tools/list_changed"}` + "\n")
 
-// tellToolsChanged tells the agent to list the tools again. An agent on the
-// protocol without initialize hears it only on subscriptions it opened,
-// each by its id.
+// tellToolsChanged tells an agent that sent initialize to list the tools
+// again. One on the protocol without it hears it on its subscriptions
+// (tellSubscribed).
 func (s *shimSession) tellToolsChanged() {
 	s.mu.Lock()
-	var ids []string
-	for id, p := range s.pending {
-		if p.listen {
-			ids = append(ids, id)
-		}
-	}
 	old := s.init != nil
 	s.mu.Unlock()
 	if old {
 		s.write(toolsListChanged)
+	}
+}
+
+// tellSubscribed tells the agent to list the tools again on a subscription
+// the gateway just acknowledged, when it last listed another version's: one
+// opened before the gateway changed, which the shim sent it again, or since.
+func (s *shimSession) tellSubscribed(ack []byte) {
+	var r struct {
+		Params struct {
+			Meta struct {
+				ID json.RawMessage `json:"io.modelcontextprotocol/subscriptionId"`
+			} `json:"_meta"`
+		} `json:"params"`
+	}
+	if json.Unmarshal(ack, &r) != nil {
 		return
 	}
-	for _, id := range ids {
+	id := string(r.Params.Meta.ID)
+	s.mu.Lock()
+	t := &s.tools
+	stale := s.pending[id].listen && t.seen != nil && t.now != nil && !sameTools(t.seen, t.now)
+	s.mu.Unlock()
+	if stale {
 		s.write([]byte(`{"jsonrpc":"2.0","method":"notifications/tools/list_changed","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":` + id + `}}}` + "\n"))
 	}
 }
 
+// subscribedMethod acknowledges a subscription.
+const subscribedMethod = "notifications/subscriptions/acknowledged"
+
 // subscribed is the shim's own answer to a subscription to changes of the
 // tools, by the request's id, while Automan is away.
 func subscribed(id string) []byte {
-	return []byte(`{"jsonrpc":"2.0","method":"notifications/subscriptions/acknowledged","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":` + id +
+	return []byte(`{"jsonrpc":"2.0","method":"` + subscribedMethod + `","params":{"_meta":{"io.modelcontextprotocol/subscriptionId":` + id +
 		`},"notifications":{"toolsListChanged":true}}}` + "\n")
 }
 

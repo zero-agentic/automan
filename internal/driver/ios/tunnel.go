@@ -12,6 +12,7 @@ import (
 	"io"
 	"net"
 	"net/netip"
+	"os"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -415,6 +416,12 @@ func (t *Tunnel) forward(c net.Conn) {
 	errc := make(chan error, 2)
 	go func() {
 		_, err := io.Copy(remote, c)
+		if errors.Is(err, os.ErrDeadlineExceeded) {
+			// Close ends it (flush). Its time runs from here, not from
+			// Close, which a busy computer may have run long before.
+			c.SetReadDeadline(time.Now().Add(forwardDrain))
+			_, err = io.Copy(remote, c)
+		}
 		remote.CloseWrite()
 		close(f.up)
 		errc <- err
@@ -663,7 +670,7 @@ func (t *Tunnel) flush(d time.Duration) {
 	}
 	t.fwdMu.Unlock()
 	for _, f := range fs {
-		f.local.SetReadDeadline(time.Now().Add(forwardDrain))
+		f.local.SetReadDeadline(time.Now())
 	}
 	for _, f := range fs {
 		select {

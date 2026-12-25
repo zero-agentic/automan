@@ -260,7 +260,8 @@ func (s *shimSession) toAgent(br *bufio.Reader) error {
 			line = nil
 		}
 		if len(line) > 0 {
-			if h, ok := head(line); ok && len(h.ID) > 0 && h.Method == "" {
+			h, ok := head(line)
+			if ok && len(h.ID) > 0 && h.Method == "" {
 				s.mu.Lock()
 				p, ok := s.pending[string(h.ID)]
 				delete(s.pending, string(h.ID))
@@ -270,6 +271,9 @@ func (s *shimSession) toAgent(br *bufio.Reader) error {
 				}
 			}
 			s.write(line)
+			if ok && h.Method == subscribedMethod {
+				s.tellSubscribed(line)
+			}
 		}
 		if err != nil {
 			return err
