@@ -3,6 +3,7 @@
 /dist/
 /build/
 /automan
+/apps/desktop/cmd/automan/automan
 /automan-mirrorbench
 *.test
 *.out
