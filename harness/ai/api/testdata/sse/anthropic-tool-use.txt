@@ -12,7 +12,7 @@ done toolUse
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-opus-5-5",
   "Usage": {
     "Input": 512,
     "Output": 58,

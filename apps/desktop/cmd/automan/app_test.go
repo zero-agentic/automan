@@ -338,3 +338,30 @@ func TestUnlockOffEndsUnlockWindows(t *testing.T) {
 		t.Fatalf("the window stays until %v", until)
 	}
 }
+
+// The web console offers Unlock for a saved PIN the phone has not refused,
+// and for a lock that asks for none, only while the setting is on.
+func TestUnlockReady(t *testing.T) {
+	pins := &secret.Memory{}
+	if err := pins.Save("pin", "2468"); err != nil {
+		t.Fatal(err)
+	}
+	dev := func(id string, open, refused bool) gateway.DeviceView {
+		return gateway.DeviceView{Info: driver.Info{ID: id}, LockOpen: open, UnlockRefused: refused}
+	}
+	p := pinSource{store: pins}
+	for _, on := range []bool{true, false} {
+		p.on.Store(on)
+		for _, c := range []struct {
+			d    gateway.DeviceView
+			want bool
+		}{
+			{dev("pin", false, false), true}, {dev("pin", false, true), false}, {dev("none", false, false), false},
+			{dev("none", true, false), true}, {dev("pin", true, true), true},
+		} {
+			if got := p.ready(c.d); got != (c.want && on) {
+				t.Errorf("setting %v, %s open %v refused %v: ready %v", on, c.d.Info.ID, c.d.LockOpen, c.d.UnlockRefused, got)
+			}
+		}
+	}
+}

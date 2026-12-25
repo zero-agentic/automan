@@ -35,11 +35,12 @@ const anthropicVersion = "2026-10-21"
 // At an address of the person's, a service that speaks the Messages API
 // may know none of the betas, so it gets the plain API with the cache
 // markers alone; Automan clears old screens itself (ClearOld), unless
-// the model is a Claude model, whose thinking an edited history would
-// lose.
+// the model is a Claude model, whose thinking belongs to the history as it
+// was: since Opus 5.6 the API refuses an edited one.
 
 // fallbackModels are the models that take server-side fallbacks.
-var fallbackModels = []string{"claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-5", "claude-fable-5-2", "claude-fable-5-1"}
+var fallbackModels = []string{"claude-opus-5-6", "claude-opus-5-5", "claude-opus-5", "claude-sonnet-5-6", "claude-sonnet-5-5",
+	"claude-fable-5-2", "claude-fable-5-1"}
 
 // The request and the blocks Automan sends.
 type (
@@ -184,6 +185,7 @@ type anEvent struct {
 	Type    string `json:"type"`
 	Index   int    `json:"index"`
 	Message struct {
+		Model string  `json:"model"`
 		Usage anUsage `json:"usage"`
 	} `json:"message"`
 	ContentBlock json.RawMessage `json:"content_block"`
@@ -243,6 +245,9 @@ func readMessages(body io.Reader, o *out) error {
 		}
 		switch e.Type {
 		case "message_start":
+			if e.Message.Model != o.msg.Model {
+				o.msg.ResponseModel = e.Message.Model
+			}
 			e.Message.Usage.apply(&o.msg.Usage)
 		case "content_block_start":
 			var b struct {

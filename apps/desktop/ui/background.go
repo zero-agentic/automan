@@ -196,7 +196,7 @@ func (a *app) screenFor(d gateway.DeviceView, t *gateway.TaskView, tile bool) sc
 		return screenShown{}
 	}
 	_, handoff := a.handoffFor(d.Info.ID)
-	holds := d.Status == gateway.DeviceInControl || handoff || t.State == gateway.TaskPaused
+	holds := d.InControl || handoff || t.State == gateway.TaskPaused
 	if !holds && (!a.phoneChosen(d.Info.ID, t) || tile) {
 		return screenShown{agent: true, task: t.ID, bg: true}
 	}

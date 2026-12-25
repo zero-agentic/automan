@@ -48,8 +48,9 @@ func toneOf(n gateway.NeedView) askTone {
 
 // needCard is a request's card. An approval (needs your approval) is
 // amber; a request to act on the phone (a handoff, an unlock, a step the
-// phone waits for) is the accent's violet.
-func (a *app) needCard(n gateway.NeedView) {
+// phone waits for) is the accent's violet. place is where it stands, which
+// guardClicks follows.
+func (a *app) needCard(n gateway.NeedView, place func() string) {
 	here := func() bool { return a.page.Get() == pagePhones && a.sel.Get() == n.DeviceID }
 	mg.Column().Style(toneCards[toneOf(n)]).Children(func() {
 		a.needEyebrow(n, here, true)
@@ -86,6 +87,7 @@ func (a *app) needCard(n gateway.NeedView) {
 			a.approvalControls(n)
 			a.sameElsewhere(n)
 		}
+		guardClicks(place)
 	})
 }
 
@@ -390,11 +392,11 @@ func splitButton(text string, click func(), menu func(m *mg.Menu)) {
 var splitStyle = s.Of(s.Height(buttonHeight), s.FontSize(fsBody), s.FontWeight(fwMedium))
 
 // denyNeed denies a request, with what the box under the phone's thread
-// holds as the reason.
+// holds as the reason where the box is for it.
 func (a *app) denyNeed(n gateway.NeedView) {
 	note := ""
 	if d := a.device(n.DeviceID); d != nil {
-		if ctl := mg.Untrack(func() control { return a.controlAt(*d) }); ctl.state == ctlAnswer {
+		if ctl := mg.Untrack(func() control { return a.controlAt(*d) }); ctl.ask == n.ID {
 			dr := a.backDraft(n.DeviceID, ctl)
 			note = strings.TrimSpace(dr.text.Peek())
 			if dr.text.Peek() != "" {

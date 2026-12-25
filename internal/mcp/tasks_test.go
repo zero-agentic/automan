@@ -71,8 +71,8 @@ func (c *closingTasks) Task(agent, id string) (Task, bool) {
 	return c.fresh(id), true
 }
 
-func (c *closingTasks) Steer(agent, id, text, _ string) (Task, error) {
-	c.seen(agent)
+func (c *closingTasks) Steer(agent gateway.AgentInfo, id, text, _ string) (Task, error) {
+	c.seen(agent.Name)
 	c.mu.Lock()
 	c.message = text
 	c.mu.Unlock()
@@ -156,9 +156,10 @@ func TestStepLineMessages(t *testing.T) {
 
 // TestTaskRunPicksThePhoneOfConnect: without a device, phone_task_run
 // takes the phone phone_connect would: the one online, whatever else is
-// listed, or the one that waits for a step. A phone found on Wi-Fi may not
-// be the person's: it is never the one, and agents do not hear of it; nor
-// of a new phone that waits for the person's Use (driver.SetupConfirmNew).
+// listed, the one Automan is opening, or the one that waits for a step. A
+// phone found on Wi-Fi may not be the person's: it is never the one, and
+// agents do not hear of it; nor of a new phone that waits for the person's
+// Use (driver.SetupConfirmNew).
 func TestTaskRunPicksThePhoneOfConnect(t *testing.T) {
 	found := driver.Info{ID: "found", Platform: driver.IOS, Name: "Someone's iPhone", Connection: "wifi",
 		State: driver.StateNeedsSetup, Setup: driver.SetupConfirmWiFi}
@@ -181,7 +182,8 @@ func TestTaskRunPicksThePhoneOfConnect(t *testing.T) {
 		{"one online, one that waits", true, []driver.Info{waiting}, "pixel", ""},
 		{"one online, one offline", true, []driver.Info{offline}, "pixel", ""},
 		{"one online, one connecting", true, []driver.Info{connecting}, "pixel", ""},
-		{"only one connecting", false, []driver.Info{connecting}, "", "error: device_offline"},
+		{"only one connecting", false, []driver.Info{connecting}, "connecting", ""},
+		{"one that waits, one connecting", false, []driver.Info{waiting, connecting}, "connecting", ""},
 		{"one that waits, one found", false, []driver.Info{waiting, found}, "waiting", ""},
 		{"only one found", false, []driver.Info{found}, "", "error: device_offline"},
 		{"two that wait, one found", false, []driver.Info{waiting, waiting2, found}, "", "error: invalid_argument"},
@@ -194,6 +196,7 @@ func TestTaskRunPicksThePhoneOfConnect(t *testing.T) {
 				if !c.online {
 					o.Providers = nil
 				}
+				o.CallBudget = 16 * time.Second // phone_connect waits a second for the one connecting, which never opens
 				o.Providers = append(o.Providers, &listedPhones{infos: c.listed})
 			})
 			n := len(c.listed)
@@ -231,7 +234,7 @@ func TestTaskRunPicksThePhoneOfConnect(t *testing.T) {
 			case c.err != "" && !strings.HasPrefix(text, c.err):
 				t.Errorf("phone_connect:\n%s", text)
 			case c.want != "":
-				name := map[string]string{"pixel": "Pixel 9", "waiting": waiting.Name}[c.want]
+				name := map[string]string{"pixel": "Pixel 9", "waiting": waiting.Name, "connecting": connecting.Name}[c.want]
 				if !strings.Contains(text, name) {
 					t.Errorf("phone_connect names no %s:\n%s", name, text)
 				}

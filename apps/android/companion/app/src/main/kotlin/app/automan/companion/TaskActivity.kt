@@ -26,8 +26,9 @@ import java.util.concurrent.TimeUnit
  * person asks Automan for a task, follows it and stops it, as in desktop
  * Automan's Ask Automan (apps/desktop/ui/ask.go), and finds the tasks that ended under
  * Activity (PastTasks), and schedules tasks (SchedulesActivity). Approvals and handoffs are answered on the card
- * over other apps (Overlays), and here on the same card above the box
- * (NeedCard), whose words answer it too; the model, its key and a task's
+ * over other apps (Overlays), and here on the same card: the running task's
+ * own above the box (NeedCard), whose words answer it too, the others at the
+ * top (NeedList); the model, its key and a task's
  * limits are in SettingsActivity.
  *
  * The agent cannot use this screen: the gateway refuses every action
@@ -77,11 +78,14 @@ class TaskActivity : Activity() {
     private lateinit var runTask: TextView
     private lateinit var runUsage: TextView
     private lateinit var needCard: NeedCard // the request the task waits for, above the box
+    private lateinit var needList: NeedList // the other requests, at the top
     private lateinit var endCard: EndCard
     // The message box pinned to the bottom: a new task, a message to the
     // running task (steer), or going on with the one that ended (continue).
     private lateinit var composer: Composer
     private var mode = Steering.Mode.NONE // what the box is for, as last shown
+    private var boxNeed = "" // the request the box answers, by id
+    private val hold = BoxHold()
     private lateinit var modelSheet: ModelSheet
     private var sending = false // a start, steer or continue on its way
     private var stopping = false // a stop on its way
@@ -121,6 +125,8 @@ class TaskActivity : Activity() {
         )
         header.addView(look.iconButton(R.drawable.ic_settings, getString(R.string.phone_settings)) { openSettings() })
         col.addView(header, look.matchWrap())
+        needList = NeedList(this, look) { card, n, d -> decide(card, n, d) }
+        col.addView(needList.view, look.matchWrap())
         col.addView(noCoreCard(), look.below(12))
         col.addView(oldHomeCard(), look.below(12))
         col.addView(updateCard(), look.below(12))
@@ -153,7 +159,7 @@ class TaskActivity : Activity() {
             override fun editQueued() = takeBack("clear_queue")
         })
         composer.restore(savedInstanceState, lastNonConfigurationInstance)
-        needCard = NeedCard(this, look) { n, d -> decide(n.optString("id"), d, "") { why -> if (why != null) needCard.error(why) } }
+        needCard = NeedCard(this, look) { n, d -> decide(needCard, n, d) }
         composer.top(needCard.view)
         look.setScreen(col, composer.view)
     }
@@ -185,6 +191,8 @@ class TaskActivity : Activity() {
         if (UpdateCheck.due(this)) checkUpdate()
         historyFor = null // Activity is read again.
         render()
+        needCard.cameUp()
+        needList.cameUp()
     }
 
     override fun onStop() {
@@ -253,7 +261,7 @@ class TaskActivity : Activity() {
         if (startingCore) main.postDelayed(rerender, CORE_GRACE_MS - (now - notReadySince))
         val agent = st?.optJSONObject("agent")
         val running = agent?.optBoolean("running") == true
-        val need = if (running) st?.optJSONArray("needs")?.optJSONObject(0) else null
+        val need = Steering.boxNeed(st)
         val setUp = hasKey && settings.model().isNotEmpty()
 
         // Once after the core's data moved: the old data was not carried over.
@@ -318,7 +326,10 @@ class TaskActivity : Activity() {
         // The box: while a task runs, its messages; once it ended and can go
         // on, Continue; else, once Automan is set up, a new task.
         mode = Steering.mode(running, Steering.continuable(agent), ready, setUp, need?.optString("kind").orEmpty())
+        boxNeed = need?.optString("id").orEmpty()
+        hold.turned(mode, boxNeed, now)
         needCard.show(need)
+        needList.show(Steering.otherNeeds(st))
         composer.show(boxState(agent))
         // What Stop gave back comes into the box.
         if (mode != Steering.Mode.NONE && Steering.returned(agent)) takeBack("take_returned")
@@ -367,7 +378,7 @@ class TaskActivity : Activity() {
             stopping = stopping,
             others = others,
             modelEnabled = mode == Steering.Mode.STEER || !sending,
-            need = state?.optJSONArray("needs")?.optJSONObject(0)?.optString("id").orEmpty(),
+            need = boxNeed,
         )
     }
 
@@ -382,6 +393,7 @@ class TaskActivity : Activity() {
     // What the box sends.
 
     private fun send(whenDone: Boolean = false) {
+        if (hold.holds(SystemClock.uptimeMillis())) return
         val x = composer.attach.extra
         if (!Steering.canSend(mode, composer.text, x, sending || composer.attach.reading, LocalAgents.othersWork(state))) return
         val d = composer.draft ?: return
@@ -399,17 +411,20 @@ class TaskActivity : Activity() {
 
     /** Answers the request the box answers with its words: the reason of a Deny, the note of Done. */
     private fun answer(d: Composer.Draft, decision: String) {
-        val need = state?.optJSONArray("needs")?.optJSONObject(0)?.optString("id").orEmpty()
-        if (need.isEmpty()) return
+        if (boxNeed.isEmpty()) return
         sending = true
         composer.error("")
         render()
-        decide(need, decision, composer.text.trim()) { why ->
+        decide(boxNeed, decision, composer.text.trim()) { why ->
             sending = false
             if (why == null) composer.clear(d) else composer.error(why)
             render()
         }
     }
+
+    /** Answers a request from its card, which says why the answer did not go. */
+    private fun decide(card: NeedCard, need: JSONObject, decision: String) =
+        decide(need.optString("id"), decision, "") { why -> if (why != null) card.error(why) }
 
     /** Sends the core the person's answer to a request; done gets why it did not go, or null, on the main thread. */
     private fun decide(need: String, decision: String, note: String, done: (String?) -> Unit) {

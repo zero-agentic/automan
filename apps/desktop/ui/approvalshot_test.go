@@ -302,7 +302,7 @@ func TestApprovalShotOnCard(t *testing.T) {
 	label := locales.PanelShotLabel("Pixel 9")
 	card := func() *mg.Tester {
 		return newTester(t, func() {
-			mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.needCard(n) })
+			mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.cardAlone(n) })
 		}, 1280, 820)
 	}
 
@@ -322,6 +322,7 @@ func TestApprovalShotOnCard(t *testing.T) {
 	if r, ok := tt.Find(locales.NeedsAllow()); !ok || r.Y < fig.Y+fig.H {
 		t.Errorf("Allow at %v is not under the screenshot %v", r, fig)
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, label)
 	settle(tt)
 	big, ok := tt.Find(locales.ShotLabel("Pixel 9"))
@@ -375,7 +376,7 @@ func TestApprovalShotScreenshots(t *testing.T) {
 			ta.sel.Set(allPhones)
 			shoot("card"+suffix, lang, false, func() {
 				useTheme()
-				mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.needCard(n) })
+				mg.Column().Style(s.Width(320), s.Padding(sp3)).Children(func() { ta.cardAlone(n) })
 			}, 344, 640)
 		}
 		n := confirmQuestion("d-1", 12)
@@ -389,7 +390,7 @@ func TestApprovalShotScreenshots(t *testing.T) {
 		}
 		shoot("card-confirm"+suffix, lang, false, func() {
 			useTheme()
-			ta.needCard(n)
+			ta.cardAlone(n)
 		}, 360, 520)
 	}
 }

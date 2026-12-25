@@ -18,8 +18,8 @@ type fakeClaims struct {
 	held     bool           // the core's claim, for task
 	task     string
 	fail     error // Claim fails with it
-	asked    int // Claim calls
-	releases int // Release calls that gave the core's claim back
+	asked    int   // Claim calls
+	releases int   // Release calls that gave the core's claim back
 }
 
 func newFakeClaims() *fakeClaims { return &fakeClaims{watching: make(chan struct{})} }

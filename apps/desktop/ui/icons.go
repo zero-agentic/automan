@@ -150,7 +150,8 @@ var (
 var providerSVGs embed.FS
 
 // providerLogos are the logos by the providers' IDs, the services of ai.
-// A provider of the person's own has none and shows its letter.
+// A provider of the person's own and Rapid-MLX have none and show their
+// letter.
 var providerLogos = func() map[string]*mg.SVG {
 	files := map[string]string{
 		"anthropic": "anthropic", "openai": "openai", "deepseek": "deepseek", "gemini": "gemini",

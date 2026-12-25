@@ -10,7 +10,7 @@ done stop
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-sonnet-5-5",
   "Usage": {
     "Input": 980,
     "Output": 40,

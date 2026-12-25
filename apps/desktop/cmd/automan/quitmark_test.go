@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -199,6 +200,10 @@ func TestQuitShimStartsTheSessionWithoutAutoman(t *testing.T) {
 	}
 	if !res.IsError || text != notRunning {
 		t.Fatalf("a call after the quit: %v %q", res.IsError, text)
+	}
+	// Without it, clients on the protocol of 2026-07-28 refuse the answer.
+	if b, _ := json.Marshal(res); !strings.Contains(string(b), `"resultType":"complete"`) {
+		t.Errorf("a call after the quit, without a result type: %s", b)
 	}
 	if _, err := cs.ListTools(ctx, nil); err != nil {
 		t.Fatalf("list tools: %v", err)

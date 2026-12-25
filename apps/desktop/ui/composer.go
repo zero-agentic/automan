@@ -90,7 +90,20 @@ type boxState struct {
 	mode composerMode
 	key  string
 	why  string
+	need string // the request it answers, by id
 }
+
+// boxRole is what the box sends its words to.
+type boxRole struct {
+	mode composerMode
+	need string
+}
+
+func (b boxState) role() boxRole { return boxRole{b.mode, b.need} }
+
+// answers says the box holds the note of a hand-back or of Done, or the
+// reason of a Deny.
+func (m composerMode) answers() bool { return m == modeHandBack || m == modeDone || m == modeAnswer }
 
 // boxMode is the box's state on a thread of phone dev (nil on All
 // phones), followed. While the person holds the phone during a task, or the
@@ -102,11 +115,11 @@ func (a *app) boxMode(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread]) box
 		key := d.Info.ID
 		switch ctl := a.controlAt(d); {
 		case ctl.state == ctlInControl:
-			return boxState{modeHandBack, a.backDraft(key, ctl).key, ""}
+			return boxState{mode: modeHandBack, key: a.backDraft(key, ctl).key, need: ctl.need.ID}
 		case ctl.state == ctlWaiting:
-			return boxState{modeDone, a.backDraft(key, ctl).key, ""}
-		case ctl.state == ctlAnswer && a.approvalOn(key):
-			return boxState{modeAnswer, a.backDraft(key, ctl).key, ""}
+			return boxState{mode: modeDone, key: a.backDraft(key, ctl).key, need: ctl.need.ID}
+		case ctl.ask != "":
+			return boxState{mode: modeAnswer, key: a.backDraft(key, ctl).key, need: ctl.ask}
 		}
 	}
 	t := th.Get()
@@ -124,11 +137,11 @@ func (a *app) boxMode(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread]) box
 	mode := chooseMode(in)
 	switch {
 	case mode == modeRunning || mode == modeContinue:
-		return boxState{mode, t.conv.ID, ""}
+		return boxState{mode: mode, key: t.conv.ID}
 	case mode == modeBlocked && in.Continuable:
-		return boxState{mode, t.conv.ID, why}
+		return boxState{mode: mode, key: t.conv.ID, why: why}
 	}
-	return boxState{mode, newDraft(key), why}
+	return boxState{mode: mode, key: newDraft(key), why: why}
 }
 
 // busyWhy is why the box cannot start or continue on phone d: another
@@ -287,8 +300,7 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 	defsNow := func() []operator.Definition { return a.kit.defs.Peek().List }
 	mode := func() composerMode { return box.Get().mode }
 	blocked := func() bool { return mode() == modeBlocked }
-	// back: the box holds the note of a hand-back or of Done, or the reason of a Deny.
-	back := func() bool { m := mode(); return m == modeHandBack || m == modeDone || m == modeAnswer }
+	back := func() bool { return mode().answers() }
 	// cont: the box is for the next message of the thread's conversation;
 	// first: what it sends starts a conversation.
 	cont := func() bool {
@@ -317,7 +329,15 @@ func (a *app) composerBox(dev *mg.Memo[gateway.DeviceView], th *mg.Memo[thread],
 		}
 		return !blocked() && dr.canSend()
 	}
-	send := func() { a.send(mode(), dev, th, dr, defsNow()) }
+	// Words sent just as the box turns to or from an answer were meant for
+	// what it did before, and stay in it.
+	held := heldAfter(func() boxRole { return box.Get().role() },
+		func(now, was boxRole) bool { return now.mode.answers() || was.mode.answers() })
+	send := func() {
+		if !held.Peek() {
+			a.send(mode(), dev, th, dr, defsNow())
+		}
+	}
 	// typedIn is what the box did when its words were last typed: words
 	// typed for one thing that would now do another say so.
 	typedIn := mg.NewSignal(box.Peek().mode)
@@ -829,12 +849,9 @@ func (a *app) send(mode composerMode, dev *mg.Memo[gateway.DeviceView], th *mg.M
 		}
 	case modeAnswer:
 		if dev != nil {
-			id := dev.Peek().Info.ID
-			for _, n := range a.needs.Peek() {
-				if n.DeviceID == id && n.Kind == gateway.NeedApproval {
-					a.denyNeed(n)
-					break
-				}
+			d := dev.Peek()
+			if n, ok := a.needOf(mg.Untrack(func() string { return a.controlAt(d).ask })); ok {
+				a.denyNeed(n)
 			}
 		}
 	case modeRunning:

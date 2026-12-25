@@ -28,6 +28,7 @@ type Action struct {
 	Ref        int
 	Point      *screen.Point // tap at x,y instead of a ref; a pinch's centre
 	LongPress  bool
+	Count      int // a tap's taps, as driver.TapOptions.Count: 0 and 1 tap once (see taps)
 	Text       string
 	Append     bool
 	Submit     bool
@@ -162,6 +163,12 @@ func (a Action) check() *Result {
 		if (a.Ref > 0) == (a.Point != nil) {
 			return bad("phone_tap takes either ref or x and y.")
 		}
+		if a.Count < 0 || a.Count > driver.MaxTapCount {
+			return bad("count must be between 1 and %d.", driver.MaxTapCount)
+		}
+		if a.LongPress && a.Count > 1 {
+			return bad("long_press presses once: leave out count, or long_press.")
+		}
 	case "type":
 		if a.Text == "" && !a.Submit {
 			return bad("text is required.")
@@ -213,6 +220,9 @@ func (a Action) check() *Result {
 	if a.Tool != "app" && a.AppAction != "" {
 		return bad("action goes with app steps only.")
 	}
+	if a.Tool != "tap" && a.Count != 0 {
+		return bad("count goes with phone_tap only.")
+	}
 	if a.Tool != "drag" && (a.HoldMS != 0 || a.PauseMS != nil || len(a.Via) > 0) {
 		return bad("hold_ms, pause_ms and via go with phone_drag only.")
 	}
@@ -230,6 +240,12 @@ func (a Action) settleLimit(max time.Duration) time.Duration {
 	}
 	return max
 }
+
+// taps is how many times a tap taps: Count, or 1. A double or triple tap
+// is judged by the rules and approved as the one tap it aims, at one
+// place; its approval binds the count (digest), so an approval of one tap
+// lets no second through.
+func (a Action) taps() int { return max(a.Count, 1) }
 
 func validDirection(d string) bool { return d == "up" || d == "down" || d == "left" || d == "right" }
 
@@ -253,6 +269,10 @@ func (a Action) digest() string {
 		a.Tool, a.Ref, p(a.Point), a.LongPress, a.Text, a.Append, a.Submit, a.Direction, p(a.From), p(a.To), a.DurationMS, a.Key, a.App)
 	if a.Find != "" {
 		s += fmt.Sprintf("|find=%q|role=%s", a.Find, a.Role)
+	}
+	if a.taps() > 1 {
+		// An approval of one tap is no approval of two.
+		s += fmt.Sprintf("|count=%d", a.taps())
 	}
 	if a.Scale != 0 || a.Rotation != 0 {
 		s += fmt.Sprintf("|scale=%g|rot=%g", a.Scale, a.Rotation)
@@ -290,6 +310,9 @@ func (a Action) args(c Call) string {
 	}
 	if a.LongPress {
 		m["long_press"] = true
+	}
+	if a.taps() > 1 {
+		m["count"] = a.taps()
 	}
 	if a.Text != "" {
 		m["text"] = a.Text
@@ -497,7 +520,11 @@ func (g *Gateway) gateOnce(l *lease, approvalID string, action, fresh bool, use 
 		switch r := g.windowUnlock(l, approvalID, use != windowTake); {
 		case r.unlocked() && use == windowStale:
 			// The action was aimed at a screen read before the lock.
-			return g.withCurrentScreen(l, statusResult(StatusStale, "%s", windowStaleMessage))
+			why := windowStaleMessage
+			if r == windowOpened {
+				why = openedStaleMessage
+			}
+			return g.withCurrentScreen(l, statusResult(StatusStale, "%s", why))
 		case r.unlocked():
 			// Everything above may have changed meanwhile.
 			return g.gateOnce(l, approvalID, action, false, windowNone)
@@ -555,6 +582,9 @@ type prep struct {
 	// decider is the element whose verdict decided, which may enclose the
 	// target (a Pay button around a price label).
 	decider *screen.Element
+	// pressable lists the buttons that typed text may press because nothing
+	// has the focus (pressableByText).
+	pressable []screen.Element
 	// unplaced is set when the ref is on the screen without a position.
 	unplaced bool
 	// exempted lists the rules the person always allows in the app that
@@ -591,6 +621,9 @@ type prep struct {
 	settleFull bool
 	// follow follows a home screen's page under a drag (dragfollow.go).
 	follow *dragFollow
+	// focused checks, once the tap on the field to type into went out,
+	// that the text goes into a field (checkFocus).
+	focused func(context.Context) error
 	// secret is set when the action may enter a password, a one-time code
 	// or a passcode: typing into such a field, typing where Automan cannot
 	// tell the field and the screen has one, or a tap on an app's hidden
@@ -873,9 +906,10 @@ func (g *Gateway) runUnread(ctx context.Context, l *lease, c Call, a Action) *Re
 // against every element under the finger (both fingers of a pinch), not
 // only the smallest one, so a price label inside a Pay button still counts
 // as tapping Pay, and against the text only OCR reads there (p.ocr), so
-// "Pay" on a web page without accessibility elements counts too. The
-// verdicts join (policy.Verdict.Join); p.decider records which element
-// decided.
+// "Pay" on a web page without accessibility elements counts too. Text that
+// may press a button is checked as a tap on each it may press (p.pressable).
+// The verdicts join (policy.Verdict.Join); p.decider records which element
+// decided, the one that pays among those that ask.
 func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	pts := p.fingers()
 	var under []screen.Element
@@ -897,18 +931,36 @@ func (g *Gateway) evaluate(p *prep, cur *screen.Screen) policy.Verdict {
 	}
 	v := g.policy.Evaluate(p.input)
 	p.decider = p.target
-	for i := range under {
-		e := under[i]
+	also := func(op policy.Op, e *screen.Element) {
 		in := p.input
-		in.Target = &e
-		in.BlindTap = false
+		in.Op, in.Target, in.BlindTap = op, e, false
 		w := g.policy.Evaluate(in)
-		if w.Decision > v.Decision {
-			p.decider = &e
+		if w.Decision > v.Decision || w.Decision == policy.Ask && v.Decision == policy.Ask && paymentRank(w, e) > paymentRank(v, p.decider) {
+			v, p.decider = w.Join(v), e
+			return
 		}
 		v = v.Join(w)
 	}
+	for i := range p.pressable {
+		also(policy.OpTap, &p.pressable[i])
+	}
+	for i := range under {
+		also(p.input.Op, &under[i])
+	}
 	return v
+}
+
+// paymentRank orders the elements an approval may name: one that moves money
+// by itself (Pay), then one that counts as a payment for an amount elsewhere
+// on the screen (Delete next to a price), then any other.
+func paymentRank(v policy.Verdict, e *screen.Element) int {
+	switch {
+	case !v.Has(policy.Payment):
+		return 0
+	case !policy.MovesMoney(e):
+		return 1
+	}
+	return 2
 }
 
 // fingers returns where a tap, swipe or pinch first touches the screen:
@@ -1148,15 +1200,8 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			p.target = hitTest(cur, p.point)
 		}
 		p.hasPt = true
-		pad, onPad := policy.HiddenKeypad(cur)
-		onPad = onPad && pad.Contains(p.point)
-		p.secret = onPad
-		if onPad && !g.policy.CredentialTypingAllowed(virtual) {
-			// The app's own passcode keypad, which the person watching
-			// cannot see: a tap on it enters their passcode.
-			p.input.Target = p.target
-			p.desc = describe(a, p)
-			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: hiddenKeypadRefusal}
+		if res := g.onHiddenKeypad(a, p, cur, p.point, virtual); res != nil {
+			return p, res
 		}
 	case "type":
 		p.input.Op = policy.OpType
@@ -1187,6 +1232,8 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			// The focused field is unknown and might be the password field.
 			return p, &Result{Status: StatusBlocked, Rule: policy.RuleCredentials,
 				Message: "This screen has a password or code field and Automan cannot tell which field has focus. Nothing was done. Pass ref to type into a specific field, or call phone_handoff for credentials."}
+		} else if prov.Platform() == driver.Android {
+			p.pressable = pressableByText(a, cur)
 		}
 	case "swipe":
 		p.input.Op = policy.OpSwipe
@@ -1225,6 +1272,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			}
 		}
 		p.input.Move = screen.Point{X: p.to.X - p.from.X, Y: p.to.Y - p.from.Y}
+		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
+		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
+			return p, res
+		}
 	case "pinch":
 		p.input.Op = policy.OpSwipe
 		if dev, _ := g.screenOf(d); dev != nil {
@@ -1243,6 +1294,10 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 			}
 		}
 		if res := p.prepareDrag(a, cur, prov.Platform(), byRef, inBounds); res != nil {
+			return p, res
+		}
+		p.input.Stroke = &policy.Stroke{From: p.from, To: p.to}
+		if res := g.onHiddenKeypad(a, p, cur, p.from, virtual); res != nil {
 			return p, res
 		}
 	case "key":
@@ -1305,9 +1360,25 @@ func (g *Gateway) prepare(ctx context.Context, l *lease, a Action, cur *screen.S
 	return p, nil
 }
 
-// hiddenKeypadRefusal answers a tap on an app's passcode keypad that the
+// onHiddenKeypad marks p secret when its finger presses at on the app's own
+// passcode keypad, which the person watching cannot see, and refuses it
+// unless the person allows typing credentials: a tap there enters their
+// passcode, and so may a swipe or drag that starts there, as a key may act
+// as soon as it is touched.
+func (g *Gateway) onHiddenKeypad(a Action, p *prep, cur *screen.Screen, at screen.Point, virtual bool) *Result {
+	pad, ok := policy.HiddenKeypad(cur)
+	p.secret = ok && pad.Contains(at)
+	if !p.secret || g.policy.CredentialTypingAllowed(virtual) {
+		return nil
+	}
+	p.input.Target = p.target
+	p.desc = describe(a, p)
+	return &Result{Status: StatusBlocked, Rule: policy.RuleCredentials, Message: hiddenKeypadRefusal}
+}
+
+// hiddenKeypadRefusal answers a touch on an app's passcode keypad that the
 // screenshot does not show (policy.HiddenKeypad).
-const hiddenKeypadRefusal = "This tap is on the app's passcode keypad, which it draws where screenshots do not reach, so the person watching sees blank space there. " +
+const hiddenKeypadRefusal = "This touch is on the app's passcode keypad, which it draws where screenshots do not reach, so the person watching sees blank space there. " +
 	"Automan treats its keys like a password field: every key, Face ID and delete included, may count as a passcode attempt. Nothing was done. " +
 	"Call phone_handoff so the person can enter the passcode."
 
@@ -1322,6 +1393,102 @@ func credentialOnScreen(s *screen.Screen) bool {
 		}
 	}
 	return false
+}
+
+// pressableByText returns the buttons that text typed on an Android screen
+// may press when nothing on it has the focus. The first key makes Android
+// focus an element of its choice, such as Pay in a dialog that just opened,
+// and a space or Enter after it presses that. The app may also hold the
+// focus in something the tree does not show, which cannot be told apart.
+func pressableByText(a Action, cur *screen.Screen) []screen.Element {
+	if !a.Submit && !strings.ContainsAny(a.Text, " \n\r") {
+		return nil
+	}
+	var out []screen.Element
+	for _, e := range cur.Elements {
+		if e.Source == screen.SourceOCR || e.Has(screen.StateDisabled) || e.Has(screen.StateEditable) {
+			continue
+		}
+		switch e.Role {
+		case screen.RoleButton, screen.RoleLink, screen.RoleSwitch, screen.RoleCheckbox:
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// noFocusError stops a phone_type before its text: the tap on the field it
+// names left the focus elsewhere, and there the text may press a button that
+// the rules do not let it press unasked.
+type noFocusError struct {
+	verdict policy.Verdict
+	field   bool // a text field has the focus, and the rules do not let the text into it unasked
+	screen  *screen.Screen
+}
+
+func (e *noFocusError) Error() string { return "the field did not take the focus" }
+
+func (e *noFocusError) result(ref int) *Result {
+	if e.field {
+		msg := fmt.Sprintf("After the tap on [%d], a text field that reads differently has the focus. The text would go there, which the rule %q ", ref, e.verdict.Rule)
+		if e.verdict.Decision == policy.Deny {
+			msg += "refuses. Nothing was typed."
+		} else {
+			msg += "asks the person about. Nothing was typed. To type there, call phone_type without ref, which asks them."
+		}
+		return &Result{Status: StatusBlocked, Rule: e.verdict.Rule, Message: msg}
+	}
+	msg := fmt.Sprintf("[%d] was tapped but did not take the focus, so the text could press a button instead, which the rule %q ", ref, e.verdict.Rule)
+	if e.verdict.Decision == policy.Deny {
+		msg += "refuses. Nothing was typed. Look at the screen: the tap may have opened something to choose from."
+	} else {
+		msg += "asks the person about. Nothing was typed. Look at the screen: the tap may have opened something to choose from. To type there all the same, call phone_type without ref, which asks them."
+	}
+	return &Result{Status: StatusBlocked, Rule: e.verdict.Rule, Message: msg}
+}
+
+// checkFocus looks at an Android screen after the tap on the field that text
+// is for. Some fields take no focus: a disabled one, or a date field that
+// opens a picker. Android then focuses an element of its choice on the first
+// key, and a space or Enter presses it. Others open a page with a field of its
+// own, as a search box does. So the text is judged as phone_type without ref is:
+// by what has the focus now, a field too, since that is where it goes, under
+// the task's mode. cur is the screen before the tap, whose verdict let the
+// action run.
+func (g *Gateway) checkFocus(ctx context.Context, l *lease, a Action, p *prep, cur *screen.Screen) error {
+	d := l.dev
+	g.mu.Lock()
+	android := d.info.Platform == driver.Android
+	g.mu.Unlock()
+	if !android || !a.Submit && !strings.ContainsAny(a.Text, " \n\r") {
+		return nil
+	}
+	allowed := g.evaluate(p, cur).Asks
+	for try := 0; ; try++ {
+		now, err := g.observe(ctx, d, false)
+		if err != nil {
+			return err
+		}
+		q := &prep{input: p.input}
+		q.input.App, q.input.Screen, q.input.Target = now.App, now, nil
+		if f, ok := now.Focused(); ok {
+			q.target, q.input.Target = &f, &f
+		} else {
+			q.pressable = pressableByText(a, now)
+		}
+		v := g.settleAsk(l, openAsk{v: g.evaluate(q, now), in: q.input, grant: g.settingsGrant(l)})
+		v.Asks = slices.DeleteFunc(slices.Clone(v.Asks), func(r string) bool { return slices.Contains(allowed, r) })
+		if v.Decision == policy.Allow || v.Decision == policy.Ask && (len(v.Asks) == 0 || g.granted(l, v, q)) {
+			return nil
+		}
+		// A slow app may still be giving the field the focus.
+		if try == 2 {
+			return &noFocusError{verdict: v, field: q.target != nil && (q.target.Role == screen.RoleInput || q.target.Has(screen.StateEditable)), screen: now}
+		}
+		if !sleepCtx(ctx, g.opt.PollInterval, nil) {
+			return ctx.Err()
+		}
+	}
 }
 
 // listSwipeLine is swipeLine for a phone_read_list swipe: the finger
@@ -1631,10 +1798,10 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	case p.hasPt:
 		point = p.point
 	}
-	if p.secret && a.Tool == "tap" {
+	if p.secret && pressesKey(a) {
 		// A key of the app's hidden passcode keypad: the card shows neither
 		// which nor where, as its step does not (secret.go).
-		target, point = screen.Rect{}, screen.Point{}
+		target, point, to, path = screen.Rect{}, screen.Point{}, screen.Point{}, nil
 	}
 	// What the card and history show: the text typed into a password
 	// field hidden (secret.go). The binding keeps the action itself.
@@ -1652,7 +1819,8 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	info := g.openApproval(l, approval.Request{
 		Kind: approval.KindAction, Binding: g.binding(l, a), Rule: v.Rule, Title: approvalTitle(sa, p, v),
 		Detail: detail, App: app, Agent: l.session.agent.Name, TaskID: l.task.id,
-		DeviceName: l.dev.name(), Screenshot: shot, Target: target, Point: point, To: to, Point2: point2, To2: to2, Path: path, Data: takeSnapshot(cur, p, v),
+		DeviceName: l.dev.name(), Screenshot: shot, Target: target, Point: point, To: to, Point2: point2, To2: to2, Path: path,
+		Screen: screenSize(cur), Data: takeSnapshot(cur, p, v),
 	}, v)
 	if res := g.afterOpen(l, info); res != nil {
 		return info, res
@@ -1664,7 +1832,7 @@ func (g *Gateway) ask(ctx context.Context, l *lease, c Call, a Action, p *prep, 
 	}
 	before := g.shotID(g.keepImage(l.dev, cur, shot, false))
 	point = p.point
-	if p.secret && a.Tool == "tap" {
+	if p.secret && pressesKey(a) {
 		target, point = screen.Rect{}, screen.Point{} // which key of the passcode
 	}
 	g.openStep(l, info, ask, "phone_"+a.Tool, sa.args(sc), "Waiting for you: "+p.desc, target, point, before)
@@ -1727,7 +1895,7 @@ func approvalTitle(a Action, p *prep, v policy.Verdict) string {
 	case p.target != nil:
 		label = shownLabel(p.target)
 	}
-	if p.secret && a.Tool == "tap" && label != "" {
+	if p.secret && pressesKey(a) && label != "" {
 		label = secretKey // a key of the passcode keypad
 	}
 	switch {
@@ -1756,6 +1924,12 @@ func verbFor(a Action) string {
 	case "tap":
 		if a.LongPress {
 			return "long-press"
+		}
+		switch a.taps() {
+		case 2:
+			return "double-tap"
+		case 3:
+			return "triple-tap"
 		}
 		return "tap"
 	case "type":
@@ -1957,7 +2131,7 @@ func (g *Gateway) pendingResult(l *lease, info approval.Info) *Result {
 
 func (g *Gateway) withdrawnResult(l *lease, out approval.Outcome) *Result {
 	if out.Reason == OutcomeStopped {
-		return statusResult(StatusStopped, "The person pressed Stop; the lease is gone. End the task.")
+		return statusResult(StatusStopped, stoppedNow)
 	}
 	if out.Reason == OutcomePaused {
 		return pausedResult(l.dev.name())
@@ -2200,6 +2374,9 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 	if a.Tool == "drag" && dev != nil {
 		p.follow = g.followDrag(d, dev, onBG, cur, p)
 	}
+	if a.Tool == "type" {
+		p.focused = func(ctx context.Context) error { return g.checkFocus(ctx, l, a, p, cur) }
+	}
 	if dev == nil {
 		cancel()
 		res := errResult(ErrDeviceOffline, "%s is offline. Nothing was done.", d.name())
@@ -2239,6 +2416,12 @@ func (g *Gateway) executeOn(ctx context.Context, l *lease, c Call, a Action, p *
 		g.mu.Unlock()
 	}
 	if err != nil {
+		var no *noFocusError
+		if errors.As(err, &no) {
+			res := g.attachScreen(l, no.result(a.Ref), no.screen)
+			g.recordStep(l, step, a, c, p, res, start, before, "", "")
+			return res
+		}
 		res := g.actionError(l, err)
 		g.recordStep(l, step, a, c, p, res, start, before, "", "")
 		return res
@@ -2498,7 +2681,7 @@ func sameApp(a, b screen.App) bool {
 func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *prep) error {
 	switch a.Tool {
 	case "tap":
-		return dev.Tap(ctx, p.point, driver.TapOptions{LongPress: a.LongPress})
+		return dev.Tap(ctx, p.point, driver.TapOptions{LongPress: a.LongPress, Count: a.Count})
 	case "type":
 		if p.hasPt && p.target != nil && !p.target.Has(screen.StateFocused) {
 			if err := dev.Tap(ctx, p.point, driver.TapOptions{}); err != nil {
@@ -2506,6 +2689,11 @@ func (g *Gateway) perform(ctx context.Context, dev driver.Device, a Action, p *p
 			}
 			if !sleepCtx(ctx, g.opt.PollInterval, nil) {
 				return ctx.Err()
+			}
+			if p.focused != nil {
+				if err := p.focused(ctx); err != nil {
+					return err
+				}
 			}
 		}
 		return dev.Type(ctx, a.Text, driver.TypeOptions{Append: a.Append, Submit: a.Submit})
@@ -3427,7 +3615,10 @@ func sayAction(a Action, p *prep, ask bool) string {
 	}
 	if p != nil && p.secret {
 		a = hideSecret(a)
-		if a.Tool == "tap" && label != "" {
+		switch {
+		case a.Tool == "swipe", a.Tool == "drag":
+			a, label = Action{Tool: "tap"}, "“"+secretKey+"”" // what it is to the keypad
+		case a.Tool == "tap" && label != "":
 			label = "“" + secretKey + "”" // a key of the passcode keypad
 		}
 	}
@@ -3440,8 +3631,13 @@ func sayAction(a Action, p *prep, ask bool) string {
 	switch a.Tool {
 	case "tap":
 		verb := tense("Tapped", "Tap")
-		if a.LongPress {
+		switch {
+		case a.LongPress:
 			verb = tense("Long-pressed", "Long-press")
+		case a.taps() == 2:
+			verb = tense("Double-tapped", "Double-tap")
+		case a.taps() == 3:
+			verb = tense("Triple-tapped", "Triple-tap")
 		}
 		if label != "" {
 			return verb + " " + label
@@ -3496,7 +3692,8 @@ func sayAction(a Action, p *prep, ask bool) string {
 // may have missed the switch, or the app may have asked something first.
 func unflipped(a Action, p *prep, next *screen.Screen) string {
 	t := p.target
-	if a.Tool != "tap" || a.Ref <= 0 || a.LongPress || t == nil || next == nil ||
+	// A double tap flips a switch twice.
+	if a.Tool != "tap" || a.Ref <= 0 || a.LongPress || a.taps() > 1 || t == nil || next == nil ||
 		(t.Role != screen.RoleSwitch && t.Role != screen.RoleCheckbox) {
 		return ""
 	}

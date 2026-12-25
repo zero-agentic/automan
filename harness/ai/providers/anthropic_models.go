@@ -4,13 +4,17 @@ import "github.com/zero-agentic/automan/harness/ai"
 
 // anthropicModels are the Claude models at Anthropic's prices, which every
 // provider of the Messages API without a catalog of its own takes. Cache
-// writes are those of the 5-minute cache. Opus 5.5 and Fable 5.2 cannot
-// stop thinking; Sonnet 5.5 stops between tools.
+// writes are those of the 5-minute cache. The 5.6 models, Opus 5.5 and
+// Fable 5.2 cannot stop thinking; Sonnet 5.5 stops between tools.
 var anthropicModels = []ai.Model{
+	{ID: "claude-opus-5-6", Name: "Claude Opus 5.6", Reasoning: true, Input: textImage, Cost: rates(4, 20, 0.20, 5),
+		ContextWindow: 1_000_000, MaxTokens: 128_000, ThinkingLevelMap: withOff(claude55Levels(), nil), MessagesCompat: claudeMidConvo},
 	{ID: "claude-opus-5-5", Name: "Claude Opus 5.5", Reasoning: true, Input: textImage, Cost: rates(4, 20, 0.20, 5),
 		ContextWindow: 1_000_000, MaxTokens: 128_000, ThinkingLevelMap: withOff(claude55Levels(), nil), MessagesCompat: claudeMidConvo},
 	{ID: "claude-opus-5", Reasoning: true, Input: textImage, Cost: rates(5, 25, 0.50, 6.25),
 		ContextWindow: 1_000_000, MaxTokens: 128_000, ThinkingLevelMap: claudeLevels(), MessagesCompat: claudeMidConvo},
+	{ID: "claude-sonnet-5-6", Name: "Claude Sonnet 5.6", Reasoning: true, Input: textImage, Cost: rates(2, 10, 0.10, 2.50),
+		ContextWindow: 1_000_000, MaxTokens: 128_000, ThinkingLevelMap: withOff(claude55Levels(), nil), MessagesCompat: claudeMidConvo},
 	{ID: "claude-sonnet-5-5", Name: "Claude Sonnet 5.5", Reasoning: true, Input: textImage, Cost: rates(2, 10, 0.10, 2.50),
 		ContextWindow: 1_000_000, MaxTokens: 128_000, ThinkingLevelMap: withOff(claude55Levels(), value("between_tools")), MessagesCompat: claudeMidConvo},
 	{ID: "claude-sonnet-5", Reasoning: true, Input: textImage, Cost: rates(2, 10, 0.20, 2.50),
@@ -34,7 +38,7 @@ func claudeLevels() ai.ThinkingLevelMap {
 	return ai.ThinkingLevelMap{ai.ThinkingXHigh: value("xhigh"), ai.ThinkingMax: value("max")}
 }
 
-// claude55Levels are the levels of the 5.5 models: efforts low to max.
+// claude55Levels are the levels of the 5.5 and 5.6 models: efforts low to max.
 func claude55Levels() ai.ThinkingLevelMap {
 	m := claudeLevels()
 	m[ai.ThinkingMinimal] = nil

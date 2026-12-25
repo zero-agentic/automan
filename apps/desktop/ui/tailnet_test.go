@@ -323,7 +323,7 @@ func TestAwayByHand(t *testing.T) {
 	for addr, want := range map[string]string{
 		"100.101.9.9": "Something other than Pixel 9 answered at 100.101.9.9, so Automan didn't use it.",
 		"100.101.8.8": "This computer can't reach Pixel 9 at 100.101.8.8.",
-		"100.101.4.4": "100.101.4.4 isn't on Pixel 9's VPN.",
+		"100.101.4.4": "100.101.4.4 doesn't look like Pixel 9's own tailnet address.",
 	} {
 		typeIn(t, tt, locales.AwayByHandField(), addr)
 		settle(tt)
@@ -340,6 +340,32 @@ func TestAwayByHand(t *testing.T) {
 	if tt.HasText(title) || !tt.HasText(privacy) {
 		t.Fatalf("on: %q", tt.Texts())
 	}
+}
+
+// TestAwayByHandPhone: with Tailscale on the computer and none showing on a
+// phone connected here, the row keeps its advice and Set up Tailscale, and
+// offers to enter the address too, without filling in another VPN's.
+func TestAwayByHandPhone(t *testing.T) {
+	ta := newTestApp(t, fakeapi.OnePhone)
+	ta.api.SetPhoneAway("pixel-9", driver.Away{Port: 5555, Addr: "100.96.0.7", Missing: driver.AwayNoTailscaleThere})
+	ta.sync()
+	tt := awayTester(t, ta, "pixel-9")
+	waitText(t, ta, tt, "the offer", locales.AwayByHandPhoneOffer("Pixel 9"))
+	for _, want := range []string{"Tailscale isn't connected on Pixel 9.", "Android allows one VPN at a time", "Set up Tailscale"} {
+		if !tt.HasText(want) {
+			t.Errorf("no %q in %q", want, tt.Texts())
+		}
+	}
+	press(t, tt, locales.AwayByHandButton())
+	settle(tt)
+	field, ok := tt.AccessByRole(mg.RoleTextField, locales.AwayByHandField())
+	if !ok || field.Value != "" {
+		t.Fatalf("the dialog's address %q: %q", field.Value, tt.Texts())
+	}
+	typeIn(t, tt, locales.AwayByHandField(), "100.101.3.3")
+	settle(tt)
+	press(t, tt, locales.AwayDialogConfirm())
+	waitText(t, ta, tt, "on", "On, at 100.101.3.3, entered by hand.")
 }
 
 func TestByHandProblem(t *testing.T) {

@@ -12,7 +12,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
 	"os"
 	"path/filepath"
 	"slices"
@@ -250,15 +249,10 @@ func (l List) Enabled() []Provider {
 // Rates is what m costs a million tokens of each kind at time at, at the
 // rates of a short request; ok is false when its prices are unknown.
 func Rates(m ai.Model, at time.Time) (r ai.ModelCostRates, ok bool) {
-	if _, ok = ai.CalculateCost(m, at, ai.Usage{}); !ok {
+	if m.Cost == nil {
 		return r, false
 	}
-	per := func(u ai.Usage) float64 {
-		v, _ := ai.CalculateCost(m, at, u)
-		return math.Round(v*1e12) / 1e6
-	}
-	return ai.ModelCostRates{Input: per(ai.Usage{Input: 1}), Output: per(ai.Usage{Output: 1}),
-		CacheRead: per(ai.Usage{CacheRead: 1}), CacheWrite: per(ai.Usage{CacheWrite: 1})}, true
+	return m.Cost.At(at, 0), true
 }
 
 // Clone is a copy of l that shares nothing with it.

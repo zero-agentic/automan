@@ -290,7 +290,7 @@ func kindNoun(rule string) string { return ruleAction(rule) }
 // (gateway: lockedOnWiFi). Without an agent waiting for it, the gateway
 // shows it at rest, offline, "Locked on Wi-Fi".
 func lockedOnWiFi(d gateway.DeviceView) bool {
-	return d.Info.State == driver.StateNeedsSetup && d.Info.Setup == driver.SetupUnlock && d.Info.Connection == "wifi"
+	return d.WaitsForUnlock() && d.Info.Connection == "wifi"
 }
 
 // chosenRow is the index of the row with the key, the first when none has
@@ -678,6 +678,10 @@ func answerWords(n gateway.NeedView, d gateway.Decision, note string) (title, de
 		return locales.PanelDenied(), locales.PanelAgentDenied(agent), false
 	case newAgentNeed(n):
 		return locales.PanelAllowed(), locales.PanelAgentAllowed(agent), true
+	case n.Rule == ruleAfterStop && d == gateway.Deny:
+		return locales.PanelDenied(), withNote(locales.PanelAfterStopDenied(agent, nonEmpty(n.DeviceName, n.DeviceID), stopUntil(n))), false
+	case n.Rule == ruleAfterStop:
+		return locales.PanelAllowed(), locales.PanelAfterStopAllowed(agent, nonEmpty(n.DeviceName, n.DeviceID)), true
 	case n.Unblock && d != gateway.Deny:
 		return locales.PanelAllowedTask(), locales.PanelUnblockedDetail(agent, nonEmpty(app, locales.PanelThisApp())), true
 	}

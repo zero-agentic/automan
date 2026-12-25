@@ -25,8 +25,9 @@ import (
 // phone step by step. Such a task works as that agent: its MCP session to
 // Automan's server carries the agent's AgentInfo (mcp.Server.ConnectFor),
 // so its first connection asks the person as any new agent's does, its
-// scope and the person's rules apply, and a Stop keeps it off the phone as
-// it would the agent itself. Only Automan's agent drives; the agent that
+// scope and the person's rules apply, and a Stop of the task or of the
+// agent's own work keeps both off the phone until the person allows the
+// agent back (AgentInfo.Owner). Only Automan's agent drives; the agent that
 // handed the task follows it, and may cancel it.
 
 // Request is a task to start.
@@ -81,6 +82,10 @@ const (
 	keepEnded = 50
 )
 
+// expired reports whether an agent's task ended too long ago to be asked
+// about.
+func expired(s Status) bool { return !s.Running() && time.Since(s.Ended) > keepFor }
+
 // StartFor starts a task an agent hands Automan (req.Agent). It returns at
 // once with the task's status; Task and Wait follow it.
 func (r *Runner) StartFor(cfg Config, req Request) (Status, error) {
@@ -107,7 +112,7 @@ func (r *Runner) find(agent, id string) *run {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	ru := r.runs[strings.TrimSpace(id)]
-	if ru == nil || !ru.agentTask() || ru.req.Agent.Name != agent {
+	if ru == nil || !ru.agentTask() || ru.req.Agent.Name != agent || expired(ru.status()) {
 		return nil
 	}
 	return ru
@@ -133,8 +138,8 @@ func (r *Runner) Tasks(agent string) []Status {
 	r.mu.Lock()
 	var out []Status
 	for _, ru := range r.runs {
-		if ru.agentTask() && ru.req.Agent.Name == agent {
-			out = append(out, ru.status())
+		if s := ru.status(); ru.agentTask() && ru.req.Agent.Name == agent && !expired(s) {
+			out = append(out, s)
 		}
 	}
 	r.mu.Unlock()
@@ -188,30 +193,45 @@ func (r *Runner) Cancel(agent, id string) (Status, error) {
 // approves the agent (ErrAgentNotApproved), as that stretch never asked,
 // and while its mode is not looser than the agent's own (ErrLooserMode);
 // the rest of that stretch then runs in the agent's mode or a stricter one.
-// Like the person's, the message approves nothing.
-func (r *Runner) SteerFor(agent, id, text, deliverAs string) (Status, error) {
+// Like the person's, the message approves nothing. A session that a Stop
+// keeps off the phone (agent.Owner) steers no task that runs there
+// (ErrAgentStopped); a task it carries on waits for the person's Allow, as
+// one it hands over does.
+func (r *Runner) SteerFor(agent gateway.AgentInfo, id, text, deliverAs string) (Status, error) {
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return Status{}, ErrEmpty
 	}
-	ru := r.find(agent, id)
+	ru := r.find(agent.Name, id)
 	if ru == nil {
 		return Status{}, ErrNotFound
 	}
-	m := runtime.Message{From: agent, Text: text}
+	barred := agent.Owner != nil && agent.Owner.Stopped(ru.req.Device)
+	m := runtime.Message{From: agent.Name, Text: text}
+	carryOn := func() (Status, error) {
+		err := r.continueRun(ru, m, agent.Owner)
+		if barred && errors.Is(err, ErrBusy) {
+			err = ErrAgentStopped
+		}
+		return ru.status(), err
+	}
 	ru.setting.Lock()
 	s := ru.status()
-	if !s.Running() {
+	switch {
+	case s.End == runtime.Stopped && !ru.isHeldBack():
 		ru.setting.Unlock()
-		if s.End == runtime.Stopped {
-			return s, ErrStoppedByPerson
-		}
-		return ru.status(), r.continueRun(ru, m)
+		return s, ErrStoppedByPerson
+	case !s.Running():
+		ru.setting.Unlock()
+		return carryOn()
+	case barred:
+		ru.setting.Unlock()
+		return s, ErrAgentStopped
 	}
 	if s.Stretches[len(s.Stretches)-1].By == "" {
 		theirs, _ := ru.followed()
 		switch now, _ := ru.modeNow(false); {
-		case !r.opt.Server.AgentApproved(r.ctx, agent):
+		case !r.opt.Server.AgentApproved(r.ctx, agent.Name):
 			ru.setting.Unlock()
 			return s, ErrAgentNotApproved
 		case theirs.StricterThan(now):
@@ -227,9 +247,16 @@ func (r *Runner) SteerFor(agent, id, text, deliverAs string) (Status, error) {
 	_, err := queue(m)
 	ru.setting.Unlock()
 	if errors.Is(err, runtime.ErrNotRunning) {
-		return ru.status(), r.continueRun(ru, m)
+		return carryOn()
 	}
 	return ru.status(), own(err)
+}
+
+// isHeldBack reports run.heldBack.
+func (ru *run) isHeldBack() bool {
+	ru.mu.Lock()
+	defer ru.mu.Unlock()
+	return ru.heldBack
 }
 
 // ErrStoppedByPerson: the person stopped the task, which its agent may
@@ -243,6 +270,10 @@ var ErrAgentNotApproved = errors.New("harness: the person does not approve this 
 // ErrLooserMode: the person continued the task themselves in a mode looser
 // than that of the agent that handed it.
 var ErrLooserMode = errors.New("harness: the person's stretch runs in a mode looser than the agent's")
+
+// ErrAgentStopped: the person stopped the agent's work on the phone and has
+// not allowed it back, so it may not steer the task that runs there.
+var ErrAgentStopped = errors.New("harness: the person stopped the agent on this phone")
 
 // logMessages adds the person's messages the model is about to read to
 // the task's log.
@@ -549,8 +580,8 @@ func (a agentTasks) Cancel(agent, id string) (mcp.Task, error) {
 	return taskOf(s), err
 }
 
-func (a agentTasks) Steer(agent, id, text, deliverAs string) (mcp.Task, error) {
-	if f := a.r.flowTask(agent, id); f != nil {
+func (a agentTasks) Steer(agent gateway.AgentInfo, id, text, deliverAs string) (mcp.Task, error) {
+	if f := a.r.flowTask(agent.Name, id); f != nil {
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "This task is an RPA flow, which takes no messages: it runs its steps as written. Cancel it with phone_task_cancel, or start another with phone_rpa_run."}
 	}
@@ -575,6 +606,10 @@ func (a agentTasks) Steer(agent, id, text, deliverAs string) (mcp.Task, error) {
 	case errors.Is(err, ErrStoppedByPerson):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "The person stopped this task in Automan, so it cannot be carried on. Do not start it again unless they ask you to."}
+	case errors.Is(err, ErrAgentStopped):
+		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
+			Message: "The person stopped your work on this phone in Automan and has not allowed you back, so the running task does not get your message. " +
+				"If Automan is asking them now, send it again once they allow you. Otherwise go on only if they ask you to, with phone_connect: Automan asks them first."}
 	case errors.Is(err, ErrCannotContinue):
 		return mcp.Task{}, &mcp.TaskError{Code: gateway.ErrUnsupported,
 			Message: "This task cannot be carried on: it ended before it reached the phone or the model. Hand Automan a new task with phone_task_run."}
@@ -591,7 +626,7 @@ func (a agentTasks) Steer(agent, id, text, deliverAs string) (mcp.Task, error) {
 
 // taskOf is a Status as the MCP server shows it.
 func taskOf(s Status) mcp.Task {
-	t := mcp.Task{ID: s.ID, Device: s.Device, Task: s.Task, Model: s.Config.Model, Started: s.Started, Ended: s.Ended,
+	t := mcp.Task{ID: s.ID, Device: s.Device, Activity: s.TaskID, Task: s.Task, Model: s.Config.Model, Started: s.Started, Ended: s.Ended,
 		End: string(s.End), Summary: s.Summary, Steps: s.Steps, MaxSteps: s.Config.MaxSteps, MaxTime: s.Config.MaxTime,
 		Waited: s.Waited, Elapsed: s.Elapsed(time.Now()), Continues: s.Continues, Pending: len(s.Steering) + len(s.FollowUp), Cost: s.Cost, MaxCost: s.Config.MaxCost, Tokens: s.Tokens, MaxTok: s.Config.TokenLimit(),
 		Priced: s.Priced, Waiting: s.Waiting, First: max(s.LogFirst, 1), Version: s.Version}

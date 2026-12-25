@@ -167,7 +167,7 @@ func lastText(body map[string]any) string {
 
 // Responses of the Messages API.
 func message(stop string, u int64, blocks ...map[string]any) map[string]any {
-	return map[string]any{"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-5",
+	return map[string]any{"id": "msg_1", "type": "message", "role": "assistant", "model": "claude-opus-5-6",
 		"content": blocks, "stop_reason": stop, "stop_sequence": nil,
 		"usage": map[string]any{"input_tokens": u, "output_tokens": 50, "cache_read_input_tokens": 2000, "cache_creation_input_tokens": 0}}
 }
@@ -363,7 +363,7 @@ func TestDoneTask(t *testing.T) {
 	b := r.body
 	// The task's level, medium, is set within the conversation; the
 	// request's own effort stays low, and the thinking is summarized.
-	if th, _ := b["thinking"].(map[string]any); b["model"] != "claude-opus-5-5" || b["fallbacks"] != "default" ||
+	if th, _ := b["thinking"].(map[string]any); b["model"] != "claude-opus-5-6" || b["fallbacks"] != "default" ||
 		th["type"] != "adaptive" || th["display"] != "summarized" || b["tool_choice"] != nil {
 		t.Fatalf("body: %s", r.raw)
 	}

@@ -161,8 +161,9 @@ func lockdownLanguageOf(e goios.DeviceEntry) func(context.Context) (string, erro
 // and opens it again, which starts the runner anew. A runner Automan started
 // is gone when its test ended (testmanagerd ends it when the runner dies)
 // or the tunnel stopped; while it runs, a failed request is only that. A
-// runner Automan did not start (Xcode's) gives no such sign: it is gone when
-// its port no longer takes connections.
+// runner Automan did not start (Xcode's), and a Simulator's, whose test run
+// is not d.run, give no such sign: they are gone when their port no longer
+// takes connections.
 func (d *WDADevice) gone(err error) error {
 	if err == nil || errors.Is(err, driver.ErrOffline) {
 		return err
@@ -947,10 +948,16 @@ func (d *WDADevice) Screenshot(ctx context.Context) (image.Image, error) {
 func (d *WDADevice) Tap(ctx context.Context, p screen.Point, opt driver.TapOptions) error {
 	hold := 60 * time.Millisecond
 	if opt.LongPress {
+		if opt.Taps() > 1 {
+			return errors.New("a long press taps once")
+		}
 		hold = 800 * time.Millisecond
 	}
 	d.inputMu.Lock()
 	defer d.inputMu.Unlock()
+	if n := opt.Taps(); n > 1 {
+		return d.c.taps(ctx, d.toPoints(p), n, driver.MultiTapHold, driver.MultiTapGap)
+	}
 	return d.c.gesture(ctx, []wdaPoint{d.toPoints(p)}, 0, hold)
 }
 

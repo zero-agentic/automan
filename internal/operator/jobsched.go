@@ -28,7 +28,7 @@ const (
 // schedPhone is a phone of a job as the scheduler sees it.
 type schedPhone struct {
 	Device string
-	// Ready: the gateway calls it idle and the job may claim it.
+	// Ready: a row can start on it now and the job may claim it.
 	Ready bool
 	// Blocked: it is online, and another task has it or another waits for
 	// it first: the job waits in its queue.

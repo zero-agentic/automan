@@ -2,8 +2,11 @@ package ui
 
 import (
 	"cmp"
+	"fmt"
 	"reflect"
+	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	s "github.com/egoist/mygo/style"
@@ -141,8 +144,8 @@ func (j needsJob) row(n gateway.NeedView) string {
 
 // bunchCard is a bunch of a task's approvals: Deny all and Allow all answer
 // them together; a request the task's mode does not lift has a Deny and an
-// Allow on its phone's row instead.
-func (a *app) bunchCard(j needsJob, b *mg.Store[gateway.NeedGroup]) {
+// Allow on its phone's row instead. place is as for needCard.
+func (a *app) bunchCard(j needsJob, b *mg.Store[gateway.NeedGroup], place func() string) {
 	needs := func() []gateway.NeedView { return b.Get().Needs }
 	first := b.Peek().Needs[0]
 	now := wallClock(time.Second)
@@ -193,6 +196,7 @@ func (a *app) bunchCard(j needsJob, b *mg.Store[gateway.NeedGroup]) {
 				})
 			})
 		})
+		guardClicks(place)
 	})
 }
 
@@ -200,7 +204,8 @@ func (a *app) bunchCard(j needsJob, b *mg.Store[gateway.NeedGroup]) {
 var askBasis = s.Of(s.Basis(300), s.Grow(1), s.MinWidth(260), s.MaxWidth(460))
 
 // allowAllButton is Allow all, with a menu for the rest of the task where
-// every request of the bunch takes that.
+// every request of the bunch takes that. The menu answers the requests that
+// waited as it opened.
 func (a *app) allowAllButton(b *mg.Store[gateway.NeedGroup]) {
 	task := func() bool {
 		for _, n := range b.Get().Needs {
@@ -210,14 +215,16 @@ func (a *app) allowAllButton(b *mg.Store[gateway.NeedGroup]) {
 		}
 		return true
 	}
-	all := func(d gateway.Decision) func() { return func() { a.decideAll(b.Peek(), d) } }
+	all := func() { a.decideAll(b.Peek(), gateway.AllowOnce) }
 	mg.Show(task, func() {
-		splitButton(locales.NeedsAllowAll(), all(gateway.AllowOnce), func(m *mg.Menu) {
-			m.Item(locales.NeedsAllowOnce()).OnClick(all(gateway.AllowOnce))
-			m.Item(locales.NeedsAllowTask()).OnClick(all(gateway.AllowTask))
+		splitButton(locales.NeedsAllowAll(), all, func(m *mg.Menu) {
+			asked := b.Peek()
+			asked.Needs = slices.Clone(asked.Needs)
+			m.Item(locales.NeedsAllowOnce()).OnClick(func() { a.decideAll(asked, gateway.AllowOnce) })
+			m.Item(locales.NeedsAllowTask()).OnClick(func() { a.decideAll(asked, gateway.AllowTask) })
 		})
 	}, func() {
-		button(locales.NeedsAllowAll(), btnOpt{kind: btnPrimary}).OnClick(all(gateway.AllowOnce))
+		button(locales.NeedsAllowAll(), btnOpt{kind: btnPrimary}).OnClick(all)
 	})
 }
 
@@ -274,8 +281,8 @@ func (j needsJob) subOf(row int) operator.SubTask {
 }
 
 // heldCard is a row held for the person's answer (D5): what it asked, the
-// time left, Deny and Allow.
-func (a *app) heldCard(j needsJob, rowFn func() subRow) {
+// time left, Deny and Allow. place is as for needCard.
+func (a *app) heldCard(j needsJob, rowFn func() subRow, place func() string) {
 	id, row := j.id, mg.Untrack(rowFn).n
 	held := func() operator.Held {
 		if h := rowFn().sub.Held; h != nil {
@@ -298,13 +305,15 @@ func (a *app) heldCard(j needsJob, rowFn func() subRow) {
 			button(locales.NeedsDeny(), btnOpt{}).OnClick(func() { a.answerHeld(id, row, false) })
 			button(locales.NeedsAllow(), btnOpt{kind: btnPrimary}).OnClick(func() { a.answerHeld(id, row, true) })
 		})
+		guardClicks(place)
 	})
 }
 
 // reviewCard is a row done with a value the model was unsure of: the
 // fields, View for the row's drawer and Looks right. A number or yes/no the
 // model could not read is typed in the drawer, which Looks right opens.
-func (a *app) reviewCard(j needsJob, r *mg.Store[subRow]) {
+// place is as for needCard.
+func (a *app) reviewCard(j needsJob, r *mg.Store[subRow], place func() string) {
 	id, row := j.id, r.Peek().n
 	unsure := func() (names []string, typed bool) {
 		sub := r.Get().sub
@@ -330,25 +339,48 @@ func (a *app) reviewCard(j needsJob, r *mg.Store[subRow]) {
 				a.acceptRow(id, row, nil)
 			})
 		})
+		guardClicks(place)
 	})
 }
 
+// cards are the cards of what the task job waits for and what each asks, in
+// order.
+func (k jobAsks) cards(job string) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s\n", job)
+	for _, g := range k.bunches {
+		fmt.Fprintf(&b, "%t %s", g.PerPhone, upTo(g.Needs, ""))
+	}
+	for _, r := range k.held {
+		fmt.Fprintf(&b, "held %d\n", r.n)
+	}
+	for _, r := range k.review {
+		fmt.Fprintf(&b, "review %d\n", r.n)
+	}
+	return b.String()
+}
+
 // jobNeedCards are the cards of what a task needs, in a strip that wraps.
-func (a *app) jobNeedCards(j needsJob) {
+// place is as for needCard.
+func (a *app) jobNeedCards(j needsJob, place func() string) {
 	k := mg.NewMemoFunc(func() jobAsks { return a.jobAsks(j.job()) }, sameAsks)
 	mg.Row().Style(s.Gap(sp3), s.Wrap(true), s.Align(s.Start), s.NoShrink(true)).Label(locales.NeedsSection()).Children(func() {
 		mg.ForStore(func() []gateway.NeedGroup { return k.Get().bunches }, bunchKey, func(b *mg.Store[gateway.NeedGroup]) {
 			switch n := b.Peek().Needs[0]; n.Kind {
 			case gateway.NeedApproval:
-				a.bunchCard(j, b)
+				a.bunchCard(j, b, place)
 			case gateway.NeedHandoff:
 				a.handoffsCard(j, b)
 			default:
-				mg.Column().Style(askBasis).Children(func() { a.needCard(n) })
+				mg.Column().Style(askBasis).Children(func() { a.needCard(n, place) })
 			}
 		})
-		mg.ForStore(func() []subRow { return k.Get().held }, subRowKey, func(r *mg.Store[subRow]) { a.heldCard(j, r.Get) })
-		mg.ForStore(func() []subRow { return k.Get().review }, subRowKey, func(r *mg.Store[subRow]) { a.reviewCard(j, r) })
+		mg.ForStore(func() []subRow { return k.Get().held }, subRowKey, func(r *mg.Store[subRow]) {
+			a.heldCard(j, r.Get, place)
+		})
+		mg.ForStore(func() []subRow { return k.Get().review }, subRowKey, func(r *mg.Store[subRow]) {
+			a.reviewCard(j, r, place)
+		})
 	})
 }
 
@@ -476,6 +508,21 @@ func (a *app) needsPage() {
 		return ""
 	})
 	shownSel := mg.NewSelector(shown)
+	// Where every card stands: they wrap in rows, so any that comes or goes
+	// may move the others.
+	place := mg.NewMemo(func() string {
+		var b strings.Builder
+		only := shown.Get()
+		for _, g := range groups.Get() {
+			if only == "" || only == g.id {
+				b.WriteString(a.jobAsks(jobOf(g.id).job()).cards(g.id))
+			}
+		}
+		if only == "" || only == needsPhones {
+			b.WriteString(upTo(other.Get(), ""))
+		}
+		return b.String()
+	})
 	empty := func() bool { return len(groups.Get())+len(other.Get()) == 0 }
 	pageHeader(func() { pageTitle(locales.NeedsSection()) })
 	mg.Show(empty, func() {
@@ -504,7 +551,7 @@ func (a *app) needsPage() {
 			mg.ForStore(groups, groupID, func(g *mg.Store[needsGroup]) {
 				id := g.Peek().id
 				mg.Show(func() bool { return shownSel.Is("") || shownSel.Is(id) }, func() {
-					a.needsJobGroup(jobOf(id))
+					a.needsJobGroup(jobOf(id), place.Get)
 				})
 			})
 			mg.Show(func() bool { return len(other.Get()) > 0 && (shownSel.Is("") || shownSel.Is(needsPhones)) }, func() {
@@ -512,7 +559,7 @@ func (a *app) needsPage() {
 					mg.Text(locales.NeedsOutsideTasks()).Style(headline).Role(mg.RoleHeading)
 					mg.Row().Style(s.Gap(sp3), s.Wrap(true), s.Align(s.Start)).Children(func() {
 						mg.For(other, needKey, func(n gateway.NeedView) {
-							mg.Column().Style(s.Basis(340), s.Grow(1), s.MinWidth(280), s.MaxWidth(460), cardIn).Children(func() { a.needCard(n) })
+							mg.Column().Style(s.Basis(340), s.Grow(1), s.MinWidth(280), s.MaxWidth(460), cardIn).Children(func() { a.needCard(n, place.Get) })
 						})
 					})
 				})
@@ -523,7 +570,7 @@ func (a *app) needsPage() {
 
 // needsJobGroup is a task's part of Needs you: its title, its state, Open
 // task, and the cards of what it waits for.
-func (a *app) needsJobGroup(j needsJob) {
+func (a *app) needsJobGroup(j needsJob, place func() string) {
 	mg.Column().Style(s.Gap(sp3)).Children(func() {
 		mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
 			mg.Text(func() string { return j.job().Spec.Heading() }).Style(headline, s.SingleLine(true), s.Shrink(1), s.MinWidth(0)).Role(mg.RoleHeading)
@@ -531,7 +578,7 @@ func (a *app) needsJobGroup(j needsJob) {
 			mg.Spacer()
 			linkButton(locales.NeedsOpenTask()).OnClick(func() { a.showJob(j.id) })
 		})
-		a.jobNeedCards(j)
+		a.jobNeedCards(j, place)
 	})
 }
 

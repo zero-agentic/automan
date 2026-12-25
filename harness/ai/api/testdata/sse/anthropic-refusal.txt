@@ -8,7 +8,7 @@ done refused
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-opus-5-5",
   "Usage": {
     "Input": 640,
     "Output": 3,

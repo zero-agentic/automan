@@ -127,7 +127,7 @@ In `~/.automan` (`%USERPROFILE%\.automan` on Windows):
 | `crashes/<id>.json` | a crash report not sent yet |
 | `crashes/<id>.unclean` | a run that ended without quitting, until it is counted |
 
-All are readable only by the user. Settings › Privacy's choice is `UsageStats` in `settings.json`.
+All are readable only by the user. Settings › Privacy's choice is `UsageStats` in `settings.json`. When that file is there and cannot be read, Automan shares nothing.
 
 ## Where it goes
 

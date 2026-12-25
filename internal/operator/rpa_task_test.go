@@ -3,6 +3,7 @@ package operator
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -291,5 +292,45 @@ func TestFlowConfigModels(t *testing.T) {
 	r.SetRPAModels("", "anthropic/haiku")
 	if _, err := r.flowConfig(Config{}, &visual); err != nil {
 		t.Errorf("visual with the Settings verifier model: %v", err)
+	}
+}
+
+// A flow of an agent the person stopped asks them before it begins: their no
+// leaves the phone alone, teardown included, and their yes runs it whole.
+func TestStopHoldsAFlow(t *testing.T) {
+	for _, allow := range []bool{false, true} {
+		t.Run(fmt.Sprint(allow), func(t *testing.T) {
+			rig := newJobRig(t, 1)
+			a := rig.rpaAgent(t, "claude-code", Config{Provider: providers.Anthropic})
+			a.connects(t, "Lunch", "settled")
+			if err := rig.g.Stop("p1"); err != nil {
+				t.Fatal(err)
+			}
+			flow := spec.Flow{Version: 1, Name: "Home", Steps: []spec.Step{homeStep("home")}, Teardown: []spec.Step{homeStep("clean")}}
+			yaml, err := flow.MarshalYAMLBytes()
+			if err != nil {
+				t.Fatal(err)
+			}
+			text, _ := a.call(t, "phone_rpa_run", map[string]any{"yaml": string(yaml)})
+			id := taskID(t, text)
+			if text, _ = a.call(t, "phone_task_wait", map[string]any{"task_id": id, "timeout_ms": 5000}); !strings.Contains(text, "waiting: approval") {
+				t.Fatalf("the flow did not wait for the person:\n%s", text)
+			}
+			decision, want := gateway.Deny, []string{"failed · ", "outcome: failed", "did not let Claude Code use"}
+			if allow {
+				decision, want = gateway.AllowOnce, []string{"done · ", "outcome: done", "teardown_passed: true"}
+			}
+			eventually(t, "the card", func() bool { n := rig.g.Needs(); return len(n) == 1 && n[0].Rule == "After Stop" })
+			rig.g.Decide(rig.g.Needs()[0].ID, decision, "")
+			text = a.waitEnd(t, id)
+			for _, w := range want {
+				if !strings.Contains(text, w) {
+					t.Errorf("end lacks %q:\n%s", w, text)
+				}
+			}
+			if !allow && strings.Contains(text, "teardown") {
+				t.Errorf("teardown of a flow that never began:\n%s", text)
+			}
+		})
 	}
 }

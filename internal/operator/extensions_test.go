@@ -180,10 +180,10 @@ func TestStretchExtensions(t *testing.T) {
 		}
 		return out
 	}
-	if got := paths(Options{}); !slices.Equal(got, []string{extProtected, extGate, extLimits, extNotes}) {
+	if got := paths(Options{}); !slices.Equal(got, []string{extDropped, extProtected, extGate, extLimits, extNotes}) {
 		t.Errorf("offered none: %v", got)
 	}
-	if got := paths(Options{Extensions: Capabilities()}); !slices.Equal(got, []string{extProtected, extGate, extLimits, extFiles, extNotes}) {
+	if got := paths(Options{Extensions: Capabilities()}); !slices.Equal(got, []string{extDropped, extProtected, extGate, extLimits, extFiles, extNotes}) {
 		t.Errorf("offered all: %v", got)
 	}
 }

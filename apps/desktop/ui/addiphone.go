@@ -256,12 +256,15 @@ func (v *addView) trustStep(d gateway.DeviceView, cur int, wifi, onWiFi bool) {
 		// holds is one Apple's device service cannot replace: tapping
 		// Trust again cannot help (internal/driver/ios, askTrust).
 		guideProblem(locales.AddPhoneIPhoneTrustRecordTitle(), d.Info.Detail)
-		c := mg.Current()
-		mg.Row().Children(func() {
-			linkButton(locales.AddPhoneIPhoneTrustRecordCopy()).OnClick(func() {
-				copyText(c, driver.PairRecordFixCommand(d.Info.ID), locales.AddPhoneIPhoneTrustRecordCopied())
+		// A virtual iPhone's Detail has no command to copy.
+		if command := driver.PairRecordFixCommand(d.Info.ID); strings.Contains(d.Info.Detail, command) {
+			c := mg.Current()
+			mg.Row().Children(func() {
+				linkButton(locales.AddPhoneIPhoneTrustRecordCopy()).OnClick(func() {
+					copyText(c, command, locales.AddPhoneIPhoneTrustRecordCopied())
+				})
 			})
-		})
+		}
 		return
 	}
 	if onWiFi && cur == iphoneTrust {

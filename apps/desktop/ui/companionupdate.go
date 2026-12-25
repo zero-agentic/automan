@@ -133,11 +133,7 @@ func (a *app) checkCompanionOnce(id string) {
 // phoneFree reports whether a phone has nothing going on that a companion
 // update could disturb.
 func (a *app) phoneFree(d gateway.DeviceView, now time.Time) bool {
-	switch d.Status {
-	case gateway.DeviceWorking, gateway.DeviceNeedsYou, gateway.DeviceInControl:
-		return false
-	}
-	if len(needsOf(a.needs.Peek(), d.Info.ID)) > 0 || a.phone.pins.unlocking.PeekHas(d.Info.ID) {
+	if d.InControl || d.Status == gateway.DeviceWorking || d.Status == gateway.DeviceNeedsYou || len(needsOf(a.needs.Peek(), d.Info.ID)) > 0 || a.phone.pins.unlocking.PeekHas(d.Info.ID) {
 		return false
 	}
 	if t := taskOf(a.tasks.Peek(), d.Info.ID); t != nil && (running(t.State) || now.Sub(t.Ended) < 2*time.Minute) {

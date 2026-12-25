@@ -21,4 +21,6 @@ Each is copied unchanged from `icons/<name>.svg` in the package, the `-color` fi
 | `ollama.svg` | `ollama.svg` |
 | `lmstudio.svg` | `lmstudio.svg` |
 
+Rapid-MLX has no logo there, nor a vector one of its own, and shows its letter.
+
 A new provider in `harness/ai/providers` needs its logo here, and `TestProviderLogos` checks that every provider has one and every file is used.

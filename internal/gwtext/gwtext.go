@@ -30,9 +30,9 @@ func re(s string) *regexp.Regexp { return regexp.MustCompile(s) }
 
 // An action as describe words it, in the past tense.
 var (
-	reTapLabel   = re(`^(Tapped|Long-pressed) “(.*)”$`)
-	reTapAt      = re(`^(Tapped|Long-pressed) at (-?\d+),(-?\d+)$`)
-	reTapBare    = re(`^(Tapped|Long-pressed)$`)
+	reTapLabel   = re(`^(Tapped|Long-pressed|Double-tapped|Triple-tapped) “(.*)”$`)
+	reTapAt      = re(`^(Tapped|Long-pressed|Double-tapped|Triple-tapped) at (-?\d+),(-?\d+)$`)
+	reTapBare    = re(`^(Tapped|Long-pressed|Double-tapped|Triple-tapped)$`)
 	reTyped      = re(`^Typed “(.*?)”(?: into “(.*)”)?( and submitted)?$`)
 	reSwipeIn    = re(`^Swiped (\S+) in “(.*)”$`)
 	reSwipeFrom  = re(`^Swiped from (-?\d+),(-?\d+) to (-?\d+),(-?\d+)$`)
@@ -76,7 +76,7 @@ var (
 
 // action is a parsed action, which says itself as done or as asked.
 type action struct {
-	verb                 string // tap, longpress, type, swipe, swipefrom, zoomin, zoomout, turn, drag, dragfrom, press, open, openlink, openin, openregion, set, stoplocation, copy, copymany, list, copyfrom, copyto, receive, install, update, uninstall, clear, stop, installfrom, readlogs, readtraffic, readtrafficwith, readbodies
+	verb                 string // tap, longpress, doubletap, tripletap, type, swipe, swipefrom, zoomin, zoomout, turn, drag, dragfrom, press, open, openlink, openin, openregion, set, stoplocation, copy, copymany, list, copyfrom, copyto, receive, install, update, uninstall, clear, stop, installfrom, readlogs, readtraffic, readtrafficwith, readbodies
 	label, text, x, y    string
 	x2, y2, dir, key     string
 	app, files, phone    string
@@ -266,8 +266,13 @@ func parseAppAsked(s string) (action, bool) {
 }
 
 func tapVerb(s string) string {
-	if s == "Long-pressed" {
+	switch s {
+	case "Long-pressed":
 		return "longpress"
+	case "Double-tapped":
+		return "doubletap"
+	case "Triple-tapped":
+		return "tripletap"
 	}
 	return "tap"
 }
@@ -275,6 +280,22 @@ func tapVerb(s string) string {
 // done says the action as a step that happened, as "Tapped “Pay”" does.
 func (a action) done() string {
 	switch a.verb {
+	case "doubletap":
+		switch {
+		case a.into:
+			return locales.GwDidDoubleTap(a.label)
+		case a.placed:
+			return locales.GwDidDoubleTapAt(a.x, a.y)
+		}
+		return locales.GwDidDoubleTapBare()
+	case "tripletap":
+		switch {
+		case a.into:
+			return locales.GwDidTripleTap(a.label)
+		case a.placed:
+			return locales.GwDidTripleTapAt(a.x, a.y)
+		}
+		return locales.GwDidTripleTapBare()
 	case "tap", "longpress":
 		long := a.verb == "longpress"
 		switch {
@@ -349,6 +370,22 @@ func (a action) done() string {
 // does.
 func (a action) ask() string {
 	switch a.verb {
+	case "doubletap":
+		switch {
+		case a.into:
+			return locales.GwDoDoubleTap(a.label)
+		case a.placed:
+			return locales.GwDoDoubleTapAt(a.x, a.y)
+		}
+		return locales.GwDoDoubleTapBare()
+	case "tripletap":
+		switch {
+		case a.into:
+			return locales.GwDoTripleTap(a.label)
+		case a.placed:
+			return locales.GwDoTripleTapAt(a.x, a.y)
+		}
+		return locales.GwDoTripleTapBare()
 	case "tap", "longpress":
 		long := a.verb == "longpress"
 		switch {
@@ -610,6 +647,10 @@ func stepText(s string) string {
 	switch s {
 	case "Unlocked from the computer":
 		return locales.GwStepUnlocked()
+	case "Unlocked the phone, which asks for no PIN":
+		return locales.GwStepUnlockedOpen()
+	case "Could not unlock the phone without a PIN, so nothing was entered":
+		return locales.GwStepUnlockOpenFailed()
 	case "Unlocking without asking failed: the phone did not accept the saved PIN. Unlock without asking has ended":
 		return locales.GwStepUnlockWindowWrongPIN()
 	case "Unlocking without asking failed: Automan could not get to the passcode screen and entered nothing. Unlock without asking has ended":
@@ -843,9 +884,10 @@ var (
 	reLinkTitle   = re(`^Open “(.*)” in (.+)\?$`)
 	reOpenTitle   = re(`^Open (.+)\?$`)
 	reChangeTitle = re(`^Change “(.*)”\?$`)
-	reTapTitle    = re(`^(Tap|Long-press|Type into|Swipe|Drag) “(.*)”\?$`)
+	reTapTitle    = re(`^(Tap|Long-press|Double-tap|Triple-tap|Type into|Swipe|Drag) “(.*)”\?$`)
 	rePressTitle  = re(`^Press (\S+) in “(.*)”\?$`)
 	reAgentTitle  = re(`^Let (.+) use your phones\?$`)
+	reAgainTitle  = re(`^Let (.+) use (.+) again\?$`)
 	reAskedTitle  = re(`^((?:Copy|Install|Update|Uninstall|Clear|Stop) .+|Read the logs of .+|Read the network traffic of .+|Read the request and response bodies in the network traffic of .+)\?$`)
 	reQuestion    = re(`^(.+)\?$`)
 )
@@ -873,6 +915,10 @@ func approvalText(s string) string {
 			return locales.GwAskTap(m[2])
 		case "Long-press":
 			return locales.GwAskLongPress(m[2])
+		case "Double-tap":
+			return locales.GwAskDoubleTap(m[2])
+		case "Triple-tap":
+			return locales.GwAskTripleTap(m[2])
 		case "Type into":
 			return locales.GwAskTypeInto(m[2])
 		case "Drag":
@@ -885,6 +931,9 @@ func approvalText(s string) string {
 	}
 	if m := reAgentTitle.FindStringSubmatch(s); m != nil {
 		return locales.GwAskAgent(m[1])
+	}
+	if m := reAgainTitle.FindStringSubmatch(s); m != nil {
+		return locales.GwAskAgentAgain(m[1], m[2])
 	}
 	if m := reAskedTitle.FindStringSubmatch(s); m != nil {
 		if a, ok := parseAsked(m[1]); ok {
@@ -924,7 +973,8 @@ func approvalText(s string) string {
 // itself ("Tap at 540,1200?", internal/gateway's question), each with
 // describe's past tense, which parseAction reads.
 var askedVerbs = map[string]string{
-	"Tap": "Tapped", "Long-press": "Long-pressed", "Type": "Typed", "Swipe": "Swiped",
+	"Tap": "Tapped", "Long-press": "Long-pressed", "Double-tap": "Double-tapped", "Triple-tap": "Triple-tapped",
+	"Type": "Typed", "Swipe": "Swiped",
 	"Zoom": "Zoomed", "Turn": "Turned", "Drag": "Dragged", "Press": "Pressed",
 }
 
@@ -1038,6 +1088,10 @@ var (
 	reAgentWants   = re(`^(.+) wants to connect for “(.*)”\.$`)
 	reFilesDetail  = re(`^(.+) · into the phone's Automan folder(: .*)?$`)
 	reSettingsBack = re(`^(.+) · Automan puts it back when the task ends$`)
+	reStopOther    = re(`^You stopped “(.*)” at ([^.“”]+)\. (.+?) now wants to connect for “(.*)”\.$`)
+	reStopSame     = re(`^You stopped “(.*)” at ([^.“”]+)\. (.+?) wants to continue it\.$`)
+	reStopAll      = re(`^You pressed Stop all at ([^.]+)\. (.+?) now wants to connect for “(.*)”\.$`)
+	reStopAccess   = re(`\nAllowing restores .+’s access to this phone, including in other conversations\. If you deny, (.+) cannot ask again until ([^.]+)\.$`)
 )
 
 // needDetail is a Needs you card's second line.
@@ -1056,6 +1110,21 @@ func needDetail(n gateway.NeedView) string {
 	}
 	if m := reAgentWants.FindStringSubmatch(n.Detail); m != nil && newAgentNeed(n) {
 		return locales.GwAgentWants(m[1], m[2])
+	}
+	if n.Rule == "After Stop" {
+		what, access := n.Detail, ""
+		if m := reStopAccess.FindStringSubmatch(what); m != nil {
+			what, access = strings.TrimSuffix(what, m[0]), "\n"+locales.GwAfterStopAccess(m[1], m[2])
+		}
+		if m := reStopOther.FindStringSubmatch(what); m != nil {
+			return locales.GwAfterStopOther(m[1], m[2], m[3], m[4]) + access
+		}
+		if m := reStopSame.FindStringSubmatch(what); m != nil {
+			return locales.GwAfterStopSame(m[1], m[2], m[3]) + access
+		}
+		if m := reStopAll.FindStringSubmatch(what); m != nil {
+			return locales.GwAfterStopAll(m[1], m[2], m[3]) + access
+		}
 	}
 	if m := reFilesDetail.FindStringSubmatch(n.Detail); m != nil {
 		return locales.GwFilesDetail(m[1], fileNames(m[2]))

@@ -61,6 +61,8 @@ type stretch struct {
 	nudged, nudging bool
 	// idle is the model's last words when it wrote to the person twice.
 	idle string
+	// dropped says a call of the answer met the phone offline.
+	dropped bool
 	// finished is how the model's finish call ended the task, once it did.
 	finished *finished
 	// told is, for a stretch read back from its file, the skills the model
@@ -225,10 +227,10 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 		// An agent's task works as that agent, also when the person
 		// continues it: its scope, a Stop that keeps it off the phone. The
 		// person's stretch needs no approval of the agent, which it never
-		// gives.
+		// gives, and no Allow after a Stop.
 		connect = func(ctx context.Context, t sdk.Transport) error {
 			from := ru.req.Agent
-			from.Unattended, from.ModeOf = unattended, ru.sessionMode
+			from.Unattended, from.ModeOf, from.Owner = unattended, ru.sessionMode, ru.owner
 			return ru.r.opt.Server.ConnectFor(ctx, t, from, taskID, s.by == "")
 		}
 	}
@@ -305,14 +307,26 @@ func (s *stretch) connect(ctx context.Context) (string, runtime.End, string) {
 		}
 	}
 	switch {
-	case ctx.Err() != nil || res.status == "stopped":
+	case ctx.Err() != nil:
 		end, summary := ru.stoppedEnd()
+		return "", end, summary
+	case res.status == "stopped":
+		end, summary := ru.stoppedEnd()
+		if end == runtime.Stopped && ru.req.Agent.Name != "" {
+			// A Stop the person has not allowed the agent back from: the
+			// agent learns when it may ask again.
+			summary = res.message()
+			ru.mu.Lock()
+			ru.heldBack = true
+			ru.mu.Unlock()
+		}
 		return "", end, summary
 	case res.isError:
 		return ru.refused(res.message())
 	case res.status == "approval_denied":
-		// An agent's first connection the person did not allow.
-		return ru.refused(res.message())
+		// An agent's first connection, or its return after a Stop, that
+		// the person did not allow.
+		return ru.refused(res.denial())
 	}
 	s.res = res
 	s.applyStagePolicy(device)

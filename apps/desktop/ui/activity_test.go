@@ -2,7 +2,10 @@ package ui
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
@@ -185,4 +188,105 @@ func TestActivityOpensConversation(t *testing.T) {
 	if ta.page.Peek() != pagePhones || ta.threadOf(id).ref != (threadRef{Task: older.ID}) {
 		t.Errorf("an outside agent's task shows page %v, thread %+v", ta.page.Peek(), ta.threadOf(id).ref)
 	}
+}
+
+// longHistory is a gateway with n tasks, Errand n the newest, whose reads
+// fail while err is set.
+type longHistory struct {
+	*fakeapi.API
+	mu    sync.Mutex
+	tasks []gateway.TaskView
+	err   error
+	reads int
+}
+
+func (l *longHistory) History(_ context.Context, q gateway.HistoryQuery) ([]gateway.TaskView, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.reads++
+	if l.err != nil {
+		return nil, l.err
+	}
+	return slices.Clone(l.tasks[:min(q.Limit, len(l.tasks))]), nil
+}
+
+func (l *longHistory) fail(err error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.err, l.reads = err, 0
+}
+
+// TestActivityOlderTasks goes through a history longer than Activity reads
+// at once with the keys: the list is one stop of Tab, End reads on, once,
+// and again after a read that failed. A task that finishes keeps what was
+// read, and a search starts at its newest tasks.
+func TestActivityOlderTasks(t *testing.T) {
+	const n = 450
+	ta := newTestApp(t, fakeapi.OnePhone)
+	long := &longHistory{API: ta.api}
+	now := testNow()
+	task := func(i int, at time.Time) gateway.TaskView {
+		return gateway.TaskView{ID: fmt.Sprint("long-", i), Title: fmt.Sprint("Errand ", i), State: gateway.TaskDone, Started: at, Ended: at.Add(time.Minute)}
+	}
+	for i := n; i > 0; i-- {
+		long.tasks = append(long.tasks, task(i, now.Add(-time.Duration(n-i+1)*time.Hour)))
+	}
+	ta.app.api = long
+	ta.page.Set(pageActivity)
+	tt := newTester(t, ta.view, 1280, 820)
+	read := func() int { return len(ta.history.Peek()) }
+	ta.waitFor(t, "Activity", func() bool { tt.Frame(); return read() > 0 })
+	if read() != activityBatch {
+		t.Fatalf("read %d tasks at once", read())
+	}
+	shown := func(what, want string) {
+		t.Helper()
+		if h, ok := tt.AccessByRole(mg.RoleHeading, want); !ok || h.Bounds.W == 0 {
+			t.Fatalf("%s: %q is not the one shown: %q", what, want, tt.Texts())
+		}
+	}
+	key := func(k mg.Key) { tt.Key(0, k); settle(tt) }
+
+	press(t, tt, locales.ActivitySearchLabel())
+	key(mg.KeyTab)
+	key(mg.KeyDown)
+	shown("Down", "Errand 449")
+	frameUntil(t, ta, tt, locales.ReplayWatch())
+	key(mg.KeyTab)
+	if !tt.Focused(locales.ReplayWatch()) {
+		t.Errorf("Tab from the list does not go to the task: %q", tt.Texts())
+	}
+	tt.Key(mg.Shift, mg.KeyTab)
+
+	long.fail(errors.New("the disk is busy"))
+	for range 3 {
+		key(mg.KeyEnd)
+	}
+	ta.waitFor(t, "the failed read", func() bool { tt.Frame(); return tt.HasText("the disk is busy") })
+	if long.reads != 1 || read() != activityBatch {
+		t.Errorf("End held read %d times and left %d tasks", long.reads, read())
+	}
+	long.fail(nil)
+	for read() < n {
+		had := read()
+		key(mg.KeyHome)
+		key(mg.KeyEnd)
+		ta.waitFor(t, "older tasks", func() bool { settle(tt); return read() > had })
+	}
+	key(mg.KeyEnd)
+	shown("End", "Errand 1")
+
+	long.mu.Lock()
+	long.tasks = slices.Insert(long.tasks, 0, task(451, now))
+	long.mu.Unlock()
+	ta.gw.Update(func(v *gwView) {
+		v.Tasks = append(slices.Clone(v.Tasks), gateway.TaskView{ID: "long-451", State: gateway.TaskDone, Ended: time.Now().Add(time.Hour)})
+	})
+	tt.Frame()
+	ta.waitFor(t, "the finished task", func() bool { tt.Frame(); return ta.history.Peek()[0].ID == "long-451" })
+	shown("another finished", "Errand 1")
+
+	typeIn(t, tt, locales.ActivitySearchLabel(), "Errand")
+	settle(tt)
+	ta.waitFor(t, "the search", func() bool { settle(tt); return read() == activityBatch && tt.HasText("Errand 451") })
 }

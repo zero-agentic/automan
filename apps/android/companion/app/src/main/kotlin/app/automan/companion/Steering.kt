@@ -121,6 +121,27 @@ object Steering {
     fun continuable(agent: JSONObject?): Boolean =
         agent != null && !agent.optBoolean("running") && agent.optBoolean("continuable")
 
+    /**
+     * The request the running task waits for, which the box answers and
+     * whose card is above it; null while none runs or waits. Another
+     * agent's never takes the box.
+     */
+    fun boxNeed(state: JSONObject?): JSONObject? {
+        if (state?.optJSONObject("agent")?.optBoolean("running") != true) return null
+        return needs(state).firstOrNull { it.optBoolean("own") }
+    }
+
+    /** The other requests that wait for the person. */
+    fun otherNeeds(state: JSONObject?): List<JSONObject> {
+        val box = boxNeed(state)
+        return needs(state).filter { it !== box }
+    }
+
+    private fun needs(state: JSONObject?): List<JSONObject> {
+        val a = state?.optJSONArray("needs") ?: return emptyList()
+        return (0 until a.length()).mapNotNull { a.optJSONObject(it) }
+    }
+
     /** What the task screen's message box is for (Composer). */
     enum class Mode {
         /** No box: Automan is not ready or not set up, and no task runs. */

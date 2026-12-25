@@ -32,6 +32,7 @@ func TestPanelAppsPickerKeepsButtons(t *testing.T) {
 	ta.app.api = pickerAPI{ta.api}
 	ta.waitFor(t, "the first connection", func() bool { n, ok := ta.approval(); return ok && newAgentNeed(n) })
 	panel := newTester(t, ta.panelView, panelW, 1400)
+	panel.Advance(pastGuard)
 	chooseOption(t, panel, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	frameUntil(t, ta, panel, "Weather")
 	for _, lang := range []string{"en", "zh-Hans", "ja"} {
@@ -49,5 +50,35 @@ func TestPanelAppsPickerKeepsButtons(t *testing.T) {
 	press(t, panel, "Deny")
 	if x := ta.float.answers.Peek(); len(x) != 1 || x[0].d != gateway.Deny {
 		t.Errorf("answered %+v", x)
+	}
+}
+
+// TestPanelAppsPickerKeys answers a first connection by the keyboard alone:
+// the list of apps is one stop of Tab, however many the phones have, and
+// the arrows move among them.
+func TestPanelAppsPickerKeys(t *testing.T) {
+	ta := newTestApp(t, fakeapi.NewAgent)
+	ta.app.api = pickerAPI{ta.api}
+	ta.waitFor(t, "the first connection", func() bool { n, ok := ta.approval(); return ok && newAgentNeed(n) })
+	panel := newTester(t, ta.panelView, panelW, 1400)
+	panel.Advance(pastGuard)
+	chooseOption(t, panel, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
+	frameUntil(t, ta, panel, "Weather")
+	press(t, panel, locales.SettingsAgentsAppsSearch())
+	for _, step := range []struct {
+		key mg.Key
+		on  string
+	}{
+		{mg.KeyTab, "Calendar"},
+		{mg.KeyDown, "Chatter"},
+		{mg.KeySpace, "Chatter"},
+		{mg.KeyTab, locales.SettingsAgentsAppsChosen(1)},
+		{mg.KeyTab, locales.SettingsAgentsMode()},
+		{mg.KeyTab, locales.NeedsDeny()},
+	} {
+		panel.Key(0, step.key)
+		if !panel.Focused(step.on) {
+			t.Fatalf("key %v: the focus is not on %q", step.key, step.on)
+		}
 	}
 }

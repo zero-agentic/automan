@@ -151,7 +151,7 @@ With [Tailscale](https://tailscale.com) on the computer and an Android phone, Au
 Automan's app does tasks on the phone itself, with your model and API key. Risky steps ask you there too.
 
 - **Android:** install it from the phone's page in Automan, or open [`automan-android.apk`](https://github.com/zero-agentic/automan/releases/latest/download/automan-android.apk) on the phone. Works on a hidden screen while you use the phone (Android 13 and later), answers questions about the screen from a floating button, runs scheduled tasks.
-- **iPhone:** **Install Automan on the iPhone** from a Mac with Xcode. With a free Apple ID it uses [LocalDevVPN](https://apps.apple.com/app/localdevvpn/id6755608044).
+- **iPhone:** **Install Automan on the iPhone** from a Mac with Xcode. With a free Apple ID it uses [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN), which has left the App Store: only a phone that had it can download it again.
 
 ### Updates
 

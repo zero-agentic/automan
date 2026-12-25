@@ -88,7 +88,7 @@ func TestHTTP(t *testing.T) {
 	cs := httpClient(t, ts.URL, "secret-token", "codex")
 	defer cs.Close()
 	tools, err := cs.ListTools(context.Background(), nil)
-	if err != nil || len(tools.Tools) != 29 {
+	if err != nil || len(tools.Tools) != 30 {
 		t.Fatalf("%d tools, %v", len(tools.Tools), err)
 	}
 	text := callText(t, cs, "phone_connect", map[string]any{"task": "Lunch"})

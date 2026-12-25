@@ -17,7 +17,8 @@ import (
 
 func TestFallbacksOnlyWhereSupported(t *testing.T) {
 	for model, want := range map[string]bool{"claude-opus-5-5": true, "claude-opus-5": true, "claude-fable-5-2": true,
-		"claude-sonnet-5-5": true, "claude-fable-5-1": true, "claude-sonnet-5": false, "claude-haiku-5-5": false, "claude-opus-5-5-20261101": true} {
+		"claude-sonnet-5-5": true, "claude-fable-5-1": true, "claude-sonnet-5": false, "claude-haiku-5-5": false, "claude-opus-5-5-20261101": true,
+		"claude-opus-5-6": true, "claude-sonnet-5-6": true} {
 		var betas string
 		hc := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
 			betas = r.Header.Get("Anthropic-Beta")
@@ -213,10 +214,19 @@ func TestClearOld(t *testing.T) {
 	if got := clearedOf(msgs); !slices.Equal(got, []int{1}) {
 		t.Fatalf("cleared %v", got)
 	}
-	msgs = tools(6)
-	ai.ClearOld(ai.Model{API: ai.APIAnthropicMessages, ID: "claude-opus-5-5", BaseURL: "http://example.invalid"}, msgs, nil)
+	for _, id := range []string{"claude-opus-5-5", "anthropic/claude-opus-5.6", "global.anthropic.claude-opus-5-6"} {
+		msgs = tools(6)
+		ai.ClearOld(ai.Model{API: ai.APIAnthropicMessages, ID: id, BaseURL: "http://example.invalid"}, msgs, nil)
+		if got := clearedOf(msgs); len(got) != 0 {
+			t.Fatalf("%s: a Claude model's history edited: %v", id, got)
+		}
+	}
+	// A deployment with a name of its own, whose answers name the model.
+	deployed := ai.Model{Provider: "custom-1", API: ai.APIAnthropicMessages, ID: "prod", BaseURL: "http://example.invalid"}
+	msgs = append(tools(6), ai.AssistantMessage{Provider: "custom-1", Model: "prod", ResponseModel: "claude-opus-5-6"})
+	ai.ClearOld(deployed, msgs, nil)
 	if got := clearedOf(msgs); len(got) != 0 {
-		t.Fatalf("a Claude model's history edited: %v", got)
+		t.Fatalf("a Claude deployment's history edited: %v", got)
 	}
 
 	// Chat Completions: all but the last five results, none before the

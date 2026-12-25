@@ -2,13 +2,13 @@
 
 Settings › Providers on the computer ([builtin-agent.md](builtin-agent.md#models)), and Automan's Settings on Android and iPhone, offer the model services Automan knows: each has an API, an address and the models to suggest, with the catalog of their models ([harness.md](harness.md#models-harnessai)). The list is `services` in `harness/ai/providers/all.go`, the only copy. `go generate ./internal/operator/genservices` writes it as JSON for the phone apps (`apps/android/companion/app/src/main/assets/model_services.json`, `apps/ios/app/App/ModelServices.json`), since their settings screens open while the core may not run; `TestServicesFiles` fails when a file is out of date.
 
-Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14). Automan speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
+Everything below was checked against the service's own documentation on 2026-11-13 (OpenAI's again on 2026-11-14); the prices, and the models of OpenAI, Gemini, Qwen and Zhipu, again on 2026-12-25. Automan speaks three APIs: Chat Completions (`<base_url>/chat/completions`, `Authorization: Bearer`), OpenAI's Responses API (`<base_url>/responses`, the same auth) and the Messages API (`<base_url>/v1/messages`). It sends `tool_choice: "auto"` on Chat Completions and Responses and never forces a tool, which is what every service below accepts (several refuse `required` or a named tool while thinking, or altogether).
 
 ### Chat Completions or Responses (`harness/ai/api/route.go`)
 
-- At OpenAI's own address (`https://api.openai.com/v1`, the `openai` service or the custom entry with that address), a model whose name starts with `gpt-6` goes to the Responses API (`providers.Normalize` gives it `API` Responses): OpenAI documents them as calling tools only through it, or on Chat Completions only without reasoning. Every other model there, GPT-5.6 Terra among them, stays on Chat Completions: Responses has been run against fake servers only, not a live key.
+- At OpenAI's own address (`https://api.openai.com/v1`, the `openai` service or the custom entry with that address), a model whose name starts with `gpt-6` goes to the Responses API (`providers.Normalize` gives it `API` Responses): OpenAI documents GPT-6 and 6.1 as calling tools only through it, or on Chat Completions only without reasoning; the pages of 6.2 and 6.3 name no such limit. Every other model there, GPT-5.6 Terra among them, stays on Chat Completions: Responses has been run against fake servers only, not a live key.
 - Every other model and OpenAI-compatible address starts on Chat Completions. When Chat Completions refuses the request and its message points at `/responses` or the Responses API, or at the model's reasoning together with tools (OpenAI's "Function tools with reasoning effort are not supported for gpt-6.1-terra in /v1/chat/completions. To use function tools, use /v1/responses or set reasoning_effort to 'none'."), Automan sends the same first turn to `<base_url>/responses`. If that answers, the conversation stays there and `ai.Learned` remembers the provider, address and model in `model-learned.json` (in `~/.automan` on the desktop, in the core's data directory on the phones), so later tasks and checks start on Responses. If the address has no Responses API (404, 405, 501, "Invalid URL"), the person gets Chat Completions' message with the check's `tools_api` problem.
-- Responses requests: `instructions` (the system prompt), `input` (Automan's own history, sent whole), `tools` as `{"type":"function","name","description","parameters","strict":false}` (strict validation refuses Automan's optional arguments, and the API tries it when `strict` is left out), `tool_choice: "auto"`, `store: false`. Tool results go as `function_call_output` items (text), screenshots as `input_image` data URLs in a user message after them, as on Chat Completions. The model's output items go back as they came less the `id` of messages and calls (nothing is stored to find by it); reasoning items go back with their `encrypted_content`, which the API returns by default, and are left out without it. Usage is `input_tokens` less `input_tokens_details.cached_tokens`, the cached tokens, and `output_tokens`. A refusal part or `incomplete_details.reason: "content_filter"` ends the task as Refused; `status: "failed"` is an error with the service's message.
+- Responses requests: `instructions` (the system prompt), `input` (Automan's own history, sent whole), `tools` as `{"type":"function","name","description","parameters","strict":false}` (strict validation refuses Automan's optional arguments, and the API tries it when `strict` is left out), `tool_choice: "auto"`, `store: false`. Tool results go as `function_call_output` items (text), screenshots as `input_image` data URLs in a user message after them, as on Chat Completions. The model's output items go back as they came less the `id` of messages and calls (nothing is stored to find by it); reasoning items go back with their `encrypted_content`, which the API returns by default, and are left out without it. Usage is `input_tokens` less the two parts of it in `input_tokens_details`, `cached_tokens` and `cache_write_tokens`, those two, and `output_tokens`. A refusal part or `incomplete_details.reason: "content_filter"` ends the task as Refused; `status: "failed"` is an error with the service's message.
 - The reasoning level each API is sent is in [harness.md](harness.md#models-harnessai).
 
 ## What a service holds
@@ -16,7 +16,7 @@ Everything below was checked against the service's own documentation on 2026-11-
 - `id`: the service in settings and in usage, and the name its key is saved under (`KeyName`). The two custom entries (`anthropic-compatible`, `openai-compatible`) save their keys under their API's name, `anthropic` and `openai`.
 - `region`: `china` or `global` for a service with a mainland China address and an international one. Their keys are not interchangeable (Qwen, Kimi, SiliconFlow and Zhipu each say so), so each region is its own entry with its own key.
 - `models`: the suggested models, the default first. Each reads images and calls tools through the API Automan speaks to it (Responses for OpenAI's GPT-6 models, Chat Completions for the rest), as its service documents. The person may type any other.
-- `key_optional`, `local`: Ollama and LM Studio run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
+- `key_optional`, `local`: Ollama, LM Studio and Rapid-MLX run on the person's computer and need no key unless they set one up. On a phone their address is the computer's on the network, which Settings says.
 - `priced_models`: the models whose prices Automan knows on that service (`harness/ai/providers/catalog.go`), by the start of their names. With one of them the cost limit and usage are in dollars; otherwise in tokens.
 
 On the phones, no service chosen is Anthropic (the core's `start`, and the phone apps' `TaskSettings`). On the computer a service `providers` does not list is a provider the person added (`custom-<hex>`): it speaks the API its `Provider` says (`providers.Normalize` keeps it), and its key is optional. With neither service nor model, the computer has no model (`operator.Config.NoModel`). The core's `start` and `check` take the service's `id`, not its API.
@@ -25,34 +25,36 @@ On the phones, no service chosen is Anthropic (the core's `start`, and the phone
 
 | ID | API | Address | Suggested models | Prices |
 |---|---|---|---|---|
-| `anthropic` | Messages | `https://api.anthropic.com` (the default) | `claude-opus-5-5`, `claude-sonnet-5-5`, `claude-haiku-5-5` | USD |
-| `openai` | Chat; Responses for `gpt-6*` | `https://api.openai.com/v1` | `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.1-sol` | USD |
+| `anthropic` | Messages | `https://api.anthropic.com` (the default) | `claude-opus-5-6`, `claude-opus-5-5`, `claude-sonnet-5-6`, `claude-sonnet-5-5`, `claude-haiku-5-5` | USD |
+| `openai` | Chat; Responses for `gpt-6*` | `https://api.openai.com/v1` | `gpt-5.6-terra`, `gpt-6.1-terra`, `gpt-6.2-sol`, `gpt-6.1-sol`, `gpt-6.3-astra` | USD |
 | `deepseek` | Chat | `https://api.deepseek.com` | `deepseek-flash` | USD, peak and off-peak |
-| `gemini` | Chat | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-hydrogen`, `gemini-4-carbon` | USD, Carbon doubles on 2026-12-01 |
+| `gemini` | Chat | `https://generativelanguage.googleapis.com/v1beta/openai` | `gemini-4-hydrogen`, `gemini-helium`, `gemini-4-neon`, `gemini-4-carbon` | USD, cache writes cost more from 2027-01-12 |
 | `kimi-cn` / `kimi-intl` | Chat | `https://api.moonshot.cn/v1` / `https://api.moonshot.ai/v1` | `kimi-k3.1-pro`, `kimi-k3.1-pro-highspeed`, `kimi-k3` | USD, from pi's catalog |
 | `openrouter` | Chat | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-5.5`, `google/gemini-4-hydrogen` | vary by provider |
-| `qwen-cn` / `qwen-intl` | Chat | `https://dashscope.aliyuncs.com/compatible-mode/v1` / `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus` | USD |
+| `qwen-cn` / `qwen-intl` | Chat | `https://dashscope.aliyuncs.com/compatible-mode/v1` / `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` | `qwen3.7-plus`, `qwen4-max` | USD |
 | `siliconflow-cn` / `siliconflow-intl` | Chat | `https://api.siliconflow.cn/v1` / `https://api.siliconflow.com/v1` | none (the person names one) | not mapped |
 | `volcengine-ark` | Chat | `https://ark.cn-beijing.volces.com/api/v3` | `doubao-seed-2-1-pro-260915`, `doubao-seed-2-1-lite-260915`, `doubao-seed-2-1-turbo-260628` | CNY only |
-| `glm-cn` / `glm-intl` | Chat | `https://open.bigmodel.cn/api/paas/v4` / `https://api.z.ai/api/paas/v4` | `glm-5.3-flash` | USD on Z.ai only |
+| `glm-cn` / `glm-intl` | Chat | `https://open.bigmodel.cn/api/paas/v4` / `https://api.z.ai/api/paas/v4` | `glm-5.3-flash`, `glm-5.4` | USD on Z.ai only |
 | `ollama` | Chat | `http://localhost:11434/v1` | none | n/a |
 | `lm-studio` | Chat | `http://localhost:1234/v1` | none | n/a |
+| `rapid-mlx` | Chat | `http://localhost:8000/v1` | none | n/a |
 | `openai-compatible` | Chat | typed | typed | none |
-| `anthropic-compatible` | Messages | typed | typed (default `claude-opus-5-5`) | Anthropic's, for Claude models |
+| `anthropic-compatible` | Messages | typed | typed (default `claude-opus-5-6`) | Anthropic's, for Claude models |
 
-Automan speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, Ollama, LM Studio): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
+Automan speaks Chat Completions to every service that has it, even those with an Anthropic-style endpoint too (DeepSeek, Qwen, Kimi, Zhipu, SiliconFlow, OpenRouter, Ollama, LM Studio, Rapid-MLX): the Chat endpoints are the documented, general ones, and the Anthropic ones differ per service in auth (several take only Bearer, which the custom Anthropic entry sends anyway) and in what they accept. A person who wants one of those can still use the Anthropic-compatible entry with its address.
 
 ### Anthropic
 
 - Address and Messages API: standard. Models and prices: https://platform.claude.com/docs/en/about-claude/models/overview, https://platform.claude.com/docs/en/about-claude/pricing.
-- Opus 5.5 $4 / $0.20 cache read / $20, 5-minute cache write $5; Sonnet 5.5 $2 / $0.10 / $10, write $2.50; Haiku 5.5 $0.10 / $0.01 / $0.50 up to 100K-token prompts, $0.50 / $0.05 / $2.50 above; Fable 5.2 $8 / $0.20 / $40.
+- Opus 5.6 and 5.5 $4 / $0.20 cache read / $20, 5-minute cache write $5; Sonnet 5.6 and 5.5 $2 / $0.10 / $10, write $2.50; Haiku 5.5 $0.10 / $0.01 / $0.50 up to 100K-token prompts, $0.50 / $0.05 / $2.50 above; Fable 5.2 $8 / $0.20 / $40.
 - Its OpenAI compatibility layer is "not considered a long-term or production-ready solution" and refuses forced tool use for current models (https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), so Automan uses the Messages API.
+- Opus 5.6 is the default (the owner's decision of 2026-12-25). It is a Covered Model, which needs 30-day data retention (https://platform.claude.com/docs/en/manage-claude/api-and-data-retention): an organization with zero data retention gets a 400 `invalid_request_error`, and the person picks Opus 5.5. That page lists neither Sonnet 5.6 nor Opus 5.5.
 
 ### OpenAI
 
 - https://developers.openai.com/api/docs/models, pricing https://developers.openai.com/api/docs/pricing.
 - GPT-6.1 Sol and GPT-6.1 Terra: "Tool calling requires the Responses API" (https://developers.openai.com/api/docs/models/gpt-6.1-sol, https://developers.openai.com/api/docs/models/gpt-6.1-terra); the function-calling guide says the same of GPT-6 Astra (https://developers.openai.com/api/docs/guides/function-calling). GPT-6 Luna calls functions on Chat Completions only with `reasoning_effort: "none"` (https://developers.openai.com/api/docs/models/gpt-6-luna).
-- So Automan speaks the Responses API to the GPT-6 models at OpenAI's own address, and Chat Completions to the others. The service's default stays `gpt-5.6-terra`, which supports Chat Completions, function calling and images with no such restriction (https://developers.openai.com/api/docs/models/gpt-5.6-terra), $2 / $0.20 / $12: Responses has not been run against a live key yet, so the proven model stays the default, and a person who never chose a model keeps the one they have. After it the preset suggests `gpt-6.1-terra`, "a fast, efficient model for visual reasoning, precise computer use" that reads images (https://developers.openai.com/api/docs/models/gpt-6.1-terra), $1 / $0.05 / $5, and `gpt-6.1-sol` (images, $2 / $0.10 / $10), both on Responses. Astra ($10 / $1 / $50) and Luna ($0.10 / $0.01 / $0.50) are priced for a person who types one. Prompts over 272K tokens cost more; Automan's stay far below. The pricing page also lists cache writes (30 minutes at 1.25× input); Automan sets no cache breakpoints, so it counts none.
+- So Automan speaks the Responses API to the GPT-6 models at OpenAI's own address, and Chat Completions to the others. The service's default stays `gpt-5.6-terra`, which supports Chat Completions, function calling and images with no such restriction (https://developers.openai.com/api/docs/models/gpt-5.6-terra), $2 / $0.20 / $12: Responses has not been run against a live key yet, so the proven model stays the default, and a person who never chose a model keeps the one they have. After it the preset suggests `gpt-6.1-terra`, "a fast, efficient model for visual reasoning, precise computer use" that reads images (https://developers.openai.com/api/docs/models/gpt-6.1-terra), $1 / $0.05 / $5, `gpt-6.2-sol` (https://developers.openai.com/api/docs/models/gpt-6.2-sol) and `gpt-6.1-sol` (each images, $2 / $0.10 / $10), and `gpt-6.3-astra` (images, https://developers.openai.com/api/docs/models/gpt-6.3-astra, $8 / $0.40 / $40), all on Responses. GPT-6.2 Astra ($8 / $0.40 / $40), GPT-6 Astra ($10 / $1 / $50), GPT-6 Sol ($2 / $0.20 / $10) and GPT-6 Luna ($0.10 / $0.01 / $0.50) are priced for a person who types one. Prompts over 272K tokens cost more; Automan's stay far below. GPT-5.6 and later write their prompt cache without being asked to, up to the last message, and charge 1.25× the input price for those tokens instead of the input price (https://developers.openai.com/api/docs/guides/prompt-caching); the usage names them, and Automan counts them at that price. Pinky measured it on 2026-12-25 through a gateway, not at OpenAI's own address: all but 3 tokens a request that were not read from the cache were written to it, so counting them as input made a task look 5 to 14% cheaper than it was.
 
 ### DeepSeek
 
@@ -63,8 +65,9 @@ Automan speaks Chat Completions to every service that has it, even those with an
 
 ### Google Gemini
 
-- OpenAI compatibility (still in beta): https://aistudio.google.com/docs/openai. Models: https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-hydrogen, https://aistudio.google.com/docs/models/gemini-4-carbon. Pricing: https://aistudio.google.com/docs/pricing.
-- Hydrogen $1.50 / $0.075 / $7.50; Carbon and Argon $2 / $0.10 / $10 through 2026-11-30, then $4 / $0.20 / $20 (Automan switches on that date); 3.5 Flash-Lite $0.30 / $0.03 / $2.50.
+- OpenAI compatibility (still in beta): https://aistudio.google.com/docs/openai. Models: https://aistudio.google.com/docs/models, https://aistudio.google.com/docs/models/gemini-4-hydrogen, https://aistudio.google.com/docs/models/gemini-4-carbon, https://aistudio.google.com/docs/models/gemini-4-neon.md, https://aistudio.google.com/docs/models/gemini-helium.md (each reads images and calls functions). Pricing: https://aistudio.google.com/docs/pricing.
+- Hydrogen and Helium $1.50 / $0.075 / $7.50; Neon $3 / $0.15 / $15; Carbon $4 / $0.20 / $20, and Argon, which is deprecated and answered by Carbon, the same; 3.5 Flash-Lite $0.30 / $0.03 / $2.50.
+- From 2027-01-12 every Gemini 4 model charges 1.25× the input price for cache writes, which it makes without being asked to; reads stay as they are, and Gemini 3 and earlier do not change (https://aistudio.google.com/docs/caching#gemini-4-caching-pricing-changes). Automan switches on that date (midnight UTC; Google names no hour). Google does not say yet how the usage names the tokens written: Automan counts them at that price if it comes as `prompt_tokens_details.cache_write_tokens`, else as input.
 
 ### Kimi (Moonshot)
 
@@ -79,7 +82,7 @@ Automan speaks Chat Completions to every service that has it, even those with an
 ### Qwen (Alibaba Cloud Model Studio)
 
 - Addresses https://www.alibabacloud.com/help/en/model-studio/base-url (keys are per region), models https://www.alibabacloud.com/help/en/model-studio/models, function calling https://www.alibabacloud.com/help/en/model-studio/qwen-function-calling (no `required`), pricing https://www.alibabacloud.com/help/en/model-studio/model-pricing.
-- Only `qwen3.7-plus` is listed under visual understanding, so it is the one suggested. Singapore $0.4 / $1.6, Beijing $0.276 / $1.101 (up to 256K input); Max and Flash priced too. Cache hits cost a tenth of the input (the general rule there).
+- Of the Max, Plus and Flash models only `qwen3.7-plus` and `qwen4-max` are listed under visual understanding, so they are the ones suggested; both call functions. Plus: Singapore $0.4 / $1.6, Beijing $0.276 / $1.101 (up to 256K input; limited-time discounts are not counted); Qwen4 Max: Singapore $1.5 / $4.5, Beijing $1.413 / $4.24; Qwen3.8 Max and Flash priced too. Cache hits cost a tenth of the input (the general rule there).
 - Coding Plan and Token Plan keys are for coding tools only and are not offered.
 
 ### SiliconFlow
@@ -95,14 +98,15 @@ Automan speaks Chat Completions to every service that has it, even those with an
 ### Zhipu GLM (Z.ai / BigModel)
 
 - Z.ai https://docs.z.ai/guides/overview/quick-start, BigModel https://docs.bigmodel.cn/cn/guide/start/quick-start. Function calling "only supports `auto`" (https://docs.z.ai/guides/capabilities/function-calling).
-- `glm-5.3` reads no images (https://docs.z.ai/guides/llm/glm-5.3); `glm-5.3-flash` does (https://docs.z.ai/guides/vlm/glm-5.3-flash), so it is the one suggested.
-- Z.ai prices (https://docs.z.ai/guides/overview/pricing): GLM-5.3 $1.4 / $0.26 / $4.4, Flash $0.15 / $0.03 / $0.50, FlashX $0.37 / $0.075 / $1.25. BigModel's CNY prices render client-side: not verified.
+- `glm-5.3` reads no images (https://docs.z.ai/guides/llm/glm-5.3); `glm-5.3-flash` (https://docs.z.ai/guides/vlm/glm-5.3-flash) and `glm-5.4` (https://docs.z.ai/guides/llm/glm-5.4, https://docs.bigmodel.cn/cn/guide/models/glm-5.4) do, so they are the ones suggested.
+- Z.ai prices (https://docs.z.ai/guides/overview/pricing): GLM-5.4 and GLM-5.3 $1.4 / $0.26 / $4.4, Flash $0.15 / $0.03 / $0.50, FlashX $0.37 / $0.075 / $1.25. BigModel's CNY prices render client-side: not verified.
 - The Coding Plan endpoint is for coding tools only and is not offered.
 
-### Ollama and LM Studio
+### Ollama, LM Studio and Rapid-MLX
 
 - Ollama https://docs.ollama.com/api/openai-compatibility: the local server ignores the key; `tool_choice` is unsupported (Automan's `auto` is the default anyway); images as base64 only, which is how Automan sends them.
 - LM Studio https://lmstudio.ai/docs/developer/openai-compat, tools https://lmstudio.ai/docs/developer/openai-compat/tools, auth (off by default) https://lmstudio.ai/docs/developer/core/authentication.
+- Rapid-MLX https://github.com/raullenchai/Rapid-MLX (Apple Silicon only): `rapid-mlx serve <model> --port 8000` serves Chat Completions at `http://localhost:8000/v1`; no key unless the server is started with `--api-key`. It listens on 127.0.0.1 only; for a phone on the network, start it with `--host 0.0.0.0 --api-key <key>` and give Automan that key. Tools and images need a model that has both (Qwen3.5 does).
 
 ## Check on save
 
@@ -112,7 +116,7 @@ Saving a key, a model or an address checks it (`ai.Check`; Settings also has Che
 
 The usage log (`harness/runtime`, `UsageLog`) counts what the model used, by the device's day, service and model (the address's host for the custom entries): requests, input, output, cache reads and writes, the cost of what had known prices and the tokens without. It is `model-usage.json` (mode 0600) in `~/.automan` on the desktop and in the core's data directory on the phones, kept 180 days (`UsageKeepDays`), never sent anywhere. Desktop reads it through `PilotUsage`, the phones through the control socket's `usage` command (`since`, a day). Settings shows today, the last 7 and 30 days and the last 7 days by service and model; the task box shows today's.
 
-Chat Completions usage is read from `prompt_tokens_details.cached_tokens`, Responses usage from `input_tokens_details.cached_tokens`. A service that reports cache hits under another field (DeepSeek may) has all its input counted at the input price, which overstates the cost a little. Not verified against a live response.
+Chat Completions usage is read from `prompt_tokens_details` (`cached_tokens`, `cache_write_tokens`), Responses usage from the same two of `input_tokens_details`; cache writes count at their own price where the service has one, else as input. A service that reports cache hits under another field (DeepSeek may) has all its input counted at the input price, which overstates the cost a little. Not verified against a live response.
 
 ## Left open
 

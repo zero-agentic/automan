@@ -201,7 +201,7 @@ func (s *Server) itemOf(g gateway.NeedGroup, devices []gateway.DeviceView, lates
 		if i := slices.IndexFunc(devices, func(d gateway.DeviceView) bool { return d.Info.ID == n.DeviceID }); i >= 0 {
 			d := devices[i]
 			p.Locked = d.Status == gateway.DeviceLocked
-			p.Unlock = p.Locked && d.Features.Unlock && !d.UnlockRefused && s.opt.CanUnlock != nil && s.opt.CanUnlock(d.Info.ID)
+			p.Unlock = p.Locked && s.canUnlock(d)
 		}
 		if n.Screenshot != nil {
 			b := n.Screenshot.Bounds()

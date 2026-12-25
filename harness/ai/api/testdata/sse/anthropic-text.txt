@@ -9,7 +9,7 @@ done stop
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-opus-5-5",
   "Usage": {
     "Input": 2410,
     "Output": 21,

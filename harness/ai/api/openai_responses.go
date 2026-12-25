@@ -135,7 +135,8 @@ type rResponse struct {
 		InputTokens        int64 `json:"input_tokens"`
 		OutputTokens       int64 `json:"output_tokens"`
 		InputTokensDetails struct {
-			CachedTokens int64 `json:"cached_tokens"`
+			CachedTokens     int64 `json:"cached_tokens"`
+			CacheWriteTokens int64 `json:"cache_write_tokens"`
 		} `json:"input_tokens_details"`
 	} `json:"usage"`
 }
@@ -250,8 +251,8 @@ func readResponses(body io.Reader, o *out) error {
 		return err
 	}
 	backfill(o, resp.Output)
-	cached := resp.Usage.InputTokensDetails.CachedTokens
-	o.msg.Usage = usageOf(max(0, resp.Usage.InputTokens-cached), resp.Usage.OutputTokens, cached, 0)
+	cached, written := resp.Usage.InputTokensDetails.CachedTokens, resp.Usage.InputTokensDetails.CacheWriteTokens
+	o.msg.Usage = usageOf(max(0, resp.Usage.InputTokens-cached-written), resp.Usage.OutputTokens, cached, written)
 	if refused || resp.IncompleteDetails != nil && resp.IncompleteDetails.Reason == "content_filter" {
 		o.clear()
 		o.msg.StopReason = ai.StopReasonRefused

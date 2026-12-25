@@ -481,7 +481,7 @@ func (a *app) awayRow(id string) (shown func() bool) {
 func (a *app) awayLine(d gateway.DeviceView, v awayView) {
 	id, name := d.Info.ID, d.Info.Name
 	aw := v.aw
-	var desc, note string
+	var desc, note, offer string
 	var action func()
 	// setUp opens Add phone › Android › Use Tailscale, the steps for
 	// Tailscale on both sides.
@@ -491,9 +491,22 @@ func (a *app) awayLine(d gateway.DeviceView, v awayView) {
 	turnOff := func() {
 		button(locales.AwayTurnOff(), btnOpt{small: true}).OnClick(func() { a.setAway(id, name, false) })
 	}
+	// orByHand is setUp with Enter address… next to it, which starts from
+	// addr.
+	orByHand := func(addr string) func() {
+		return func() {
+			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
+				setUp()
+				button(locales.AwayByHandButton(), btnOpt{small: true}).OnClick(func() {
+					a.link.handAddr = addr
+					a.link.handAsk.ask(id, name)
+				})
+			})
+		}
+	}
 	onDesc := locales.AwayOnDesc(name, aw.Addr)
 	if aw.Manual {
-		// Automan cannot see the route, nor encrypt adb: say so for as
+		// Automan does not check the route, nor encrypt adb: say so for as
 		// long as it is on.
 		onDesc, note = locales.AwayOnByHandDesc(name, aw.Addr), locales.AwayByHandPrivacy()
 	}
@@ -520,18 +533,19 @@ func (a *app) awayLine(d gateway.DeviceView, v awayView) {
 		// Or this computer reaches the tailnet another way: the phone's
 		// address, entered by hand.
 		desc, note = locales.AwayNoTailscaleHere(), locales.AwayByHandOffer(name)
-		action = func() {
-			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
-				setUp()
-				button(locales.AwayByHandButton(), btnOpt{small: true}).OnClick(func() { a.link.handAsk.ask(id, name) })
-			})
-		}
+		action = orByHand(aw.Addr)
 	case aw.Missing == driver.AwayNoTailscaleHere:
 		desc, action = locales.AwayNoTailscaleHere(), setUp
 	case aw.Missing == driver.AwayNoTailscaleThere:
 		// Tailscale may be installed and signed in, and off because
 		// another VPN took its place.
 		desc, note, action = locales.AwayNoTailscalePhone(name), locales.AwayOneVPN(), setUp
+		if d.Status != gateway.DeviceOffline && d.Info.Via != driver.ViaTailscale {
+			// Or it runs Tailscale without the VPN, which nothing on the
+			// phone shows: its address, entered by hand over the cable or
+			// this network. aw.Addr is another VPN's here: start empty.
+			offer, action = locales.AwayByHandPhoneOffer(name), orByHand("")
+		}
 	case aw.Missing == driver.AwayOtherTailnet:
 		desc, action = locales.AwayOtherTailnet(name), setUp
 	case aw.Missing == driver.AwayNotConnected:
@@ -542,7 +556,7 @@ func (a *app) awayLine(d gateway.DeviceView, v awayView) {
 			button(locales.AwayTurnOn(), btnOpt{small: true}).OnClick(func() { a.link.awayAsk.ask(id, name) })
 		}
 	}
-	settingLine(locales.AwayTitle(), desc, note, func() {
+	settingLine(locales.AwayTitle(), desc, strings.Join(nonBlank(note, offer), "\n"), func() {
 		if v.busy {
 			spinner()
 		} else if action != nil {
@@ -615,14 +629,15 @@ var awayNotes = s.Of(s.Gap(6), s.Padding(10, 12), s.Radius(8), s.Background(pal.
 
 // awayByHandDialog turns Use away from home on at a tailnet address the
 // person enters, for a computer that reaches the tailnet without
-// Tailscale's app (a proxy with a Tailscale outbound, say). It says
-// plainly what Automan cannot vouch for: the route, and adb's own
-// connection, which is not encrypted.
+// Tailscale's app (a proxy with a Tailscale outbound, say), or a phone
+// that runs Tailscale without Android's VPN. It says plainly what Automan
+// cannot vouch for: the route, and adb's own connection, which is not
+// encrypted.
 func (a *app) awayByHandDialog() {
 	q := a.link.handAsk
 	sheet(q.open, func() {
 		id, name := q.id, q.name
-		addr := mg.NewSignal(a.link.away.Peek()[id].aw.Addr)
+		addr := mg.NewSignal(a.link.handAddr)
 		busy := mg.NewSignal(false)
 		// failed is why the address failed, while it is the one typed.
 		type failed struct{ msg, addr string }

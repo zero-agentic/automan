@@ -1145,8 +1145,20 @@ func waitingWay(needs []gateway.NeedView, t *gateway.TaskView, st gateway.StepVi
 // drawOverlay outlines the step's target and, while the agent touches,
 // draws the touch with two ripples, as the prototype does. A step that
 // waits for the person to allow a swipe, a drag or a pinch also shows the
-// finger's way, as its approval card does.
+// finger's way, as its approval card does. pw and ph are the size of the
+// picture in r.
 func drawOverlay(pt *mg.Painter, r mg.Rect, x overlay, pw, ph float32, tile bool) {
+	// The positions are in the screen's pixels, and the whole screen fills a
+	// smaller picture: most recordings, and the live ones of some phones. A
+	// larger one has it at its top left, pixel for pixel, and a padding.
+	if w, h := float32(x.step.Screen.W), float32(x.step.Screen.H); w > 0 && h > 0 {
+		if (w > h) != (pw > ph) {
+			return // the phone turned since
+		}
+		if pw < w || ph < h {
+			pw, ph = w, h
+		}
+	}
 	sx, sy := r.W/pw, r.H/ph
 	st := x.step
 	if !st.Target.Empty() {

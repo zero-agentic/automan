@@ -176,11 +176,14 @@ func (b *display) gesture(ctx context.Context, strokes ...companion.Stroke) erro
 }
 
 func (b *display) Tap(ctx context.Context, p screen.Point, opt driver.TapOptions) error {
+	if opt.LongPress && opt.Taps() > 1 {
+		return errors.New("local: a long press taps once")
+	}
 	dur := tapDuration
 	if opt.LongPress {
 		dur = longPressDuration
 	}
-	return b.gesture(ctx, companion.Stroke{Points: []screen.Point{p}, Duration: dur})
+	return b.gesture(ctx, companion.TapStrokes(p, dur, opt.Taps(), driver.MultiTapHold, driver.MultiTapGap)...)
 }
 
 func (b *display) Swipe(ctx context.Context, from, to screen.Point, dur time.Duration) error {

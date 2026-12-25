@@ -1,3 +1,5 @@
+import Foundation
+
 /// What the message box at the bottom of the task screen does: start a
 /// task, send the running one a message, continue the one that ended, or
 /// answer the request that waits: deny an approval with a reason, or answer
@@ -36,4 +38,24 @@ enum BoxMode: Equatable {
         guard x.loading == 0 else { return false }
         return (words || !x.isEmpty) && !(self == .start && computer)
     }
+}
+
+/// What the box sends its words to: its mode, and the request it answers.
+struct BoxRole: Equatable {
+    var mode: BoxMode
+    var need: String?
+}
+
+/// Keeps words sent just as the box turns to or from the answer of a request
+/// in it: they were meant for what it did before. As long as desktop's box
+/// and Android's.
+struct BoxHold {
+    static let time: TimeInterval = 0.5
+    private var turnedAt = Date.distantPast
+
+    mutating func turned(from old: BoxRole, to new: BoxRole, at now: Date = .now) {
+        if old != new, old.mode.answers || new.mode.answers { turnedAt = now }
+    }
+
+    func holds(at now: Date = .now) -> Bool { now.timeIntervalSince(turnedAt) < Self.time }
 }

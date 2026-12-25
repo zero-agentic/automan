@@ -3,6 +3,8 @@ package ui
 import (
 	"math"
 	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -18,7 +20,8 @@ import (
 // shows the approvals and handoffs while the person cannot see them in the
 // main window, and confirms each answer for a moment. It never takes the
 // keyboard by itself: once the person clicks it, Return allows and Esc
-// denies. Its height is its content's.
+// denies the approval they clicked. One that just came takes no click for a
+// moment (clickguard.go). Its height is its content's.
 
 const (
 	panelW = 400
@@ -49,11 +52,16 @@ type floatState struct {
 	// viewing is the approval whose screenshot viewer shows larger.
 	viewing *mg.Signal[string]
 	viewer  *mygo.Window
+	// chosen is the approval the person came to, which Return and Esc
+	// answer, and left counts the times they left (leavePanel); came counts
+	// the times the panel came up.
+	chosen     *mg.Signal[string]
+	left, came *mg.Signal[int]
 }
 
 func newFloatState() *floatState {
 	return &floatState{at: mg.NewSignal(0), answers: mg.NewSignalFunc([]answer(nil), nil), maxH: mg.NewSignal(float32(math.MaxFloat32)),
-		viewing: mg.NewSignal("")}
+		viewing: mg.NewSignal(""), chosen: mg.NewSignal(""), left: mg.NewSignal(0), came: mg.NewSignal(0)}
 }
 
 // answer is an approval the person just answered, held while it is the
@@ -131,6 +139,19 @@ func (a *app) newPanel() {
 			a.panel.Hide()
 		}
 	})
+	a.panel.OnBlur(a.leavePanel)
+	a.floats = panelFloats()
+}
+
+// leavePanel has the keys answer nothing in the panel until the person
+// comes to it, with a click, Tab or showPanel. A desktop may give it the
+// keyboard while they type in another app, as GNOME on Wayland does with a
+// panel that shows by itself: no Return and Esc then, and no button keeps
+// the focus of an earlier click, which Return and Space would press. An
+// approval that takes the place of another is not the one chosen either.
+func (a *app) leavePanel() {
+	a.float.chosen.Set("")
+	bump(a.float.left)
 }
 
 // needsInFront reports whether the person sees the Needs you column,
@@ -150,18 +171,38 @@ func (a *app) syncPanel(on bool) {
 	switch {
 	case on && !a.panel.IsVisible():
 		a.placePanel()
+		a.leavePanel()
+		bump(a.float.came)
 		a.panel.ShowInactive()
 	case !on && a.panel.IsVisible():
 		a.panel.Hide()
 		a.closeShot()
 	}
+	if on && !a.floats {
+		// Also those that came while the main window was in front.
+		for _, n := range panelNeeds(a.needs.Peek()) {
+			a.notify(n)
+		}
+	}
 }
 
 // showPanel brings the panel up, from a notification or the flyout.
 func (a *app) showPanel(focus bool) {
-	if len(panelNeeds(a.needs.Peek())) == 0 {
+	asks := panelNeeds(a.needs.Peek())
+	if len(asks) == 0 {
 		a.showMain()
 		return
+	}
+	if focus {
+		a.float.chosen.Set(asks[mg.Untrack(func() int { return a.panelAt(len(asks)) })].ID)
+	}
+	if a.panel == nil {
+		return
+	}
+	if focus && !a.floats && a.panel.IsVisible() && !a.panel.IsFocused() {
+		// Under another window: GNOME brings a window that comes up to the
+		// front, and one that is open only says that it is ready.
+		a.panel.Hide()
 	}
 	if !a.panel.IsVisible() {
 		a.placePanel()
@@ -235,7 +276,12 @@ func (a *app) panelView() {
 			}
 		}
 	})
-	card := mg.Column().Style(panelCard, s.MaxHeight(func() s.Length { return s.Px(f.maxH.Get()) })).
+	guarded := still
+	card := mg.Column().TabStop(false).FocusRing(false).ObserveInput(func(ev mg.InputEvent) {
+		if ev.Kind == mg.InputPointerDown && !guarded() {
+			f.chosen.Set(shows.Peek().need)
+		}
+	}).Style(panelCard, s.MaxHeight(func() s.Length { return s.Px(f.maxH.Get()) })).
 		Label(locales.PanelWindowTitle()).Children(func() {
 		mg.DynamicOn(shows.Get, func(sh panelShow) {
 			switch {
@@ -251,6 +297,13 @@ func (a *app) panelView() {
 				}
 			}
 		})
+		guarded = guardClicksUnless(func() bool { n := shows.Peek().need; return n != "" && f.chosen.Peek() == n },
+			func() string { return shows.Get().need + "\n" + strconv.Itoa(f.came.Get()) })
+	})
+	mg.Watch(f.left.Get, func(n, _ int) {
+		if n > 0 {
+			card.Focus()
+		}
 	})
 	mg.Watch(func() float32 { return card.Size().Get().Height }, func(h, _ float32) { a.fitPanel(h) })
 }
@@ -261,12 +314,18 @@ var panelCard = s.Of(s.Width(s.Fill), s.Radius(14), s.Background(pal.amberTint),
 // panelAsk is an approval or a handoff in the panel: the time left as a
 // bar along the top, where it is among those waiting, and what it asks.
 func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
-	// Handoffs and agent requests have no Return and Esc: their buttons
-	// are not Allow and Deny.
-	if n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
-		mg.Shortcut(0, mg.KeyEnter, func() { a.decide(n, gateway.AllowOnce, "") })
-		mg.Shortcut(0, mg.KeyEscape, func() { a.decide(n, gateway.Deny, "") })
-	}
+	chosen := func() bool { return a.float.chosen.Get() == n.ID }
+	mg.Show(chosen, func() {
+		// Handoffs and agent requests have no Return and Esc: their
+		// buttons are not Allow and Deny.
+		if n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
+			mg.Shortcut(0, mg.KeyEnter, func() { a.decide(n, gateway.AllowOnce, "") })
+			mg.Shortcut(0, mg.KeyEscape, func() { a.decide(n, gateway.Deny, "") })
+		}
+	}, func() {
+		// Taken and dropped: an Esc that nothing takes closes the panel.
+		mg.Shortcut(0, mg.KeyEscape, func() {})
+	})
 	timed := !n.Deadline.IsZero()
 	now := func() time.Time { return n.Created }
 	if timed {
@@ -297,11 +356,11 @@ func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
 				at := func() int { return a.panelAt(len(asks.Get())) }
 				mg.Row().Style(s.Gap(2), s.Align(s.Center)).Role(mg.RoleGroup).Label(locales.PanelWaitingApprovals()).Children(func() {
 					arrowButton(icChevL, locales.PanelPrevious(), func() bool { return at() == 0 }).
-						OnClick(func() { a.float.at.Set(at() - 1) })
+						OnClick(func() { a.stepPanel(at() - 1) })
 					mg.Text(func() string { return locales.PanelPosition(at()+1, len(asks.Get())) }).
 						Style(s.FontSize(fsSmall), s.FontWeight(fwSemibold), s.TextColor(pal.ink2))
 					arrowButton(icChevR, locales.PanelNext(), func() bool { return at() >= len(asks.Get())-1 }).
-						OnClick(func() { a.float.at.Set(at() + 1) })
+						OnClick(func() { a.stepPanel(at() + 1) })
 				})
 			})
 			mg.Spacer()
@@ -309,7 +368,7 @@ func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
 				mg.Text(func() string { return deadlineWords(n, n.Deadline.Sub(now())) }).Style(secondary)
 			}
 		})
-		a.panelWords(n)
+		a.panelWords(n, false)
 		switch {
 		case n.Kind == gateway.NeedHandoff:
 			a.handoffControls(n)
@@ -331,12 +390,31 @@ func (a *app) panelAsk(n gateway.NeedView, asks *mg.Memo[[]gateway.NeedView]) {
 	})
 }
 
-// panelWords are a request's eyebrow, title and detail in the panel.
-func (a *app) panelWords(n gateway.NeedView) {
+// panelWords are a request's eyebrow, title and detail in the panel, once
+// answered without what an After Stop's answers do.
+func (a *app) panelWords(n gateway.NeedView, answered bool) {
 	a.needEyebrow(n, still, false)
 	mg.Text(needTitle(n)).Style(headline, s.LineHeight(1.3), s.MaxLines(2), s.MarginTop(6)).Role(mg.RoleHeading)
-	if detail := needCardDetail(n); detail != "" {
+	detail := needCardDetail(n)
+	if i := strings.LastIndexByte(detail, '\n'); n.Rule == ruleAfterStop && i >= 0 {
+		// Long task names leave room for what allowing does.
+		mg.Text(detail[:i]).Style(secondary, s.MaxLines(2))
+		if !answered {
+			mg.Text(detail[i+1:]).Style(secondary, s.MaxLines(4))
+		}
+		return
+	}
+	if detail != "" {
 		mg.Text(detail).Style(secondary, s.MaxLines(2))
+	}
+}
+
+// stepPanel shows the approval at of those waiting, which the keys then
+// answer.
+func (a *app) stepPanel(at int) {
+	if asks := panelNeeds(a.needs.Peek()); at >= 0 && at < len(asks) {
+		a.float.chosen.Set(asks[at].ID)
+		a.float.at.Set(at)
 	}
 }
 
@@ -353,7 +431,7 @@ func panelFigureHeight(n gateway.NeedView) float32 {
 func (a *app) panelAnswered(x answer) {
 	n := x.need
 	mg.Column().Style(s.Padding(16), s.Gap(2)).Children(func() {
-		a.panelWords(n)
+		a.panelWords(n, true)
 		if n.Screenshot != nil && n.Kind == gateway.NeedApproval && !newAgentNeed(n) {
 			// What was answered.
 			a.approvalFigure(n, nil).Style(s.Height(panelFigureHeight(n)), s.MarginTop(12))

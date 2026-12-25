@@ -22,6 +22,10 @@ import (
 // recording or Watch replay, export and delete. The history it read last
 // is the app's (history): the agents seen in it count as connected.
 
+// activityBatch is how many tasks Activity reads at first, and how many
+// more each time the end of its list comes near.
+const activityBatch = 200
+
 // activityView is Activity while it shows.
 type activityView struct {
 	a *app
@@ -32,6 +36,13 @@ type activityView struct {
 	loaded *mg.Signal[bool]
 	seq    int
 	readAt time.Time
+	// asked is the search of the last read and limit how many tasks it was
+	// for; more is that it got as many, and the history goes on.
+	asked string
+	limit int
+	more  bool
+	// rows is the list, while there are tasks.
+	rows *mg.ListElement[actItem, string]
 	// sel is the task shown, mode how: its steps, its replay or its
 	// recording, which rec plays.
 	sel  *mg.Signal[string]
@@ -82,6 +93,11 @@ func (a *app) activityPage() {
 			return
 		}
 		mg.OnCleanup(v.c.After(250*time.Millisecond, v.load))
+	})
+	// Another task shows its steps first.
+	mg.Watch(v.sel.Get, func(string, string) {
+		v.mode.Set(actSteps)
+		v.closeRecording()
 	})
 	// Tasks that finish while Activity shows join it.
 	mg.Watch(func() time.Time {
@@ -143,24 +159,37 @@ func (v *activityView) deleteTitle() string {
 	return v.deleteOf.Title
 }
 
-// load reads the history again, with the search.
+// load reads the history again, with the search: from its newest tasks for
+// another search, else as many as before.
 func (v *activityView) load() {
 	a := v.a
 	v.seq++
 	seq, q := v.seq, v.query.Peek()
+	searched := q != v.asked || v.limit == 0
+	if searched {
+		v.asked, v.limit = q, activityBatch
+	}
+	limit := v.limit
 	v.readAt = time.Now()
 	a.async.Go(func() {
-		tasks, err := a.api.History(a.ctx, gateway.HistoryQuery{Search: q, Limit: 200})
+		tasks, err := a.api.History(a.ctx, gateway.HistoryQuery{Search: q, Limit: limit})
 		a.post(func() {
 			if seq != v.seq {
 				return
 			}
 			if err != nil {
+				if v.more {
+					v.limit = len(a.history.Peek()) // for older to try again
+				}
 				v.c.Toast(locales.ActivityReadFailed(err.Error()))
 				return
 			}
 			a.history.Set(tasks)
 			v.loaded.Set(true)
+			v.more = len(tasks) == limit
+			if searched && v.rows != nil {
+				v.rows.ScrollTo(0, s.Start)
+			}
 			if sel := v.sel.Peek(); !slices.ContainsFunc(tasks, func(t gateway.TaskView) bool { return t.ID == sel }) {
 				v.sel.Set("")
 				if len(tasks) > 0 {
@@ -171,7 +200,17 @@ func (v *activityView) load() {
 	})
 }
 
-// list is the finished tasks by day, under the day's heading.
+// older reads the next batch of older tasks, where there are any and it is
+// not being read.
+func (v *activityView) older(int) {
+	if n := len(v.a.history.Peek()); v.more && v.limit <= n {
+		v.limit = n + activityBatch
+		v.load()
+	}
+}
+
+// list is the finished tasks by day, under the day's heading: one stop of
+// Tab, where the arrows choose.
 func (v *activityView) list() {
 	a := v.a
 	items := mg.NewMemoFunc(func() []actItem {
@@ -203,8 +242,7 @@ func (v *activityView) list() {
 				})
 			})
 		}, func() {
-			sel := mg.NewSelector(v.sel)
-			mg.List(items, actKey, func(it actItem, r mg.ListRow) {
+			v.rows = mg.List(items, actKey, func(it actItem, r mg.ListRow) {
 				if it.task == nil {
 					pad := float32(sp4)
 					if mg.Untrack(r.Index) == 0 {
@@ -213,24 +251,26 @@ func (v *activityView) list() {
 					mg.Text(it.day).Style(eyebrow, s.Padding(pad, rowInset, 6, rowInset), s.Background(pal.bg), s.Width(s.Fill))
 					return
 				}
-				v.row(*it.task, sel)
-			}).Header(func(it actItem) bool { return it.task == nil }).
-				Label(locales.ActivityTasksLabel()).Style(s.Grow(1), s.Padding(sp3, sp3)).RowStyle(s.PaddingBottom(2))
+				v.row(*it.task)
+			}).Header(func(it actItem) bool { return it.task == nil }).Select(v.sel).RowLabel(func(it actItem) string {
+				if it.task == nil {
+					return it.day
+				}
+				return it.task.Title
+			}).SelectionColor(pal.bg3).RowStyle(s.Of(s.Padding(0), s.Radius(rControl))).
+				KeepOffset(true).NearEnd(20).EndReached(v.older).
+				Label(locales.ActivityTasksLabel()).Style(s.Grow(1), s.Padding(sp3, sp3))
 		})
 	})
 }
 
 // row is a task in the list: its app, title, agent, phone and time, and
 // how it ended.
-func (v *activityView) row(t gateway.TaskView, sel *mg.Selector[string]) {
+func (v *activityView) row(t gateway.TaskView) {
 	a := v.a
-	on := func() bool { return sel.Is(t.ID) }
 	app := appOf(t)
-	mg.ButtonBase().Label(t.Title).Style(actRow, s.When(on, s.Background(pal.bg3), s.Hover(s.Background(pal.bg3)))).OnClick(func() {
-		v.sel.Set(t.ID)
-		v.mode.Set(actSteps)
-		v.closeRecording()
-	}).Children(func() {
+	on := func() bool { return v.sel.Get() == t.ID }
+	mg.Row().Style(actRow, s.When(on, s.Hover(s.Background(pal.bg3)))).Children(func() {
 		appIcon(nonEmpty(app, t.Title), 32, rControl, 14, "")
 		mg.Column().Style(s.Grow(1), s.MinWidth(0), s.Gap(2)).Children(func() {
 			mg.Row().Style(s.Gap(sp2), s.Align(s.Center)).Children(func() {
@@ -252,7 +292,7 @@ func (v *activityView) row(t gateway.TaskView, sel *mg.Selector[string]) {
 	})
 }
 
-var actRow = s.Of(s.Padding(10, sp3, 10, rowInset), s.Radius(rControl), s.Gap(sp3), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill),
+var actRow = s.Of(s.Padding(10, sp3, 10, rowInset), s.Radius(rControl), s.Gap(sp3), s.Align(s.Center), s.Width(s.Fill),
 	fade, s.Hover(s.Background(pal.bg2)))
 
 func nonBlank(s ...string) []string {

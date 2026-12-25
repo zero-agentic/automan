@@ -19,7 +19,7 @@ func TestUnblockCard(t *testing.T) {
 		App: "Wise", Agent: "Claude Code", Title: "Open Wise?", Detail: "Claude Code · Bookkeeping", Rule: "Finance apps",
 		Unblock: true, AllowTask: true, Created: time.Now(), Deadline: time.Now().Add(time.Minute)}
 	ta := shotApp(t, gateway.DeviceNeedsYou, n)
-	tt := newTester(t, func() { ta.needCard(n) }, 420, 640)
+	tt := newTester(t, func() { ta.cardAlone(n) }, 420, 640)
 	for _, want := range []string{"Open Wise?",
 		"Wise is blocked by “Finance apps”. Allowing lets Claude Code open it and read its screen until this task ends.",
 		"Deny", "Allow for this task"} {
@@ -30,6 +30,7 @@ func TestUnblockCard(t *testing.T) {
 	if tt.HasText("More ways to allow") {
 		t.Errorf("the card offers more: %q", tt.Texts())
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, "Allow for this task")
 	if x := ta.float.answers.Peek(); len(x) != 1 || x[0].d != gateway.AllowTask {
 		t.Fatalf("answered %+v", x)
@@ -49,7 +50,7 @@ func TestNewAgentCardScopes(t *testing.T) {
 	asked := gateway.NeedView{ID: "ap-agent-1", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Bookkeeper",
 		Title: "Let Bookkeeper use your phones?", ReadOnly: true,
 		Detail: "Bookkeeper wants to connect for “Read the balances”."}
-	tt := newTester(t, func() { ta.needCard(asked) }, 420, 640)
+	tt := newTester(t, func() { ta.cardAlone(asked) }, 420, 640)
 	for _, want := range []string{"Bookkeeper asked to only browse and read.", modeLabel(policy.ModeReadOnly)} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q in %q", want, tt.Texts())
@@ -57,7 +58,7 @@ func TestNewAgentCardScopes(t *testing.T) {
 	}
 	plain := gateway.NeedView{ID: "ap-agent-2", Kind: gateway.NeedApproval, Rule: "New agent", Agent: "Shopper",
 		Title: "Let Shopper use your phones?", Detail: "Shopper wants to connect for “Lunch”."}
-	tt = newTester(t, func() { ta.needCard(plain) }, 420, 640)
+	tt = newTester(t, func() { ta.cardAlone(plain) }, 420, 640)
 	if tt.HasText("asked to only browse") || tt.HasText(modeLabel(policy.ModeReadOnly)) || !tt.HasText("All apps except blocked ones") ||
 		!tt.HasText("It can open any app except blocked ones.") {
 		t.Errorf("an agent that did not ask: %q", tt.Texts())

@@ -158,6 +158,12 @@
                 ],
                 "type": "object"
               },
+              "count": {
+                "description": "As in phone_tap.",
+                "maximum": 3,
+                "minimum": 1,
+                "type": "integer"
+              },
               "direction": {
                 "description": "As in phone_swipe.",
                 "enum": [
@@ -1282,7 +1288,7 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Swipe the screen in a direction (where the finger moves: up shows content below), inside an element (ref with direction), or from one point to another.",
+    "description": "Swipe the screen in a direction (where the finger moves: up shows content below), inside an element (ref with direction), or from one point to another. To go home or back, use phone_key home or back rather than a swipe from the screen's edge.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
@@ -1371,13 +1377,19 @@
       "openWorldHint": true,
       "readOnlyHint": false
     },
-    "description": "Tap an element by ref, or a point by x and y. Waits for the screen to settle and returns what changed. Taps the person's rules ask about wait for their approval (payments by default; they may also choose sends, orders, deletions and other commits): up to 45 s, then approval_pending with an approval_id to repeat the call with.",
+    "description": "Tap an element by ref, or a point by x and y; count: 2 or 3 double- or triple-taps it. Waits for the screen to settle and returns what changed. Taps the person's rules ask about wait for their approval (payments by default; they may also choose sends, orders, deletions and other commits): up to 45 s, then approval_pending with an approval_id to repeat the call with.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "approval_id": {
           "description": "From an approval_pending result: repeat the same call with the same arguments and this id to keep waiting for the person's answer.",
           "type": "string"
+        },
+        "count": {
+          "description": "Tap this many times in quick succession, 1 to 3; default 1. 2 is a double tap (zoom in a map or photo, like a post, the iPhone's Type to Siri at the bottom of the screen), 3 a triple tap. The taps go out as one gesture and are judged and approved as one tap at that place. Not with long_press.",
+          "maximum": 3,
+          "minimum": 1,
+          "type": "integer"
         },
         "device": {
           "description": "The phone, by device id or name. Required when this session holds more than one phone, or once Automan says several tasks share it.",
@@ -1438,6 +1450,30 @@
     },
     "name": "phone_task_cancel",
     "title": "Cancel a task"
+  },
+  {
+    "annotations": {
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false,
+      "readOnlyHint": false
+    },
+    "description": "Save the report of a task you handed Automan, once it ended, however it ended: an HTML page of its steps with screenshots, and the same as JSON, as phone_release with export does for a task you did yourself. It uses no phone and asks nothing. A screen recording is not included. Automan keeps your ended tasks for a day at most, and none after it restarts; then the task is not_found.",
+    "inputSchema": {
+      "additionalProperties": false,
+      "properties": {
+        "task_id": {
+          "description": "The task_id phone_task_run or phone_rpa_run returned.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "task_id"
+      ],
+      "type": "object"
+    },
+    "name": "phone_task_export",
+    "title": "Save a task's report"
   },
   {
     "annotations": {

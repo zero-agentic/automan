@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/gwtext"
@@ -22,12 +23,15 @@ type phone struct {
 	Status   gateway.DeviceStatus `json:"status"`
 	Line     string               `json:"line"`
 	Need     string               `json:"need,omitempty"`
-	Task     *phoneTask           `json:"task,omitempty"`
-	Queued   int                  `json:"queued,omitempty"`
-	Groups   []string             `json:"groups"`
-	Tags     []string             `json:"tags"`
-	Unlock   bool                 `json:"unlock,omitempty"`
-	LastSeen time.Time            `json:"lastSeen,omitzero"`
+	// InControl is gateway.DeviceView.InControl.
+	InControl bool       `json:"inControl,omitempty"`
+	Task      *phoneTask `json:"task,omitempty"`
+	Queued    int        `json:"queued,omitempty"`
+	Groups    []string   `json:"groups"`
+	Tags      []string   `json:"tags"`
+	Unlock    bool       `json:"unlock,omitempty"`
+	LockOpen  bool       `json:"lockOpen,omitempty"` // its lock asks for no PIN
+	LastSeen  time.Time  `json:"lastSeen,omitzero"`
 }
 
 // phoneTask is the agent's task a phone runs.
@@ -47,12 +51,13 @@ const (
 	needSetup    = "setup"
 )
 
-// need is what the phone waits for the person for, "" for nothing.
+// need is what the phone waits for the person for, "" for nothing. An agent
+// asking for the phone again after Stop holds none.
 func need(id string, needs []gateway.NeedView) string {
 	rank := []string{needPay, needApproval, needHandoff, needUnlock, needSetup}
 	best := len(rank)
 	for _, n := range needs {
-		if n.DeviceID != id {
+		if n.DeviceID != id || n.Approval == approval.KindAfterStop {
 			continue
 		}
 		var k string
@@ -90,12 +95,16 @@ func (s *Server) phones() []phone {
 	return out
 }
 
+func (s *Server) canUnlock(d gateway.DeviceView) bool {
+	return d.Features.Unlock && s.opt.CanUnlock != nil && s.opt.CanUnlock(d)
+}
+
 func (s *Server) phoneOf(d gateway.DeviceView, tasks []gateway.TaskView, needs []gateway.NeedView) phone {
 	p := phone{
 		ID: d.Info.ID, Name: d.Info.Name, Platform: d.Info.Platform, Model: d.Info.Model,
 		Status: d.Status, Line: gwtext.StatusLine(d), Need: need(d.Info.ID, needs),
 		Groups: nonNil(d.Groups), Tags: nonNil(d.Tags), LastSeen: d.LastSeen,
-		Unlock: d.Features.Unlock && !d.UnlockRefused && s.opt.CanUnlock != nil && s.opt.CanUnlock(d.Info.ID),
+		Unlock: s.canUnlock(d), LockOpen: d.LockOpen, InControl: d.InControl,
 	}
 	if t := taskOf(d, tasks); t != nil {
 		p.Task = &phoneTask{ID: t.ID, Title: t.Title, Agent: t.Agent, State: t.State}

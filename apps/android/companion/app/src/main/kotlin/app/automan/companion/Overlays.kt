@@ -86,9 +86,11 @@ class Overlays(
     // first place, under the status bar.
     private val place = service.getSharedPreferences(PILL_PREFS, Context.MODE_PRIVATE)
 
-    // Automan's own screen is in front. It says what the pill says, with its
-    // own Stop, and the pill would cover its title: the pill hides there.
-    private var ownScreen = false
+    // Automan's own screen in front says what the pill says, with its own
+    // Stop, and the pill would cover its title: the pill hides there. The
+    // card hides only where the screen shows the requests itself.
+    private var front = Front.OTHER
+    private val ownScreen: Boolean get() = front != Front.OTHER
     private val checkOwnScreen = Runnable { updateOwnScreen() }
 
     // A task on the background screen shows in its floating window.
@@ -146,35 +148,37 @@ class Overlays(
     }
 
     private fun updateOwnScreen() {
-        val own = ownScreenInFront()
-        if (own == ownScreen) return
-        ownScreen = own
+        val now = inFront()
+        if (now == front) return
+        front = now
         showOwnScreen()
         // The few seconds before the pill shrinks count while it shows.
         collapseSoon()
         reportRects()
     }
 
-    // The pill and the card hide while Automan's own screen is in front.
     private fun showOwnScreen() {
-        val v = if (ownScreen) View.GONE else View.VISIBLE
-        pill?.root?.visibility = v
-        card?.root?.visibility = v
+        pill?.root?.visibility = if (ownScreen) View.GONE else View.VISIBLE
+        card?.root?.let {
+            val shows = front != Front.TASKS
+            if (shows && it.visibility != View.VISIBLE) (it as GuardedLayout).cameUp()
+            it.visibility = if (shows) View.VISIBLE else View.GONE
+        }
     }
 
-    // Whether the top application window on the phone's screen is one of
-    // Automan's own (OwnUI knows them the same way).
-    private fun ownScreenInFront(): Boolean {
+    // What the top application window on the phone's screen is (OwnUI knows
+    // Automan's own the same way).
+    private fun inFront(): Front {
         val windows = try {
             service.windows
         } catch (_: Exception) {
-            return false
+            return Front.OTHER
         }
         return try {
             val top = windows.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }.maxByOrNull { it.layer }
-            top?.root?.packageName?.toString() == service.packageName
+            Front.of(top?.root?.packageName?.toString() == service.packageName, top?.title, service.getString(R.string.app_name))
         } catch (_: Exception) {
-            false
+            Front.OTHER
         } finally {
             TreeDumper.recycleWindows(windows)
         }
@@ -329,7 +333,7 @@ class Overlays(
         endTimer = null
         val w = pill ?: newPill().also {
             pill = it
-            ownScreen = ownScreenInFront()
+            front = inFront()
             if (ownScreen) it.root.visibility = View.GONE
             val s = spot(it)
             it.lp = add(it, gravity(s.side), ViewGroup.LayoutParams.WRAP_CONTENT, s.y, s.x)
@@ -658,8 +662,8 @@ class Overlays(
     // An approval's Deny and Allow, with a caret beside Allow, where the
     // task can be allowed, that opens Allow this time only and Allow for
     // this task inside the card (another window would be the agent's to
-    // see); a handoff's Done. Hidden while Automan's own screen is in
-    // front, which shows the request above its box (TaskActivity).
+    // see); a handoff's Done. Hidden while TaskActivity is in front,
+    // which shows every request itself.
 
     private fun showCard(need: JSONObject, error: String? = null) {
         val id = need.optString("id")
@@ -667,7 +671,7 @@ class Overlays(
             card = it
             val width = service.resources.displayMetrics.widthPixels - px(24)
             add(it, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL, width, bottomInset() + px(12))
-            ownScreen = ownScreenInFront()
+            front = inFront()
             showOwnScreen()
         }
         cardShown = need
@@ -685,6 +689,7 @@ class Overlays(
         w.problem?.visibility = if (error == null) View.GONE else View.VISIBLE
         if (cardNeed == id) return
         cardNeed = id
+        (w.root as GuardedLayout).cameUp()
         w.buttons.removeAllViews()
         w.choices?.removeAllViews()
         w.choices?.visibility = View.GONE
@@ -724,6 +729,7 @@ class Overlays(
         allow.background = rounded(ACCENT_BUTTON, floatArrayOf(18f, 0f, 0f, 18f))
         val caret = button("▾", primary = true) {
             choices.visibility = if (choices.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+            (w.root as GuardedLayout).cameUp()
         }.apply {
             minWidth = 0
             setPadding(px(12), px(8), px(12), px(8))
@@ -790,7 +796,7 @@ class Overlays(
     }
 
     private fun newCard(): Window {
-        val root = LinearLayout(service).apply {
+        val root = GuardedLayout(service).apply {
             orientation = LinearLayout.VERTICAL
             background = rounded(SURFACE, 20f)
             setPadding(px(18), px(14), px(18), px(14))

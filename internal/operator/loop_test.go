@@ -765,7 +765,7 @@ func TestLoopTasksAsAgentsRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !task.Running() || task.Device != "pixel" || task.Task != "Look around" || task.Model != "claude-opus-5-5" || task.MaxSteps != DefaultMaxSteps ||
+	if !task.Running() || task.Device != "pixel" || task.Task != "Look around" || task.Model != "claude-opus-5-6" || task.MaxSteps != DefaultMaxSteps ||
 		task.MaxTime != DefaultMaxTime || task.MaxCost != DefaultMaxCost || !task.Priced || task.Steps != 0 || task.First != 1 {
 		t.Fatalf("task as it starts: %+v", task)
 	}
@@ -781,7 +781,7 @@ func TestLoopTasksAsAgentsRead(t *testing.T) {
 	if err != nil || same.Version != task.Version || !same.Running() {
 		t.Fatalf("wait with nothing new: %+v, %v", same, err)
 	}
-	if _, err := tasks.Steer(who, task.ID, "Mind the cart", mcp.DeliverSteer); err != nil {
+	if _, err := tasks.Steer(gateway.AgentInfo{Name: who}, task.ID, "Mind the cart", mcp.DeliverSteer); err != nil {
 		t.Fatal(err)
 	}
 	changed, err := tasks.Wait(context.Background(), who, task.ID, task.Version)
@@ -828,7 +828,7 @@ func TestLoopTasksAsAgentsRead(t *testing.T) {
 	}
 
 	// Continued by its agent, it is the same task, counted again.
-	if _, err := tasks.Steer(who, task.ID, "Once more", mcp.DeliverSteer); err != nil {
+	if _, err := tasks.Steer(gateway.AgentInfo{Name: who}, task.ID, "Once more", mcp.DeliverSteer); err != nil {
 		t.Fatal(err)
 	}
 	eventually(t, "the continued task to end", func() bool { s, _ := tasks.Task(who, task.ID); return !s.Running() && s.Continues == 1 })

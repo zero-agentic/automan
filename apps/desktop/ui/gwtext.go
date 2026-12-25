@@ -11,6 +11,7 @@ var (
 	actionAsked  = gwtext.ActionAsked
 	needTitle    = gwtext.NeedTitle
 	needDetail   = gwtext.NeedDetail
+	stopUntil    = gwtext.AfterStopUntil
 	statusLine   = gwtext.StatusLine
 	whereProblem = gwtext.WhereProblem
 	imperative   = gwtext.Imperative
@@ -24,3 +25,7 @@ var (
 	keyName      = gwtext.KeyName
 	lostSetup    = gwtext.LostSetup
 )
+
+// ruleAfterStop is the rule of an agent's wish to use a phone again after
+// the person stopped it there. It holds no phone.
+const ruleAfterStop = "After Stop"

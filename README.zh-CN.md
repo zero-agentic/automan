@@ -151,7 +151,7 @@ Mac 上：`/Applications/Automan.app/Contents/MacOS/Automan mcp`。在另一台�
 Automan 应用直接在手机上做任务，用你的模型和 API 密钥。有风险的步骤在手机上也会先问你。
 
 - **Android**：在 Automan 里手机的页面上安装，或者在手机上打开 [`automan-android.apk`](https://github.com/zero-agentic/automan/releases/latest/download/automan-android.apk)。在隐藏的屏幕上干活，你照常用手机（Android 13 及以上）；悬浮按钮问屏幕上的内容；执行定时任务。
-- **iPhone**：在装有 Xcode 的 Mac 上「安装 iPhone 上的 Automan」。免费 Apple ID 要配合 [LocalDevVPN](https://apps.apple.com/app/localdevvpn/id6755608044)。
+- **iPhone**：在装有 Xcode 的 Mac 上「安装 iPhone 上的 Automan」。免费 Apple ID 要配合 [LocalDevVPN](https://github.com/jkcoxson/LocalDevVPN)；它已从 App Store 下架，只有以前下载过的人能重新下载。
 
 ### 更新
 

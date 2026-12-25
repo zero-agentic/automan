@@ -39,11 +39,13 @@ import (
 // never written, and nor are packets that arrived after it ended, however
 // late its last read comes. When packets have waited for videoConfirm and
 // no action is running, the recorder reads the screen itself, so it never
-// holds much, and at most once every videoConfirm: a read that fails
-// leaves the packets held, and each next packet would begin another (an
-// iPhone whose accessibility did not answer on a page playing a video was
-// read 20 times a second). When the task ends, it reads once
-// more, except after Stop, which leaves the phone alone.
+// holds much; when the task ends, it reads once more, except after Stop,
+// which leaves the phone alone. A read of its own that fails holds off the
+// next for videoConfirmRetry, or as long as the driver says it will not
+// ask the phone (driver.RetryAfterError): packets come up to 60 times a
+// second, and an iPhone whose accessibility service did not answer failed
+// each read at once for 15 s, which the recorder repeated with every
+// packet (GitHub issue #381).
 //
 // These decisions compare times: when packets arrived, when reads started,
 // when the task started and ended, when what was held was dropped. They
@@ -61,6 +63,9 @@ const (
 	videoRetry    = 2 * time.Second  // between attempts to open the stream, at first
 	videoRetryMax = 30 * time.Second // and at most, while it keeps failing
 	videoStopRead = 15 * time.Second // the last read, when a task ends
+	// videoConfirmRetry: after a read of the recorder's own failed, the
+	// least time before it reads again.
+	videoConfirmRetry = 2 * time.Second
 )
 
 // vpacket is a packet on its way to the file. A key frame carries the
@@ -112,6 +117,10 @@ type taskVideo struct {
 	codec    driver.Codec
 	base     time.Time // arrival minus PTS of the fastest picture so far
 	lastPTS  time.Duration
+
+	// confirmAt: the recorder's own read failed, and it reads again only
+	// for packets that arrive from then on (videoConfirmRetry).
+	confirmAt time.Time
 
 	// What the write loop has written so far, for Recording.
 	file    string
@@ -306,8 +315,8 @@ func (v *taskVideo) packet(tp timedPacket, codec driver.Codec) {
 		v.dropLocked() // no read came in time: this part is lost
 		return
 	}
-	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm && tp.at.Sub(v.asked) >= videoConfirm {
-		v.reading, v.asked = true, tp.at
+	if !v.reading && tp.at.Sub(v.held[0].arrived) >= videoConfirm && !tp.at.Before(v.confirmAt) {
+		v.reading = true
 		go v.confirm()
 	}
 }
@@ -436,11 +445,16 @@ func (v *taskVideo) pause() {
 }
 
 // confirm reads the screen for the packets held, unless an action runs,
-// which reads it soon anyway.
+// which reads it soon anyway. When the read fails, the next waits
+// (confirmAt).
 func (v *taskVideo) confirm() {
+	var err error
 	defer func() {
 		v.mu.Lock()
 		v.reading = false
+		if err != nil {
+			v.confirmAt = stamp().Add(confirmRetry(err))
+		}
 		v.mu.Unlock()
 	}()
 	d := v.d
@@ -450,7 +464,17 @@ func (v *taskVideo) confirm() {
 	defer d.act.Unlock()
 	ctx, cancel := context.WithTimeout(v.ctx, observeTimeout)
 	defer cancel()
-	v.g.observe(ctx, d, false)
+	_, err = v.g.observe(ctx, d, false)
+}
+
+// confirmRetry is how long the recorder waits to read again after its read
+// failed with err: videoConfirmRetry, or longer when the driver says it
+// will not ask the phone sooner.
+func confirmRetry(err error) time.Duration {
+	if r, ok := errors.AsType[driver.RetryAfterError](err); ok {
+		return max(videoConfirmRetry, r.RetryAfter())
+	}
+	return videoConfirmRetry
 }
 
 // writeLoop writes what reads confirmed.

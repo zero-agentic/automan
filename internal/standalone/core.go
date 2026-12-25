@@ -344,9 +344,10 @@ type StartRequest struct {
 	// What the person gave with the task besides its words (operator.Extra):
 	// a question about the screen the phone shows as it starts (Automan's
 	// floating entry), and what they shared into Automan from another app.
-	Screen bool         `json:"screen,omitempty"`
-	Shared string       `json:"shared,omitempty"`
-	Images []StartImage `json:"images,omitempty"`
+	Screen    bool         `json:"screen,omitempty"`
+	Shared    string       `json:"shared,omitempty"`
+	SharedCut bool         `json:"shared_cut,omitempty"` // shared is only the beginning of it
+	Images    []StartImage `json:"images,omitempty"`
 	// NoMemory leaves the person's notes out of the task (operator.Config).
 	NoMemory bool `json:"no_memory"`
 	// Thinking is how much the model thinks (ai.ThinkingLevel); empty is
@@ -367,7 +368,7 @@ type StartImage struct {
 
 func (r StartRequest) extra() operator.Extra {
 	x := r.FollowUp()
-	x.Shared = r.Shared
+	x.Shared, x.SharedCut = r.Shared, r.SharedCut
 	return x
 }
 

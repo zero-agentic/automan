@@ -29,6 +29,20 @@ class SteeringTest {
     }
 
     @Test
+    fun theBoxTakesOnlyTheTasksOwnRequest() {
+        fun ids(l: List<JSONObject>) = l.map { it.getString("id") }
+        fun state(running: Boolean) = JSONObject(
+            """{"agent":{"running":$running},"needs":[{"id":"stay","kind":"approval"},{"id":"pay","kind":"approval","own":true}]}""",
+        )
+        assertEquals("pay", Steering.boxNeed(state(true))?.optString("id"))
+        assertEquals(listOf("stay"), ids(Steering.otherNeeds(state(true))))
+        // No task runs: every request shows, and the box answers none.
+        assertEquals(null, Steering.boxNeed(state(false)))
+        assertEquals(listOf("stay", "pay"), ids(Steering.otherNeeds(state(false))))
+        assertEquals(emptyList<String>(), ids(Steering.otherNeeds(null)))
+    }
+
+    @Test
     fun sendsWordsOrWhatGoesWithThemOneAtATime() {
         for (mode in listOf(Steering.Mode.NEW, Steering.Mode.STEER, Steering.Mode.CONTINUE)) {
             assertTrue(Steering.canSend(mode, "tap OK instead", none, busy = false, others = false))

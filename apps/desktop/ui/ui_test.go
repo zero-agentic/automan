@@ -24,6 +24,7 @@ func TestApproveInRightPanel(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, "Allow")
 	ta.waitFor(t, "the task to finish", func() bool {
 		ts := ta.api.Tasks()
@@ -47,7 +48,7 @@ func TestDenyWithNote(t *testing.T) {
 			tt := newTester(t, ta.view, 1280, 820)
 			press(t, tt, "Note for Claude Code")
 			tt.Type("I'll order myself later.")
-			tt.Frame()
+			tt.Advance(pastGuard)
 			if how == "enter" {
 				tt.Key(0, mg.KeyEnter)
 			} else {
@@ -104,6 +105,7 @@ func TestLockedCard(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, label)
 	ta.waitFor(t, "the phone to unlock", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceLocked })
 }
@@ -232,6 +234,7 @@ func TestApprovalPanelKeys(t *testing.T) {
 			t.Errorf("panel lacks %q: %q", want, tt.Texts())
 		}
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, "Next approval")
 	if !tt.HasText("Delete a group?") {
 		t.Errorf("second approval: %q", tt.Texts())

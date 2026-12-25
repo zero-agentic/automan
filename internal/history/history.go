@@ -26,166 +26,10 @@ import (
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
-// schemaVersion is stored in PRAGMA user_version.
-const schemaVersion = 1
-
 // SecretMask is what history keeps in place of text typed into a password
 // or one-time-code field (the gateway's secret.go), of one length whatever
 // the text's.
 const SecretMask = "••••••"
-
-const schema = `
-CREATE TABLE IF NOT EXISTS devices (
-	id          TEXT PRIMARY KEY,
-	platform    TEXT NOT NULL DEFAULT '',
-	name        TEXT NOT NULL DEFAULT '',
-	model       TEXT NOT NULL DEFAULT '',
-	os_version  TEXT NOT NULL DEFAULT '',
-	backend     TEXT NOT NULL DEFAULT '',
-	pairing_ref TEXT NOT NULL DEFAULT '',
-	last_seen   INTEGER NOT NULL DEFAULT 0,
-	connection  TEXT NOT NULL DEFAULT '',
-	virtual     INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS agents (
-	name        TEXT PRIMARY KEY,
-	client      TEXT NOT NULL DEFAULT '',
-	token_hash  TEXT NOT NULL DEFAULT '',
-	scope       TEXT NOT NULL DEFAULT '',
-	mode        TEXT NOT NULL DEFAULT '',
-	approved_at INTEGER NOT NULL DEFAULT 0,
-	created_at  INTEGER NOT NULL DEFAULT 0,
-	last_seen   INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS sessions (
-	id         TEXT PRIMARY KEY,
-	agent      TEXT NOT NULL DEFAULT '',
-	devices    TEXT NOT NULL DEFAULT '[]',
-	started_at INTEGER NOT NULL,
-	ended_at   INTEGER NOT NULL DEFAULT 0,
-	end_reason TEXT NOT NULL DEFAULT ''
-);
-CREATE TABLE IF NOT EXISTS tasks (
-	id             TEXT PRIMARY KEY,
-	session_id     TEXT NOT NULL DEFAULT '',
-	device_id      TEXT NOT NULL DEFAULT '',
-	device_name    TEXT NOT NULL DEFAULT '',
-	agent          TEXT NOT NULL DEFAULT '',
-	title          TEXT NOT NULL DEFAULT '',
-	state          TEXT NOT NULL DEFAULT '',
-	outcome        TEXT NOT NULL DEFAULT '',
-	summary        TEXT NOT NULL DEFAULT '',
-	mode           TEXT NOT NULL DEFAULT '',
-	started_at     INTEGER NOT NULL,
-	ended_at       INTEGER NOT NULL DEFAULT 0,
-	step_count     INTEGER NOT NULL DEFAULT 0,
-	approval_count INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS tasks_started ON tasks(started_at);
-CREATE TABLE IF NOT EXISTS steps (
-	task_id      TEXT NOT NULL,
-	idx          INTEGER NOT NULL,
-	tool         TEXT NOT NULL DEFAULT '',
-	args         TEXT NOT NULL DEFAULT '{}',
-	intent       TEXT NOT NULL DEFAULT '',
-	text         TEXT NOT NULL DEFAULT '',
-	status       TEXT NOT NULL DEFAULT '',
-	started_at   INTEGER NOT NULL,
-	elapsed_ms   INTEGER NOT NULL DEFAULT 0,
-	before_media TEXT NOT NULL DEFAULT '',
-	after_media  TEXT NOT NULL DEFAULT '',
-	screen_text  TEXT NOT NULL DEFAULT '',
-	target_x     INTEGER NOT NULL DEFAULT 0,
-	target_y     INTEGER NOT NULL DEFAULT 0,
-	target_w     INTEGER NOT NULL DEFAULT 0,
-	target_h     INTEGER NOT NULL DEFAULT 0,
-	point_x      INTEGER NOT NULL DEFAULT 0,
-	point_y      INTEGER NOT NULL DEFAULT 0,
-	PRIMARY KEY (task_id, idx)
-);
-CREATE TABLE IF NOT EXISTS approvals (
-	id         TEXT PRIMARY KEY,
-	task_id    TEXT NOT NULL DEFAULT '',
-	step_idx   INTEGER NOT NULL DEFAULT -1,
-	kind       TEXT NOT NULL DEFAULT '',
-	rule       TEXT NOT NULL DEFAULT '',
-	title      TEXT NOT NULL DEFAULT '',
-	decision   TEXT NOT NULL DEFAULT '',
-	note       TEXT NOT NULL DEFAULT '',
-	created_at INTEGER NOT NULL,
-	decided_at INTEGER NOT NULL DEFAULT 0,
-	waited_ms  INTEGER NOT NULL DEFAULT 0
-);
-CREATE INDEX IF NOT EXISTS approvals_task ON approvals(task_id);
-CREATE TABLE IF NOT EXISTS media (
-	id         TEXT PRIMARY KEY,
-	kind       TEXT NOT NULL,
-	path       TEXT NOT NULL,
-	size       INTEGER NOT NULL DEFAULT 0,
-	hash       TEXT NOT NULL DEFAULT '',
-	created_at INTEGER NOT NULL
-);
-CREATE TABLE IF NOT EXISTS recordings (
-	task_id    TEXT NOT NULL,
-	started    INTEGER NOT NULL,
-	path       TEXT NOT NULL,
-	origin_at  INTEGER NOT NULL,
-	length_ms  INTEGER NOT NULL DEFAULT 0,
-	codec      TEXT NOT NULL DEFAULT '',
-	width      INTEGER NOT NULL DEFAULT 0,
-	height     INTEGER NOT NULL DEFAULT 0,
-	size       INTEGER NOT NULL DEFAULT 0,
-	PRIMARY KEY (task_id, started)
-);
-CREATE TABLE IF NOT EXISTS phone_settings (
-	device_id TEXT NOT NULL,
-	key       TEXT NOT NULL,
-	value     TEXT NOT NULL,
-	PRIMARY KEY (device_id, key)
-);
-CREATE TABLE IF NOT EXISTS removed_devices (
-	device_id  TEXT PRIMARY KEY,
-	removed_at INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS paused_devices (
-	device_id TEXT PRIMARY KEY,
-	paused_at INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS recording_removals (
-	path TEXT PRIMARY KEY
-);
-
-CREATE TABLE IF NOT EXISTS traffic_blocklist (
-	device_id TEXT NOT NULL,
-	host      TEXT NOT NULL,
-	PRIMARY KEY (device_id, host)
-);
-
-CREATE TABLE IF NOT EXISTS traffic_routes (
-	device_id TEXT PRIMARY KEY,
-	prev      TEXT NOT NULL DEFAULT '',
-	port      INTEGER NOT NULL DEFAULT 0,
-	routed_at INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS device_groups (
-	id      TEXT PRIMARY KEY,
-	name    TEXT NOT NULL UNIQUE,
-	created INTEGER NOT NULL DEFAULT 0
-);
-CREATE TABLE IF NOT EXISTS device_group_members (
-	group_id  TEXT NOT NULL,
-	device_id TEXT NOT NULL,
-	PRIMARY KEY (group_id, device_id)
-);
-CREATE TABLE IF NOT EXISTS device_tags (
-	device_id TEXT NOT NULL,
-	tag       TEXT NOT NULL,
-	PRIMARY KEY (device_id, tag)
-);
-`
 
 // Store is the history database and its media and recordings folders.
 type Store struct {
@@ -218,13 +62,9 @@ func Open(dir, recordings string) (*Store, error) {
 	// One connection: SQLite serializes writers anyway, and this keeps the
 	// pragmas on the only connection there is.
 	db.SetMaxOpenConns(1)
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("history schema: %w", err)
-	}
-	if _, err := db.Exec(fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
-		db.Close()
-		return nil, err
+		return nil, fmt.Errorf("history: %w", err)
 	}
 	_ = os.Chmod(path, 0o600)
 	return &Store{db: db, dir: dir, mediaDir: media, recDir: recordings}, nil
@@ -510,6 +350,7 @@ type Step struct {
 	ScreenText string // the screen after the step, as the agent read it
 	Target     screen.Rect
 	Point      screen.Point
+	Screen     screen.Size // the screen Target and Point are on
 }
 
 // SaveStep inserts or updates a step.
@@ -520,16 +361,18 @@ func (s *Store) SaveStep(ctx context.Context, st Step) error {
 		st.Args = "{}"
 	}
 	_, err := s.db.ExecContext(ctx, `INSERT INTO steps (task_id, idx, tool, args, intent, text, status, started_at, elapsed_ms,
-			before_media, after_media, screen_text, target_x, target_y, target_w, target_h, point_x, point_y)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			before_media, after_media, screen_text, target_x, target_y, target_w, target_h, point_x, point_y, screen_w, screen_h)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT(task_id, idx) DO UPDATE SET tool=excluded.tool, args=excluded.args, intent=excluded.intent,
 			text=excluded.text, status=excluded.status, elapsed_ms=excluded.elapsed_ms,
 			before_media=CASE WHEN excluded.before_media != '' THEN excluded.before_media ELSE steps.before_media END,
 			after_media=CASE WHEN excluded.after_media != '' THEN excluded.after_media ELSE steps.after_media END,
 			screen_text=excluded.screen_text, target_x=excluded.target_x, target_y=excluded.target_y,
-			target_w=excluded.target_w, target_h=excluded.target_h, point_x=excluded.point_x, point_y=excluded.point_y`,
+			target_w=excluded.target_w, target_h=excluded.target_h, point_x=excluded.point_x, point_y=excluded.point_y,
+			screen_w=excluded.screen_w, screen_h=excluded.screen_h`,
 		st.TaskID, st.Index, st.Tool, st.Args, st.Intent, st.Text, st.Status, ms(st.Started), st.Elapsed.Milliseconds(),
-		st.Before, st.After, st.ScreenText, st.Target.X, st.Target.Y, st.Target.W, st.Target.H, st.Point.X, st.Point.Y)
+		st.Before, st.After, st.ScreenText, st.Target.X, st.Target.Y, st.Target.W, st.Target.H, st.Point.X, st.Point.Y,
+		st.Screen.W, st.Screen.H)
 	return err
 }
 
@@ -634,7 +477,7 @@ func (s *Store) Steps(ctx context.Context, taskID string) ([]Step, error) {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	rows, err := s.db.QueryContext(ctx, `SELECT task_id, idx, tool, args, intent, text, status, started_at, elapsed_ms, before_media,
-			after_media, screen_text, target_x, target_y, target_w, target_h, point_x, point_y
+			after_media, screen_text, target_x, target_y, target_w, target_h, point_x, point_y, screen_w, screen_h
 		FROM steps WHERE task_id = ? ORDER BY idx`, taskID)
 	if err != nil {
 		return nil, err
@@ -645,7 +488,8 @@ func (s *Store) Steps(ctx context.Context, taskID string) ([]Step, error) {
 		var st Step
 		var started, elapsed int64
 		if err := rows.Scan(&st.TaskID, &st.Index, &st.Tool, &st.Args, &st.Intent, &st.Text, &st.Status, &started, &elapsed,
-			&st.Before, &st.After, &st.ScreenText, &st.Target.X, &st.Target.Y, &st.Target.W, &st.Target.H, &st.Point.X, &st.Point.Y); err != nil {
+			&st.Before, &st.After, &st.ScreenText, &st.Target.X, &st.Target.Y, &st.Target.W, &st.Target.H, &st.Point.X, &st.Point.Y,
+			&st.Screen.W, &st.Screen.H); err != nil {
 			return nil, err
 		}
 		st.Started, st.Elapsed = fromMS(started), time.Duration(elapsed)*time.Millisecond

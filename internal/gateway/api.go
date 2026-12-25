@@ -114,11 +114,24 @@ type DeviceView struct {
 	// AgentLeft is the running task's TaskView.AgentLeft. StatusLine then
 	// reads "<agent> left · <task>".
 	AgentLeft bool `json:",omitempty"`
+	// LockOpen is set for a phone whose lock screen asks for nothing, as
+	// Android's Swipe (openlock.go), locked or not: Unlock opens it without
+	// a saved PIN, and so does an agent's step that finds it locked.
+	LockOpen bool
+	// InControl is set while the person has taken over the phone, also when
+	// Status says that it is locked meanwhile.
+	InControl bool
 	// LastSeen is when Automan last had the phone connected, for a phone
 	// that is offline now: when it disconnected in this run, or, for one
 	// not back since Automan started, what Automan recorded before (seen.go).
 	// Zero while it is connected, and when Automan does not know.
 	LastSeen time.Time
+}
+
+// WaitsForUnlock reports whether Automan connects to the phone only once
+// the person unlocks it, as an iPhone locked on Wi-Fi.
+func (v DeviceView) WaitsForUnlock() bool {
+	return !v.Paused && v.Info.State == driver.StateNeedsSetup && v.Info.Setup == driver.SetupUnlock
 }
 
 // Features are the optional driver capabilities the client has controls for.
@@ -189,6 +202,10 @@ type StepView struct {
 	// Both are zero for steps without a position.
 	Target screen.Rect
 	Point  screen.Point
+	// Screen is the size of the screen they are on, as it was turned then:
+	// a picture of it, live or recorded, may be smaller. Zero when unknown,
+	// as for steps recorded before it was kept.
+	Screen screen.Size `json:",omitzero"`
 	// Quotes are, on the step of a message from the person (PersonStep),
 	// the passages of Automan's reply they quoted with it, in order
 	// (Gateway.PersonSaidWith); nil on every other step. The client

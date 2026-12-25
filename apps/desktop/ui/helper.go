@@ -379,19 +379,18 @@ func (a *app) helperInstallingPage(d gateway.DeviceView) {
 // command line (LocalDevVPNStore and the rest) and Automan on the iPhone
 // shows them (apps/ios/app/App/LocalDevVPN.swift).
 const (
-	localDevVPNStore    = "https://apps.apple.com/app/localdevvpn/id6755608044"
 	localDevVPNTunnelIP = "10.7.0.2/30"
 	localDevVPNDeviceIP = "10.7.0.1/32"
 )
 
 // liteDialog says what to do on the phone after Automan installed its lite
-// app there (driver.HelperLite): install LocalDevVPN from the App Store,
-// give it Automan's addresses and connect it. Automan on this computer needs
-// none of it; Automan on the iPhone needs it to run tasks by itself.
+// app there (driver.HelperLite): download LocalDevVPN again from the App
+// Store's purchases (it is no longer in the store), give it Automan's
+// addresses and connect it. Automan on this computer needs none of it;
+// Automan on the iPhone needs it to run tasks by itself.
 func (a *app) liteDialog() {
 	open := a.link.liteOpen
 	sheet(open, func() {
-		c := mg.Current()
 		name := a.link.liteName
 		title := locales.HelperLiteTitle(name)
 		mg.Column().Style(s.Width(500), s.Gap(14)).Label(title).Children(func() {
@@ -410,7 +409,6 @@ func (a *app) liteDialog() {
 				}
 			})
 			mg.Row().Style(s.Gap(14), s.Justify(s.End), s.Align(s.Center)).Children(func() {
-				linkButton(locales.HelperLiteStore()).Tooltip(localDevVPNStore).OnClick(func() { openURL(c, localDevVPNStore, func(error) {}) })
 				button(locales.HelperLiteDone(), btnOpt{kind: btnPrimary}).OnClick(func() { open.Set(false) })
 			})
 		})

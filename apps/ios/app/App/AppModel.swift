@@ -449,7 +449,7 @@ final class AppModel: ObservableObject {
     /// shortcut's, NewTaskIntent), x its pictures, mode its permission
     /// mode ("" follows the default). nil when the core took it, else why
     /// not.
-    func startTask(_ text: String, shared: String = "", _ x: Attachments = Attachments(), mode: String = "", key: String? = nil) async -> String? {
+    func startTask(_ text: String, shared: SharedText = SharedText(), _ x: Attachments = Attachments(), mode: String = "", key: String? = nil) async -> String? {
         problem = nil
         let text = x.words(text)
         let key = key ?? TaskSettings.key(TaskSettings.service) ?? ""
@@ -464,7 +464,8 @@ final class AppModel: ObservableObject {
         req["max_minutes"] = TaskSettings.maxMinutes
         req["max_cost"] = TaskSettings.maxCost
         req["mode"] = mode
-        if !shared.isEmpty { req["shared"] = shared }
+        if !shared.isEmpty { req["shared"] = shared.text }
+        if shared.cut { req["shared_cut"] = true }
         let r = await call(req)
         if r.ok { return nil }
         endActivities(nil)

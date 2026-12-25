@@ -86,7 +86,8 @@ type Entry struct {
 
 	// TypeMessage. A message of the person's kinds (task, resume, said,
 	// guide, note, nudge, summary) has From, Text, Quotes and Images; an
-	// assistant message Content, API, Model, Stop, Usage and Effort; a tool
+	// assistant message Content, API, Model, ResponseModel, Stop, Usage and
+	// Effort; a tool
 	// result Text, CallID, Tool, Error and Screens. TypeQueued has From,
 	// Text, Quotes, Images and Details.
 	From   string    `json:"from,omitempty"`
@@ -101,12 +102,15 @@ type Entry struct {
 	// Model is, for an assistant message, TypeCompaction or TypeUsage, the
 	// model that wrote it (its service and name); for TypeModel, the model
 	// the conversation goes on with from then on.
-	Model  *Model        `json:"model,omitempty"`
-	CallID string        `json:"call,omitempty"`
-	Tool   string        `json:"tool,omitempty"`
-	Error  bool          `json:"error,omitempty"`
-	Stop   ai.StopReason `json:"stop,omitempty"`
-	Usage  *Usage        `json:"usage,omitempty"`
+	Model *Model `json:"model,omitempty"`
+	// ResponseModel is the model an assistant message's service said
+	// answered, when another did (ai.AssistantMessage.ResponseModel).
+	ResponseModel string        `json:"response_model,omitempty"`
+	CallID        string        `json:"call,omitempty"`
+	Tool          string        `json:"tool,omitempty"`
+	Error         bool          `json:"error,omitempty"`
+	Stop          ai.StopReason `json:"stop,omitempty"`
+	Usage         *Usage        `json:"usage,omitempty"`
 	// Effort is the effort an assistant message's request set within the
 	// conversation (ai.AssistantMessage.Effort).
 	Effort string `json:"effort,omitempty"`
@@ -159,7 +163,7 @@ func MessageEntry(m agent.Message) Entry {
 	switch m.Kind {
 	case agent.KindAssistant:
 		am, _ := m.Message.(ai.AssistantMessage)
-		e.Content, e.API, e.Stop, e.Usage, e.Effort = am.Content, am.API, am.StopReason, UsageOf(am.Usage), am.Effort
+		e.Content, e.API, e.ResponseModel, e.Stop, e.Usage, e.Effort = am.Content, am.API, am.ResponseModel, am.StopReason, UsageOf(am.Usage), am.Effort
 		if am.Provider != "" || am.Model != "" {
 			e.Model = &Model{Provider: am.Provider, ID: am.Model}
 		}

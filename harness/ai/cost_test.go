@@ -14,12 +14,12 @@ func TestCalculateCost(t *testing.T) {
 	tiered := Model{Cost: &ModelCost{
 		ModelCostRates: ModelCostRates{Input: 1, Output: 2, CacheRead: 0.1, CacheWrite: 1.25},
 		Tiers: []ModelCostTier{
-			{InputTokensAbove: 200, ModelCostRates: ModelCostRates{Input: 3}},
+			{InputTokensAbove: 200, ModelCostRates: ModelCostRates{Input: 3, CacheWrite: 3.75}},
 			{InputTokensAbove: 100, ModelCostRates: ModelCostRates{Input: 2}},
 		},
 	}}
 	now := time.Now()
-	if c, _ := CalculateCost(tiered, now, Usage{Input: 1e6, Output: 1e6, CacheRead: 1e6, CacheWrite: 1e6}); !near(c, 3) {
+	if c, _ := CalculateCost(tiered, now, Usage{Input: 1e6, Output: 1e6, CacheRead: 1e6, CacheWrite: 1e6}); !near(c, 6.75) {
 		t.Errorf("the highest tier the input is over: %v", c)
 	}
 	if c, _ := CalculateCost(tiered, now, Usage{Input: 50, CacheRead: 60}); !near(c, 50*2/1e6) {
@@ -27,6 +27,11 @@ func TestCalculateCost(t *testing.T) {
 	}
 	if c, _ := CalculateCost(tiered, now, Usage{Input: 100, Output: 1e6}); !near(c, 100/1e6+2) {
 		t.Errorf("at the threshold: %v", c)
+	}
+
+	unpriced := Model{Cost: &ModelCost{ModelCostRates: ModelCostRates{Input: 3}}}
+	if c, _ := CalculateCost(unpriced, now, Usage{CacheWrite: 1e6}); !near(c, 3) {
+		t.Errorf("cache writes without a price of their own: %v", c)
 	}
 
 	day := time.Date(2026, 11, 11, 0, 0, 0, 0, time.UTC)

@@ -44,11 +44,12 @@ func TestBundledIconsAreUsed(t *testing.T) {
 	}
 }
 
-// Every provider Automan lists has its logo, and every bundled logo is a
-// provider's (icons/providers/README.md).
+// Every provider Automan lists has its logo, but Rapid-MLX, which has no
+// vector one, and every bundled logo is a provider's
+// (icons/providers/README.md).
 func TestProviderLogos(t *testing.T) {
 	for _, s := range providers.Services() {
-		if !s.Custom && providerLogos[s.ID] == nil {
+		if !s.Custom && s.ID != "rapid-mlx" && providerLogos[s.ID] == nil {
 			t.Errorf("%s has no logo", s.ID)
 		}
 	}

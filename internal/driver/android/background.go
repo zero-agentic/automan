@@ -362,11 +362,11 @@ func (b *Background) start(ctx context.Context, sopt scrcpy.Options) error {
 
 // screenSize maps the video's size to the display's, in the video's
 // orientation.
-func (b *Background) screenSize(vw, vh int) (int, int) {
+func (b *Background) screenSize(_ context.Context, vw, vh int) (int, int, error) {
 	if b.w > 0 && b.h > 0 {
-		return orient(b.w, b.h, vw, vh)
+		vw, vh = orient(b.w, b.h, vw, vh)
 	}
-	return vw, vh
+	return vw, vh, nil
 }
 
 // ready gets the display running for an agent's call: on a phone where it
@@ -532,6 +532,9 @@ func (b *Background) Tap(ctx context.Context, p screen.Point, opt driver.TapOpti
 	if err := b.ready(ctx); err != nil {
 		return err
 	}
+	if opt.LongPress && opt.Taps() > 1 {
+		return errors.New("android: a long press taps once")
+	}
 	hold := tapHold
 	if opt.LongPress {
 		hold = b.d.longPressHold(ctx)
@@ -541,9 +544,9 @@ func (b *Background) Tap(ctx context.Context, p screen.Point, opt driver.TapOpti
 		return err
 	}
 	if c != nil {
-		err = b.gestureVia(ctx, c, companion.Stroke{Points: []screen.Point{p}, Duration: hold})
+		err = b.gestureVia(ctx, c, companion.TapStrokes(p, hold, opt.Taps(), driver.MultiTapHold, driver.MultiTapGap)...)
 	} else {
-		err = b.l.input(func() error { return b.l.tap(ctx, p, hold) })
+		err = b.l.input(func() error { return b.l.taps(ctx, p, hold, opt.Taps()) })
 	}
 	if err == nil {
 		b.mu.Lock()

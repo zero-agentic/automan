@@ -5690,8 +5690,8 @@ func (msgs Messages) AwayBusy() string {
 // AwayByHandButton says "Enter address…"
 // in the language the app shows.
 //
-// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
-// tailnet address by hand.
+// Button by awayNoTailscaleHere and awayNoTailscalePhone: opens the dialog
+// to enter the phone's tailnet address by hand.
 func AwayByHandButton() string {
 	return i18n.Say(func(l string) string { return In(l).AwayByHandButton() })
 }
@@ -5699,8 +5699,8 @@ func AwayByHandButton() string {
 // AwayByHandButton says "Enter address…"
 // in the language of msgs.
 //
-// Button by awayNoTailscaleHere: opens the dialog to enter the phone's
-// tailnet address by hand.
+// Button by awayNoTailscaleHere and awayNoTailscalePhone: opens the dialog
+// to enter the phone's tailnet address by hand.
 func (msgs Messages) AwayByHandButton() string {
 	return Catalog.Format(msgs.locale, "awayByHandButton", nil)
 }
@@ -5723,6 +5723,30 @@ func AwayByHandOffer(name string) string {
 // way to join a tailnet.
 func (msgs Messages) AwayByHandOffer(name string) string {
 	return Catalog.Format(msgs.locale, "awayByHandOffer", map[string]any{"name": name})
+}
+
+// AwayByHandPhoneOffer says "If {name} runs Tailscale without the VPN, as some proxy apps do, you can enter its tailnet address."
+// in the language the app shows.
+//
+// Under awayNoTailscalePhone and awayOneVPN for a connected phone, while
+// Tailscale runs on this computer: the alternative to Tailscale's own app
+// on the phone, which needs Android's only VPN. Some apps run Tailscale
+// next to a proxy app without using the VPN, and some proxy apps (sing-box)
+// run it themselves. Don't promise that it works.
+func AwayByHandPhoneOffer(name string) string {
+	return i18n.Say(func(l string) string { return In(l).AwayByHandPhoneOffer(name) })
+}
+
+// AwayByHandPhoneOffer says "If {name} runs Tailscale without the VPN, as some proxy apps do, you can enter its tailnet address."
+// in the language of msgs.
+//
+// Under awayNoTailscalePhone and awayOneVPN for a connected phone, while
+// Tailscale runs on this computer: the alternative to Tailscale's own app
+// on the phone, which needs Android's only VPN. Some apps run Tailscale
+// next to a proxy app without using the VPN, and some proxy apps (sing-box)
+// run it themselves. Don't promise that it works.
+func (msgs Messages) AwayByHandPhoneOffer(name string) string {
+	return Catalog.Format(msgs.locale, "awayByHandPhoneOffer", map[string]any{"name": name})
 }
 
 // AwayByHandTitle says "Reach {name} at its tailnet address?"
@@ -5783,7 +5807,9 @@ func (msgs Messages) AwayByHandField() string {
 // in the language the app shows.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what
-// Automan cannot vouch for. Say it plainly.
+// Automan cannot vouch for. It also shows while Tailscale runs on this
+// computer, so it says that Automan doesn't check the route, not that it
+// can't. Say it plainly.
 func AwayByHandPrivacy() string {
 	return i18n.Say(func(l string) string { return In(l).AwayByHandPrivacy() })
 }
@@ -5792,12 +5818,14 @@ func AwayByHandPrivacy() string {
 // in the language of msgs.
 //
 // The address dialog, and under awayOnByHandDesc while it is on: what
-// Automan cannot vouch for. Say it plainly.
+// Automan cannot vouch for. It also shows while Tailscale runs on this
+// computer, so it says that Automan doesn't check the route, not that it
+// can't. Say it plainly.
 func (msgs Messages) AwayByHandPrivacy() string {
 	return Catalog.Format(msgs.locale, "awayByHandPrivacy", nil)
 }
 
-// AwayByHandChecks says "Before it turns on, Automan checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this co…"
+// AwayByHandChecks says "Before it turns on, Automan checks over the cable or Wi-Fi that the address can be {name}'s own, then that this compu…"
 // in the language the app shows.
 //
 // The address dialog: what Automan checks before it turns on.
@@ -5805,7 +5833,7 @@ func AwayByHandChecks(name string) string {
 	return i18n.Say(func(l string) string { return In(l).AwayByHandChecks(name) })
 }
 
-// AwayByHandChecks says "Before it turns on, Automan checks over the cable or Wi-Fi that the address is on {name}'s own VPN, then that this co…"
+// AwayByHandChecks says "Before it turns on, Automan checks over the cable or Wi-Fi that the address can be {name}'s own, then that this compu…"
 // in the language of msgs.
 //
 // The address dialog: what Automan checks before it turns on.
@@ -5865,25 +5893,31 @@ func (msgs Messages) AwayByHandRange(addr string) string {
 	return Catalog.Format(msgs.locale, "awayByHandRange", map[string]any{"addr": addr})
 }
 
-// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// AwayByHandNotOnPhone says "{addr} doesn't look like {name}'s own tailnet address. Check it in the app that runs Tailscale on the phone, and that…"
 // in the language the app shows.
 //
-// The address dialog: the phone does not have the address on its VPN
-// interface.
+// The address dialog: the address is not the phone's own as far as the
+// phone shows: its VPN has another tailnet address, the address is its
+// carrier's, or no VPN is on and Tailscale on this computer does not list
+// it as an Android device. The app that runs Tailscale may be another than
+// Tailscale's own.
 func AwayByHandNotOnPhone(name string, addr string) string {
 	return i18n.Say(func(l string) string { return In(l).AwayByHandNotOnPhone(name, addr) })
 }
 
-// AwayByHandNotOnPhone says "{addr} isn't on {name}'s VPN. Check the address in Tailscale on the phone, and that Tailscale is connected there."
+// AwayByHandNotOnPhone says "{addr} doesn't look like {name}'s own tailnet address. Check it in the app that runs Tailscale on the phone, and that…"
 // in the language of msgs.
 //
-// The address dialog: the phone does not have the address on its VPN
-// interface.
+// The address dialog: the address is not the phone's own as far as the
+// phone shows: its VPN has another tailnet address, the address is its
+// carrier's, or no VPN is on and Tailscale on this computer does not list
+// it as an Android device. The app that runs Tailscale may be another than
+// Tailscale's own.
 func (msgs Messages) AwayByHandNotOnPhone(name string, addr string) string {
 	return Catalog.Format(msgs.locale, "awayByHandNotOnPhone", map[string]any{"name": name, "addr": addr})
 }
 
-// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that Tailscale is connected on the phone and that this computer's r…"
 // in the language the app shows.
 //
 // The address dialog: nothing answered at the address from this computer.
@@ -5891,7 +5925,7 @@ func AwayByHandUnreachable(name string, addr string) string {
 	return i18n.Say(func(l string) string { return In(l).AwayByHandUnreachable(name, addr) })
 }
 
-// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that your route to the tailnet is on, then try again."
+// AwayByHandUnreachable says "This computer can't reach {name} at {addr}. Check that Tailscale is connected on the phone and that this computer's r…"
 // in the language of msgs.
 //
 // The address dialog: nothing answered at the address from this computer.
@@ -6158,7 +6192,8 @@ func (msgs Messages) AwayNoTailscaleHere() string {
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
 // not installed, signed out or off on it, or another VPN is on instead.
-// awayOneVPN follows.
+// awayOneVPN follows, then awayByHandPhoneOffer for a phone connected by
+// cable or on this computer's network.
 func AwayNoTailscalePhone(name string) string {
 	return i18n.Say(func(l string) string { return In(l).AwayNoTailscalePhone(name) })
 }
@@ -6168,7 +6203,8 @@ func AwayNoTailscalePhone(name string) string {
 //
 // Under awayTitle when the phone has no Tailscale connection: Tailscale is
 // not installed, signed out or off on it, or another VPN is on instead.
-// awayOneVPN follows.
+// awayOneVPN follows, then awayByHandPhoneOffer for a phone connected by
+// cable or on this computer's network.
 func (msgs Messages) AwayNoTailscalePhone(name string) string {
 	return Catalog.Format(msgs.locale, "awayNoTailscalePhone", map[string]any{"name": name})
 }
@@ -6178,10 +6214,9 @@ func (msgs Messages) AwayNoTailscalePhone(name string) string {
 //
 // Under awayTitle when the phone is not connected; also when turning it on
 // at an address entered by hand fails because the phone is not connected by
-// cable or Wi-Fi, while Tailscale does not run on this computer. Add phone
-// › Android is addPhoneLabel › Android, where addAndroidTailnet leads
-// to the steps through Tailscale (tailnetTitle). Wireless debugging is
-// Android's own name: use that of Android's settings.
+// cable or Wi-Fi. Add phone › Android is addPhoneLabel › Android, where
+// addAndroidTailnet leads to the steps through Tailscale (tailnetTitle).
+// Wireless debugging is Android's own name: use that of Android's settings.
 func AwayNotConnected(name string) string {
 	return i18n.Say(func(l string) string { return In(l).AwayNotConnected(name) })
 }
@@ -6191,10 +6226,9 @@ func AwayNotConnected(name string) string {
 //
 // Under awayTitle when the phone is not connected; also when turning it on
 // at an address entered by hand fails because the phone is not connected by
-// cable or Wi-Fi, while Tailscale does not run on this computer. Add phone
-// › Android is addPhoneLabel › Android, where addAndroidTailnet leads
-// to the steps through Tailscale (tailnetTitle). Wireless debugging is
-// Android's own name: use that of Android's settings.
+// cable or Wi-Fi. Add phone › Android is addPhoneLabel › Android, where
+// addAndroidTailnet leads to the steps through Tailscale (tailnetTitle).
+// Wireless debugging is Android's own name: use that of Android's settings.
 func (msgs Messages) AwayNotConnected(name string) string {
 	return Catalog.Format(msgs.locale, "awayNotConnected", map[string]any{"name": name})
 }
@@ -9517,7 +9551,7 @@ func (msgs Messages) CheckScreenFail() string {
 	return Catalog.Format(msgs.locale, "checkScreenFail", nil)
 }
 
-// CheckScreenNoLivePicture says "The phone sends no live picture, so Automan can't connect to it. Restart the phone, then check again. If that doesn't…"
+// CheckScreenNoLivePicture says "The phone sends no live picture, so Automan can't connect to it. If a VPN or proxy app is on on the iPhone, turn it o…"
 // in the language the app shows.
 //
 // The checkup, seeing the screen, of an iPhone that Automan could not open
@@ -9527,7 +9561,7 @@ func CheckScreenNoLivePicture() string {
 	return i18n.Say(func(l string) string { return In(l).CheckScreenNoLivePicture() })
 }
 
-// CheckScreenNoLivePicture says "The phone sends no live picture, so Automan can't connect to it. Restart the phone, then check again. If that doesn't…"
+// CheckScreenNoLivePicture says "The phone sends no live picture, so Automan can't connect to it. If a VPN or proxy app is on on the iPhone, turn it o…"
 // in the language of msgs.
 //
 // The checkup, seeing the screen, of an iPhone that Automan could not open
@@ -15685,6 +15719,102 @@ func (msgs Messages) GwAskAgent(agent string) string {
 	return Catalog.Format(msgs.locale, "gwAskAgent", map[string]any{"agent": agent})
 }
 
+// GwAskAgentAgain says "Let {agent} use {phone} again?"
+// in the language the app shows.
+//
+// The title of the approval an agent needs to connect to a phone again
+// after the person stopped its task there. Shown only in other languages;
+// in English the gateway's own words show.
+func GwAskAgentAgain(agent string, phone string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAskAgentAgain(agent, phone) })
+}
+
+// GwAskAgentAgain says "Let {agent} use {phone} again?"
+// in the language of msgs.
+//
+// The title of the approval an agent needs to connect to a phone again
+// after the person stopped its task there. Shown only in other languages;
+// in English the gateway's own words show.
+func (msgs Messages) GwAskAgentAgain(agent string, phone string) string {
+	return Catalog.Format(msgs.locale, "gwAskAgentAgain", map[string]any{"agent": agent, "phone": phone})
+}
+
+// GwAfterStopOther says "You stopped “{stopped}” at {when}. {agent} now wants to connect for “{task}”."
+// in the language the app shows.
+//
+// After Stop card showing the stopped task, when the person stopped it (a
+// time of day such as 14:02, with the date before it when that was another
+// day) and the new request.
+func GwAfterStopOther(stopped string, when string, agent string, task string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAfterStopOther(stopped, when, agent, task) })
+}
+
+// GwAfterStopOther says "You stopped “{stopped}” at {when}. {agent} now wants to connect for “{task}”."
+// in the language of msgs.
+//
+// After Stop card showing the stopped task, when the person stopped it (a
+// time of day such as 14:02, with the date before it when that was another
+// day) and the new request.
+func (msgs Messages) GwAfterStopOther(stopped string, when string, agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopOther", map[string]any{"stopped": stopped, "when": when, "agent": agent, "task": task})
+}
+
+// GwAfterStopSame says "You stopped “{task}” at {when}. {agent} wants to continue it."
+// in the language the app shows.
+//
+// After Stop card when the requested task has the same name; when is the
+// time the person stopped it.
+func GwAfterStopSame(task string, when string, agent string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAfterStopSame(task, when, agent) })
+}
+
+// GwAfterStopSame says "You stopped “{task}” at {when}. {agent} wants to continue it."
+// in the language of msgs.
+//
+// After Stop card when the requested task has the same name; when is the
+// time the person stopped it.
+func (msgs Messages) GwAfterStopSame(task string, when string, agent string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopSame", map[string]any{"task": task, "when": when, "agent": agent})
+}
+
+// GwAfterStopAll says "You pressed Stop all at {when}. {agent} now wants to connect for “{task}”."
+// in the language the app shows.
+//
+// After Stop all, when this phone had no task to name; when is the time the
+// person pressed it.
+func GwAfterStopAll(when string, agent string, task string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAfterStopAll(when, agent, task) })
+}
+
+// GwAfterStopAll says "You pressed Stop all at {when}. {agent} now wants to connect for “{task}”."
+// in the language of msgs.
+//
+// After Stop all, when this phone had no task to name; when is the time the
+// person pressed it.
+func (msgs Messages) GwAfterStopAll(when string, agent string, task string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopAll", map[string]any{"when": when, "agent": agent, "task": task})
+}
+
+// GwAfterStopAccess says "Allowing restores {agent}’s access to this phone, including in other conversations. If you deny, {agent} cannot ask…"
+// in the language the app shows.
+//
+// After Stop card explaining which conversations regain access, and until
+// when a no keeps the agent from asking again: after that time it may ask
+// once more, and is never let in without a yes.
+func GwAfterStopAccess(agent string, time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAfterStopAccess(agent, time_) })
+}
+
+// GwAfterStopAccess says "Allowing restores {agent}’s access to this phone, including in other conversations. If you deny, {agent} cannot ask…"
+// in the language of msgs.
+//
+// After Stop card explaining which conversations regain access, and until
+// when a no keeps the agent from asking again: after that time it may ask
+// once more, and is never let in without a yes.
+func (msgs Messages) GwAfterStopAccess(agent string, time_ string) string {
+	return Catalog.Format(msgs.locale, "gwAfterStopAccess", map[string]any{"agent": agent, "time": time_})
+}
+
 // GwAskChange says "Change “{label}”?"
 // in the language the app shows.
 //
@@ -15903,6 +16033,46 @@ func GwAskTap(label string) string {
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwAskTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwAskTap", map[string]any{"label": label})
+}
+
+// GwAskDoubleTap says "Double-tap “{label}”?"
+// in the language the app shows.
+//
+// An approval's title: double-tap the element with this label (two quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func GwAskDoubleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAskDoubleTap(label) })
+}
+
+// GwAskDoubleTap says "Double-tap “{label}”?"
+// in the language of msgs.
+//
+// An approval's title: double-tap the element with this label (two quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwAskDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwAskDoubleTap", map[string]any{"label": label})
+}
+
+// GwAskTripleTap says "Triple-tap “{label}”?"
+// in the language the app shows.
+//
+// An approval's title: triple-tap the element with this label (three quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func GwAskTripleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwAskTripleTap(label) })
+}
+
+// GwAskTripleTap says "Triple-tap “{label}”?"
+// in the language of msgs.
+//
+// An approval's title: triple-tap the element with this label (three quick
+// taps). Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwAskTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwAskTripleTap", map[string]any{"label": label})
 }
 
 // GwAskTypeInto says "Type into “{label}”?"
@@ -16245,6 +16415,46 @@ func (msgs Messages) GwDidTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwDidTap", map[string]any{"label": label})
 }
 
+// GwDidDoubleTap says "Double-tapped “{label}”"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func GwDidDoubleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDidDoubleTap(label) })
+}
+
+// GwDidDoubleTap says "Double-tapped “{label}”"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwDidDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTap", map[string]any{"label": label})
+}
+
+// GwDidTripleTap says "Triple-tapped “{label}”"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func GwDidTripleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDidTripleTap(label) })
+}
+
+// GwDidTripleTap says "Triple-tapped “{label}”"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps) the element with this
+// label (read from the phone). Shown only in other languages; in English
+// the gateway's own words show.
+func (msgs Messages) GwDidTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTap", map[string]any{"label": label})
+}
+
 // GwDidTapAt says "Tapped at {x},{y}"
 // in the language the app shows.
 //
@@ -16263,6 +16473,46 @@ func (msgs Messages) GwDidTapAt(x string, y string) string {
 	return Catalog.Format(msgs.locale, "gwDidTapAt", map[string]any{"x": x, "y": y})
 }
 
+// GwDidDoubleTapAt says "Double-tapped at {x},{y}"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func GwDidDoubleTapAt(x string, y string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDidDoubleTapAt(x, y) })
+}
+
+// GwDidDoubleTapAt says "Double-tapped at {x},{y}"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwDidDoubleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTapAt", map[string]any{"x": x, "y": y})
+}
+
+// GwDidTripleTapAt says "Triple-tapped at {x},{y}"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func GwDidTripleTapAt(x string, y string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDidTripleTapAt(x, y) })
+}
+
+// GwDidTripleTapAt says "Triple-tapped at {x},{y}"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps) at a point of the
+// screen, in pixels. Shown only in other languages; in English the
+// gateway's own words show.
+func (msgs Messages) GwDidTripleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTapAt", map[string]any{"x": x, "y": y})
+}
+
 // GwDidTapBare says "Tapped"
 // in the language the app shows.
 //
@@ -16279,6 +16529,44 @@ func GwDidTapBare() string {
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwDidTapBare() string {
 	return Catalog.Format(msgs.locale, "gwDidTapBare", nil)
+}
+
+// GwDidDoubleTapBare says "Double-tapped"
+// in the language the app shows.
+//
+// A step: the agent double-tapped (two quick taps), without a known place.
+// Shown only in other languages; in English the gateway's own words show.
+func GwDidDoubleTapBare() string {
+	return i18n.Say(func(l string) string { return In(l).GwDidDoubleTapBare() })
+}
+
+// GwDidDoubleTapBare says "Double-tapped"
+// in the language of msgs.
+//
+// A step: the agent double-tapped (two quick taps), without a known place.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDidDoubleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDidDoubleTapBare", nil)
+}
+
+// GwDidTripleTapBare says "Triple-tapped"
+// in the language the app shows.
+//
+// A step: the agent triple-tapped (three quick taps), without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDidTripleTapBare() string {
+	return i18n.Say(func(l string) string { return In(l).GwDidTripleTapBare() })
+}
+
+// GwDidTripleTapBare says "Triple-tapped"
+// in the language of msgs.
+//
+// A step: the agent triple-tapped (three quick taps), without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDidTripleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDidTripleTapBare", nil)
 }
 
 // GwDidTurn says "Turned with two fingers"
@@ -17253,6 +17541,46 @@ func (msgs Messages) GwDoTap(label string) string {
 	return Catalog.Format(msgs.locale, "gwDoTap", map[string]any{"label": label})
 }
 
+// GwDoDoubleTap says "double-tap “{label}”"
+// in the language the app shows.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: double-tap (two quick taps) the element with this label. Shown
+// only in other languages; in English the gateway's own words show.
+func GwDoDoubleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDoDoubleTap(label) })
+}
+
+// GwDoDoubleTap says "double-tap “{label}”"
+// in the language of msgs.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: double-tap (two quick taps) the element with this label. Shown
+// only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDoDoubleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTap", map[string]any{"label": label})
+}
+
+// GwDoTripleTap says "triple-tap “{label}”"
+// in the language the app shows.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: triple-tap (three quick taps) the element with this label.
+// Shown only in other languages; in English the gateway's own words show.
+func GwDoTripleTap(label string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDoTripleTap(label) })
+}
+
+// GwDoTripleTap says "triple-tap “{label}”"
+// in the language of msgs.
+//
+// What a step asked for or would have done, after "Waiting for you: " and
+// the like: triple-tap (three quick taps) the element with this label.
+// Shown only in other languages; in English the gateway's own words show.
+func (msgs Messages) GwDoTripleTap(label string) string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTap", map[string]any{"label": label})
+}
+
 // GwDoTapAt says "tap at {x},{y}"
 // in the language the app shows.
 //
@@ -17271,6 +17599,46 @@ func (msgs Messages) GwDoTapAt(x string, y string) string {
 	return Catalog.Format(msgs.locale, "gwDoTapAt", map[string]any{"x": x, "y": y})
 }
 
+// GwDoDoubleTapAt says "double-tap at {x},{y}"
+// in the language the app shows.
+//
+// What a step asked for: double-tap (two quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoDoubleTapAt(x string, y string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDoDoubleTapAt(x, y) })
+}
+
+// GwDoDoubleTapAt says "double-tap at {x},{y}"
+// in the language of msgs.
+//
+// What a step asked for: double-tap (two quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoDoubleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTapAt", map[string]any{"x": x, "y": y})
+}
+
+// GwDoTripleTapAt says "triple-tap at {x},{y}"
+// in the language the app shows.
+//
+// What a step asked for: triple-tap (three quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoTripleTapAt(x string, y string) string {
+	return i18n.Say(func(l string) string { return In(l).GwDoTripleTapAt(x, y) })
+}
+
+// GwDoTripleTapAt says "triple-tap at {x},{y}"
+// in the language of msgs.
+//
+// What a step asked for: triple-tap (three quick taps) at a point of the
+// screen. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoTripleTapAt(x string, y string) string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTapAt", map[string]any{"x": x, "y": y})
+}
+
 // GwDoTapBare says "tap"
 // in the language the app shows.
 //
@@ -17287,6 +17655,46 @@ func GwDoTapBare() string {
 // languages; in English the gateway's own words show.
 func (msgs Messages) GwDoTapBare() string {
 	return Catalog.Format(msgs.locale, "gwDoTapBare", nil)
+}
+
+// GwDoDoubleTapBare says "double-tap"
+// in the language the app shows.
+//
+// What a step asked for: a double tap (two quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoDoubleTapBare() string {
+	return i18n.Say(func(l string) string { return In(l).GwDoDoubleTapBare() })
+}
+
+// GwDoDoubleTapBare says "double-tap"
+// in the language of msgs.
+//
+// What a step asked for: a double tap (two quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoDoubleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDoDoubleTapBare", nil)
+}
+
+// GwDoTripleTapBare says "triple-tap"
+// in the language the app shows.
+//
+// What a step asked for: a triple tap (three quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func GwDoTripleTapBare() string {
+	return i18n.Say(func(l string) string { return In(l).GwDoTripleTapBare() })
+}
+
+// GwDoTripleTapBare says "triple-tap"
+// in the language of msgs.
+//
+// What a step asked for: a triple tap (three quick taps) without a known
+// place. Shown only in other languages; in English the gateway's own words
+// show.
+func (msgs Messages) GwDoTripleTapBare() string {
+	return Catalog.Format(msgs.locale, "gwDoTripleTapBare", nil)
 }
 
 // GwDoTurn says "turn with two fingers"
@@ -19435,6 +19843,30 @@ func (msgs Messages) GwStepSavedScreenshot(path string) string {
 	return Catalog.Format(msgs.locale, "gwStepSavedScreenshot", map[string]any{"path": path})
 }
 
+// GwStepUnlockOpenFailed says "Could not unlock the phone without a PIN, so nothing was entered"
+// in the language the app shows.
+//
+// A step: the locked phone had said its lock screen (Android's Swipe) asks
+// for nothing, but Automan could not unlock it for an agent's step, for
+// example because it asked for a PIN after all. The unlock card shows
+// instead. Shown only in other languages; in English the gateway's own
+// words show.
+func GwStepUnlockOpenFailed() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockOpenFailed() })
+}
+
+// GwStepUnlockOpenFailed says "Could not unlock the phone without a PIN, so nothing was entered"
+// in the language of msgs.
+//
+// A step: the locked phone had said its lock screen (Android's Swipe) asks
+// for nothing, but Automan could not unlock it for an agent's step, for
+// example because it asked for a PIN after all. The unlock card shows
+// instead. Shown only in other languages; in English the gateway's own
+// words show.
+func (msgs Messages) GwStepUnlockOpenFailed() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockOpenFailed", nil)
+}
+
 // GwStepUnlockWindowFailed says "Unlocking without asking failed. Unlock without asking has ended"
 // in the language the app shows.
 //
@@ -19539,6 +19971,26 @@ func GwStepUnlocked() string {
 // Shown only in other languages; in English the gateway's own words show.
 func (msgs Messages) GwStepUnlocked() string {
 	return Catalog.Format(msgs.locale, "gwStepUnlocked", nil)
+}
+
+// GwStepUnlockedOpen says "Unlocked the phone, which asks for no PIN"
+// in the language the app shows.
+//
+// A step: an agent's step found the phone locked, and Automan unlocked it,
+// as its lock screen asks for nothing (Android's Swipe). Shown only in
+// other languages; in English the gateway's own words show.
+func GwStepUnlockedOpen() string {
+	return i18n.Say(func(l string) string { return In(l).GwStepUnlockedOpen() })
+}
+
+// GwStepUnlockedOpen says "Unlocked the phone, which asks for no PIN"
+// in the language of msgs.
+//
+// A step: an agent's step found the phone locked, and Automan unlocked it,
+// as its lock screen asks for nothing (Android's Swipe). Shown only in
+// other languages; in English the gateway's own words show.
+func (msgs Messages) GwStepUnlockedOpen() string {
+	return Catalog.Format(msgs.locale, "gwStepUnlockedOpen", nil)
 }
 
 // GwStepUnlockedWindow says "Unlocked without asking (until {time})"
@@ -20717,10 +21169,14 @@ func (msgs Messages) HelperLiteDone() string {
 // in the language the app shows.
 //
 // Dialog after Automan installed the lite version of Automan on the iPhone
-// (built for a free Apple ID, without its own VPN): why, and that Automan
-// on the iPhone needs the App Store app LocalDevVPN (a name, never
-// translated) to run tasks by itself. Numbered steps follow. phone is the
-// iPhone's name, or "the iPhone".
+// (built for a free Apple ID, without its own VPN): why; that Automan on
+// the computer can use the phone as it is, but Automan on the iPhone needs
+// the app LocalDevVPN (a name, never translated) to run tasks by itself;
+// that LocalDevVPN is no longer in the App Store (Apple removed it in
+// December 2026) and can only be downloaded again by someone who downloaded
+// it before; and that with a paid Apple Developer account Automan installs
+// the full version, which needs no LocalDevVPN. Numbered steps follow.
+// phone is the iPhone's name, or "the iPhone".
 func HelperLiteIntro(phone string) string {
 	return i18n.Say(func(l string) string { return In(l).HelperLiteIntro(phone) })
 }
@@ -20729,10 +21185,14 @@ func HelperLiteIntro(phone string) string {
 // in the language of msgs.
 //
 // Dialog after Automan installed the lite version of Automan on the iPhone
-// (built for a free Apple ID, without its own VPN): why, and that Automan
-// on the iPhone needs the App Store app LocalDevVPN (a name, never
-// translated) to run tasks by itself. Numbered steps follow. phone is the
-// iPhone's name, or "the iPhone".
+// (built for a free Apple ID, without its own VPN): why; that Automan on
+// the computer can use the phone as it is, but Automan on the iPhone needs
+// the app LocalDevVPN (a name, never translated) to run tasks by itself;
+// that LocalDevVPN is no longer in the App Store (Apple removed it in
+// December 2026) and can only be downloaded again by someone who downloaded
+// it before; and that with a paid Apple Developer account Automan installs
+// the full version, which needs no LocalDevVPN. Numbered steps follow.
+// phone is the iPhone's name, or "the iPhone".
 func (msgs Messages) HelperLiteIntro(phone string) string {
 	return Catalog.Format(msgs.locale, "helperLiteIntro", map[string]any{"phone": phone})
 }
@@ -20779,48 +21239,34 @@ func (msgs Messages) HelperLiteStepConnect() string {
 	return Catalog.Format(msgs.locale, "helperLiteStepConnect", nil)
 }
 
-// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// HelperLiteStepInstall says "On the iPhone, open the App Store, tap your account, then Purchased, and download LocalDevVPN again."
 // in the language the app shows.
 //
 // First step in the LocalDevVPN dialog after Automan installed the lite
-// version of Automan on the iPhone.
+// version of Automan on the iPhone: download LocalDevVPN again from the App
+// Store's list of purchases. Purchased is the App Store's own name
+// (Simplified Chinese: 已购项目; Japanese: 購入済み).
 func HelperLiteStepInstall() string {
 	return i18n.Say(func(l string) string { return In(l).HelperLiteStepInstall() })
 }
 
-// HelperLiteStepInstall says "On the iPhone, install LocalDevVPN from the App Store."
+// HelperLiteStepInstall says "On the iPhone, open the App Store, tap your account, then Purchased, and download LocalDevVPN again."
 // in the language of msgs.
 //
 // First step in the LocalDevVPN dialog after Automan installed the lite
-// version of Automan on the iPhone.
+// version of Automan on the iPhone: download LocalDevVPN again from the App
+// Store's list of purchases. Purchased is the App Store's own name
+// (Simplified Chinese: 已购项目; Japanese: 購入済み).
 func (msgs Messages) HelperLiteStepInstall() string {
 	return Catalog.Format(msgs.locale, "helperLiteStepInstall", nil)
-}
-
-// HelperLiteStore says "LocalDevVPN in the App Store"
-// in the language the app shows.
-//
-// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
-// browser.
-func HelperLiteStore() string {
-	return i18n.Say(func(l string) string { return In(l).HelperLiteStore() })
-}
-
-// HelperLiteStore says "LocalDevVPN in the App Store"
-// in the language of msgs.
-//
-// Link in the LocalDevVPN dialog: opens LocalDevVPN's App Store page in the
-// browser.
-func (msgs Messages) HelperLiteStore() string {
-	return Catalog.Format(msgs.locale, "helperLiteStore", nil)
 }
 
 // HelperLiteTitle says "One more step on {phone}: LocalDevVPN"
 // in the language the app shows.
 //
 // Title of the dialog after Automan installed the lite version of Automan
-// on the iPhone, which needs the App Store app LocalDevVPN on the phone.
-// phone is the iPhone's name, or "the iPhone".
+// on the iPhone, which needs the app LocalDevVPN on the phone. phone is the
+// iPhone's name, or "the iPhone".
 func HelperLiteTitle(phone string) string {
 	return i18n.Say(func(l string) string { return In(l).HelperLiteTitle(phone) })
 }
@@ -20829,8 +21275,8 @@ func HelperLiteTitle(phone string) string {
 // in the language of msgs.
 //
 // Title of the dialog after Automan installed the lite version of Automan
-// on the iPhone, which needs the App Store app LocalDevVPN on the phone.
-// phone is the iPhone's name, or "the iPhone".
+// on the iPhone, which needs the app LocalDevVPN on the phone. phone is the
+// iPhone's name, or "the iPhone".
 func (msgs Messages) HelperLiteTitle(phone string) string {
 	return Catalog.Format(msgs.locale, "helperLiteTitle", map[string]any{"phone": phone})
 }
@@ -23697,6 +24143,46 @@ func (msgs Messages) PanelAgentDenied(agent string) string {
 	return Catalog.Format(msgs.locale, "panelAgentDenied", map[string]any{"agent": agent})
 }
 
+// PanelAfterStopAllowed says "{agent} can use {phone} again."
+// in the language the app shows.
+//
+// The floating approval panel's confirmation under Allowed, after the
+// person allowed an agent to use a phone again following a Stop.
+func PanelAfterStopAllowed(agent string, phone string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelAfterStopAllowed(agent, phone) })
+}
+
+// PanelAfterStopAllowed says "{agent} can use {phone} again."
+// in the language of msgs.
+//
+// The floating approval panel's confirmation under Allowed, after the
+// person allowed an agent to use a phone again following a Stop.
+func (msgs Messages) PanelAfterStopAllowed(agent string, phone string) string {
+	return Catalog.Format(msgs.locale, "panelAfterStopAllowed", map[string]any{"agent": agent, "phone": phone})
+}
+
+// PanelAfterStopDenied says "{agent} can't ask to use {phone} again until {time}."
+// in the language the app shows.
+//
+// The floating approval panel's confirmation under Denied, after the person
+// denied an agent's reconnection following a Stop: until the time given, a
+// time of day such as 14:42, the agent is refused without another card;
+// after it, it may ask again.
+func PanelAfterStopDenied(agent string, phone string, time_ string) string {
+	return i18n.Say(func(l string) string { return In(l).PanelAfterStopDenied(agent, phone, time_) })
+}
+
+// PanelAfterStopDenied says "{agent} can't ask to use {phone} again until {time}."
+// in the language of msgs.
+//
+// The floating approval panel's confirmation under Denied, after the person
+// denied an agent's reconnection following a Stop: until the time given, a
+// time of day such as 14:42, the agent is refused without another card;
+// after it, it may ask again.
+func (msgs Messages) PanelAfterStopDenied(agent string, phone string, time_ string) string {
+	return Catalog.Format(msgs.locale, "panelAfterStopDenied", map[string]any{"agent": agent, "phone": phone, "time": time_})
+}
+
 // PanelAllowed says "Allowed"
 // in the language the app shows.
 //
@@ -25923,7 +26409,7 @@ func (msgs Messages) PhoneTailnetAway(name string) string {
 	return Catalog.Format(msgs.locale, "phoneTailnetAway", map[string]any{"name": name})
 }
 
-// PhoneByHandAway says "Automan can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet …"
+// PhoneByHandAway says "Automan can't reach {name} at {addr} now. It tries again by itself; check that Tailscale is connected on the phone an…"
 // in the language the app shows.
 //
 // An offline phone's page, for a phone used away from home at a tailnet
@@ -25933,7 +26419,7 @@ func PhoneByHandAway(name string, addr string) string {
 	return i18n.Say(func(l string) string { return In(l).PhoneByHandAway(name, addr) })
 }
 
-// PhoneByHandAway says "Automan can't reach {name} at {addr} now. It tries again by itself; check that this computer's route to your tailnet …"
+// PhoneByHandAway says "Automan can't reach {name} at {addr} now. It tries again by itself; check that Tailscale is connected on the phone an…"
 // in the language of msgs.
 //
 // An offline phone's page, for a phone used away from home at a tailnet
@@ -28449,6 +28935,24 @@ func RuleAgentRequest() string {
 // (phone_request_approval).
 func (msgs Messages) RuleAgentRequest() string {
 	return Catalog.Format(msgs.locale, "ruleAgentRequest", nil)
+}
+
+// RuleAfterStop says "After Stop"
+// in the language the app shows.
+//
+// The name of the rule of the approval an agent needs to connect to a phone
+// again after the person stopped its task there.
+func RuleAfterStop() string {
+	return i18n.Say(func(l string) string { return In(l).RuleAfterStop() })
+}
+
+// RuleAfterStop says "After Stop"
+// in the language of msgs.
+//
+// The name of the rule of the approval an agent needs to connect to a phone
+// again after the person stopped its task there.
+func (msgs Messages) RuleAfterStop() string {
+	return Catalog.Format(msgs.locale, "ruleAfterStop", nil)
 }
 
 // RuleAgentScope says "Agent scope"
@@ -37598,8 +38102,8 @@ func (msgs Messages) UnlockErrWrongPIN(name string) string {
 // UnlockFromHere says "Unlock it from here when you or an agent need it."
 // in the language the app shows.
 //
-// The locked phone's card, when its PIN is saved: above the unlock button.
-// The card is in a narrow side panel.
+// The locked phone's card, when its PIN is saved or it needs none: above
+// the unlock button. The card is in a narrow side panel.
 func UnlockFromHere() string {
 	return i18n.Say(func(l string) string { return In(l).UnlockFromHere() })
 }
@@ -37607,8 +38111,8 @@ func UnlockFromHere() string {
 // UnlockFromHere says "Unlock it from here when you or an agent need it."
 // in the language of msgs.
 //
-// The locked phone's card, when its PIN is saved: above the unlock button.
-// The card is in a narrow side panel.
+// The locked phone's card, when its PIN is saved or it needs none: above
+// the unlock button. The card is in a narrow side panel.
 func (msgs Messages) UnlockFromHere() string {
 	return Catalog.Format(msgs.locale, "unlockFromHere", nil)
 }
@@ -37743,6 +38247,26 @@ func UnlockOnPhoneWrongPIN(end string) string {
 // below lets the person try it once more. end as in unlockOnPhone.
 func (msgs Messages) UnlockOnPhoneWrongPIN(end string) string {
 	return Catalog.Format(msgs.locale, "unlockOnPhoneWrongPIN", map[string]any{"end": end})
+}
+
+// UnlockOpen says "Unlock"
+// in the language the app shows.
+//
+// The button that unlocks a locked phone whose lock screen asks for nothing
+// (Android's Swipe), in place of "Unlock with Touch ID" (or the platform's
+// word): it needs no PIN and no confirming.
+func UnlockOpen() string {
+	return i18n.Say(func(l string) string { return In(l).UnlockOpen() })
+}
+
+// UnlockOpen says "Unlock"
+// in the language of msgs.
+//
+// The button that unlocks a locked phone whose lock screen asks for nothing
+// (Android's Swipe), in place of "Unlock with Touch ID" (or the platform's
+// word): it needs no PIN and no confirming.
+func (msgs Messages) UnlockOpen() string {
+	return Catalog.Format(msgs.locale, "unlockOpen", nil)
 }
 
 // UnlockOrOnPhone says "or unlock it on the phone"

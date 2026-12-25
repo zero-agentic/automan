@@ -1437,7 +1437,8 @@ func (v *jobView) drawerOf(row *mg.Memo[jobRow]) {
 		mg.ScrollView().Style(s.Grow(1), s.MinHeight(0), s.Padding(sp4), s.Gap(sp4)).Children(func() {
 			mg.Dynamic(func() { stateCell(row.Get()) })
 			mg.Show(func() bool { r := row.Get(); return r.kind == rowHeld && r.sub.Held != nil }, func() {
-				a.heldCard(needsJob{v.id, v.job.Get}, func() subRow { r := row.Get(); return subRow{n: r.n, sub: r.sub} })
+				a.heldCard(needsJob{v.id, v.job.Get}, func() subRow { r := row.Get(); return subRow{n: r.n, sub: r.sub} },
+					func() string { return strconv.Itoa(row.Get().n) })
 			})
 			mg.Show(func() bool { return len(v.job.Get().Columns) > 0 }, func() {
 				drawerSection(locales.JobsInputs(), func() {

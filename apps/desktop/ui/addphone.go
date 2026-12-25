@@ -67,6 +67,7 @@ type linkState struct {
 	awayKick    *mg.Signal[int] // reads Use away from home again at once
 	awayAsk     *asked
 	handAsk     *asked
+	handAddr    string // the address handAsk's dialog starts from
 
 	// awake keeps the computer from idle sleep while a phone is away;
 	// tests replace it.

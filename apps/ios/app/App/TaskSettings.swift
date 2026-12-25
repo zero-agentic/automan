@@ -10,7 +10,7 @@ import Foundation
 enum TaskSettings {
     static let anthropic = "anthropic"
     static let openai = "openai"
-    static let defaultModel = "claude-opus-5-5"
+    static let defaultModel = "claude-opus-5-6"
 
     static let stepChoices = [25, 50, 100, 200, 500]
     static let minuteChoices = [5, 10, 20, 30, 60]

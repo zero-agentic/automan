@@ -61,6 +61,9 @@ func TestRPAMCPTools(t *testing.T) {
 	if fw.got.FlowID != "iphone-pro" || fw.got.Vars["email"] != "a@example.com" || fw.got.Device == "" {
 		t.Fatalf("unexpected FlowRunRequest: %+v", fw.got)
 	}
+	if fw.got.Agent.Owner == nil {
+		t.Error("the flow does not share the Stops of the session that asked for it")
+	}
 	txt := resultText(res)
 	if !strings.HasPrefix(txt, "running · task_id: t3f9c · Pixel 9 · steps: 0\n") ||
 		!strings.Contains(txt, "Automan started “RPA: iPhone Pro Flow” on Pixel 9.") || !strings.Contains(txt, "Follow it with phone_task_wait.") {

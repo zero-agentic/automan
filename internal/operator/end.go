@@ -27,7 +27,11 @@ func (s *stretch) end(_ context.Context, end runtime.End, summary string, ran *a
 		return s.localEnd(end, summary, ran)
 	}
 	if end == runtime.Stopped {
-		return ru.stoppedEnd()
+		if end, _ = ru.stoppedEnd(); end == Cancelled {
+			return end, ""
+		}
+		// The summary is why, when a Stop kept the task off the phone.
+		return end, summary
 	}
 	if ran == nil {
 		return end, summary

@@ -158,7 +158,8 @@ type chatUsage struct {
 	PromptTokens        int64 `json:"prompt_tokens"`
 	CompletionTokens    int64 `json:"completion_tokens"`
 	PromptTokensDetails struct {
-		CachedTokens int64 `json:"cached_tokens"`
+		CachedTokens     int64 `json:"cached_tokens"`
+		CacheWriteTokens int64 `json:"cache_write_tokens"`
 	} `json:"prompt_tokens_details"`
 }
 
@@ -287,8 +288,8 @@ func readChat(body io.Reader, o *out) error {
 }
 
 func (u chatUsage) of() ai.Usage {
-	cached := u.PromptTokensDetails.CachedTokens
-	return usageOf(max(0, u.PromptTokens-cached), u.CompletionTokens, cached, 0)
+	cached, written := u.PromptTokensDetails.CachedTokens, u.PromptTokensDetails.CacheWriteTokens
+	return usageOf(max(0, u.PromptTokens-cached-written), u.CompletionTokens, cached, written)
 }
 
 // mapFinishReason is the StopReason of Chat Completions' finish_reason.

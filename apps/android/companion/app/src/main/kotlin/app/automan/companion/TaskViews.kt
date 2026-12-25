@@ -371,7 +371,7 @@ class NeedCard(private val activity: Activity, private val look: Look, private v
 
     private val res = activity.resources
 
-    val view: LinearLayout = LinearLayout(activity).apply {
+    val view = GuardedLayout(activity).apply {
         orientation = LinearLayout.VERTICAL
         setPadding(look.dp(14), look.dp(12), look.dp(14), look.dp(12))
     }
@@ -439,9 +439,13 @@ class NeedCard(private val activity: Activity, private val look: Look, private v
         val id = need.optString("id")
         if (id == shownId) return
         shownId = id
+        view.cameUp()
         problem.say("")
         showButtons(need, approval)
     }
+
+    /** The card came to the screen, or moved on it. */
+    fun cameUp() = view.cameUp()
 
     /** Says why the answer did not go, and lets the person answer again. */
     fun error(why: String) {
@@ -535,5 +539,47 @@ class NeedCard(private val activity: Activity, private val look: Look, private v
 
     companion object {
         private const val MENU_W = 240
+    }
+}
+
+/**
+ * The cards of the requests besides the one the box answers
+ * (Steering.otherNeeds), one below another. One that comes or goes may move
+ * the others: they all take no touch for a moment then.
+ */
+class NeedList(
+    private val activity: Activity,
+    private val look: Look,
+    private val decide: (NeedCard, JSONObject, String) -> Unit,
+) {
+    val view = LinearLayout(activity).apply { orientation = LinearLayout.VERTICAL }
+    private val cards = LinkedHashMap<String, NeedCard>()
+
+    fun show(needs: List<JSONObject>) {
+        val ids = needs.map { it.optString("id") }
+        val moved = ids != cards.keys.toList()
+        if (moved) {
+            val before = HashMap(cards)
+            cards.clear()
+            view.removeAllViews()
+            for (id in ids) {
+                val card = before.remove(id) ?: newCard()
+                cards[id] = card
+                view.addView(card.view, look.below(12))
+            }
+            for (gone in before.values) gone.show(null)
+        }
+        needs.forEachIndexed { i, need -> cards.getValue(ids[i]).show(need) }
+        if (moved) cameUp()
+        view.shown(needs.isNotEmpty())
+    }
+
+    /** The cards came to the screen, or moved on it. */
+    fun cameUp() = cards.values.forEach { it.cameUp() }
+
+    private fun newCard(): NeedCard {
+        lateinit var card: NeedCard
+        card = NeedCard(activity, look) { need, decision -> decide(card, need, decision) }
+        return card
     }
 }

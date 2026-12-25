@@ -20,7 +20,7 @@ class ModelSheetTest {
         ).map { (s, o) -> s.id to o.map { it.model } }
         assertEquals(
             listOf(
-                "anthropic" to listOf("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"),
+                "anthropic" to listOf("claude-opus-5-6", "claude-opus-5-5", "claude-sonnet-5-6", "claude-sonnet-5-5", "claude-haiku-5-5"),
                 "deepseek" to listOf("deepseek-flash", "deepseek-pro-typed"),
                 // The task's own service, whose key is gone: only its model.
                 "kimi-cn" to listOf("kimi-k3"),

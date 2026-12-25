@@ -28,7 +28,7 @@ func (a *app) dock(dev *mg.Memo[gateway.DeviceView]) {
 	}, sameNeeds)
 	ctl := a.controlMemo(dev)
 	mg.ScrollView().Style(dockStyle).Children(func() {
-		mg.For(mine, needKey, a.needCard)
+		a.needCards(mine)
 		type fallback uint8
 		const (
 			fbNone fallback = iota
@@ -90,5 +90,13 @@ func (a *app) allPhonesDock() {
 		}
 		return out
 	}, sameNeeds)
-	mg.For(none, needKey, a.needCard)
+	a.needCards(none)
+}
+
+// needCards are the cards of needs, one under the other. The dock grows up
+// from the box, so one that comes or goes moves them all.
+func (a *app) needCards(needs *mg.Memo[[]gateway.NeedView]) {
+	mg.For(needs, needKey, func(n gateway.NeedView) {
+		a.needCard(n, func() string { return upTo(needs.Get(), "") })
+	})
 }

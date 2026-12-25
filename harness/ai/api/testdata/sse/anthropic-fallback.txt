@@ -23,7 +23,7 @@ done toolUse
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-opus-5-5",
   "Usage": {
     "Input": 2140,
     "Output": 96,

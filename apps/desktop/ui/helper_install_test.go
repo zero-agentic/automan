@@ -173,9 +173,10 @@ func TestIPhoneHelperInstallTeams(t *testing.T) {
 }
 
 // TestIPhoneHelperInstallLite: once Automan installed its lite app (a free
-// Apple ID's), a dialog says what to do on the phone: install LocalDevVPN
-// from the App Store, give it Automan's addresses and connect it. The steps
-// the install showed meanwhile are the usual ones.
+// Apple ID's), a dialog says what to do on the phone: download LocalDevVPN
+// again from the App Store's purchases, give it Automan's addresses and
+// connect it. It links to no store page, which LocalDevVPN no longer has.
+// The steps the install showed meanwhile are the usual ones.
 func TestIPhoneHelperInstallLite(t *testing.T) {
 	ta, id, opened := helperApp(t)
 	ta.setXcode(true)
@@ -198,16 +199,15 @@ func TestIPhoneHelperInstallLite(t *testing.T) {
 		}
 	}
 	// The same app and addresses as the command line says.
-	if localDevVPNStore != ios.LocalDevVPNStore || localDevVPNTunnelIP != ios.LocalDevVPNTunnelIP || localDevVPNDeviceIP != ios.LocalDevVPNDeviceIP {
+	if localDevVPNTunnelIP != ios.LocalDevVPNTunnelIP || localDevVPNDeviceIP != ios.LocalDevVPNDeviceIP {
 		t.Errorf("LocalDevVPN differs from internal/driver/ios's")
-	}
-	press(t, tt, locales.HelperLiteStore())
-	if *opened != localDevVPNStore {
-		t.Errorf("the App Store link opened %q", *opened)
 	}
 	press(t, tt, locales.HelperLiteDone())
 	if ta.link.liteOpen.Peek() || tt.HasText(locales.HelperLiteTitle(name)) {
 		t.Errorf("the dialog stays: %q", tt.Texts())
+	}
+	if *opened != "" {
+		t.Errorf("the dialog opened %q", *opened)
 	}
 
 	// The full app needs nothing more.

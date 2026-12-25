@@ -75,6 +75,7 @@ class AskActivity : Activity() {
     private lateinit var pictures: LinearLayout
 
     private var shared = "" // text or a link shared with the task
+    private var sharedCut = false // it was longer than MAX_SHARED
     private val images = mutableListOf<Steering.Picture>()
     private var reading = false // shared pictures are being read
     private var state: JSONObject? = null
@@ -159,6 +160,7 @@ class AskActivity : Activity() {
             Mode.SHARE -> R.string.phone_ask_share_title
             Mode.TASK -> R.string.phone_ask_task_title
         }
+        setTitle(title) // told apart from the task screen (Front)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -280,7 +282,11 @@ class AskActivity : Activity() {
         val i = intent
         val text = listOfNotNull(i.getStringExtra(Intent.EXTRA_SUBJECT), i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString())
             .map { it.trim() }.filter { it.isNotEmpty() }.distinct().joinToString("\n")
-        shared = text.take(MAX_SHARED)
+        val cut = SharedText.cut(text, MAX_SHARED)
+        shared = cut ?: text
+        sharedCut = cut != null
+        val cutNote = if (sharedCut) getString(R.string.phone_ask_first_characters, MAX_SHARED) else null
+        note.say(cutNote)
         if (shared.isNotEmpty()) {
             pictures.addView(look.text(shared, Look.SMALL, look.ink2).apply {
                 maxLines = 4
@@ -302,7 +308,7 @@ class AskActivity : Activity() {
         // tells then. A stream that is no picture fails to decode.
         val wanted = uris.filter { (contentResolver.getType(it) ?: i.type)?.startsWith("image/") == true }
         if (wanted.size > Pictures.MAX) {
-            note.say(getString(R.string.phone_ask_first_pictures, Pictures.MAX))
+            note.say(listOfNotNull(cutNote, getString(R.string.phone_ask_first_pictures, Pictures.MAX)).joinToString("\n"))
         }
         if (wanted.isEmpty()) {
             if (shared.isEmpty()) {
@@ -334,7 +340,7 @@ class AskActivity : Activity() {
                     }, LinearLayout.LayoutParams(look.dp(72), look.dp(72)).apply { marginStart = look.dp(if (pictures.childCount > 0) 8 else 0) })
                 }
                 if (failed) {
-                        note.say(getString(R.string.phone_ask_picture_failed))
+                    note.say(listOfNotNull(cutNote, getString(R.string.phone_ask_picture_failed)).joinToString("\n"))
                 }
                 render()
             }
@@ -386,6 +392,7 @@ class AskActivity : Activity() {
             }
             val req = Steering.attach(settings.startRequest(task, key.orEmpty(), id), Steering.Extra(imagesNow, mode == Mode.SCREEN))
             if (sharedNow.isNotEmpty()) req.put("shared", sharedNow)
+            if (sharedCut) req.put("shared_cut", true)
             // The panel goes first, so that the task's first screen is the
             // app's, not Automan's; the Working pill then shows the task.
             // The theme has no window animations, but Android still

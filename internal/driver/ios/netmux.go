@@ -38,8 +38,9 @@ import (
 // network to it.
 //
 // On macOS Apple's usbmuxd lists phones on Wi-Fi itself, and Automan runs a
-// usbmuxd of its own for one case only: a Mac on an iPhone's own Personal
-// Hotspot (#235), where usbmuxd dials only the phone's IPv6 link-local
+// usbmuxd of its own for two cases only. One is vphone 3.x virtual iPhones,
+// which are on a usbmuxd of their machine's (vphone.go). The other is a Mac
+// on an iPhone's own Personal Hotspot (#235), where usbmuxd dials only the phone's IPv6 link-local
 // address and gives up, while lockdown answers at the phone's address
 // there, hotspotPhone. Once lostPhones finds such a phone (lost.go: its
 // records name that address, and this Mac has one in hotspotNet),
@@ -96,18 +97,22 @@ type muxState struct {
 	pairFn     func(udid string) (netmux.PairInfo, error)
 	probeFn    func(ctx context.Context, addr netip.Addr) bool
 	identifyFn func(ctx context.Context, addr netip.Addr) (string, bool)
+	verifyFn   func(ctx context.Context, addr netip.Addr, udid string) bool
 	localFn    func() []netip.Addr // this computer's addresses
 	dir        string              // where the socket goes instead of a new folder
 	pairs      string              // where the pair records are instead of netmux.LockdownDir
 	upstream   string              // the system's usbmuxd instead of go-ios's default
+	vphoneFn   func() []string     // the vphone machines' usbmuxd sockets (vphone.go)
+
+	vphoneSkipped bool // said once that vphone machines are found but there is no usbmuxd of its own
 }
 
 // everywhere reports whether the provider looks for every phone on Wi-Fi
 // itself, as on Linux and Windows (ownMuxOS).
 func (m *muxState) everywhere() bool { return !m.macOS && (ownMuxOS() || m.anyOS) }
 
-// hotspotOnly reports whether it looks only for phones whose own Personal
-// Hotspot this computer is on, as on macOS.
+// hotspotOnly reports whether, on Wi-Fi, it looks only for phones whose own
+// Personal Hotspot this computer is on, as on macOS.
 func (m *muxState) hotspotOnly() bool { return m.macOS || (runtime.GOOS == "darwin" && !m.anyOS) }
 
 // stopLocked ends the search; the phones it found leave the list. The
@@ -171,6 +176,9 @@ func (p *Provider) findLocked(udids func() []string, accept func(netip.Addr) boo
 	}
 	if m.identifyFn != nil {
 		f.IdentifyFn = m.identifyFn
+	}
+	if m.verifyFn != nil {
+		f.VerifyFn = m.verifyFn
 	}
 	if m.pairFn != nil {
 		f.PairFn = m.pairFn
@@ -413,7 +421,7 @@ func (p *Provider) serveMuxLocked(upstream string, l net.Listener, addr string) 
 	// (netmux/heartbeat.go). Not in tests, which list made-up phones.
 	m.mux.Heartbeat = m.dir == ""
 	if m.hotspotOnly() {
-		p.logger().Info("iphone: running a usbmuxd of its own for phones whose Personal Hotspot this Mac is on; it hands everything else to the system's usbmuxd", "usbmuxd", upstream, "socket", addr)
+		p.logger().Info("iphone: running a usbmuxd of its own for phones the system's does not reach (on their own Personal Hotspot, or vphone 3.x virtual iPhones); it hands everything else to the system's usbmuxd", "usbmuxd", upstream, "socket", addr)
 		return
 	}
 	p.logger().Info("iphone: looking for iPhones and iPads on Wi-Fi itself; this computer's usbmuxd does not list them there by itself", "usbmuxd", upstream)

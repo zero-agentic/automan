@@ -7,6 +7,8 @@ What changed for people in each release of Automan, newest first. Versions are s
 #### Breaking
 
 - The web mirror and the approvals page in the browser are replaced by the web console: Settings › Phones › Web console, or `automan daemon --console` (replacing `--mirror`). No links, tokens or passkeys: a browser on this computer opens http://localhost:7466; devices signed in to Tailscale as you open this computer's tailnet address over HTTPS, once HTTPS certificates are on for your tailnet in Tailscale's admin console (Settings has a button that opens that page; the first certificate takes about a minute, and the console works on this computer meanwhile); with **Devices on the local network too** (or `--console-lan`), any device on the same network opens it without saying who it is, after the browser's warning about the certificate the first time.
+- Stop now holds until you allow the agent back, however long ago it was. When a stopped agent wants the phone again, Automan asks you, naming the task you stopped and when; if you deny or don't answer, it can't ask again for at least 10 minutes. It covers the tasks an agent hands Automan too, and remote agents, which used to come back by themselves after 10 minutes. Continuing a stopped task yourself needs no approval, and a new conversation of an agent on this computer is not held, as before.
+- Ask Automan's default model is now Claude Opus 5.6, at the price of Opus 5.5, for everyone who has not chosen one. Anthropic requires 30-day data retention for it: an organization with zero data retention gets an error and can choose Opus 5.5 in Settings.
 
 #### Features
 
@@ -16,11 +18,41 @@ What changed for people in each release of Automan, newest first. Versions are s
 - Web console: the assistant of all phones, with its plans and the tasks it hands out, new chats, history, messages to a running chat and Stop. Its box is the desktop's: pictures, files and long pasted text (drop or paste them too), skills, reasoning, permission mode, agent, model with prices, and how much of the context is used.
 - Web console: flows (outline and run), schedules (change who a flow or template schedule goes to, pause, run now), datasets (table and CSV) and Activity (search and CSV).
 - A phone an agent uses can watch the console in its own browser but change nothing there, so the agent cannot answer its own approvals.
+- Android phones whose screen lock is Swipe need no PIN in Automan: tasks open the lock by themselves, scheduled ones too, and you unlock the phone from the computer with one click.
+- Ask Automan offers Claude Opus 5.6 and Sonnet 5.6, newer GPT, Gemini, Qwen and GLM models with their prices, and Rapid-MLX, a model server for Macs with Apple silicon.
+- Agents can double- or triple-tap (`phone_tap` with `count`), as one quick gesture.
+- Agents can save the report of a task they handed Automan (`phone_task_export`), with its steps and screenshots, for up to a day after it ended.
+- Virtual iPhones that vphone 3 runs on your Mac show up beside your real iPhones.
+- **Use away from home** offers **Enter address…** when Tailscale runs on the computer but Automan can't see it on the phone, for Android phones that run Tailscale without Android's VPN. Not tried with such an app on a phone yet.
+
+#### Improvements
+
+- Approvals on the computer, in the web console and on Android phones take no click for half a second after they come up or move, and keys answer only the approval you went to, so a click or Return meant for something else no longer answers one you have not read.
+- A scheduled task whose time comes up while Automan is still connecting to the phone waits up to 3 minutes for it instead of being skipped.
+- When a phone drops off for a moment, Ask Automan waits for it, looks at the screen again and goes on.
+- Agents that connect while Automan is still opening a phone or an iOS Simulator wait for it, and the list of phones says which are Simulators or emulators.
+- Automan and Appium can use the same iOS Simulator at the same time, and Automan starts its Simulator helper again when it stops. The helper is built again once after this update, which takes about a minute.
+- Memory keeps everyday notes with numbers, such as a payday, a metro line or a budget.
+- Activity shows all the tasks Automan keeps, not only the newest 200, and Tab passes the list in one step.
+- Automan notifies you every time an agent waits for you to unlock a phone, and takes the notification back once it is unlocked. On GNOME, approvals send a notification too, as other windows can cover them.
+- Linux: quit Automan from its window with Ctrl+Q or File › Quit.
 
 #### Fixes
 
 - A flow proposed by the assistant (rpa_propose), and a flow schedule, now bring back what its agent steps collect, as a flow run from its panel does.
 - Editing a flow schedule keeps its flow and phones instead of turning it into a task schedule.
+- Automan asks before every way an agent can press a pay button: a swipe or drag that stays on it, Enter or a space while it has the focus, and text typed while nothing has the focus. More pay, install and call buttons are recognized in Chinese, Japanese and English, and signing out beside a price is no longer taken for a payment.
+- One-time codes in parentheses or under more names, and login codes and tokens inside links and nested JSON in network traffic, are hidden from agents.
+- The cost shown for OpenAI's models, and the cost limit, include what OpenAI charges for writing its prompt cache.
+- If Automan cannot read its settings file, it keeps the whole history and shares no usage statistics, instead of deleting activity older than 30 days.
+- iPhone typing works in apps whose fields let go of the cursor when the on-screen keyboard hides, and in apps that ignore pasted text.
+- iPhone: swipes that start near an edge go home or back, unlocking wakes a dark screen first, an accessibility service that stops answering is restarted once before you are asked to restart the phone, and Automan says when a VPN on the iPhone may be why no picture comes.
+- Android: taps land in the right place after folding or unfolding and on phones that send a smaller picture than their screen, a rotation set while the screen is read stays, and sliders are read with their value.
+- A phone setting an agent was changing when you stopped the task is put back too.
+- When you watch a task's recording, the outline is around what the agent acted on. Smaller recordings made before this update show no outline.
+- Dragging a paused recording's timeline stops on the picture at that time, also after the phone was turned.
+- Exporting a long history no longer leaves out screenshots, and deleting old activity no longer keeps agents waiting after Automan starts.
+- Web console: a phone that sends its HEVC video settings in separate pieces is shown instead of staying blank.
 
 ## 0.1.2 (2026-12-17)
 

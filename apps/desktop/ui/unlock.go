@@ -17,7 +17,8 @@ import (
 // in phones/pins.json (Options.PINs) and never reads it back: when the
 // person clicks Unlock, the gateway reads it and enters it on the phone.
 // The PIN being typed lives in its form's field until Save, and the form
-// goes with what it is in.
+// goes with what it is in. A phone whose lock screen asks for nothing
+// (DeviceView.LockOpen) unlocks without a PIN.
 
 // pinState is the PINs' part of the client.
 type pinState struct {
@@ -110,21 +111,33 @@ func (a *app) forgetPIN(id string) {
 }
 
 // unlockReady reports whether this computer could unlock the phone: its
-// driver can, a PIN is saved and the setting is on; followed.
+// driver can, a PIN is saved or the lock asks for none, and the setting is
+// on; followed.
 func (a *app) unlockReady(id string) bool {
 	d := a.deviceOf(id)
-	return d != nil && d.Features.Unlock && a.settings.Get().UnlockFromComputer && a.phone.pins.saved.Get()[id]
+	return d != nil && d.Features.Unlock && a.settings.Get().UnlockFromComputer && (d.LockOpen || a.phone.pins.saved.Get()[id])
 }
+
+// lockOpen reports whether the phone's lock screen asks for nothing;
+// followed.
+func (a *app) lockOpen(id string) bool {
+	d := a.deviceOf(id)
+	return d != nil && d.LockOpen
+}
+
+// refusedPIN reports whether the phone refused its saved PIN, which says
+// nothing about a lock screen that asks for none.
+func (a *app) refusedPIN(id string) bool { return a.phone.pins.wrong.Has(id) && !a.lockOpen(id) }
 
 // canUnlockHere reports whether to offer Unlock: this computer could
 // unlock the phone and the phone has not refused its saved PIN.
-func (a *app) canUnlockHere(id string) bool { return a.unlockReady(id) && !a.phone.pins.wrong.Has(id) }
+func (a *app) canUnlockHere(id string) bool { return a.unlockReady(id) && !a.refusedPIN(id) }
 
 // canRetryUnlock reports whether to offer Try again: the phone refused its
 // saved PIN, which Automan enters again only when the person asks. A PIN
 // that was entered right can still be refused, say when the phone asked
 // for a fingerprint first.
-func (a *app) canRetryUnlock(id string) bool { return a.phone.pins.wrong.Has(id) && a.unlockReady(id) }
+func (a *app) canRetryUnlock(id string) bool { return a.refusedPIN(id) && a.unlockReady(id) }
 
 // unlock enters the phone's saved PIN, and says in plain words what went
 // wrong.
@@ -173,12 +186,16 @@ func unlockError(err error, name string) string {
 	return locales.UnlockErrOther(name, err.Error())
 }
 
-// unlockButton is the Unlock button, which says when it is at work.
+// unlockButton is Unlock from this computer, or Unlock for a lock that asks
+// for no PIN, which says when it is at work.
 func (a *app) unlockButton(id string) mg.Element {
 	busy := func() bool { return a.phone.pins.unlocking.Has(id) }
 	label := func() string {
 		if busy() {
 			return locales.UnlockBusy()
+		}
+		if a.lockOpen(id) {
+			return locales.UnlockOpen()
 		}
 		return locales.UnlockButton()
 	}
@@ -214,7 +231,9 @@ func (a *app) unlockControls(n gateway.NeedView) {
 	mg.Show(func() bool { return a.canUnlockHere(id) }, func() {
 		a.unlockButton(id).Style(s.MarginTop(12), s.Width(s.Fill))
 		mg.Text(locales.UnlockOrOnPhone()).Style(secondary, s.TextAlign(s.Center), s.MarginTop(8))
-		mg.Text(locales.PinKept()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.TextAlign(s.Center), s.MarginTop(6))
+		mg.Show(func() bool { return !a.lockOpen(id) }, func() {
+			mg.Text(locales.PinKept()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3), s.TextAlign(s.Center), s.MarginTop(6))
+		})
 	}, func() {
 		mg.Text(func() string { return a.unlockElsewhere(id, "") }).Style(secondary, s.MarginTop(10))
 		mg.Show(func() bool { return a.canRetryUnlock(id) }, func() {
@@ -230,7 +249,7 @@ func (a *app) unlockControls(n gateway.NeedView) {
 // from being unlocked from here; followed.
 func (a *app) pinMissing(d gateway.DeviceView) bool {
 	saved, known := a.phone.pins.saved.Get()[d.Info.ID]
-	return d.Features.Unlock && a.settings.Get().UnlockFromComputer && known && !saved
+	return d.Features.Unlock && !d.LockOpen && a.settings.Get().UnlockFromComputer && known && !saved
 }
 
 // unlockElsewhere says how to unlock a phone that this computer cannot
@@ -249,7 +268,7 @@ func (a *app) unlockElsewhere(id, then string) string {
 		return locales.UnlockOnPhone(end)
 	case !a.settings.Get().UnlockFromComputer:
 		return locales.UnlockOnPhoneOff(end)
-	case st.wrong.Has(id):
+	case a.refusedPIN(id):
 		return locales.UnlockOnPhoneWrongPIN(end)
 	case known && !saved:
 		return locales.UnlockOnPhoneSavePIN(end)
@@ -401,8 +420,8 @@ func (a *app) pinRow(dev *mg.Memo[gateway.DeviceView]) {
 
 // lockCard is shown on a locked phone's panel while nothing needs the
 // person: it tells them the phone can be unlocked from this computer, and
-// offers to save its PIN when none is saved, or to unlock it when one is.
-// Without it nobody would know the feature exists until an agent hits the
+// offers to save its PIN when none is saved, or to unlock it when one is or
+// it needs none. Without the card nobody would know the feature exists until an agent hits the
 // lock screen.
 func (a *app) lockCard(dev *mg.Memo[gateway.DeviceView]) {
 	st := &a.phone.pins
@@ -416,7 +435,7 @@ func (a *app) lockCard(dev *mg.Memo[gateway.DeviceView]) {
 	)
 	which := func() card {
 		d := dev.Get()
-		canUnlock, missing, wrong := a.canUnlockHere(id), a.pinMissing(d), st.wrong.Has(id)
+		canUnlock, missing, wrong := a.canUnlockHere(id), a.pinMissing(d), a.refusedPIN(id)
 		switch {
 		case !canUnlock && !missing && !wrong:
 			return cardNone // this computer cannot unlock it: the mirror's lock says enough
@@ -445,7 +464,9 @@ func (a *app) lockCard(dev *mg.Memo[gateway.DeviceView]) {
 			case cardUnlock:
 				mg.Text(locales.UnlockFromHere()).Style(secondary, s.LineHeight(1.4))
 				a.unlockButton(id).Style(s.MarginTop(4), s.Width(s.Fill))
-				mg.Text(locales.PinKept()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+				mg.Show(func() bool { return !a.lockOpen(id) }, func() {
+					mg.Text(locales.PinKept()).Style(s.FontSize(fsCaption), s.TextColor(pal.ink3))
+				})
 			default:
 				mg.Text(locales.UnlockPitch()).Style(secondary, s.LineHeight(1.4))
 				mg.Column().Style(s.Gap(8), s.MarginTop(4)).Children(func() { a.pinForm(dev, pinLock) })

@@ -223,7 +223,8 @@ func appsList(ch scopeChoice, rows *mg.Memo[[]appRow], first []string, missing *
 		mg.Show(func() bool { return len(picks.Get()) == 0 }, func() {
 			mg.Text(locales.SettingsAgentsAppsNone()).Style(s.FontSize(fsSmall), s.TextColor(pal.ink3)).Role(mg.RoleStatus)
 		}, func() {
-			mg.ScrollView().Style(appsBox).Children(func() {
+			// One stop of Tab, however many apps the phones have.
+			mg.ScrollView().FocusGroup(mg.Vertical).Style(appsBox).Children(func() {
 				mg.ForStore(picks.Get, func(p appPick) string { return p.key }, func(p *mg.Store[appPick]) {
 					checked := mg.NewSignal(p.Peek().on)
 					mg.Watch(func() bool { return p.Get().on }, func(v, _ bool) { checked.Set(v) })

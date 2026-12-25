@@ -10,6 +10,7 @@ import (
 	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
 )
@@ -42,6 +43,14 @@ type run struct {
 	// cancelled is set when the agent that handed Automan the task
 	// cancelled it: it ends as Cancelled, released as cancelled.
 	cancelled bool
+	// heldBack is set when the last stretch ended as stopped because an
+	// earlier Stop still kept its agent off the phone (gateway/afterstop.go),
+	// not because the person stopped this task.
+	heldBack bool
+	// owner is the MCP session that handed Automan the task, or carried it
+	// on last (gateway.AgentInfo.Owner); nil for the person's own. A stretch
+	// that runs keeps it: only continueRun sets it, before the next.
+	owner *gateway.Session
 	// note and thinking are what the model wrote and thought before its
 	// calls (Step.Note, Step.Thinking), answered when the answer came;
 	// first is the step of the answer's first call, from 1, 0 before it.

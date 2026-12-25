@@ -79,11 +79,18 @@ func TestAddIPhoneTrustRecord(t *testing.T) {
 	id := connectIPhone(t, ta, tt)
 	waitText(t, ta, tt, "the phone at the trust step", locales.AddPhoneIPhoneStepTrustWaiting())
 	detail := "The iPhone trusts this computer, but Apple's device service could not replace its pairing record here."
-	ta.api.SetIPhone(id, driver.Info{State: driver.StateUnauthorized, Setup: driver.SetupTrustRecord, Detail: detail})
+	stuck := driver.Info{State: driver.StateUnauthorized, Setup: driver.SetupTrustRecord, Detail: detail}
+	ta.api.SetIPhone(id, stuck)
 	waitText(t, ta, tt, "the pairing record problem", locales.AddPhoneIPhoneTrustRecordTitle())
 	if !tt.HasText(detail) || tt.HasText("tap Trust and enter its passcode") {
 		t.Errorf("the trust step: %q", tt.Texts())
 	}
+	if tt.HasText(locales.AddPhoneIPhoneTrustRecordCopy()) {
+		t.Error("a command to copy where the detail names none, as for a virtual iPhone")
+	}
+	stuck.Detail += "\n" + driver.PairRecordFixCommand(id)
+	ta.api.SetIPhone(id, stuck)
+	waitText(t, ta, tt, "the link that copies the command", locales.AddPhoneIPhoneTrustRecordCopy())
 	press(t, tt, locales.AddPhoneIPhoneTrustRecordCopy())
 	if got := tt.Clipboard(); got != driver.PairRecordFixCommand(id) {
 		t.Errorf("copied %q", got)

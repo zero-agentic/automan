@@ -39,6 +39,7 @@ type control struct {
 	// come back (gateway.TaskView.AgentLeft).
 	left bool
 	text controlText
+	ask  string // the approval the box answers, by id
 	// The buttons, in this order wherever they show.
 	takeOver, done, handBack, stop bool
 }
@@ -77,7 +78,8 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 		// The agent's words, without the final period.
 		reason = strings.TrimSuffix(strings.TrimSuffix(needTitle(ho), "."), "。")
 	}
-	holding := d.Status == gateway.DeviceInControl || t != nil && t.State == gateway.TaskPaused
+	ask := a.approvalOn(d.Info.ID)
+	holding := d.InControl || t != nil && t.State == gateway.TaskPaused
 	switch {
 	case holding && t != nil:
 		// Handing back answers a waiting handoff: Done, as before the
@@ -111,8 +113,8 @@ func (a *app) controlOf(d gateway.DeviceView, t *gateway.TaskView, conv *operato
 	case ctl.left:
 		ctl.state, ctl.takeOver = ctlWorking, true
 		ctl.text = controlText{locales.ControlLeft(ctl.agent), " · " + locales.ControlLeftWait()}
-	case a.approvalOn(d.Info.ID) || t != nil && t.State == gateway.TaskWaiting || conv != nil && conv.Waiting != "":
-		ctl.state, ctl.takeOver = ctlAnswer, true
+	case ask != "" || t != nil && t.State == gateway.TaskWaiting || conv != nil && conv.Waiting != "":
+		ctl.state, ctl.takeOver, ctl.ask = ctlAnswer, true, ask
 		ctl.text = controlText{bold: locales.ControlAnswer(ctl.agent)}
 	default:
 		ctl.state, ctl.takeOver = ctlWorking, true
@@ -140,14 +142,16 @@ func (a *app) controlMemo(dev *mg.Memo[gateway.DeviceView]) *mg.Memo[control] {
 		func(x, y control) bool { return reflect.DeepEqual(x, y) })
 }
 
-// approvalOn says an approval waits for the person on a phone; followed.
-func (a *app) approvalOn(device string) bool {
+// approvalOn is the id of the approval that waits for the person on a phone,
+// or "": not of an app kept on by another agent, which holds no task up;
+// followed.
+func (a *app) approvalOn(device string) string {
 	for _, n := range a.needs.Get() {
-		if n.DeviceID == device && n.Kind == gateway.NeedApproval {
-			return true
+		if n.DeviceID == device && n.Kind == gateway.NeedApproval && n.Rule != ruleAfterStop {
+			return n.ID
 		}
 	}
-	return false
+	return ""
 }
 
 // handoffFor returns the open handoff on a phone; followed. The gateway
@@ -230,7 +234,7 @@ func (a *app) backDraft(id string, ctl control) *draft {
 		st, ok := a.activeConv(id)
 		return active{st, ok}
 	})
-	if res.ok && ctl.task != "" && res.st.TaskID == ctl.task {
+	if res.ok && (ctl.task == "" || res.st.TaskID == ctl.task) {
 		return a.draftOf(res.st.ID)
 	}
 	return a.draftOf(newDraft(id))

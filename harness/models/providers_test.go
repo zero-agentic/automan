@@ -18,7 +18,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatal("a custom entry is a provider")
 	}
 	a, ok := l.Find(providers.Anthropic)
-	if !ok || a.On || len(a.Models) != 3 || !a.Models[0].On || a.Models[1].On || a.URL() != ai.AnthropicURL || a.APIOf() != ai.APIAnthropicMessages {
+	if !ok || a.On || len(a.Models) != 5 || !a.Models[0].On || a.Models[1].On || a.URL() != ai.AnthropicURL || a.APIOf() != ai.APIAnthropicMessages {
 		t.Fatalf("Anthropic: %+v", a)
 	}
 	if o, _ := l.Find("ollama"); !o.KeyOptional() || len(o.Models) != 0 {

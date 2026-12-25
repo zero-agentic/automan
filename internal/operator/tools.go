@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/harness/tools"
+	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 )
 
@@ -95,10 +96,15 @@ type finished struct {
 	summary string
 }
 
-// phone calls the phone's tool name.
+// phone calls the phone's tool name. A call that met the phone offline
+// waits for it, and says how that went (waitBack).
 func (s *stretch) phone(name string) func(context.Context, map[string]any) (agent.AgentToolResult, error) {
 	return func(ctx context.Context, args map[string]any) (agent.AgentToolResult, error) {
 		res := s.ru.call(ctx, s.cs, name, args)
+		if res.status == string(gateway.ErrDeviceOffline) {
+			s.dropped = true
+			res = res.with(s.ru.waitBack(ctx))
+		}
 		r := agent.TextResult(res.text, res.images...)
 		r.IsError, r.Details = res.isError, res
 		return r, nil
@@ -220,6 +226,29 @@ func (p phoneResult) message() string {
 	return p.status
 }
 
+// with is p with a line after its text, in what the transcript keeps too.
+func (p phoneResult) with(line string) phoneResult {
+	p.text += "\n" + line
+	if p.kept != nil {
+		k := *p.kept
+		k.Kept += "\n" + line
+		p.kept = &k
+	}
+	return p
+}
+
+// denial is what an approval_denied result says, with the person's note
+// after it, which has a line of its own before the message.
+func (p phoneResult) denial() string {
+	_, rest, _ := strings.Cut(p.text, "\n")
+	note, msg, ok := strings.Cut(rest, "\n")
+	if !ok || !strings.HasPrefix(note, "note: ") {
+		return p.message()
+	}
+	msg, _, _ = strings.Cut(msg, "\n")
+	return msg + " (" + note + ")"
+}
+
 // call calls a tool, waiting on by itself while the person decides on an
 // approval or a handoff: the result's approval_id goes back with the same
 // call, as the server's instructions tell agents. phone_batch is left to
@@ -261,6 +290,20 @@ func (ru *run) call(ctx context.Context, cs *sdk.ClientSession, name string, arg
 		a["approval_id"] = p.approvalID
 		args = a
 	}
+}
+
+// waitBack waits for the task's phone, which was offline when a call came,
+// and says how that went. A phone on Wi-Fi drops off for a moment, and the
+// model cannot wait by itself. The wait counts towards the limit of time.
+func (ru *run) waitBack(ctx context.Context) string {
+	back, step := ru.r.opt.Server.WaitBack(ctx, ru.req.Device)
+	switch {
+	case back:
+		return "Automan waited, and the phone is back. Look at the screen, then go on."
+	case step:
+		return "Automan waited, and the phone is connected again, but waits for the person to do a step first. Look at the screen: the result says which step. Then ask for it with phone_handoff."
+	}
+	return "Automan waited, but the phone did not come back. End the task with finish: say what you did and that the phone went offline."
 }
 
 // keptOf is the result's _meta under mcp.MetaKey, nil when it has none.

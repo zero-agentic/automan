@@ -13,19 +13,20 @@ import (
 	"github.com/zero-agentic/automan/internal/gateway"
 )
 
-// Tasks run by Automan's own agent for other agents: phone_task_run hands
-// it a whole task, which it does on its own with the model the person
-// chose in Automan, while the agent follows it with phone_task_status and
-// phone_task_wait, and may steer it with phone_task_steer. The task works
-// as the agent that handed it over (its approval as a new agent, its scope,
-// the person's rules), so it can do no more than that agent could itself;
-// approvals and Take over stay the person's alone. The person may steer and
-// continue it in Automan too, as their own task.
+// Tasks run by Automan's own agent for other agents: phone_task_run hands it
+// a whole task, which it does on its own with the model the person chose
+// in Automan, while the agent follows it with phone_task_status and
+// phone_task_wait, may steer it with phone_task_steer, and saves its
+// report with phone_task_export once it ended. The task works as the agent
+// that handed it over (its approval as a new agent, its scope, the
+// person's rules), so it can do no more than that agent could itself;
+// approvals and Take over stay the person's alone. The person may steer
+// and continue it in Automan too, as their own task.
 
 // TaskRequest is a task an agent hands Automan.
 type TaskRequest struct {
-	Agent    gateway.AgentInfo
-	Device   string // the phone's device id
+	Agent    gateway.AgentInfo // with the asking session as its Owner
+	Device   string            // the phone's device id
 	Task     string
 	Apps     []string
 	ReadOnly bool
@@ -43,13 +44,16 @@ const (
 // (TaskFlow) logs a step for each flow and teardown step as it ends; its
 // MaxSteps counts them all, and it has no model limits.
 type Task struct {
-	ID      string
-	Kind    TaskKind
-	Device  string // the phone's device id
-	Task    string
-	Model   string
-	Started time.Time
-	Ended   time.Time // zero while it runs
+	ID     string
+	Kind   TaskKind
+	Device string // the phone's device id
+	// Activity is the task's id in Activity (gateway.TaskView.ID), empty
+	// until Automan connected to the phone for it.
+	Activity string
+	Task     string
+	Model    string
+	Started  time.Time
+	Ended    time.Time // zero while it runs
 	// End is how it ended (runtime.End): done, failed, stopped, cancelled,
 	// steps, time, cost, refused, no_key, bad_key or error.
 	End     string
@@ -115,8 +119,9 @@ type Tasks interface {
 	Cancel(agent, id string) (Task, error)
 	// Steer gives the task a message from the agent: while it runs, read
 	// with its next step (DeliverSteer) or once it would stop
-	// (DeliverFollowUp); once it ended, carrying it on.
-	Steer(agent, id, text, deliverAs string) (Task, error)
+	// (DeliverFollowUp); once it ended, carrying it on. agent.Owner is the
+	// asking session, whose Stops then hold for the task.
+	Steer(agent gateway.AgentInfo, id, text, deliverAs string) (Task, error)
 }
 
 // SetTasks lets agents hand tasks to Automan's own agent through t; nil, as
@@ -243,6 +248,20 @@ func (s *Server) addTaskTools(srv *sdk.Server, remote bool) {
 			return s.taskSteer(req, remote, in), nil, nil
 		})
 
+	sdk.AddTool(srv, &sdk.Tool{Name: "phone_task_export", Title: "Save a task's report",
+		Description: "Save the report of a task you handed Automan, once it ended, however it ended: an HTML page of its steps with screenshots, and the same as JSON, " +
+			"as phone_release with export does for a task you did yourself. It uses no phone and asks nothing. A screen recording is not included. " +
+			"Automan keeps your ended tasks for a day at most, and none after it restarts; then the task is not_found.",
+		InputSchema: schema[taskIDIn](nil),
+		Annotations: &sdk.ToolAnnotations{DestructiveHint: boolp(false), OpenWorldHint: boolp(false)}},
+		func(ctx context.Context, req *sdk.CallToolRequest, in taskIDIn) (*sdk.CallToolResult, any, error) {
+			_, _, t, res := s.taskFind(req, remote, in.TaskID)
+			if res != nil {
+				return res, nil, nil
+			}
+			return s.result(req, remote, s.taskExport(ctx, t)), nil, nil
+		})
+
 	sdk.AddTool(srv, &sdk.Tool{Name: "phone_task_list", Title: "List your tasks",
 		Description: "List the tasks you handed Automan in the last day, running and ended, the newest first, with their task_id.",
 		InputSchema: schema[taskListIn](nil), Annotations: readOnly},
@@ -294,6 +313,19 @@ func taskNotFound(id string) *sdk.CallToolResult {
 		Message: fmt.Sprintf("You handed Automan no task %q in the last day. phone_task_list lists yours.", strings.TrimSpace(id))})
 }
 
+// taskExport saves the report of a task that ended.
+func (s *Server) taskExport(ctx context.Context, t Task) *gateway.Result {
+	switch {
+	case t.Running():
+		return &gateway.Result{Error: gateway.ErrInvalidArgument, Message: "The task is still running. Wait for its end with phone_task_wait, then save its report."}
+	case t.Kind == TaskFlow:
+		return &gateway.Result{Error: gateway.ErrUnsupported, Message: "A flow has no report to save. phone_task_status lists its steps and how each ended."}
+	case t.Activity == "":
+		return &gateway.Result{Error: gateway.ErrUnsupported, Message: "This task ended before Automan connected to the phone for it, so there is no report of it. phone_task_status says why."}
+	}
+	return s.g.ExportTask(ctx, t.Device, t.Activity)
+}
+
 func (s *Server) taskSteer(req *sdk.CallToolRequest, remote bool, in taskSteerIn) *sdk.CallToolResult {
 	tr, agent, t, res := s.taskFind(req, remote, in.TaskID)
 	if res != nil {
@@ -311,7 +343,8 @@ func (s *Server) taskSteer(req *sdk.CallToolRequest, remote bool, in taskSteerIn
 		return render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: "deliver_as is steer or follow_up."})
 	}
 	running := t.Running()
-	t, err := tr.Steer(agent.Name, t.ID, in.Message, deliver)
+	agent.Owner = s.session(req, remote)
+	t, err := tr.Steer(agent, t.ID, in.Message, deliver)
 	if err != nil {
 		if te, ok := err.(*TaskError); ok {
 			return render(&gateway.Result{Error: te.Code, Message: te.Message})
@@ -340,6 +373,7 @@ func (s *Server) taskRun(req *sdk.CallToolRequest, remote bool, in taskRunIn) *s
 	if res != nil {
 		return res
 	}
+	agent.Owner = s.session(req, remote)
 	t, err := tr.Run(TaskRequest{Agent: agent, Device: device, Task: in.Task, Apps: in.Apps, ReadOnly: in.ReadOnly})
 	if err != nil {
 		if te, ok := err.(*TaskError); ok {
@@ -353,7 +387,8 @@ func (s *Server) taskRun(req *sdk.CallToolRequest, remote bool, in taskRunIn) *s
 
 // taskDevice resolves the phone of phone_task_run to its device id: by id,
 // name, or the start of its id; with none, as phone_connect does, the one
-// phone online, or with none online the one that waits for a step.
+// phone online, or with none online the one Automan is opening, or the one
+// that waits for a step.
 func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 	var devs []gateway.DeviceView
 	if s.g != nil {
@@ -364,11 +399,11 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 		if found(d) {
 			continue
 		}
-		list = append(list, fmt.Sprintf("%s (device %q, %s)", d.Info.Name, d.Info.ID, d.Status))
+		list = append(list, gateway.PhoneLine(d.Info.Name, d.Info, d.Info.ID, string(d.Status)))
 	}
-	listed := strings.Join(list, ", ")
-	if listed == "" {
-		listed = "none"
+	listed := " none"
+	if len(list) > 0 {
+		listed = "\n- " + strings.Join(list, "\n- ")
 	}
 	if ref != "" {
 		for _, match := range []func(d gateway.DeviceView) bool{
@@ -388,17 +423,22 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 				return found[0], nil
 			}
 		}
-		return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("No phone matches %q. Connected phones: %s.", ref, listed)})
+		return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("No phone matches %q. Connected phones:%s", ref, listed)})
 	}
-	var online, waiting []string
+	var online, opening, waiting []string
 	for _, d := range devs {
 		switch {
-		case found(d), d.Status == gateway.DeviceOffline, d.Status == gateway.DeviceConnecting:
+		case found(d), d.Status == gateway.DeviceOffline:
+		case d.Status == gateway.DeviceConnecting:
+			opening = append(opening, d.Info.ID)
 		case d.Status == gateway.DeviceNeedsSetup:
 			waiting = append(waiting, d.Info.ID)
 		default:
 			online = append(online, d.Info.ID)
 		}
+	}
+	if len(online) == 0 {
+		online = opening
 	}
 	if len(online) == 0 {
 		online = waiting
@@ -409,7 +449,7 @@ func (s *Server) taskDevice(ref string) (string, *sdk.CallToolResult) {
 	case 1:
 		return online[0], nil
 	}
-	return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("Several phones are connected: %s. Pass device.", listed)})
+	return "", render(&gateway.Result{Error: gateway.ErrInvalidArgument, Message: fmt.Sprintf("Several phones are connected:%s\nPass device.", listed)})
 }
 
 // found reports whether the phone was found on Wi-Fi, or is new while
@@ -541,6 +581,10 @@ func taskMessage(t Task) string {
 	case "failed":
 		return "Automan's agent could not do the task. Its summary: " + nonEmpty(sum, "(none)")
 	case "stopped":
+		if sum != "" {
+			// A Stop kept it off the phone from the start.
+			return sum
+		}
 		return "The person stopped the task in Automan. Do not start it again unless they ask you to."
 	case "cancelled":
 		return "You cancelled the task."
@@ -553,7 +597,7 @@ func taskMessage(t Task) string {
 	case "bad_key":
 		return "The model's API did not accept Automan's key: " + nonEmpty(sum, "no reason given") + ". Ask the person to fix it in Automan's Settings › Agents › Ask Automan."
 	}
-	return "The task failed: " + nonEmpty(sum, "no reason given") + "."
+	return "The task failed: " + nonEmpty(strings.TrimSuffix(sum, "."), "no reason given") + "."
 }
 
 // flowMessage says what a flow's state means for the agent; once it ended,

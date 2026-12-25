@@ -721,7 +721,7 @@ func (r *Runner) steerTask(p *run, id, text string, mode policy.Mode) (Status, e
 		// It ended, and how is not recorded yet.
 		return s, ErrBusy
 	}
-	if err := r.continueRun(ru, m); err != nil {
+	if err := r.continueRun(ru, m, nil); err != nil {
 		return ru.status(), err
 	}
 	return ru.status(), nil

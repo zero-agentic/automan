@@ -46,12 +46,14 @@ func TestConfirmQuestion(t *testing.T) {
 			if tt.HasText(locales.NeedsAllowMore()) || !tt.HasText("+Oslo, Rome") || !tt.HasText("Automan") {
 				t.Errorf("the panel: %q", tt.Texts())
 			}
-			ct := newTester(t, func() { ta.needCard(n) }, 360, 700)
+			ct := newTester(t, func() { ta.cardAlone(n) }, 360, 700)
 			inLanguage(t, lang, ct)
 			ct.Frame()
 			if ct.HasText(locales.NeedsAllowMore()) || !ct.HasText("-Oslo") {
 				t.Errorf("the card: %q", ct.Texts())
 			}
+			tt.Advance(pastGuard)
+			press(t, tt, needTitle(n))
 			tt.Key(0, mg.KeyEnter)
 			if x := ta.float.answers.Peek(); len(x) != 1 || x[0].d != gateway.AllowOnce {
 				t.Errorf("Return: %+v", x)

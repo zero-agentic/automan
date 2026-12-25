@@ -14,6 +14,7 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/automan/internal/screen"
 )
 
 // Step screenshots: the gateway keeps a picture before and after each step
@@ -156,9 +157,10 @@ func (a *app) shotOf(before, after string) func() shotNow {
 	}
 }
 
-// shotScale is screenshot pixels per screen pixel, to place a step's
-// target on its screenshot. The gateway scales screenshots down by a whole
-// factor, which the live mirror's picture size gives; 0 when unknown.
+// shotScale is screenshot pixels per screen pixel, to place the target of a
+// step without its screen's size (StepView.Screen) on its screenshot. The
+// gateway scales screenshots down by a whole factor, which the live mirror's
+// picture size gives; 0 when unknown.
 func (a *app) shotScale(deviceID string, picH int) float32 {
 	m := a.phone.mirrors[deviceID]
 	if m == nil || picH == 0 {
@@ -214,7 +216,11 @@ func (a *app) shotView(deviceID string, st gateway.StepView, h float32, label, c
 					pt.Clip(r, rad, func() {
 						pt.Image(v.pic, r, mg.Contain)
 						// Thumbnails are too small for the outline to say anything.
-						if k := a.shotScale(deviceID, v.h); k > 0 && !st.Target.Empty() && h >= 120 {
+						k := float32(1)
+						if st.Screen == (screen.Size{}) {
+							k = a.shotScale(deviceID, v.h)
+						}
+						if k > 0 && !st.Target.Empty() && h >= 120 {
 							drawOverlay(pt, r, overlay{on: true, step: st, kind: stepDone}, float32(v.w)/k, float32(v.h)/k, true)
 						}
 					})

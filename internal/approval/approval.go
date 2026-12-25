@@ -56,7 +56,14 @@ const (
 	KindRequest Kind = "request" // phone_request_approval
 	KindHandoff Kind = "handoff" // phone_handoff: the agent waits for the person
 	KindConfirm Kind = "confirm" // a question of a conversation's permission mode (Gateway.Confirm)
+	// KindAfterStop is a phone_connect to a phone after the person stopped
+	// the agent's task there: it holds no phone.
+	KindAfterStop Kind = "after_stop"
 )
+
+// HoldsPhone reports whether the phone waits for the answer: a connection
+// that waits for one has no phone yet.
+func (k Kind) HoldsPhone() bool { return k != KindAgent && k != KindAfterStop }
 
 // Binding ties an approval to the call that opened it.
 type Binding struct {
@@ -96,6 +103,8 @@ type Request struct {
 	Point, To   screen.Point
 	Point2, To2 screen.Point
 	Path        []screen.Point
+	// Screen is the size of the screen Target and the points are on.
+	Screen screen.Size
 	// Diff is the change a file tool would make, as a unified diff; "" for
 	// other approvals.
 	Diff string
@@ -233,7 +242,12 @@ func newID() string {
 }
 
 // Open starts an approval and returns its snapshot.
-func (c *Center) Open(r Request) Info {
+func (c *Center) Open(r Request) Info { return c.open(r, false) }
+
+// OpenOnce reuses a matching card while it waits for an answer or a caller to collect it.
+func (c *Center) OpenOnce(r Request) Info { return c.open(r, true) }
+
+func (c *Center) open(r Request, once bool) Info {
 	now := time.Now()
 	timeout := r.Timeout
 	if timeout <= 0 {
@@ -250,6 +264,15 @@ func (c *Center) Open(r Request) Info {
 		info := e.Info
 		c.mu.Unlock()
 		return info
+	}
+	if once {
+		for _, x := range c.all {
+			if x.Binding == r.Binding && (x.State == Open || x.State == Decided) {
+				info := x.Info
+				c.mu.Unlock()
+				return info
+			}
+		}
 	}
 	c.all[e.ID] = e
 	id := e.ID
@@ -536,7 +559,7 @@ func (c *Center) Busy(device string) (Info, bool) {
 		return Info{}, false
 	}
 	for _, info := range c.List(true) {
-		if info.Binding.Device == device && info.Kind != KindAgent {
+		if info.Binding.Device == device && info.Kind.HoldsPhone() {
 			return info, true
 		}
 	}

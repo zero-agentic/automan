@@ -223,7 +223,7 @@ func TestProvidersAddAndPick(t *testing.T) {
 	at := askSettingsTester(t, ta)
 	press(t, at, locales.ProvidersPickModel())
 	settle(at)
-	if !at.HasText("gw-small") || at.HasText("Claude Opus 5.5") {
+	if !at.HasText("gw-small") || at.HasText("Claude Opus 5.6") {
 		t.Fatalf("the picker offers %q", at.Texts())
 	}
 	press(t, at, "gw-small")

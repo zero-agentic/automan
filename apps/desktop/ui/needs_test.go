@@ -114,7 +114,7 @@ func TestOneByOne(t *testing.T) {
 func needCardTester(t *testing.T, ta *testApp, n gateway.NeedView) *mg.Tester {
 	t.Helper()
 	return newTester(t, func() {
-		mg.Column().Style(s.Padding(sp3)).Children(func() { ta.needCard(n) })
+		mg.Column().Style(s.Padding(sp3)).Children(func() { ta.cardAlone(n) })
 	}, 320, 820)
 }
 

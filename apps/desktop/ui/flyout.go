@@ -146,11 +146,7 @@ func (a *app) flyoutView() {
 					flyRow(vibrant.Get).Label(locales.FlyoutNeedLabel(n.DeviceName, needTitle(n))).
 						Style(flyNeed, s.When(vibrant.Get, flyNeedVibrant)).OnClick(func() {
 						a.closeFlyout()
-						if inPanel(n) {
-							a.showPanel(true)
-						} else {
-							a.openNeed(n.ID)
-						}
+						a.openNeed(n.ID)
 					}).Children(func() {
 						dot(pal.amberDot, still)
 						mg.RichText(func() {

@@ -35,6 +35,21 @@ final class BoxTests: XCTestCase {
         XCTAssertEqual(mode(nil), nil)
     }
 
+    // Words sent as the box turns to an answer were not meant for it.
+    func testHoldsAsItTurnsToAnAnswer() {
+        let t = Date(timeIntervalSince1970: 1000)
+        let send = BoxRole(mode: .send), a = BoxRole(mode: .deny, need: "a"), b = BoxRole(mode: .deny, need: "b")
+        var hold = BoxHold()
+        hold.turned(from: BoxRole(mode: .start), to: send, at: t)
+        XCTAssertFalse(hold.holds(at: t))
+        for (from, to) in [(send, a), (a, b), (b, send)] {
+            var hold = BoxHold()
+            hold.turned(from: from, to: to, at: t)
+            XCTAssertTrue(hold.holds(at: t + 0.4))
+            XCTAssertFalse(hold.holds(at: t + 0.5))
+        }
+    }
+
     func testWhatCanBeSent() {
         let none = Attachments()
         var pic = Attachments()

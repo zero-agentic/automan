@@ -541,6 +541,7 @@ func (a *API) deviceView(d *device) gateway.DeviceView {
 	default:
 		v.Status, v.StatusLine = gateway.DeviceIdle, "Idle"
 	}
+	v.InControl = d.inControl && v.Status != gateway.DeviceOffline
 	return v
 }
 
@@ -1017,6 +1018,9 @@ func (t *task) addStep(now time.Time, s gateway.StepView) {
 	s.Index = len(t.view.Steps)
 	if s.At.IsZero() {
 		s.At = now
+	}
+	if !s.Target.Empty() {
+		s.Screen = screen.Size{W: t.dev.width, H: t.dev.height}
 	}
 	t.view.Steps = append(t.view.Steps, s)
 }

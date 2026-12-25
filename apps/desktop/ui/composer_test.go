@@ -210,15 +210,15 @@ func TestComposerModelMenu(t *testing.T) {
 	saveTestKey(t, ta, "openai")
 	useModel(ta, "openai", "gpt-6.1-sol")
 	useModel(ta, providers.Anthropic, providers.DefaultModel)
-	frameUntil(t, ta, tt, "Claude Opus 5.5")
-	press(t, tt, "Claude Opus 5.5")
+	frameUntil(t, ta, tt, "Claude Opus 5.6")
+	press(t, tt, "Claude Opus 5.6")
 	frameUntil(t, ta, tt, "GPT-6.1 Sol")
 	typeIn(t, tt, "Search models", "openai")
 	frameUntil(t, ta, tt, "gpt-6.1-sol")
-	if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.5"); !ok {
+	if _, ok := tt.AccessByRole(mg.RoleButton, "Claude Opus 5.6"); !ok {
 		t.Errorf("the chip went: %q", tt.Texts())
 	}
-	if tt.HasText("claude-opus-5-5") {
+	if tt.HasText("claude-opus-5-6") {
 		t.Errorf("the search kept Anthropic's models: %q", tt.Texts())
 	}
 	press(t, tt, "GPT-6.1 Sol")
@@ -282,7 +282,7 @@ func TestComposerModelTooLong(t *testing.T) {
 	fp.modelErr = operator.ErrTooLong
 	fp.mu.Unlock()
 	frameUntil(t, ta, tt, "Message for Automan")
-	press(t, tt, "Claude Opus 5.5")
+	press(t, tt, "Claude Opus 5.6")
 	frameUntil(t, ta, tt, "GPT-6.1 Sol")
 	press(t, tt, "GPT-6.1 Sol")
 	frameUntil(t, ta, tt, locales.ComposerErrModel("GPT-6.1 Sol", locales.ComposerErrTooLong()))
@@ -324,7 +324,7 @@ func TestComposerInAConversation(t *testing.T) {
 		if tt.HasText(locales.SchedButton()) {
 			t.Errorf("%s: Schedule… shows", field)
 		}
-		from, to := "Claude Opus 5.5", "GPT-6.1 Sol"
+		from, to := "Claude Opus 5.6", "GPT-6.1 Sol"
 		if i == 1 {
 			from, to = to, from
 		}

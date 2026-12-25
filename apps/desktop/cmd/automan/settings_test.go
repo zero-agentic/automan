@@ -7,6 +7,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/zero-agentic/automan/apps/desktop/ui"
 )
 
 // A key this version does not know, and one another process changed since
@@ -44,11 +46,22 @@ func TestSettingsSaveKeepsOtherKeys(t *testing.T) {
 	}
 }
 
-// A file that could not be read at start is never written over.
-func TestSettingsUnreadableIsKept(t *testing.T) {
+// Without a file the defaults hold. One that is there and could not be read
+// keeps the history, sends nothing, and is never written over.
+func TestSettingsUnreadable(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "settings.json")
+	log := slog.New(slog.DiscardHandler)
+	if s, def := loadSettings(path, log), ui.DefaultSettings(); s.KeepDays != def.KeepDays || s.UsageStats != def.UsageStats {
+		t.Errorf("no file: keep %d days, statistics %v", s.KeepDays, s.UsageStats)
+	}
+	if s := loadSettings(t.TempDir(), log); s.KeepDays != 0 || s.UsageStats {
+		t.Errorf("a file that does not open: keep %d days, statistics %v", s.KeepDays, s.UsageStats)
+	}
 	os.WriteFile(path, []byte(`{"KeepDays": `), 0o600)
-	f, s := openSettings(path, slog.New(slog.DiscardHandler))
+	f, s := openSettings(path, log)
+	if s.KeepDays != 0 || s.UsageStats {
+		t.Errorf("a cut-off file: keep %d days, statistics %v", s.KeepDays, s.UsageStats)
+	}
 	s.Record = true
 	if err := f.save(s); err == nil {
 		t.Fatal("saved over an unreadable file")

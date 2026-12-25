@@ -41,10 +41,10 @@ A run started by a schedule is **unattended**; Run now is not (the person presse
 
   | Reason | Desktop | Android | What happens |
   | --- | --- | --- | --- |
-  | `locked` | The phone reports locked | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. Automan never unlocks a phone, turns its screen on, or types a PIN to start a schedule, not even while the person lets Automan unlock the phone without asking. During a run the gateway does not use an unlock window for it (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before, unless the run is in Full access, which unlocks it with the saved PIN as for any task. |
+  | `locked` | The phone reports locked, or is an iPhone that has to be unlocked before Automan can connect to it (locked on Wi-Fi, or locked as Automan prepares it) | Screen off or keyguard showing, unless the background screen is set up ([below](#only-while-the-phone-is-free)) | Skipped at once. On the computer, an Android phone whose lock asks for no PIN (Swipe, `DeviceView.LockOpen`) is not skipped: the run opens the lock at its first step (the owner's decision, 2026-12-25), as phones in a rack have no PIN and their screens go off. Automan never types a PIN to start a schedule, not even while the person lets Automan unlock the phone without asking. During a run the gateway does not use an unlock window for it (`AgentInfo.Unattended`, through `ConnectUnattended`; [gateway.md](gateway.md#unlock-without-asking)), so a phone that locks during one stops it as before, unless the run is in Auto or Full access, which unlock it with the saved PIN as for any task (`policy.Mode.Unlocks`). |
   | `in_use` | The person took over | Screen on, unlocked, touched less than 60 s ago | Waits up to 15 minutes, looking again every minute, then skipped. |
   | `busy` | Another task or agent has the phone | Another task runs | Waits up to 15 minutes, then skipped. |
-  | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Skipped at once. |
+  | `offline` | Not connected, paused, connecting or waiting for setup | (never) | Waits up to 3 minutes (`DefaultConnect`), looking again every minute, then skipped: Automan may be connecting to the phone after it starts, the computer wakes or Wi-Fi drops. Not longer, so that the person hears soon of a phone that is away and can still run the task. |
   | `no_key` | No model or key | No key for the model service | Skipped at once. |
   | `no_phone` | The phone is no longer Automan's | (never) | Skipped at once. |
   | `off` | Ask Automan turned off | On-phone mode turned off | Skipped at once. |
@@ -74,7 +74,7 @@ Desktop Automan runs schedules **while it runs**, with its window closed too. Th
 
 When Automan is not running, or the computer sleeps, nothing runs. When it starts or wakes:
 
-- a time missed by up to 30 minutes (`DefaultGrace`) runs late;
+- a time missed by up to 30 minutes (`DefaultGrace`) runs late; when the phone is busy or in use then, also with another late time's task, it waits its 15 minutes from when Automan found it, not from when it was due (the 3 minutes for a phone that Automan is still connecting to count from then too);
 - older times are not run: the latest of them is recorded and told as skipped (`not_running`), with the number of times missed, so the person knows rather than finding a run at an odd hour.
 
 ## Android

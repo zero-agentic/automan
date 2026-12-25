@@ -88,6 +88,7 @@ func TestApprovePaymentWithRealGateway(t *testing.T) {
 		t.Fatalf("need: %+v", a.needs.Peek()[0])
 	}
 	tt := newTester(t, a.view, 1280, 820)
+	tt.Advance(pastGuard)
 	press(t, tt, "Allow")
 	tt.Frame()
 	for i := 0; i < 300; i++ {

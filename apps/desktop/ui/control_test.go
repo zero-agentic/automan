@@ -24,6 +24,7 @@ type controlCase struct {
 	task   gateway.TaskState // "" for no task
 	need   gateway.NeedKind  // "" for none
 	unlock bool              // the lock card shows
+	held   bool              // the person holds it, whatever the status says
 	left   bool              // the agent's session closed (TaskView.AgentLeft)
 	conv   *operator.Status
 	// What controlOf says.
@@ -63,6 +64,10 @@ func controlCases() []controlCase {
 			state: ctlInControlIdle, bold: "You're in control", handBack: true},
 		{name: "locked", status: gateway.DeviceLocked, task: gateway.TaskWorking, unlock: true,
 			state: ctlLocked, bold: "Locked", stop: true},
+		{name: "in control, locked", status: gateway.DeviceLocked, task: gateway.TaskPaused, unlock: true, held: true,
+			state: ctlInControl, bold: "You're in control", rest: " · Claude Code is paused", handBack: true, stop: true},
+		{name: "in control, no task, locked", status: gateway.DeviceLocked, held: true,
+			state: ctlInControlIdle, bold: "You're in control", handBack: true},
 		{name: "offline", status: gateway.DeviceOffline, task: gateway.TaskWorking,
 			state: ctlWorking, bold: "Claude Code is working", stop: true},
 	}
@@ -72,7 +77,7 @@ func controlCases() []controlCase {
 // task.
 func (cc controlCase) set(ta *testApp, d *gateway.DeviceView) *gateway.TaskView {
 	id := d.Info.ID
-	d.Status = cc.status
+	d.Status, d.InControl = cc.status, cc.held || cc.status == gateway.DeviceInControl
 	if cc.status == gateway.DeviceOffline {
 		d.Info.State = driver.StateOffline
 	}
@@ -140,7 +145,7 @@ func TestHandoffCardAgentLeft(t *testing.T) {
 		n := ta.needs.Peek()[0]
 		card := newTester(t, func() {
 			useTheme()
-			mg.Column().Children(func() { ta.needCard(n) })
+			mg.Column().Children(func() { ta.cardAlone(n) })
 		}, 420, 400)
 		inLanguage(t, lang, card)
 		card.Frame()
@@ -292,7 +297,7 @@ func TestHandBackWithANote(t *testing.T) {
 		t.Fatal("Enter while an input method composed handed back")
 	}
 	tt.Compose("", 0)
-	tt.Frame()
+	tt.Advance(pastGuard)
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the hand-back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 	if s := steps(); !strings.Contains(s, "Your note: “I changed the note to “no onions””") {
@@ -358,6 +363,7 @@ func TestComposerTurnsToHandBack(t *testing.T) {
 	if _, ok := tt.AccessNamed(locales.DockStop("Automan")); ok {
 		t.Errorf("a bar with Stop: %q", tt.Texts())
 	}
+	tt.Advance(pastGuard)
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the hand-back", func() bool { return ta.devices.Peek()[0].Status != gateway.DeviceInControl })
 	var steps []string
@@ -386,7 +392,7 @@ func TestComposerAnswersAHandoff(t *testing.T) {
 		t.Fatalf("%v: %q", err, tt.Texts())
 	}
 	tt.Type("Signed in as Ann")
-	tt.Frame()
+	tt.Advance(pastGuard)
 	tt.Key(0, mg.KeyEnter)
 	ta.waitFor(t, "the handoff to end", func() bool {
 		return !mg.Untrack(func() bool { _, ok := ta.handoffFor("pixel-9"); return ok })

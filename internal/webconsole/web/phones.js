@@ -334,7 +334,7 @@ function Drawer({ p, groups, me, narrow, onClose, onBig, openNeeds }) {
           </details>`}
       </div>
       <div class="df">
-        ${p.status === 'in_control'
+        ${p.inControl
           ? html`<button class="btn pri" disabled=${!!me.busy} onClick=${() => post(p.id, 'handback')}>${t('consoleHandBack')}</button>`
           : p.task && html`<button class="btn" disabled=${!!me.busy} onClick=${() => post(p.id, 'takeover')}>${t('consoleTakeOver')}</button>`}
         <span class="sp"></span>
@@ -356,7 +356,7 @@ function Callout({ p, openNeeds }) {
     return html`
       <div class="callout amb">
         <div class="t1">${t('consoleTileLocked')}</div>
-        <div class="q c2">${p.unlock ? t('consoleCalloutLocked') : t('consoleCalloutLockedByHand')}</div>
+        ${!(p.unlock && p.lockOpen) && html`<div class="q c2">${p.unlock ? t('consoleCalloutLocked') : t('consoleCalloutLockedByHand')}</div>`}
         ${p.unlock && html`<button class="btn sm" onClick=${() => post(p.id, 'unlock')}>${t('consoleUnlock')}</button>`}
       </div>`;
   }

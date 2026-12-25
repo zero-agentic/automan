@@ -132,7 +132,7 @@ class TaskSettings(private val context: Context) {
     companion object {
         const val ANTHROPIC = "anthropic"
         const val OPENAI = "openai"
-        const val DEFAULT_MODEL = "claude-opus-5-5"
+        const val DEFAULT_MODEL = "claude-opus-5-6"
         private const val PREFS = "task"
         private const val DEFAULT_STEPS = 100
         private const val DEFAULT_MINUTES = 20

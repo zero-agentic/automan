@@ -12,7 +12,7 @@ done stop
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "claude-opus-5-5",
   "Usage": {
     "Input": 3120,
     "Output": 96,

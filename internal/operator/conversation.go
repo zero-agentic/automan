@@ -131,7 +131,7 @@ func (r *Runner) start(cfg Config, req Request) (*run, error) {
 		// own under its task's id.
 		rr.FileID, rr.Once = session.NewID(), true
 	}
-	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder,
+	ru := &run{r: r, id: id, req: req, handed: req.Agent.Name != "", owner: req.Agent.Owner, asked: asked, skills: set, mode: req.Mode, red: newRedactor(), folder: folder,
 		attached: attached}
 	ru.s = runtime.New(r.ctx, r.conversationOptions(folder, phone), rr, ru.hooks(), a)
 	if !phone {
@@ -525,14 +525,15 @@ func (r *Runner) Continue(id, text string, quotes []string, x Extra) error {
 		}
 		return ErrNotFound
 	}
-	return r.continueRun(ru, m)
+	return r.continueRun(ru, m, nil)
 }
 
 // continueRun continues ru with a message from the person, or from the
-// agent that handed Automan the task (m.From). It takes the phone for ru
+// agent that handed Automan the task (m.From), whose MCP session owner is.
+// It takes the phone for ru
 // under r.mu, so that nothing else starts on it, and nothing lets go of ru
 // or deletes it, until the stretch started or could not.
-func (r *Runner) continueRun(ru *run, m runtime.Message) error {
+func (r *Runner) continueRun(ru *run, m runtime.Message, owner *gateway.Session) error {
 	r.mu.Lock()
 	switch {
 	case r.closed:
@@ -541,6 +542,9 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 	case r.runs[ru.id] != ru:
 		r.mu.Unlock()
 		return ErrNotFound
+	case ru.claims > 0 || ru.s.Busy():
+		r.mu.Unlock()
+		return ErrBusy
 	}
 	if ru.hasPhone() {
 		other, busy := r.active[ru.req.Device]
@@ -555,6 +559,12 @@ func (r *Runner) continueRun(ru *run, m runtime.Message) error {
 		}
 		r.active[ru.req.Device] = ru.id
 	}
+	if m.From != "" {
+		ru.owner = owner
+	}
+	ru.mu.Lock()
+	ru.heldBack = false
+	ru.mu.Unlock()
 	ru.used = time.Now()
 	ru.claims++
 	r.mu.Unlock()

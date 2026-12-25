@@ -149,7 +149,9 @@ func runUpdate(args []string) error {
 	u := newUpdater(h, slog.New(slog.DiscardHandler))
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
-	r, err := u.Check(ctx)
+	cctx, ccancel := context.WithTimeout(ctx, time.Minute)
+	r, err := u.Check(cctx)
+	ccancel()
 	if err != nil {
 		return err
 	}

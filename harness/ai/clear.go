@@ -137,7 +137,7 @@ func ClearOld(m Model, msgs []Message, l *Learned) {
 	switch {
 	case m.API != APIAnthropicMessages:
 		clearOldWire(msgs, noImages, OwnAPI(m, msgs) == APIOpenAIResponses)
-	case anthropicTrims(m):
+	case !AnthropicOfficial(m) && !claudeWrites(m, msgs):
 		clearOldMessages(msgs, noImages)
 	}
 }
@@ -229,11 +229,18 @@ func forgetPictures(content []Content) []Content {
 	return out
 }
 
-// anthropicTrims reports whether Automan clears the old screens of a
-// conversation with m itself.
-func anthropicTrims(m Model) bool {
-	return !AnthropicOfficial(m) && !strings.HasPrefix(strings.ToLower(m.ID), "claude")
+// claudeWrites reports whether m is a Claude model, whose thinking belongs
+// to the history as it was: by its name, as Anthropic or another service
+// writes it (anthropic/claude-opus-5.6, global.anthropic.claude-opus-5-6),
+// or by what its answers name, for a deployment with a name of its own.
+func claudeWrites(m Model, msgs []Message) bool {
+	return isClaude(m.ID) || slices.ContainsFunc(msgs, func(msg Message) bool {
+		a, ok := msg.(AssistantMessage)
+		return ok && a.Provider == m.Provider && a.Model == m.ID && isClaude(a.ResponseModel)
+	})
 }
+
+func isClaude(model string) bool { return strings.Contains(strings.ToLower(model), "claude") }
 
 // clearOldMessages clears the old tool results of a conversation with a
 // service that does not do it itself, once they grow past KeepChars.

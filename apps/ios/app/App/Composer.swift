@@ -13,7 +13,7 @@ struct MessageBox: View {
     @Binding var text: String
     @Binding var x: Attachments
     /// What a shortcut passed along with a new task (NewTaskIntent).
-    @Binding var shared: String
+    @Binding var shared: SharedText
     /// A new task's permission mode; "" follows the default.
     @Binding var draftMode: String
     @Binding var problem: String?
@@ -26,10 +26,12 @@ struct MessageBox: View {
     /// Changes when the model sheet picks the next task's model.
     @State private var picked = 0
     @State private var sending = false
+    @State private var hold = BoxHold()
     /// The box's text when the mic started: what is heard goes after it.
     @State private var beforeVoice = ""
 
     private var agent: AgentState? { mode == .start ? nil : m.state?.agent }
+    private var role: BoxRole { BoxRole(mode: mode, need: mode.answers ? m.state?.needs.first?.id : nil) }
     private var can: Bool {
         !sending && mode.canSend(text: text, x, computer: m.state?.computer != nil)
     }
@@ -48,6 +50,11 @@ struct MessageBox: View {
                     if mode == .start && !shared.isEmpty { sharedChip }
                 }
                 .padding(EdgeInsets(top: 4, leading: 4, bottom: 8, trailing: 4))
+                if mode == .start && shared.cut {
+                    Text("Only the first \(NewTaskIntent.maxShared) characters go with the task.")
+                        .font(.system(size: 12)).foregroundStyle(Color.boxInk2)
+                        .padding(EdgeInsets(top: 0, leading: 4, bottom: 8, trailing: 4))
+                }
             }
             // The placeholder wraps, which a field's own does not.
             ZStack(alignment: .topLeading) {
@@ -84,6 +91,7 @@ struct MessageBox: View {
                     .padding(-3)
             }
         }
+        .onChange(of: role) { old, new in hold.turned(from: old, to: new) }
     }
 
     private var placeholder: LocalizedStringKey {
@@ -110,8 +118,8 @@ struct MessageBox: View {
     private var sharedChip: some View {
         HStack(spacing: 4) {
             Image(systemName: "link").font(.system(size: 10, weight: .medium))
-            Text(verbatim: shared).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
-            Button { shared = "" } label: {
+            Text(verbatim: shared.text).font(.system(size: 12)).lineLimit(1).truncationMode(.middle)
+            Button { shared = SharedText() } label: {
                 Image(systemName: "xmark").font(.system(size: 9, weight: .semibold)).foregroundStyle(Color.boxInk3)
                     .frame(width: 18, height: 18)
                     .contentShape(Rectangle().inset(by: -10))
@@ -262,7 +270,7 @@ struct MessageBox: View {
 
     /// Sends what the box holds; while the task runs, now or when done.
     private func send(whenDone: Bool = false) {
-        guard can else { return }
+        guard can, !hold.holds() else { return }
         dictation.stop()
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if mode.answers {
@@ -270,7 +278,7 @@ struct MessageBox: View {
             return
         }
         let x = x
-        let s = mode == .start ? shared : ""
+        let s = mode == .start ? shared : SharedText()
         let dm = mode == .start ? draftMode : ""
         let mode = mode
         problem = nil
@@ -278,7 +286,7 @@ struct MessageBox: View {
         text = ""
         self.x = Attachments()
         if mode == .start {
-            shared = ""
+            shared = SharedText()
             draftMode = ""
         }
         if mode != .send { typing.wrappedValue = false }
@@ -330,7 +338,7 @@ struct MessageBox: View {
 
     /// Puts an unsent message back, unless the person typed or attached
     /// anew.
-    private func restore(_ t: String, _ x: Attachments, _ s: String) {
+    private func restore(_ t: String, _ x: Attachments, _ s: SharedText) {
         if text.isEmpty { text = t }
         if self.x.isEmpty && self.x.loading == 0 { self.x = x }
         if shared.isEmpty { shared = s }

@@ -16,7 +16,6 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/update"
 )
@@ -285,7 +284,7 @@ func (a *app) activity(now time.Time) update.Activity {
 		if ca := a.upd.comp[id]; ca != nil && ca.running {
 			act.Busy = append(act.Busy, locales.UpdateBusyUpdating(d.Info.Name))
 		}
-		if d.Status == gateway.DeviceInControl {
+		if d.InControl {
 			act.Busy = append(act.Busy, locales.UpdateBusyControl(d.Info.Name))
 		}
 		// Unlock without asking ends when Automan quits: the person chose

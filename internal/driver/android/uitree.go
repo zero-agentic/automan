@@ -12,6 +12,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/internal/driver/android/cover"
+	"github.com/zero-agentic/automan/internal/driver/android/webview"
 	"github.com/zero-agentic/automan/internal/screen"
 )
 
@@ -108,6 +109,9 @@ func parseUIDump(out []byte) (*uiTree, error) {
 				stack = stack[:len(stack)-1]
 			}
 		}
+	}
+	for _, r := range tree.Roots {
+		webview.DropOldFocus(r, func(n *uiNode) (string, *bool, []*uiNode) { return n.Class, &n.Focused, n.Children })
 	}
 	return tree, nil
 }

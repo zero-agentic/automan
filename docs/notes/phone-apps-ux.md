@@ -64,7 +64,7 @@ An approval or a handoff the task waits for, as desktop Automan's card (`apps/de
 - **Then** the title, and one line of context: the detail, the app (unless the detail names it) and the rule, joined with " · ". The core leaves out of the detail what the screen shows already: the agent (Automan) and the task's words (`phoneDetail`, `internal/standalone/state.go`).
 - **An approval**: Deny and Allow, side by side and as wide. Allow allows this time; where the need has `allow_task`, a caret joined to Allow opens Allow this time only and Allow for this task. On the iPhone Allow asks for Face ID or the passcode.
 - **A handoff**: Done only. Nothing on the phone declines a handoff any more; the gateway still closes one as denied when its time runs out, so the step's words for a declined handoff stay.
-- **Where**: on the iPhone, a section of the task screen under the status card. On Android, the card over other apps (`Overlays`), hidden while Automan's own screen is in front, where the same card sits right above the box (`NeedCard`). Over other apps the caret opens its choices inside the card, not in a menu window of its own, which the agent could see and touch.
+- **Where**: on the iPhone, a section of the task screen under the status card. On Android, the card over other apps (`Overlays`), hidden while the task screen is in front, where the same card sits right above the box (`NeedCard`), and the requests that are not the task's own, as another agent's After Stop, are listed at the top. Over other apps the caret opens its choices inside the card, not in a menu window of its own, which the agent could see and touch.
 
 ### Setup steps
 

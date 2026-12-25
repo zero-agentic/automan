@@ -114,7 +114,7 @@ func TestInterruptedTaskContinuesAfterARestart(t *testing.T) {
 		t.Fatalf("status after the restart: %+v, %v", st, ok)
 	}
 	if st.TaskID != first || st.ID != info.Header.ID || st.Task != "Add my usual lunch to the cart" || st.Device != "pixel" ||
-		st.Config.Model != "claude-opus-5-5" || !st.Priced || st.Cost <= 0 || st.Tokens == 0 || st.Steps != 2 || st.Started.IsZero() ||
+		st.Config.Model != "claude-opus-5-6" || !st.Priced || st.Cost <= 0 || st.Tokens == 0 || st.Steps != 2 || st.Started.IsZero() ||
 		st.Ended.IsZero() || len(st.Stretches) != 1 || st.Stretches[0].Steps != 2 {
 		t.Fatalf("status: %+v", st)
 	}

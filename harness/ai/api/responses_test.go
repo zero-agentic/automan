@@ -196,6 +196,34 @@ func TestCheckFallsBackToResponses(t *testing.T) {
 	}
 }
 
+// OpenAI's newer models write their prompt cache by themselves and charge
+// more for those tokens than for other input: both APIs count them apart.
+func TestOpenAICacheWrites(t *testing.T) {
+	const chatCall = `{"choices":[{"message":{"role":"assistant","tool_calls":[{"id":"c1","type":"function",` +
+		`"function":{"name":"ready","arguments":"{\"word\":\"ready\"}"}}]},"finish_reason":"tool_calls"}],` +
+		`"usage":{"prompt_tokens":10000,"prompt_tokens_details":{"cached_tokens":8000,"cache_write_tokens":1900},"completion_tokens":50}}`
+	const respCall = `{"status":"completed","output":[{"type":"function_call","call_id":"c1","name":"ready","arguments":"{\"word\":\"ready\"}"}],` +
+		`"usage":{"input_tokens":10000,"input_tokens_details":{"cached_tokens":8000,"cache_write_tokens":1900,` +
+		`"cache_write_tokens_details":{"ttl_30m_tokens":1900,"ttl_12h_tokens":0}},"output_tokens":50}}`
+	f := newFakeOpenAI(t,
+		func(map[string]any) (int, string) { return 200, chatCall },
+		func(map[string]any) (int, string) { return 200, respCall })
+	for _, path := range []string{"/chat/completions", "/responses"} {
+		cfg := ai.Model{Provider: "openai-compatible", ID: "gpt", BaseURL: f.srv.URL}
+		learned := ai.OpenLearned("")
+		if path == "/responses" {
+			learned.SetResponses(cfg)
+		}
+		res, used := ai.Check(context.Background(), testModels, cfg, "k", ai.Options{HTTPClient: f.srv.Client(), Learned: learned})
+		if got := f.paths(); !res.OK || got[len(got)-1] != path {
+			t.Fatalf("%s: %+v, requests %v", path, res, got)
+		}
+		if used != usageOf(100, 50, 8000, 1900) {
+			t.Errorf("%s: usage %+v", path, used)
+		}
+	}
+}
+
 func TestCheckNoResponsesAPI(t *testing.T) {
 	// Chat Completions points at Responses, which the address lacks: the
 	// person reads what Chat Completions said, never that the model

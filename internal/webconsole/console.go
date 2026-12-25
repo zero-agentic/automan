@@ -104,9 +104,10 @@ type Options struct {
 	HasKey       func(name string) bool
 	ProviderName func(p models.Provider) string
 	SetAsk       func(ctx context.Context, model string, l ai.ThinkingLevel) error
-	// CanUnlock reports whether Automan may enter the phone's PIN: a PIN
-	// is saved and Settings allow unlocking from this computer.
-	CanUnlock func(deviceID string) bool
+	// CanUnlock reports whether Automan may unlock the phone: Settings allow
+	// unlocking from this computer, and a PIN is saved that the phone has
+	// not refused, or its lock asks for none.
+	CanUnlock func(d gateway.DeviceView) bool
 	// Dir keeps the console's certificate for the local network, so a
 	// browser told to go on to it once is not asked again; "" keeps it in
 	// memory only.

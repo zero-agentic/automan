@@ -2,16 +2,21 @@ package schedule
 
 import (
 	"context"
+	"errors"
 	"sync"
 	"time"
 )
+
+// ErrClosed is returned when a task is started on a closed Scheduler.
+var ErrClosed = errors.New("schedule: scheduler is closed")
 
 // Host runs scheduled tasks: desktop Automan or Automan on the phone.
 type Host interface {
 	// Check says whether the schedule's phone can take its task now: ""
 	// when it can, or why not, one of the Skip constants. SkipBusy and
-	// SkipInUse wait (Scheduler.Wait) before the time is skipped; the
-	// others skip it at once.
+	// SkipInUse wait (Scheduler.Wait) before the time is skipped, and
+	// SkipOffline waits less (Scheduler.Connect); the others skip it at
+	// once.
 	Check(s Schedule) string
 	// Run does the schedule's task and returns r with how it ended (End,
 	// Summary, Met and what it used). It blocks until the task ends, or
@@ -33,34 +38,43 @@ const (
 	// DefaultWait: a time due while the phone is busy or in the person's
 	// hands waits this long for it, then is skipped.
 	DefaultWait = 15 * time.Minute
+	// DefaultConnect: a time due while the phone is not connected waits
+	// this long for it, as Automan may be connecting to it: after Automan
+	// starts or the computer wakes, when late times are found, or after a
+	// drop on Wi-Fi. A phone that is away is told of soon, so that the
+	// person can still connect it and run the task.
+	DefaultConnect = 3 * time.Minute
 	// retry is how soon a time that waits is looked at again.
 	retry = time.Minute
 )
 
 // Scheduler runs a Store's schedules through a Host, one task at a time.
 type Scheduler struct {
-	Store *Store
-	Grace time.Duration
-	Wait  time.Duration
+	Store   *Store
+	Grace   time.Duration
+	Wait    time.Duration
+	Connect time.Duration
 
 	ctx    context.Context
 	cancel context.CancelFunc
 	wg     sync.WaitGroup
 
 	mu      sync.Mutex
+	closed  bool
 	running string          // the schedule whose task runs
 	waits   map[string]wait // by schedule, the due times that wait for the phone or the running task
 	ended   []func()
 }
 
 // wait is a due time that waits, and since when: later than it was due when
-// Automan was not running then, or the computer slept.
-type wait struct{ due, since time.Time }
+// Automan was not running then, or the computer slept. away is since when the
+// phone has not been connected; zero while it is.
+type wait struct{ due, since, away time.Time }
 
 // New returns a Scheduler for st.
 func New(st *Store) *Scheduler {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Scheduler{Store: st, Grace: DefaultGrace, Wait: DefaultWait, ctx: ctx, cancel: cancel}
+	return &Scheduler{Store: st, Grace: DefaultGrace, Wait: DefaultWait, Connect: DefaultConnect, ctx: ctx, cancel: cancel}
 }
 
 // OnEnded calls f, from any goroutine, when a scheduled task ends: a time
@@ -84,6 +98,10 @@ func (sc *Scheduler) Running() (string, bool) {
 // due, or soon while a time waits; zero when nothing is due again.
 func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 	sc.mu.Lock()
+	if sc.closed {
+		sc.mu.Unlock()
+		return time.Time{}
+	}
 	before := sc.waits
 	sc.mu.Unlock()
 	waits := map[string]wait{}
@@ -113,6 +131,9 @@ func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 			// skip as one (the skip reasons in docs/notes/schedules.md), and
 			// Automan ran.
 			if now.Sub(w.since) < sc.Wait {
+				// Nobody looked at the phone: how long it has been away
+				// counts anew.
+				w.away = time.Time{}
 				waits[s.ID] = w
 				continue
 			}
@@ -120,10 +141,15 @@ func (sc *Scheduler) Tick(now time.Time, h Host) time.Time {
 			continue
 		}
 		why := h.Check(s)
+		if why != SkipOffline {
+			w.away = time.Time{}
+		} else if w.away.IsZero() {
+			w.away = now
+		}
 		switch {
 		case why == "":
-			sc.start(h, s, Run{Due: d.at, Missed: d.missed}, now)
-		case (why == SkipBusy || why == SkipInUse) && now.Sub(w.since) < sc.Wait:
+			_ = sc.start(h, s, Run{Due: d.at, Missed: d.missed}, now)
+		case (why == SkipBusy || why == SkipInUse || why == SkipOffline && now.Sub(w.away) < sc.Connect) && now.Sub(w.since) < sc.Wait:
 			waits[s.ID] = w
 		default:
 			sc.skip(h, s, Run{Due: d.at, Missed: d.missed}, why, now)
@@ -162,28 +188,25 @@ func (sc *Scheduler) RunNow(id string, now time.Time, h Host) error {
 	if !ok {
 		return ErrNotFound
 	}
-	sc.mu.Lock()
-	busy := sc.running != ""
-	sc.mu.Unlock()
-	if busy {
-		return ErrRunning
-	}
-	sc.start(h, s, Run{Due: now, Manual: true}, now)
-	return nil
+	return sc.start(h, s, Run{Due: now, Manual: true}, now)
 }
 
 // start runs a schedule's task in the background.
-func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) {
+func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) error {
 	sc.mu.Lock()
+	if sc.closed {
+		sc.mu.Unlock()
+		return ErrClosed
+	}
 	if sc.running != "" {
 		sc.mu.Unlock()
-		return
+		return ErrRunning
 	}
 	sc.running = s.ID
+	sc.wg.Add(1)
 	sc.mu.Unlock()
 	r.Started, r.End = now, Running
 	_ = sc.Store.begin(s.ID, r)
-	sc.wg.Add(1)
 	go func() {
 		defer sc.wg.Done()
 		out := h.Run(sc.ctx, s, r)
@@ -202,6 +225,7 @@ func (sc *Scheduler) start(h Host, s Schedule, r Run, now time.Time) {
 		sc.record(h, s.ID, out)
 		sc.fire()
 	}()
+	return nil
 }
 
 // Ended records the end of a template's run that Host.Run left running
@@ -251,6 +275,9 @@ func (sc *Scheduler) skip(h Host, s Schedule, r Run, why string, now time.Time) 
 
 // Close stops the running task and waits for it to end.
 func (sc *Scheduler) Close() {
+	sc.mu.Lock()
+	sc.closed = true
+	sc.mu.Unlock()
 	sc.cancel()
 	sc.wg.Wait()
 }
@@ -260,6 +287,13 @@ func (sc *Scheduler) Close() {
 // schedules or end of a task. Desktop Automan runs it; Automan on Android
 // ticks when the app's alarm wakes it instead.
 func (sc *Scheduler) Loop(h Host) {
+	sc.mu.Lock()
+	if sc.closed {
+		sc.mu.Unlock()
+		return
+	}
+	sc.wg.Add(1)
+	sc.mu.Unlock()
 	wake := make(chan struct{}, 1)
 	poke := func() {
 		select {
@@ -269,7 +303,6 @@ func (sc *Scheduler) Loop(h Host) {
 	}
 	sc.Store.OnChange(poke)
 	sc.OnEnded(poke)
-	sc.wg.Add(1)
 	go func() {
 		defer sc.wg.Done()
 		for {

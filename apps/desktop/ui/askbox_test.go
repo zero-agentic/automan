@@ -212,7 +212,7 @@ func TestAskAutomanSetupAndKey(t *testing.T) {
 	// says a task's limits.
 	ta.page.Set(pagePhones)
 	frameUntil(t, ta, tt, "Start")
-	if err := tt.Click("Claude Opus 5.5"); err != nil {
+	if err := tt.Click("Claude Opus 5.6"); err != nil {
 		t.Fatal(err)
 	}
 	frameUntil(t, ta, tt, "Up to 100 steps · 20 minutes · US$2.00 a task")

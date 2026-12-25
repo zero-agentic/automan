@@ -56,6 +56,7 @@ func TestSavePINThenUnlock(t *testing.T) {
 	if !tt.HasText("Save the phone's PIN to unlock it from this computer, or unlock it on the phone.") {
 		t.Errorf("the card does not say how to unlock from here: %q", tt.Texts())
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, "Save the PIN for Pixel 9")
 	tt.Type("2468")
 	tt.Frame()
@@ -94,6 +95,7 @@ func TestShortPINIsKept(t *testing.T) {
 	ta := newTestApp(t, fakeapi.Locked)
 	ta.waitFor(t, "the PINs", func() bool { return len(ta.needs.Peek()) == 1 && pinsKnown(ta) })
 	tt := newTester(t, ta.view, 1280, 820)
+	tt.Advance(pastGuard)
 	press(t, tt, "Save the PIN for Pixel 9")
 	tt.Type("12")
 	press(t, tt, "Save PIN")
@@ -544,6 +546,15 @@ func TestExport(t *testing.T) {
 		t.Errorf("exports %+v", ex)
 	}
 
+	// Years of history, or recordings on a slow disk, take what they take.
+	limited := make(chan bool, 1)
+	ta.app.api = exportLimit{ta.api, limited}
+	ta.exportHistory(nil, "activity")
+	if <-limited {
+		t.Error("the export has a time limit")
+	}
+	ta.waitFor(t, "the third export", func() bool { return len(revealed) == 3 })
+
 	// A gateway without ExportHistory, or with the stub, gets the
 	// client's own report.
 	for _, api := range []gateway.API{struct{ gateway.API }{ta.api}, unsupportedExport{ta.api}} {
@@ -559,6 +570,18 @@ func TestExport(t *testing.T) {
 			t.Error(err)
 		}
 	}
+}
+
+// exportLimit says whether an export it is asked for has a time limit.
+type exportLimit struct {
+	*fakeapi.API
+	limited chan<- bool
+}
+
+func (e exportLimit) ExportHistory(ctx context.Context, ids []string, dir string) (string, error) {
+	_, ok := ctx.Deadline()
+	e.limited <- ok
+	return e.API.ExportHistory(ctx, ids, dir)
 }
 
 type unsupportedExport struct{ gateway.API }

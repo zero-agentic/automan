@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/internal/driver"
+	"github.com/zero-agentic/automan/internal/video"
 	"gvisor.dev/gvisor/pkg/tcpip/adapters/gonet"
 )
 
@@ -679,10 +680,10 @@ func (m *media) setConfig(codec string, nals [][]byte) {
 		var err error
 		if codec == "hevc" && hevcType(n) == hevcSPS {
 			sps = true
-			w, h, err = hevcSPSSize(n)
+			w, h, err = video.HEVCSPSSize(n)
 		} else if codec == "h264" && n[0]&0x1f == h264SPS {
 			sps = true
-			w, h, err = h264SPSSize(n)
+			w, h, err = video.H264SPSSize(n)
 		}
 		if err != nil {
 			w, h = 0, 0

@@ -571,9 +571,12 @@ type pinSource struct {
 // computer is off.
 var errUnlockOff = errors.New("unlocking from this computer is off in Settings; unlock on the phone")
 
-// ready reports whether the phone's PIN may be entered: it is saved and
-// unlocking from this computer is on.
-func (p *pinSource) ready(deviceID string) bool { return p.on.Load() && p.store.Has(deviceID) }
+// ready reports whether the phone can be unlocked: unlocking from this
+// computer is on, and its lock asks for nothing or its PIN is saved and the
+// phone has not refused it.
+func (p *pinSource) ready(d gateway.DeviceView) bool {
+	return p.on.Load() && (d.LockOpen || !d.UnlockRefused && p.store.Has(d.Info.ID))
+}
 
 // pin hands out the phone's PIN (gateway's Options.PIN).
 func (p *pinSource) pin(ctx context.Context, deviceID string) (string, error) {

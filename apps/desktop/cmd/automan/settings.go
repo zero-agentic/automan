@@ -16,6 +16,10 @@ import (
 // loadSettings reads the client's settings, or starts from the defaults.
 // What the gateway keeps (the default mode, hiding codes and blocked
 // apps) comes from the gateway instead; see gatewaySettings.
+//
+// A file that is there and cannot be read may say to keep the history for
+// good, or not to share statistics: the defaults then delete and send
+// nothing.
 func loadSettings(path string, log *slog.Logger) ui.Settings {
 	s, _ := readSettings(path, log)
 	return s
@@ -26,12 +30,17 @@ func loadSettings(path string, log *slog.Logger) ui.Settings {
 func readSettings(path string, log *slog.Logger) (ui.Settings, bool) {
 	s := ui.DefaultSettings()
 	data, err := os.ReadFile(path)
-	if err != nil {
-		return s, !errors.Is(err, os.ErrNotExist)
+	if errors.Is(err, os.ErrNotExist) {
+		return s, false
 	}
-	if err := json.Unmarshal(data, &s); err != nil {
-		log.Warn("settings file unreadable; using the defaults", "path", path, "err", err)
-		return ui.DefaultSettings(), true
+	if err == nil {
+		err = json.Unmarshal(data, &s)
+	}
+	if err != nil {
+		log.Warn("settings file unreadable; using the defaults, keeping the whole history and sharing no statistics", "path", path, "err", err)
+		s = ui.DefaultSettings()
+		s.KeepDays, s.UsageStats = 0, false
+		return s, true
 	}
 	return s, false
 }

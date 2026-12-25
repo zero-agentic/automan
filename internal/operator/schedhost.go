@@ -105,11 +105,15 @@ func (h *ScheduleHost) Check(s schedule.Schedule) string {
 	switch {
 	case d == nil:
 		return schedule.SkipNoPhone
+	case d.WaitsForUnlock():
+		// An iPhone Automan connects to once it is unlocked: skipped at
+		// once, or the task would start in the hands of who unlocks it.
+		return schedule.SkipLocked
 	case d.Paused || d.Status == gateway.DeviceOffline || d.Status == gateway.DeviceConnecting || d.Status == gateway.DeviceNeedsSetup:
 		return schedule.SkipOffline
-	case d.Status == gateway.DeviceLocked:
+	case d.Status == gateway.DeviceLocked && !d.LockOpen:
 		return schedule.SkipLocked
-	case d.Status == gateway.DeviceInControl:
+	case d.InControl:
 		return schedule.SkipInUse
 	case d.Status == gateway.DeviceNeedsYou || d.Status == gateway.DeviceWorking:
 		return schedule.SkipBusy
@@ -127,20 +131,16 @@ func (h *ScheduleHost) devices() []gateway.DeviceView {
 	return h.opt.Fleet.Devices()
 }
 
-// checkTarget says whether a job's phones are there: a group that still
-// is, or a phone of those listed. Busy phones take their rows later.
+// checkTarget says whether a phone of a job's, listed or of its group, is
+// still Automan's. The rows of a phone that is busy, locked or away wait for
+// it (jobRun.step).
 func (h *ScheduleHost) checkTarget(t schedule.Target) string {
-	if t.Group != "" {
-		if h.opt.Fleet == nil {
-			return schedule.SkipNoPhone
-		}
-		if _, err := h.opt.Fleet.ResolveGroup(t.Group); err != nil {
-			return schedule.SkipNoPhone
-		}
-		return ""
+	phones := t.Phones
+	if t.Group != "" && h.opt.Fleet != nil {
+		phones, _ = h.opt.Fleet.ResolveGroup(t.Group)
 	}
 	for _, d := range h.devices() {
-		if slices.Contains(t.Phones, d.Info.ID) {
+		if slices.Contains(phones, d.Info.ID) {
 			return ""
 		}
 	}

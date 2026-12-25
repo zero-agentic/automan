@@ -8,7 +8,7 @@ done stop
   "API": "",
   "Provider": "",
   "Model": "m",
-  "ResponseModel": "",
+  "ResponseModel": "glm-5",
   "Usage": {
     "Input": 4310,
     "Output": 12,

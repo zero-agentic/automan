@@ -35,7 +35,7 @@ func (r *Runner) trimLocked() {
 		case ru.busy():
 		case ru.req.job != nil:
 			rows[s.Device] = append(rows[s.Device], ru)
-		case (ru.handed || ru.req.parent != nil) && time.Since(s.Ended) > keepFor:
+		case (ru.handed || ru.req.parent != nil) && expired(s):
 			delete(r.runs, id)
 		case ru.handed || ru.req.parent != nil:
 			handed = append(handed, ru)

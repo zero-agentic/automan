@@ -37,13 +37,14 @@ const (
 
 // The guards, which every stretch runs first and no definition names.
 const (
+	extDropped   = "dropped"
 	extProtected = "protectedPaths"
 	extGate      = "permissionGate"
 	extLimits    = "limits"
 )
 
 // guards are the guards in the order they run.
-var guards = []string{extProtected, extGate, extLimits}
+var guards = []string{extDropped, extProtected, extGate, extLimits}
 
 // extensionNames are the extensions a definition may name, in the order
 // Automan's own definitions name them.
@@ -121,6 +122,7 @@ func (r *Runner) offers(ext string) bool {
 func (s *stretch) extensions() map[string]extensions.Extension {
 	ru := s.ru
 	return map[string]extensions.Extension{
+		extDropped:   s.droppedExtension,
 		extProtected: protectedPathsExtension(ru.r.systemProtected(ru.folder).protects),
 		extGate:      permissionGateExtension(gate{mode: s.mode, own: ru.folder, tasks: s.phoneTasks}),
 		extLimits:    s.limitsExtension,
@@ -178,6 +180,24 @@ func entries(e []extensions.SessionBoundaryDraft, ms []agent.Message) []extensio
 	}
 	return e
 }
+
+// droppedExtension blocks the calls after one that met the phone offline, in
+// the same answer: the model chose them for a screen that may be gone.
+func (s *stretch) droppedExtension(api *extensions.API) {
+	api.OnTurnStart(func(extensions.Context, extensions.TurnStartEvent) error {
+		s.dropped = false
+		return nil
+	})
+	api.OnToolCall(func(extensions.Context, *extensions.ToolCallEvent) (*extensions.ToolCallEventResult, error) {
+		if !s.dropped {
+			return nil, nil
+		}
+		return &extensions.ToolCallEventResult{Block: true, Reason: droppedText}, nil
+	})
+}
+
+// droppedText is what a call droppedExtension blocked is told.
+const droppedText = "The phone went offline during an earlier call, so Automan did not run this one. Read that call's result first."
 
 // limitText is what a call a limit blocked is told.
 var limitText = map[runtime.End]string{

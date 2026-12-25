@@ -794,7 +794,8 @@ func (r *Runner) unwant(who string) {
 // for one who wants it.
 type phoneView struct {
 	name string
-	// ready: the gateway calls it idle and it is free for who looks.
+	// ready: the gateway calls it idle, or locked by a lock that asks for
+	// nothing, which a task's first step opens, and it is free for who looks.
 	ready bool
 	// blocked: it is online, and claimed by another or another waits for
 	// it first.
@@ -826,7 +827,8 @@ func (r *Runner) phoneViews(devices []string, who string) map[string]phoneView {
 			v.away = true
 		case !free:
 			v.blocked = true
-		case d.Status == gateway.DeviceIdle:
+		case d.InControl:
+		case d.Status == gateway.DeviceIdle, d.Status == gateway.DeviceLocked && d.LockOpen:
 			v.ready = true
 		case d.Status == gateway.DeviceLocked:
 			v.locked = true

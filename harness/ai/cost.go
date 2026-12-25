@@ -2,7 +2,8 @@ package ai
 
 import "time"
 
-// ModelCostRates are prices in US dollars a million tokens.
+// ModelCostRates are prices in US dollars a million tokens. A CacheWrite
+// of 0 is none of its own: the tokens written cost what other input does.
 type ModelCostRates struct {
 	Input      float64 `json:"input"`
 	Output     float64 `json:"output"`
@@ -47,22 +48,28 @@ func CalculateCost(m Model, at time.Time, u Usage) (float64, bool) {
 	if m.Cost == nil {
 		return 0, false
 	}
-	c := *m.Cost
-	for c.Next != nil && !at.Before(c.Next.From) {
-		c = c.Next.Cost
-	}
-	rates := c.ModelCostRates
-	if c.OffPeak != nil && !c.OffPeak.Peak(at) {
-		rates = c.OffPeak.ModelCostRates
-	} else {
-		input := u.Input + u.CacheRead + u.CacheWrite
-		above := int64(-1)
-		for _, t := range c.Tiers {
-			if input > t.InputTokensAbove && t.InputTokensAbove > above {
-				rates, above = t.ModelCostRates, t.InputTokensAbove
-			}
-		}
+	rates := m.Cost.At(at, u.Input+u.CacheRead+u.CacheWrite)
+	if rates.CacheWrite == 0 {
+		rates.CacheWrite = rates.Input
 	}
 	return (float64(u.Input)*rates.Input + float64(u.Output)*rates.Output +
 		float64(u.CacheRead)*rates.CacheRead + float64(u.CacheWrite)*rates.CacheWrite) / 1e6, true
+}
+
+// At are the rates at time at of a request whose whole input, the cache's
+// included, is input tokens.
+func (c ModelCost) At(at time.Time, input int64) ModelCostRates {
+	for c.Next != nil && !at.Before(c.Next.From) {
+		c = c.Next.Cost
+	}
+	if c.OffPeak != nil && !c.OffPeak.Peak(at) {
+		return c.OffPeak.ModelCostRates
+	}
+	rates, above := c.ModelCostRates, int64(-1)
+	for _, t := range c.Tiers {
+		if input > t.InputTokensAbove && t.InputTokensAbove > above {
+			rates, above = t.ModelCostRates, t.InputTokensAbove
+		}
+	}
+	return rates
 }

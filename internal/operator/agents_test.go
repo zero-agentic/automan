@@ -99,7 +99,7 @@ func TestAgentHandsATask(t *testing.T) {
 	}
 	a := h.agent(t, "claude-code", Config{Provider: providers.Anthropic}, true)
 	text, isErr := a.call(t, "phone_task_run", map[string]any{"task": "Add my usual lunch to the cart"})
-	if isErr || firstWord(text) != "running" || !strings.Contains(text, "Pixel 9") || !strings.Contains(text, "claude-opus-5-5") {
+	if isErr || firstWord(text) != "running" || !strings.Contains(text, "Pixel 9") || !strings.Contains(text, "claude-opus-5-6") {
 		t.Fatalf("run:\n%s", text)
 	}
 	id := taskID(t, text)

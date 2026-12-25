@@ -28,6 +28,7 @@ var shownElsewhere = map[string]string{
 
 	"operator.ErrStoppedByPerson":    "ends a task as Stopped; its end is shown, not its error",
 	"operator.ErrAgentNotApproved":   "an agent's message over MCP (phone_task_steer), never the person's",
+	"operator.ErrAgentStopped":       "an agent's message over MCP (phone_task_steer), never the person's",
 	"operator.ErrLooserMode":         "an agent's message over MCP (phone_task_steer), never the person's",
 	"operator.ErrClosed":             "the runner is closed when Automan quits",
 	"operator.ErrNotFound":           "a conversation deleted already (panelstate.go)",
@@ -70,6 +71,7 @@ var shownElsewhere = map[string]string{
 	"schedule.ErrMode":            "the mode menus offer only the modes there are",
 	"schedule.ErrNotFound":        "a schedule deleted already: the dialog closes",
 	"schedule.ErrRunning":         "the schedule dialog (schedules.go, schedErr)",
+	"schedule.ErrClosed":          "the scheduler is closed when Automan quits",
 	"schedule.ErrTaskAndTemplate": "the dialog sets a task or a template, never both",
 
 	"skills.ErrInvalid":      "Settings › Skills (skills.go)",

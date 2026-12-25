@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -429,5 +430,39 @@ func TestEndAllowedSteps(t *testing.T) {
 		if steps[i].Status != want {
 			t.Errorf("step %d: %q, want %q", i, steps[i].Status, want)
 		}
+	}
+}
+
+// Deleting old tasks asks for each of their screenshots whether another
+// step shows it. That must not read all steps each time: with months of
+// history it took minutes, in which no agent could connect.
+func TestFindingAScreenshotsStepsReadsNoOthers(t *testing.T) {
+	plan := func(s *Store) string {
+		rows, err := s.db.Query("EXPLAIN QUERY PLAN "+countShows, "m", "m")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer rows.Close()
+		var lines []string
+		for rows.Next() {
+			var id, parent, unused int
+			var detail string
+			if err := rows.Scan(&id, &parent, &unused, &detail); err != nil {
+				t.Fatal(err)
+			}
+			lines = append(lines, detail)
+		}
+		if err := rows.Err(); err != nil || len(lines) == 0 {
+			t.Fatalf("no plan: %v", err)
+		}
+		return strings.Join(lines, "; ")
+	}
+	s, err := Open(t.TempDir(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if p := plan(s); strings.Contains(p, "SCAN") {
+		t.Errorf("every step is read: %s", p)
 	}
 }

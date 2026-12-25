@@ -5,9 +5,16 @@ import Foundation
 /// in the task box for the person to start it.
 struct Draft: Equatable {
     var task: String
-    /// Text or a link the shortcut passed along, as on Android's Share to
-    /// Automan: it goes with the task (the core's `shared`).
-    var shared: String
+    var shared: SharedText
+}
+
+/// Text or a link the shortcut passed along, as on Android's Share to
+/// Automan: it goes with the task (the core's `shared`).
+struct SharedText: Equatable {
+    var text = ""
+    /// It was longer: `text` is its beginning (the core's `shared_cut`).
+    var cut = false
+    var isEmpty: Bool { text.isEmpty }
 }
 
 /// Where NewTaskIntent leaves its draft for the task screen.
@@ -48,8 +55,12 @@ struct NewTaskIntent: AppIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        let shared = String((shared ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxShared))
-        Drafts.shared.pending = Draft(task: (task ?? "").trimmingCharacters(in: .whitespacesAndNewlines), shared: shared)
+        // Counted as the core counts, in code points: a Character of Hindi
+        // or Thai, or a Windows line break, is more than one.
+        let all = (shared ?? "").trimmingCharacters(in: .whitespacesAndNewlines).unicodeScalars
+        Drafts.shared.pending = Draft(
+            task: (task ?? "").trimmingCharacters(in: .whitespacesAndNewlines),
+            shared: SharedText(text: String(all.prefix(Self.maxShared)), cut: all.count > Self.maxShared))
         return .result()
     }
 

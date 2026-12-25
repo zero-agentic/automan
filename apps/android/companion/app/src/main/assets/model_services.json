@@ -8,8 +8,32 @@
       "base_url": "",
       "models": [
         {
+          "id": "claude-opus-5-6",
+          "name": "Claude Opus 5.6",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
+        },
+        {
           "id": "claude-opus-5-5",
           "name": "Claude Opus 5.5",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 1000000
+        },
+        {
+          "id": "claude-sonnet-5-6",
+          "name": "Claude Sonnet 5.6",
           "levels": [
             "low",
             "medium",
@@ -51,8 +75,10 @@
         "claude-haiku-5-5",
         "claude-opus-5",
         "claude-opus-5-5",
+        "claude-opus-5-6",
         "claude-sonnet-5",
-        "claude-sonnet-5-5"
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-6"
       ]
     },
     {
@@ -88,8 +114,32 @@
           "context_window": 272000
         },
         {
+          "id": "gpt-6.2-sol",
+          "name": "GPT-6.2 Sol",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 272000
+        },
+        {
           "id": "gpt-6.1-sol",
           "name": "GPT-6.1 Sol",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ],
+          "context_window": 272000
+        },
+        {
+          "id": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
           "levels": [
             "low",
             "medium",
@@ -104,9 +154,12 @@
         "gpt-5.6-terra",
         "gpt-6-astra",
         "gpt-6-luna",
+        "gpt-6-sol",
         "gpt-6.1-sol",
         "gpt-6.1-terra",
-        "gpt-6.2-astra"
+        "gpt-6.2-astra",
+        "gpt-6.2-sol",
+        "gpt-6.3-astra"
       ]
     },
     {
@@ -149,6 +202,29 @@
           "context_window": 1048576
         },
         {
+          "id": "gemini-helium",
+          "name": "Gemini Helium",
+          "levels": [
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1048576
+        },
+        {
+          "id": "gemini-4-neon",
+          "name": "Gemini 4 Neon",
+          "levels": [
+            "low",
+            "medium",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1048576
+        },
+        {
           "id": "gemini-4-carbon",
           "name": "Gemini 4 Carbon",
           "levels": [
@@ -163,7 +239,9 @@
         "gemini-3.5-flash-lite",
         "gemini-4-argon",
         "gemini-4-carbon",
-        "gemini-4-hydrogen"
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gemini-helium"
       ]
     },
     {
@@ -294,12 +372,23 @@
             "high"
           ],
           "context_window": 1000000
+        },
+        {
+          "id": "qwen4-max",
+          "levels": [
+            "off",
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
         "qwen3.7-plus",
         "qwen3.8-flash",
-        "qwen3.8-max"
+        "qwen3.8-max",
+        "qwen4-max"
       ]
     },
     {
@@ -319,12 +408,23 @@
             "high"
           ],
           "context_window": 1000000
+        },
+        {
+          "id": "qwen4-max",
+          "levels": [
+            "off",
+            "low",
+            "high",
+            "xhigh"
+          ],
+          "context_window": 1000000
         }
       ],
       "priced_models": [
         "qwen3.7-plus",
         "qwen3.8-flash",
-        "qwen3.8-max"
+        "qwen3.8-max",
+        "qwen4-max"
       ]
     },
     {
@@ -373,6 +473,15 @@
             "max"
           ],
           "context_window": 1000000
+        },
+        {
+          "id": "glm-5.4",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1000000
         }
       ]
     },
@@ -385,6 +494,15 @@
       "models": [
         {
           "id": "glm-5.3-flash",
+          "levels": [
+            "low",
+            "high",
+            "max"
+          ],
+          "context_window": 1000000
+        },
+        {
+          "id": "glm-5.4",
           "levels": [
             "low",
             "high",
@@ -417,6 +535,14 @@
       "local": true
     },
     {
+      "id": "rapid-mlx",
+      "name": "Rapid-MLX",
+      "api": "openai",
+      "base_url": "http://localhost:8000/v1",
+      "key_optional": true,
+      "local": true
+    },
+    {
       "id": "openai-compatible",
       "name": "OpenAI-compatible",
       "api": "openai",
@@ -434,8 +560,10 @@
         "claude-haiku-5-5",
         "claude-opus-5",
         "claude-opus-5-5",
+        "claude-opus-5-6",
         "claude-sonnet-5",
-        "claude-sonnet-5-5"
+        "claude-sonnet-5-5",
+        "claude-sonnet-5-6"
       ]
     }
   ]

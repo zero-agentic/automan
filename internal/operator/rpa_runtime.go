@@ -113,12 +113,63 @@ func (fr *flowRun) run(ctx context.Context, onStep func(engine.StepReport, bool)
 		rt.unlockWait = DefaultWait
 	}
 	defer rt.closeSession()
+	if res, ok := rt.allowedBack(ctx); !ok {
+		return res
+	}
 	ex := &engine.Engine{
 		VisualVerifier: fr.r.visualVerifierFor(fr.cfg, fr.device, &fr.flow),
 		StepVars:       fr.stepVars,
 		OnStep:         onStep,
 	}
 	return ex.Run(ctx, fr.flow, fr.vars, rt)
+}
+
+// allowedBack connects before the flow starts when the person stopped the
+// agent that asked for it (gateway/afterstop.go): their answer takes no
+// step's time, and a flow they do not allow never began, so it has no
+// teardown.
+func (w *rpaRuntime) allowedBack(ctx context.Context) (engine.Result, bool) {
+	if w.agent.Owner == nil || !w.agent.Owner.Stopped(w.device) {
+		return engine.Result{}, true
+	}
+	if w.onWait != nil {
+		w.onWait(WaitApproval)
+		defer w.onWait("")
+	}
+	_, err := w.ensureSession(ctx)
+	never := func(o engine.Outcome, class engine.ErrorClass, why string) (engine.Result, bool) {
+		return engine.Result{FlowName: w.title, Outcome: o, MainOutcome: o, ErrorClass: class, Summary: why}, false
+	}
+	var refused *connectError
+	switch {
+	case errors.Is(context.Cause(ctx), engine.ErrCancelled):
+		return never(engine.OutcomeCancelled, engine.ErrStopped, "Flow cancelled before it began")
+	case ctx.Err() != nil:
+		return never(engine.OutcomeStopped, engine.ErrStopped, "Flow stopped before it began")
+	case errors.As(err, &refused) && refused.res.status == "stopped":
+		return never(engine.OutcomeStopped, engine.ErrStopped, refused.res.message())
+	case errors.As(err, &refused) && refused.res.status == "approval_denied":
+		return never(engine.OutcomeFailed, engine.ErrPolicy, refused.res.denial())
+	}
+	return engine.Result{}, true // the first step says what else is wrong
+}
+
+// connectError is phone_connect's answer when it gave the flow no session.
+type connectError struct{ res phoneResult }
+
+func (e *connectError) Error() string {
+	return fmt.Sprintf("phone_connect (%s): %s", e.res.status, e.res.message())
+}
+
+// connectClass is the class of ensureSession's error.
+func connectClass(err error) engine.ErrorClass {
+	var refused *connectError
+	if errors.As(err, &refused) {
+		if c := classifyPhoneResult(refused.res); c == engine.ErrStopped || c == engine.ErrPolicy {
+			return c
+		}
+	}
+	return engine.ErrSystem
 }
 
 // unlockWaiter is an optional interface implemented by *gateway.Gateway to
@@ -294,7 +345,7 @@ func (w *rpaRuntime) ensureSession(ctx context.Context) (*sdk.ClientSession, err
 	if res.isError || res.status == "stopped" || res.status == "approval_denied" {
 		cs.Close()
 		scancel()
-		return nil, fmt.Errorf("phone_connect (%s): %s", res.status, res.message())
+		return nil, &connectError{res}
 	}
 
 	w.mu.Lock()
@@ -335,7 +386,7 @@ func (w *rpaRuntime) closeSession() {
 func (w *rpaRuntime) RunAction(ctx context.Context, tool string, args map[string]any) (engine.ActionResult, error) {
 	cs, err := w.ensureSession(ctx)
 	if err != nil {
-		return engine.ActionResult{OK: false, ErrorClass: engine.ErrSystem, Message: err.Error()}, nil
+		return engine.ActionResult{OK: false, ErrorClass: connectClass(err), Message: err.Error()}, nil
 	}
 	callArgs := maps.Clone(args)
 	if callArgs == nil {
@@ -357,7 +408,7 @@ func (w *rpaRuntime) RunAction(ctx context.Context, tool string, args map[string
 func (w *rpaRuntime) RunBatch(ctx context.Context, ops []spec.Op) (engine.BatchResult, error) {
 	cs, err := w.ensureSession(ctx)
 	if err != nil {
-		return engine.BatchResult{Status: engine.BatchFailed, Class: engine.ErrSystem, StoppedAt: 0, Message: err.Error()}, nil
+		return engine.BatchResult{Status: engine.BatchFailed, Class: connectClass(err), StoppedAt: 0, Message: err.Error()}, nil
 	}
 	return runBatch(ctx, cs, w.device, ops), nil
 }
@@ -502,7 +553,7 @@ func (w *rpaRuntime) WaitUnlock(ctx context.Context) error {
 func (w *rpaRuntime) RunHandoff(ctx context.Context, message string) (engine.HandoffResult, error) {
 	cs, err := w.ensureSession(ctx)
 	if err != nil {
-		return engine.HandoffResult{OK: false, ErrorClass: engine.ErrSystem, Note: err.Error()}, nil
+		return engine.HandoffResult{OK: false, ErrorClass: connectClass(err), Note: err.Error()}, nil
 	}
 	if w.onWait != nil {
 		w.onWait(WaitHandoff)

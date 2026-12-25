@@ -61,8 +61,9 @@ type wdaClient struct {
 	inputAt atomic.Int64
 }
 
-// wdaDialError is a connection to WDA's port on the phone that could not be
-// opened: nothing listens there any more, or the way there is gone.
+// wdaDialError is a connection to WDA's port, on the phone or at a URL, that
+// could not be opened: nothing listens there any more, or the way there is
+// gone.
 type wdaDialError struct{ err error }
 
 func (e *wdaDialError) Error() string { return e.err.Error() }
@@ -119,11 +120,20 @@ func newWDADial(dial func(ctx context.Context, port int) (net.Conn, error)) *wda
 // newWDAURL returns a client for a WDA server at a URL, such as one running
 // on the iOS Simulator (which shares the computer's network).
 func newWDAURL(base, mjpeg string) *wdaClient {
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	dial := tr.DialContext
+	tr.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		c, err := dial(ctx, network, addr)
+		if err != nil && ctx.Err() == nil {
+			return nil, &wdaDialError{err}
+		}
+		return c, err
+	}
 	return &wdaClient{
 		base:  strings.TrimSuffix(base, "/"),
 		mjpeg: mjpeg,
-		hc:    &http.Client{Timeout: 30 * time.Second},
-		long:  &http.Client{},
+		hc:    &http.Client{Transport: tr, Timeout: 30 * time.Second},
+		long:  &http.Client{Transport: tr},
 	}
 }
 
@@ -538,6 +548,32 @@ func (c *wdaClient) gesturePath(ctx context.Context, path []wdaPoint, steps []ti
 		acts = append(acts, map[string]any{"type": "pointerMove", "duration": max(steps[i+1].Milliseconds(), 1), "x": p.X, "y": p.Y})
 	}
 	acts = append(acts, map[string]any{"type": "pointerUp", "button": 0})
+	body := map[string]any{"actions": []any{map[string]any{
+		"type": "pointer", "id": "finger1",
+		"parameters": map[string]any{"pointerType": "touch"},
+		"actions":    acts,
+	}}}
+	return c.do(ctx, c.long, http.MethodPost, "/actions", body, nil)
+}
+
+// taps taps one point n times as one W3C action chain: down, a pause of
+// hold, up, then a pause of gap before the next. XCTest plays the chain on
+// the phone in one go, so the taps keep their timing and the phone takes
+// them as a double or triple tap.
+func (c *wdaClient) taps(ctx context.Context, p wdaPoint, n int, hold, gap time.Duration) error {
+	if n < 1 {
+		return errors.New("no taps")
+	}
+	acts := []map[string]any{{"type": "pointerMove", "duration": 0, "x": p.X, "y": p.Y}}
+	for i := range n {
+		if i > 0 {
+			acts = append(acts, map[string]any{"type": "pause", "duration": gap.Milliseconds()})
+		}
+		acts = append(acts,
+			map[string]any{"type": "pointerDown", "button": 0},
+			map[string]any{"type": "pause", "duration": hold.Milliseconds()},
+			map[string]any{"type": "pointerUp", "button": 0})
+	}
 	body := map[string]any{"actions": []any{map[string]any{
 		"type": "pointer", "id": "finger1",
 		"parameters": map[string]any{"pointerType": "touch"},

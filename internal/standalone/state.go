@@ -282,6 +282,9 @@ type Need struct {
 	Rule       string `json:"rule,omitempty"`
 	DeadlineMS int64  `json:"deadline_ms,omitempty"` // Unix milliseconds; no answer by then means deny
 	AllowTask  bool   `json:"allow_task,omitempty"`
+	// Own is set when State.Agent's conversation waits for it, not another
+	// agent.
+	Own bool `json:"own,omitempty"`
 	// Title, Detail and Rule in the screens' language, when they differ
 	// (shown.go).
 	TitleShown  string `json:"title_shown,omitempty"`
@@ -322,8 +325,10 @@ func (c *Core) State() State {
 	}
 	// The conversation's gateway task, never another conversation's.
 	var task *gateway.TaskView
+	var conv, convTask string
 	if ok {
 		if s, has := c.conv(); has {
+			conv, convTask = s.ID, s.TaskID
 			st.Agent = c.agentState(s)
 			task = c.taskOf(d.Info.ID, s)
 			c.mu.Lock()
@@ -355,7 +360,7 @@ func (c *Core) State() State {
 		}
 		n.Detail = phoneDetail(n, titles)
 		need := Need{ID: n.ID, Kind: string(n.Kind), Title: n.Title, Detail: n.Detail, App: n.App, Rule: n.Rule,
-			AllowTask: n.AllowTask}
+			AllowTask: n.AllowTask, Own: n.TaskID != "" && (n.TaskID == convTask || n.TaskID == conv)}
 		need.TitleShown, need.DetailShown, need.RuleShown = needShown(n)
 		if !n.Deadline.IsZero() {
 			need.DeadlineMS = n.Deadline.UnixMilli()

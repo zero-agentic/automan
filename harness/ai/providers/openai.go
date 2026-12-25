@@ -14,7 +14,7 @@ const OpenAIURL = "https://api.openai.com/v1"
 
 var openai = Service{
 	ID: OpenAI, Name: "OpenAI", API: ai.APIOpenAICompletions, BaseURL: OpenAIURL,
-	suggest: []string{"gpt-5.6-terra", "gpt-6.1-terra", "gpt-6.1-sol"},
+	suggest: []string{"gpt-5.6-terra", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.1-sol", "gpt-6.3-astra"},
 	models:  openaiModels,
 }
 

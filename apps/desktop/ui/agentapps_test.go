@@ -29,6 +29,7 @@ func TestFirstConnectionApps(t *testing.T) {
 	ta.openSettings(secAgents)
 	tt := newTester(t, ta.view, 1280, 2400)
 	frameUntil(t, ta, tt, locales.SettingsAgentsRequest())
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	frameUntil(t, ta, tt, "Weather")
 	if b, ok := tt.AccessByRole(mg.RoleButton, locales.NeedsAllow()); !ok || !b.Disabled {

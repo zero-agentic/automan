@@ -95,8 +95,8 @@ func (s *Server) addRPATools(srv *sdk.Server, remote bool) {
 	})
 
 	sdk.AddTool(srv, &sdk.Tool{
-		Name:        "phone_rpa_run",
-		Title:       "Run an RPA flow on a phone",
+		Name:  "phone_rpa_run",
+		Title: "Run an RPA flow on a phone",
 		Description: "Start a saved or inline RPA flow (preflight, ordered steps with their guards and checks, mandatory teardown) on a phone under all gateway policies, approvals and blocked apps. " +
 			"Returns at once with a task_id; follow it with phone_task_wait until it ends.",
 		InputSchema: schema[rpaRunIn](nil),
@@ -113,6 +113,7 @@ func (s *Server) addRPATools(srv *sdk.Server, remote bool) {
 		if res != nil {
 			return res, nil, nil
 		}
+		agent.Owner = s.session(req, remote)
 		t, err := flows.RunFlowFor(FlowRunRequest{
 			Agent:  agent,
 			Device: device,

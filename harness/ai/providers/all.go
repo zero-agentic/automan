@@ -80,6 +80,7 @@ var services = []Service{
 	zai,
 	ollama,
 	lmstudio,
+	rapidmlx,
 	customOpenAI,
 	customAnthropic,
 }

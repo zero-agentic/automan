@@ -218,7 +218,7 @@ The approval itself keeps the gateway's 60 s deadline (remote-approvals.md, rule
 
 ### Device groups and tags (D6)
 
-New tables in `history.db`. The schema is changed in place, with no migration before the first release.
+New tables in `history.db`. A change to the schema is a migration (`internal/history/migrate.go`).
 
 ```sql
 CREATE TABLE IF NOT EXISTS device_groups (

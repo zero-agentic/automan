@@ -15,6 +15,11 @@ var gatewaySteps = []string{
 	"Long-pressed “Photo”",
 	"Tapped at 540,1200",
 	"Tapped",
+	"Double-tapped “Photo”",
+	"Double-tapped at 603,2600",
+	"Triple-tapped “Photo”",
+	"Triple-tapped at 603,2600",
+	"Waiting for you: Double-tapped “Like”",
 	"Typed “no cilantro”",
 	"Typed “no cilantro” into “Note”",
 	"Typed “chicken rice” and submitted",
@@ -274,10 +279,13 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		"Open Northbank?":                            zh.GwAskOpen("Northbank"),
 		"Change “Wi-Fi”?":                            zh.GwAskChange("Wi-Fi"),
 		"Tap “Delete”?":                              zh.GwAskTap("Delete"),
+		"Double-tap “Like”?":                         zh.GwAskDoubleTap("Like"),
+		"Triple-tap “Like”?":                         zh.GwAskTripleTap("Like"),
 		"Type into “Message”?":                       zh.GwAskTypeInto("Message"),
 		"Press enter in “Message”?":                  zh.GwAskPressIn(zh.GwKeyEnter(), "Message"),
 		"Tap at 540,1200?":                           zh.GwAskQuestion(zh.GwDoTapAt("540", "1200")),
 		"Let Codex use your phones?":                 zh.GwAskAgent("Codex"),
+		"Let Codex use Pixel 9 again?":               zh.GwAskAgentAgain("Codex", "Pixel 9"),
 		"Copy “ticket.pdf” to Pixel 9?":              zh.GwAskQuestion(zh.GwDoCopyFile("ticket.pdf", "Pixel 9")),
 		"Copy 3 files to Pixel 9?":                   zh.GwAskQuestion(zh.GwDoCopyFiles("3", "Pixel 9")),
 		"Zoom out on “Map”?":                         zh.GwAskQuestion(zh.GwDoZoomOutOn("Map")),
@@ -305,6 +313,30 @@ func TestGatewayWordsInChinese(t *testing.T) {
 		}
 		if got := needTitle(n); got != out {
 			t.Errorf("needTitle(%q) = %q, want %q", in, got, out)
+		}
+	}
+	afterStop := map[string]string{
+		"You stopped “Lunch” at 14:02. Codex now wants to connect for “Dinner”.":            zh.GwAfterStopOther("Lunch", "14:02", "Codex", "Dinner"),
+		"You stopped “Lunch” at 2026-12-21 09:12. Codex now wants to connect for “Dinner”.": zh.GwAfterStopOther("Lunch", "2026-12-21 09:12", "Codex", "Dinner"),
+		"You stopped “Lunch” at 14:02. Codex wants to continue it.":                         zh.GwAfterStopSame("Lunch", "14:02", "Codex"),
+		"You pressed Stop all at 14:02. Codex now wants to connect for “Lunch”.":            zh.GwAfterStopAll("14:02", "Codex", "Lunch"),
+	}
+	const access = "\nAllowing restores Codex’s access to this phone, including in other conversations. " +
+		"If you deny, Codex cannot ask again until "
+	for in, out := range afterStop {
+		for _, until := range []string{"", "14:42", "2026-12-22 00:03"} {
+			n := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "After Stop", Detail: in}
+			want := out
+			if until != "" {
+				n.Detail += access + until + "."
+				want += "\n" + zh.GwAfterStopAccess("Codex", until)
+			}
+			if got := needDetail(n); got != want {
+				t.Errorf("needDetail(%q) = %q, want %q", n.Detail, got, want)
+			}
+			if got := stopUntil(n); got != until {
+				t.Errorf("stopUntil(%q) = %q, want %q", n.Detail, got, until)
+			}
 		}
 	}
 	recordings := gateway.NeedView{Kind: gateway.NeedApproval, Rule: "Recordings",

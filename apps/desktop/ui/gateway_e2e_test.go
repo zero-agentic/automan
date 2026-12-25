@@ -68,6 +68,7 @@ func TestGatewayLunch(t *testing.T) {
 			t.Errorf("no %q in %q", want, tt.Texts())
 		}
 	}
+	tt.Advance(pastGuard)
 	press(t, tt, "Allow")
 
 	// The payment asks, with the screen. The gateway opens the approval a
@@ -250,6 +251,7 @@ func TestGatewayAgentScope(t *testing.T) {
 	var n gateway.NeedView
 	ga.waitFor(t, "the New agent approval", func() (ok bool) { n, ok = ga.need(newAgentNeed); return })
 	tt := newTester(t, ga.view, 1280, 820)
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	ga.waitFor(t, "the typed apps field", func() bool { tt.Frame(); return tt.HasText(locales.SettingsSafetyAppsNoPhone()) })
 	ga.agents.cardFor(n).scope.apps.Set("Dinely, Chatter")
@@ -329,6 +331,7 @@ func TestGatewayAgentAppsPicker(t *testing.T) {
 		press(t, tt, s)
 		frames()
 	}
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	ga.waitFor(t, "the apps list", func() bool { tt.Frame(); return tt.HasText("Calendar") })
 	frames()
@@ -416,6 +419,7 @@ func TestGatewayAgentAppsWait(t *testing.T) {
 	tt := newTester(t, ga.view, 1280, 1100)
 	frames := func() { tt.Frame(); tt.Frame() }
 
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	frames()
 	// The field for typed names and the list both go by the name Apps.
@@ -445,6 +449,7 @@ func TestGatewayAgentAppsWait(t *testing.T) {
 	mu.Unlock()
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeEverything())
 	frames()
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	ga.waitFor(t, "the typed fallback", func() bool { tt.Frame(); return tt.HasText(noPhone) })
 	frames()
@@ -465,6 +470,7 @@ func TestGatewayAgentCardKeepsChoice(t *testing.T) {
 	ga.app.api = rec
 	n := firstConnection(t, ga, "Dinely")
 	tt := newTester(t, ga.view, 1280, 1100) // the card whole in the dock under the thread
+	tt.Advance(pastGuard)
 	chooseOption(t, tt, locales.NeedsLetAgent("Codex"), locales.ScopeApps())
 	ga.waitFor(t, "the apps list", func() bool { tt.Frame(); return tt.HasText("Notes") })
 	press(t, tt, "Notes")

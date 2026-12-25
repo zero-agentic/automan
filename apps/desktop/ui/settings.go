@@ -777,6 +777,7 @@ func (v *settingsView) agentRequest(n gateway.NeedView) {
 			}
 		})
 		v.a.agentRequestControls(n)
+		guardClicks(func() string { return upTo(v.a.needs.Get(), n.ID) })
 	})
 }
 

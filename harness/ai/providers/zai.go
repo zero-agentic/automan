@@ -12,5 +12,5 @@ var (
 		ID: "glm-intl", Name: "Zhipu GLM", Region: RegionGlobal, API: ai.APIOpenAICompletions, BaseURL: "https://api.z.ai/api/paas/v4",
 		suggest: glmSuggested, models: zaiModels,
 	}
-	glmSuggested = []string{"glm-5.3-flash"}
+	glmSuggested = []string{"glm-5.3-flash", "glm-5.4"}
 )
