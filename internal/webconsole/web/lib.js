@@ -104,6 +104,14 @@ export async function post(path, body = {}, method = 'POST') {
   return answer(r);
 }
 
+// upload sends a picture, file or pasted text the box attaches, and
+// returns its id.
+export async function upload(kind, name, blob) {
+  const q = new URLSearchParams({ kind, name });
+  const r = await fetch('/api/uploads?' + q, { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: blob });
+  return (await answer(r)).id;
+}
+
 async function answer(r) {
   const body = await r.json().catch(() => null);
   if (!r.ok) throw new HTTPError(r.status, body?.error, body?.detail);
@@ -121,6 +129,9 @@ export function on(kind, fn) {
   (listeners[kind] ??= new Set()).add(fn);
   return () => listeners[kind].delete(fn);
 }
+
+// changed tells the page's own listeners that kind changed.
+export function changed(kind) { listeners[kind]?.forEach((fn) => fn()); }
 
 // connect keeps the event stream open, and tells online whether it is.
 export function connect(online) {

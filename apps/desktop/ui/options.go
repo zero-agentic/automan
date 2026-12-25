@@ -61,6 +61,11 @@ type Options struct {
 	// BindRunSchedule receives, once schedules run, the function that runs
 	// one now, as Run now does: the web console's.
 	BindRunSchedule func(run func(id string) error)
+	// BindSetAsk receives, at start, the function that makes model
+	// (provider/model) Ask Automan's model or l its thinking level, as the
+	// box's menus do, "" leaving each as it is: the web console's. It waits
+	// for the main thread.
+	BindSetAsk func(set func(ctx context.Context, model string, l ai.ThinkingLevel) error)
 	// Settings are the Safety, Privacy and Advanced choices to start with;
 	// nil is the defaults. gateway.API has no settings methods yet, so the
 	// client keeps them and reports each change through OnSettings, with

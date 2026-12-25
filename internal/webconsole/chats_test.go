@@ -2,14 +2,20 @@ package webconsole
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/automan/internal/policy"
 )
 
 // fakeAssistant holds conversations, of which loaded are open in the
-// runner.
+// runner, and records what changed them.
 type fakeAssistant struct {
 	Assistant
 	all     []operator.Status
@@ -17,6 +23,14 @@ type fakeAssistant struct {
 	failed  map[string]error
 	opened  []string
 	started []operator.Config
+	reqs    []operator.Request
+	sent    []operator.Extra
+	texts   []string
+	changed []string
+	defs    *operator.Definitions
+	skills  *skills.Store
+	// files are the agents whose conversations take files.
+	files []string
 }
 
 func (f *fakeAssistant) Conversations(bool) []operator.Status { return f.all }
@@ -39,8 +53,37 @@ func (f *fakeAssistant) Peek(id string) (operator.Status, bool) {
 	return operator.Status{}, false
 }
 func (f *fakeAssistant) Start(cfg operator.Config, req operator.Request) (string, error) {
-	f.started = append(f.started, cfg)
+	f.started, f.reqs = append(f.started, cfg), append(f.reqs, req)
 	return "new", nil
+}
+func (f *fakeAssistant) Steer(id, text string, quotes []string, x operator.Extra) (runtime.Message, error) {
+	f.texts, f.sent = append(f.texts, text), append(f.sent, x)
+	return runtime.Message{}, nil
+}
+func (f *fakeAssistant) Continue(id, text string, quotes []string, x operator.Extra) error {
+	f.texts, f.sent = append(f.texts, text), append(f.sent, x)
+	return nil
+}
+func (f *fakeAssistant) SetModel(id string, m ai.Model) error {
+	f.changed = append(f.changed, "model "+m.Provider+"/"+m.ID)
+	return nil
+}
+func (f *fakeAssistant) SetThinking(id string, l ai.ThinkingLevel) error {
+	f.changed = append(f.changed, "thinking "+string(l))
+	return nil
+}
+func (f *fakeAssistant) SetSkills(id string, names []string) error {
+	f.changed = append(f.changed, fmt.Sprintf("skills %q", names))
+	return nil
+}
+func (f *fakeAssistant) SetMode(id string, m policy.Mode) error {
+	f.changed = append(f.changed, "mode "+string(m))
+	return nil
+}
+func (f *fakeAssistant) Skills() *skills.Store              { return f.skills }
+func (f *fakeAssistant) Definitions() *operator.Definitions { return f.defs }
+func (f *fakeAssistant) TakesFiles(def operator.Definition) bool {
+	return slices.Contains(f.files, def.Name)
 }
 
 func TestChats(t *testing.T) {

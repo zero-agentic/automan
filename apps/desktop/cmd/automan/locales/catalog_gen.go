@@ -43751,6 +43751,60 @@ func (msgs Messages) ProvidersOffInUse(name string) string {
 	return Catalog.Format(msgs.locale, "providersOffInUse", map[string]any{"name": name})
 }
 
+// ProvidersRegion says "Region"
+// in the language the app shows.
+//
+// Settings › Providers: names the control that switches a service between
+// its China and international entries.
+func ProvidersRegion() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersRegion() })
+}
+
+// ProvidersRegion says "Region"
+// in the language of msgs.
+//
+// Settings › Providers: names the control that switches a service between
+// its China and international entries.
+func (msgs Messages) ProvidersRegion() string {
+	return Catalog.Format(msgs.locale, "providersRegion", nil)
+}
+
+// ProvidersRegionInUse says "Ask Automan uses a model of {name}. Turning on {other} turns it off."
+// in the language the app shows.
+//
+// Settings › Providers: asked before turning on one region of a service
+// while Ask Automan uses the other. name is the region in use, other the
+// one turned on, each with its region.
+func ProvidersRegionInUse(name string, other string) string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersRegionInUse(name, other) })
+}
+
+// ProvidersRegionInUse says "Ask Automan uses a model of {name}. Turning on {other} turns it off."
+// in the language of msgs.
+//
+// Settings › Providers: asked before turning on one region of a service
+// while Ask Automan uses the other. name is the region in use, other the
+// one turned on, each with its region.
+func (msgs Messages) ProvidersRegionInUse(name string, other string) string {
+	return Catalog.Format(msgs.locale, "providersRegionInUse", map[string]any{"name": name, "other": other})
+}
+
+// ProvidersTurnOn says "Turn On"
+// in the language the app shows.
+//
+// Settings › Providers: turns a provider on after the question.
+func ProvidersTurnOn() string {
+	return i18n.Say(func(l string) string { return In(l).ProvidersTurnOn() })
+}
+
+// ProvidersTurnOn says "Turn On"
+// in the language of msgs.
+//
+// Settings › Providers: turns a provider on after the question.
+func (msgs Messages) ProvidersTurnOn() string {
+	return Catalog.Format(msgs.locale, "providersTurnOn", nil)
+}
+
 // ProvidersTurnOff says "Turn Off"
 // in the language the app shows.
 //
@@ -61047,4 +61101,1278 @@ func ConsoleLoadMore() string {
 // Web console: loads older activity.
 func (msgs Messages) ConsoleLoadMore() string {
 	return Catalog.Format(msgs.locale, "consoleLoadMore", nil)
+}
+
+// ConsoleAttach says "Attach"
+// in the language the app shows.
+//
+// Web console: the box under the thread: the name and tooltip of its button
+// that opens the menu of what can go with the message (pictures, the
+// current screen).
+func ConsoleAttach() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAttach() })
+}
+
+// ConsoleAttach says "Attach"
+// in the language of msgs.
+//
+// Web console: the box under the thread: the name and tooltip of its button
+// that opens the menu of what can go with the message (pictures, the
+// current screen).
+func (msgs Messages) ConsoleAttach() string {
+	return Catalog.Format(msgs.locale, "consoleAttach", nil)
+}
+
+// ConsolePictures says "Pictures"
+// in the language the app shows.
+//
+// Web console: the box's Attach menu: the row that picks pictures from the
+// computer; also the title of the file picker.
+func ConsolePictures() string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePictures() })
+}
+
+// ConsolePictures says "Pictures"
+// in the language of msgs.
+//
+// Web console: the box's Attach menu: the row that picks pictures from the
+// computer; also the title of the file picker.
+func (msgs Messages) ConsolePictures() string {
+	return Catalog.Format(msgs.locale, "consolePictures", nil)
+}
+
+// ConsolePicturesUpTo says "Up to {count}"
+// in the language the app shows.
+//
+// Web console: the box's Attach menu: under Pictures, how many pictures a
+// task takes.
+func ConsolePicturesUpTo(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePicturesUpTo(count) })
+}
+
+// ConsolePicturesUpTo says "Up to {count}"
+// in the language of msgs.
+//
+// Web console: the box's Attach menu: under Pictures, how many pictures a
+// task takes.
+func (msgs Messages) ConsolePicturesUpTo(count int) string {
+	return Catalog.Format(msgs.locale, "consolePicturesUpTo", map[string]any{"count": count})
+}
+
+// ConsolePicture says "Picture {number}"
+// in the language the app shows.
+//
+// Web console: the box under the thread: the accessible name of a picture
+// added to the message, by its place.
+func ConsolePicture(number int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePicture(number) })
+}
+
+// ConsolePicture says "Picture {number}"
+// in the language of msgs.
+//
+// Web console: the box under the thread: the accessible name of a picture
+// added to the message, by its place.
+func (msgs Messages) ConsolePicture(number int) string {
+	return Catalog.Format(msgs.locale, "consolePicture", map[string]any{"number": number})
+}
+
+// ConsolePicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
+// in the language the app shows.
+//
+// Web console: the box under the thread, in red: more pictures were added
+// than a message takes.
+func ConsolePicturesMax(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePicturesMax(count) })
+}
+
+// ConsolePicturesMax says "{count, plural, one {Up to # picture} other {Up to # pictures}}"
+// in the language of msgs.
+//
+// Web console: the box under the thread, in red: more pictures were added
+// than a message takes.
+func (msgs Messages) ConsolePicturesMax(count int) string {
+	return Catalog.Format(msgs.locale, "consolePicturesMax", map[string]any{"count": count})
+}
+
+// ConsolePictureBad says "“{name}” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less"
+// in the language the app shows.
+//
+// Web console: the box under the thread, in red: a file added to the
+// message is not a picture a task takes. name is the file's name.
+func ConsolePictureBad(name string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePictureBad(name) })
+}
+
+// ConsolePictureBad says "“{name}” is not a PNG, JPEG, GIF or WebP picture of 5 MB or less"
+// in the language of msgs.
+//
+// Web console: the box under the thread, in red: a file added to the
+// message is not a picture a task takes. name is the file's name.
+func (msgs Messages) ConsolePictureBad(name string) string {
+	return Catalog.Format(msgs.locale, "consolePictureBad", map[string]any{"name": name})
+}
+
+// ConsoleFiles says "Files"
+// in the language the app shows.
+//
+// Web console: the box's Attach menu, where the conversation takes files:
+// the row that attaches files of any kind; also the title of the file
+// picker.
+func ConsoleFiles() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFiles() })
+}
+
+// ConsoleFiles says "Files"
+// in the language of msgs.
+//
+// Web console: the box's Attach menu, where the conversation takes files:
+// the row that attaches files of any kind; also the title of the file
+// picker.
+func (msgs Messages) ConsoleFiles() string {
+	return Catalog.Format(msgs.locale, "consoleFiles", nil)
+}
+
+// ConsoleFilesUpTo says "Up to {mb} MB each"
+// in the language the app shows.
+//
+// Web console: the box's Attach menu: under Files, how large each file may
+// be.
+func ConsoleFilesUpTo(mb int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilesUpTo(mb) })
+}
+
+// ConsoleFilesUpTo says "Up to {mb} MB each"
+// in the language of msgs.
+//
+// Web console: the box's Attach menu: under Files, how large each file may
+// be.
+func (msgs Messages) ConsoleFilesUpTo(mb int) string {
+	return Catalog.Format(msgs.locale, "consoleFilesUpTo", map[string]any{"mb": mb})
+}
+
+// ConsoleFileBad says "“{name}” is not a file of {mb} MB or less"
+// in the language the app shows.
+//
+// Web console: the box under the thread, in red: a file dropped on the box
+// or picked was not attached. name is the file's name.
+func ConsoleFileBad(name string, mb int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFileBad(name, mb) })
+}
+
+// ConsoleFileBad says "“{name}” is not a file of {mb} MB or less"
+// in the language of msgs.
+//
+// Web console: the box under the thread, in red: a file dropped on the box
+// or picked was not attached. name is the file's name.
+func (msgs Messages) ConsoleFileBad(name string, mb int) string {
+	return Catalog.Format(msgs.locale, "consoleFileBad", map[string]any{"name": name, "mb": mb})
+}
+
+// ConsoleFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// in the language the app shows.
+//
+// Web console: the box under the thread, in red: why no more files were
+// attached to the message.
+func ConsoleFilesMax(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleFilesMax(count) })
+}
+
+// ConsoleFilesMax says "{count, plural, one {Up to # file a message} other {Up to # files a message}}"
+// in the language of msgs.
+//
+// Web console: the box under the thread, in red: why no more files were
+// attached to the message.
+func (msgs Messages) ConsoleFilesMax(count int) string {
+	return Catalog.Format(msgs.locale, "consoleFilesMax", map[string]any{"count": count})
+}
+
+// ConsolePasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// in the language the app shows.
+//
+// Web console: the box under the thread: the chip of text pasted into it
+// that is too long to send as words, which goes as a file.
+func ConsolePasted(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsolePasted(count) })
+}
+
+// ConsolePasted says "{count, plural, one {Pasted text · # character} other {Pasted text · # characters}}"
+// in the language of msgs.
+//
+// Web console: the box under the thread: the chip of text pasted into it
+// that is too long to send as words, which goes as a file.
+func (msgs Messages) ConsolePasted(count int) string {
+	return Catalog.Format(msgs.locale, "consolePasted", map[string]any{"count": count})
+}
+
+// ConsoleNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language the app shows.
+//
+// Web console: the box under a thread that cannot go on: an outside agent's
+// task, or a conversation that cannot be continued.
+func ConsoleNewOnly() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleNewOnly() })
+}
+
+// ConsoleNewOnly says "This task can't be continued. Sending starts a new conversation."
+// in the language of msgs.
+//
+// Web console: the box under a thread that cannot go on: an outside agent's
+// task, or a conversation that cannot be continued.
+func (msgs Messages) ConsoleNewOnly() string {
+	return Catalog.Format(msgs.locale, "consoleNewOnly", nil)
+}
+
+// ConsoleSkills says "Skills"
+// in the language the app shows.
+//
+// Web console: the box under the thread: the name and tooltip of its button
+// that opens the menu of the skills the conversation may use, and the title
+// of that menu.
+func ConsoleSkills() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkills() })
+}
+
+// ConsoleSkills says "Skills"
+// in the language of msgs.
+//
+// Web console: the box under the thread: the name and tooltip of its button
+// that opens the menu of the skills the conversation may use, and the title
+// of that menu.
+func (msgs Messages) ConsoleSkills() string {
+	return Catalog.Format(msgs.locale, "consoleSkills", nil)
+}
+
+// ConsoleSkillsAll says "Select all"
+// in the language the app shows.
+//
+// Web console: the head of the box's Skills menu: the link that checks
+// every one of the person's skills, so the conversation may use them all.
+func ConsoleSkillsAll() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsAll() })
+}
+
+// ConsoleSkillsAll says "Select all"
+// in the language of msgs.
+//
+// Web console: the head of the box's Skills menu: the link that checks
+// every one of the person's skills, so the conversation may use them all.
+func (msgs Messages) ConsoleSkillsAll() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsAll", nil)
+}
+
+// ConsoleSkillsClear says "Clear"
+// in the language the app shows.
+//
+// Web console: the head of the box's Skills menu: the link that unchecks
+// the person's skills; the built-in ones stay.
+func ConsoleSkillsClear() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsClear() })
+}
+
+// ConsoleSkillsClear says "Clear"
+// in the language of msgs.
+//
+// Web console: the head of the box's Skills menu: the link that unchecks
+// the person's skills; the built-in ones stay.
+func (msgs Messages) ConsoleSkillsClear() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsClear", nil)
+}
+
+// ConsoleSkillsPersonal says "Personal skills"
+// in the language the app shows.
+//
+// Web console: the box's Skills menu: the label over the person's own
+// skills, each with a check box.
+func ConsoleSkillsPersonal() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsPersonal() })
+}
+
+// ConsoleSkillsPersonal says "Personal skills"
+// in the language of msgs.
+//
+// Web console: the box's Skills menu: the label over the person's own
+// skills, each with a check box.
+func (msgs Messages) ConsoleSkillsPersonal() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsPersonal", nil)
+}
+
+// ConsoleSkillsBuiltIn says "Built-in skills"
+// in the language the app shows.
+//
+// Web console: the box's Skills menu: the label over the app guides that
+// come with Automan, which every conversation may use; their check boxes
+// cannot be unchecked.
+func ConsoleSkillsBuiltIn() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsBuiltIn() })
+}
+
+// ConsoleSkillsBuiltIn says "Built-in skills"
+// in the language of msgs.
+//
+// Web console: the box's Skills menu: the label over the app guides that
+// come with Automan, which every conversation may use; their check boxes
+// cannot be unchecked.
+func (msgs Messages) ConsoleSkillsBuiltIn() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsBuiltIn", nil)
+}
+
+// ConsoleSkillsSearch says "Search skills"
+// in the language the app shows.
+//
+// Web console: settings › Agents › Skills and the box's Skills menu:
+// the placeholder and accessible name of the search field above the list.
+func ConsoleSkillsSearch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsSearch() })
+}
+
+// ConsoleSkillsSearch says "Search skills"
+// in the language of msgs.
+//
+// Web console: settings › Agents › Skills and the box's Skills menu:
+// the placeholder and accessible name of the search field above the list.
+func (msgs Messages) ConsoleSkillsSearch() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsSearch", nil)
+}
+
+// ConsoleSkillsNoMatch says "No matching skills"
+// in the language the app shows.
+//
+// Web console: the box's Skills menu: its search finds nothing.
+func ConsoleSkillsNoMatch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsNoMatch() })
+}
+
+// ConsoleSkillsNoMatch says "No matching skills"
+// in the language of msgs.
+//
+// Web console: the box's Skills menu: its search finds nothing.
+func (msgs Messages) ConsoleSkillsNoMatch() string {
+	return Catalog.Format(msgs.locale, "consoleSkillsNoMatch", nil)
+}
+
+// ConsoleSkillsCount says "{count, plural, one {# skill} other {# skills}}"
+// in the language the app shows.
+//
+// Web console: the foot of the box's Skills menu: how many skills the
+// conversation may use, the person's that are checked and the built-in
+// ones.
+func ConsoleSkillsCount(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillsCount(count) })
+}
+
+// ConsoleSkillsCount says "{count, plural, one {# skill} other {# skills}}"
+// in the language of msgs.
+//
+// Web console: the foot of the box's Skills menu: how many skills the
+// conversation may use, the person's that are checked and the built-in
+// ones.
+func (msgs Messages) ConsoleSkillsCount(count int) string {
+	return Catalog.Format(msgs.locale, "consoleSkillsCount", map[string]any{"count": count})
+}
+
+// ConsoleSkillBuiltIn says "Built in"
+// in the language the app shows.
+//
+// Web console: settings › Agents: the filter that lists the guides that
+// come with Automan, the label under each, and the label of a built-in
+// skill or definition that cannot be changed.
+func ConsoleSkillBuiltIn() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleSkillBuiltIn() })
+}
+
+// ConsoleSkillBuiltIn says "Built in"
+// in the language of msgs.
+//
+// Web console: settings › Agents: the filter that lists the guides that
+// come with Automan, the label under each, and the label of a built-in
+// skill or definition that cannot be changed.
+func (msgs Messages) ConsoleSkillBuiltIn() string {
+	return Catalog.Format(msgs.locale, "consoleSkillBuiltIn", nil)
+}
+
+// ConsoleReasoning says "Reasoning"
+// in the language the app shows.
+//
+// Web console: the box under the thread: the name and tooltip of the button
+// beside the model that shows and sets how much the model thinks before it
+// answers.
+func ConsoleReasoning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasoning() })
+}
+
+// ConsoleReasoning says "Reasoning"
+// in the language of msgs.
+//
+// Web console: the box under the thread: the name and tooltip of the button
+// beside the model that shows and sets how much the model thinks before it
+// answers.
+func (msgs Messages) ConsoleReasoning() string {
+	return Catalog.Format(msgs.locale, "consoleReasoning", nil)
+}
+
+// ConsoleReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
+// in the language the app shows.
+//
+// Web console: the head of the box's reasoning menu, under its title: what
+// the menu sets.
+func ConsoleReasoningAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasoningAbout() })
+}
+
+// ConsoleReasoningAbout says "Adjust the reasoning strength of models that support extended thinking."
+// in the language of msgs.
+//
+// Web console: the head of the box's reasoning menu, under its title: what
+// the menu sets.
+func (msgs Messages) ConsoleReasoningAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasoningAbout", nil)
+}
+
+// ConsoleReasoningLevel says "Reasoning: {level}"
+// in the language the app shows.
+//
+// Web console: the tooltip of the box's reasoning button: how much the
+// model thinks before it answers.
+func ConsoleReasoningLevel(level string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasoningLevel(level) })
+}
+
+// ConsoleReasoningLevel says "Reasoning: {level}"
+// in the language of msgs.
+//
+// Web console: the tooltip of the box's reasoning button: how much the
+// model thinks before it answers.
+func (msgs Messages) ConsoleReasoningLevel(level string) string {
+	return Catalog.Format(msgs.locale, "consoleReasoningLevel", map[string]any{"level": level})
+}
+
+// ConsoleReasonOff says "Off"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model does not think before it
+// answers.
+func ConsoleReasonOff() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonOff() })
+}
+
+// ConsoleReasonOff says "Off"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model does not think before it
+// answers.
+func (msgs Messages) ConsoleReasonOff() string {
+	return Catalog.Format(msgs.locale, "consoleReasonOff", nil)
+}
+
+// ConsoleReasonMinimal says "Minimal"
+// in the language the app shows.
+//
+// Web console: the box's reasoning button: the model thinks very little
+// before it answers.
+func ConsoleReasonMinimal() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonMinimal() })
+}
+
+// ConsoleReasonMinimal says "Minimal"
+// in the language of msgs.
+//
+// Web console: the box's reasoning button: the model thinks very little
+// before it answers.
+func (msgs Messages) ConsoleReasonMinimal() string {
+	return Catalog.Format(msgs.locale, "consoleReasonMinimal", nil)
+}
+
+// ConsoleReasonLow says "Low"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model thinks a little before
+// it answers.
+func ConsoleReasonLow() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonLow() })
+}
+
+// ConsoleReasonLow says "Low"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model thinks a little before
+// it answers.
+func (msgs Messages) ConsoleReasonLow() string {
+	return Catalog.Format(msgs.locale, "consoleReasonLow", nil)
+}
+
+// ConsoleReasonMedium says "Medium"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model thinks a moderate amount
+// before it answers (the default).
+func ConsoleReasonMedium() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonMedium() })
+}
+
+// ConsoleReasonMedium says "Medium"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model thinks a moderate amount
+// before it answers (the default).
+func (msgs Messages) ConsoleReasonMedium() string {
+	return Catalog.Format(msgs.locale, "consoleReasonMedium", nil)
+}
+
+// ConsoleReasonHigh says "High"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model thinks a lot before it
+// answers.
+func ConsoleReasonHigh() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonHigh() })
+}
+
+// ConsoleReasonHigh says "High"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model thinks a lot before it
+// answers.
+func (msgs Messages) ConsoleReasonHigh() string {
+	return Catalog.Format(msgs.locale, "consoleReasonHigh", nil)
+}
+
+// ConsoleReasonXHigh says "Extra high"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model thinks more than High
+// before it answers, where it can.
+func ConsoleReasonXHigh() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonXHigh() })
+}
+
+// ConsoleReasonXHigh says "Extra high"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model thinks more than High
+// before it answers, where it can.
+func (msgs Messages) ConsoleReasonXHigh() string {
+	return Catalog.Format(msgs.locale, "consoleReasonXHigh", nil)
+}
+
+// ConsoleReasonMax says "Max"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu: the model thinks as much as it can
+// before it answers.
+func ConsoleReasonMax() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonMax() })
+}
+
+// ConsoleReasonMax says "Max"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu: the model thinks as much as it can
+// before it answers.
+func (msgs Messages) ConsoleReasonMax() string {
+	return Catalog.Format(msgs.locale, "consoleReasonMax", nil)
+}
+
+// ConsoleReasonOffAbout says "Answers without extended thinking"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonOff: what the
+// level does.
+func ConsoleReasonOffAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonOffAbout() })
+}
+
+// ConsoleReasonOffAbout says "Answers without extended thinking"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonOff: what the
+// level does.
+func (msgs Messages) ConsoleReasonOffAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonOffAbout", nil)
+}
+
+// ConsoleReasonLowAbout says "Quick answers, minimal reasoning"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonLow: what the
+// level does.
+func ConsoleReasonLowAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonLowAbout() })
+}
+
+// ConsoleReasonLowAbout says "Quick answers, minimal reasoning"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonLow: what the
+// level does.
+func (msgs Messages) ConsoleReasonLowAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonLowAbout", nil)
+}
+
+// ConsoleReasonMediumAbout says "Balances speed and depth of reasoning"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonMedium: what
+// the level does.
+func ConsoleReasonMediumAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonMediumAbout() })
+}
+
+// ConsoleReasonMediumAbout says "Balances speed and depth of reasoning"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonMedium: what
+// the level does.
+func (msgs Messages) ConsoleReasonMediumAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonMediumAbout", nil)
+}
+
+// ConsoleReasonHighAbout says "Deep reasoning for complex tasks"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonHigh: what the
+// level does.
+func ConsoleReasonHighAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonHighAbout() })
+}
+
+// ConsoleReasonHighAbout says "Deep reasoning for complex tasks"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonHigh: what the
+// level does.
+func (msgs Messages) ConsoleReasonHighAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonHighAbout", nil)
+}
+
+// ConsoleReasonXHighAbout says "Strongest reasoning for the most complex tasks"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonXHigh: what
+// the level does.
+func ConsoleReasonXHighAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonXHighAbout() })
+}
+
+// ConsoleReasonXHighAbout says "Strongest reasoning for the most complex tasks"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonXHigh: what
+// the level does.
+func (msgs Messages) ConsoleReasonXHighAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonXHighAbout", nil)
+}
+
+// ConsoleReasonMaxAbout says "All-out reasoning, slowest and costliest"
+// in the language the app shows.
+//
+// Web console: the box's reasoning menu, under composerReasonMax: what the
+// level does, the model thinking as much as it can.
+func ConsoleReasonMaxAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleReasonMaxAbout() })
+}
+
+// ConsoleReasonMaxAbout says "All-out reasoning, slowest and costliest"
+// in the language of msgs.
+//
+// Web console: the box's reasoning menu, under composerReasonMax: what the
+// level does, the model thinking as much as it can.
+func (msgs Messages) ConsoleReasonMaxAbout() string {
+	return Catalog.Format(msgs.locale, "consoleReasonMaxAbout", nil)
+}
+
+// ConsoleMode says "Permission mode"
+// in the language the app shows.
+//
+// Web console: the box's toolbar: the name of the button of the
+// conversation's permission mode, and the title of its menu of
+// modeReadOnly, modeRules, modeAuto and modeFull.
+func ConsoleMode() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleMode() })
+}
+
+// ConsoleMode says "Permission mode"
+// in the language of msgs.
+//
+// Web console: the box's toolbar: the name of the button of the
+// conversation's permission mode, and the title of its menu of
+// modeReadOnly, modeRules, modeAuto and modeFull.
+func (msgs Messages) ConsoleMode() string {
+	return Catalog.Format(msgs.locale, "consoleMode", nil)
+}
+
+// ConsoleModeAbout says "When Automan asks you first in this chat"
+// in the language the app shows.
+//
+// Web console: under composerMode at the head of the menu of permission
+// modes.
+func ConsoleModeAbout() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeAbout() })
+}
+
+// ConsoleModeAbout says "When Automan asks you first in this chat"
+// in the language of msgs.
+//
+// Web console: under composerMode at the head of the menu of permission
+// modes.
+func (msgs Messages) ConsoleModeAbout() string {
+	return Catalog.Format(msgs.locale, "consoleModeAbout", nil)
+}
+
+// ConsoleModeLevel says "Permission mode: {mode}"
+// in the language the app shows.
+//
+// Web console: the tooltip and accessibility name of the box's permission
+// mode button; mode is the mode the conversation runs in, such as modeAuto.
+func ConsoleModeLevel(mode string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeLevel(mode) })
+}
+
+// ConsoleModeLevel says "Permission mode: {mode}"
+// in the language of msgs.
+//
+// Web console: the tooltip and accessibility name of the box's permission
+// mode button; mode is the mode the conversation runs in, such as modeAuto.
+func (msgs Messages) ConsoleModeLevel(mode string) string {
+	return Catalog.Format(msgs.locale, "consoleModeLevel", map[string]any{"mode": mode})
+}
+
+// ConsoleModeFollowing says "Following"
+// in the language the app shows.
+//
+// Web console: in the menu of permission modes, beside the checked mode
+// when the person chose none for the conversation: it follows the default
+// or the agent's mode.
+func ConsoleModeFollowing() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeFollowing() })
+}
+
+// ConsoleModeFollowing says "Following"
+// in the language of msgs.
+//
+// Web console: in the menu of permission modes, beside the checked mode
+// when the person chose none for the conversation: it follows the default
+// or the agent's mode.
+func (msgs Messages) ConsoleModeFollowing() string {
+	return Catalog.Format(msgs.locale, "consoleModeFollowing", nil)
+}
+
+// ConsoleModeChosen says "Chosen for this chat"
+// in the language the app shows.
+//
+// Web console: the foot of the menu of permission modes, when the person
+// chose the conversation's mode; composerModeFollow or
+// composerModeFollowAgent follows it as a link.
+func ConsoleModeChosen() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeChosen() })
+}
+
+// ConsoleModeChosen says "Chosen for this chat"
+// in the language of msgs.
+//
+// Web console: the foot of the menu of permission modes, when the person
+// chose the conversation's mode; composerModeFollow or
+// composerModeFollowAgent follows it as a link.
+func (msgs Messages) ConsoleModeChosen() string {
+	return Catalog.Format(msgs.locale, "consoleModeChosen", nil)
+}
+
+// ConsoleModeFollow says "Follow the default"
+// in the language the app shows.
+//
+// Web console: link in the foot of the menu of permission modes: the
+// conversation drops its own mode and follows the default in Settings ›
+// Safety again.
+func ConsoleModeFollow() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeFollow() })
+}
+
+// ConsoleModeFollow says "Follow the default"
+// in the language of msgs.
+//
+// Web console: link in the foot of the menu of permission modes: the
+// conversation drops its own mode and follows the default in Settings ›
+// Safety again.
+func (msgs Messages) ConsoleModeFollow() string {
+	return Catalog.Format(msgs.locale, "consoleModeFollow", nil)
+}
+
+// ConsoleModeFollowAgent says "Follow {agent}'s mode"
+// in the language the app shows.
+//
+// Web console: link in the foot of the menu of permission modes: the
+// conversation drops its own mode and follows the mode the person set for
+// the agent in Settings › Agents again; agent is its name, such as
+// Automan.
+func ConsoleModeFollowAgent(agent string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeFollowAgent(agent) })
+}
+
+// ConsoleModeFollowAgent says "Follow {agent}'s mode"
+// in the language of msgs.
+//
+// Web console: link in the foot of the menu of permission modes: the
+// conversation drops its own mode and follows the mode the person set for
+// the agent in Settings › Agents again; agent is its name, such as
+// Automan.
+func (msgs Messages) ConsoleModeFollowAgent(agent string) string {
+	return Catalog.Format(msgs.locale, "consoleModeFollowAgent", map[string]any{"agent": agent})
+}
+
+// ConsoleModeDefault says "Default: {mode}"
+// in the language the app shows.
+//
+// Web console: the foot of the menu of permission modes: the default mode
+// in Settings › Safety, which a conversation without a mode of its own
+// follows; settingsChange beside it opens Settings › Safety.
+func ConsoleModeDefault(mode string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeDefault(mode) })
+}
+
+// ConsoleModeDefault says "Default: {mode}"
+// in the language of msgs.
+//
+// Web console: the foot of the menu of permission modes: the default mode
+// in Settings › Safety, which a conversation without a mode of its own
+// follows; settingsChange beside it opens Settings › Safety.
+func (msgs Messages) ConsoleModeDefault(mode string) string {
+	return Catalog.Format(msgs.locale, "consoleModeDefault", map[string]any{"mode": mode})
+}
+
+// ConsoleModeAgent says "{agent}'s mode: {mode}"
+// in the language the app shows.
+//
+// Web console: the foot of the menu of permission modes: the mode the
+// person set for the agent in Settings › Agents, which a conversation
+// without a mode of its own follows; settingsChange beside it opens
+// Settings › Agents.
+func ConsoleModeAgent(agent string, mode string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeAgent(agent, mode) })
+}
+
+// ConsoleModeAgent says "{agent}'s mode: {mode}"
+// in the language of msgs.
+//
+// Web console: the foot of the menu of permission modes: the mode the
+// person set for the agent in Settings › Agents, which a conversation
+// without a mode of its own follows; settingsChange beside it opens
+// Settings › Agents.
+func (msgs Messages) ConsoleModeAgent(agent string, mode string) string {
+	return Catalog.Format(msgs.locale, "consoleModeAgent", map[string]any{"agent": agent, "mode": mode})
+}
+
+// ConsoleModeReadOnly says "Read only"
+// in the language the app shows.
+//
+// Web console: the permission mode in which an agent may open apps, read
+// and search, and anything that would ask the person or commit is refused.
+func ConsoleModeReadOnly() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeReadOnly() })
+}
+
+// ConsoleModeReadOnly says "Read only"
+// in the language of msgs.
+//
+// Web console: the permission mode in which an agent may open apps, read
+// and search, and anything that would ask the person or commit is refused.
+func (msgs Messages) ConsoleModeReadOnly() string {
+	return Catalog.Format(msgs.locale, "consoleModeReadOnly", nil)
+}
+
+// ConsoleModeRules says "Rules"
+// in the language the app shows.
+//
+// Web console: the permission mode in which payments and the person's own
+// ask rules (Settings › Safety › Rules) ask before an agent acts.
+func ConsoleModeRules() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeRules() })
+}
+
+// ConsoleModeRules says "Rules"
+// in the language of msgs.
+//
+// Web console: the permission mode in which payments and the person's own
+// ask rules (Settings › Safety › Rules) ask before an agent acts.
+func (msgs Messages) ConsoleModeRules() string {
+	return Catalog.Format(msgs.locale, "consoleModeRules", nil)
+}
+
+// ConsoleModeAuto says "Auto"
+// in the language the app shows.
+//
+// Web console: the permission mode in which payments, installs and phone
+// settings ask, and the person's own ask rules do not. The default.
+func ConsoleModeAuto() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeAuto() })
+}
+
+// ConsoleModeAuto says "Auto"
+// in the language of msgs.
+//
+// Web console: the permission mode in which payments, installs and phone
+// settings ask, and the person's own ask rules do not. The default.
+func (msgs Messages) ConsoleModeAuto() string {
+	return Catalog.Format(msgs.locale, "consoleModeAuto", nil)
+}
+
+// ConsoleModeFull says "Full access"
+// in the language the app shows.
+//
+// Web console: the permission mode in which nothing asks the person;
+// blocked apps and deny rules still hold.
+func ConsoleModeFull() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeFull() })
+}
+
+// ConsoleModeFull says "Full access"
+// in the language of msgs.
+//
+// Web console: the permission mode in which nothing asks the person;
+// blocked apps and deny rules still hold.
+func (msgs Messages) ConsoleModeFull() string {
+	return Catalog.Format(msgs.locale, "consoleModeFull", nil)
+}
+
+// ConsoleModeReadOnlyDesc says "Browse and search only"
+// in the language the app shows.
+//
+// Web console: under or beside modeReadOnly in a list of the four
+// permission modes: what it lets an agent do.
+func ConsoleModeReadOnlyDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeReadOnlyDesc() })
+}
+
+// ConsoleModeReadOnlyDesc says "Browse and search only"
+// in the language of msgs.
+//
+// Web console: under or beside modeReadOnly in a list of the four
+// permission modes: what it lets an agent do.
+func (msgs Messages) ConsoleModeReadOnlyDesc() string {
+	return Catalog.Format(msgs.locale, "consoleModeReadOnlyDesc", nil)
+}
+
+// ConsoleModeRulesDesc says "{count, plural, =0 {Payments ask} one {Payments and your rule ask} other {Payments and your # rules ask}}"
+// in the language the app shows.
+//
+// Web console: beside modeRules in a list of the four permission modes:
+// what asks the person in it; count is how many ask rules the person has in
+// Settings › Safety › Rules.
+func ConsoleModeRulesDesc(count int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeRulesDesc(count) })
+}
+
+// ConsoleModeRulesDesc says "{count, plural, =0 {Payments ask} one {Payments and your rule ask} other {Payments and your # rules ask}}"
+// in the language of msgs.
+//
+// Web console: beside modeRules in a list of the four permission modes:
+// what asks the person in it; count is how many ask rules the person has in
+// Settings › Safety › Rules.
+func (msgs Messages) ConsoleModeRulesDesc(count int) string {
+	return Catalog.Format(msgs.locale, "consoleModeRulesDesc", map[string]any{"count": count})
+}
+
+// ConsoleModeAutoDesc says "Payments, installs and settings ask; the saved PIN unlocks"
+// in the language the app shows.
+//
+// Web console: beside modeAuto in a list of the four permission modes: what
+// asks the person in it, and that Automan unlocks a locked phone with its
+// saved PIN (when Settings › Unlock from this computer is on) without
+// asking.
+func ConsoleModeAutoDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeAutoDesc() })
+}
+
+// ConsoleModeAutoDesc says "Payments, installs and settings ask; the saved PIN unlocks"
+// in the language of msgs.
+//
+// Web console: beside modeAuto in a list of the four permission modes: what
+// asks the person in it, and that Automan unlocks a locked phone with its
+// saved PIN (when Settings › Unlock from this computer is on) without
+// asking.
+func (msgs Messages) ConsoleModeAutoDesc() string {
+	return Catalog.Format(msgs.locale, "consoleModeAutoDesc", nil)
+}
+
+// ConsoleModeFullDesc says "Nothing asks, codes show, the saved PIN unlocks; blocked apps stay blocked"
+// in the language the app shows.
+//
+// Web console: beside modeFull in a list of the four permission modes: what
+// it does. Agents see one-time codes on the screen, and Automan unlocks a
+// locked phone with its saved PIN (when Settings › Unlock from this
+// computer is on) without asking.
+func ConsoleModeFullDesc() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModeFullDesc() })
+}
+
+// ConsoleModeFullDesc says "Nothing asks, codes show, the saved PIN unlocks; blocked apps stay blocked"
+// in the language of msgs.
+//
+// Web console: beside modeFull in a list of the four permission modes: what
+// it does. Agents see one-time codes on the screen, and Automan unlocks a
+// locked phone with its saved PIN (when Settings › Unlock from this
+// computer is on) without asking.
+func (msgs Messages) ConsoleModeFullDesc() string {
+	return Catalog.Format(msgs.locale, "consoleModeFullDesc", nil)
+}
+
+// ConsoleAgent says "Agent"
+// in the language the app shows.
+//
+// Web console: all phones' message box: the tooltip of the button that
+// chooses which agent without a phone a new conversation runs; shown when
+// the person has more than one.
+func ConsoleAgent() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleAgent() })
+}
+
+// ConsoleAgent says "Agent"
+// in the language of msgs.
+//
+// Web console: all phones' message box: the tooltip of the button that
+// chooses which agent without a phone a new conversation runs; shown when
+// the person has more than one.
+func (msgs Messages) ConsoleAgent() string {
+	return Catalog.Format(msgs.locale, "consoleAgent", nil)
+}
+
+// ConsoleModelsSearch says "Search models"
+// in the language the app shows.
+//
+// Web console: placeholder of the search field of the model picker in
+// Settings › Agents and of the box's model menu.
+func ConsoleModelsSearch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModelsSearch() })
+}
+
+// ConsoleModelsSearch says "Search models"
+// in the language of msgs.
+//
+// Web console: placeholder of the search field of the model picker in
+// Settings › Agents and of the box's model menu.
+func (msgs Messages) ConsoleModelsSearch() string {
+	return Catalog.Format(msgs.locale, "consoleModelsSearch", nil)
+}
+
+// ConsoleModelsNoMatch says "No matching models"
+// in the language the app shows.
+//
+// Web console: a model search finds nothing, in Settings › Agents' model
+// picker and the box's model menu.
+func ConsoleModelsNoMatch() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModelsNoMatch() })
+}
+
+// ConsoleModelsNoMatch says "No matching models"
+// in the language of msgs.
+//
+// Web console: a model search finds nothing, in Settings › Agents' model
+// picker and the box's model menu.
+func (msgs Messages) ConsoleModelsNoMatch() string {
+	return Catalog.Format(msgs.locale, "consoleModelsNoMatch", nil)
+}
+
+// ConsoleModelPictures says "Reads pictures"
+// in the language the app shows.
+//
+// Web console: the accessible name of the picture icon under a model's name
+// (the box's model menu, Settings › Providers): the model reads pictures.
+func ConsoleModelPictures() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModelPictures() })
+}
+
+// ConsoleModelPictures says "Reads pictures"
+// in the language of msgs.
+//
+// Web console: the accessible name of the picture icon under a model's name
+// (the box's model menu, Settings › Providers): the model reads pictures.
+func (msgs Messages) ConsoleModelPictures() string {
+	return Catalog.Format(msgs.locale, "consoleModelPictures", nil)
+}
+
+// ConsoleModelReasoning says "Reasoning"
+// in the language the app shows.
+//
+// Web console: the accessible name of the bulb icon under a model's name
+// (the box's model menu, Settings › Providers): the model reasons before
+// it answers.
+func ConsoleModelReasoning() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModelReasoning() })
+}
+
+// ConsoleModelReasoning says "Reasoning"
+// in the language of msgs.
+//
+// Web console: the accessible name of the bulb icon under a model's name
+// (the box's model menu, Settings › Providers): the model reasons before
+// it answers.
+func (msgs Messages) ConsoleModelReasoning() string {
+	return Catalog.Format(msgs.locale, "consoleModelReasoning", nil)
+}
+
+// ConsoleModelWindow says "{size} context window"
+// in the language the app shows.
+//
+// Web console: the accessible name of the size under a model's name (the
+// box's model menu, Settings › Providers): how many tokens it reads at
+// most.
+func ConsoleModelWindow(size string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleModelWindow(size) })
+}
+
+// ConsoleModelWindow says "{size} context window"
+// in the language of msgs.
+//
+// Web console: the accessible name of the size under a model's name (the
+// box's model menu, Settings › Providers): how many tokens it reads at
+// most.
+func (msgs Messages) ConsoleModelWindow(size string) string {
+	return Catalog.Format(msgs.locale, "consoleModelWindow", map[string]any{"size": size})
+}
+
+// ConsoleCacheRead says "Cache read {price}"
+// in the language the app shows.
+//
+// Web console: the tooltip of a model in the box's model menu: what a
+// million tokens read from the cache cost.
+func ConsoleCacheRead(price string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCacheRead(price) })
+}
+
+// ConsoleCacheRead says "Cache read {price}"
+// in the language of msgs.
+//
+// Web console: the tooltip of a model in the box's model menu: what a
+// million tokens read from the cache cost.
+func (msgs Messages) ConsoleCacheRead(price string) string {
+	return Catalog.Format(msgs.locale, "consoleCacheRead", map[string]any{"price": price})
+}
+
+// ConsoleCacheWrite says "Cache write {price}"
+// in the language the app shows.
+//
+// Web console: the tooltip of a model in the box's model menu: what a
+// million tokens written to the cache cost.
+func ConsoleCacheWrite(price string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleCacheWrite(price) })
+}
+
+// ConsoleCacheWrite says "Cache write {price}"
+// in the language of msgs.
+//
+// Web console: the tooltip of a model in the box's model menu: what a
+// million tokens written to the cache cost.
+func (msgs Messages) ConsoleCacheWrite(price string) string {
+	return Catalog.Format(msgs.locale, "consoleCacheWrite", map[string]any{"price": price})
+}
+
+// ConsoleDollars says "US${amount}"
+// in the language the app shows.
+//
+// Web console: an amount of money in US dollars, with two decimals: what a
+// task of Ask Automan cost, or its limit.
+func ConsoleDollars(amount string) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleDollars(amount) })
+}
+
+// ConsoleDollars says "US${amount}"
+// in the language of msgs.
+//
+// Web console: an amount of money in US dollars, with two decimals: what a
+// task of Ask Automan cost, or its limit.
+func (msgs Messages) ConsoleDollars(amount string) string {
+	return Catalog.Format(msgs.locale, "consoleDollars", map[string]any{"amount": amount})
+}
+
+// ConsoleContext says "Context usage"
+// in the language the app shows.
+//
+// Web console: the box's toolbar: the name of the context meter, a gauge
+// and a share, and the bold title of its tooltip, which says how much of
+// the model's context window the conversation fills.
+func ConsoleContext() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleContext() })
+}
+
+// ConsoleContext says "Context usage"
+// in the language of msgs.
+//
+// Web console: the box's toolbar: the name of the context meter, a gauge
+// and a share, and the bold title of its tooltip, which says how much of
+// the model's context window the conversation fills.
+func (msgs Messages) ConsoleContext() string {
+	return Catalog.Format(msgs.locale, "consoleContext", nil)
+}
+
+// ConsoleContextUsed says "{used} / {window} tokens"
+// in the language the app shows.
+//
+// Web console: the context meter's tooltip: how many tokens the
+// conversation fills of its model's context window.
+func ConsoleContextUsed(used int, window int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleContextUsed(used, window) })
+}
+
+// ConsoleContextUsed says "{used} / {window} tokens"
+// in the language of msgs.
+//
+// Web console: the context meter's tooltip: how many tokens the
+// conversation fills of its model's context window.
+func (msgs Messages) ConsoleContextUsed(used int, window int) string {
+	return Catalog.Format(msgs.locale, "consoleContextUsed", map[string]any{"used": used, "window": window})
+}
+
+// ConsoleContextTokens says "{used} tokens"
+// in the language the app shows.
+//
+// Web console: the context meter's tooltip when the model's context window
+// is not known: how many tokens the conversation fills.
+func ConsoleContextTokens(used int) string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleContextTokens(used) })
+}
+
+// ConsoleContextTokens says "{used} tokens"
+// in the language of msgs.
+//
+// Web console: the context meter's tooltip when the model's context window
+// is not known: how many tokens the conversation fills.
+func (msgs Messages) ConsoleContextTokens(used int) string {
+	return Catalog.Format(msgs.locale, "consoleContextTokens", map[string]any{"used": used})
+}
+
+// ConsoleContextLast says "Based on the last request"
+// in the language the app shows.
+//
+// Web console: the context meter's tooltip, muted, under the tokens: they
+// are what the model's service counted for the last request.
+func ConsoleContextLast() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleContextLast() })
+}
+
+// ConsoleContextLast says "Based on the last request"
+// in the language of msgs.
+//
+// Web console: the context meter's tooltip, muted, under the tokens: they
+// are what the model's service counted for the last request.
+func (msgs Messages) ConsoleContextLast() string {
+	return Catalog.Format(msgs.locale, "consoleContextLast", nil)
+}
+
+// ConsoleContextEstimated says "Estimated after summarizing"
+// in the language the app shows.
+//
+// Web console: the context meter's tooltip, muted, under the tokens: right
+// after the model summarized the conversation's earlier steps, they are
+// Automan's estimate until the next answer.
+func ConsoleContextEstimated() string {
+	return i18n.Say(func(l string) string { return In(l).ConsoleContextEstimated() })
+}
+
+// ConsoleContextEstimated says "Estimated after summarizing"
+// in the language of msgs.
+//
+// Web console: the context meter's tooltip, muted, under the tokens: right
+// after the model summarized the conversation's earlier steps, they are
+// Automan's estimate until the next answer.
+func (msgs Messages) ConsoleContextEstimated() string {
+	return Catalog.Format(msgs.locale, "consoleContextEstimated", nil)
 }

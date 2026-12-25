@@ -16,6 +16,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/egress"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -207,6 +208,14 @@ func Run(api gateway.API, opt Options) error {
 	}
 	if opt.BindRedraw != nil {
 		opt.BindRedraw(func() { a.post(a.pilotChanged) })
+	}
+	if opt.BindSetAsk != nil {
+		opt.BindSetAsk(func(ctx context.Context, model string, l ai.ThinkingLevel) error {
+			if !a.onMain(ctx, func() { a.setAsk(model, l) }) {
+				return errClosing
+			}
+			return nil
+		})
 	}
 	if !mygo.App.IsPackaged() {
 		// A packaged app keeps the name its bundle was built with.

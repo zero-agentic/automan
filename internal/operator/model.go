@@ -1,8 +1,10 @@
 package operator
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/zero-agentic/automan/harness/ai"
@@ -54,6 +56,22 @@ func (r *Runner) SetThinking(id string, l ai.ThinkingLevel) error {
 		return ErrNotFound
 	}
 	return own(ru.s.SetThinking(l))
+}
+
+// ThinkingLevels are the levels the person chooses from, where the model
+// has them, from none to the most.
+var ThinkingLevels = []ai.ThinkingLevel{ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax}
+
+// ThinkingChoices are the levels of the box's reasoning menu m has.
+func ThinkingChoices(m ai.Model) []ai.ThinkingLevel {
+	have := ai.SupportedThinkingLevels(m)
+	return slices.DeleteFunc(slices.Clone(ThinkingLevels), func(l ai.ThinkingLevel) bool { return !slices.Contains(have, l) })
+}
+
+// ThinkingOf is the level requests to m go at when the person chose
+// choice.
+func ThinkingOf(m ai.Model, choice ai.ThinkingLevel) ai.ThinkingLevel {
+	return ai.ClampThinkingLevel(m, cmp.Or(choice, DefaultThinking))
 }
 
 // keyFor returns the API key of m: runtime.ErrNoKey when it needs one and

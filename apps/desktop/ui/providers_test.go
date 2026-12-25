@@ -240,7 +240,7 @@ func TestProvidersTurnOffInUse(t *testing.T) {
 	ta.prov.shown.Set("deepseek")
 	flash := labelOf(ta, "deepseek", "deepseek-flash")
 	frameUntil(t, ta, tt, flash)
-	clickRole(t, tt, mg.RoleSwitch, provName(provider(ta, "deepseek")))
+	clickRole(t, tt, mg.RoleSwitch, ProviderName(provider(ta, "deepseek")))
 	settle(tt)
 	if provider(ta, "deepseek").On || !tt.HasText(locales.ProvidersKeyFirst()) {
 		t.Fatalf("on without a key: %+v, %q", provider(ta, "deepseek"), tt.Texts())
@@ -338,13 +338,13 @@ func TestModelCapabilities(t *testing.T) {
 	if !m.Reasoning || !ai.ReadsImages(m, nil) || !readsPictures(m) || m.ContextWindow != 64000 || m.MaxTokens != 0 {
 		t.Fatalf("described as %+v", m)
 	}
-	if got, want := reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}; !slices.Equal(got, want) {
+	if got, want := operator.ThinkingChoices(m), []ai.ThinkingLevel{ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh}; !slices.Equal(got, want) {
 		t.Errorf("levels %v, want %v", got, want)
 	}
 	for _, l := range []ai.ThinkingLevel{ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh} {
 		clickRole(t, tt, mg.RoleCheckBox, levelName(l))
 	}
-	if m := describe(); !slices.Equal(reasonChoices(m), []ai.ThinkingLevel{ai.ThinkingOff}) ||
+	if m := describe(); !slices.Equal(operator.ThinkingChoices(m), []ai.ThinkingLevel{ai.ThinkingOff}) ||
 		ai.ClampThinkingLevel(m, ai.ThinkingMedium) != ai.ThinkingOff {
 		t.Errorf("only off: levels %v", ai.SupportedThinkingLevels(m))
 	}
@@ -428,6 +428,102 @@ func TestProviderSelectMovesNothing(t *testing.T) {
 	}
 }
 
+// TestProviderRegions: a service with a China and an international entry
+// is one row; the page switches between its regions, and only one of them
+// is on, asking first when Ask Automan uses the other.
+func TestProviderRegions(t *testing.T) {
+	ta, lp, tt := newProvidersApp(t)
+	cn, intl := ProviderName(provider(ta, "kimi-cn")), ProviderName(provider(ta, "kimi-intl"))
+	if _, ok := tt.AccessByRole(mg.RoleButton, "Kimi"); !ok {
+		t.Fatalf("no Kimi row in %q", tt.Texts())
+	}
+	if _, ok := tt.AccessByRole(mg.RoleButton, cn); ok {
+		t.Fatalf("a row per region: %q", tt.Texts())
+	}
+	press(t, tt, "Kimi")
+	settle(tt)
+	if ta.prov.shown.Peek() != "kimi-cn" {
+		t.Fatalf("shows %q", ta.prov.shown.Peek())
+	}
+	press(t, tt, locales.SettingsAskRegionGlobal())
+	settle(tt)
+	if ta.prov.shown.Peek() != "kimi-intl" {
+		t.Fatalf("the region switch shows %q", ta.prov.shown.Peek())
+	}
+
+	// Saving the key of one region while the other is on leaves it off.
+	keySaved(t, ta, tt, "kimi-cn")
+	keySaved(t, ta, tt, "kimi-intl")
+	useModel(ta, "kimi-cn", "kimi-k3")
+	n := len(lp.checks())
+	ta.saveProviderKey("kimi-intl", "sk-new", func(error) {})
+	ta.waitFor(t, "the check", func() bool { tt.Frame(); return len(lp.checks()) > n })
+	if provider(ta, "kimi-intl").On {
+		t.Fatal("saving the key turned on a second region")
+	}
+
+	// Turning on the other region asks while Ask Automan uses this one.
+	clickRole(t, tt, mg.RoleSwitch, intl)
+	settle(tt)
+	if !tt.HasText(locales.ProvidersRegionInUse(cn, intl)) || provider(ta, "kimi-intl").On {
+		t.Fatalf("no question: %q", tt.Texts())
+	}
+	press(t, tt, locales.ProvidersTurnOn())
+	settle(tt)
+	if !provider(ta, "kimi-intl").On || provider(ta, "kimi-cn").On {
+		t.Fatalf("on: cn %v, intl %v", provider(ta, "kimi-cn").On, provider(ta, "kimi-intl").On)
+	}
+	if _, ok := tt.AccessByRole(mg.RoleButton, "Kimi"); !ok || !tt.HasText(locales.SettingsAskRegionGlobal()) {
+		t.Fatalf("the row: %q", tt.Texts())
+	}
+
+	// Back to China, with nothing in use: no question.
+	press(t, tt, locales.SettingsAskRegionChina())
+	settle(tt)
+	clickRole(t, tt, mg.RoleSwitch, cn)
+	settle(tt)
+	if !provider(ta, "kimi-cn").On || provider(ta, "kimi-intl").On {
+		t.Fatalf("on: cn %v, intl %v", provider(ta, "kimi-cn").On, provider(ta, "kimi-intl").On)
+	}
+}
+
+// TestModelsOnFirst: the models on come first; a switch leaves its row in
+// place until the models change.
+func TestModelsOnFirst(t *testing.T) {
+	ta, _, tt := newProvidersApp(t)
+	ms := provider(ta, "openai").Models
+	if len(ms) < 2 {
+		t.Fatalf("openai has %d models", len(ms))
+	}
+	first, last := ms[0].ID, ms[len(ms)-1].ID
+	for _, m := range ms {
+		ta.setModelOn("openai", m.ID, m.ID == last)
+	}
+	ta.prov.shown.Set("openai")
+	frameUntil(t, ta, tt, labelOf(ta, "openai", last))
+	y := func(model string) float32 {
+		t.Helper()
+		el, ok := tt.AccessByRole(mg.RoleSwitch, labelOf(ta, "openai", model))
+		if !ok {
+			t.Fatalf("no switch for %s in %q", model, tt.Texts())
+		}
+		return el.Bounds.Center().Y
+	}
+	if y(last) > y(first) {
+		t.Fatalf("%s is on but below %s", last, first)
+	}
+	ta.setModelOn("openai", last, false)
+	settle(tt)
+	if y(last) > y(first) {
+		t.Fatalf("turning %s off moved its row", last)
+	}
+	ta.addModel("openai", "gpt-hand")
+	settle(tt)
+	if y("gpt-hand") > y(first) || y(first) > y(last) {
+		t.Fatalf("not sorted again after adding: hand %v, %s %v, %s %v", y("gpt-hand"), first, y(first), last, y(last))
+	}
+}
+
 // The select Agent shows once the person has a definition of their own that
 // the harness accepts, not before; it sets what the tasks run.
 func TestAskAgentSelect(t *testing.T) {
@@ -493,7 +589,7 @@ func TestAskSettingsUsage(t *testing.T) {
 	tt := askSettingsTester(t, ta)
 	ta.waitFor(t, "the usage", func() bool { tt.Frame(); return tt.HasText("Usage") && len(ta.prov.usage.Peek()) == 1 })
 	tt.Frame()
-	for _, want := range []string{"Last 7 days", "3 requests · 41,000 tokens · US$0.012", provName(provider(ta, "deepseek")) + " · "} {
+	for _, want := range []string{"Last 7 days", "3 requests · 41,000 tokens · US$0.012", ProviderName(provider(ta, "deepseek")) + " · "} {
 		if !tt.HasText(want) {
 			t.Errorf("no %q: %q", want, tt.Texts())
 		}
@@ -518,6 +614,11 @@ func TestProvidersScreenshots(t *testing.T) {
 			ta.waitFor(t, "the check", func() bool { tt.Frame(); return ta.prov.checkRun.Peek()["deepseek"] == "" })
 			settle(tt)
 			shot(tt, name("page"))
+			ta.prov.shown.Set("qwen-intl")
+			settle(tt)
+			shot(tt, name("region"))
+			ta.prov.shown.Set("deepseek")
+			settle(tt)
 			press(t, tt, "+ "+locales.ProvidersAdd())
 			settle(tt)
 			shot(tt, name("add"))

@@ -317,7 +317,7 @@ func (p *defsPane) modelSelect(model *mg.Signal[string]) {
 	labels, refs := []string{locales.SettingsDefsInherit()}, []string{""}
 	for _, pr := range p.a.prov.list.Peek().Enabled() {
 		for _, m := range pr.Models {
-			labels = append(labels, provName(pr)+" · "+m.Label())
+			labels = append(labels, ProviderName(pr)+" · "+m.Label())
 			refs = append(refs, models.Ref{Provider: pr.ID, Model: m.ID}.String())
 		}
 	}

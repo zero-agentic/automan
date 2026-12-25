@@ -308,17 +308,29 @@ func runApp(args []string) error {
 		c.Log.Warn("open the scheduled tasks", "err", err)
 	}
 	// The web console's, which runs a schedule now through the window's
-	// scheduler once it runs.
+	// scheduler once it runs, and changes Ask Automan's model and thinking
+	// through the window's settings.
 	var runSchedule atomic.Pointer[func(id string) error]
+	var setAsk atomic.Pointer[func(ctx context.Context, model string, l ai.ThinkingLevel) error]
 	rg.Console = newWebConsole(rg, webconsole.Options{
 		Jobs:      ask,
 		Assistant: ask,
 		LiveIdle:  func(id string) bool { return askCfg.Load().KeepsLive(id) },
 		CanUnlock: unlock.ready,
-		Mode:      func() policy.Mode { return followedMode(rg.G, askCfg.Load().Mode) },
+		Mode:      func() (policy.Mode, bool) { return followedMode(rg.G, askCfg.Load().Mode) },
 		Config: func() (operator.Config, bool) {
 			cfg := askCfg.Load().PilotConfig(provs.List())
 			return cfg, !cfg.NoModel()
+		},
+		Models:       provs.List,
+		HasKey:       auth.Has,
+		ProviderName: ui.ProviderName,
+		SetAsk: func(ctx context.Context, model string, l ai.ThinkingLevel) error {
+			set := setAsk.Load()
+			if set == nil {
+				return errSettingsOff
+			}
+			return (*set)(ctx, model, l)
 		},
 		Datasets:  ask.Datasets(),
 		Flows:     ask.RPA(),
@@ -354,6 +366,7 @@ func runApp(args []string) error {
 		BindShow:        func(f func()) { show.Store(&f) },
 		BindRedraw:      func(f func()) { redraw.Store(&f) },
 		BindRunSchedule: func(f func(id string) error) { runSchedule.Store(&f) },
+		BindSetAsk:      func(f func(ctx context.Context, model string, l ai.ThinkingLevel) error) { setAsk.Store(&f) },
 		Version:         version,
 		Theme:           *theme,
 		Hidden:          *background,

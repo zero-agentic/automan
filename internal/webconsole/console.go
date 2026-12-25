@@ -28,6 +28,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -58,6 +60,7 @@ type Fleet interface {
 	RemoveMembers(ctx context.Context, group string, devices []string) error
 	SetTags(ctx context.Context, deviceID string, tags []string) error
 	PhoneVitals(ctx context.Context, deviceID string) (gateway.PhoneVitals, error)
+	Rules() gateway.RulesView
 	Away(ctx context.Context, deviceID string) (driver.Away, error)
 	Stream(ctx context.Context, deviceID string, opt driver.StreamOptions) (driver.Stream, error)
 	Touch(deviceID string, a driver.TouchAction, p screen.Point) error
@@ -88,8 +91,19 @@ type Options struct {
 	Schedules   *schedule.Store
 	RunSchedule func(id string) error
 	// Mode is the permission mode Automan's own tasks follow, which a
-	// task without one of its own runs in; set with Jobs.
-	Mode func() policy.Mode
+	// task without one of its own runs in, and whether it is the agent's
+	// own rather than the default; set with Jobs.
+	Mode func() (policy.Mode, bool)
+	// What the assistant's box offers, set with Assistant: Models are the
+	// providers of Settings › Providers, HasKey reports whether an API key
+	// is saved under a name, ProviderName names a provider as Settings
+	// does, and SetAsk makes model (provider/model) Ask Automan's model or
+	// l its thinking level, as the box in the app does; "" leaves each as
+	// it is.
+	Models       func() models.List
+	HasKey       func(name string) bool
+	ProviderName func(p models.Provider) string
+	SetAsk       func(ctx context.Context, model string, l ai.ThinkingLevel) error
 	// CanUnlock reports whether Automan may enter the phone's PIN: a PIN
 	// is saved and Settings allow unlocking from this computer.
 	CanUnlock func(deviceID string) bool
@@ -191,6 +205,8 @@ type Server struct {
 	pressing map[string]*session
 
 	aways awayCache
+	// uploads are what pages attached to messages they did not send yet.
+	uploads uploads
 }
 
 // New returns the console, off.
@@ -247,8 +263,10 @@ func (s *Server) State() State {
 	return s.state
 }
 
-// Close switches the console off and waits for its listeners to close.
+// Close switches the console off, waits for its listeners to close, and
+// takes away what pages uploaded.
 func (s *Server) Close() {
+	defer s.uploads.clear()
 	s.Set(false, false)
 	s.mu.Lock()
 	done := s.done

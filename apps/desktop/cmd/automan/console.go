@@ -25,18 +25,23 @@ func newWebConsole(rg *runningGateway, opt webconsole.Options) *webconsole.Serve
 // errSchedulesOff answers Run now before the window's scheduler runs.
 var errSchedulesOff = errors.New("schedules are not running yet")
 
+// errSettingsOff answers a change of Ask Automan's settings before the
+// window runs.
+var errSettingsOff = errors.New("Automan's window is not running yet")
+
 // followedMode is the permission mode Automan's own tasks follow: its
-// agent's own, else the default of Settings.
-func followedMode(g *gateway.Gateway, fallback policy.Mode) policy.Mode {
+// agent's own, else the default of Settings; agent says it is the
+// agent's.
+func followedMode(g *gateway.Gateway, fallback policy.Mode) (m policy.Mode, agent bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	agents, _ := g.Agents(ctx)
 	for _, ag := range agents {
 		if ag.Name == gateway.BuiltinAgent && ag.Mode.Valid() {
-			return ag.Mode
+			return ag.Mode, true
 		}
 	}
-	return fallback
+	return fallback, false
 }
 
 // printConsole waits a while for the console to answer, and prints where

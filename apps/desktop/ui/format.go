@@ -385,16 +385,6 @@ func capsText(info ai.Model) string {
 
 func readsPictures(m ai.Model) bool { return slices.Contains(m.Input, ai.InputImage) }
 
-// reasonLevels are the levels the reasoning menu offers, where the model
-// has them, from none to the most.
-var reasonLevels = []ai.ThinkingLevel{ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax}
-
-// reasonChoices are the levels of the menu m has.
-func reasonChoices(m ai.Model) []ai.ThinkingLevel {
-	have := ai.SupportedThinkingLevels(m)
-	return slices.DeleteFunc(slices.Clone(reasonLevels), func(l ai.ThinkingLevel) bool { return !slices.Contains(have, l) })
-}
-
 // levelName is a thinking level as the menu names it.
 func levelName(l ai.ThinkingLevel) string {
 	switch l {

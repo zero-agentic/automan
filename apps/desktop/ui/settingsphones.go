@@ -60,7 +60,7 @@ var (
 	phoneList    = s.Of(s.Width(phoneListW), s.NoShrink(true), s.BorderWidth(0, 1, 0, 0), s.BorderColor(pal.line), s.Background(pal.bg2))
 	phoneItem    = s.Of(s.Gap(10), s.Padding(7, sp2), s.Radius(rControl), s.Align(s.Center), s.Justify(s.Start), s.Width(s.Fill), fade, s.Hover(s.Background(pal.bg3)))
 	phoneItemOn  = s.Of(s.Background(pal.sel), s.Hover(s.Background(pal.sel)))
-	phoneDetailW = s.Of(s.MaxWidth(720), s.Gap(sp4), s.Padding(sp5, 28, 28), swapIn)
+	phoneDetailW = s.Of(s.Gap(sp4), s.Padding(sp5, 28, 28), swapIn)
 )
 
 // phones is the list beside All phones or the phone chosen.

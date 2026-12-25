@@ -1,8 +1,6 @@
 package ui
 
 import (
-	"cmp"
-
 	s "github.com/egoist/mygo/style"
 	mg "github.com/egoist/mygo/ui"
 
@@ -10,12 +8,6 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/operator"
 )
-
-// reasonLevel is the level requests to m go at when the person chose
-// choice.
-func reasonLevel(m ai.Model, choice ai.ThinkingLevel) ai.ThinkingLevel {
-	return ai.ClampThinkingLevel(m, cmp.Or(choice, operator.DefaultThinking))
-}
 
 // levelAbout is what a level of the reasoning menu does.
 func levelAbout(l ai.ThinkingLevel) string {
@@ -67,7 +59,7 @@ func (a *app) reasonButton(conv *mg.Memo[*operator.Status], dr *draft, open *mg.
 	cfg := a.boxConfig(conv)
 	model := mg.NewMemoFunc(func() ai.Model { return a.prov.list.Get().Describe(cfg.Get().LLM()) }, nil)
 	on := func() bool { return model.Get().Reasoning }
-	cur := func() ai.ThinkingLevel { return reasonLevel(model.Get(), cfg.Get().Thinking) }
+	cur := func() ai.ThinkingLevel { return operator.ThinkingOf(model.Get(), cfg.Get().Thinking) }
 	tip := func() string {
 		if on() {
 			return locales.ComposerReasoningLevel(levelName(cur()))
@@ -93,7 +85,7 @@ func (a *app) reasonButton(conv *mg.Memo[*operator.Status], dr *draft, open *mg.
 	mg.PopoverBase(b, open, func(panel mg.Element) {
 		panel.Style(popPanel, s.Width(reasonMenuW))
 		menuHead(icBulb, locales.ComposerReasoning(), locales.ComposerReasoningAbout(), nil)
-		for _, l := range reasonChoices(model.Peek()) {
+		for _, l := range operator.ThinkingChoices(model.Peek()) {
 			levelRow(l, func() bool { return cur() == l }).OnClick(func() {
 				open.Set(false)
 				if c := conv.Peek(); c != nil {

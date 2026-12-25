@@ -4,6 +4,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -221,5 +222,26 @@ func TestTypedModel(t *testing.T) {
 	}
 	if raw := h.api.requests()[0].raw; strings.Contains(raw, `"type":"image"`) {
 		t.Error("a model that reads no pictures was sent one")
+	}
+}
+
+// The reasoning menu offers Off to High, and Extra high and Max, only
+// where the model has them: Opus 5.5 cannot stop thinking, DeepSeek V4 Pro
+// has Off, High and Max, a model Automan does not know none.
+func TestThinkingChoices(t *testing.T) {
+	l := func(ls ...ai.ThinkingLevel) []ai.ThinkingLevel { return ls }
+	for _, tc := range []struct {
+		provider, model string
+		want            []ai.ThinkingLevel
+	}{
+		{providers.Anthropic, "claude-opus-5-5", l(ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax)},
+		{providers.Anthropic, "claude-sonnet-5-5", l(ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax)},
+		{"deepseek", "deepseek-v4-pro", l(ai.ThinkingOff, ai.ThinkingHigh, ai.ThinkingMax)},
+		{"openai-compatible", "my-model", l(ai.ThinkingOff)},
+	} {
+		m := Config{Provider: tc.provider, Model: tc.model}.LLM()
+		if got := ThinkingChoices(m); !slices.Equal(got, tc.want) {
+			t.Errorf("%s: %v, want %v", tc.model, got, tc.want)
+		}
 	}
 }

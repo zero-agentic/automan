@@ -12,7 +12,7 @@ object Thinking {
     /** ai.ThinkingLevels, from none to the most. */
     val LEVELS = listOf("off", "minimal", "low", "medium", "high", "xhigh", "max")
 
-    /** The levels the menu offers where the model has them (reasonLevels). */
+    /** The levels the menu offers where the model has them (operator.ThinkingLevels). */
     private val MENU = listOf("off", "low", "medium", "high", "xhigh", "max")
 
     /** operator.DefaultThinking. */

@@ -229,9 +229,9 @@ func (a *app) assistantEmpty() {
 // assistantAgentButton chooses the agent of a new conversation on All phones,
 // when there is more than one without a phone.
 func (a *app) assistantAgentButton(dr *draft) {
-	agents := mg.NewMemoFunc(func() []string { return assistantAgents(a.kit.defs.Get().List) }, nil)
+	agents := mg.NewMemoFunc(func() []string { return operator.AssistantAgents(a.kit.defs.Get().List) }, nil)
 	mg.Show(func() bool { return len(agents.Get()) >= 2 }, func() {
-		cur := func() string { return assistantAgentOf(a.kit.defs.Get().List, dr.agent.Get()) }
+		cur := func() string { return operator.AssistantAgentOf(a.kit.defs.Get().List, dr.agent.Get()) }
 		b := mg.ButtonBase().Style(buttonStyles[btnDefault][1][0]).Label(cur).Tooltip(locales.AssistantAgent()).
 			Children(func() { mg.Text(cur).Style(s.NoWrap(true)) })
 		b.PopoverMenuButton(func(m *mg.Menu) {

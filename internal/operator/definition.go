@@ -119,6 +119,31 @@ var builtins = sync.OnceValue(func() []Definition {
 	return out
 })
 
+// AssistantAgents are the agents without a phone of defs, Automan's
+// assistant first.
+func AssistantAgents(defs []Definition) []string {
+	var out []string
+	for _, d := range defs {
+		if !d.HasPhone() {
+			out = append(out, d.Name)
+		}
+	}
+	if len(out) == 0 {
+		return []string{AssistantAgent}
+	}
+	return out
+}
+
+// AssistantAgentOf is the agent a new conversation without a phone runs:
+// the one chosen, while it is there, else the first.
+func AssistantAgentOf(defs []Definition, chosen string) string {
+	agents := AssistantAgents(defs)
+	if slices.Contains(agents, chosen) {
+		return chosen
+	}
+	return agents[0]
+}
+
 // isBuiltin reports whether a built-in has the name: its file is named so.
 // It reads the files rather than builtins, which parse them with it.
 func isBuiltin(name string) bool {

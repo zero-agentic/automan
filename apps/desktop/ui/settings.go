@@ -181,7 +181,7 @@ var (
 		s.TextColor(pal.ink2), fade, s.Hover(s.Background(pal.bg3), s.TextColor(pal.ink)), s.Pressed(s.Background(pal.sel)))
 	tabOn         = s.Of(s.Background(pal.sel), s.TextColor(pal.ink), s.Hover(s.Background(pal.sel)))
 	sectionScroll = s.Of(s.Grow(1), s.MinWidth(0), s.Padding(28, 40))
-	sectionColumn = s.Of(s.MaxWidth(640), s.Gap(28), swapIn)
+	sectionColumn = s.Of(s.Gap(28), swapIn)
 	panesPage     = s.Of(s.Grow(1), s.MinWidth(0), s.MinHeight(0), s.Padding(28, 40), s.Gap(sp4), swapIn)
 )
 

@@ -44,7 +44,7 @@ type draft struct {
 	// "" to follow Automan's or the default.
 	mode *mg.Signal[policy.Mode]
 	// agent is the agent a new conversation without a phone runs; "" is
-	// the first (assistantAgents).
+	// the first (operator.AssistantAgents).
 	agent *mg.Signal[string]
 	// sched is when a new conversation on a phone is scheduled to run; nil
 	// to start it now.

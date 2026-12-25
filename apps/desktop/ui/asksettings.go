@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"slices"
 	"strconv"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
+	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
 	hrt "github.com/zero-agentic/automan/harness/runtime"
@@ -25,6 +27,25 @@ func (a *app) openAskSettings() {
 	a.prov.scrollAsk.Set(true)
 	a.openSettings(secAgents)
 }
+
+// setAsk makes model (provider/model) Ask Automan's model and l its
+// thinking level, "" leaving each as it is.
+func (a *app) setAsk(model string, l ai.ThinkingLevel) {
+	st := a.settings.Peek()
+	if model != "" && model != st.PilotModel || l != "" && l != st.PilotThinking {
+		a.changeSettings(func(st *Settings) {
+			if model != "" {
+				st.PilotModel = model
+			}
+			if l != "" {
+				st.PilotThinking = l
+			}
+		})
+	}
+}
+
+// errClosing answers a change of the web console's while Automan closes.
+var errClosing = errors.New("Automan is closing")
 
 // modelName is a model as the person reads it: the name its provider
 // gives it, or its ID; followed.
@@ -125,7 +146,7 @@ func (a *app) overrideName(ref, dflt string) string {
 	r := models.ParseRef(ref)
 	if p, ok := a.prov.list.Peek().Find(r.Provider); ok {
 		if m, ok := p.Model(r.Model); ok {
-			return provName(p) + " · " + m.Label()
+			return ProviderName(p) + " · " + m.Label()
 		}
 	}
 	return ref
@@ -346,7 +367,7 @@ func (a *app) askUsage() {
 func (a *app) usageWho(r hrt.UsageRow) string {
 	who := r.Host
 	if p, ok := a.prov.list.Get().Find(r.Provider); ok {
-		who = provName(p)
+		who = ProviderName(p)
 	} else if svc, ok := providers.ServiceByID(r.Provider); ok && (who == "" || !svc.Custom) {
 		who = serviceLabel(svc)
 	}

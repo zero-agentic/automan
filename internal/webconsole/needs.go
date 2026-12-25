@@ -169,7 +169,8 @@ func (s *Server) jobMode(job string) policy.Mode {
 	if m, ok := s.opt.Jobs.JobMode(job); ok && m != "" {
 		return m
 	}
-	return s.opt.Mode()
+	m, _ := s.opt.Mode()
+	return m
 }
 
 func (s *Server) itemOf(g gateway.NeedGroup, devices []gateway.DeviceView, latest []operator.SubTask) item {

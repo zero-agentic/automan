@@ -176,31 +176,6 @@ func (a *app) takesOf(defs []operator.Definition, agent string) takes {
 	return takes{}
 }
 
-// assistantAgents are the agents without a phone of defs, Automan's
-// assistant first.
-func assistantAgents(defs []operator.Definition) []string {
-	var out []string
-	for _, d := range defs {
-		if !d.HasPhone() {
-			out = append(out, d.Name)
-		}
-	}
-	if len(out) == 0 {
-		return []string{operator.AssistantAgent}
-	}
-	return out
-}
-
-// assistantAgentOf is the agent a new conversation of dr runs: the one
-// chosen, while it is there, else the first.
-func assistantAgentOf(defs []operator.Definition, chosen string) string {
-	agents := assistantAgents(defs)
-	if slices.Contains(agents, chosen) {
-		return chosen
-	}
-	return agents[0]
-}
-
 // boxAgent is the agent the box's message goes to: the conversation's,
 // unless it starts one (first), which on a phone runs Ask Automan's agent
 // and on All phones the one chosen.
@@ -209,7 +184,7 @@ func (a *app) boxAgent(defs []operator.Definition, onPhone bool, th thread, firs
 	case !first && th.conv != nil:
 		return th.conv.Config.AgentName()
 	case !onPhone:
-		return assistantAgentOf(defs, dr.agent.Get())
+		return operator.AssistantAgentOf(defs, dr.agent.Get())
 	}
 	return a.askConfig().AgentName()
 }
@@ -927,7 +902,7 @@ func (a *app) startConversation(d *gateway.DeviceView, dr *draft, defs []operato
 	if d != nil {
 		key, device = d.Info.ID, d.Info.ID
 	} else {
-		cfg.Agent = assistantAgentOf(defs, dr.agent.Peek())
+		cfg.Agent = operator.AssistantAgentOf(defs, dr.agent.Peek())
 	}
 	id, err := a.opt.Pilot.Start(cfg, operator.Request{Device: device, Task: strings.TrimSpace(dr.words()), Skills: dr.skills.Peek(),
 		Mode: dr.mode.Peek(), Extra: x})

@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"slices"
 	"strings"
 	"testing"
 
@@ -11,27 +10,6 @@ import (
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/operator"
 )
-
-// The reasoning menu offers Off to High, and Extra high and Max, only
-// where the model has them: Opus 5.5 cannot stop thinking, DeepSeek V4 Pro
-// has Off, High and Max, a model Automan does not know none.
-func TestReasonChoices(t *testing.T) {
-	l := func(ls ...ai.ThinkingLevel) []ai.ThinkingLevel { return ls }
-	for _, tc := range []struct {
-		provider, model string
-		want            []ai.ThinkingLevel
-	}{
-		{providers.Anthropic, "claude-opus-5-5", l(ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax)},
-		{providers.Anthropic, "claude-sonnet-5-5", l(ai.ThinkingOff, ai.ThinkingLow, ai.ThinkingMedium, ai.ThinkingHigh, ai.ThinkingXHigh, ai.ThinkingMax)},
-		{"deepseek", "deepseek-v4-pro", l(ai.ThinkingOff, ai.ThinkingHigh, ai.ThinkingMax)},
-		{"openai-compatible", "my-model", l(ai.ThinkingOff)},
-	} {
-		m := operator.Config{Provider: tc.provider, Model: tc.model}.LLM()
-		if got := reasonChoices(m); !slices.Equal(got, tc.want) {
-			t.Errorf("%s: %v, want %v", tc.model, got, tc.want)
-		}
-	}
-}
 
 // A new conversation's level is Ask Automan's, clamped to the model: Off
 // shows as Low on Opus 5.5 and comes back on Sonnet 5.5. In a conversation

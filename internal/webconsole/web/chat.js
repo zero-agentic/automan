@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from './vendor/hooks.mjs';
 import { html, t, act, useData } from './lib.js';
 import { Icon } from './icons.js';
+import { Box } from './composer.js';
 
 const enc = encodeURIComponent;
 
@@ -46,7 +47,7 @@ function Thread({ id, phones, me, narrow, onList, onStarted, openPhone, onSend }
           <div ref=${end}></div>
         </div>
       </div>
-      <${Box} id=${id} running=${c?.running} phones=${phones} me=${me} onStarted=${onStarted} />
+      <${Box} id=${id} chat=${c} phones=${phones} me=${me} onStarted=${onStarted} />
     </section>`;
 }
 
@@ -115,43 +116,6 @@ function JobCard({ id, me, onSend }) {
           <button class=${'btn sm pri' + (busy === 'confirm' ? ' busy' : '')} disabled=${off} onClick=${run('confirm', 'confirm')}>
             ${t(j.trial ? 'consoleJobStartTrial' : 'consoleJobStart')}</button>` : html`
           <span class="sp"></span><a class="btn sm" href=${'#/tasks/' + enc(id)}>${t('consoleOpenTask')}</a>`}
-      </div>
-    </div>`;
-}
-
-// Box is where the person writes: a new conversation, a message to the
-// running one, or one that goes on with it.
-function Box({ id, running, phones, me, onStarted }) {
-  const [text, setText] = useState('');
-  const [to, setTo] = useState([]);
-  const [pick, setPick] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const online = phones.filter((p) => p.status !== 'offline');
-  const send = async () => {
-    const words = text.trim();
-    if (!words || busy) return;
-    setBusy(true);
-    try {
-      if (id) await act(`/api/chats/${enc(id)}/messages`, { text: words, phones: to });
-      else onStarted((await act('/api/chats', { text: words, phones: to })).id);
-      setText('');
-      setTo([]);
-    } catch {}
-    setBusy(false);
-  };
-  const toggle = (pid) => setTo(to.includes(pid) ? to.filter((x) => x !== pid) : [...to, pid]);
-  return html`
-    <div class="box">
-      ${pick && html`<div class="chips topick">${online.map((p) => html`
-        <button class=${'chip' + (to.includes(p.id) ? ' on' : '')} onClick=${() => toggle(p.id)}>${p.name}</button>`)}</div>`}
-      <textarea class="boxin" rows="2" placeholder=${t(id ? 'consoleChatReplyHint' : 'consoleChatAskHint')} value=${text}
-        disabled=${!!me.busy} onInput=${(e) => setText(e.currentTarget.value)}
-        onKeyDown=${(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } }}></textarea>
-      <div class="row">
-        <button class="chip" onClick=${() => setPick(!pick)}>${to.length ? t('consoleChatToPhones', { count: to.length }) : t('consoleChatToAll')}</button>
-        <span class="sp"></span>
-        ${running && html`<button class="btn sm red" disabled=${!!me.busy} onClick=${() => act(`/api/chats/${enc(id)}/stop`).catch(() => {})}>${t('consoleStop')}</button>`}
-        <button class=${'btn sm pri' + (busy ? ' busy' : '')} disabled=${!text.trim() || busy || !!me.busy} onClick=${send}>${t('consoleChatSend')}</button>
       </div>
     </div>`;
 }

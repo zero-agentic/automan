@@ -31,7 +31,7 @@
 | 待你处理 | 两栏：左边按“需要批准 / 请你操作 / 任务里待你决定的行 / 在电脑上处理”分组，右边是详情。合并的审批可以勾选其中几台再允许；付款等必须逐台回答的标红；倒计时。键盘：⏎ 允许、⌫ 拒绝、↓↑ 或 j/k 换一条 |
 | 任务 | 待启动（助手提出的方案：开始试跑或启动、编辑、放弃）、运行中（分段进度条）、智能体在用的手机、已结束。详情页有每一行的状态，以及重试、写回、导出 CSV、暂停、继续、停止、调整并发、增减手机 |
 | 发任务 | 发给（已选的手机或分组）、要做什么（用流程、从模板）、怎么分（每台都做 / 按数据分）、带回结果、更多设置；开始试跑或启动 |
-| 对话 | 助手对话，回复逐字出现；方案卡片上开始试跑或启动、编辑、放弃；子任务卡片可以跳到那台手机；输入框左下选发给谁；可以新建对话、看历史、停止 |
+| 对话 | 助手对话，回复逐字出现；方案卡片上开始试跑或启动、编辑、放弃；子任务卡片可以跳到那台手机；可以新建对话、看历史、停止（Esc 也停）。输入框和桌面端“所有手机”的一样，工具栏依次是：发给哪些手机（网页独有）、附件（图片最多 4 张；对话收文件时还有文件，长粘贴变成附件；也能拖进来、粘贴图片）、技能、推理（角上标级别）、权限模式、智能体（新对话且不止一个时）、模型（按服务商分组，可搜索，带能力、上下文和价格）、上下文用量。新对话里模型和推理改的是 Ask Automan 的设置，技能、模式、智能体跟着这条消息走；已有对话里改的是这个对话自己的；不能继续的对话发送时开一个新对话 |
 | 流程 | 列表、只读大纲、运行（发给、变量或数据集、试跑） |
 | 定时 | 列表、编辑、立即运行、暂停 |
 | 数据集 | 只读表格，导出 CSV |
@@ -143,7 +143,8 @@ type Assistant interface { // *operator.Runner
 | 手机 | `GET /api/phones`、`GET /api/phones/{id}`（含电量、最近步骤）、`POST /api/phones/{id}/{stop,takeover,handback,unlock}`、`POST /api/phones/{id}/tags`、`POST /api/groups/{id}/members`、`POST /api/stop-all` |
 | 待你处理 | `GET /api/needs`（已经按合并和逐台规则分好组，见 §4）、`GET /api/needs/{id}/shot.jpg`、`POST /api/needs/{id}/decide`（决定、备注、选中的手机） |
 | 任务 | `GET /api/jobs`、`GET /api/jobs/{id}`、`GET /api/jobs/{id}/rows`、`GET /api/jobs/{id}.csv`、`POST /api/jobs`（发任务）、`POST /api/jobs/{id}/{confirm,discard,pause,resume,continue,stop,retry,concurrency,phones,writeback,undo-writeback}`、`POST /api/jobs/{id}/rows/{row}/{accept,answer}` |
-| 对话 | `GET /api/chats`、`GET /api/chats/{id}`（已经组装好的消息和卡片，见 §4）、`POST /api/chats`（新对话）、`POST /api/chats/{id}/messages`、`POST /api/chats/{id}/stop` |
+| 对话 | `GET /api/chats`、`GET /api/chats/{id}`（已经组装好的消息和卡片，见 §4；`box` 是这个对话的模型、技能、模式、上下文、收不收文件）、`POST /api/chats`（新对话：文字、手机、上传的图片/文件/粘贴，加上智能体、技能、模式）、`POST /api/chats/{id}/messages`（文字、手机、上传的附件）、`POST /api/chats/{id}/{stop,model,thinking,skills,mode}` |
+| 输入框 | `GET /api/composer`（Ask Automan 的模型和推理、可选的模型、开着的技能和内置技能、智能体、跟随的模式、询问规则数、上限）、`POST /api/composer/{model,thinking}`（经桌面端设置改 Ask Automan 的）、`POST /api/uploads?kind=picture\|file\|pasted&name=`（正文就是文件，`application/octet-stream`，返回 id；发出后删掉，控制台关闭时全部删掉） |
 | 流程 | `GET /api/flows`、`GET /api/flows/{id}`、`POST /api/flows/{id}/run` |
 | 定时 | `GET /api/schedules`、`PUT /api/schedules/{id}`、`POST /api/schedules/{id}/{run,pause}` |
 | 数据集 | `GET /api/datasets`、`GET /api/datasets/{id}?offset=&limit=`、`GET /api/datasets/{id}.csv` |

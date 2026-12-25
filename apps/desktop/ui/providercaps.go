@@ -14,6 +14,7 @@ import (
 	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/harness/models"
+	"github.com/zero-agentic/automan/internal/operator"
 )
 
 // capsForm is what a model typed in can do, as its gear shows it: the
@@ -22,7 +23,7 @@ import (
 type capsForm struct {
 	reasoning, images *mg.Signal[bool]
 	imagesSaid        bool
-	levels            map[ai.ThinkingLevel]*mg.Signal[bool] // of reasonLevels
+	levels            map[ai.ThinkingLevel]*mg.Signal[bool] // of operator.ThinkingLevels
 	window, out       *mg.Signal[string]
 	err               *mg.Signal[string]
 }
@@ -30,7 +31,7 @@ type capsForm struct {
 func newCapsForm() *capsForm {
 	f := &capsForm{reasoning: mg.NewSignal(false), images: mg.NewSignal(false), levels: map[ai.ThinkingLevel]*mg.Signal[bool]{},
 		window: mg.NewSignal(""), out: mg.NewSignal(""), err: mg.NewSignal("")}
-	for _, l := range reasonLevels {
+	for _, l := range operator.ThinkingLevels {
 		f.levels[l] = mg.NewSignal(false)
 	}
 	return f
@@ -51,7 +52,7 @@ func capsOf(p models.Provider, m models.Model) capsValues {
 	if !info.Reasoning {
 		have = ai.SupportedThinkingLevels(ai.Model{Reasoning: true})
 	}
-	for _, l := range reasonLevels {
+	for _, l := range operator.ThinkingLevels {
 		v.levels[l] = slices.Contains(have, l)
 	}
 	if c := m.Capabilities; c != nil {
@@ -147,7 +148,7 @@ func (pg *providerPage) capsGear(m models.Model) {
 					}
 					return n
 				}
-				for _, l := range reasonLevels {
+				for _, l := range operator.ThinkingLevels {
 					lv := f.levels[l]
 					// The last level left cannot be taken away.
 					mg.Checkbox(lv, levelName(l)).Disabled(func() bool { return lv.Get() && on() == 1 }).OnChange(save)
@@ -192,7 +193,7 @@ func (a *app) setModelCaps(id, model string, f capsValues) string {
 	}
 	same := caps.Reasoning == known.Reasoning && (caps.Images == nil || len(known.Input) > 0 && *caps.Images == readsPictures(known)) &&
 		window == known.ContextWindow && out == known.MaxTokens &&
-		(!caps.Reasoning || slices.Equal(reasonChoices(known), reasonChoices(ai.Model{Reasoning: true, ThinkingLevelMap: caps.Levels})))
+		(!caps.Reasoning || slices.Equal(operator.ThinkingChoices(known), operator.ThinkingChoices(ai.Model{Reasoning: true, ThinkingLevelMap: caps.Levels})))
 	if same {
 		caps = nil
 	}
@@ -230,7 +231,7 @@ func tokenField(s string, def int) (int, bool) {
 }
 
 // levelMap is the level map of a model that offers the levels on of
-// reasonLevels: Automan's map of it, with the levels the person changed.
+// operator.ThinkingLevels: Automan's map of it, with the levels the person changed.
 // Minimal, which the menu does not offer, goes with low.
 func levelMap(known ai.Model, on map[ai.ThinkingLevel]bool) ai.ThinkingLevelMap {
 	out := maps.Clone(known.ThinkingLevelMap)
@@ -241,7 +242,7 @@ func levelMap(known ai.Model, on map[ai.ThinkingLevel]bool) ai.ThinkingLevelMap 
 		known = ai.Model{Reasoning: true}
 	}
 	have := ai.SupportedThinkingLevels(known)
-	for _, l := range reasonLevels {
+	for _, l := range operator.ThinkingLevels {
 		switch {
 		case on[l] == slices.Contains(have, l):
 		case !on[l]:

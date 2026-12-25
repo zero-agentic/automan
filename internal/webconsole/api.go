@@ -107,6 +107,14 @@ func (s *Server) routes() http.Handler {
 	mux.HandleFunc("GET /api/chats/{id}/live", s.assistant(s.serveLive))
 	mux.HandleFunc("POST /api/chats/{id}/messages", s.assistant(s.sendChat))
 	mux.HandleFunc("POST /api/chats/{id}/stop", s.assistant(s.stopChat))
+	mux.HandleFunc("POST /api/chats/{id}/model", s.assistant(s.setChatModel))
+	mux.HandleFunc("POST /api/chats/{id}/thinking", s.assistant(s.setChatThinking))
+	mux.HandleFunc("POST /api/chats/{id}/skills", s.assistant(s.setChatSkills))
+	mux.HandleFunc("POST /api/chats/{id}/mode", s.assistant(s.setChatMode))
+	mux.HandleFunc("GET /api/composer", s.assistant(s.serveComposer))
+	mux.HandleFunc("POST /api/composer/model", s.assistant(s.setAskModel))
+	mux.HandleFunc("POST /api/composer/thinking", s.assistant(s.setAskThinking))
+	mux.HandleFunc("POST "+uploadPath, s.assistant(s.serveUpload))
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/answer", s.answerHeld)
 	mux.HandleFunc("POST /api/jobs/{id}/rows/{row}/accept", s.acceptRow)
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +161,11 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 				writeError(w, http.StatusForbidden, "origin")
 				return
 			}
-			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+			want, limit := "application/json", int64(1<<20)
+			if r.URL.Path == uploadPath {
+				want, limit = "application/octet-stream", operator.MaxFileBytes
+			}
+			if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != want {
 				writeError(w, http.StatusUnsupportedMediaType, "content_type")
 				return
 			}
@@ -161,7 +173,7 @@ func (s *Server) guard(mux http.Handler) http.Handler {
 				writeError(w, http.StatusForbidden, "busy")
 				return
 			}
-			r.Body = http.MaxBytesReader(w, r.Body, 1<<20)
+			r.Body = http.MaxBytesReader(w, r.Body, limit)
 		}
 		mux.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, v)))
 	})

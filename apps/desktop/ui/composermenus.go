@@ -335,7 +335,7 @@ func (a *app) modelChip(conv *mg.Memo[*operator.Status], dr *draft, open *mg.Sig
 			mg.For(groups, func(g models.Provider) string { return g.ID }, func(g models.Provider) {
 				mg.Row().Style(s.Gap(6), s.Align(s.Center), s.Padding(sp2, 10, sp1, 10)).Children(func() {
 					provIcon(g, iconSmall, 4, 8)
-					mg.Text(provName(g)).Style(s.FontSize(fsMicro), s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
+					mg.Text(ProviderName(g)).Style(s.FontSize(fsMicro), s.FontWeight(fwSemibold), s.TextColor(pal.ink3))
 				})
 				for _, m := range g.Models {
 					chosen := func() bool { c := cfg.Get(); return g.ID == c.Provider && m.ID == c.Model }
@@ -392,7 +392,7 @@ func (a *app) switchModel(id string, dr *draft, g models.Provider, m models.Mode
 // at the end on the current one.
 func modelRow(g models.Provider, m models.Model, chosen func() bool) mg.Element {
 	info := modelInfo(g, m)
-	r, priced := ratesOf(info)
+	r, priced := models.Rates(info, timeNow())
 	b := mg.ButtonBase().Label(m.Label()).AccessSelected(chosen).Style(pickRowStyle, s.When(chosen, pickRowOn))
 	if tip := cacheTip(r); priced && tip != "" {
 		b.Tooltip(tip)
