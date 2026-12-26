@@ -8,11 +8,11 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // assistantAndPhone answers the assistant's requests with ours, by the text they

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // A message while the task runs, and one that continues it, carry

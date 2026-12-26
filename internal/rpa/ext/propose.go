@@ -6,10 +6,10 @@ import (
 	"context"
 	"maps"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
 )
 
 // Proposal is a flow run rpa_propose asks the conversation to propose.

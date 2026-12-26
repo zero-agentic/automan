@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 func TestCheckAndUsageThroughTheControlSocket(t *testing.T) {

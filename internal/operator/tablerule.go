@@ -4,8 +4,8 @@ import (
 	"context"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/harness/ai"
 )
 
 // ruleTool is the one tool TableRule offers, which the model answers with.

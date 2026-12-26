@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/dataset"
 	rpaspec "github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 func TestExpand(t *testing.T) {

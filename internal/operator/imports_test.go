@@ -9,10 +9,10 @@ import (
 // The operator is where Automan's pieces meet: the loop (agent) and its extensions, the skills, the model
 // (ai, its APIs and providers), its own MCP server and the gateway's types behind it (the policy's
 // rules, an .apk for a job to install), the schedule, whose host it is on the computer (schedhost.go), and the notes and
-// guides. It does not reach for the window or the drivers. What the packages under harness import is
-// tested in harness/imports_test.go.
+// guides. It does not reach for the window or the drivers. What harness imports is
+// tested in its own module.
 func TestImports(t *testing.T) {
-	const own = "github.com/zero-agentic/automan/"
+	const own = "github.com/zero-agentic/"
 	allowed := map[string]bool{
 		"harness/agent":        true,
 		"harness/extensions":   true,
@@ -46,7 +46,7 @@ func TestImports(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range pkg.Imports {
-		if rest, ok := strings.CutPrefix(path, own); ok && !allowed[rest] {
+		if rest, ok := strings.CutPrefix(path, own); ok && !allowed[strings.TrimPrefix(rest, "automan/")] {
 			t.Errorf("imports %s", path)
 		}
 	}

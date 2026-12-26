@@ -7,12 +7,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // The operator on a Runner that offers files and datasets uses them: a

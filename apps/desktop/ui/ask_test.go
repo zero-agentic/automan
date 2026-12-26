@@ -13,15 +13,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/rpa/store"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/models"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // fakePilot is Ask Automan's runner without a model: Start records the task

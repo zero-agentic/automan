@@ -3,7 +3,7 @@ package operator
 import (
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/ai"
+	"github.com/zero-agentic/harness/ai"
 )
 
 // The steps of a call that is not the phone's, as a conversation's log

@@ -14,11 +14,11 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/models"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // checkingPilot is fakePilot that checks models and counts usage, as

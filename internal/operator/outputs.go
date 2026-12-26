@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/dataset"
+	"github.com/zero-agentic/harness/ai"
 )
 
 // A row of a job with output fields brings values back in finish: outputs,

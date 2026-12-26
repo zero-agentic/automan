@@ -13,9 +13,9 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // agent is an MCP client of the harness's server, an agent on the

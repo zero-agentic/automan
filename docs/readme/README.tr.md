@@ -225,7 +225,6 @@ apps/desktop/cmd/automan/  uygulama, arka plan hizmeti, MCP sunucusu ve CLI tek 
 apps/desktop/ui/           masaüstü istemcisi (MyGo)
 apps/android/, apps/ios/   telefonda Automan
 internal/                  ağ geçidi, sürücüler, kurallar ve onaylar, geçmiş, MCP, güncellemeler
-harness/                   Ask Automan’ın ajanı: modeller, oturumlar, beceriler
 services/telemetry/        kullanım ve çökme raporlarını alan Worker
 docs/                      tasarım, ajan rehberi, MCP başvurusu
 ```

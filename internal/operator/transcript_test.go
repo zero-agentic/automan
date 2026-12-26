@@ -17,14 +17,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/screen"
 	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // transcriptHarness is a harness whose Runner keeps transcripts in dir.

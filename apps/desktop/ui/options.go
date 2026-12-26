@@ -15,10 +15,6 @@ import (
 	"github.com/egoist/mygo/i18n"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/models"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/agents"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/egress"
@@ -31,6 +27,10 @@ import (
 	"github.com/zero-agentic/automan/internal/telemetry"
 	"github.com/zero-agentic/automan/internal/update"
 	"github.com/zero-agentic/automan/internal/webconsole"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/models"
+	hrt "github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // Options configure the client.

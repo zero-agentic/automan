@@ -7,10 +7,10 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // liveAnswer is what conv's model does now, followed.

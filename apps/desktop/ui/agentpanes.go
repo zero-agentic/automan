@@ -10,8 +10,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // The parts of Settings › Agents are tabs: Connected, which is the section

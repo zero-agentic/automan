@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/parser"
 	"go/token"
 	"path/filepath"
@@ -165,11 +166,15 @@ func tabled(t *testing.T) map[string]bool {
 // phones, is in errorTable with a label, or is listed with the reason it has
 // none.
 func TestEveryErrorHasALabel(t *testing.T) {
+	skills, err := build.Import("github.com/zero-agentic/harness/skills", ".", build.FindOnly)
+	if err != nil {
+		t.Fatal(err)
+	}
 	var all []string
 	all = append(all, exportedErrors(t, "dataset", "../../../internal/dataset")...)
 	all = append(all, exportedErrors(t, "operator", "../../../internal/operator")...)
 	all = append(all, exportedErrors(t, "schedule", "../../../internal/schedule")...)
-	all = append(all, exportedErrors(t, "skills", "../../../harness/skills")...)
+	all = append(all, exportedErrors(t, "skills", skills.Dir)...)
 	gw := exportedErrors(t, "gateway", "../../../internal/gateway")
 	for _, name := range gatewayErrors {
 		if !slices.Contains(gw, name) {

@@ -8,10 +8,10 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/rpa/lint"
 	"github.com/zero-agentic/automan/internal/rpa/store"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
 )
 
 func listTool(d Deps) extensions.ToolDefinition {

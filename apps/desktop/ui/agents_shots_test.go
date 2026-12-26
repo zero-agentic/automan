@@ -5,8 +5,8 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // shotSkill is a skill's words in each language, for the screenshots.

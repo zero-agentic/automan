@@ -8,11 +8,11 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // The subagent extension's tools: the conversation hands tasks to agents

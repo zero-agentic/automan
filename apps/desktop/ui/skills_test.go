@@ -14,8 +14,8 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // newAgentsApp is Ask Automan's app on Settings › Agents, on a tab.

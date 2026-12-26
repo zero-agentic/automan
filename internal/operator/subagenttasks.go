@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // The tasks a conversation hands to agents on phones (subagent.go). Each is

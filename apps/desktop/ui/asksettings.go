@@ -11,11 +11,11 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/models"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/models"
+	hrt "github.com/zero-agentic/harness/runtime"
 )
 
 // Ask Automan's part of Settings › Agents: whether its box shows, its

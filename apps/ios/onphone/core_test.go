@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/harness/ai/api/apitest"
 
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"

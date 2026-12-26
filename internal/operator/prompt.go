@@ -8,9 +8,9 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // finishName is the tool that ends a task: the model's own phone_release.

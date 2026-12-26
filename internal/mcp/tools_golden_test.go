@@ -10,7 +10,7 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zero-agentic/automan/harness/golden"
+	"github.com/zero-agentic/harness/golden"
 )
 
 // The tools an agent over MCP lists, with their descriptions and schemas,

@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/api/apitest"
-	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/api/apitest"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // withModels resolves the models tests name: fake reasons and has a window

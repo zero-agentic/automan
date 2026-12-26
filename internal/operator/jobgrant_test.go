@@ -9,12 +9,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // A grant answers what the person authorized and nothing near it, on the

@@ -20,10 +20,6 @@ import (
 
 	"github.com/zero-agentic/automan"
 	"github.com/zero-agentic/automan/apps/desktop/ui"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/api"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/driver"
@@ -38,6 +34,10 @@ import (
 	"github.com/zero-agentic/automan/internal/secret"
 	"github.com/zero-agentic/automan/internal/update"
 	"github.com/zero-agentic/automan/internal/webconsole"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/models"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // runApp runs the desktop app: the gateway, the socket agents connect to,

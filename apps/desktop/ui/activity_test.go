@@ -13,9 +13,9 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // TestDeleteTask deletes one task from its ⋯ menu in Activity: an alert

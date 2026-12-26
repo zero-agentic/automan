@@ -17,8 +17,8 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 func TestChooseMode(t *testing.T) {

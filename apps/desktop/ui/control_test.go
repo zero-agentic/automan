@@ -10,11 +10,11 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/screen"
+	hrt "github.com/zero-agentic/harness/runtime"
 )
 
 // controlCase is a phone in one state of control, set on the app.

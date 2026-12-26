@@ -11,13 +11,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/compaction"
-	"github.com/zero-agentic/automan/harness/golden"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/compaction"
+	"github.com/zero-agentic/harness/golden"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // conv builds a conversation as the agent hands it to a compaction.

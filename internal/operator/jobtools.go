@@ -8,10 +8,10 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // The jobs extension's tools: batch tasks, one instruction over several

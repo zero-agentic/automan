@@ -7,10 +7,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // Tasks is what the Runner asks of the gateway about the tasks its

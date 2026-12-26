@@ -33,10 +33,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
@@ -44,6 +40,10 @@ import (
 	"github.com/zero-agentic/automan/internal/rpa/engine"
 	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // Options set up a Runner.

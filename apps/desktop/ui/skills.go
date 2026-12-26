@@ -13,8 +13,8 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // Settings › Agents › Skills: the person's skills (skills.Store) and the

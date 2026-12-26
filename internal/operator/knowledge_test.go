@@ -14,13 +14,13 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/ai/providers"
+	hrt "github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/skills"
 )
 
 func TestMemories(t *testing.T) {

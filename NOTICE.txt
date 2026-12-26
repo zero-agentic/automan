@@ -2,7 +2,8 @@ Automan holds code ported from, or copies of, the software below, under these li
 
 ================================================================================
 pi (https://github.com/earendil-works/pi): the agent harness, its
-extension runner, JSON Schema validation and file tools (harness/)
+extension runner, JSON Schema validation and file tools
+(github.com/zero-agentic/harness)
 ================================================================================
 
 MIT License

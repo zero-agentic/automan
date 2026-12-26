@@ -4,9 +4,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/extensions"
 )
 
 // convUI is a conversation's UI for its extensions, as pi's RPC mode serves

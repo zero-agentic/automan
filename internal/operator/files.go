@@ -1,9 +1,9 @@
 package operator
 
 import (
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // filesExtension registers pi's file tools (harness/tools), working in cwd.

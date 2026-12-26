@@ -11,10 +11,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/rpa/engine"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // A flow an agent starts with phone_rpa_run runs on the Runner's lifetime,

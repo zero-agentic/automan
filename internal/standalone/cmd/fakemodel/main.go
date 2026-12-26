@@ -35,7 +35,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/harness/ai/api/apitest"
 )
 
 var (

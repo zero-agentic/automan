@@ -14,7 +14,7 @@ import (
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
 
-	"github.com/zero-agentic/automan/harness/tools"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // imageProcessor converts and resizes the pictures the read tool sends, as

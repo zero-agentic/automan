@@ -9,7 +9,7 @@ This plan has two parts, and both follow pi:
 
 The two parts are independent, and each can ship alone (see [Phases](#phases)).
 
-The plan builds on [agent-tools.md](agent-tools.md) (T1–T24), [harness.md](harness.md) and [fleet-tasks.md](fleet-tasks.md). pi is read from the owner's clone at `~/workspace/github/pi`, at commit `b097416cc` (2026-12-10). In this note, `pi/` means `packages/coding-agent/src/`.
+The plan builds on [agent-tools.md](agent-tools.md) (T1–T24), [harness.md](https://github.com/zero-agentic/harness/blob/main/docs/design.md) and [fleet-tasks.md](fleet-tasks.md). pi is read from the owner's clone at `~/workspace/github/pi`, at commit `b097416cc` (2026-12-10). In this note, `pi/` means `packages/coding-agent/src/`.
 
 ## Decisions (owner's, 2026-12-10)
 

@@ -12,10 +12,13 @@ import (
 	"testing"
 )
 
-const own = "github.com/zero-agentic/automan/"
+const (
+	org = "github.com/zero-agentic/"
+	own = org + "automan/"
+)
 
-// layers are the packages under internal/rpa and the module's packages each
-// may import.
+// layers are the packages under internal/rpa and the packages of the module and of
+// harness each may import.
 var layers = map[string][]string{
 	"spec":   {"internal/policy"},
 	"lint":   {"internal/rpa/spec", "internal/screen"},
@@ -59,7 +62,7 @@ func TestImports(t *testing.T) {
 				if first, _, _ := strings.Cut(p, "/"); !strings.Contains(first, ".") {
 					continue
 				}
-				if rest, ours := strings.CutPrefix(p, own); ours && slices.Contains(allowed, rest) {
+				if rest, ours := strings.CutPrefix(p, org); ours && slices.Contains(allowed, strings.TrimPrefix(rest, "automan/")) {
 					continue
 				}
 				if !slices.Contains(thirdParty[dir], p) {

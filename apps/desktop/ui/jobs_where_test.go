@@ -8,8 +8,8 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // A task of a row shows its batch task's title in Activity, and a batch task

@@ -9,10 +9,10 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // A skill is a folder the person keeps in skills/ of the data folder

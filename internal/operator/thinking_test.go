@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // toolThoughts are the tool steps of st's log with their thinking.

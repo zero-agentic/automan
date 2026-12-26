@@ -18,13 +18,13 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/models"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // panelShooter writes the right panel, or the whole window, in a language

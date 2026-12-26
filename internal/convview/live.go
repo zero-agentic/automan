@@ -3,9 +3,9 @@ package convview
 import (
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/ai"
 )
 
 // Now is what a conversation's model does now, beyond its steps: the

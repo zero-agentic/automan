@@ -18,14 +18,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/harness/ai/api/apitest"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/driver"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // model is a Messages API, and a Chat Completions one, whose turns a test

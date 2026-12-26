@@ -8,9 +8,9 @@ import (
 	"unicode/utf8"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // What a task knows besides the screen: the person's notes (memory.go),

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // Every bundled MingCute icon, of the free set and of Pro, is one the app

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // Scheduled tasks on the phone (docs/notes/schedules.md). The core keeps

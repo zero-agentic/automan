@@ -14,11 +14,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/models"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/models"
 )
 
 // rulesFleet has the person's rules.

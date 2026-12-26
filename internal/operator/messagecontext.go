@@ -12,8 +12,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/tools"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // A message of the person's carries what they attached, selected or had

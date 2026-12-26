@@ -1,7 +1,7 @@
 package operator
 
 import (
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/runtime"
 
 	"regexp"
 	"strings"

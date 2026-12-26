@@ -7,9 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/rpa/engine"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
 )
 
 // Run is a batch task as rpa_inspect_run reads it.

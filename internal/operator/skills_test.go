@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/guides"
-	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // skillText is a SKILL.md; extra is more front matter lines.

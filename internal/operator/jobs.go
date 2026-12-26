@@ -11,9 +11,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // Errors of the jobs.

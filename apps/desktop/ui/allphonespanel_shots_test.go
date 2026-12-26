@@ -4,9 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // TestAssistantScreenshots writes All phones with the assistant's panel: a new

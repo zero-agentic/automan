@@ -9,11 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/models"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/models"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // chatCall is a turn of Chat Completions that calls one tool, with the usage

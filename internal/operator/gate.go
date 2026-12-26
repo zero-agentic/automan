@@ -15,10 +15,10 @@ import (
 	"golang.org/x/text/cases"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // The file tools reach every file the person's account can, as pi's do. Two

@@ -10,10 +10,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/rpa/lint"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/ai"
 )
 
 // FlowGenRequest describes how to synthesize a flow with the

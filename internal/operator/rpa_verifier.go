@@ -12,12 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/rpa/engine"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // screenshotInspector is an optional interface satisfied by *gateway.Gateway

@@ -6,11 +6,11 @@ package ext
 import (
 	"context"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
 )
 
 // The names of the tools New registers.

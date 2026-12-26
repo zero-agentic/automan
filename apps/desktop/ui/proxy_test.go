@@ -11,8 +11,8 @@ import (
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/egress"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // TestProxySetting: Custom proxy changes the mode once the form holds a

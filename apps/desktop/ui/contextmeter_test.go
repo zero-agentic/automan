@@ -5,8 +5,8 @@ import (
 
 	mg "github.com/egoist/mygo/ui"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // The box shows how much of its model's window the conversation fills:

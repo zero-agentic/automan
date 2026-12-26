@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/secret"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // Tasks that agents hand Automan. An agent on the computer may give Automan's

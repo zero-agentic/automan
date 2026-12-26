@@ -9,9 +9,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // The history is the tasks Automan did on the phone, for the task screen's

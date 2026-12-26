@@ -16,9 +16,9 @@ import (
 
 	"go.yaml.in/yaml/v3"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/frontmatter"
-	"github.com/zero-agentic/automan/harness/skills"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/frontmatter"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // A definition is an agent's file: the Markdown of agents/<name>.md in the

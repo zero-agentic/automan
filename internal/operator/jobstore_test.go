@@ -11,9 +11,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai/providers"
+	hrt "github.com/zero-agentic/harness/runtime"
 )
 
 // fakePhones gives each phone a folder under one root.

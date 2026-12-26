@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // limitsRunner is a runner with only the limits extension of l; the cause

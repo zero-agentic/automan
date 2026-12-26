@@ -6,11 +6,11 @@ import (
 	"time"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 func TestFlowGuardSummary(t *testing.T) {

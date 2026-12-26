@@ -13,7 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/api/apitest"
+	"github.com/zero-agentic/harness/ai/api/apitest"
 
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/demo"

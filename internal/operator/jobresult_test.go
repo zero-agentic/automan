@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 func exportedJob() Job {

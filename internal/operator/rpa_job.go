@@ -9,11 +9,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/rpa/engine"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // beginFlow launches a batch job row powered by JobSpec.Flow. The

@@ -16,9 +16,9 @@ import (
 	mg "github.com/egoist/mygo/ui"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
+	hrt "github.com/zero-agentic/harness/runtime"
 )
 
 // The box under a thread, a phone's or All phones': a message to Automan

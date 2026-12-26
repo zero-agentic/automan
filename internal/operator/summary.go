@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/compaction"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/compaction"
 )
 
 // summaryHooks are Automan's part of every conversation's summaries, which

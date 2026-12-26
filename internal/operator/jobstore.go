@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/rpa/engine"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // JobState is where a job stands.

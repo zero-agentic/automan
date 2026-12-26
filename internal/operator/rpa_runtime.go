@@ -14,7 +14,6 @@ import (
 
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/mcp"
 	"github.com/zero-agentic/automan/internal/policy"
@@ -22,6 +21,7 @@ import (
 	"github.com/zero-agentic/automan/internal/rpa/lint"
 	"github.com/zero-agentic/automan/internal/rpa/spec"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // RunFlow executes spec on a single device with vars and mode, returning

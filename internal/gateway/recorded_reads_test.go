@@ -9,9 +9,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/golden"
 	"github.com/zero-agentic/automan/internal/demo"
 	"github.com/zero-agentic/automan/internal/screen"
+	"github.com/zero-agentic/harness/golden"
 )
 
 const recordToken = "tok_live_9f2c1d77ab"

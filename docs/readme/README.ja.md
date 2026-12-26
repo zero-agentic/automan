@@ -225,7 +225,6 @@ apps/desktop/cmd/automan/  アプリ、デーモン、MCP サーバー、CLI を
 apps/desktop/ui/           デスクトップのクライアント（MyGo）
 apps/android/, apps/ios/   スマホの Automan
 internal/                  ゲートウェイ、ドライバー、ルールと承認、履歴、MCP、アップデート
-harness/                   「Automan に任せる」のエージェント：モデル、セッション、スキル
 services/telemetry/        利用統計とクラッシュレポートを受け取る Worker
 docs/                      設計、エージェント向けガイド、MCP のリファレンス
 ```

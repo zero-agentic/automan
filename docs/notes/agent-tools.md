@@ -15,7 +15,7 @@ This note plans six things:
 
 Items 2 and 3 meet in a new **assistant conversation**: Ask Automan without a phone. It lives in the right panel of All phones and replaces the composer of Send task under the wall ([fleet-tasks.md](fleet-tasks.md)). The assistant is an agent definition that names its extensions, not a new code path.
 
-**The rule for all of it** ([harness.md](harness.md)): port pi's own code and keep pi's names, structure and data. pi wins over a design of ours unless it breaks a constraint. What pi leaves to extensions (confirmations, a read-only mode, limits) is built as pi's extensions build it: handlers of the runner's events and a tool set per mode, without changing the tools.
+**The rule for all of it** ([harness.md](https://github.com/zero-agentic/harness/blob/main/docs/design.md)): port pi's own code and keep pi's names, structure and data. pi wins over a design of ours unless it breaks a constraint. What pi leaves to extensions (confirmations, a read-only mode, limits) is built as pi's extensions build it: handlers of the runner's events and a tool set per mode, without changing the tools.
 
 ## What exists
 
@@ -139,7 +139,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
 
 ### Automan today
 
-- **The tool type.** `harness/agent.Tool{Spec, Sequential, Free, NotRun, Run}` and `Result{Text, Images, IsError, Waited, Terminate, Details}` ([harness.md](harness.md)). Schemas are raw `map[string]any`.
+- **The tool type.** `harness/agent.Tool{Spec, Sequential, Free, NotRun, Run}` and `Result{Text, Images, IsError, Waited, Terminate, Details}` ([harness.md](https://github.com/zero-agentic/harness/blob/main/docs/design.md)). Schemas are raw `map[string]any`.
   - `Free` tools (`remember`, `skill`, `finish`) are not steps and are not checked against the limits.
   - `NotRun` is the result of a call the Run ended before; its default text tells the model to "Look at the screen" (`agent_loop.go:16`), phone wording inside the harness.
   - A `Terminate` result discards its own result and the rest of the turn's (`agent_loop.go:596-603`).
@@ -310,7 +310,7 @@ Results go back in the model's order. A batch with any sequential tool runs one 
   - **⌥↑ or the link "Edit queued"** takes the person's queued messages back into the input, as pi's Alt+Up does. Messages from outside agents or the assistant stay queued: they are not the person's to edit.
   - **Stop** gives the person's own messages (`From` empty) back to the input. Messages from outside agents or the assistant are not put in the person's box, which would turn them into the person's words: Stop drops them, writes `unqueued` with `stopped`, and their sender reads the task as stopped.
   - Per-message Edit and Withdraw, and "Continue to send them", go away.
-- **T13. Queued messages survive a restart, as the inbox does now.** The `queued` and `unqueued` entries stay in the transcript (deviation 11 of [harness.md](harness.md)), now with the queue each message is in.
+- **T13. Queued messages survive a restart, as the inbox does now.** The `queued` and `unqueued` entries stay in the transcript (deviation 11 of [harness.md](https://github.com/zero-agentic/harness/blob/main/docs/design.md)), now with the queue each message is in.
   - Drafts live in memory only, so messages given back are kept in the conversation, not the box: Stop, and a restore of a conversation that was running, write `unqueued` with `returned`, and `Status.Returned` holds them.
   - An `unqueued` entry deletes the message's pictures today (`harness/session/session_manager.go:389-395`); `returned` keeps them until `taken`.
   - The composer takes them into the box the next time it shows the conversation (`Runner.TakeReturned`), which writes `unqueued` with `taken`.

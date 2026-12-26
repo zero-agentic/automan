@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/golden"
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/golden"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // TestRecordedOperator records what the built-in operator is given: the

@@ -10,11 +10,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/extensions"
-	"github.com/zero-agentic/automan/harness/tools"
 	"github.com/zero-agentic/automan/internal/dataset"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/extensions"
+	"github.com/zero-agentic/harness/tools"
 )
 
 // The datasets extension's tools: the person's tables as a conversation reads and

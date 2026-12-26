@@ -225,7 +225,6 @@ apps/desktop/cmd/automan/  ứng dụng, daemon, máy chủ MCP và CLI trong m�
 apps/desktop/ui/           ứng dụng desktop (MyGo)
 apps/android/, apps/ios/   Automan trên điện thoại
 internal/                  gateway, driver, quy tắc và phê duyệt, lịch sử, MCP, cập nhật
-harness/                   agent của Hỏi Automan: mô hình, phiên, kỹ năng
 services/telemetry/        Worker nhận số liệu sử dụng và báo cáo sự cố
 docs/                      thiết kế, hướng dẫn cho agent, tài liệu tham chiếu MCP
 ```

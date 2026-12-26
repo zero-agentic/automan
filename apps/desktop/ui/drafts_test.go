@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/zero-agentic/automan/apps/desktop/ui/fakeapi"
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // Words typed for one phone stay with it: another phone's box neither shows

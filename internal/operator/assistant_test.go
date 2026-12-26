@@ -11,14 +11,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/agent"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	"github.com/zero-agentic/automan/harness/golden"
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/approval"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/agent"
+	"github.com/zero-agentic/harness/ai/providers"
+	"github.com/zero-agentic/harness/golden"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // assistantHarness is a harness whose Runner keeps the assistant's conversations, and asks

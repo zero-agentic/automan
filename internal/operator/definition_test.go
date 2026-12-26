@@ -12,12 +12,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/ai/providers"
-	hrt "github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
-	"github.com/zero-agentic/automan/harness/skills"
 	"github.com/zero-agentic/automan/internal/gateway"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/ai/providers"
+	hrt "github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
+	"github.com/zero-agentic/harness/skills"
 )
 
 // operator is the built-in operator.

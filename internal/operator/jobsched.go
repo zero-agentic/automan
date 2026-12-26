@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // awayAfter is how long a phone may be offline, paused or in need of setup

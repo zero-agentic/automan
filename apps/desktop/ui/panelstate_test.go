@@ -4,8 +4,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/operator"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 func TestChooseThread(t *testing.T) {

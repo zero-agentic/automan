@@ -4,8 +4,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
-	"github.com/zero-agentic/automan/harness/session"
+	"github.com/zero-agentic/harness/runtime"
+	"github.com/zero-agentic/harness/session"
 )
 
 // brief is a conversation of the index: its file's Brief and Automan's part

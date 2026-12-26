@@ -3,8 +3,8 @@ package operator
 import (
 	"encoding/json"
 
-	"github.com/zero-agentic/automan/harness/session"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/session"
 )
 
 // The built-in definitions: operatorName, the transcript header's agent of

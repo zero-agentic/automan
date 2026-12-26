@@ -9,11 +9,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/policy"
 	"github.com/zero-agentic/automan/internal/rpa/store"
 	"github.com/zero-agentic/automan/internal/schedule"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // SchedulePilot is what a ScheduleHost runs schedules with. *Runner is one.

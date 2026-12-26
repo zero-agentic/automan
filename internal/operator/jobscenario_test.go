@@ -6,8 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/zero-agentic/automan/harness/ai/providers"
 	"github.com/zero-agentic/automan/internal/demo"
+	"github.com/zero-agentic/harness/ai/providers"
 )
 
 // A batch job over 20 accounts on 4 phones, each row signing in with its own

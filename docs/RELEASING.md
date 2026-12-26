@@ -66,7 +66,7 @@ Automan prefers an adb the computer has (the Android SDK's, Homebrew's, PATH's) 
 
 ### Notices
 
-`NOTICE.txt` holds the licenses of the code Automan ported from others: pi (MIT) in `harness/`, jsdiff (BSD-3-Clause), minimatch (BlueOak-1.0.0), brace-expansion and balanced-match (MIT) in `harness/tools`. The code itself names none of them. Every package carries the file beside `adb-NOTICE.txt`: in `Contents/Resources` of Automan.app (`scripts/macapp.sh`), next to the executable in the Windows and Linux packages (`stage_notice` in `scripts/dist.sh`).
+`NOTICE.txt` holds the licenses of the code Automan ported from others: pi (MIT) in the harness module, jsdiff (BSD-3-Clause), minimatch (BlueOak-1.0.0), brace-expansion and balanced-match (MIT) in its `tools`. The code itself names none of them. Every package carries the file beside `adb-NOTICE.txt`: in `Contents/Resources` of Automan.app (`scripts/macapp.sh`), next to the executable in the Windows and Linux packages (`stage_notice` in `scripts/dist.sh`).
 
 ### The caches of FFmpeg and adb
 

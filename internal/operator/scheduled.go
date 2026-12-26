@@ -5,8 +5,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/zero-agentic/automan/harness/ai"
-	"github.com/zero-agentic/automan/harness/runtime"
+	"github.com/zero-agentic/harness/ai"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 // Scheduled is how a scheduled task differs from one the person starts

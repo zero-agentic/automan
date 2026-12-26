@@ -9,11 +9,11 @@ import (
 	"github.com/egoist/mygo/ui/markdown"
 
 	"github.com/zero-agentic/automan/apps/desktop/cmd/automan/locales"
-	"github.com/zero-agentic/automan/harness/runtime"
 	"github.com/zero-agentic/automan/internal/convview"
 	"github.com/zero-agentic/automan/internal/gateway"
 	"github.com/zero-agentic/automan/internal/operator"
 	"github.com/zero-agentic/automan/internal/policy"
+	"github.com/zero-agentic/harness/runtime"
 )
 
 func itemKey(it convview.Item) string { return it.ID }
